@@ -321,7 +321,7 @@ export interface NewVersion {
 
 export type UpdateProgress =
   | { stage: 'downloading'; received: number; total: number }
-  | { stage: 'waiting'; reasons: ('git' | 'answers' | 'terminals' | 'page')[] }
+  | { stage: 'waiting'; reasons: ('git' | 'answers' | 'tasks' | 'terminals' | 'page')[] }
   | { stage: 'restarting' };
 
 export interface Update {

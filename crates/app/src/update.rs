@@ -63,7 +63,7 @@ pub enum Stage {
         received: u64,
         total: u64,
     },
-    /// For `git`, `answers`, `terminals` or `page`.
+    /// For `git`, `answers`, `tasks`, `terminals` or `page`.
     Waiting {
         reasons: Vec<&'static str>,
     },
@@ -264,6 +264,7 @@ impl Updater {
         [
             ("git", !self.running.work.is_empty()),
             ("answers", !self.running.answers.is_empty()),
+            ("tasks", self.workspace.has_running_tasks()),
             ("terminals", self.workspace.has_running_terminals()),
             ("page", quiet && !self.is_unused()),
         ]

@@ -17017,6 +17017,7 @@
            "enum": [
             "git",
             "answers",
+            "tasks",
             "terminals",
             "page"
            ]

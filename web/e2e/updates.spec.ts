@@ -106,7 +106,8 @@ test('installs a new version and comes back with it', async ({ page, world }) =>
   await expect(page.getByText('Open terminals are closed.')).toBeVisible();
   await agree.click();
   await expect(page.getByRole('progressbar', { name: 'Downloading 9.1.0' })).toBeVisible();
-  installed.now.progress = { stage: 'waiting', reasons: ['git', 'terminals'] };
+  installed.now.progress = { stage: 'waiting', reasons: ['tasks', 'terminals'] };
+  await expect(page.getByText('Tasks of agents')).toBeVisible();
   await expect(page.getByText('Commands running in a terminal')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel update' }).click();
   await expect(install).toBeVisible();
@@ -189,7 +190,7 @@ for (const look of LOOKS) {
     await settings(page).click();
     await page.getByRole('progressbar').scrollIntoViewIfNeeded();
     await check(page, `${ui}-updates-${name}-3-loading`);
-    installed.now.progress = { stage: 'waiting', reasons: ['git', 'answers', 'terminals'] };
+    installed.now.progress = { stage: 'waiting', reasons: ['git', 'answers', 'tasks', 'terminals'] };
     await expect(page.locator('.update-reasons li')).toHaveCount(3);
     await check(page, `${ui}-updates-${name}-4-waiting`);
     installed.now.progress = { stage: 'restarting' };

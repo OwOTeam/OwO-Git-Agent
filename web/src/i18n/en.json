@@ -2086,6 +2086,7 @@
   "update.waiting": "Downloaded. It restarts as soon as this is over:",
   "update.waits_git": "Git actions that are running",
   "update.waits_answers": "Answers of the AI",
+  "update.waits_tasks": "Tasks of agents",
   "update.waits_terminals": "Commands running in a terminal",
   "update.waits_page": "You using this window",
   "update.cancel": "Cancel update",

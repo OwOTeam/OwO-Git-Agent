@@ -2086,6 +2086,7 @@
   "update.waiting": "Fertig geladen. Neustart, sobald das hier vorbei ist:",
   "update.waits_git": "Laufende Git-Aktionen",
   "update.waits_answers": "Antworten der KI",
+  "update.waits_tasks": "Laufende Aufgaben von Agenten",
   "update.waits_terminals": "Laufende Befehle in einem Terminal",
   "update.waits_page": "Du benutzt dieses Fenster",
   "update.cancel": "Update abbrechen",

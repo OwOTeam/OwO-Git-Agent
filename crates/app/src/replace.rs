@@ -21,7 +21,8 @@ use crate::{desktop, logging, update};
 
 /// Usually a fraction of a second. A program that ends is noticed at once.
 const STARTS_WITHIN: Duration = Duration::from_secs(30);
-const ENDS_WITHIN: Duration = Duration::from_secs(60);
+/// The service itself waits up to 70 seconds for what is still running.
+const ENDS_WITHIN: Duration = Duration::from_secs(90);
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
 /// Large, and nothing a new version would change the format of.
 const NOT_SAVED: [&str; 5] = ["desktop", "logs", "updates", "wikis", "window"];

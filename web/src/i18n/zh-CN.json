@@ -2086,6 +2086,7 @@
   "update.waiting": "已经下载好了，等这些结束就重启：",
   "update.waits_git": "正在进行的 Git 操作",
   "update.waits_answers": "AI 的回答",
+  "update.waits_tasks": "智能体正在做的任务",
   "update.waits_terminals": "终端里正在运行的命令",
   "update.waits_page": "你用完这个窗口",
   "update.cancel": "取消更新",
