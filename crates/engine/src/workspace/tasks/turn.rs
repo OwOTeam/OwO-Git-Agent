@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::task::{State, Step};
@@ -33,7 +34,7 @@ impl Workspace {
         };
         let mut turn = self.begin_turn(repo, live, text, Some(said)).await?;
         let (workspace, live, repo) = (Arc::clone(self), Arc::clone(live), repo.clone());
-        tokio::spawn(async move {
+        self.tasks.running.spawn(async move {
             loop {
                 workspace.follow_task(&repo.id, &live, turn.events).await;
                 lock(&workspace.tasks.tokens).remove(&turn.token);
@@ -42,6 +43,10 @@ impl Workspace {
                 let Some(text) = workspace.check_task(&repo, &live).await else {
                     break;
                 };
+                if workspace.tasks.stopping.load(Ordering::Relaxed) {
+                    let _ = live.change(|task| task.state = State::Stopped);
+                    break;
+                }
                 match workspace.begin_turn(&repo, &live, &text, None).await {
                     Ok(next) => turn = next,
                     Err(error) => {
@@ -56,7 +61,9 @@ impl Workspace {
             }
             let agent = live.task().agent;
             drop(live);
-            workspace.ask_plan_of(agent).await;
+            if !workspace.tasks.stopping.load(Ordering::Relaxed) {
+                workspace.ask_plan_of(agent).await;
+            }
         });
         Ok(())
     }
@@ -106,7 +113,13 @@ impl Workspace {
             task.state = State::Working;
         })?;
         live.connect(orders, &folder);
-        live.order(Order::Say(text.to_owned())).await?;
+        if let Err(error) = live.order(Order::Say(text.to_owned())).await {
+            // It would count as working, and nobody could start another one.
+            lock(&self.tasks.tokens).remove(&token);
+            live.disconnect();
+            live.change(|task| task.state = State::Failed)?;
+            return Err(error);
+        }
         Ok(Turn { token, events })
     }
 

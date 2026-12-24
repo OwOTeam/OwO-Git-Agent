@@ -78,7 +78,7 @@ pub struct App {
 impl App {
     pub fn new(workspace: Arc<Workspace>, access: Arc<Access>, port: u16) -> Self {
         let stop: Arc<Notify> = Arc::default();
-        let (work, answers) = (TaskTracker::new(), TaskTracker::new());
+        let (work, answers) = (workspace.changes.clone(), TaskTracker::new());
         let running = Running {
             work: work.clone(),
             answers: answers.clone(),

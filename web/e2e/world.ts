@@ -183,6 +183,15 @@ export class World {
     });
   }
 
+  /** Whether the service ends by itself within this time. */
+  async endsWithin(milliseconds: number) {
+    const service = this.service!;
+    service.removeAllListeners('exit');
+    if (service.exitCode !== null) return true;
+    const ended = new Promise<boolean>((resolve) => service.once('exit', () => resolve(true)));
+    return Promise.race([ended, new Promise<boolean>((resolve) => setTimeout(resolve, milliseconds, false))]);
+  }
+
   stop() {
     this.service?.removeAllListeners('exit');
     this.service?.kill();

@@ -22,8 +22,17 @@ impl Git {
             tokio::fs::create_dir_all(parent).await?;
         }
         let folder = folder.to_string_lossy();
-        self.run(&["worktree", "add", "--quiet", "-b", branch, &folder, "HEAD"])
-            .await?;
+        let name = format!("refs/heads/{branch}");
+        let existed = self.resolve(&name).await.is_ok();
+        let args = ["worktree", "add", "--quiet", "-b", branch, &folder, "HEAD"];
+        if let Err(error) = self.run(&args).await {
+            // Git makes the branch first, and keeps it when the folder fails.
+            if !existed && self.resolve(&name).await.is_ok() {
+                self.run(&["branch", "--delete", "--force", "--", branch])
+                    .await?;
+            }
+            return Err(error);
+        }
         Ok(())
     }
 

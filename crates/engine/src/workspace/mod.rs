@@ -72,6 +72,7 @@ use crate::ledger::Ledger;
 use crate::store::{Home, Registry, SecretStore, new_entry, read_json, write_json};
 use fetching::FetchState;
 use providers::ProviderSettings;
+use tokio_util::task::TaskTracker;
 
 /// Status checks that run at the same time.
 const PARALLEL_CHECKS: usize = 8;
@@ -109,6 +110,9 @@ pub struct Workspace {
     questions: chats::Questions,
     servers: servers::Servers,
     chatgpt: chatgpt::Access,
+    /// Changes of a repository that must not be cut off when the service ends,
+    /// even if nobody waits for their result any more.
+    pub changes: TaskTracker,
 }
 
 /// Locks by project id.
@@ -185,6 +189,7 @@ impl Workspace {
             questions: chats::Questions::default(),
             servers: servers::Servers::open(&home)?,
             chatgpt: chatgpt::Access::new(&home),
+            changes: TaskTracker::new(),
             home,
         })
     }

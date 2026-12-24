@@ -40,6 +40,11 @@ impl Workspace {
         answer.await.map_err(|_| EngineError::code("cancelled"))
     }
 
+    /// Before the service stops. Nobody will answer any more.
+    pub fn drop_questions(&self) {
+        lock(&self.questions.0).clear();
+    }
+
     pub fn answer_chat(&self, question: &str, consent: Consent) -> Result<()> {
         let sender = lock(&self.questions.0).remove(question);
         // Another window was faster, or the answer was stopped.

@@ -1941,6 +1941,7 @@ dependencies = [
  "tar",
  "tempfile",
  "tokio",
+ "tokio-util",
  "toml_edit",
  "tracing",
  "zip",

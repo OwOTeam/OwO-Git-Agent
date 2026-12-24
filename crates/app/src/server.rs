@@ -1,5 +1,6 @@
 //! Starts and stops the service in a fixed order.
 
+use std::future::IntoFuture;
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,6 +18,9 @@ use crate::update::Updater;
 
 /// Longest wait for a commit or rebase that is still running.
 const LAST_WORK: Duration = Duration::from_secs(60);
+/// Longest wait for answers that are still being written. A change goes on
+/// without anybody who waits for it.
+const LAST_ANSWER: Duration = Duration::from_secs(10);
 
 pub struct Server {
     listener: TcpListener,
@@ -54,26 +58,37 @@ impl Server {
     pub async fn run(self) -> Result<()> {
         let stop = self.stop;
         let workspace = self.workspace;
-        axum::serve(self.listener, self.router)
-            .with_graceful_shutdown(async move {
-                let reason = tokio::select! {
-                    _ = tokio::signal::ctrl_c() => "ctrl_c",
-                    () = terminated() => "terminated",
-                    () = stop.notified() => "quit",
-                };
-                tracing::info!(reason, "stopping");
-                workspace.close_all_terminals();
-                workspace.stop_all_tasks();
-            })
-            .await?;
+        let stopping = Arc::new(Notify::new());
+        let told = Arc::clone(&stopping);
+        let agents = Arc::clone(&workspace);
+        let serving = axum::serve(self.listener, self.router).with_graceful_shutdown(async move {
+            let reason = tokio::select! {
+                _ = tokio::signal::ctrl_c() => "ctrl_c",
+                () = terminated() => "terminated",
+                () = stop.notified() => "quit",
+            };
+            tracing::info!(reason, "stopping");
+            workspace.close_all_terminals();
+            workspace.stop_all_tasks();
+            workspace.drop_questions();
+            told.notify_one();
+        });
+        tokio::select! {
+            ended = serving.into_future() => ended?,
+            // An answer that is still on its way, or a window that reads slowly.
+            () = async { stopping.notified().await; tokio::time::sleep(LAST_ANSWER).await } => {
+                tracing::warn!("stopped although an answer was not finished");
+            }
+        }
         self.work.close();
         let unfinished = self.work.len();
         if unfinished > 0 {
             tracing::info!(unfinished, "waiting for changes to finish");
         }
-        let finished = tokio::time::timeout(LAST_WORK, self.work.wait()).await;
+        let all = async { tokio::join!(self.work.wait(), agents.tasks_have_ended()) };
+        let finished = tokio::time::timeout(LAST_WORK, all).await;
         match finished {
-            Ok(()) => tracing::info!("stopped"),
+            Ok(_) => tracing::info!("stopped"),
             Err(_) => tracing::error!("stopped although a change was still running"),
         }
         Ok(())

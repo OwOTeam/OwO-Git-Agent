@@ -80,6 +80,17 @@ test('the model looks things up and proposes a command, which is shown first', a
   expect(model.requests.at(-1)).toContain('export const greeting');
 });
 
+test('the service ends although nobody has answered a question', async ({ page, world, model }) => {
+  const repo = await start(page, world);
+  await useModel(page, model);
+  model.rounds = [[{ name: 'propose_git', input: { args: ['switch', '-c', 'feat/hello'] } }]];
+  await ask(page, 'Make a branch.');
+  await expect(page.getByRole('alert').filter({ hasText: 'The AI wants to:' })).toBeVisible();
+  await call(page, 'POST', '/quit');
+  expect(await world.endsWithin(8_000)).toBe(true);
+  expect(repo.git('branch', '--show-current')).toBe('main');
+});
+
 test('a server of the user is added, tested, asked about once, and taken back', async ({ page, world, model, ui }) => {
   await start(page, world);
   await useModel(page, model);

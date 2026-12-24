@@ -9,6 +9,7 @@ mod wishes;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use owo_git_domain::board::Agent;
@@ -16,7 +17,9 @@ use owo_git_domain::model::{AiPolicy, RepoEntry};
 use owo_git_domain::task::{Check, Permission, State, branch, title};
 use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
+use tokio_util::task::TaskTracker;
 
+use self::result::take_back;
 pub(super) use live::Live;
 pub use live::{Task, Tree};
 pub use result::TaskChanges;
@@ -42,6 +45,10 @@ pub(super) struct Tasks {
     codex: PathBuf,
     /// Folder with the program that stands in for `git`.
     guard: OnceLock<PathBuf>,
+    /// Agents at work, and checks.
+    running: TaskTracker,
+    /// The service ends, so nothing new begins.
+    stopping: AtomicBool,
 }
 
 impl Tasks {
@@ -54,6 +61,8 @@ impl Tasks {
             address: OnceLock::new(),
             codex: agents::locate("codex", "OWO_GIT_AGENT_CODEX"),
             guard: OnceLock::new(),
+            running: TaskTracker::new(),
+            stopping: AtomicBool::default(),
         }
     }
 
@@ -168,7 +177,13 @@ impl Workspace {
         let place = tree
             .as_ref()
             .map_or_else(|| git.clone(), |tree| Git::new(&tree.folder));
-        let beginning = place.begin(&task_id).await?;
+        let beginning = match place.begin(&task_id).await {
+            Ok(beginning) => beginning,
+            Err(error) => {
+                take_back(&git, tree.as_ref(), &task_id).await;
+                return Err(error);
+            }
+        };
         drop(guard);
         let task = Task {
             id: task_id.clone(),
@@ -192,7 +207,9 @@ impl Workspace {
         lock(&self.tasks.live).insert(task_id, Arc::clone(&live));
         if let Err(error) = self.run_task(&repo, &live, text).await {
             // Nothing has happened yet, so nothing should be left of it.
-            self.forget_task(&repo, &live).await?;
+            if let Err(error) = self.forget_task(id, &live).await {
+                tracing::warn!(%error, "task that never began is still there");
+            }
             return Err(error);
         }
         Ok(live.task())
@@ -237,11 +254,26 @@ impl Workspace {
         live.order(Order::Stop).await
     }
 
-    /// Before the service stops. The processes end with their wires.
+    /// Before the service stops. The agents end with their wires, and checks
+    /// together with everything they have started.
     pub fn stop_all_tasks(&self) {
+        self.tasks.stopping.store(true, Ordering::Relaxed);
         for (_, live) in lock(&self.tasks.tokens).drain() {
             live.disconnect();
         }
+        for live in lock(&self.tasks.live).values() {
+            live.stop_check();
+        }
+    }
+
+    pub fn has_running_tasks(&self) -> bool {
+        !self.tasks.running.is_empty()
+    }
+
+    /// Until all agents and checks have ended.
+    pub async fn tasks_have_ended(&self) {
+        self.tasks.running.close();
+        self.tasks.running.wait().await;
     }
 
     /// Code goes to the provider of the agent, so the project has to allow it.

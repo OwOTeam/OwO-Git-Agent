@@ -248,8 +248,9 @@ impl Turn<'_> {
         }
         let (workspace, project) = (Arc::clone(self.workspace), self.repo.id.clone());
         let place = (before.branch, before.head);
-        // On its own: closing the window must not stop Git in the middle.
-        let work = tokio::spawn(async move {
+        // On its own: neither closing the window nor the end of the service may
+        // stop Git in the middle.
+        let work = self.workspace.changes.spawn(async move {
             workspace
                 .carry_out_proposal(&project, operation, &args, place)
                 .await
