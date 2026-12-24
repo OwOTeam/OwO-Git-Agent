@@ -1,20 +1,37 @@
 # Every push and pull request: all checks on Linux, and the tests, the build
 # and the installation on Windows and macOS.
+#
+# One run takes three computers for up to twenty minutes. So collect the work of
+# all conversations, run `scripts/check.sh` here, and push once. To repair one
+# system, run only that one:
+#   gh workflow run ci.yml --ref <branch> -f only=windows-2025
 name: CI
 on:
   push:
     branches: [main]
+    # Text for people. `scripts/check.sh` has looked at it before the commit.
+    paths-ignore: ['**/*.md', 'docs/images/**', LICENSE]
   pull_request:
   workflow_call:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: One system, for repairing it
+        type: choice
+        options: [all, linux, windows-2025, macos-15]
+        default: all
 permissions:
   contents: read
+# The newest push contains the older ones, so those need no result of their own.
+# A version is always checked to the end.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref }}-${{ inputs.only }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   checks:
     name: All checks (Linux)
+    if: contains('all linux', inputs.only || 'all')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -37,10 +54,11 @@ jobs:
 
   systems:
     name: Tests and installation (${{ matrix.os }})
+    if: inputs.only != 'linux'
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        os: ${{ fromJSON((inputs.only || 'all') == 'all' && '["windows-2025", "macos-15"]' || format('["{0}"]', inputs.only)) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -75,6 +93,7 @@ jobs:
 
   security:
     name: Secrets and known vulnerabilities
+    if: (inputs.only || 'all') == 'all'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -98,4 +117,7 @@ jobs:
       - run: cargo audit
         if: ${{ !cancelled() }}
       - run: npm --prefix web audit --omit=dev
+        if: ${{ !cancelled() }}
+      # All of it: Electron is a tool for development there, but it is shipped.
+      - run: npm --prefix desktop audit
         if: ${{ !cancelled() }}
