@@ -17,6 +17,15 @@ gh workflow run ci.yml --ref <分支> -f only=windows-2025
 
 CI 上失败、本机通过的，多半是这几种：路径分隔符和换行符、系统语言、文件时间、窗口大小、机器慢。先找原因，不要只加等待时间。
 
+## 发版前先试用
+
+在 Windows 上的每次 CI 都会留下一个安装包，内容和正式发布的一样（`scripts/package.sh`），保留 7 天。所有者想先在 Windows 上试，就用它，不必打标签：
+
+1. 打开这次 CI 的页面，在最下面的 Artifacts 里下载 `owo-git-agent-windows-to-try`（要登录 GitHub）。
+2. 解压，在里面的 `owo-git-agent` 文件夹打开 PowerShell，运行 `.\owo-git-agent.exe install --shell window`。
+
+试用包和将来的正式版版本号相同，程序不会自己从试用包更新到正式版；发布后要用正式版再装一次，设置和数据会保留。
+
 ## 版本号
 
 `主.次.修`，只有三个数字，不带 `-beta`。程序里的更新检查只认这种写法（`domain/release.rs`），带后缀的版本永远不会提示给用户。

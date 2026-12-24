@@ -62,13 +62,7 @@ jobs:
       - name: Pack
         run: |
           name="owo-git-agent-$GITHUB_REF_NAME-${{ matrix.target }}"
-          mkdir -p "out/$name"
-          cp README.md LICENSE NOTICE docs/CHANGELOG.md docs/THIRD_PARTY.md "out/$name/"
-          cp target/${{ matrix.target }}/release/owo-git-agent* "out/$name/" 2>/dev/null || true
-          rm -f "out/$name/"*.d "out/$name/"*.pdb
-          # Links inside of the bundle for macOS have to stay links.
-          cp -a desktop/out/shell "out/$name/window"
-          test -n "$(ls "out/$name" | grep '^owo-git-agent')"
+          scripts/package.sh "out/$name" target/${{ matrix.target }}/release
           cd out
           if [[ "$RUNNER_OS" == Windows ]]; then 7z a "$name.zip" "$name" > /dev/null; else tar czf "$name.tar.gz" "$name"; fi
           rm -r "$name"
