@@ -68,7 +68,8 @@ Ubuntu 26.04、GNOME 50.1、Wayland、WebKitGTK 2.52.6，隔离的虚拟桌面�
 以后再做：
 
 - [ ] 9. 全局快捷键：默认不设，由用户指定。
-- [ ] 10. 自动更新和签名：macOS 要付费的开发者账号，Windows 要代码签名证书。签名之前，macOS 上没有系统通知。
+- [x] 自动更新（原来和签名一起列为第 10 步）：见 [ADR-0022](../adr/0022-update-itself-with-signed-releases.md)。
+- [ ] 10. 系统认可的签名：macOS 要付费的开发者账号，Windows 要代码签名证书。签名之前，macOS 上没有系统通知。
 
 ## 风险
 

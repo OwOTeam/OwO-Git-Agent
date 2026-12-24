@@ -1,6 +1,6 @@
 # 检查更新、自动更新和开机自启
 
-状态：第 1、3、4、5、6 条已完成（2026-12-24），在分支 `feature/updates`。取舍见 [ADR-0022](../adr/0022-update-itself-with-signed-releases.md)，设计见 [DESIGN.md](../DESIGN.md) 5.37。第 2 条等所有者决定；签名密钥已经生成，公钥在程序里（2026-12-24）。
+状态：第 1、3、4、5、6 条已完成（2026-12-24），已合并到 `main`。取舍见 [ADR-0022](../adr/0022-update-itself-with-signed-releases.md)，设计见 [DESIGN.md](../DESIGN.md) 5.37。第 2 条等所有者决定；签名密钥已经生成，公钥在程序里（2026-12-24）。
 
 ## 动工之前的状况
 

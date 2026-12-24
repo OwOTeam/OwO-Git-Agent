@@ -28,8 +28,9 @@ B 档。与规范的差异：
 - 引擎的直接依赖超过 5 个，理由见 ADR-0003。
 - 接口没有限流：只监听本机，且只有一个用户。
 - 没有指标和链路追踪，只有日志，理由见设计文档 5.8 节。
-- 经典界面的侧边栏宽 280px（规范默认 200px），因为要显示项目名、分支和标记。鼠标操作时列表行高 32px、控件 36px，触屏时都是 48px。
+- 经典界面的侧边栏宽 280px（规范 200 到 224px），因为要显示项目名、分支和标记。鼠标操作时列表行高 32px（文件树 28px）、控件 36px；触屏时都是 48px。
 - 玻璃界面与苹果指南有意不同的地方列在设计文档 7.2 节。
+- 变更记录的标题用 Keep a Changelog 的格式 `[版本号] - 日期`，不用规范的 `v<版本> — <日期>`；`scripts/check_versions.py` 按它取出发布说明。
 
 ## 结构与依赖方向
 
@@ -92,7 +93,8 @@ Git 和服务：
 - “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
-- 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`，否则别的视图还显示旧内容。
+- 触发 Git 的操作先演练，把结果告诉用户，同意后才执行。新功能也一样。
+- 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`（`useProject` 的 `refresh` 就是它），否则别的视图还显示旧内容。读取仓库的视图用 `useChanged` 登记自己的 `reload`，不要在操作里逐个刷新。
 - 测试里两个父提交、内容和时间都相同的提交，编号也相同。要比较两个提交时，先让分支有差别。
 - 智能体的两个接口都翻译成 `agents/mod.rs` 的 `Order` 和 `Event`，其他地方不要判断是哪一个。改动后用真程序跑一遍：替身测不出推送漏洞和丢失的停止，真程序测得出。
 - 给智能体的进程一律用 `agents::command` 启动，它负责清理环境变量和禁止推送。不要把界面的令牌交给智能体。
@@ -127,16 +129,18 @@ Git 和服务：
 - 用户同意之前会执行的东西只能用允许清单（`domain/trial.rs`、`domain/proposal.rs`），不要改成禁止清单：Git 的长选项能缩写，`--no-dry-run` 能推翻 `--dry-run`。判断一行命令时用 `git_command/shell.rs` 的 `only_git`，不要按空格拆；改了它就跑 `tests/shell_words.rs`，它和真的 bash 对照。改了命令的分类或清单就用 `ROUNDS=3000 SEED=<任意数>` 多跑几次 `tests/harmless.rs`。
 - 会删掉东西的按钮用 `kind="remove"`（经典界面自己的 `Button` 是 `tone="remove"`），不要用 `quiet` 或自己加颜色。
 - 表示结果的标签（通过、失败、取消……）用 `parts/results.ts` 的 `RESULTS`，不要自己配颜色；测试用 `e2e/checks.ts` 的 `colourOf`。
-- 指向外部网站的链接用 `parts/OutLink.tsx` 的 `GitHubLink` 或 `OutLink`，不要直接写 `<a>`。
-- 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、解决冲突、加入 `.gitignore`、skill 的项目开关、任务的撤回。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
+- 指向外部网站的链接用 `parts/OutLink.tsx` 的 `GitHubLink` 或 `OutLink`，不要直接写 `<a>`。只有外观特殊的三处例外：登录按钮、仓库卡片、星标数；它们也要带 `target="_blank"` 和 `rel="noreferrer"`。
+- 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、解决冲突、加入 `.gitignore`、skill 的项目开关和安装、任务的撤回。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
+- 项目里的文件只能经过 `Git::media_file` 交给系统的程序打开，并且只限声音和影片，因为打开文件也可能是运行它。见 `docs/DESIGN.md` 5.13。
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
+- 经典界面里盖住页面的部分用 `classic/cover.ts` 的 `useCover`，它负责焦点和 Esc；弹窗用各界面的 `Window` 或 `Dialog`，按钮放在 `footer`，不要放进会滚动的内容里。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 旧版本更新时会调用新版本的 `install --shell`、`serve --port` 和 `open --wait --in-tray`，不要改名或改变意思（ADR-0022）。
 - 往用户的项目里放通用技能包只经过 `skills/pack.rs`：它判断有没有被改过、会不会写到项目外面。放的是链接，指向数据文件夹里唯一的一份；链接含有本机路径，必须用 `Git::hide` 挡在 Git 外面。没得到同意的项目不自动更新。
 - 新的弹窗如果会自己出现，要等别的弹窗关闭（`logic/skillPack.ts` 的 `PackOffer`），并在 `e2e/world.ts` 里默认关掉，否则会挡住其他测试。
 - 打开之后才加载的部件用 `parts/part.tsx` 的 `part`，其他 `import()` 用 `lib/later.ts` 的 `later`，不要直接写 `lazy`；`later.test` 会检查。网络一变，Chrome 会中断正在加载的文件，本机的也算（设计文档 5.18）。后台程序（`Worker`）没加载成时也要能重来。
-- 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。
+- 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。换个视图也要保留的，用 `lib/kept.ts` 的 `useKept`，它会自己登记。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 
 错误码：先在 `crates/domain/src/codes/` 登记（按首位数字分文件），再在三份译文里加 `error.<名称>`，否则测试失败。
@@ -147,7 +151,7 @@ Git 和服务：
 | --- | --- |
 | 功能、命令、安装 | `README.md`、`docs/CHANGELOG.md` |
 | 模块、数据结构、界面规则 | `docs/DESIGN.md` |
-| 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/types.ts`、三份译文 |
+| 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/` 里对应的类型文件、三份译文 |
 | 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
 | 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、`README.md` 的额度表 |
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
@@ -164,7 +168,7 @@ Git 和服务：
 | 窗口的地址或浏览器列表（`window.rs`） | 菜单条目的 `StartupWMClass` 必须和窗口标识一致，见 `docs/DESIGN.md` 5.29 |
 | 窗口外壳 `desktop/` | `shell.spec`；`desktop/scripts/test.sh`，它在看不见的屏幕上跑 `electron.spec` |
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
-| 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
+| 可预览的格式 | `lib/formats.ts`、`lib/fileIcon.ts`、声音和影片还有 `domain/media.rs`（由测试比对）、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
 | 任何依赖的增减和升级 | 运行 `scripts/third_party.py`，更新“关于”页的清单 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进不可商用的程序，不能是 GPL 或 AGPL（ADR-0028） |
