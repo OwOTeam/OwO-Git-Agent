@@ -621,11 +621,9 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 
 ## 8. 路线图
 
-1. 用真实账号验证三家模型；在 Windows 和 macOS 上实际运行。
-2. 桌面窗口：全局快捷键、安装包和系统认可的签名（[方案](plans/2026-12-24-desktop-shell.md)的第 9、10 步）；更新时只下载变了的部分。
-3. AI 工具调用：可以提出具体操作，由用户逐个确认。
-4. 上游影响分析：上游的新提交影响了我用到的哪些部分。
-5. 内网里两台设备同步同一个项目，用配对码建立信任：[方案](plans/2026-12-24-sync-between-devices.md)，尚未实现。
+待办只记在两处，这里不重复：没有单独方案的在 [TODO.md](TODO.md)，有方案的在 [plans/](plans/)。看板读取这些文件，勾选会写回去。
+
+还没有实现的方案：[密钥中心](plans/2026-12-24-key-center.md)、[审计追踪](plans/2026-12-24-audit-trail.md)、[两台设备同步](plans/2026-12-24-sync-between-devices.md)，以及[自己的窗口](plans/2026-12-24-desktop-shell.md)和[更新](plans/2026-12-24-updates-and-autostart.md)里没有打勾的几条。
 
 ## 9. 已知限制
 

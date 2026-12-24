@@ -150,6 +150,7 @@ Git 和服务：
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md` |
 | 重大取舍 | 新增 `docs/adr/` |
+| 新的待办、做完的待办 | `docs/TODO.md`；需要方案的写进 `docs/plans/`。看板会读取这两处，不要另外再记一份 |
 | 目录、命令、约定 | 本文件 |
 
 完成时说明更新了哪些文档；没有更新要说明原因。已发布的变更记录和已采纳的 ADR 不改写。
