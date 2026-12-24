@@ -109,7 +109,8 @@ test('warns before an unsigned tag, and can sign from then on', async ({ page, w
   await page.getByRole('button', { name: 'Create signed tag' }).click();
   await expect.poll(() => gitconfig(world)).toMatch(/\[tag\]\s+gpgSign = true/);
   expect(repo.git('cat-file', 'tag', 'v2')).toContain('BEGIN PGP SIGNATURE');
-  expect(await colourOf(page.getByRole('button', { name: /^Delete v\d$/ }).first())).toBe('red');
+  // Grey while the last action is still running.
+  await expect.poll(() => colourOf(page.getByRole('button', { name: /^Delete v\d$/ }).first())).toBe('red');
   await check(page, `${ui}-tags`);
 });
 
