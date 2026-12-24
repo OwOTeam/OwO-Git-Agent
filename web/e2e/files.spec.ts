@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { diagram, pdf, png, pngWithDiagram, wav } from './samples';
+import { diagram, film, pdf, png, pngWithDiagram, wav } from './samples';
 import { check } from './checks';
 import { expect, open, test, type Repo } from './world';
 
@@ -226,25 +226,7 @@ test('plays sound and film', async ({ page, world }) => {
   await expect(page.locator('audio')).toHaveCount(2);
   await expect(page.getByText('0:01 · 8 kB')).toHaveCount(2);
 
-  // Recorded here, because the browser can and no other program is needed.
-  const film = await page.evaluate(async () => {
-    const canvas = document.createElement('canvas');
-    [canvas.width, canvas.height] = [64, 48];
-    const recorder = new MediaRecorder(canvas.captureStream(20), { mimeType: 'video/webm' });
-    const parts: Blob[] = [];
-    recorder.ondataavailable = (event) => parts.push(event.data);
-    recorder.start();
-    for (let at = 0; at < 8; at++) {
-      canvas.getContext('2d')!.fillRect(at * 8, 0, 8, 48);
-      await new Promise((resolve) => setTimeout(resolve, 60));
-    }
-    await new Promise((resolve) => {
-      recorder.onstop = resolve;
-      recorder.stop();
-    });
-    return [...new Uint8Array(await new Blob(parts).arrayBuffer())];
-  });
-  put(repo, 'clip.webm', Buffer.from(film));
+  put(repo, 'clip.webm', await film(page, 8));
   await page.reload();
   await choose(page, 'clip.webm');
   await expect(page.getByText('64 × 48')).toBeVisible();

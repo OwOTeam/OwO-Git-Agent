@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { deflateRawSync, deflateSync } from 'node:zlib';
 
 /** Small files of many kinds, made here so that nothing binary is stored. */
@@ -43,6 +44,28 @@ export function pngWithDiagram(xml: string): Buffer {
   const text = Buffer.from(`mxfile\0${encodeURIComponent(xml)}`, 'latin1');
   // After the signature and the head.
   return Buffer.concat([picture.subarray(0, 33), chunk('tEXt', text), picture.subarray(33)]);
+}
+
+/** Recorded by the browser, because it can and no other program is needed. */
+export async function film(page: Page, pictures: number): Promise<Buffer> {
+  const bytes = await page.evaluate(async (count) => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [64, 48];
+    const recorder = new MediaRecorder(canvas.captureStream(20), { mimeType: 'video/webm' });
+    const parts: Blob[] = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    recorder.start();
+    for (let at = 0; at < count; at++) {
+      canvas.getContext('2d')!.fillRect((at * 8) % 64, 0, 8, 48);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+    await new Promise((resolve) => {
+      recorder.onstop = resolve;
+      recorder.stop();
+    });
+    return [...new Uint8Array(await new Blob(parts).arrayBuffer())];
+  }, pictures);
+  return Buffer.from(bytes);
 }
 
 /** One second of a tone. */

@@ -131,6 +131,39 @@ async fn edits_only_files_of_the_project() {
 }
 
 #[tokio::test]
+async fn hands_only_sound_and_film_to_other_programs() {
+    let repo = TestRepo::new();
+    repo.write("films/trip.mkv", "film");
+    repo.write("run.sh", "echo");
+    std::fs::create_dir(repo.path.join("folder.mp4")).unwrap();
+    let git = repo.engine();
+    let file = git.media_file("films/trip.mkv").await.unwrap();
+    assert_eq!(file, repo.path.join("films/trip.mkv"));
+    let code = async |path: &str| git.media_file(path).await.unwrap_err().code;
+    for path in [
+        "run.sh",
+        "../trip.mkv",
+        "/tmp/trip.mkv",
+        ".git/trip.mkv",
+        "",
+    ] {
+        assert_eq!(code(path).await, "bad_path", "{path}");
+    }
+    for path in ["gone.mp4", "folder.mp4"] {
+        assert_eq!(code(path).await, "file_missing", "{path}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        // A harmless name that leads to a program, and a folder outside.
+        symlink(repo.path.join("run.sh"), repo.path.join("song.mp3")).unwrap();
+        assert_eq!(code("song.mp3").await, "file_missing");
+        symlink(repo.path.join("films"), repo.path.join("more")).unwrap();
+        assert_eq!(code("more/trip.mkv").await, "bad_path");
+    }
+}
+
+#[tokio::test]
 async fn the_version_follows_binary_files_too() {
     let repo = TestRepo::new();
     let picture = repo.path.join("p.png");

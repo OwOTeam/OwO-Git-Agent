@@ -78,6 +78,8 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   expect(old.data).toContain('hello');
   expect((await on('get', '/content', { path: 'new.txt', place: 'folder' })).data).toBe('1\n');
   expect((await on('get', '/content', { path: 'new.txt', place: 'staged' })).data).toMatchObject({ code: '20410_file_missing' });
+  // Only sound and film are handed to other programs.
+  expect((await on('post', '/play', {}, { path: 'new.txt' })).data).toMatchObject({ code: '20002_bad_path' });
   await on('post', '/edit', {}, { path: 'new.txt', first: 1, old: ['1'], new: ['2'] });
   const stale = await on('post', '/edit', {}, { path: 'new.txt', first: 1, old: ['1'], new: ['3'] });
   expect([stale.status, stale.data.code]).toEqual([409, '30207_file_changed']);

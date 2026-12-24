@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use owo_git_domain::media::is_media;
+
 use super::Git;
 use super::run::pour;
 use crate::archive::{Archive, Listing};
@@ -55,6 +57,21 @@ impl Git {
             }
         }
         Ok(measure.facts())
+    }
+
+    /// A sound or film of the working folder, to be opened by the player of the
+    /// system. Everything else is refused: opening a file could also run it.
+    pub async fn media_file(&self, path: &str) -> Result<PathBuf> {
+        let file = self.inside(path)?;
+        if !is_media(path) {
+            return Err(EngineError::new("bad_path", path));
+        }
+        self.real_folder(path).await?;
+        // A link could have a harmless name and lead to a program.
+        match tokio::fs::symlink_metadata(&file).await {
+            Ok(info) if info.is_file() => Ok(file),
+            _ => Err(EngineError::new("file_missing", path)),
+        }
     }
 
     /// Finds a file and tells its size, before anything of it is read.

@@ -34,6 +34,11 @@ pub(super) const CODES: &[Code] = &[
         "This copy of the program cannot replace itself",
     ),
     code(
+        15,
+        "open_failed",
+        "No program could be started for this file",
+    ),
+    code(
         101,
         "git_not_found",
         "Git is not installed or not in the PATH",

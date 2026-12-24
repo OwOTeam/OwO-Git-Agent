@@ -85,11 +85,11 @@ function Pages({ file, pairs, before, after }: PreviewProps & { pairs: PagePair[
   };
   if (!pair) return <p className="preview-note">{t('diagram.empty')}</p>;
   if (drawn instanceof ApiError) return <Problem error={drawn} />;
-  const sight = (address: string | undefined): Sight | null =>
-    address ? { address, width: drawn.frame.width, height: drawn.frame.height } : null;
+  const sight = (address: string | undefined, source: Blob | null): Sight | null =>
+    address && source ? { address, source, width: drawn.frame.width, height: drawn.frame.height } : null;
   return (
     <>
-      <Compare name={file.path} paper before={sight(addresses.before)} after={sight(addresses.after)}>
+      <Compare name={file.path} paper before={sight(addresses.before, drawn.before)} after={sight(addresses.after, drawn.after)}>
         {pairs.length > 1 && (
           <label className="preview-pick">
             <span>{t('diagram.page')}</span>

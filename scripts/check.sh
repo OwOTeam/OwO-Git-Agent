@@ -51,7 +51,7 @@ start versions python3 scripts/check_versions.py
 start layers python3 scripts/check_layers.py
 # The rules for the glass interface: contrast, amount of colour, variables only.
 # The card with details floats above everything, as menus do.
-start glass-styles python3 scripts/check_ui.py web/src/glass/styles --glass-ok .hover-card
+start glass-styles python3 scripts/check_ui.py web/src/glass/styles --glass-ok .hover-card --glass-ok .large-view__name --glass-ok .large-view__close --glass-ok .large-view__foot
 # The classic interface against the skill it follows, where that is installed.
 start classic-styles python3 scripts/check_classic.py
 # The exported conversation belongs to the owner and stays where it was put.

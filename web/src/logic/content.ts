@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { FileChange, Project } from '../api/types';
 import { mimeOf } from '../lib/formats';
 import { useResource } from '../lib/useResource';
@@ -89,6 +89,22 @@ export function useAddress(blob: Blob | null): string | undefined {
     return () => URL.revokeObjectURL(made);
   }, [blob]);
   return address;
+}
+
+/** The size of a picture in points. */
+export async function measure(source: Blob | string): Promise<{ width: number; height: number }> {
+  const address = typeof source === 'string' ? source : URL.createObjectURL(source);
+  try {
+    const image = new Image();
+    image.src = address;
+    await image.decode().catch(() => {
+      throw new ApiError('preview_failed');
+    });
+    // A drawing without a size of its own is shown at a common one.
+    return { width: image.naturalWidth || 300, height: image.naturalHeight || 150 };
+  } finally {
+    if (address !== source) URL.revokeObjectURL(address);
+  }
 }
 
 /** Loads something from a blob, again only when the blob is another one. */

@@ -22,6 +22,7 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/diff", get(diff))
         .route("/projects/{id}/content", get(content))
         .route("/projects/{id}/facts", get(facts))
+        .route("/projects/{id}/play", post(play))
         .route("/projects/{id}/archive", get(archive))
         .route("/projects/{id}/archive/file", get(archive_file))
         .route("/projects/{id}/edit", post(edit))
@@ -124,6 +125,24 @@ async fn facts(
                 .await?
         }
     })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayRequest {
+    path: String,
+}
+
+/// Opens a sound or film with the player of the system.
+async fn play(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(body): Json<PlayRequest>,
+) -> Done {
+    let file = app.workspace.git(&id)?.media_file(&body.path).await?;
+    open::that_detached(file)
+        .map_err(|error| EngineError::new("open_failed", error.to_string()))?;
+    DONE
 }
 
 fn place_of(name: PlaceName, commit: Option<String>) -> Result<Place, EngineError> {

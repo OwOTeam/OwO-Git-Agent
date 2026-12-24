@@ -165,6 +165,6 @@ function usePagePicture(pdf: PDFDocumentProxy | undefined, number: number | unde
   }, [number, pdf]);
   const fits = drawn && drawn.number === number && drawn.pdf === pdf;
   const address = useAddress(fits ? drawn.blob : null);
-  const sight: Sight | null = fits && address ? { address, width: drawn.width, height: drawn.height } : null;
+  const sight: Sight | null = fits && address ? { address, source: drawn.blob, width: drawn.width, height: drawn.height } : null;
   return { sight, error };
 }

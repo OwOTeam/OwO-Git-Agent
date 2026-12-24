@@ -95,7 +95,9 @@ test('begins with the README, if there is one', async ({ page, world, outside, u
   const home = page.getByRole('region', { name: 'README.md' });
   await expect(home.getByRole('heading', { name: 'Shop' })).toBeVisible();
   // Pictures come from the repository, never from elsewhere.
-  await expect(home.getByRole('img', { name: 'Plan' })).toHaveJSProperty('naturalWidth', 120);
+  const picture = home.getByAltText('Plan');
+  await expect(picture).toHaveJSProperty('naturalWidth', 120);
+  await expect(picture).toHaveRole('button');
   await expect(home.locator('[data-external]')).toHaveCount(1);
   await expect(home.getByRole('link', { name: 'the plan' })).toHaveAttribute('href', 'https://github.com/ann/shop/blob/main/docs/plan.md');
   await check(page, `${ui}-hub-home`);

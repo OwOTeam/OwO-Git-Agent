@@ -96,6 +96,7 @@
 | `GET /diff?path&staged&untracked` | 一个文件的差异 |
 | `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |
 | `GET /facts?path&place&commit&entry&md5` | `{ size, md5 }`：给太大、无法显示的文件用，没有大小上限。`md5=false` 时只取大小，立刻返回；`md5=true` 要读完整个文件，断开连接就停止。`entry` 是压缩包里的路径，密码同下 |
+| `POST /play` | `{ path }`，用系统播放器打开文件夹里的声音或影片。其他后缀、链接和项目外的路径返回 `bad_path` 或 `file_missing`；没有程序能打开时返回 `open_failed` |
 | `GET /archive?path&place&commit`、`GET /archive/file?…&entry` | 压缩包里的文件列表，和其中一个文件的原始字节。密码放在请求头 `x-archive-password`（UTF-8，百分号编码），不放在地址里，因为地址会进日志。需要密码时返回 `archive_password_needed`，不对时返回 `archive_password_wrong`。最多列出 2 万个文件，解开后超过 2 GB 返回 `archive_too_large` |
 | `POST /edit` | `{ path, first, old, new }`：把从第 `first` 行起的 `old` 换成 `new`，行内不含换行符。文件里不是 `old` 时返回 `file_changed` |
 | `POST /stage`、`POST /unstage` | `{ paths }` |

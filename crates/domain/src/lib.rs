@@ -19,6 +19,7 @@ pub mod git_command;
 pub mod history;
 pub mod labels;
 pub mod logo;
+pub mod media;
 pub mod model;
 pub mod plan;
 pub mod prices;

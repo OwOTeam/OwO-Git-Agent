@@ -15,6 +15,7 @@ import { GuideProvider } from './guide';
 import { OpenFileProvider } from './openFile';
 import { PlanProvider } from './plans';
 import { QuotaProvider } from './quota';
+import { LargeViewProvider } from './largeView';
 import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
 import { ShellProvider, useShell } from './shell';
@@ -167,7 +168,9 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                     {desktop && <DesktopLink workspace={workspace} />}
                     <PackOffer project={project} />
                     <OpenFileProvider value={workspace.openFile}>
-                      <Main workspace={workspace} />
+                      <LargeViewProvider>
+                        <Main workspace={workspace} />
+                      </LargeViewProvider>
                     </OpenFileProvider>
                   </PlanProvider>
                 </QuotaProvider>

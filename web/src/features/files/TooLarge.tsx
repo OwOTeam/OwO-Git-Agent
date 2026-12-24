@@ -6,6 +6,7 @@ import type { ChangedFile, Place } from '../../logic/content';
 import { useCopy } from '../../logic/copy';
 import { useFileFacts } from '../../logic/fileFacts';
 import { useKit } from '../../parts/kit';
+import { PlayOutside } from '../preview/PlayOutside';
 
 interface Props {
   project: Project;
@@ -22,6 +23,7 @@ export function TooLarge({ project, file }: Props) {
     <Empty icon={FileQuestion} title={t('file.too_large')}>
       {before && <Facts {...{ project, version }} place={before} title={both ? t('preview.before') : undefined} />}
       {after && <Facts {...{ project, version }} place={after} title={both ? t('preview.after') : undefined} />}
+      {after && <PlayOutside project={project} place={after} />}
     </Empty>
   );
 }

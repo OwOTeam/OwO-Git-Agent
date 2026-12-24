@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { devNull, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import type { InterfaceId } from '../src/api/types';
 
 const PROGRAM = process.env.OWO_GIT_AGENT_BIN ?? join(import.meta.dirname, '../../target/debug/owo-git-agent');
@@ -114,6 +114,8 @@ export class World {
   readonly projects = join(this.folder, 'projects');
   /** More variables for the program. */
   readonly env: Record<string, string> = {};
+  /** What the program asked the system to open, line by line. */
+  readonly opened = join(this.folder, 'opened');
   private service: ChildProcess | undefined;
 
   constructor(ui: InterfaceId) {
@@ -133,6 +135,10 @@ export class World {
     // never reach those of whoever runs the tests.
     writeFileSync(join(this.folder, 'gitconfig'), '[user]\n\tname = Ann\n\temail = ann@example.com\n');
     mkdirSync(join(this.folder, 'gnupg'), { mode: 0o700 });
+    // Opening something would start a real program on the screen of whoever runs the tests.
+    mkdirSync(join(this.folder, 'bin'));
+    const opener = `#!/bin/sh\nprintf '%s\\n' "$1" >> '${this.opened}'\n`;
+    writeFileSync(join(this.folder, 'bin/xdg-open'), opener, { mode: 0o755 });
   }
 
   repo(name: string) {
@@ -159,6 +165,7 @@ export class World {
   private launch(port: number) {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
+      PATH: join(this.folder, 'bin') + delimiter + process.env.PATH,
       OWO_GIT_AGENT_HOME: join(this.folder, 'home'),
       XDG_CONFIG_HOME: join(this.folder, 'config'),
       GIT_CONFIG_GLOBAL: join(this.folder, 'gitconfig'),

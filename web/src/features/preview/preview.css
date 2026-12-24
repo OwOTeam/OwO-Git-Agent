@@ -13,6 +13,11 @@
 .side-by figcaption { display: flex; flex-wrap: wrap; gap: 0 var(--v-gap); align-items: baseline; justify-content: space-between; font-size: var(--v-small); }
 .side-by figcaption span { color: var(--v-muted); }
 .sight { overflow: auto; border: 1px solid var(--v-line); border-radius: var(--v-radius); overscroll-behavior: contain; }
+.sight__open { display: block; width: 100%; min-height: 24px; padding: 0; border: 0; border-radius: inherit; background: none; cursor: zoom-in; }
+.sight__open:focus-visible { outline-offset: -3px; }
+.sight--actual .sight__open { width: max-content; min-width: 100%; }
+.side-by__do { display: flex; align-self: center; }
+.side-by__else { display: grid; gap: var(--v-gap-small); justify-items: start; }
 .sight img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
 .sight--actual { max-height: 75vh; }
 .sight--actual img { max-width: none; }
@@ -35,6 +40,33 @@
 .layers[data-mode='slider'] img:last-child { clip-path: inset(0 calc(100% - var(--share)) 0 0); }
 .layers[data-mode='difference'] { background: #000; }
 .layers[data-mode='difference'] img:last-child { mix-blend-mode: difference; }
+
+/* A picture or a film over the whole window. The ground, and what floats on it, belong to each interface. */
+.large-view { width: auto; max-width: none; height: auto; max-height: none; inset: 0; margin: 0; padding: 0; overflow: hidden; border: 0; background: var(--large-ground); color: var(--v-ink); }
+.large-view[open] { display: block; animation: large-in var(--v-time); }
+@keyframes large-in { from { opacity: 0; } }
+.large-view::backdrop { background: none; }
+.large-view__stage, .large-view__film { position: absolute; inset: 0; overflow: hidden; }
+.large-view__stage { touch-action: none; user-select: none; }
+.large-view__stage img { position: absolute; top: 0; left: 0; max-width: none; border-radius: 2px; cursor: grab; }
+.large-view__stage img:active { cursor: grabbing; }
+.large-view__stage img[data-hidden] { visibility: hidden; }
+.large-view__stage img[data-points] { image-rendering: pixelated; }
+.large-view__stage[data-smooth] img { transition: width var(--v-time), height var(--v-time), transform var(--v-time); }
+.large-view__film { display: grid; place-items: center; padding: calc(var(--v-control-height) + 5 * var(--v-gap-small)) var(--v-gap) var(--v-gap); }
+.large-view__film video { width: 100%; height: 100%; min-height: 0; border-radius: var(--v-radius); object-fit: contain; }
+/* Only the floating parts themselves take clicks: beside them is the picture. */
+.large-view__head { position: absolute; inset: 16px 16px auto; display: flex; gap: var(--v-gap); align-items: center; justify-content: space-between; pointer-events: none; }
+.large-view__foot { position: absolute; inset: auto 0 16px; display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; justify-content: center; width: fit-content; max-width: calc(100% - 32px); margin-inline: auto; padding: 4px; }
+.large-view__head > * { pointer-events: auto; }
+.large-view__name { display: flex; flex-wrap: wrap; gap: 0 var(--v-gap-small); align-items: baseline; min-width: 0; padding: 6px 14px; }
+.large-view__name h2 { min-width: 0; margin: 0; overflow: hidden; font-size: inherit; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* Focused so that screen readers begin here; nothing can be done with it. */
+.large-view__name h2:focus { outline: none; }
+.large-view__name > span { color: var(--v-muted); font-size: var(--v-small); font-variant-numeric: tabular-nums; }
+.large-view__close { flex: none; padding: 4px; }
+.large-view__zoom { display: flex; align-items: center; }
+.large-view__scale { min-width: 3.5rem; font-variant-numeric: tabular-nums; text-align: center; }
 
 /* What changed in a diagram, in words */
 .diagram-changes { display: grid; gap: var(--v-gap-small); }
@@ -154,5 +186,6 @@
 
 @media (forced-colors: active) {
   .md-row:not([data-type='same']) .md-cell, .change-sign { border: 1px solid; }
-  .sight { forced-color-adjust: none; }
+  .sight, .large-view__stage img { forced-color-adjust: none; }
+  .large-view__name, .large-view__close, .large-view__foot { border: 1px solid; }
 }

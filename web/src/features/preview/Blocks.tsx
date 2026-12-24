@@ -1,10 +1,11 @@
 import { ArrowDown } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type RefObject, type SyntheticEvent } from 'react';
 import { useI18n } from '../../i18n';
 import type { Row } from '../../lib/align';
 import type { Block } from '../../lib/blocks';
 import { buildBlock, type PageLink } from '../../lib/markdown';
 import { changedRanges, markRanges } from '../../lib/words';
+import { useLargePicture } from '../../logic/largeView';
 import { useKit } from '../../parts/kit';
 import { useHighlighter } from '../code';
 
@@ -133,9 +134,26 @@ function Line({ row, both, pictures, link, outside }: { row: Row<Block> } & Omit
   );
 }
 
+/** Signs and badges in a line of text are not worth a view of their own. */
+const WORTH = 48;
+
+/** Lets a picture be opened in large, with the keyboard as well. One that is a link stays a link. */
+function offerLarge(image: HTMLImageElement, name: string) {
+  const [wide, high] = [image.naturalWidth || 300, image.naturalHeight || 150];
+  const width = Math.min(wide, Number(image.getAttribute('width')) || wide);
+  if (width < WORTH || (high * width) / wide < WORTH || image.closest('a[href]')) return;
+  image.dataset.large = '';
+  image.tabIndex = 0;
+  image.role = 'button';
+  image.ariaLabel = name;
+}
+
 function Part({ part, block, load }: { part: DocumentFragment; block: Block; load: LoadPicture }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
+  const openLarge = useLargePicture();
+  /** What the pictures on the page were made of. */
+  const sources = useRef(new WeakMap<HTMLImageElement, Blob>());
   useLayoutEffect(() => {
     box.current?.replaceChildren(part.cloneNode(true));
   }, [part]);
@@ -143,6 +161,11 @@ function Part({ part, block, load }: { part: DocumentFragment; block: Block; loa
   useEffect(() => {
     let current = true;
     const addresses: string[] = [];
+    for (const image of box.current?.querySelectorAll('img') ?? []) {
+      const offer = () => current && offerLarge(image, t('preview.enlarge_name', { name: image.alt || '…' }));
+      if (image.complete && image.naturalWidth) offer();
+      else image.addEventListener('load', offer, { once: true });
+    }
     for (const image of box.current?.querySelectorAll<HTMLImageElement>('img[data-file]') ?? []) {
       load(image.dataset.file!)
         .then((blob) => {
@@ -157,6 +180,7 @@ function Part({ part, block, load }: { part: DocumentFragment; block: Block; loa
           }
           const address = URL.createObjectURL(blob);
           addresses.push(address);
+          sources.current.set(image, blob);
           image.src = address;
         })
         // The alternative text says what is missing.
@@ -167,7 +191,16 @@ function Part({ part, block, load }: { part: DocumentFragment; block: Block; loa
       addresses.forEach((address) => URL.revokeObjectURL(address));
     };
   }, [part, load, t]);
-  const text = <div className="md-text" ref={box} />;
+  const enlarge = (event: SyntheticEvent) => {
+    const image = (event.target as Element).closest<HTMLImageElement>('img[data-large]');
+    if (!image) return;
+    event.preventDefault();
+    void openLarge(image.alt, sources.current.get(image) ?? image.src);
+  };
+  const onKeys = (event: KeyboardEvent) => {
+    if (event.key === 'Enter' || event.key === ' ') enlarge(event);
+  };
+  const text = <div className="md-text" ref={box} onClick={enlarge} onKeyDown={onKeys} />;
   if (!block.label && !block.indent && !block.mark) return text;
   return (
     <div className="md-item" data-mark={block.mark} style={{ marginInlineStart: `${(block.indent ?? 0) * 1.5}em` }}>

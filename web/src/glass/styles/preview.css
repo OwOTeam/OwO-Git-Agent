@@ -1,5 +1,5 @@
 /* 预览和就地编辑在这套界面里的颜色与尺寸。布局在 features/preview/preview.css */
-:is(.right,.side,.left,.tabs,.window){--v-gap:var(--s4);--v-gap-small:var(--s2);--v-radius:var(--r2);--v-title:var(--f5);--v-radius-small:var(--r1);--v-small:var(--f2);--v-line:var(--line);--v-control:var(--strong);--v-control-height:var(--ctl);--v-muted:var(--muted);--v-ink:var(--ink);--v-ground:var(--card);--v-field:var(--field);--v-soft:var(--fill);--v-code:color-mix(in srgb,var(--ink) 7%,transparent);--v-accent:var(--act);--v-link:var(--act-ink);--v-add:var(--add);--v-add-soft:var(--add-soft);--v-del:var(--del);--v-del-soft:var(--del-soft);--v-mono:var(--mono);--v-sans:var(--sans);--v-hover:var(--hover);--v-pick:var(--pick);--v-tree-row:28px;--v-radius-tag:var(--rt);--v-time:var(--fast) var(--ease)}
+:is(.right,.side,.left,.tabs,.window,.large-view){--v-gap:var(--s4);--v-gap-small:var(--s2);--v-radius:var(--r2);--v-title:var(--f5);--v-radius-small:var(--r1);--v-small:var(--f2);--v-line:var(--line);--v-control:var(--strong);--v-control-height:var(--ctl);--v-muted:var(--muted);--v-ink:var(--ink);--v-ground:var(--card);--v-field:var(--field);--v-soft:var(--fill);--v-code:color-mix(in srgb,var(--ink) 7%,transparent);--v-accent:var(--act);--v-link:var(--act-ink);--v-add:var(--add);--v-add-soft:var(--add-soft);--v-del:var(--del);--v-del-soft:var(--del-soft);--v-mono:var(--mono);--v-sans:var(--sans);--v-hover:var(--hover);--v-pick:var(--pick);--v-tree-row:28px;--v-radius-tag:var(--rt);--v-time:var(--fast) var(--ease)}
 /* 代码编辑器在 shadow root 里，只能通过这些变量取到颜色 */
 :is(.right,.left){--code-ink:var(--ink);--code-ground:var(--card);--code-quiet:var(--muted);--code-line:var(--hover);--code-selection:var(--act-soft);--code-match:var(--press);--code-focus:var(--focus);--code-panel:var(--group);--code-border:var(--line);--code-control:var(--strong);--code-keyword:var(--act-ink);--code-string:var(--add);--code-value:var(--alarm-ink);--code-type:var(--calc);--code-font:var(--mono);--code-size:var(--f2)}
 /* 打开的文件占满整宽；wiki 和 GitHub 左边是目录，窄一些 */
@@ -14,3 +14,6 @@
 /* 卡片会裁掉直角，所以最后一段的编辑框用和卡片一样的圆角 */
 .diff .part:last-child>.editor:last-child{border-radius:0 0 var(--r2) var(--r2)}
 .part-do{display:flex;flex:none;gap:var(--s1);align-items:center}
+/* 大图：内容占满窗口，标题、关闭和缩放是浮在上面的玻璃 */
+.large-view{--large-ground:color-mix(in srgb,var(--group) 97%,transparent)}
+.large-view__name,.large-view__close,.large-view__foot{background:var(--glass-thick);backdrop-filter:var(--glass-fx);border-radius:var(--r3);box-shadow:var(--rim),var(--shadow)}
