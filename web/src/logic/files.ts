@@ -8,6 +8,7 @@ import { buildTree, findFiles, foldersOf, visibleRows, type TreeRow } from '../l
 import { useResource } from '../lib/useResource';
 import { keepsText } from '../lib/unsaved';
 import { readFile } from './content';
+import { useIgnoredFiles } from './ignored';
 import { useAction, useShell } from './shell';
 
 const MOST_HITS = 200;
@@ -18,7 +19,7 @@ export function useFiles(project: Project, opened: string | undefined) {
   const base = `/projects/${project.id}`;
   const list = useResource(project.id, () => api.get<{ files: string[]; truncated: boolean }>(`${base}/files`), 15_000);
   const status = useResource(project.id, () => api.get<Status>(`${base}/status`), 8000);
-  useChanged(project.id, status.reload);
+  useChanged(project.id, () => Promise.all([list.reload(), status.reload()]));
   const key = OPEN_KEY + project.id;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(JSON.parse(localStorage.getItem(key) ?? '[]')));
   const [query, setQuery] = useState('');
@@ -32,11 +33,26 @@ export function useFiles(project: Project, opened: string | undefined) {
   }, [opened]);
 
   const files = list.data?.files;
-  const tree = useMemo(() => buildTree(files ?? []), [files]);
+  const left = useIgnoredFiles(project, open);
+  // Both lists are read one after the other, so for a moment a file can be in both.
+  const ignored = useMemo(() => {
+    const known = new Set(files);
+    return left.paths.filter((path) => !known.has(path));
+  }, [files, left.paths]);
+  const tree = useMemo(() => buildTree(files ?? [], ignored), [files, ignored]);
   const rows = useMemo<TreeRow[]>(() => {
-    if (!query.trim()) return visibleRows(tree, open);
-    return findFiles(files ?? [], query, MOST_HITS).map((path) => ({ path, name: path, depth: 0, folder: false, open: false }));
-  }, [tree, files, open, query]);
+    const marked = new Set(ignored);
+    if (!query.trim()) return visibleRows(tree, open, marked);
+    const all = [...(files ?? []), ...ignored.filter((path) => !path.endsWith('/'))];
+    return findFiles(all, query, MOST_HITS).map((path) => ({
+      path,
+      name: path,
+      depth: 0,
+      folder: false,
+      open: false,
+      ignored: marked.has(path),
+    }));
+  }, [tree, files, ignored, open, query]);
 
   const { data } = status;
   const marks = useMemo(() => {
@@ -59,6 +75,7 @@ export function useFiles(project: Project, opened: string | undefined) {
       change(next);
     },
     foldAll: () => change(new Set()),
+    ignored: left,
   };
 }
 
@@ -69,7 +86,12 @@ export interface TextPlace {
   /** Different for every text. */
   key: string;
   read: () => Promise<Blob>;
-  save: (old: string[], fresh: string[]) => Promise<unknown>;
+  /** `whole` is the same as two texts. */
+  save: (old: string[], fresh: string[], whole: { old: string; fresh: string }) => Promise<unknown>;
+  /** Shows what saving would do, and asks. Undoing does not ask again. */
+  agree?: (fresh: string) => Promise<boolean>;
+  /** Not read again and again, because reading it takes work. */
+  still?: boolean;
 }
 
 interface Draft {
@@ -114,7 +136,7 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
       const bytes = tooLarge ? new ArrayBuffer(0) : await blob.arrayBuffer();
       return { text: tooLarge ? null : readText(bytes), tooLarge, size: blob.size, version: `${blob.size}:${stamp(bytes)}` };
     },
-    small ? 5000 : 0,
+    small && !place.still ? 5000 : 0,
   );
   const draft = drafts.get(place.key);
   const set = (next: Draft | null) => {
@@ -126,11 +148,12 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
   const now = file.data?.text ?? null;
   const send = async (from: string, to: string) => {
     const [one, two] = [unify(from), unify(to)];
-    await place.save(fileLines(one, one.endsWith('\n')), fileLines(two, one.endsWith('\n')));
+    await place.save(fileLines(one, one.endsWith('\n')), fileLines(two, one.endsWith('\n')), { old: one, fresh: two });
   };
   const save = () => {
     if (!draft || draft.text === unify(draft.original)) return Promise.resolve(false);
     return run('save', async () => {
+      if (place.agree && !(await place.agree(draft.text))) return;
       try {
         await send(draft.original, draft.text);
       } catch (reason) {

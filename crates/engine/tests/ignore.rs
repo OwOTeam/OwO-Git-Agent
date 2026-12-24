@@ -178,3 +178,85 @@ async fn does_not_look_through_links() {
         assert_eq!(error.code, "bad_path", "{folder}");
     }
 }
+
+#[tokio::test]
+async fn offers_rules_for_a_new_file() {
+    let repo = shop();
+    let git = repo.engine();
+    let path = "sub/mixed/new.txt";
+    let choices = git.rule_choices(path).await.unwrap();
+    let found: Vec<_> = choices
+        .iter()
+        .map(|choice| (choice.place, choice.rules[0].rule.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (RulePlace::Project, "/sub/mixed/new.txt"),
+            (RulePlace::Project, "/mixed/new.txt"),
+            (RulePlace::Copy, "/sub/mixed/new.txt"),
+        ]
+    );
+    // Each of them does what it says.
+    for choice in &choices {
+        for rule in &choice.rules {
+            let trial = git.try_rules(choice.place, &choice.path, &rule.text, 10);
+            let more = trial.await.unwrap().more.paths;
+            assert_eq!(more, [path], "{} in {}", rule.rule, choice.path);
+        }
+    }
+    let error = git.rule_choices("known.log").await.unwrap_err();
+    assert_eq!(error.code, "git_already_tracked");
+
+    // Without any rules, the file at the top is offered and can be made.
+    let bare = TestRepo::new();
+    bare.write("a [1].txt", "x\n");
+    let git = bare.engine();
+    let choice = git.rule_choices("a [1].txt").await.unwrap().remove(0);
+    let rule = &choice.rules[0];
+    let save = git.save_rules(choice.place, &choice.path, &choice.text, &rule.text);
+    save.await.unwrap();
+    assert_eq!(bare.git(&["status", "--porcelain"]).trim(), "?? .gitignore");
+}
+
+#[tokio::test]
+async fn rules_keep_their_line_ends_and_their_bytes() {
+    let repo = TestRepo::new();
+    let git = repo.engine();
+    repo.write(".gitignore", "a\r\nb\r\n");
+    let save = git.save_rules(RulePlace::Project, ".gitignore", "a\nb\n", "a\nc\n");
+    save.await.unwrap();
+    assert_eq!(repo.read(".gitignore"), "a\r\nc\r\n");
+
+    let file = repo.path.join(".gitignore");
+    std::fs::write(&file, b"caf\xe9\n").unwrap();
+    let shown = git.ignore_rules(1).await.unwrap().files[0].text.clone();
+    let save = git.save_rules(RulePlace::Project, ".gitignore", &shown, "x\n");
+    assert_eq!(save.await.unwrap_err().code, "not_text");
+    assert_eq!(std::fs::read(&file).unwrap(), b"caf\xe9\n");
+}
+
+#[tokio::test]
+async fn forgets_files_that_a_rule_names() {
+    let repo = shop();
+    let git = repo.engine();
+    let list = |names: &[&str]| -> Vec<String> { names.iter().map(|&name| name.into()).collect() };
+    let known = list(&["known.log"]);
+    let status = repo.git(&["status", "--porcelain"]);
+    assert_eq!(git.stop_tracking(&known, true).await.unwrap(), known);
+    // Only a trial.
+    assert_eq!(repo.git(&["status", "--porcelain"]), status);
+    // No rule names the second one, so it would come back as a new file.
+    for wrong in [list(&["known.log", "file.txt"]), list(&["sub"]), list(&[])] {
+        let error = git.stop_tracking(&wrong, false).await.unwrap_err();
+        assert_eq!(error.code, "git_outdated_view", "{wrong:?}");
+    }
+    git.stop_tracking(&known, false).await.unwrap();
+    assert_eq!(repo.read("known.log"), "1\n");
+    assert!(
+        repo.git(&["status", "--porcelain"])
+            .contains("D  known.log")
+    );
+    git.unstage(&known).await.unwrap();
+    assert_eq!(repo.git(&["status", "--porcelain"]), status);
+}

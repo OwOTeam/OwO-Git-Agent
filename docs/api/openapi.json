@@ -6312,9 +6312,38 @@
    }
   },
   "/projects/{id}/ignore": {
-   "post": {
-    "summary": "Add an untracked file to .gitignore",
-    "operationId": "postProjectsIdIgnore",
+   "get": {
+    "summary": "Files with rules for ignored files",
+    "operationId": "getProjectsIdIgnore",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IgnoreRules"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Write the rules, if the file is still as the user saw it",
+    "operationId": "putProjectsIdIgnore",
     "parameters": [
      {
       "name": "id",
@@ -6336,10 +6365,26 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-         "path"
+         "place",
+         "path",
+         "old",
+         "new"
         ],
         "properties": {
+         "place": {
+          "type": "string",
+          "enum": [
+           "project",
+           "copy"
+          ]
+         },
          "path": {
+          "type": "string"
+         },
+         "old": {
+          "type": "string"
+         },
+         "new": {
           "type": "string"
          }
         }
@@ -10589,6 +10634,305 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Autostart"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/files": {
+   "get": {
+    "summary": "Ignored files, or those directly in one ignored folder",
+    "operationId": "getProjectsIdIgnoreFiles",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "folder",
+      "in": "query",
+      "required": false,
+      "description": "Relative to the project, with `/`",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ignored"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/reason": {
+   "get": {
+    "summary": "The rule that ignores a path",
+    "operationId": "getProjectsIdIgnoreReason",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "description": "A folder ends with a slash",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "reason"
+         ],
+         "properties": {
+          "reason": {
+           "anyOf": [
+            {
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "path",
+              "source",
+              "line",
+              "rule"
+             ],
+             "properties": {
+              "path": {
+               "type": "string"
+              },
+              "source": {
+               "type": "string"
+              },
+              "line": {
+               "type": "integer",
+               "minimum": 0
+              },
+              "rule": {
+               "type": "string"
+              }
+             }
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/choices": {
+   "get": {
+    "summary": "Rules that would ignore a new file, and where they can go",
+    "operationId": "getProjectsIdIgnoreChoices",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "description": "A file that is not tracked",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RuleChoice"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/trial": {
+   "post": {
+    "summary": "What new rules would change. Writes nothing",
+    "operationId": "postProjectsIdIgnoreTrial",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "place",
+         "path",
+         "text"
+        ],
+        "properties": {
+         "place": {
+          "type": "string",
+          "enum": [
+           "project",
+           "copy"
+          ]
+         },
+         "path": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RuleTrial"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/untrack": {
+   "post": {
+    "summary": "Stop tracking files that a rule names. They stay on the disk",
+    "operationId": "postProjectsIdIgnoreUntrack",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "paths",
+         "dry"
+        ],
+        "properties": {
+         "paths": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "dry": {
+          "type": "boolean",
+          "description": "Only says which files it would be"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "paths"
+         ],
+         "properties": {
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
         }
        }
       }
@@ -17503,6 +17847,185 @@
        "type": "string"
       },
       "description": "Where copies with changes of the user are now"
+     }
+    }
+   },
+   "IgnoreRules": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "files",
+     "without_effect",
+     "more"
+    ],
+    "properties": {
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "place",
+        "path",
+        "text"
+       ],
+       "properties": {
+        "place": {
+         "type": "string",
+         "enum": [
+          "project",
+          "copy",
+          "user"
+         ],
+         "description": "`copy` is `info/exclude`, `user` is `core.excludesFile`"
+        },
+        "path": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "without_effect": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Tracked files that a rule names"
+     },
+     "more": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Ignored": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "paths",
+     "more"
+    ],
+    "properties": {
+     "paths": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Folders end with a slash. At most 2,000"
+     },
+     "more": {
+      "type": "boolean"
+     }
+    }
+   },
+   "RuleTrial": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "more",
+     "less"
+    ],
+    "properties": {
+     "more": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "paths",
+       "count"
+      ],
+      "properties": {
+       "paths": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "At most 200"
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "description": "Would be ignored"
+     },
+     "less": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "paths",
+       "count"
+      ],
+      "properties": {
+       "paths": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "At most 200"
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "description": "Would show up as new"
+     }
+    }
+   },
+   "RuleChoice": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "place",
+     "path",
+     "text",
+     "rules"
+    ],
+    "properties": {
+     "place": {
+      "type": "string",
+      "enum": [
+       "project",
+       "copy"
+      ]
+     },
+     "path": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string",
+      "description": "What is in the file now"
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "scope",
+        "rule",
+        "text"
+       ],
+       "properties": {
+        "scope": {
+         "type": "string",
+         "enum": [
+          "file",
+          "ending",
+          "folder"
+         ]
+        },
+        "rule": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string",
+         "description": "The whole file with the rule"
+        }
+       }
+      }
      }
     }
    }

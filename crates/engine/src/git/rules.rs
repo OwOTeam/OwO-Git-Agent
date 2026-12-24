@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use owo_git_domain::ignore::has_rules;
+use owo_git_domain::ignore::{Scope, has_rules, rules_for, with_rule};
 use serde::Serialize;
 
 use super::Git;
@@ -27,6 +27,24 @@ pub struct Affected {
     /// The first ones.
     pub paths: Vec<String>,
     pub count: usize,
+}
+
+/// A file with rules that could name another file, and how.
+#[derive(Debug, Serialize)]
+pub struct RuleChoice {
+    pub place: RulePlace,
+    pub path: String,
+    /// What is in it now. Saving asks for it.
+    pub text: String,
+    pub rules: Vec<NewRule>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NewRule {
+    pub scope: Scope,
+    pub rule: String,
+    /// The whole file with this rule.
+    pub text: String,
 }
 
 type Names = BTreeSet<Vec<u8>>;
@@ -72,10 +90,103 @@ impl Git {
         new: &str,
     ) -> Result<()> {
         let file = self.rules_to_change(place, path).await?;
-        if read_rules(&file).await?.unwrap_or_default() != old {
+        let now = read_rules(&file).await?.unwrap_or_default();
+        // Reading replaces what is no text. Written back, it would be lost.
+        if now.contains(char::REPLACEMENT_CHARACTER) {
+            return Err(EngineError::new("not_text", path));
+        }
+        // Editors only know one kind of line end. The file keeps its own.
+        let plain = |text: &str| text.replace("\r\n", "\n");
+        if plain(&now) != plain(old) {
             return Err(EngineError::new("file_changed", path));
         }
-        write(&file, new.as_bytes()).await
+        let mut text = plain(new);
+        if now.contains("\r\n") {
+            text = text.replace('\n', "\r\n");
+        }
+        write(&file, text.as_bytes()).await
+    }
+
+    /// Where and how a new file could be ignored. Only for files Git does not
+    /// know yet: for others, a rule has no effect.
+    pub async fn rule_choices(&self, path: &str) -> Result<Vec<RuleChoice>> {
+        self.inside(path)?;
+        let known = self.run(&["ls-files", "-z", "--", path]).await?;
+        if !known.is_empty() {
+            return Err(EngineError::new("git_already_tracked", path));
+        }
+        let mut choices = Vec::new();
+        let mut folder = "";
+        loop {
+            let file = if folder.is_empty() {
+                ".gitignore".to_owned()
+            } else {
+                format!("{folder}/.gitignore")
+            };
+            let there = self.real_folder(&file).await.is_ok();
+            let text = read_rules(&self.path().join(&file))
+                .await?
+                .filter(|_| there);
+            // The one at the top can be made, others only if they are in use.
+            if folder.is_empty() || text.is_some() {
+                let text = text.unwrap_or_default();
+                choices.push(choice(RulePlace::Project, file, text, path, folder));
+            }
+            let start = if folder.is_empty() {
+                0
+            } else {
+                folder.len() + 1
+            };
+            let Some(end) = path[start..].find('/') else {
+                break;
+            };
+            folder = &path[..start + end];
+        }
+        let own = self.exclude_file().await?;
+        let text = read_rules(&own).await?.unwrap_or_default();
+        let own = own.to_string_lossy().into_owned();
+        choices.push(choice(RulePlace::Copy, own, text, path, ""));
+        Ok(choices)
+    }
+
+    /// Lets Git forget files that are ignored anyway. They stay on the disk.
+    /// With `dry`, it only says which ones that would be.
+    pub async fn stop_tracking(&self, paths: &[String], dry: bool) -> Result<Vec<String>> {
+        for path in paths {
+            self.inside(path)?;
+        }
+        let listed = |first: &[&str]| -> Vec<String> {
+            let words = first.iter().map(|word| (*word).to_owned());
+            words.chain(paths.iter().cloned()).collect()
+        };
+        let list = listed(&[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--ignored",
+            "--exclude-standard",
+            "--",
+        ]);
+        let list: Vec<&str> = list.iter().map(String::as_str).collect();
+        let output = self.run(&list).await?;
+        let found: BTreeSet<String> = String::from_utf8_lossy(&output)
+            .split('\0')
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect();
+        // Anything else would show up as new and could be committed again.
+        let wanted: BTreeSet<String> = paths.iter().cloned().collect();
+        if paths.is_empty() || found != wanted {
+            return Err(EngineError::code("git_outdated_view"));
+        }
+        let mut args = vec!["rm", "--cached", "--quiet"];
+        if dry {
+            args.push("--dry-run");
+        }
+        let args = listed(&[&args[..], &["--"]].concat());
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        self.run(&args).await?;
+        Ok(found.into_iter().collect())
     }
 
     /// Only files with rules can be changed this way, and never those that
@@ -170,6 +281,20 @@ impl Mirror {
             }
             _ => Err(failure(&output)),
         }
+    }
+}
+
+fn choice(place: RulePlace, file: String, text: String, path: &str, folder: &str) -> RuleChoice {
+    let rules = rules_for(path, folder).into_iter().map(|(scope, rule)| {
+        let text = with_rule(&text, &rule);
+        NewRule { scope, rule, text }
+    });
+    let rules = rules.collect();
+    RuleChoice {
+        place,
+        path: file,
+        text,
+        rules,
     }
 }
 

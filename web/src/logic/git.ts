@@ -125,17 +125,6 @@ export function useGit(project: Project) {
       t('branch.deleted', { branch: branch.name }),
     );
   };
-  const ignore = async (path: string) => {
-    const agreed = await confirm({
-      title: t('git.ignore_title'),
-      lines: [t('git.ignore_text')],
-      items: [path],
-      confirm: t('git.ignore'),
-      easy: true,
-    });
-    if (agreed) await act('ignore', () => api.post(`${base}/ignore`, { path }), t('git.ignored'));
-  };
-
   const askRemote = (title: string, remote?: Remote) =>
     ask({
       title,
@@ -208,7 +197,6 @@ export function useGit(project: Project) {
     rename,
     follow,
     removeRemoteBranch,
-    ignore,
     addRemote,
     changeRemote,
     renameRemote,

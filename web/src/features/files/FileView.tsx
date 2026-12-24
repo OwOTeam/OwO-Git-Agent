@@ -7,6 +7,7 @@ import type { ChangedFile } from '../../logic/content';
 import { useProjectFile } from '../../logic/files';
 import { FileIcon } from '../../parts/FileIcon';
 import { useKit } from '../../parts/kit';
+import { Reason } from '../ignore/Reason';
 import { FileContent } from '../preview/FileContent';
 import { EditActions, Editor, Refused } from './TextPane';
 import { FileProblem, TooLarge } from './TooLarge';
@@ -50,6 +51,7 @@ export function FileView({ project, path, onClose }: Props) {
               {t('common.close')}
             </Button>
           </div>
+          <Reason project={project} path={path} />
         </header>
         <Refused state={state} />
         {error && !data && <FileProblem {...{ project, error }} file={shown} onRetry={state.file.reload} />}

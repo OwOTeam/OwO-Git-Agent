@@ -23,6 +23,7 @@
 .tree-row__mark { flex: none; color: var(--v-muted); font: 600 var(--v-small)/1 var(--v-mono); text-decoration: none; }
 .tree-row[data-kind-of='added'] .tree-row__mark, .tree-row[data-kind-of='untracked'] .tree-row__mark { color: var(--v-add); }
 .tree-row[data-kind-of='deleted'] .tree-row__mark { color: var(--v-del); }
+.tree-row[data-ignored] .tree-row__name { color: var(--v-muted); font-style: italic; }
 .tree-row__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--v-control); }
 
 /* What is known of a file that is too large to be shown */

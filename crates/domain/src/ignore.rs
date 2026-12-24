@@ -49,6 +49,72 @@ pub fn parse_ignored(output: &str) -> Vec<String> {
     kept
 }
 
+/// How much a new rule covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    File,
+    /// All files with the same ending.
+    Ending,
+    /// The folder the file is in, with everything in it.
+    Folder,
+}
+
+/// Possible rules for a file, written for a file with rules in `folder`, which
+/// is empty at the top of the project. Empty if the file is not below it.
+pub fn rules_for(path: &str, folder: &str) -> Vec<(Scope, String)> {
+    let inside = match folder {
+        "" => Some(path),
+        _ => path
+            .strip_prefix(folder)
+            .and_then(|rest| rest.strip_prefix('/')),
+    };
+    let Some(inside) = inside.filter(|inside| !inside.is_empty()) else {
+        return Vec::new();
+    };
+    let mut rules = vec![(Scope::File, format!("/{}", literal(inside)))];
+    let (around, name) = inside.rsplit_once('/').unwrap_or(("", inside));
+    // `.env` is a name and not an ending.
+    if let Some((start, ending)) = name.rsplit_once('.')
+        && !start.is_empty()
+        && !ending.is_empty()
+    {
+        rules.push((Scope::Ending, format!("*.{}", literal(ending))));
+    }
+    if !around.is_empty() {
+        rules.push((Scope::Folder, format!("/{}/", literal(around))));
+    }
+    rules
+}
+
+/// The text of a file with one more rule at its end.
+pub fn with_rule(text: &str, rule: &str) -> String {
+    let line = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let gap = if text.is_empty() || text.ends_with('\n') {
+        ""
+    } else {
+        line
+    };
+    format!("{text}{gap}{rule}{line}")
+}
+
+/// Marks what would otherwise be a pattern.
+fn literal(name: &str) -> String {
+    let mut text = String::new();
+    for letter in name.chars() {
+        if matches!(letter, '*' | '?' | '[' | '\\') {
+            text.push('\\');
+        }
+        text.push(letter);
+    }
+    // Git ignores spaces at the end unless they are marked.
+    if text.ends_with(' ') {
+        text.pop();
+        text.push_str("\\ ");
+    }
+    text
+}
+
 /// Whether this is a file with rules for the folder it is in.
 pub fn has_rules(path: &str) -> bool {
     path.rsplit('/').next() == Some(".gitignore")
@@ -78,6 +144,36 @@ mod tests {
             parse_ignored(list),
             ["a/c/1.log", "b-2/", "b.txt", "b/"].map(str::to_owned)
         );
+    }
+
+    #[test]
+    fn writes_rules_of_different_reach() {
+        use Scope::{Ending, File, Folder};
+        let rules = |path, folder| {
+            let rules = rules_for(path, folder);
+            rules
+                .into_iter()
+                .map(|(scope, rule)| (scope, rule.leak() as &str))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            rules("a/b c/x[1].log", ""),
+            [
+                (File, "/a/b c/x\\[1].log"),
+                (Ending, "*.log"),
+                (Folder, "/a/b c/")
+            ]
+        );
+        assert_eq!(
+            rules("a/b/x.log", "a/b"),
+            [(File, "/x.log"), (Ending, "*.log")]
+        );
+        assert_eq!(rules(".env", ""), [(File, "/.env")]);
+        assert_eq!(rules("x ", ""), [(File, "/x\\ ")]);
+        assert!(rules("ab/x", "a").is_empty() && rules("a", "a").is_empty());
+        assert_eq!(with_rule("", "/x"), "/x\n");
+        assert_eq!(with_rule("a", "/x"), "a\n/x\n");
+        assert_eq!(with_rule("a\r\n", "/x"), "a\r\n/x\r\n");
     }
 
     #[test]

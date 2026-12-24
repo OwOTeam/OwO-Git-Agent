@@ -25,6 +25,7 @@ import {
 import type { Branch, ChangeKind, Commit, FileChange, Project, Stash, Status, Tag } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MenuEntry } from '../lib/menu';
+import type { TreeRow } from '../lib/tree';
 import { canIntegrate, type useStashes } from './branches';
 import { useGit } from './git';
 import type { Tags } from './tags';
@@ -191,8 +192,8 @@ export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: 
       },
       null,
       { label: t('file.copy_path'), icon: Copy, run: () => void git.copy(file.path) },
-      ...(file.kind === 'untracked' && onStage
-        ? [{ label: t('git.ignore'), icon: EyeOff, run: () => void git.ignore(file.path) }]
+      ...(file.kind === 'untracked' && !commit
+        ? [{ label: t('git.ignore'), icon: EyeOff, run: () => tools.open({ kind: 'ignore_file', project, path: file.path }) }]
         : []),
       null,
       ...(onDiscard ? [{ label: t('changes.discard'), icon: Trash2, danger: true, run: () => onDiscard(file) }] : []),
@@ -205,8 +206,22 @@ export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: 
 export function useTreeMenu(project: Project, onOpen: (path: string) => void) {
   const { t } = useI18n();
   const { entries, git } = useFileMenu({ project });
-  return (path: string, folder: boolean, kind: ChangeKind = 'modified'): MenuEntry[] =>
-    folder
+  const tools = useTools();
+  // Git knows nothing about ignored files, so there is no history to show.
+  const ignored = (path: string, folder: boolean): MenuEntry[] => [
+    ...(folder ? [] : [{ label: t('tree.open'), icon: FileText, run: () => onOpen(path) }]),
+    {
+      label: t('ignore.why'),
+      icon: EyeOff,
+      run: () => tools.open({ kind: 'ignored', project, path: folder ? `${path}/` : path }),
+    },
+    null,
+    { label: t('file.copy_path'), icon: Copy, run: () => void git.copy(path) },
+  ];
+  return ({ path, folder, ignored: left }: TreeRow, kind: ChangeKind = 'modified'): MenuEntry[] =>
+    left
+      ? ignored(path, folder)
+      : folder
       ? [{ label: t('file.copy_path'), icon: Copy, run: () => void git.copy(path) }]
       : [
           { label: t('tree.open'), icon: FileText, disabled: kind === 'deleted', run: () => onOpen(path) },

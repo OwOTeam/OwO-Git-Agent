@@ -19,6 +19,15 @@ describe('the tree of files', () => {
     expect(rows.find((row) => row.name === 'src/main/java')?.path).toBe('src/main/java');
   });
 
+  it('marks what Git leaves out and keeps ignored folders apart', () => {
+    const ignored = ['.env', 'dist/', 'dist/deep/', 'web/cache/'];
+    const rows = visibleRows(buildTree(['web/app.ts'], ignored), new Set(['dist', 'web']), new Set(ignored));
+    // `dist/deep` is not one row: what is in `dist` is only read once it is open.
+    expect(rows.map((row) => `${' '.repeat(row.depth)}${row.name}${row.ignored ? ' I' : ''}`)).toEqual([
+      'dist I', ' deep I', 'web', ' cache I', ' app.ts', '.env I',
+    ]);
+  });
+
   it('finds files by parts of the path, hits in the name first', () => {
     expect(findFiles(FILES, 'a java', 9)).toEqual(['src/main/java/App.java', 'src/main/java/Zoo.java']);
     expect(findFiles(['one/x.ts', 'x/one.ts'], 'one', 9)).toEqual(['x/one.ts', 'one/x.ts']);

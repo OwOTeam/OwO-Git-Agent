@@ -3,6 +3,9 @@ import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { TalkConsent } from '../board/TalkSources';
 import { ModelWindow } from '../chats/ModelPicker';
+import { IgnoreFile } from '../ignore/IgnoreFile';
+import { Reason } from '../ignore/Reason';
+import { Rules } from '../ignore/Rules';
 import { PackWindow } from '../pack/PackWindow';
 import { Storage } from '../storage/Storage';
 import { Compare } from './Compare';
@@ -56,6 +59,20 @@ export function Tools() {
       return (
         <Window title={`${t('storage.title')} · ${project.name}`} wide onClose={close}>
           <Storage project={project} />
+        </Window>
+      );
+    case 'ignore':
+      return (
+        <Window title={`${t('ignore.title')} · ${project.name}`} wide onClose={close}>
+          <Rules project={project} />
+        </Window>
+      );
+    case 'ignore_file':
+      return <IgnoreFile project={project} path={tool.path} onClose={close} />;
+    case 'ignored':
+      return (
+        <Window title={tool.path} onClose={close}>
+          <Reason project={project} path={tool.path} asked />
         </Window>
       );
     case 'talk':

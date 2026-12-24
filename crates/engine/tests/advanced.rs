@@ -297,18 +297,4 @@ async fn looks_back() {
         .await
         .unwrap();
     assert_eq!(diff.hunks.len(), 1);
-
-    repo.write("notes [1].txt", "x");
-    git.ignore("notes [1].txt").await.unwrap();
-    let status = git.status().await.unwrap();
-    assert!(
-        status
-            .unstaged
-            .iter()
-            .all(|file| !file.path.starts_with("notes"))
-    );
-    assert_eq!(
-        git.ignore("one.txt").await.unwrap_err().code,
-        "git_already_tracked"
-    );
 }

@@ -1,0 +1,14 @@
+/* Rules for ignored files */
+.rules { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.rules__files { display: grid; grid-template-columns: minmax(9rem, 15rem) minmax(0, 1fr); gap: 16px; align-items: start; }
+.rules__text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); }
+.rules__text > .code-editor { height: 44vh; }
+.rules__head { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: space-between; }
+.rules__head > p { flex: 1 1 14rem; min-width: 0; margin: 0; }
+.rules__path { display: block; overflow-wrap: anywhere; }
+@media (max-width: 720px) { .rules__files { grid-template-columns: minmax(0, 1fr); } }
+
+/* Why a path is ignored: in a window of its own, or below the name of an open file */
+.reason { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: space-between; }
+.reason > p { flex: 1 1 14rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.file-page__head > .reason { flex-basis: 100%; }

@@ -134,6 +134,7 @@ async fn edits_only_files_of_the_project() {
 #[cfg(unix)]
 #[tokio::test]
 async fn no_change_goes_through_a_link() {
+    use owo_git_engine::git::RulePlace;
     use std::os::unix::fs::symlink;
     let repo = TestRepo::new();
     let outside = repo.path.with_file_name("outside");
@@ -144,7 +145,8 @@ async fn no_change_goes_through_a_link() {
     symlink(&outside, repo.path.join("away")).unwrap();
     repo.write("new.txt", "1\n");
     let git = repo.engine();
-    let error = git.ignore("new.txt").await.unwrap_err();
+    let save = git.save_rules(RulePlace::Project, ".gitignore", "", "x\n");
+    let error = save.await.unwrap_err();
     assert_eq!(error.code, "bad_path");
     let read = |name: &str| std::fs::read_to_string(outside.join(name)).unwrap();
     assert_eq!(read("rules"), "mine\n");

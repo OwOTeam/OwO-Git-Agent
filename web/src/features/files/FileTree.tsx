@@ -1,4 +1,4 @@
-import { ChevronRight, ChevronsDownUp } from 'lucide-react';
+import { ChevronRight, ChevronsDownUp, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChangeKind, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -33,7 +33,7 @@ export function FileTree({ project, opened, onOpen }: Props) {
   const state = useFiles(project, opened);
   const menu = useMenu();
   const entries = useTreeMenu(project, onOpen);
-  const { rows, list, searching } = state;
+  const { rows, list, searching, ignored } = state;
   const box = useRef<HTMLDivElement>(null);
   /** The row the keyboard is at. Only this one can be reached with Tab. */
   const [at, setAt] = useState<string | null>(null);
@@ -78,9 +78,15 @@ export function FileTree({ project, opened, onOpen }: Props) {
             }
           }}
         />
+        <IconButton
+          icon={ignored.shown ? Eye : EyeOff}
+          label={t(ignored.shown ? 'tree.hide_ignored' : 'tree.show_ignored')}
+          onClick={ignored.toggle}
+        />
         <IconButton icon={ChevronsDownUp} label={t('tree.fold_all')} onClick={state.foldAll} />
       </div>
       {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
+      {ignored.error && <Problem error={ignored.error} onRetry={ignored.reload} />}
       {list.loading && <Loading />}
       {list.data && rows.length === 0 && (
         <p className={names.muted}>{t(searching ? 'tree.no_hits' : 'tree.empty')}</p>
@@ -104,11 +110,12 @@ export function FileTree({ project, opened, onOpen }: Props) {
             onPress={() => press(row)}
             onMenu={(event) => {
               setAt(row.path);
-              menu.open(event, row.path, entries(row.path, row.folder, state.marks.kinds.get(row.path)));
+              menu.open(event, row.path, entries(row, state.marks.kinds.get(row.path)));
             }}
           />
         ))}
       </div>
+      {ignored.more && <p className={names.muted}>{t('tree.ignored_more')}</p>}
       {list.data?.truncated && <p className={names.muted}>{t('tree.truncated')}</p>}
     </div>
   );
@@ -137,6 +144,7 @@ function Row({ row, kind, inside, opened, reachable, onPress, onMenu }: RowProps
       tabIndex={reachable ? 0 : -1}
       data-path={row.path}
       data-kind-of={kind}
+      data-ignored={row.ignored || undefined}
       title={row.path}
       style={{ '--depth': row.depth } as CSSProperties}
       onClick={onPress}
@@ -148,6 +156,11 @@ function Row({ row, kind, inside, opened, reachable, onPress, onMenu }: RowProps
       {kind && (
         <abbr className="tree-row__mark" title={t(`change.${kind}`)}>
           {LETTERS[kind]}
+        </abbr>
+      )}
+      {row.ignored && (
+        <abbr className="tree-row__mark" title={t('tree.ignored')}>
+          I
         </abbr>
       )}
       {inside && <span className="tree-row__dot" role="img" aria-label={t('tree.changed_inside')} />}

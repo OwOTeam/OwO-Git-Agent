@@ -10,6 +10,7 @@ mod chats;
 mod github;
 mod history;
 mod hosting;
+mod ignore;
 mod integration;
 mod logo;
 mod mcp;
@@ -122,6 +123,7 @@ pub fn router(app: App) -> Router {
         .merge(tags::routes())
         .merge(github::routes())
         .merge(hosting::routes())
+        .merge(ignore::routes())
         .merge(talk::routes())
         .merge(wiki::routes())
         .merge(logo::routes())

@@ -10,6 +10,12 @@ export type Tool =
   | { kind: 'steps'; project: Project }
   /** What takes up space on the disk. */
   | { kind: 'storage'; project: Project }
+  /** The rules for ignored files. */
+  | { kind: 'ignore'; project: Project }
+  /** Adds a rule for a new file. */
+  | { kind: 'ignore_file'; project: Project; path: string }
+  /** Why a file or folder is ignored. */
+  | { kind: 'ignored'; project: Project; path: string }
   | { kind: 'talk'; project: Project; source: CardSource }
   /** Which model answers questions about it. */
   | { kind: 'model'; project: Project }

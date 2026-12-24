@@ -22,6 +22,8 @@ export interface Question {
   lines: string[];
   /** Names of what is affected, such as files. */
   items?: string[];
+  /** What would happen, in several lists. */
+  groups?: { title: string; items: string[] }[];
   confirm: string;
   /** For actions that take something away. */
   danger?: boolean;

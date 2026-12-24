@@ -40,7 +40,7 @@ pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
 pub use past::Comparison;
 pub use rehearse::Wish;
 pub use rewrite::{ResetMode, Unpublished};
-pub use rules::{Affected, RuleTrial};
+pub use rules::{Affected, NewRule, RuleChoice, RuleTrial};
 pub use run::git_version;
 pub use search::compare_texts;
 pub use snapshot::Beginning;

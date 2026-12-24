@@ -30,7 +30,6 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/unstage", post(unstage))
         .route("/projects/{id}/hunk", post(hunk))
         .route("/projects/{id}/discard", post(discard))
-        .route("/projects/{id}/ignore", post(ignore))
         .route("/projects/{id}/commits", post(commit))
 }
 
@@ -241,22 +240,6 @@ struct Paths {
 async fn stage(State(app): State<App>, Path(id): Path<String>, Json(body): Json<Paths>) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
     git.stage(&body.paths).await?;
-    DONE
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct IgnoreRequest {
-    path: String,
-}
-
-async fn ignore(
-    State(app): State<App>,
-    Path(id): Path<String>,
-    Json(body): Json<IgnoreRequest>,
-) -> Done {
-    let (git, _guard) = app.workspace.git_exclusive(&id).await?;
-    git.ignore(&body.path).await?;
     DONE
 }
 

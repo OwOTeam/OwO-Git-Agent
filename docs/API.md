@@ -139,7 +139,13 @@
 | `POST /reset` | `{ commit, mode: "soft" \| "mixed" \| "hard" }` |
 | `GET /tidy` | 还没推送、可以整理的提交 `{ head, commits, more }`，旧的在前 |
 | `POST /tidy` | `{ head, steps: [{ commit, action: "keep" \| "join" \| "drop", message? }], autostash? }` → `{ result }`。`head` 已变时返回 `git_history_changed` |
-| `POST /ignore` | `{ path }`，写进 `.gitignore` |
+| `GET /ignore` | `{ files: [{ place, path, text }], without_effect, more }`：各处的忽略规则，和符合规则但早已跟踪的文件。`place` 为 `project`（项目里的 `.gitignore`）、`copy`（`info/exclude`）或 `user`（`core.excludesFile`，只读） |
+| `PUT /ignore` | `{ place, path, old, new }`：写入整份规则。文件里不是 `old` 时返回 `file_changed`，换行符保持原样 |
+| `POST /ignore/trial` | `{ place, path, text }` → `{ more, less }`：演练，说明会多忽略和少忽略哪些文件，不写入 |
+| `GET /ignore/files?folder` | `{ paths, more }`：被忽略的文件；文件夹以 `/` 结尾，算一项。带 `folder` 时只列它的下一层 |
+| `GET /ignore/reason?path` | `{ reason: { path, source, line, rule } \| null }`：是哪条规则。文件夹的路径以 `/` 结尾 |
+| `GET /ignore/choices?path` | 忽略一个新文件时可用的规则和可以写进的文件。已跟踪的文件返回 `git_already_tracked` |
+| `POST /ignore/untrack` | `{ paths, dry }` → `{ paths }`：停止跟踪，本机文件保留。`dry` 为 `true` 时只演练。其中有不符合规则的文件时返回 `git_outdated_view` |
 
 ### 远程（前缀 `/projects/{id}`）
 
