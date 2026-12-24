@@ -13,6 +13,8 @@ test.skip(({ ui }) => ui !== 'glass', 'does not depend on the interface');
 async function launch(world: World, link: string, ...more: string[]): Promise<ElectronApplication> {
   return _electron.launch({
     executablePath: PROGRAM,
+    // The page follows the language of the system.
+    env: { ...(process.env as Record<string, string>), LANGUAGE: 'en_US', LC_ALL: 'en_US.UTF-8' },
     args: [SHELL, `--link=${link}`, `--data=${join(world.folder, 'window')}`, ...more],
   });
 }
@@ -22,6 +24,21 @@ const run = (world: World, argument: string) =>
   new Promise<number | null>((resolve) =>
     spawn(PROGRAM, [SHELL, argument, `--data=${join(world.folder, 'window')}`], { stdio: 'ignore' }).on('exit', resolve),
   );
+
+/** Notes what the boxes of the shell say, and answers each with this button. */
+async function watchBoxes(app: ElectronApplication, button: number) {
+  await app.evaluate(({ dialog }, response) => {
+    const boxes: string[] = [];
+    Object.assign(globalThis, { boxes });
+    dialog.showMessageBox = async ({ message, detail }: { message: string; detail: string }) => {
+      boxes.push(`${message} ${detail}`);
+      // Long enough to look at it from outside before the program ends.
+      await new Promise((done) => setTimeout(done, 3_000));
+      return { response, checkboxChecked: false };
+    };
+  }, button);
+  return () => app.evaluate(() => (globalThis as unknown as { boxes: string[] }).boxes);
+}
 
 const visible = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
@@ -131,15 +148,57 @@ test('at the start of the system only the tray appears, and an update can close 
 test('another program on the port never gets the link', async ({ world }) => {
   const { createServer } = await import('node:http');
   const seen: string[] = [];
+  let answer = () => {};
+  const ready = new Promise<void>((resolve) => (answer = resolve));
   const server = createServer((request, response) => {
     seen.push(request.url!);
-    response.setHeader('content-type', 'application/json').end('{"app":"something-else"}');
+    void ready.then(() => response.setHeader('content-type', 'application/json').end('{"app":"something-else"}'));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as { port: number };
   const app = await launch(world, `http://127.0.0.1:${port}/#code=secret`);
   await expect.poll(() => seen).toEqual(['/api/v1/health']);
+  const boxes = await watchBoxes(app, 1);
+  answer();
+  await expect.poll(boxes).toEqual([expect.stringContaining('Another program answers')]);
   expect(app.windows()).toHaveLength(0);
   await app.evaluate(({ app: shell }) => shell.exit()).catch(() => undefined);
   server.close();
+});
+
+test('a window whose page did not arrive loads it again, and asks in the end', async ({ world }) => {
+  const app = await launch(world, await world.start());
+  const page = await app.firstWindow();
+  await expect(page.locator('.winbar')).toBeVisible();
+  /** Loads the page again, and breaks that off this many times. */
+  const breakOff = (times: number) =>
+    app.evaluate(({ BrowserWindow, session }, left) => {
+      type Answer = (reply: { cancel: boolean }) => void;
+      const count = { broken: 0 };
+      Object.assign(globalThis, { count });
+      session.defaultSession.webRequest.onBeforeRequest((request: { resourceType: string }, answer: Answer) => {
+        const cancel = request.resourceType === 'mainFrame' && count.broken < left;
+        if (cancel) count.broken++;
+        answer({ cancel });
+      });
+      BrowserWindow.getAllWindows()[0]!.webContents.reload();
+    }, times);
+  const broken = () => app.evaluate(() => (globalThis as unknown as { count: { broken: number } }).count.broken);
+  await breakOff(2);
+  await expect.poll(broken).toBe(2);
+  await expect(page.locator('.winbar')).toBeVisible({ timeout: 15_000 });
+
+  // The first time, and four more. The answer is to load it once again.
+  const boxes = await watchBoxes(app, 0);
+  await breakOff(5);
+  await expect.poll(boxes, { timeout: 15_000 }).toEqual([expect.stringMatching(/did not load[^]*ERR_/)]);
+  await expect(page.locator('.winbar')).toBeVisible({ timeout: 15_000 });
+  expect(await broken()).toBe(5);
+
+  // Nobody has to look at an empty window that cannot be closed.
+  const ended = app.waitForEvent('close');
+  await breakOff(Infinity);
+  await expect.poll(boxes, { timeout: 15_000 }).toHaveLength(2);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  await ended;
 });

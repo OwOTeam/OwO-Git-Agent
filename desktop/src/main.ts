@@ -7,6 +7,7 @@ import { app, dialog, ipcMain, type BrowserWindow, type IpcMainEvent } from 'ele
 import { spawn } from 'node:child_process';
 import type { Asked, Closing, TrayWords } from './bridge';
 import { CHANNELS } from './bridge';
+import { load, wordsFor } from './load';
 import { recall, remember } from './memory';
 import { setMenu } from './menu';
 import { argument, HOST, isColour, isOurs, oneLine, originOf, projectOf } from './rules';
@@ -35,7 +36,7 @@ let window: BrowserWindow | null = null;
 let tray: TrayIcon | null = null;
 let closing: Closing | null = null;
 let quitting = false;
-/** The page does not answer any more. */
+/** The page does not answer any more, or is not there. */
 let hung = false;
 
 if (!app.requestSingleInstanceLock({ link, inTray, leave })) {
@@ -51,7 +52,7 @@ if (!app.requestSingleInstanceLock({ link, inTray, leave })) {
     const project = typeof wanted.link === 'string' ? projectOf(wanted.link) : null;
     if (project) ask({ type: 'open', project });
   });
-  void app.whenReady().then(start, fail);
+  void app.whenReady().then(start).catch(fail);
 }
 
 async function start() {
@@ -76,7 +77,39 @@ async function start() {
   window.on('responsive', () => (hung = false));
   window.on('closed', () => (window = null));
   listen(origin);
-  await window.loadURL(link);
+  await bring(window, link);
+  keepLoaded(window, origin);
+}
+
+/** Loads the page, and asks if that does not work. An empty window would say nothing. */
+async function bring(shown: BrowserWindow, address: string): Promise<void> {
+  hung = true;
+  try {
+    await load(shown, address);
+    hung = false;
+  } catch (error) {
+    const { title, text, again, quit: leaving } = wordsFor(app.getLocale());
+    const { response } = await dialog.showMessageBox({
+      type: 'error',
+      title: 'OwO! Git Agent',
+      message: title,
+      detail: `${text}\n\n${(error as Error).message}`,
+      buttons: [again, leaving],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    return response === 0 ? bring(shown, address) : app.exit(1);
+  }
+}
+
+/** Loading it again can be broken off, too. */
+function keepLoaded(shown: BrowserWindow, origin: string) {
+  let busy = false;
+  shown.webContents.on('did-fail-load', (_event, _code, name, address, isPage) => {
+    if (busy || !isPage || name === 'ERR_ABORTED' || !isOurs(address, origin)) return;
+    busy = true;
+    void bring(shown, address).finally(() => (busy = false));
+  });
 }
 
 /** Opened by the system itself, for example from the Dock: the program knows how to begin. */
@@ -95,8 +128,10 @@ async function checkService(origin: string) {
 }
 
 function fail(error: unknown) {
-  dialog.showErrorBox('OwO! Git Agent', error instanceof Error ? error.message : String(error));
-  app.exit(1);
+  const detail = error instanceof Error ? error.message : String(error);
+  void dialog
+    .showMessageBox({ type: 'error', title: 'OwO! Git Agent', message: 'OwO! Git Agent', detail })
+    .finally(() => app.exit(1));
 }
 
 function listen(origin: string) {

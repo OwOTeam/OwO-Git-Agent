@@ -31,6 +31,7 @@ OWO_SHELL_TEST=1 xvfb-run -a npm --prefix ../web run e2e -- --project=glass e2e/
 | --- | --- |
 | `src/main.ts` | 启动、单实例、关闭和退出 |
 | `src/window.ts` | 窗口、允许显示的地址、权限 |
+| `src/load.ts` | 加载被中断时再来一次 |
 | `src/tray.ts`、`src/menu.ts` | 托盘；快捷键 |
 | `src/bridge.ts`、`src/preload.ts` | 页面能用的操作 |
 | `src/rules.ts` | 不需要窗口就能测试的判断 |
