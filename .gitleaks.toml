@@ -1,0 +1,10 @@
+# CI looks for secrets in the code and its history with gitleaks. All its rules
+# stay on. One exception: the tests of our own check for secrets contain the
+# first and last line of a private key, with nothing real in between.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Sample keys in the tests of the check for secrets"
+targetRules = ["private-key"]
+paths = ['''^crates/domain/src/secrets/tests\.rs$''']

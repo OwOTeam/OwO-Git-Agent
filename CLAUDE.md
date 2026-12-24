@@ -105,7 +105,7 @@ Git 和服务：
 
 - 每一个会提交或推送的入口都要先经过 `Workspace::stop_secrets`，并带上用户同意的 `accepted`；界面用 `logic/secrets.ts` 的 `useSecretCheck` 询问。什么算密钥只写在 `domain/secrets`，不要在别处另写规则。智能体和“问 AI”的命令走 `Workspace::traces`，结果放进 `Rehearsal.secrets`。
 - 找到的密钥只在 `PatchReader` 和 `screening.rs` 里经过。不进日志、错误和接口，要给人看只用 `hint`。
-- 测试里的假密钥要拼起来写（`format!("ghp_{…}")`），否则 CI 里的 gitleaks 会拦下。
+- 测试里的假密钥要拼起来写（`format!("ghp_{…}")`），否则 CI 里的 gitleaks 会拦下。`.gitleaks.toml` 只对 `domain/src/secrets/tests.rs` 放行私钥的样例，不要再加别的例外。
 - 改了 `domain/secrets`，能认出以前认不出的内容时，把 `domain/leaks` 的 `RULES` 加一，历史才会重查。放宽“确定是密钥”的条件之前，先用几个真实仓库查一次误报：它会发系统通知。
 - 系统通知会出现在锁屏上：只写项目名和密钥的种类。测试里不能真的弹出来，引擎用 `with_speaker`，程序用 `OWO_GIT_AGENT_SPEAKER` 指定替身。
 
