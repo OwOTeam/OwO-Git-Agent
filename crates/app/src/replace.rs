@@ -86,17 +86,24 @@ pub async fn run(port: u16, order: &Order) -> Result<()> {
     let shell = shell.is_some();
     let saved = update::folder(&home).join("saved");
     let mut trial = None;
-    if let Err(error) = replace(port, order, &home, &saved, shell, &mut trial).await {
-        tracing::error!(
-            code = error.code,
-            detail = error.detail,
-            "back to the old version"
-        );
+    if let Err(error) = save(&home, &saved) {
+        // Nothing has been changed yet. A copy that is not complete must never
+        // come back over the settings, so the old version just starts again.
+        report(&error, "no update without a copy of the settings");
+    } else if let Err(error) = replace(port, order, &home, shell, &mut trial).await {
+        report(&error, "back to the old version");
         if let Some(mut child) = trial.take() {
             let _ = child.kill();
             let _ = child.wait();
         }
-        go_back(order, &home, &saved, shell)?;
+        // Whatever comes back: without a service, the user has nothing at all.
+        if let Err(error) = restore(&home, &saved) {
+            report(&error, "the settings did not come back");
+        }
+        let window = order.previous.join(WINDOW);
+        if let Err(error) = install::install(shell.then_some(window.as_path())) {
+            report(&error, "the old version did not come back");
+        }
     }
     let program = install::installed()?;
     if had_window {
@@ -118,17 +125,19 @@ pub async fn run(port: u16, order: &Order) -> Result<()> {
     become_program(command)
 }
 
+fn report(error: &EngineError, what: &str) {
+    tracing::error!(code = error.code, detail = error.detail, "{what}");
+}
+
 /// Installs the new version and sees whether it starts. On Windows, `trial` is
 /// then the new service. On Unix it ends again, and this process becomes it.
 async fn replace(
     port: u16,
     order: &Order,
     home: &Home,
-    saved: &Path,
     shell: bool,
     trial: &mut Option<Child>,
 ) -> Result<()> {
-    save(home, saved)?;
     let mut command = Command::new(install::program_in(&order.staged)?);
     command.arg("install");
     if shell {
@@ -166,14 +175,6 @@ async fn replace(
     Ok(())
 }
 
-/// The old version cannot read settings that it does not know, so they come
-/// back together with it.
-fn go_back(order: &Order, home: &Home, saved: &Path, shell: bool) -> Result<()> {
-    restore(home, saved)?;
-    let window = order.previous.join(WINDOW);
-    install::install(shell.then_some(window.as_path()))
-}
-
 async fn wait_until_gone(port: u16) -> Result<()> {
     let started = Instant::now();
     while matches!(client::find(port).await?, Running::Yes) {
@@ -202,6 +203,8 @@ fn save(home: &Home, saved: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The old version cannot read settings that it does not know, so they come
+/// back together with it.
 fn restore(home: &Home, saved: &Path) -> Result<()> {
     for (to, from) in places(home, saved) {
         copy_all(&from, to)?;
@@ -226,10 +229,22 @@ fn copy_all(from: &Path, to: &Path) -> Result<()> {
         if kind.is_dir() {
             copy_all(&entry.path(), &to.join(&name))?;
         } else if kind.is_file() {
-            std::fs::copy(entry.path(), to.join(&name))?;
+            copy_file(&entry.path(), &to.join(&name))?;
         }
     }
     Ok(())
+}
+
+/// Writes beside the old file first. If the disk is full, that one stays whole.
+fn copy_file(from: &Path, to: &Path) -> Result<()> {
+    let mut part = to.as_os_str().to_owned();
+    part.push(".part");
+    let part = PathBuf::from(part);
+    let copied = std::fs::copy(from, &part).and_then(|_| std::fs::rename(&part, to));
+    if copied.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    Ok(copied?)
 }
 
 #[cfg(test)]
@@ -268,5 +283,18 @@ mod tests {
         // The window keeps its own things.
         assert_eq!(read(&window), "new");
         assert!(!saved.join("data/desktop").exists() && !saved.join("data/updates").exists());
+        assert!(!settings.with_file_name("settings.json.part").exists());
+    }
+
+    #[test]
+    fn a_copy_that_fails_leaves_the_old_file_whole() {
+        let folder = tempfile::tempdir().unwrap();
+        let (from, to) = (folder.path().join("from"), folder.path().join("to"));
+        std::fs::write(&to, "old").unwrap();
+        // Something is in the way of the file that is written first.
+        std::fs::create_dir(folder.path().join("to.part")).unwrap();
+        std::fs::write(&from, "new").unwrap();
+        assert!(copy_file(&from, &to).is_err());
+        assert_eq!(std::fs::read_to_string(&to).unwrap(), "old");
     }
 }

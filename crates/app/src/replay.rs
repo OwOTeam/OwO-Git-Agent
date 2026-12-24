@@ -22,7 +22,7 @@ use crate::api::{ApiError, App, MAX_BODY};
 
 const HEADER: &str = "idempotency-key";
 const LIFETIME: Duration = Duration::from_secs(600);
-/// More keys than this at once are not remembered, but still work.
+/// More than this at once push out the oldest answers.
 const MAX_KEYS: usize = 1000;
 
 type Answer = Arc<OnceCell<(Parts, Bytes)>>;
@@ -47,15 +47,21 @@ impl Replays {
             }
             return Ok(Arc::clone(&entry.answer));
         }
-        let answer = Answer::default();
-        if known.len() < MAX_KEYS {
-            let entry = Known {
-                since: Instant::now(),
-                request,
-                answer: Arc::clone(&answer),
-            };
-            known.insert(key.to_owned(), entry);
+        if known.len() >= MAX_KEYS {
+            // Those still running are the ones that must not run twice.
+            let answered = known.iter().filter(|(_, entry)| entry.answer.initialized());
+            let oldest = answered.min_by_key(|(_, entry)| entry.since);
+            if let Some(key) = oldest.map(|(key, _)| key.clone()) {
+                known.remove(&key);
+            }
         }
+        let answer = Answer::default();
+        let entry = Known {
+            since: Instant::now(),
+            request,
+            answer: Arc::clone(&answer),
+        };
+        known.insert(key.to_owned(), entry);
         Ok(answer)
     }
 
@@ -66,13 +72,16 @@ impl Replays {
 }
 
 /// Applies to POST only: the other methods can be repeated anyway. Answers of
-/// models are streamed and change nothing, so they are left out.
+/// models are streamed and change nothing, and every key pressed in a terminal
+/// is a request of its own, so both are left out.
 pub async fn replay(State(app): State<App>, request: Request, next: Next) -> Response {
     let key = request
         .headers()
         .get(HEADER)
         .and_then(|key| key.to_str().ok());
-    let applies = request.method() == Method::POST && !request.uri().path().contains("/assist/");
+    let path = request.uri().path();
+    let left_out = path.contains("/assist/") || path.contains("/terminals/");
+    let applies = request.method() == Method::POST && !left_out;
     let Some(key) = key.filter(|key| applies && (8..=64).contains(&key.len())) else {
         return next.run(request).await;
     };
@@ -119,5 +128,21 @@ mod tests {
         assert_eq!(error.code, "key_reused");
         replays.forget("key-1");
         assert!(replays.enter("key-1", "b".to_owned()).is_ok());
+    }
+
+    #[test]
+    fn the_newest_keys_are_always_known() {
+        let replays = Replays::default();
+        let running = replays.enter("running", "a".to_owned()).unwrap();
+        for number in 0..MAX_KEYS + 5 {
+            let answer = replays.enter(&format!("key-{number}"), "a".to_owned());
+            let empty = Response::new(()).into_parts().0;
+            answer.unwrap().set((empty, Bytes::new())).unwrap();
+        }
+        let known = replays.0.lock().unwrap();
+        assert_eq!(known.len(), MAX_KEYS);
+        assert!(Arc::ptr_eq(&known["running"].answer, &running));
+        assert!(known.contains_key(&format!("key-{}", MAX_KEYS + 4)));
+        assert!(!known.contains_key("key-0"));
     }
 }

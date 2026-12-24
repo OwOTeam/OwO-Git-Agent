@@ -76,6 +76,47 @@ async fn a_click_installs_the_new_version() {
         .await;
 }
 
+/// The settings cannot be copied to a safe place, for example because the disk
+/// is full. Then nothing is touched, and the old version goes on.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn no_update_without_a_copy_of_the_settings() {
+    use owo_git_domain::release::own;
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut world = World::new();
+    let program = built(world.folder.path());
+    let first = world.download("first", &program);
+    world.install(&first);
+    world.release(&made_later(&program));
+    world.start().await;
+    let mut settings = world.call("GET", "/settings", Value::Null, true).await;
+    settings["fetch_minutes"] = json!(60);
+    world.call("PUT", "/settings", settings, true).await;
+    let kept = std::fs::read(world.at("agent/settings.json")).unwrap();
+    let closed = world.at("agent/closed.json");
+    std::fs::write(&closed, "{}").unwrap();
+    std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&closed).is_ok() {
+        // An administrator can read everything, so nothing would fail.
+        return;
+    }
+
+    world.call("POST", "/update/check", json!({}), true).await;
+    world.call("POST", "/update/install", json!({}), true).await;
+    world
+        .wait("the old version again", async || {
+            world.state(true).await["result"]["version"] == later()
+        })
+        .await;
+    assert_eq!(world.state(true).await["result"]["succeeded"], false);
+    assert_eq!(world.version().await.unwrap(), own());
+    let now = std::fs::read(world.at("agent/settings.json")).unwrap();
+    assert_eq!(now, kept);
+    // Not `assert_eq`: it would print the whole program.
+    assert!(std::fs::read(world.installed()).unwrap() == program);
+}
+
 /// The new version installs itself and changes the settings, but cannot run.
 #[cfg(target_os = "linux")]
 #[tokio::test]
