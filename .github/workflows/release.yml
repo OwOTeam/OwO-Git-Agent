@@ -63,7 +63,7 @@ jobs:
         run: |
           name="owo-git-agent-$GITHUB_REF_NAME-${{ matrix.target }}"
           mkdir -p "out/$name"
-          cp README.md docs/CHANGELOG.md "out/$name/"
+          cp README.md LICENSE NOTICE docs/CHANGELOG.md docs/THIRD_PARTY.md "out/$name/"
           cp target/${{ matrix.target }}/release/owo-git-agent* "out/$name/" 2>/dev/null || true
           rm -f "out/$name/"*.d "out/$name/"*.pdb
           # Links inside of the bundle for macOS have to stay links.

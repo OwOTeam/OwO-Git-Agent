@@ -157,7 +157,7 @@ Git 和服务：
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
 | 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
-| 随程序分发的第三方内容 | `docs/THIRD_PARTY.md` |
+| 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进不可商用的程序，不能是 GPL 或 AGPL（ADR-0027） |
 | 重大取舍 | 新增 `docs/adr/` |
 | 新的待办、做完的待办 | `docs/TODO.md`；需要方案的写进 `docs/plans/`。看板会读取这两处，不要另外再记一份 |
 | 目录、命令、约定 | 本文件 |

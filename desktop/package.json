@@ -2,6 +2,7 @@
   "name": "owo-git-agent-desktop",
   "productName": "OwO! Git Agent",
   "version": "0.1.0",
+  "license": "CC-BY-NC-SA-4.0",
   "description": "The window of OwO! Git Agent",
   "author": "OwOTeam",
   "private": true,

@@ -364,4 +364,6 @@ grep 编号 ~/.local/share/owo-git-agent/logs/*.jsonl
 - [开发约定](CLAUDE.md)
 - [第三方内容和许可](docs/THIRD_PARTY.md)
 
-许可证尚未决定。
+## 许可证
+
+**社区版（Community）**：免费，源代码公开，只能用于个人学习和研究，**不可商用**。许可是 [CC BY-NC-SA 4.0](LICENSE)，Copyright 2026 OwOTeam：可以使用、修改和分发，但要保留署名，修改后的版本用同样的许可公开。商业授权请联系 support@owoblog.com。“OwO!”的名称和标志不在许可范围内。随程序分发的第三方内容各有许可，见[清单](docs/THIRD_PARTY.md)。
