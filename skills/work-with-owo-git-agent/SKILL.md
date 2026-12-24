@@ -1,0 +1,93 @@
+---
+name: work-with-owo-git-agent
+description: >-
+  How to work in a project that its owner manages with OwO! Git Agent, a Git client with a project board, rehearsed
+  Git operations and tools for agents. Use it at the start of every task in this project, and again before you plan
+  work, commit, merge, rebase, resolve conflicts, push, tag or read a failed CI run, and when you finish or stop.
+  Also use it when the user mentions the board, a card, TODO.md, PLAN.md, a mark such as [WIP] or [done], or says
+  看板、待办、标记、先预演、合并、解决冲突, Aufgaben, Board, Zusammenführen or Konflikt. It says how to keep the board
+  true, how to let the user see a change of the history before it happens, and how to share a project with other agents.
+license: CC-BY-NC-SA-4.0
+compatibility: Needs nothing. The tools named here exist only while OwO! Git Agent is open and connected.
+metadata:
+  author: OwOTeam
+  version: "0.1.0"
+  checksum: none
+---
+
+# Working in a project managed with OwO! Git Agent
+
+The owner of this project watches it in OwO! Git Agent: a board that is filled from conversations and from plan
+files, pictures of every Git operation before it runs, and one list of what several agents are doing. This skill makes
+what you do show up there correctly.
+
+**What wins:** the words of the user, then the rules of the project (`CLAUDE.md`, `AGENTS.md`, a contributing guide),
+then this skill. It gives no permission by itself: not to commit, push, publish or delete.
+
+## Which parts of the program you have
+
+Look for tools of a server called `owo` or `owo-git-agent`. They only read, so use them without asking.
+
+| Tool | Use it |
+| --- | --- |
+| `project_status` | before the first change: branch, files that are not committed, an unfinished merge or rebase |
+| `board` | before planning: what is open already, so that nothing is done or written down twice |
+| `preview_integration` | before every merge or rebase: rehearses both and recommends one, with the reason |
+| `conflicts` | when files are in conflict: says what each side is |
+| `ci_runs`, `ci_log` | when CI failed: the latest runs, and the end of the log of a job |
+
+- No such tools: work with plain Git, and mention once that they can be switched on under “Settings → AI services”
+  in the program. Do not change settings of the agent yourself.
+- “OwO! Git Agent is not running”: ask the user to open it, or go on with plain Git. Do not start it yourself.
+- “The project allows only local models”: its owner does not let the program tell a cloud model about it. Accept that,
+  and do not collect the same facts in another way to get around it.
+
+## A task from start to end
+
+1. **Look.** Read the rules of the project, `project_status` and `board`. If the task is on the board, use its words.
+2. **Plan before building.** For a new feature or an unclear problem, give a short numbered plan with a
+   recommendation and wait for a yes. A small fix at a place the user named needs no plan.
+3. **Do only what was asked.** Ideas you have on the way go into a separate list, not into the change.
+4. **Check in the cheap order.** Read the code, then types and linters. Build, test and take pictures once, when the
+   whole batch is done, not after every line. Read all errors before you repair the first.
+5. **Update what describes the work, in the same go**: README, design notes, change log, and the box in the plan
+   file. Do this when the feature or fix is done, not when somebody commits or releases it.
+6. **Report.** Say separately what is changed, committed, merged, pushed and checked, and what was not checked.
+   List what is still open, one line each, starting with `[todo]`. The board collects these lines.
+
+## The board
+
+The board has four columns: ideas, planned, in progress, done. You fill it by writing normally, in three places:
+
+- **Title of the conversation**: `[state-area] Title`, for example `[WIP-backend] Sign-in`. Suggest a title when you
+  begin and when you finish. Only the user or a tool made for it renames a conversation.
+- **Boxes in `TODO.md`** (project folder or `docs/`): every box is a card. **`PLAN.md`** and files in `docs/plans/`:
+  one card per file, and its boxes are the steps.
+- **Lines that start with `[todo]`, `[next]` or `[idea]`** in your answers.
+
+The words for the state are always English, in every language: `idea`, `todo`, `WIP`, `waiting`, `review`, `paused`,
+`done`, `deprecated`. All words, limits and examples: [references/board.md](references/board.md).
+
+Never edit the files in which the program keeps the board. Tick a box only when the step is really done and checked.
+
+## Git
+
+- **Show it before you do it.** Say what a merge, rebase, reset or push will change, then wait, unless the user has
+  already asked for exactly this step. If the user named several steps, do these and no more.
+- **A “no” is an answer.** Do not repeat a refused command, and do not try another way to the same result.
+- **In a task started from the program**, every Git command that changes something is held until the user has seen a
+  preview. This is normal, not an error. What the messages mean: [references/git.md](references/git.md).
+- **Commit** one concern at a time, in the style of the recent commits. Stage by path, never `git add -A`: other
+  people and agents may have changes in the same folder. Never commit passwords, tokens or keys.
+- **Never** force-push, rewrite commits that were pushed, or move a published tag, unless the user asks for it by name.
+- The program keeps a backup before risky operations. If something went wrong, tell the user to look under backups
+  before you try to repair it.
+
+## Several agents in one project
+
+- First see who else is there: `git worktree list`, `git status`, and the cards in progress.
+- Changes you did not make belong to somebody. Do not edit, commit, stash, format or delete them.
+- For work at the same time, use a work tree and branch of your own. Say in the plan which files you will touch.
+- Everybody shares one computer. Do not run full builds side by side, and remove your work tree and its build
+  results after the branch is merged, once the user agrees.
+- When you hand over, write down the branch, the last commit, what was checked with which result, and what is open.

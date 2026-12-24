@@ -247,4 +247,29 @@ mod tests {
             assert!(found.labels.is_empty(), "{title}");
         }
     }
+
+    /// Agents of other people rely on this table.
+    #[test]
+    fn the_skill_for_users_explains_the_same_marks() {
+        const TEXT: &str =
+            include_str!("../../../../skills/work-with-owo-git-agent/references/board.md");
+        let columns = [
+            ("| Ideas |", Stage::Idea),
+            ("| Planned |", Stage::Planned),
+            ("| In progress |", Stage::Doing),
+            ("| Done |", Stage::Done),
+            ("| Given up", Stage::Dropped),
+        ];
+        for (start, stage) in columns {
+            let row = TEXT.lines().find(|line| line.starts_with(start)).unwrap();
+            let words: Vec<&str> = row.split('`').skip(1).step_by(2).collect();
+            assert!(words.len() > 3, "{row}");
+            for word in words {
+                let title = format!("[{word}-api] Search");
+                let found = read(&title);
+                assert_eq!(found.state.map(|state| state.0), Some(stage), "{word}");
+                assert_eq!(found.labels, ["api"], "{word}");
+            }
+        }
+    }
 }

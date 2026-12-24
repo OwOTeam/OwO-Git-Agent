@@ -42,7 +42,8 @@ description: >-
 4. **两套界面都接上**，再写浏览器测试。测试会对两套各跑一遍。
 5. 三种语言的文案，写法见 [interface.md](docs/interface.md#文案)。
 6. 右键菜单、使用说明（`board_help.*`）、首次引导（`tour.*`）里受影响的地方一起改。
-7. 需求表加一行，再按 `CLAUDE.md` 的“改了什么就检查什么”更新文档。
+7. 智能体能看到或用到的东西变了（看板标记、工具、预演），同时改给使用者的技能包 `skills/work-with-owo-git-agent`。
+8. 需求表加一行，再按 `CLAUDE.md` 的“改了什么就检查什么”更新文档。
 
 界面上的事，动手前读 [interface.md](docs/interface.md)：颜色按含义选，部件先用现成的。
 

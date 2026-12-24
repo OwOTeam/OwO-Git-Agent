@@ -56,6 +56,9 @@ def main() -> int:
         "desktop/package.json": json.loads(text("desktop/package.json"))["version"],
         "desktop/package-lock.json": shell["version"],
         "docs/api/openapi.json": json.loads(text("docs/api/openapi.json"))["info"]["version"],
+        "skills/work-with-owo-git-agent": first(
+            r'^  version: "(\d+\.\d+\.\d+)"$', "skills/work-with-owo-git-agent/SKILL.md"
+        ),
         "README.md": first(r"当前版本 (\d+\.\d+\.\d+)", "README.md"),
     }
     if args.tag:
