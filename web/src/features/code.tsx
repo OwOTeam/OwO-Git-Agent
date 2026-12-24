@@ -4,6 +4,7 @@ import { useI18n } from '../i18n';
 import type { DiffColours } from '../lib/diffColours';
 import type { Piece } from '../lib/highlight';
 import type { Job } from '../lib/highlightWorker';
+import { later } from '../lib/later';
 import { useKit } from '../parts/kit';
 
 const load = async () => ({
@@ -19,10 +20,14 @@ export function useHighlighter(wanted = true): Highlighter | undefined {
   const [highlighter, setHighlighter] = useState(ready);
   useEffect(() => {
     if (highlighter || !wanted) return;
-    void load().then((loaded) => {
-      ready = loaded;
-      setHighlighter(loaded);
-    });
+    void later(load).then(
+      (loaded) => {
+        ready = loaded;
+        setHighlighter(loaded);
+      },
+      // The code stays plain. Whatever is shown next asks again.
+      () => undefined,
+    );
   }, [highlighter, wanted]);
   return highlighter;
 }
@@ -54,19 +59,41 @@ export const WHILE_TYPING = 60_000;
 
 let worker: Worker | undefined;
 let count = 0;
-const waiting = new Map<number, (result: unknown) => void>();
+/** How often it did not even load, one time after another. */
+let missed = 0;
+const waiting = new Map<number, { job: Job; resolve: (result: unknown) => void }>();
+
+function start(): Worker {
+  const started = new Worker(new URL('../lib/highlightWorker.ts', import.meta.url), { type: 'module' });
+  started.addEventListener('message', ({ data }) => {
+    missed = 0;
+    waiting.get(data.id)?.resolve(data.result);
+    waiting.delete(data.id);
+  });
+  started.addEventListener('error', (event) => {
+    // A mistake while it works has a message. Without one, it did not load.
+    if (event instanceof ErrorEvent) return;
+    started.terminate();
+    worker = undefined;
+    if (++missed <= 3) setTimeout(resume, 400 * missed);
+  });
+  return started;
+}
+
+/** Hands everything that is still open to a new one. */
+function resume() {
+  if (worker || !waiting.size) return;
+  worker = start();
+  for (const [id, { job }] of waiting) worker.postMessage({ id, job });
+}
 
 function inBackground<Result>(job: Job): Promise<Result> {
-  if (!worker) {
-    worker = new Worker(new URL('../lib/highlightWorker.ts', import.meta.url), { type: 'module' });
-    worker.addEventListener('message', ({ data }) => {
-      waiting.get(data.id)?.(data.result);
-      waiting.delete(data.id);
-    });
-  }
   const id = ++count;
-  worker.postMessage({ id, job });
-  return new Promise((resolve) => waiting.set(id, resolve as (result: unknown) => void));
+  return new Promise((resolve) => {
+    waiting.set(id, { job, resolve: resolve as (result: unknown) => void });
+    if (worker) worker.postMessage({ id, job });
+    else resume();
+  });
 }
 
 /** `now` for short texts; for long ones the result of `job`, as soon as it is there. */

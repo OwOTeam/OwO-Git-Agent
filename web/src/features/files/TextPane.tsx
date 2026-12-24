@@ -1,30 +1,28 @@
 import { Check, Pencil } from 'lucide-react';
-import { lazy, Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { shortcut } from '../../lib/platform';
 import type { TextState } from '../../logic/files';
 import { wholeLines } from '../../logic/rewrite';
 import { useKit } from '../../parts/kit';
+import { part } from '../../parts/part';
 import { RewriteButton } from '../Rewrite';
 
 // The editor is large, and many visits never need it.
-const CodeEditor = lazy(() => import('./CodeEditor'));
+const CodeEditor = part(() => import('./CodeEditor'));
 
 export function Editor({ state, path, wrap }: { state: TextState; path: string; wrap?: boolean }) {
-  const { Loading } = useKit();
   return (
-    <Suspense fallback={<Loading />}>
-      <CodeEditor
-        path={path}
-        text={state.text ?? ''}
-        editable={state.editing}
-        wrap={wrap}
-        onChange={state.change}
-        onSave={() => void state.save()}
-        onSelect={state.select}
-      />
-    </Suspense>
+    <CodeEditor
+      path={path}
+      text={state.text ?? ''}
+      editable={state.editing}
+      wrap={wrap}
+      onChange={state.change}
+      onSave={() => void state.save()}
+      onSelect={state.select}
+    />
   );
 }
 

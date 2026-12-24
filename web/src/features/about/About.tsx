@@ -10,7 +10,7 @@ import './about.css';
 /** What this program is, who makes it, and what it is made of. */
 export function About() {
   const { t } = useI18n();
-  const { Card, Disclose, Loading, names } = useKit();
+  const { Card, Disclose, Loading, Problem, names } = useKit();
   const { list, stack, license, readLicense } = useAbout();
   const short = REPOSITORY.replace('https://github.com/', '');
   return (
@@ -47,10 +47,12 @@ export function About() {
           ))}
         </ul>
         <Disclose summary={t('about.license_text')} onOpen={readLicense}>
-          {license ? (
+          {license.data ? (
             <pre className={`${names.raw} about-text`} tabIndex={0} role="region" aria-label={t('about.license_text')}>
-              {license}
+              {license.data}
             </pre>
+          ) : license.error ? (
+            <Problem error={license.error} onRetry={license.reload} />
           ) : (
             <Loading />
           )}

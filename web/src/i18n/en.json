@@ -463,6 +463,7 @@
   "models.works": "{{provider}} answers: {{answer}}",
   "error.unexpected": "Something unexpected happened",
   "error.crashed": "The window ran into an error. Your repositories are not affected.",
+  "error.part_missing": "This part did not load. Most likely the network changed at that moment. If trying again does not help, reload the window.",
   "error.service_unreachable": "The service is not running. Start OwO! Git Agent again.",
   "error.signed_out": "This window is not signed in. Run “owo-git-agent link” and open the link.",
   "error.foreign_address": "The request came from another address and was refused",

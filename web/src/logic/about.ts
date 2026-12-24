@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { later } from '../lib/later';
 import { useResource } from '../lib/useResource';
 
 export const REPOSITORY = 'https://github.com/OwOTeam/OwO-Git-Agent';
@@ -50,8 +51,12 @@ export const STACK: { id: string; items: [label: string, name?: string][] }[] = 
 
 export function useAbout() {
   // Long, and only needed here.
-  const list = useResource('third-party', async () => (await import('../lib/third-party.json')).default as ThirdParty);
-  const [license, setLicense] = useState<string | null>(null);
+  const list = useResource('third-party', async () => {
+    const { default: found } = await later(() => import('../lib/third-party.json'));
+    return found as ThirdParty;
+  });
+  const [asked, setAsked] = useState(false);
+  const license = useResource(asked ? 'license' : null, async () => (await later(() => import('../../../LICENSE?raw'))).default);
   const { data } = list;
   const version = (name: string) => data?.tools[name] ?? data?.direct.find((item) => item.name === name)?.version;
   return {
@@ -61,6 +66,6 @@ export function useAbout() {
       items: items.map(([label, name]) => ({ label, version: name && version(name)?.replace(/\+.*/, '') })),
     })),
     license,
-    readLicense: () => void import('../../../LICENSE?raw').then((file) => setLicense(file.default)),
+    readLicense: () => setAsked(true),
   };
 }

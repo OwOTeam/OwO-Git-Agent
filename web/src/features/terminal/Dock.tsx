@@ -1,15 +1,16 @@
 import { Plus, X } from 'lucide-react';
-import { lazy, Suspense, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { useTerminals } from '../../logic/terminals';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
+import { part } from '../../parts/part';
 import './terminal.css';
 
 // The library is large, and many people never open a terminal.
-const Screen = lazy(() => import('./Screen'));
+const Screen = part(() => import('./Screen'));
 
 const KEY = 'owo-terminal-height';
 const [LEAST, FIRST] = [140, 280];
@@ -26,7 +27,7 @@ export function TerminalDock({ project, inert }: { project: Project; inert?: boo
 
 function Dock({ project, inert, onClose }: { project: Project; inert?: boolean; onClose: () => void }) {
   const { t } = useI18n();
-  const { IconButton, Loading } = useKit();
+  const { IconButton } = useKit();
   const { all, current, choose, add, close, base, busy } = useTerminals(project, onClose);
   const [height, setHeight] = useState(() => limited(Number(localStorage.getItem(KEY)) || FIRST));
   const change = (next: number) => {
@@ -87,14 +88,12 @@ function Dock({ project, inert, onClose }: { project: Project; inert?: boolean; 
         <IconButton icon={X} label={t('terminal.hide')} onClick={onClose} />
       </header>
       {current && (
-        <Suspense fallback={<Loading />}>
-          <Screen
-            key={current.id}
-            path={`${base}/${current.id}`}
-            label={`${t('terminal.title')} · ${project.name}`}
-            onEnd={() => void close(current.id)}
-          />
-        </Suspense>
+        <Screen
+          key={current.id}
+          path={`${base}/${current.id}`}
+          label={`${t('terminal.title')} · ${project.name}`}
+          onEnd={() => void close(current.id)}
+        />
       )}
     </section>
   );

@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { formatOf, hasSource, type Format } from '../../lib/formats';
 import { useContents, type ChangedFile, type Contents } from '../../logic/content';
 import { useKit } from '../../parts/kit';
+import { part } from '../../parts/part';
 import { FileProblem } from '../files/TooLarge';
 
 export interface PreviewProps extends Contents {
@@ -12,18 +13,18 @@ export interface PreviewProps extends Contents {
 }
 
 // Each kind is loaded when it is needed: most files are plain text.
-const Archive = lazy(() => import('./Archive'));
-const PREVIEWS: Record<Exclude<Format, 'archive'>, ReturnType<typeof lazy<(props: PreviewProps) => ReactNode>>> = {
-  markdown: lazy(() => import('./Markdown')),
-  diagram: lazy(() => import('./Diagram')),
-  svg: lazy(() => import('./Picture')),
-  image: lazy(() => import('./Picture')),
-  audio: lazy(() => import('./Media')),
-  video: lazy(() => import('./Media')),
-  pdf: lazy(() => import('./Pdf')),
-  word: lazy(() => import('./Office')),
-  slides: lazy(() => import('./Office')),
-  sheets: lazy(() => import('./Sheets')),
+const Archive = part(() => import('./Archive'));
+const PREVIEWS: Record<Exclude<Format, 'archive'>, ComponentType<PreviewProps>> = {
+  markdown: part(() => import('./Markdown')),
+  diagram: part(() => import('./Diagram')),
+  svg: part(() => import('./Picture')),
+  image: part(() => import('./Picture')),
+  audio: part(() => import('./Media')),
+  video: part(() => import('./Media')),
+  pdf: part(() => import('./Pdf')),
+  word: part(() => import('./Office')),
+  slides: part(() => import('./Office')),
+  sheets: part(() => import('./Sheets')),
 };
 
 const KEY = 'owo-file-view';
@@ -38,7 +39,8 @@ export function FileContent({ project, file, children }: { project: Project; fil
   const [view, setView] = useState(() => localStorage.getItem(KEY) ?? 'preview');
   const format = formatOf(file.path);
   if (!format) return children;
-  if (format === 'archive') return <Packed project={project} file={file} />;
+  // Only its list is loaded, not all of its bytes.
+  if (format === 'archive') return <Archive project={project} file={file} />;
   const choice = hasSource(file.path);
   const change = (next: string) => {
     setView(next);
@@ -64,16 +66,6 @@ export function FileContent({ project, file, children }: { project: Project; fil
   );
 }
 
-/** Only its list is loaded, not all of its bytes. */
-function Packed(props: { project: Project; file: ChangedFile }) {
-  const { Loading } = useKit();
-  return (
-    <Suspense fallback={<Loading />}>
-      <Archive {...props} />
-    </Suspense>
-  );
-}
-
 function Preview({
   project,
   file,
@@ -90,9 +82,5 @@ function Preview({
   if (!contents.data) return <Loading />;
   if (contents.data.elsewhere) return <p className="preview-note">{t('preview.lfs')}</p>;
   const Shown = PREVIEWS[format];
-  return (
-    <Suspense fallback={<Loading />}>
-      <Shown project={project} file={file} {...contents.data} />
-    </Suspense>
-  );
+  return <Shown project={project} file={file} {...contents.data} />;
 }

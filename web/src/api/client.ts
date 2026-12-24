@@ -56,9 +56,10 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, options).catch((error) => {
-      if (signal?.aborted || method !== 'POST') throw error;
+      if (signal?.aborted || (method !== 'POST' && method !== 'GET')) throw error;
       // The connection broke, so nobody knows whether the change happened. The
-      // key makes sure that asking again cannot carry it out twice.
+      // key makes sure that asking again cannot carry it out twice. Reading can
+      // always be repeated.
       return fetch(`/api/v1${path}`, options);
     });
   } catch (error) {

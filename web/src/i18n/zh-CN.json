@@ -463,6 +463,7 @@
   "models.works": "{{provider}} 的回答：{{answer}}",
   "error.unexpected": "发生了意外错误",
   "error.crashed": "窗口出错了，你的仓库不受影响。",
+  "error.part_missing": "这部分没有加载出来，多半是网络刚好变了一下。重试没用的话，重新加载窗口。",
   "error.service_unreachable": "服务没有运行，请重新启动 OwO! Git Agent。",
   "error.signed_out": "这个窗口还没有登录。请运行“owo-git-agent link”并打开链接。",
   "error.foreign_address": "请求来自其他地址，已拒绝",

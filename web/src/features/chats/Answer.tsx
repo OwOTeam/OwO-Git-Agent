@@ -1,15 +1,17 @@
-import { lazy, Suspense } from 'react';
-
-// Reading Markdown takes two libraries. Nobody needs them before an answer.
-const Prose = lazy(() => import('../preview/Prose').then((part) => ({ default: part.Prose })));
+import { part } from '../../parts/part';
 
 /** What a model wrote, with headings, lists and code instead of signs. */
-export function Answer({ text }: { text: string }) {
-  return (
-    <Suspense fallback={<p className="answer-plain">{text}</p>}>
-      <div className="answer">
-        <Prose text={text} />
-      </div>
-    </Suspense>
-  );
-}
+// Reading Markdown takes two libraries. Nobody needs them before an answer.
+export const Answer = part(
+  async () => {
+    const { Prose } = await import('../preview/Prose');
+    return {
+      default: ({ text }: { text: string }) => (
+        <div className="answer">
+          <Prose text={text} />
+        </div>
+      ),
+    };
+  },
+  ({ text }) => <p className="answer-plain">{text}</p>,
+);

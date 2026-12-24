@@ -134,6 +134,7 @@ Git 和服务：
 - 旧版本更新时会调用新版本的 `install --shell`、`serve --port` 和 `open --wait --in-tray`，不要改名或改变意思（ADR-0022）。
 - 往用户的项目里放通用技能包只经过 `skills/pack.rs`：它判断有没有被改过、会不会写到项目外面。放的是链接，指向数据文件夹里唯一的一份；链接含有本机路径，必须用 `Git::hide` 挡在 Git 外面。没得到同意的项目不自动更新。
 - 新的弹窗如果会自己出现，要等别的弹窗关闭（`logic/skillPack.ts` 的 `PackOffer`），并在 `e2e/world.ts` 里默认关掉，否则会挡住其他测试。
+- 打开之后才加载的部件用 `parts/part.tsx` 的 `part`，其他 `import()` 用 `lib/later.ts` 的 `later`，不要直接写 `lazy`；`later.test` 会检查。网络一变，Chrome 会中断正在加载的文件，本机的也算（设计文档 5.18）。后台程序（`Worker`）没加载成时也要能重来。
 - 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 
