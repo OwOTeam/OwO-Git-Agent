@@ -5,6 +5,8 @@
 /* 栏是浅灰的区域，卡片是白的，和右栏里的卡片一致 */
 .lanes{display:grid;gap:var(--s3);align-items:start;grid-template-columns:repeat(4,minmax(0,1fr))}
 .lane-box{display:grid;gap:var(--s2);justify-items:start;min-width:0;padding:var(--s3);border-radius:var(--r2);background:var(--group)} .lane-box[data-over]{background:var(--act-soft)} .lane-box>:is(h2,p){padding-inline:var(--s1)} .lane-box h2{font-size:var(--f3)}
+/* 记想法的一行在 .board 之外，按左栏的宽度换行 */ @container left (max-width:30rem){.capture-line{grid-template-columns:minmax(0,1fr) auto} .capture-line>input{grid-column:1/-1}}
+/* 空着时只留一条窄的，用来放回卡片；手指不能拖，就不显示 */ .waiting[data-empty]{display:flex;flex-wrap:wrap;align-items:baseline;padding-block:var(--s2);background:none;outline:1px dashed var(--strong);outline-offset:-1px} .waiting[data-empty][data-over]{background:var(--act-soft)} @media (hover:none){.waiting[data-empty]{display:none}}
 /* 判断不出进度的计划，横着排在各栏上方 */ .waiting .tickets{grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr))}
 .tickets{display:grid;gap:var(--s2);width:100%} .disclose .tickets{grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));padding-top:var(--s2)} .disclose .ticket{background:var(--group)}
 .ticket{display:grid;gap:var(--s1);justify-items:start;width:100%;padding:var(--s3);border:0;border-radius:var(--r1);background:var(--card);box-shadow:var(--edge);text-align:left;overflow-wrap:anywhere} .ticket:hover{background:linear-gradient(var(--hover),var(--hover)) var(--card)} .ticket:active{background:linear-gradient(var(--press),var(--press)) var(--card)}

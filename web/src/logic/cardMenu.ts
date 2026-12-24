@@ -3,7 +3,7 @@ import type { Card, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MenuEntry } from '../lib/menu';
 import { AGENTS } from './agents';
-import { hasOpenBox, STAGES, type BoardState } from './board';
+import { hasOpenBox, placeName, placeOf, placesFor, type BoardState } from './board';
 import { useOpenFile } from './openFile';
 import { useOpenTalk } from './talk';
 
@@ -29,11 +29,13 @@ export function useCardMenu(project: Project, state: BoardState) {
       ...(card.file ? [{ label: t('board.open_file'), icon: FileText, run: () => show(card.file!.path) }] : []),
       ...(hasOpenBox(card) ? [{ label: t('board.tick'), icon: SquareCheck, run: () => void state.tick(card, true) }] : []),
       null,
-      ...STAGES.filter((stage) => stage !== card.stage || card.unsorted).map((stage) => ({
-        label: t('board.move_to', { stage: t(`board.stage_${stage}`) }),
-        icon: SquareArrowRight,
-        run: () => state.move(card.id, stage),
-      })),
+      ...placesFor(card)
+        .filter((place) => place !== placeOf(card))
+        .map((place) => ({
+          label: t('board.move_to', { stage: placeName(place, t) }),
+          icon: SquareArrowRight,
+          run: () => state.move(card.id, place),
+        })),
       null,
       ...(card.stage === 'dropped' || card.origin === 'manual'
         ? []

@@ -74,6 +74,17 @@ struct Words {
     stage: Stage,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Change {
+    title: String,
+    note: String,
+    stage: Stage,
+    /// Back above the columns, whatever the stage.
+    #[serde(default)]
+    unsorted: bool,
+}
+
 async fn add(
     State(app): State<App>,
     Path(id): Path<String>,
@@ -88,10 +99,17 @@ async fn add(
 async fn change(
     State(app): State<App>,
     Path((id, card)): Path<(String, String)>,
-    Json(body): Json<Words>,
+    Json(body): Json<Change>,
 ) -> Reply<BoardView> {
     let workspace = &app.workspace;
-    reply(workspace.change_card(&id, &card, &body.title, &body.note, body.stage)?)
+    reply(workspace.change_card(
+        &id,
+        &card,
+        &body.title,
+        &body.note,
+        body.stage,
+        body.unsorted,
+    )?)
 }
 
 async fn remove(

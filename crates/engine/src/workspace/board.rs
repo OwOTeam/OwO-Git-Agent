@@ -175,10 +175,19 @@ impl Workspace {
         title: &str,
         note: &str,
         stage: Stage,
+        unsorted: bool,
     ) -> Result<BoardView> {
         check_words(title, note)?;
         self.change_board(id, |board| {
-            find_card(board, card)?.change(title, note, stage, &now());
+            let card = find_card(board, card)?;
+            // Only plans in files wait for the user to sort them.
+            if unsorted && card.origin != Origin::File {
+                return Err(EngineError::code("bad_request"));
+            }
+            card.change(title, note, stage, &now());
+            if unsorted {
+                card.put_back();
+            }
             Ok(())
         })
     }

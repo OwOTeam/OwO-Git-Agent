@@ -1,9 +1,10 @@
 import { Info, MessageSquare, NotebookPen, NotebookText, Plus, RefreshCw, Square, Trash2, TriangleAlert } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
-import type { Card, Project, Stage } from '../../api/types';
+import type { DragEvent, MouseEvent } from 'react';
+import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
-import { STAGES, cardMark, describeCard, useBoard, useCard, type BoardState } from '../../logic/board';
+import { cardMark, describeCard, placeName, placesFor, useBoard, useCard, type BoardState, type Place } from '../../logic/board';
+import { useCardDrop } from '../../logic/cardDrag';
 import { useCardMenu } from '../../logic/cardMenu';
 import { useMenu } from '../../logic/menu';
 import { useOpenTalk } from '../../logic/talk';
@@ -22,7 +23,7 @@ export function BoardView({ project }: { project: Project }) {
   const menu = useMenu();
   const entries = useCardMenu(project, state);
   const onMenu = (event: MouseEvent, card: Card) => menu.open(event, card.title, entries(card));
-  const { saved, board, columns, dropped, unsorted, busy } = state;
+  const { saved, board, columns, dropped, busy } = state;
   if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
   if (!board) return <Loading />;
   const reading = busy === 'scan';
@@ -87,15 +88,7 @@ export function BoardView({ project }: { project: Project }) {
           </Empty>
         )}
       </div>
-      {unsorted.count > 0 && (
-        <section className="board__column board__waiting" aria-label={t('board.unsorted')}>
-          <h2>
-            {t('board.unsorted')} <span className="muted">{unsorted.count}</span>
-          </h2>
-          <p className="muted board__empty">{t('board.unsorted_text')}</p>
-          <Cards column={unsorted} state={state} onMenu={onMenu} />
-        </section>
-      )}
+      {state.sortable && <Waiting column={state.unsorted} state={state} onMenu={onMenu} />}
       <div data-tour="board-lanes">
         <Packed className="board__columns">
           {columns.map((column) => (
@@ -173,25 +166,35 @@ interface ColumnProps {
   onMenu: (event: MouseEvent, card: Card) => void;
 }
 
+/** Above the columns. Empty, it is only a narrow place to put something back. */
+function Waiting({ column, state, onMenu }: ColumnProps) {
+  const { t } = useI18n();
+  const { over, area } = useCardDrop(state, 'unsorted');
+  const { count } = column;
+  return (
+    <section
+      className={`board__column board__waiting ${over ? 'board__column--over' : ''}`}
+      data-empty={!count || undefined}
+      aria-label={t('board.unsorted')}
+      {...area}
+    >
+      <h2>
+        {t('board.unsorted')} <span className="muted">{count}</span>
+      </h2>
+      <p className="muted board__empty">{t(count ? 'board.unsorted_text' : 'board.unsorted_empty')}</p>
+      {count > 0 && <Cards column={column} state={state} onMenu={onMenu} />}
+    </section>
+  );
+}
+
 function Column({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
-  const [over, setOver] = useState(false);
+  const { over, area } = useCardDrop(state, column.stage);
   return (
     <section
       className={`board__column ${over ? 'board__column--over' : ''}`}
       aria-label={t(`board.stage_${column.stage}`)}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        state.move(event.dataTransfer.getData('text/plain'), column.stage);
-      }}
+      {...area}
     >
       <div className="lane-title">
         <h2>
@@ -215,7 +218,13 @@ function Cards({ column, state, onMenu }: ColumnProps) {
     <>
       <Packed as="ul" className="board__cards">
         {column.cards.map((card) => (
-          <CardItem key={card.id} card={card} onOpen={() => state.open(card.id)} onMenu={(event) => onMenu(event, card)} />
+          <CardItem
+            key={card.id}
+            card={card}
+            onOpen={() => state.open(card.id)}
+            onGrab={(event) => state.grab(event, card)}
+            onMenu={(event) => onMenu(event, card)}
+          />
         ))}
       </Packed>
       {column.cards.length < column.count && (
@@ -230,18 +239,15 @@ function Cards({ column, state, onMenu }: ColumnProps) {
 interface CardProps {
   card: Card;
   onOpen: () => void;
+  onGrab: (event: DragEvent) => void;
   onMenu: (event: MouseEvent) => void;
 }
 
-function CardItem({ card, onOpen, onMenu }: CardProps) {
+function CardItem({ card, onOpen, onGrab, onMenu }: CardProps) {
   const { t, ago, dateTime } = useI18n();
   const mark = cardMark(card);
   return (
-    <li
-      draggable
-      onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)}
-      onContextMenu={onMenu}
-    >
+    <li draggable onDragStart={onGrab} onContextMenu={onMenu}>
       <button type="button" className="board__card" onClick={onOpen}>
         <span className="board__title">{card.title}</span>
         <CardLabels card={card} most={2} />
@@ -313,10 +319,10 @@ function CardDialog({ project, card, state }: { project: Project; card: Card; st
         />
       </Field>
       <Field label={t('board.card_stage')} hint={card.reason && t(`board.reason_${card.reason}`)}>
-        <select className="input" value={draft.stage} onChange={(event) => change({ stage: event.target.value as Stage })}>
-          {[...STAGES, 'dropped' as const].map((stage) => (
-            <option key={stage} value={stage}>
-              {t(`board.stage_${stage}`)}
+        <select className="input" value={draft.stage} onChange={(event) => change({ stage: event.target.value as Place })}>
+          {[...placesFor(card), 'dropped' as const].map((place) => (
+            <option key={place} value={place}>
+              {placeName(place, t)}
             </option>
           ))}
         </select>

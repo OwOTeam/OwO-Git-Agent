@@ -64,6 +64,11 @@ impl Card {
         self.updated_at = now.to_owned();
     }
 
+    /// Back above the columns, for a plan the user does not want to sort yet.
+    pub fn put_back(&mut self) {
+        self.unsorted = true;
+    }
+
     /// Moves a card because something happened outside the board.
     fn follow(&mut self, stage: Stage, reason: Option<Reason>) {
         self.stage = stage;
@@ -119,6 +124,7 @@ impl Board {
             if card.edited {
                 if before != finding.stage {
                     card.follow(finding.stage, finding.reason);
+                    card.unsorted = finding.unsorted;
                 }
                 card.labels = finding.labels;
                 card.open_steps = finding.open_steps;
@@ -186,6 +192,23 @@ mod tests {
         let before = board.clone();
         scan(&mut board, vec![finding("a", Stage::Done)], &["b"]);
         assert_eq!(board, before);
+    }
+
+    #[test]
+    fn a_plan_that_was_put_back_waits_until_its_file_says_more() {
+        let plan = |stage| Finding {
+            origin: Origin::File,
+            ..finding("a", stage)
+        };
+        let mut board = Board::default();
+        scan(&mut board, vec![plan(Stage::Planned)], &[]);
+        board.cards[0].change("Mine", "", Stage::Idea, "2026-12-24");
+        board.cards[0].put_back();
+        scan(&mut board, vec![plan(Stage::Planned)], &[]);
+        assert!(board.cards[0].unsorted);
+        scan(&mut board, vec![plan(Stage::Done)], &[]);
+        assert!(!board.cards[0].unsorted);
+        assert_eq!(stages(&board), [("a", Stage::Done)]);
     }
 
     #[test]

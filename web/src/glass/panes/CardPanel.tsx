@@ -1,9 +1,9 @@
 import { MessageSquare } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
-import type { Card, Project, Stage } from '../../api/types';
+import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
-import { STAGES, useCard, type BoardState } from '../../logic/board';
+import { placeName, placesFor, useCard, type BoardState, type Place } from '../../logic/board';
 import { useOpenTalk } from '../../logic/talk';
 import { CardFile } from '../../features/board/Papers';
 import { Btn, Field } from '../kit';
@@ -57,10 +57,10 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
             />
           </Field>
           <Field label={t('board.card_stage')} hint={card.reason && t(`board.reason_${card.reason}`)}>
-            <select value={draft.stage} onChange={(event) => change({ stage: event.target.value as Stage })}>
-              {[...STAGES, 'dropped' as const].map((stage) => (
-                <option key={stage} value={stage}>
-                  {t(`board.stage_${stage}`)}
+            <select value={draft.stage} onChange={(event) => change({ stage: event.target.value as Place })}>
+              {[...placesFor(card), 'dropped' as const].map((place) => (
+                <option key={place} value={place}>
+                  {placeName(place, t)}
                 </option>
               ))}
             </select>

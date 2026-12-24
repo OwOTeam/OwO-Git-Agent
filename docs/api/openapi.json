@@ -5053,6 +5053,11 @@
          },
          "stage": {
           "$ref": "#/components/schemas/Stage"
+         },
+         "unsorted": {
+          "type": "boolean",
+          "default": false,
+          "description": "Puts a card of a file back above the columns"
          }
         }
        }

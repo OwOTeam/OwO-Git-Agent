@@ -1,8 +1,9 @@
 import { NotebookPen, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
+import type { DragEvent, MouseEvent } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { cardMark, describeCard, useBoard, type BoardState } from '../../logic/board';
+import { useCardDrop } from '../../logic/cardDrag';
 import { useCardMenu } from '../../logic/cardMenu';
 import { useMenu } from '../../logic/menu';
 import { Packed } from '../../parts/Packed';
@@ -24,18 +25,10 @@ export function BoardPane({ project }: { project: Project }) {
   const menu = useMenu();
   const entries = useCardMenu(project, state);
   const onMenu = (event: MouseEvent, card: Card) => menu.open(event, card.title, entries(card));
-  const { saved, board, dropped, unsorted } = state;
+  const { saved, board, dropped } = state;
   const stages = board && !state.gate && (
     <div className="board">
-      {unsorted.count > 0 && (
-        <section className="lane-box waiting" aria-label={t('board.unsorted')}>
-          <h2>
-            {t('board.unsorted')} <span className="muted">{unsorted.count}</span>
-          </h2>
-          <p className="small muted">{t('board.unsorted_text')}</p>
-          <Cards column={unsorted} state={state} onMenu={onMenu} />
-        </section>
-      )}
+      {state.sortable && <Waiting column={state.unsorted} state={state} onMenu={onMenu} />}
       <div data-tour="board-lanes">
         <Packed className="lanes">
           {state.columns.map((column) => (
@@ -187,26 +180,37 @@ interface ColumnProps {
   onMenu: (event: MouseEvent, card: Card) => void;
 }
 
+/** Above the columns. Empty, it is only a narrow place to put something back. */
+function Waiting({ column, state, onMenu }: ColumnProps) {
+  const { t } = useI18n();
+  const { over, area } = useCardDrop(state, 'unsorted');
+  const { count } = column;
+  return (
+    <section
+      className="lane-box waiting"
+      data-over={over || undefined}
+      data-empty={!count || undefined}
+      aria-label={t('board.unsorted')}
+      {...area}
+    >
+      <h2>
+        {t('board.unsorted')} <span className="muted">{count}</span>
+      </h2>
+      <p className="small muted">{t(count ? 'board.unsorted_text' : 'board.unsorted_empty')}</p>
+      {count > 0 && <Cards column={column} state={state} onMenu={onMenu} />}
+    </section>
+  );
+}
+
 function Lane({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
-  const [over, setOver] = useState(false);
+  const { over, area } = useCardDrop(state, column.stage);
   return (
     <section
       className="lane-box"
       data-over={over || undefined}
       aria-label={t(`board.stage_${column.stage}`)}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        state.move(event.dataTransfer.getData('text/plain'), column.stage);
-      }}
+      {...area}
     >
       <div className="lane-title">
         <h2>
@@ -234,6 +238,7 @@ function Cards({ column, state, onMenu }: ColumnProps) {
             key={card.id}
             card={card}
             onOpen={() => state.open(card.id)}
+            onGrab={(event) => state.grab(event, card)}
             onMenu={(event) => onMenu(event, card)}
           />
         ))}
@@ -250,14 +255,15 @@ function Cards({ column, state, onMenu }: ColumnProps) {
 interface CardProps {
   card: Card;
   onOpen: () => void;
+  onGrab: (event: DragEvent) => void;
   onMenu: (event: MouseEvent) => void;
 }
 
-function Ticket({ card, onOpen, onMenu }: CardProps) {
+function Ticket({ card, onOpen, onGrab, onMenu }: CardProps) {
   const { t, ago, dateTime } = useI18n();
   const mark = cardMark(card);
   return (
-    <li draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)} onContextMenu={onMenu}>
+    <li draggable onDragStart={onGrab} onContextMenu={onMenu}>
       <button type="button" className="ticket" onClick={onOpen}>
         <strong>{card.title}</strong>
         <CardLabels card={card} most={2} />

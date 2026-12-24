@@ -30,7 +30,26 @@ test('shows plans and lists of the project, and ticks a box when asked to', asyn
   await check(page, `${ui}-papers`);
   await card(waiting, 'Next year').dragTo(lane(page, 'In progress'));
   await expect(card(lane(page, 'In progress'), 'Next year')).toBeVisible();
-  await expect(waiting).toHaveCount(0);
+  // It can go back, by dragging and from the menu. Empty, the place is narrow.
+  await expect(waiting).toContainText('Drag it back here');
+  await check(page, `${ui}-papers-sorted`);
+  await card(lane(page, 'In progress'), 'Next year').dragTo(waiting);
+  await expect(card(waiting, 'Next year')).toBeVisible();
+  await card(waiting, 'Next year').dragTo(lane(page, 'In progress'));
+  await card(lane(page, 'In progress'), 'Next year').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to “To be sorted”' }).click();
+  await expect(card(waiting, 'Next year')).toBeVisible();
+  await page.reload();
+  await openView(page, 'Board');
+  await expect(card(waiting, 'Next year')).toBeVisible();
+  // Only plans in files belong there.
+  await page.getByRole('textbox', { name: 'Note an idea' }).fill('By hand');
+  await page.keyboard.press('Enter');
+  const byHand = card(lane(page, 'Ideas'), 'By hand');
+  await expect(byHand).toBeVisible();
+  await byHand.dragTo(waiting);
+  await expect(byHand).toBeVisible();
+  expect(repo.read('PLAN.md')).toBe('# Next year\n\nFaster and nicer.\n');
 
   await page.getByRole('button', { name: 'Plan files' }).click();
   await page.getByRole('checkbox', { name: 'docs/plans/window.md' }).check();
@@ -84,4 +103,20 @@ test('a plan never goes to a model', async ({ page, world, model }) => {
   await call(page, 'PUT', `/projects/${projects[0].id}/board/cards/${mine.id}`, { title: 'Paging', note: 'by hand', stage: 'planned' });
   await call(page, 'POST', `/projects/${projects[0].id}/assist/board`, { language: 'en' }).catch(() => undefined);
   expect(model.requests.join('\n')).not.toMatch(/Paging|spreadsheet|Next year/);
+});
+
+test('the empty place to put plans back fits into a narrow window', async ({ page, world, ui }) => {
+  const repo = world.repo('shop');
+  repo.write('TODO.md', '- [ ] Export as a spreadsheet\n');
+  repo.commit('docs: list');
+  await page.setViewportSize({ width: 320, height: 720 });
+  await open(page, world, [repo]);
+  await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), language: 'de' });
+  await page.reload();
+  await openView(page, 'Board');
+  await expect(lane(page, 'Noch einzuordnen')).toContainText('Zieh ihn hierher zurück');
+  // The field for a new idea keeps its own line.
+  const field = await page.getByRole('textbox', { name: 'Idee notieren' }).boundingBox();
+  expect(field!.width).toBeGreaterThan(200);
+  await check(page, `${ui}-papers-narrow`);
 });

@@ -26,6 +26,10 @@
 .board__alike svg { flex: none; margin-top: 2px; color: var(--color-warning-ink); }
 .board__dropped { display: grid; gap: var(--space-sm); }
 .board__dropped .board__cards { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); margin-top: var(--space-sm); }
+/* Empty, it is only a place to put a card back. Fingers cannot drag. */
+.board__waiting[data-empty] { display: flex; flex-wrap: wrap; align-items: baseline; border: 1px dashed var(--color-border-strong); background: none; }
+.board__waiting[data-empty].board__column--over { border-color: var(--color-focus-ring); background: var(--color-surface-container-highest); }
+@media (hover: none) { .board__waiting[data-empty] { display: none; } }
 .board__waiting .board__cards { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
 .board__part { gap: var(--space-sm); }
 .board__steps { display: grid; gap: var(--space-xs); padding-inline-start: var(--space-md); list-style: disc; overflow-wrap: anywhere; }

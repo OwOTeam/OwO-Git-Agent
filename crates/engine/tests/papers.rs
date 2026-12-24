@@ -122,11 +122,34 @@ async fn usual_files_are_read_and_others_on_request() {
     let card = id_of(&more, "Next year");
     let moved = it
         .workspace
-        .change_card(&it.id, &card, "Next year", "", Stage::Doing);
+        .change_card(&it.id, &card, "Next year", "", Stage::Doing, false);
     assert!(waits(&moved.unwrap()).is_empty());
     let again = it.scan(None).await;
     assert!(cards(&again).contains(&("Next year", Stage::Doing)) && waits(&again).is_empty());
     assert!(cards(&again).contains(&("A window", Stage::Doing)));
+
+    // It can go back, also a plan that never waited, and stays there.
+    let window = id_of(&again, "A window");
+    for (card, title) in [(&card, "Next year"), (&window, "A window")] {
+        let back = it
+            .workspace
+            .change_card(&it.id, card, title, "", Stage::Idea, true);
+        assert!(waits(&back.unwrap()).contains(&title.to_owned()));
+    }
+    let mut waiting = waits(&it.scan(None).await);
+    waiting.sort_unstable();
+    assert_eq!(waiting, ["A window", "Next year"]);
+    assert_eq!(
+        it.repo.read("PLAN.md"),
+        "# Next year\n\nFaster and nicer.\n"
+    );
+    // An idea by hand has no file that could be sorted.
+    let noted = it.workspace.add_card(&it.id, "By hand", "", Stage::Idea);
+    let noted = id_of(&noted.unwrap(), "By hand");
+    let refused = it
+        .workspace
+        .change_card(&it.id, &noted, "By hand", "", Stage::Idea, true);
+    assert_eq!(refused.unwrap_err().code, "bad_request");
 
     // A file that is not wanted takes its cards along, also those that were moved.
     let fewer = it.scan(Some(("PLAN.md", false))).await;
@@ -159,7 +182,7 @@ async fn a_box_is_ticked_in_the_file_and_nothing_else() {
     // A card the user moved follows the file as soon as that changes.
     let change = it
         .workspace
-        .change_card(&it.id, &card, "Export", "soon", Stage::Doing);
+        .change_card(&it.id, &card, "Export", "soon", Stage::Doing, false);
     assert!(cards(&change.unwrap()).contains(&("Export", Stage::Doing)));
     let done = it.workspace.tick_card(&it.id, &card, true).await.unwrap();
     assert!(cards(&done).contains(&("Export", Stage::Done)));

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { api } from '../api/client';
 import type { Board, Card, CardSource, Hit, Project, Stage } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
@@ -12,13 +12,21 @@ import { useTalkSources } from './talkSources';
 /** The columns. `dropped` is not one of them: those cards are folded away. */
 export const STAGES = ['idea', 'planned', 'doing', 'done'] as const;
 
+/** Where a card can lie: in a column, or above them until somebody sorts it. */
+export type Place = Stage | 'unsorted';
+
+export const placeOf = (card: Card): Place => (card.unsorted ? 'unsorted' : card.stage);
+/** Only plans in files can wait to be sorted. */
+export const placesFor = (card: Card): Place[] => [...(card.file ? (['unsorted'] as const) : []), ...STAGES];
+export const placeName = (place: Place, t: Translate) => t(place === 'unsorted' ? 'board.unsorted' : `board.stage_${place}`);
+
 /** Finished work piles up. More than this is shown on request. */
 const FIRST_CARDS = 12;
 
 /** The question comes by itself once. Whoever closes it finds a button on the board. */
 let asked = false;
 
-type Words = Pick<Card, 'title' | 'note' | 'stage'>;
+type Words = Pick<Card, 'title' | 'note'> & { stage: Place };
 
 /** What was started, what is left and what was only mentioned in a project. */
 export function useBoard(project: Project) {
@@ -92,8 +100,10 @@ export function useBoard(project: Project) {
     };
   }, [base, typed]);
 
-  const put = (card: Card, { title, note, stage }: Words) =>
-    api.put<Board>(`${base}/cards/${card.id}`, { title, note, stage });
+  const put = (card: Card, { title, note, stage }: Words) => {
+    const unsorted = stage === 'unsorted';
+    return api.put<Board>(`${base}/cards/${card.id}`, { title, note, stage: unsorted ? 'idea' : stage, unsorted });
+  };
   const undo = (action: () => Promise<Board>) => ({
     label: t('common.undo'),
     run: () => void action().then(setLatest).catch(fail),
@@ -138,7 +148,7 @@ export function useBoard(project: Project) {
     }
     const done = await change('save', () => put(card, words));
     if (done && words.stage === 'dropped' && card.stage !== 'dropped') {
-      notify({ tone: 'ok', title: t('board.dropped', { title: card.title }), action: undo(() => put(card, card)) });
+      notify({ tone: 'ok', title: t('board.dropped', { title: card.title }), action: undo(() => put(card, { ...card, stage: placeOf(card) })) });
     }
     return done;
   };
@@ -174,6 +184,8 @@ export function useBoard(project: Project) {
     return { stage, cards: visible, count: cards.length, showAll: () => setAll([...all, stage]) };
   };
   const waiting = board?.cards.filter((card) => card.unsorted) ?? [];
+  /** The card that is being dragged. What is dragged cannot be read before it is dropped. */
+  const held = useRef<Card | null>(null);
   return {
     saved,
     board,
@@ -181,8 +193,10 @@ export function useBoard(project: Project) {
     /** What stands in place of the columns until the user has decided. */
     gate: unknown ? ('loading' as const) : undecided ? ('ask' as const) : following ? ('reading' as const) : null,
     dropped: column('dropped'),
-    /** Plans that say nothing about how far they are. */
+    /** Plans that say nothing about how far they are, and those that were put back. */
     unsorted: { stage: 'idea' as const, cards: waiting, count: waiting.length, showAll: () => {} },
+    /** Whether there is anything that could be put back. */
+    sortable: board?.cards.some((card) => card.file) ?? false,
     useFile: (path: string, used: boolean) =>
       change('scan', () => api.post<Board>(`${base}/scan`, { above: null, files: { [path]: used } })),
     tick,
@@ -208,9 +222,14 @@ export function useBoard(project: Project) {
     open,
     save,
     /** For drag and drop. */
-    move: (id: string, stage: Stage) => {
+    grab: (event: DragEvent, card: Card) => {
+      held.current = card;
+      event.dataTransfer.setData('text/plain', card.id);
+    },
+    takes: (place: Place) => place !== 'unsorted' || Boolean(held.current?.file),
+    move: (id: string, place: Place) => {
       const card = board?.cards.find((item) => item.id === id);
-      if (card && (card.stage !== stage || card.unsorted)) void save(card, { ...card, stage });
+      if (card && placeOf(card) !== place && (place !== 'unsorted' || card.file)) void save(card, { ...card, stage: place });
     },
     remove,
     summarizing,
@@ -224,7 +243,7 @@ export type BoardState = ReturnType<typeof useBoard>;
 
 /** One card in the dialog, with changes that are not saved yet. */
 export function useCard(card: Card, state: BoardState) {
-  const [draft, setDraft] = useState<Words>({ title: card.title, note: card.note, stage: card.stage });
+  const [draft, setDraft] = useState<Words>({ title: card.title, note: card.note, stage: placeOf(card) });
   const close = () => state.open(null);
   return {
     draft,

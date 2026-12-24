@@ -143,15 +143,13 @@ async fn cards_of_the_user_survive_a_scan_and_a_restart() {
         ],
     );
     let board = it.scan().await;
-    let export = board
-        .cards
-        .iter()
-        .find(|item| item.card.title.starts_with("Export"))
-        .unwrap();
-    let id = export.card.id.clone();
-    let change =
-        it.workspace
-            .change_card(&it.id, &id, "CSV export", "with a header", Stage::Planned);
+    let mut found = board.cards.iter();
+    let export = found.find(|item| item.card.title.starts_with("Export"));
+    let id = &export.unwrap().card.id;
+    let (title, note) = ("CSV export", "with a header");
+    let change = it
+        .workspace
+        .change_card(&it.id, id, title, note, Stage::Planned, false);
     change.unwrap();
     let board = it
         .workspace
@@ -171,7 +169,7 @@ async fn cards_of_the_user_survive_a_scan_and_a_restart() {
     assert!(overview(&board).contains(&("Dark mode", Stage::Idea)));
     // Found cards would come back, so only cards of the user can be deleted.
     assert_eq!(
-        again.remove_card(&it.id, &id).unwrap_err().code,
+        again.remove_card(&it.id, id).unwrap_err().code,
         "bad_request"
     );
     assert_eq!(
