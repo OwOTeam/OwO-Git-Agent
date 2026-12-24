@@ -1,0 +1,108 @@
+# CLAUDE.md — OwO Git Agent 开发约定
+
+权威设计见 [docs/DESIGN.md](docs/DESIGN.md)。本文件只写项目差异和高频注意事项。
+
+## 动手之前
+
+1. 开发前加载 `software-engineering` skill，全项目都按它执行。
+2. 涉及界面时，先看改的是哪一套，只加载对应的规范，**不要混用**：
+
+   | 界面 | 文件夹 | skill |
+   | --- | --- | --- |
+   | 玻璃 | `web/src/glass` | `clear-glass-ui` |
+   | 经典 | `web/src/classic` | `ui-ux-design` 和 `owo-frontend-ui-release` |
+
+3. 改动 AI 接入时加载 `claude-api`，并核对 OpenAI、DeepSeek 的现行文档。
+4. 某个 skill 加载不到时告诉用户，不要凭记忆代替。
+5. 优先级：用户当前的要求 > 本文件和设计文档 > skill 默认值。
+6. 加载 skill 不等于获准提交、推送或发布。
+
+所有者熟悉 Go，正在通过本项目学习 Rust：代码保持直白，少用宏、复杂泛型和显式生命周期；解释时与 Go 对照。
+
+## 档位与差异
+
+B 档。与规范的差异：
+
+- 允许直接提交主干：只有一个开发者，CI 在每次推送时照样检查。
+- 引擎的直接依赖超过 5 个，理由见 ADR-0003。
+- 接口没有限流：只监听本机，且只有一个用户。
+- 没有指标和链路追踪，只有日志，理由见设计文档 5.8 节。
+- 经典界面的侧边栏宽 280px（规范默认 200px），因为要显示项目名、分支和标记。鼠标操作时列表行高 32px、控件 36px，触屏时都是 48px。
+- 玻璃界面与苹果指南有意不同的地方列在设计文档 7.2 节。
+
+## 结构与依赖方向
+
+```
+crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词、错误码、脱敏。没有 IO，也不碰 JSON
+crates/engine   运行 git、读写文件、连接模型；workspace/ 是用例层
+crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
+web/src/logic   两套界面共用的全部行为
+web/src/glass   玻璃界面：只有外观和排列
+web/src/classic 经典界面：只有外观和排列
+web/src/i18n    三种语言的文案，两套界面共用
+```
+
+只能 app → engine → domain，以及 界面 → logic → api / lib。`glass` 和 `classic` 互不引用。`scripts/check_layers.py` 会检查，也会检查单个文件不超过 400 行。
+
+**新功能先写进 `logic/`，再在两套界面里都加上。** 浏览器测试对两套各跑一遍，缺一套就失败。
+
+## 常用命令
+
+```bash
+scripts/setup.sh            # 构建并安装到当前用户（Windows 用 scripts/setup.ps1）
+scripts/check.sh            # 全部检查，约 3 分钟
+scripts/check.sh --quick    # 不含浏览器测试，约 20 到 50 秒
+cargo test -p owo-git-engine --test integrate   # 只跑一组测试
+cargo run -- serve          # 运行服务
+npm --prefix web run dev    # 界面热更新（5421），代理到 7421 的服务
+npm --prefix web run e2e -- look --project glass   # 只查一套界面的外观
+SCREENSHOTS=/tmp/shots npm --prefix web run e2e -- look   # 生成截图
+```
+
+浏览器测试使用本机已安装的 Chrome，并启动 `target/debug/owo-git-agent`；先构建再跑，`check.sh` 已包含这一步。电脑很忙时会超时，用 `--workers 4` 减少并发。
+
+用开发服务器时，先运行 `owo-git-agent link`，把链接里的 `7421` 换成 `5421`。
+
+`check.sh` 也为 Windows 和 macOS 做编译检查，但不能在本机运行它们；实际运行由 `.github/workflows/ci.yml` 负责。
+
+## 注意事项（都踩过）
+
+Git 和服务：
+
+- Git 的输出会随系统语言变化。所有调用都经过 `git/run.rs`，它固定英文环境；不要在别处直接启动 `git`。
+- `GIT_LITERAL_PATHSPECS` 只在命令含 `--` 时设置。全局设置会让 `git stash --include-untracked` 漏掉文件。
+- rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
+- 改动仓库的接口必须用 `git_exclusive`；访问远程用 `remote_locks`，否则卡住的服务器会挡住提交。
+- 非 GET 请求在独立任务里执行完，关窗口也不会中断 Git（`finish_changes`）。AI 请求相反：断开就取消，避免继续计费。
+- 日志里不要写提交说明、代码、提示词和完整的命令参数。
+
+界面：
+
+- 弹窗里要自动聚焦的元素用 `data-focus`，React 的 `autoFocus` 在 `<dialog>` 打开前执行，无效。
+- `useEffect` 的函数体要加花括号。新版浏览器的滚动方法返回 Promise，会被当成清理函数。
+- 高度固定的网格里，带 `min-height` 的行会被压扁，内容溢出。用 `grid-auto-rows: max-content`。
+- 量位置或截图前先等动画结束，用 `e2e/checks.ts` 的 `settled`。
+- 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。
+
+错误码：先在 `crates/domain/src/codes.rs` 登记，再在三份译文里加 `error.<名称>`，否则测试失败。
+
+## 改了什么就检查什么
+
+| 改动 | 同时检查 |
+| --- | --- |
+| 功能、命令、安装 | `README.md`、`docs/CHANGELOG.md` |
+| 模块、数据结构、界面规则 | `docs/DESIGN.md` |
+| 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/types.ts`、三份译文 |
+| 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
+| 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
+| `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
+| 重大取舍 | 新增 `docs/adr/` |
+| 目录、命令、约定 | 本文件 |
+
+完成时说明更新了哪些文档；没有更新要说明原因。已发布的变更记录和已采纳的 ADR 不改写。
+
+## 发布
+
+1. 把变更记录的 `[Unreleased]` 改成 `[版本号] - 日期`，各处版本号一致。
+2. `scripts/check.sh` 全部通过。
+3. 用户同意后打标签 `v版本号` 并推送。`release.yml` 会在三个系统上构建，生成带校验和的草稿，由人检查后发布。

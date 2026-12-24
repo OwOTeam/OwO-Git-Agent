@@ -1,0 +1,163 @@
+import { FolderGit2, FolderPlus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
+import type { Workspace } from '../logic/Root';
+import { useShell } from '../logic/shell';
+import { Alerts } from './Alerts';
+import { land } from './focus';
+import { Btn, Empty, Loading, Problem } from './kit';
+import { Notices } from './Notices';
+import { AddPanel } from './panels/AddPanel';
+import { ProjectPanel } from './panels/ProjectPanel';
+import { SettingsPanel } from './panels/SettingsPanel';
+import { ProjectFrame } from './ProjectFrame';
+import { Sheet } from './Sheet';
+import { Side } from './Side';
+import { Spot } from './Spot';
+import { SideToggle, Toolbar } from './Toolbar';
+
+const SIDE_KEY = 'owo-side';
+/** Below this only one side fits, and the sidebar covers the content. */
+const NARROW = matchMedia('(max-width: 1023px)');
+const WIDE = matchMedia('(min-width: 1180px)');
+
+function useNarrow() {
+  const [narrow, setNarrow] = useState(NARROW.matches);
+  useEffect(() => {
+    const change = () => setNarrow(NARROW.matches);
+    NARROW.addEventListener('change', change);
+    return () => NARROW.removeEventListener('change', change);
+  }, []);
+  return narrow;
+}
+
+export function Main({ workspace }: { workspace: Workspace }) {
+  const { t } = useI18n();
+  const { section, openSettings } = useShell();
+  const narrow = useNarrow();
+  const [side, setSide] = useState(WIDE.matches && localStorage.getItem(SIDE_KEY) !== 'off');
+  const toggle = useRef<HTMLButtonElement>(null);
+  const { projects, project, summaries, dialog, setDialog, edited, edit } = workspace;
+
+  // The sidebar makes room by itself when the window gets narrow.
+  useEffect(() => {
+    if (narrow) setSide(false);
+  }, [narrow]);
+  const covers = side && narrow;
+  const changeSide = (open: boolean) => {
+    setSide(open);
+    if (!narrow) localStorage.setItem(SIDE_KEY, open ? 'on' : 'off');
+    // The list covers the button that opened it, and the other way round.
+    else requestAnimationFrame(() => land([open ? document.querySelector('.side input') : toggle.current], true));
+  };
+  useEffect(() => {
+    if (!covers) return;
+    const listen = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) changeSide(false);
+    };
+    addEventListener('keydown', listen);
+    return () => removeEventListener('keydown', listen);
+  });
+
+  const panel = section ? 'settings' : dialog === 'add' ? 'add' : edited ? 'project' : null;
+  const closePanel = () => {
+    openSettings(null);
+    setDialog(null);
+    edit(null);
+  };
+  useEffect(() => {
+    if (panel && narrow) setSide(false);
+  }, [panel, narrow]);
+
+  const covered = covers || panel !== null;
+  const sideToggle = <SideToggle ref={toggle} open={side} onToggle={() => changeSide(!side)} />;
+  const shared = { covered, sideToggle };
+  return (
+    <>
+      <a className="skip" href="#main">
+        {t('common.skip')}
+      </a>
+      <div className="app" data-side={side ? 'on' : 'off'} data-right="doc" data-split={project ? undefined : 'off'}>
+        <Side
+          projects={projects}
+          summaries={summaries}
+          selected={project?.id ?? null}
+          inert={panel !== null}
+          onSelect={(id) => {
+            workspace.select(id);
+            if (narrow) changeSide(false);
+          }}
+          onAdd={() => setDialog('add')}
+          onEdit={edit}
+          onClose={() => changeSide(false)}
+        />
+        <div className="scrim" onClick={() => changeSide(false)} />
+        {project ? (
+          <ProjectFrame
+            key={project.id}
+            project={project}
+            summary={summaries.get(project.id)}
+            onChanged={workspace.refresh}
+            {...shared}
+          />
+        ) : (
+          <div className="work">
+            <Toolbar inert={covered} start={sideToggle} />
+            <div className="body" inert={covered}>
+              <main className="left on-white" id="main" tabIndex={-1}>
+                <div className="pane scroll stack">
+                  {workspace.error && <Problem error={workspace.error} onRetry={workspace.reload} />}
+                  {!workspace.loaded && !workspace.error && <Loading />}
+                  {workspace.loaded && (
+                    <Empty heading icon={FolderGit2} title={t('welcome.title')}>
+                      <p className="muted">{t(workspace.sublimeMerge ? 'welcome.sublime' : 'welcome.text')}</p>
+                      <Btn kind="primary" icon={FolderPlus} onClick={() => setDialog('add')}>
+                        {t('sidebar.add')}
+                      </Btn>
+                    </Empty>
+                  )}
+                </div>
+              </main>
+            </div>
+          </div>
+        )}
+        <Sheet
+          open={panel}
+          titles={{
+            settings: t('settings.title'),
+            add: t('add.title'),
+            project: edited?.name ?? '',
+          }}
+          onClose={closePanel}
+          fallback={toggle}
+        >
+          {panel === 'settings' && <SettingsPanel />}
+          {panel === 'add' && (
+            <AddPanel
+              sublimeMerge={workspace.sublimeMerge}
+              onAdded={(added) => {
+                void workspace.refresh();
+                workspace.select(added[0]!.id);
+                closePanel();
+              }}
+            />
+          )}
+          {panel === 'project' && edited && (
+            <ProjectPanel
+              key={edited.id}
+              project={edited}
+              groups={[...new Set(projects.map((item) => item.group).filter(Boolean))]}
+              onClose={closePanel}
+              onChanged={workspace.refresh}
+            />
+          )}
+        </Sheet>
+        <Notices />
+      </div>
+      {dialog === 'switch' && (
+        <Spot projects={projects} onSelect={workspace.select} onClose={() => setDialog(null)} />
+      )}
+      <Alerts />
+    </>
+  );
+}

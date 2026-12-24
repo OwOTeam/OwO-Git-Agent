@@ -1,0 +1,97 @@
+//! Staging, discarding and committing.
+
+use std::path::PathBuf;
+
+use super::Git;
+use crate::error::{EngineError, Result};
+
+impl Git {
+    pub async fn stage(&self, paths: &[String]) -> Result<()> {
+        self.on_paths(&["add", "--all", "--"], paths).await
+    }
+
+    pub async fn unstage(&self, paths: &[String]) -> Result<()> {
+        if self.head().await.is_none() {
+            // Nothing to go back to before the first commit.
+            return self
+                .on_paths(&["rm", "--cached", "-r", "--quiet", "--"], paths)
+                .await;
+        }
+        self.on_paths(&["restore", "--staged", "--"], paths).await
+    }
+
+    /// Stages or unstages one hunk. `fingerprint` comes from the difference
+    /// the user looked at; if the file changed since, nothing happens.
+    pub async fn apply_hunk(&self, path: &str, fingerprint: &str, unstage: bool) -> Result<()> {
+        let diff = self.file_diff(path, unstage, false).await?;
+        let patch = diff
+            .patch_for(fingerprint)
+            .ok_or_else(|| EngineError::code("git_outdated_view"))?;
+        let mut args = vec!["apply", "--cached", "--whitespace=nowarn"];
+        if unstage {
+            args.push("--reverse");
+        }
+        args.push("-");
+        self.run_with_input(&args, &patch).await?;
+        Ok(())
+    }
+
+    /// Throws away changes in the working folder, but keeps a way back:
+    /// tracked files go into a backup, untracked files into a folder inside
+    /// `.git`. Returns that folder if something was moved there.
+    pub async fn discard(
+        &self,
+        tracked: &[String],
+        untracked: &[String],
+    ) -> Result<Option<PathBuf>> {
+        if !tracked.is_empty() {
+            self.backup_changes().await?;
+            self.on_paths(&["restore", "--worktree", "--"], tracked)
+                .await?;
+        }
+        if untracked.is_empty() {
+            return Ok(None);
+        }
+        let trash = self
+            .git_dir()
+            .await?
+            .join("owo-trash")
+            .join(super::backup::timestamp().to_string());
+        for path in untracked {
+            let source = self.inside(path)?;
+            let target = trash.join(path);
+            if let Some(parent) = target.parent() {
+                tokio::fs::create_dir_all(parent).await?;
+            }
+            tokio::fs::rename(&source, &target).await?;
+        }
+        Ok(Some(trash))
+    }
+
+    /// Commits what is staged. Hooks and signing run as usual.
+    pub async fn commit(&self, message: &str, amend: bool) -> Result<String> {
+        if message.trim().is_empty() {
+            return Err(EngineError::code("empty_message"));
+        }
+        let mut args = vec!["commit", "--quiet", "--file=-"];
+        if amend {
+            self.backup("amend").await?;
+            args.push("--amend");
+        }
+        self.run_with_input(&args, message.as_bytes()).await?;
+        self.resolve("HEAD").await
+    }
+
+    async fn on_paths(&self, command: &[&str], paths: &[String]) -> Result<()> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        // In pieces, because the length of a command line is limited.
+        for part in paths.chunks(200) {
+            let mut args = command.to_vec();
+            args.extend(part.iter().map(String::as_str));
+            self.run(&args).await?;
+        }
+        Ok(())
+    }
+}

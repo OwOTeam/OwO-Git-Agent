@@ -1,0 +1,161 @@
+//! Claude through the official SDK.
+
+use anthropic::types::beta::messages::{
+    BetaEffortLevel, BetaFallbacksParam, BetaJsonOutputFormat, BetaMessageParam, BetaOutputConfig,
+    BetaStopReason, MessageCreateParams,
+};
+use anthropic::types::models::ModelListParams;
+use anthropic::{ApiErrorKind, CallError, Client, StreamError};
+use async_trait::async_trait;
+
+use super::http::status_error;
+use super::{
+    Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
+    report,
+};
+use crate::error::{EngineError, Result};
+
+const OFFICIAL: &str = "https://api.anthropic.com";
+/// Only a limit. Unused tokens cost nothing.
+const MAX_TOKENS: i64 = 64_000;
+
+pub struct Anthropic {
+    client: Client,
+    model: String,
+    /// Talks to Anthropic itself and not to a compatible gateway, which may
+    /// not know the newer fields.
+    official: bool,
+}
+
+impl Anthropic {
+    pub fn new(connection: Connection) -> Result<Self> {
+        let base_url = connection.base_url.trim_end_matches('/').to_owned();
+        let official = base_url == OFFICIAL;
+        let client = Client::builder()
+            .api_key(connection.key.unwrap_or_default())
+            .base_url(base_url)
+            .build()
+            .map_err(|error| EngineError::new("ai_bad_request", error.to_string()))?;
+        Ok(Anthropic {
+            client,
+            model: connection.model,
+            official,
+        })
+    }
+
+    fn params(&self, request: &Request) -> MessageCreateParams {
+        let messages: Vec<BetaMessageParam> = request
+            .messages
+            .iter()
+            .map(|message| match message.speaker {
+                Speaker::User => BetaMessageParam::user(message.text.as_str()),
+                Speaker::Assistant => BetaMessageParam::assistant(message.text.as_str()),
+            })
+            .collect();
+        let mut params = MessageCreateParams::new(self.model.as_str(), messages, MAX_TOKENS);
+        let mut system = request.system.clone();
+        if !self.official {
+            if let Some(schema) = &request.schema {
+                system.push_str(&format!(
+                    "\nReply with one JSON object that matches this JSON schema, and nothing else:\n{schema}"
+                ));
+            }
+            return params.system(system);
+        }
+        let mut output = BetaOutputConfig::new();
+        if knows_effort(&self.model) {
+            output = output.effort(match request.effort {
+                Effort::Low => BetaEffortLevel::Low,
+                Effort::Medium => BetaEffortLevel::Medium,
+                Effort::High => BetaEffortLevel::High,
+            });
+        }
+        if let Some(schema) = &request.schema {
+            output = output.format(BetaJsonOutputFormat::new(schema.clone()));
+        }
+        params = params.system(system).output_config(output);
+        if has_fallback(&self.model) {
+            // If a safety filter declines harmless code, another Claude model
+            // answers instead of nobody.
+            params = params
+                .add_beta("server-side-fallback-2026-07-01")
+                .fallbacks(BetaFallbacksParam::Default);
+        }
+        params
+    }
+}
+
+fn knows_effort(model: &str) -> bool {
+    !(model.contains("haiku-4") || model.contains("sonnet-4-5") || model.contains("claude-3"))
+}
+
+fn has_fallback(model: &str) -> bool {
+    [
+        "claude-opus-5",
+        "claude-sonnet-5-5",
+        "claude-sonnet-5-6",
+        "claude-fable-5",
+    ]
+    .iter()
+    .any(|name| model.starts_with(name))
+}
+
+#[async_trait]
+impl LanguageModel for Anthropic {
+    async fn ask(&self, request: &Request, progress: &ProgressSender) -> Result<String> {
+        let messages = self.client.beta().messages();
+        let call = messages.create_stream(self.params(request)).accumulate();
+        let mut stream = call.await.map_err(call_error)?;
+        report(progress, Progress::Thinking).await?;
+        while let Some(event) = stream.try_next().await.map_err(stream_error)? {
+            if let Some(text) = event.text_delta() {
+                let text = text.to_owned();
+                report(progress, Progress::Text { text }).await?;
+            }
+        }
+        let message = stream.final_message().await.map_err(stream_error)?;
+        match message.stop_reason {
+            Some(BetaStopReason::Refusal) => Err(EngineError::code("ai_refused")),
+            Some(BetaStopReason::MaxTokens) => Err(EngineError::code("ai_reply_cut")),
+            Some(BetaStopReason::EndTurn | BetaStopReason::StopSequence) => {
+                not_empty(message.text())
+            }
+            other => Err(EngineError::new("ai_interrupted", format!("{other:?}"))),
+        }
+    }
+
+    async fn models(&self) -> Result<Vec<String>> {
+        let mut pager = self
+            .client
+            .models()
+            .list(ModelListParams::new())
+            .auto_pager();
+        let mut names = Vec::new();
+        while let Some(model) = pager.try_next().await.map_err(call_error)? {
+            names.push(model.id);
+        }
+        Ok(names)
+    }
+}
+
+fn call_error(error: CallError) -> EngineError {
+    match &error {
+        CallError::Api(api) => {
+            let text = api.message().unwrap_or_default();
+            status_error(api.status().as_u16(), text)
+        }
+        CallError::Timeout(_) => EngineError::new("ai_timeout", error.to_string()),
+        CallError::Connection(_) => EngineError::new("ai_unreachable", error.to_string()),
+        _ => EngineError::new("ai_bad_request", error.to_string()),
+    }
+}
+
+fn stream_error(error: StreamError) -> EngineError {
+    let code = match &error {
+        StreamError::Event(event) if event.kind() == ApiErrorKind::RateLimit => "ai_rate_limited",
+        StreamError::Event(_) => "ai_unavailable",
+        StreamError::Timeout(_) => "ai_timeout",
+        _ => "ai_interrupted",
+    };
+    EngineError::new(code, error.to_string())
+}

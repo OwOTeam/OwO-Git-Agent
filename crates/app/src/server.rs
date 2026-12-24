@@ -1,0 +1,84 @@
+//! Starts and stops the service in a fixed order.
+
+use std::net::Ipv4Addr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Router;
+use owo_git_engine::workspace::Workspace;
+use owo_git_engine::{EngineError, Result};
+use tokio::net::TcpListener;
+use tokio::sync::Notify;
+use tokio_util::task::TaskTracker;
+
+use crate::access::Access;
+use crate::api::{self, App};
+
+/// Longest wait for a commit or rebase that is still running.
+const LAST_WORK: Duration = Duration::from_secs(60);
+
+pub struct Server {
+    listener: TcpListener,
+    router: Router,
+    stop: Arc<Notify>,
+    work: TaskTracker,
+}
+
+impl Server {
+    /// Listens on this computer only.
+    pub async fn bind(port: u16, workspace: Arc<Workspace>, access: Arc<Access>) -> Result<Self> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
+            .await
+            .map_err(|error| EngineError::new("port_in_use", format!("{port}: {error}")))?;
+        let app = App::new(workspace, access, port);
+        Ok(Server {
+            listener,
+            stop: Arc::clone(&app.stop),
+            work: app.work.clone(),
+            router: api::router(app),
+        })
+    }
+
+    /// Returns after Ctrl+C, a termination signal or "Quit" in the interface.
+    /// First no new requests are taken, then running changes are finished.
+    pub async fn run(self) -> Result<()> {
+        let stop = self.stop;
+        axum::serve(self.listener, self.router)
+            .with_graceful_shutdown(async move {
+                let reason = tokio::select! {
+                    _ = tokio::signal::ctrl_c() => "ctrl_c",
+                    () = terminated() => "terminated",
+                    () = stop.notified() => "quit",
+                };
+                tracing::info!(reason, "stopping");
+            })
+            .await?;
+        self.work.close();
+        let unfinished = self.work.len();
+        if unfinished > 0 {
+            tracing::info!(unfinished, "waiting for changes to finish");
+        }
+        let finished = tokio::time::timeout(LAST_WORK, self.work.wait()).await;
+        match finished {
+            Ok(()) => tracing::info!("stopped"),
+            Err(_) => tracing::error!("stopped although a change was still running"),
+        }
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+async fn terminated() {
+    use tokio::signal::unix::{SignalKind, signal};
+    match signal(SignalKind::terminate()) {
+        Ok(mut signal) => {
+            signal.recv().await;
+        }
+        Err(_) => std::future::pending().await,
+    }
+}
+
+#[cfg(not(unix))]
+async fn terminated() {
+    std::future::pending().await
+}

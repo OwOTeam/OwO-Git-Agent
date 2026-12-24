@@ -1,0 +1,93 @@
+/* 基础和共用控件，来自 clear-glass-ui：重置、滚动条、玻璃、按钮、标签、表单、卡片、菜单、来源标记 */
+*{box-sizing:border-box} [hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:400 var(--f3)/1.5 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure,blockquote{margin:0;padding:0} ul,ol{list-style:none} fieldset{border:0;margin:0;padding:0;min-width:0}
+h1,h2,h3,h4,strong,b{font-weight:600}
+button,input,textarea,select{font:inherit;color:inherit;font-variant-numeric:inherit}
+button:not(:disabled),select,summary,label.pick{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.sr{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;z-index:70;top:var(--s2);left:var(--s2);padding:var(--s2) var(--s4);border-radius:var(--pill);background:var(--act);color:var(--on-act);transform:translateY(-200%)} .skip:focus{transform:none}
+.muted{color:var(--muted)} .small{font-size:var(--f2)}
+svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* 滚动条。标准属性会让 ::-webkit-scrollbar 失效，所以两种写法不同时生效。.scroll 是主要的滚动区域 */
+@media (pointer:fine){
+  ::-webkit-scrollbar{width:var(--bar-s);height:var(--bar-s)}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:none}
+  ::-webkit-scrollbar-button{display:none}
+  ::-webkit-scrollbar-thumb{min-width:40px;min-height:40px;border:2px solid transparent;border-radius:var(--pill);background:var(--thumb) padding-box}
+  ::-webkit-scrollbar-thumb:hover{border-width:1px;background-color:var(--thumb-on)} ::-webkit-scrollbar-thumb:active{border-width:1px;background-color:var(--ink)}
+  .scroll::-webkit-scrollbar{width:var(--bar)} .scroll::-webkit-scrollbar-thumb{border-width:3px} .scroll::-webkit-scrollbar-thumb:is(:hover,:active){border-width:2px}
+}
+@media (pointer:coarse){*{scrollbar-width:thin;scrollbar-color:var(--thumb) transparent}}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--thumb) transparent}}
+.scroll{overflow-y:auto;scrollbar-gutter:stable}
+
+/* 玻璃：只给浮在内容上的控件和导航。画在 ::before 上，这样里面弹出的菜单仍能模糊背后的内容 */
+.glass{isolation:isolate} :where(.glass){position:relative}
+.glass::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--glass);backdrop-filter:var(--glass-fx);box-shadow:var(--rim),var(--lift);pointer-events:none}
+.glass.thick::before{background:var(--glass-thick)}
+
+/* 按钮：胶囊。primary 每屏最多一个，是唯一的蓝色实底；quiet 只有蓝字；danger 是浅红底红字，不用红色实底 */
+.btn,.icon-btn,.side-b,.menu button,.seg button{transition:background-color var(--fast) var(--ease),color var(--fast) var(--ease),transform var(--fast) var(--ease)}
+:is(.btn,.icon-btn):active:not(:disabled){transform:scale(.97)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--ctl);padding:var(--s1) var(--s4);border:0;border-radius:var(--pill);background:var(--fill);font-weight:500;text-align:left}
+.btn:hover:not(:disabled){background:linear-gradient(var(--hover),var(--hover)) var(--fill)} .btn:active:not(:disabled){background:linear-gradient(var(--press),var(--press)) var(--fill)}
+.btn.primary{background:var(--act);color:var(--on-act);font-weight:600} .btn.primary:is(:hover,:active):not(:disabled){background:var(--act-hover)}
+.btn.quiet{background:none;color:var(--act-ink);padding-inline:var(--s3)} .btn.quiet:hover:not(:disabled){background:var(--hover)} .btn.quiet:active:not(:disabled){background:var(--press)}
+.btn.small{min-height:var(--ctl-s);padding-block:0;font-size:var(--f2)}
+.btn.glass,.btn.glass:is(:hover,:active):not(:disabled){background:none} .btn.glass:hover:not([aria-pressed=true])::before{background:linear-gradient(var(--hover),var(--hover)) var(--glass)}
+.btn.danger{background:var(--danger-soft);color:var(--danger-ink);font-weight:600} .btn.danger:hover:not(:disabled){background:linear-gradient(var(--hover),var(--hover)) var(--danger-soft)} .btn.danger:active:not(:disabled){background:linear-gradient(var(--press),var(--press)) var(--danger-soft)}
+/* 已开启、已选用：浅蓝底蓝字，和图标按钮一致 */
+.btn[aria-pressed=true],.btn[aria-pressed=true]:is(:hover,:active):not(:disabled){background:var(--act-soft);color:var(--act-ink);font-weight:600} .btn.glass[aria-pressed=true]::before{background:var(--act-soft)}
+/* 禁用：没有底色，只有细边，和能点的分得开，字仍然看得清 */
+.btn:disabled,.btn.primary:disabled{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font-weight:400}
+.icon-btn{display:inline-grid;place-items:center;width:var(--ctl);height:var(--ctl);padding:0;border:0;border-radius:var(--pill);background:none;color:var(--ink);flex:none}
+.icon-btn:hover{background:var(--hover)} .icon-btn:active{background:var(--press)} .icon-btn[aria-pressed=true]{background:var(--act-soft);color:var(--act-ink)}
+/* 分段选择：选中的是浮起的中性色块，由 ::before 画，切换时滑过去；没选中的字轻一级 */
+.seg{display:inline-flex;isolation:isolate;padding:2px;border-radius:var(--pill);background:var(--fill)} .seg.glass{background:none}
+.seg button{position:relative;flex:1;border:0;border-radius:var(--pill);background:none;padding:0 var(--s4);min-height:calc(var(--ctl) - 4px);white-space:nowrap;font-weight:500;color:var(--muted)} @media (pointer:coarse){.seg button{min-height:var(--ctl)}} .seg button:hover{background:var(--hover)}
+.seg :is([aria-pressed=true],[aria-selected=true]),.seg :is([aria-pressed=true],[aria-selected=true]):hover{background:none;color:var(--ink);font-weight:600} .seg :is([aria-pressed=true],[aria-selected=true])::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--knob);box-shadow:var(--low);transform-origin:0 0} .seg.glass :is([aria-pressed=true],[aria-selected=true])::before{background:var(--pick);box-shadow:none}
+
+/* 标签：不能点，所以是小圆角，不是胶囊。颜色按轻重分四级，见 docs/color.md
+   默认、ok 灰底；bad 灰底，只有图标是橙色；late 浅橙底；fail 浅红底。open 虚线框，还没确认；inf 是 AI 的建议。图标都要配 */
+.tag{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--f1);font-weight:500;line-height:1rem;padding:2px var(--s2);border:1px solid transparent;border-radius:var(--rt);background:var(--fill);color:var(--ink);white-space:nowrap} .tag .i{width:.875rem;height:.875rem;stroke-width:2.25}
+.tag.ok .i{color:var(--muted)} .tag.open{background:none;border:1px dashed var(--strong)} .tag.bad .i{color:var(--alarm-ink)} .tag.late{background:var(--alarm-soft);color:var(--alarm-ink);font-weight:600} .tag.fail{background:var(--danger-soft);color:var(--danger-ink);font-weight:600} .tag.inf{background:var(--inf-soft);color:var(--inf)}
+/* 没有填写的内容 */
+.missing{color:var(--muted)} .missing::before{content:"";display:inline-block;width:.75em;height:.75em;border:1.5px dashed;border-radius:var(--r0);margin-right:var(--s2)}
+
+/* 表单：标签在上方，出错说明在字段下方 */
+.field{display:grid;gap:var(--s1);align-content:start} .field>label{font-size:var(--f2);font-weight:600}
+.field :is(input,textarea,select),.inp{width:100%;border:1px solid var(--strong);border-radius:var(--r1);background:var(--field);color:var(--ink);padding:var(--s1) var(--s3);min-height:var(--ctl)}
+.field textarea{resize:vertical;min-height:96px;padding-block:var(--s2)} [aria-invalid=true]{border-color:var(--danger)!important;box-shadow:inset 0 0 0 1px var(--danger)} .err{font-size:var(--f2);color:var(--danger-ink)} .err:empty{display:none} ::placeholder{color:var(--muted);opacity:1}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:var(--s4)}
+.pick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:var(--s2);align-items:center;min-height:var(--ctl)} .pick input{width:20px;height:20px;margin:0} input:is([type=checkbox],[type=radio]){accent-color:var(--focus)}
+
+/* 排列、列表 */
+.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center} .stack{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start} /* max-content：否则高度固定时，带 min-height 的行会被压扁，内容溢出 */
+.line{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);align-items:center;justify-content:space-between} .line>:is(strong,b,span){overflow-wrap:anywhere;min-width:0}
+.list>li{padding:var(--s3) 0;border-top:1px solid var(--line)} .list>li:first-child{border-top:0;padding-top:0} .list>li:last-child{padding-bottom:0}
+
+/* 卡片：成组的内容，靠底色和圆角区分，没有阴影，不用玻璃 */
+.card{background:var(--card);box-shadow:var(--edge);border-radius:var(--r2);padding:var(--s4) var(--s5);min-width:0} .card>:is(h2,h3){font-size:var(--f4);line-height:1.35;padding-bottom:var(--s3)}
+.glyph{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r1);background:var(--act-soft);color:var(--act-ink);flex:none} .glyph.bad{background:var(--fill);color:var(--alarm-ink)} .glyph.late{background:var(--alarm-soft);color:var(--alarm-ink)}
+
+/* 菜单：浮在内容上的厚玻璃 */
+.menu{position:absolute;z-index:50;background:var(--glass-thick);backdrop-filter:var(--glass-fx);border-radius:var(--r2);box-shadow:var(--rim),var(--shadow);padding:var(--s2);width:min(320px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:var(--r1);padding:var(--s2) var(--s3);min-height:var(--ctl);overflow-wrap:anywhere} .menu button:is(:hover,:focus-visible){background:var(--hover);outline-offset:-3px} .menu button:active{background:var(--press)} .menu .danger{color:var(--danger-ink)}
+
+/* 来源标记：<li data-kind="src|calc|inf|miss"><span class="km">图标</span><strong>类别</strong>内容</li>
+   图标、文字、底块一起表达。有依据的两种是灰底，只有 AI 推断带颜色，因为只有它要先核对。缺失没有底色，用虚线框，表示这里是空的 */
+[data-kind=src]{--k:var(--src);--k-soft:var(--src-soft)} [data-kind=calc]{--k:var(--calc);--k-soft:var(--calc-soft)} [data-kind=inf]{--k:var(--inf);--k-soft:var(--inf-soft)}
+.claims{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)} .claims p{font-size:var(--f4);line-height:1.6;overflow-wrap:anywhere}
+[data-kind]{position:relative;min-height:56px;padding:var(--s3) var(--s4) var(--s3) calc(var(--s3) + 32px + var(--s3));border-radius:var(--r2);background:var(--k-soft)} [data-kind=miss]{--k:var(--ink);background:none;border:1.5px dashed var(--strong)}
+.km{position:absolute;left:var(--s3);top:var(--s3);display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r1);background:color-mix(in srgb,var(--k) 12%,transparent);color:var(--k)} .km .i{width:1.125rem;height:1.125rem;stroke-width:2} [data-kind=miss]>.km{background:none;border:1.5px dashed var(--strong);color:var(--ink)}
+[data-kind]>strong{color:var(--k);font-size:var(--f2)}
+
+/* 关闭动效。伪元素要单独列出，写在 :is() 里不起作用 */
+[data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
+[data-glass=off] *,[data-glass=off] *::before,[data-glass=off] *::after{backdrop-filter:none!important}
+/* 高对比度主题会去掉底色，要有边框才看得出按钮和面板的边界 */
+@media (forced-colors:active){:root{--thumb:CanvasText;--thumb-on:Highlight} .btn,.icon-btn,.seg,.tag,.card,.menu,.glass{border:1px solid ButtonBorder} .btn.primary{border-width:2px} .seg :is([aria-pressed=true],[aria-selected=true]),[aria-current]{outline:2px solid;outline-offset:-3px} [data-kind]:not([data-kind=miss]),.km{border:1px solid} [data-kind=miss]>.km{border-style:dashed}}

@@ -1,0 +1,14 @@
+//! Everything that touches the outside world: `git` processes, files and
+//! language models. The rules live in `owo-git-domain`; this crate feeds them.
+//!
+//! For Go readers: `async fn` returns a future that runs when awaited, a bit
+//! like calling a function in a goroutine and waiting for it. `?` replaces
+//! `if err != nil { return err }`.
+
+pub mod ai;
+pub mod error;
+pub mod git;
+pub mod store;
+pub mod workspace;
+
+pub use error::{EngineError, Result};

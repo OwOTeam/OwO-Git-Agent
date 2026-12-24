@@ -1,0 +1,124 @@
+# OwO Git Agent
+
+本机运行的 Git 客户端：侧边栏管理所有项目，合并前先预演，冲突时用大白话解释，并可接入本地或云端大模型。界面支持中文、英文和德文，深浅主题跟随系统。
+
+当前版本 0.1.0，在 Linux 上开发和测试。代码按 Linux、Windows、macOS 三个系统编写，也为后两者做了编译检查，但**还没有在 Windows 和 macOS 上实际运行过**。
+
+![新界面，深色：解决冲突，AI 的建议单独标出](docs/images/glass-conflict-dark.png)
+
+## 它解决什么问题
+
+| 用 Sublime Merge 免费版时的问题 | 这里怎么做 |
+| --- | --- |
+| 晚上太亮，不能换主题 | 浅色、深色、跟随系统；系统切换时界面立即跟着变 |
+| 项目横排在顶部，难找 | 侧边栏分组、置顶、筛选；任何时候按 `Ctrl+K` 输入几个字母就能切换 |
+| 误点叉号就关掉项目，没有确认 | 移除前必须确认，焦点默认在“取消”，移除后还能撤销；磁盘上的文件从不删除 |
+| 冲突提示不友好，不知道该 merge 还是 rebase | 先预演两种方式并给出推荐和理由；冲突按“你的提交 / 目标分支”标明，不用 ours / theirs；可让 AI 逐处给建议 |
+
+## 两套界面
+
+在“设置 → 通用 → 界面”里切换，功能完全相同。
+
+| 界面 | 样子 | 遵循的设计规范 |
+| --- | --- | --- |
+| 玻璃（默认） | 左边列表，右边内容；控件浮在内容上；平时几乎没有颜色 | 参照苹果《人机界面指南》。按指南设计，不代表苹果的认证 |
+| 经典 | 蓝白配色，标签页加卡片 | OwO 设计规范 |
+
+![新界面，浅色：合并前预演两种方式](docs/images/glass-plan-light.png)
+
+![经典界面，深色](docs/images/classic-changes-dark.png)
+
+## 安装
+
+先装好 Git 2.45 或更新（在 2.56.1 上测试）、[Node.js](https://nodejs.org) 22 或更新、[Rust](https://rustup.rs)。Rust 的版本写在 `rust-toolchain.toml`，由 rustup 自动选用；Windows 还需要 Visual Studio C++ 生成工具。然后在本文件夹运行一条命令，缺什么它会告诉你。
+
+Linux 和 macOS：
+
+```bash
+scripts/setup.sh
+```
+
+Windows（PowerShell）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+之后可以从系统菜单打开“OwO Git Agent”。更新时再运行一次同样的命令，然后在“设置 → 通用”里退出旧服务。安装只影响当前用户，不需要管理员权限。
+
+| 系统 | 程序位置 | 菜单 |
+| --- | --- | --- |
+| Linux | `~/.local/bin/owo-git-agent` | 应用菜单 |
+| macOS | `~/Applications/OwO Git Agent.app` | 启动台、聚焦搜索 |
+| Windows | `%LOCALAPPDATA%\Programs\OwO Git Agent\` | 开始菜单 |
+
+卸载用 `scripts/setup.sh --remove` 或 `scripts\setup.ps1 -Remove`，设置和项目列表会保留。
+
+首次打开时点“添加项目”，可以直接导入 Sublime Merge 的项目列表（只读取，不改动那边），也可以扫描一个文件夹。
+
+## 使用
+
+| 命令 | 作用 |
+| --- | --- |
+| `owo-git-agent` | 打开独立窗口；服务没运行就在后台启动，终端可以关掉 |
+| `owo-git-agent .` | 打开并显示当前目录的仓库，不在列表里会自动加入 |
+| `owo-git-agent open --browser` | 用默认浏览器的标签页打开 |
+| `owo-git-agent serve` | 只运行服务，不打开窗口，适合没有桌面的机器 |
+| `owo-git-agent link` | 给正在运行的服务生成新的登录链接（10 分钟内有效，只能用一次） |
+| `owo-git-agent install`、`uninstall` | 加入或移出系统菜单，安装脚本会调用它 |
+
+端口默认 7421，用 `--port` 或环境变量 `OWO_GIT_AGENT_PORT` 修改。独立窗口借用已安装的 Chrome、Chromium、Edge 或 Brave；都没有时改用默认浏览器。
+
+服务只监听 127.0.0.1。要从别的电脑访问，请用 SSH 转发：`ssh -L 7421:127.0.0.1:7421 主机名`。
+
+## 接入 AI
+
+在“设置 → AI 模型”里选择提供商，填写密钥，点“保存并测试”。
+
+| 提供商 | 状态 |
+| --- | --- |
+| Claude、OpenAI、DeepSeek | 协议已用模拟服务器测试，**还没有用真实账号验证** |
+| Ollama、LM Studio、任意 OpenAI 兼容地址 | 同上；本机和内网地址不需要密钥 |
+| Gemini、OpenRouter、Mistral、通义千问、Kimi、GLM、xAI | 按公开的兼容接口预置，未测试；Gemini 的地址也未能核实 |
+
+AI 能做四件事：写提交说明、解释 merge 与 rebase 的取舍、为冲突给出建议、回答关于项目的提问。**AI 只给建议，不会自己修改文件、提交或推送。**
+
+隐私：
+
+- 每个项目第一次使用云端模型前都会询问，也可以设为“只允许本地模型”。
+- `.env`、私钥等文件不发送；常见格式的令牌会先遮盖。这只是一层保险，不能保证识别所有机密。
+- 密钥存进系统密钥环；没有密钥环时存进只有你能读的文件。界面和日志都不会显示密钥。
+- 没有保存密钥时，会读取 `ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`DEEPSEEK_API_KEY` 等环境变量。
+- Claude Opus 5.6 要求账号允许 30 天数据保留；不接受的话请换用 `claude-opus-5-5`。
+
+## 安全网
+
+合并、变基、拉取、修改上一次提交、放弃改动、删除分支之前，都会自动备份当时的状态，在“分支与备份”里可以恢复。备份是仓库里的 `refs/owo-backup/…` 引用，普通的 `git push` 不会推送它们。放弃的新文件会移到 `.git/owo-trash/`，需要时手动取回或清理。
+
+后台只做 fetch，从不自动 pull，不会自己改动你的文件和分支。
+
+## 数据和日志
+
+| 系统 | 设置、提供商 | 项目列表、登录令牌、日志、窗口配置 |
+| --- | --- | --- |
+| Linux | `~/.config/owo-git-agent/` | `~/.local/share/owo-git-agent/` |
+| macOS | `~/Library/Application Support/owo-git-agent/` | 同左 |
+| Windows | `%APPDATA%\owo-git-agent\config\` | `%APPDATA%\owo-git-agent\data\` |
+
+设置环境变量 `OWO_GIT_AGENT_HOME` 可以把全部数据放进另一个文件夹。
+
+日志在数据文件夹的 `logs/` 里，每天一个文件，保留 7 个，每行一个 JSON。出错时用接口返回的编号查找对应的行：
+
+```bash
+grep 编号 ~/.local/share/owo-git-agent/logs/*.jsonl
+```
+
+日志不含密钥、提交说明和代码。级别用 `OWO_GIT_AGENT_LOG` 调整，例如 `debug`。
+
+## 文档
+
+- [设计](docs/DESIGN.md)、[接口](docs/API.md)、[决策记录](docs/adr/)、[变更记录](docs/CHANGELOG.md)
+- [给 Go 开发者的 Rust 导读](docs/guides/rust-for-go-developers.md)：用这个项目的代码学 Rust
+- [开发约定](CLAUDE.md)
+
+许可证尚未决定。

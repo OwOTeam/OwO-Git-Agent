@@ -1,0 +1,152 @@
+/* OwO tokens with a blue-and-white theme. Names and steps follow the OwO design
+   system; components use only these names. Dark is a tinted navy, never black. */
+:root {
+  /* Brand */
+  --color-primary: #1d5fd1;
+  --color-primary-hover: #174fb0;
+  --color-on-primary: #ffffff;
+  --color-primary-soft: #dce8fc;
+  --color-on-primary-soft: #1650b5;
+
+  /* Surfaces */
+  --color-background: #eef3fa;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f5f8fd;
+  --color-nav: #e6edf8;
+
+  /* Text and lines */
+  --color-text-primary: #15233b;
+  --color-text-secondary: #4b5c76;
+  --color-border: #d3ddeb;
+  --color-border-strong: #74859e;
+  --color-focus-ring: var(--color-primary);
+
+  /* Status: a readable text colour and its pale background */
+  --color-success: #176f3c;
+  --color-success-soft: #ddf2e5;
+  --color-warning: #8a4b00;
+  --color-warning-soft: #fdefd9;
+  --color-danger: #b3202f;
+  --color-danger-hover: #96182a;
+  --color-on-danger: #ffffff;
+  --color-danger-soft: #fde5e7;
+  /* Everything a model wrote */
+  --color-ai: #6a3bb8;
+  --color-ai-soft: #efe7fb;
+
+  /* Differences and the two sides of a conflict */
+  --color-added: #e0f5e6;
+  --color-removed: #fde6e8;
+  --color-side-a: #1650b5;
+  --color-side-a-soft: #e6effd;
+  --color-side-b: #8a4b00;
+  --color-side-b-soft: #fdf2e0;
+
+  /* Lines of the history graph */
+  --color-lane-0: #1d5fd1;
+  --color-lane-1: #b4560c;
+  --color-lane-2: #17803f;
+  --color-lane-3: #a6308f;
+  --color-lane-4: #6a3bb8;
+  --color-lane-5: #0d7a86;
+
+  --shadow-lg: 0 8px 32px rgb(21 35 59 / 0.18);
+  --shadow-chrome: 0 -2px 10px rgb(21 35 59 / 0.08);
+  --color-shade: rgb(21 35 59 / 0.42);
+
+  /* Spacing on the 8-point grid, with 4 for hair gaps */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --font-size-headline: 1.25rem;
+  --font-size-body-lg: 1rem;
+  --font-size-body: 0.875rem;
+  --font-size-label: 0.75rem;
+  --font-size-code: 0.8125rem;
+  --font-weight-semibold: 600;
+  --line-height-body: 1.5;
+
+  --sidebar-expanded: 280px;
+  --sidebar-collapsed: 60px;
+  --header-height: 56px;
+  /* Controls: comfortable with a mouse, larger for fingers */
+  --control: 36px;
+  --row: 32px;
+
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --duration-slow: 300ms;
+  --easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* A Latin font first: a Chinese one draws quotation marks twice as wide. */
+  --font-family-sans: 'Segoe UI', 'Ubuntu Sans', Ubuntu, -apple-system, Roboto, 'Noto Sans', system-ui, sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Ubuntu Mono', 'Noto Sans Mono CJK SC', monospace;
+  color-scheme: light;
+}
+
+:root:lang(zh-CN) {
+  --font-family-sans: 'Segoe UI', 'Ubuntu Sans', Ubuntu, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', system-ui, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  --color-primary: #8bb5ff;
+  --color-primary-hover: #a9c8ff;
+  --color-on-primary: #0a1830;
+  --color-primary-soft: #213b68;
+  --color-on-primary-soft: #b0ccff;
+
+  --color-background: #0f1829;
+  --color-surface: #16233a;
+  --color-surface-raised: #1b2a45;
+  --color-nav: #121d32;
+
+  --color-text-primary: #e4ebf7;
+  --color-text-secondary: #a9b8d0;
+  --color-border: #2b3d5c;
+  --color-border-strong: #7488a8;
+
+  --color-success: #7ddba4;
+  --color-success-soft: #17402e;
+  --color-warning: #f5c27a;
+  --color-warning-soft: #43331a;
+  --color-danger: #ffa3ac;
+  --color-danger-hover: #ffbdc4;
+  --color-on-danger: #34070e;
+  --color-danger-soft: #4d222c;
+  --color-ai: #cdb5ff;
+  --color-ai-soft: #362a5a;
+
+  --color-added: #173a2c;
+  --color-removed: #47212b;
+  --color-side-a: #b0ccff;
+  --color-side-a-soft: #1c3156;
+  --color-side-b: #f5c27a;
+  --color-side-b-soft: #3b2f1b;
+
+  --color-lane-0: #8bb5ff;
+  --color-lane-1: #ffab6b;
+  --color-lane-2: #7ddba4;
+  --color-lane-3: #f59be0;
+  --color-lane-4: #cdb5ff;
+  --color-lane-5: #73d5df;
+
+  --shadow-lg: 0 8px 32px rgb(0 0 0 / 0.5);
+  --shadow-chrome: 0 -2px 10px rgb(0 0 0 / 0.35);
+  --color-shade: rgb(4 9 18 / 0.66);
+  color-scheme: dark;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control: 48px;
+    --row: 48px;
+  }
+}

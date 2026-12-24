@@ -1,0 +1,234 @@
+import {
+  CloudOff,
+  Equal,
+  EqualApproximately,
+  Loader2,
+  PlugZap,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import type { ApiError } from '../api/client';
+import { useI18n } from '../i18n';
+import { onTabKeys } from '../lib/tabKeys';
+import { slide } from './motion';
+
+export function Icon({ of: Picture, className = '' }: { of: LucideIcon; className?: string }) {
+  return <Picture className={`i ${className}`} aria-hidden />;
+}
+
+interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** `primary` at most once per screen, `danger` only to confirm. */
+  kind?: 'primary' | 'quiet' | 'danger';
+  small?: boolean;
+  glass?: boolean;
+  icon?: LucideIcon;
+  busy?: boolean;
+}
+
+export function Btn({ kind, small, glass, icon, busy, disabled, className = '', children, ...rest }: BtnProps) {
+  const classes = ['btn', kind, small && 'small', glass && 'glass', className].filter(Boolean).join(' ');
+  return (
+    <button type="button" className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+      {busy ? <Icon of={Loader2} className="spin" /> : icon && <Icon of={icon} />}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+interface IconBtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  icon: LucideIcon;
+  label: string;
+  glass?: boolean;
+}
+
+export function IconBtn({ icon, label, glass, className = '', ...rest }: IconBtnProps) {
+  return (
+    <button
+      type="button"
+      className={`icon-btn ${glass ? 'glass' : ''} ${className}`}
+      aria-label={label}
+      title={label}
+      {...rest}
+    >
+      <Icon of={icon} />
+    </button>
+  );
+}
+
+interface SegProps<T extends string> {
+  label: string;
+  value: T;
+  options: { id: T; label: string; count?: number }[];
+  onChange: (id: T) => void;
+  /** Switches between views, so it is announced as tabs. */
+  tabs?: string;
+  glass?: boolean;
+  className?: string;
+}
+
+/** Two to five choices side by side. The raised part slides to the new choice. */
+export function Seg<T extends string>({ label, value, options, onChange, tabs, glass, className = '' }: SegProps<T>) {
+  const box = useRef<HTMLDivElement>(null);
+  const place = useRef<{ value: T; left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const now = box.current?.querySelector<HTMLElement>('[aria-pressed=true],[aria-selected=true]');
+    if (!now) return;
+    const before = place.current;
+    if (before && before.value !== value && before.width) slide(before, now);
+    place.current = { value, left: now.offsetLeft, width: now.offsetWidth };
+  });
+  return (
+    <div
+      ref={box}
+      className={`seg ${glass ? 'glass' : ''} ${className}`}
+      role={tabs ? 'tablist' : 'group'}
+      aria-label={label}
+      onKeyDown={tabs ? onTabKeys : undefined}
+    >
+      {options.map((option) => {
+        const chosen = option.id === value;
+        const state = tabs
+          ? { role: 'tab', 'aria-selected': chosen, 'aria-controls': tabs, tabIndex: chosen ? 0 : -1 }
+          : { 'aria-pressed': chosen };
+        return (
+          <button key={option.id} type="button" onClick={() => onChange(option.id)} {...state}>
+            {option.label}
+            {option.count ? ` ${option.count}` : ''}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="field">
+      <span className="small">
+        <strong>{label}</strong>
+      </span>
+      {children}
+      {hint && <span className="small muted">{hint}</span>}
+    </label>
+  );
+}
+
+export function Loading({ label }: { label?: string }) {
+  const { t } = useI18n();
+  return (
+    <p className="row muted" role="status">
+      <Icon of={Loader2} className="spin" /> {label ?? t('common.loading')}
+    </p>
+  );
+}
+
+interface EmptyProps {
+  icon: LucideIcon;
+  title: string;
+  /** The title is the main heading of the page. */
+  heading?: boolean;
+  children?: ReactNode;
+}
+
+/** Says why there is nothing and what to do next. */
+export function Empty({ icon, title, heading, children }: EmptyProps) {
+  const Title = heading ? 'h1' : 'h2';
+  return (
+    <div className="state">
+      <span className="glyph">
+        <Icon of={icon} />
+      </span>
+      <Title>{title}</Title>
+      {children}
+    </div>
+  );
+}
+
+export function Problem({ error, onRetry }: { error: ApiError; onRetry?: () => void }) {
+  const { t, explain } = useI18n();
+  return (
+    <div className="note failed" role="alert">
+      <Icon of={TriangleAlert} />
+      <div>
+        <strong>{explain(error)}</strong>
+        <RawText text={error.detail} />
+        {onRetry && (
+          <span>
+            <Btn onClick={onRetry}>{t('common.retry')}</Btn>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Original text of Git or a provider, folded up. */
+export function RawText({ text }: { text: string | undefined }) {
+  const { t } = useI18n();
+  if (!text) return null;
+  return (
+    <Disclose summary={t('common.details')}>
+      <pre className="raw">{text}</pre>
+    </Disclose>
+  );
+}
+
+export function Disclose({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="disclose">
+      <summary>{summary}</summary>
+      {children}
+    </details>
+  );
+}
+
+/**
+ * Says where a statement comes from: worked out by the program, or written by
+ * a model and to be checked. Only the latter has a colour, because that is what
+ * people look for. "=" and "≈" next to each other explain themselves.
+ */
+export function Statement({ from, children }: { from: 'calc' | 'inf'; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <div className="claim" data-kind={from}>
+      <span className="km">
+        <Icon of={from === 'calc' ? Equal : EqualApproximately} />
+      </span>
+      <strong>{t(`mark.${from}`)}</strong>
+      {children}
+    </div>
+  );
+}
+
+export function FullProblem({ error, onRetry }: { error: ApiError; onRetry?: () => void }) {
+  const { t, explain } = useI18n();
+  return (
+    <main className="full">
+      <div className="card">
+        <Empty heading icon={CloudOff} title={explain(error)}>
+          {error.detail && <pre className="raw">{error.detail}</pre>}
+          {onRetry && (
+            <Btn kind="primary" onClick={onRetry}>
+              {t('common.retry')}
+            </Btn>
+          )}
+        </Empty>
+      </div>
+    </main>
+  );
+}
+
+export function SignedOut() {
+  const { t } = useI18n();
+  return (
+    <main className="full">
+      <div className="card">
+        <Empty heading icon={PlugZap} title={t('signin.title')}>
+          <p>{t('signin.text')}</p>
+          <pre className="raw">owo-git-agent link</pre>
+        </Empty>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,6 @@
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+# `scripts/check.sh` checks that the code also compiles for these.
+targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]

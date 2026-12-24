@@ -1,0 +1,200 @@
+//! Starts `git` with a predictable environment.
+
+use std::path::Path;
+use std::process::{Output, Stdio};
+use std::time::{Duration, Instant};
+
+use owo_git_domain::failure::classify;
+use tokio::io::AsyncWriteExt;
+use tokio::process::Command;
+
+use super::Git;
+use crate::error::{EngineError, Result};
+
+/// Long enough for a large history over a slow line.
+const TIMEOUT: Duration = Duration::from_secs(600);
+/// Nobody waits for these, and the next try comes soon.
+const BACKGROUND_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// How a command may talk to a remote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Network {
+    None,
+    /// Started by a click: credential helpers may open a window.
+    Foreground,
+    /// Started by the timer: must never ask for anything.
+    Background,
+}
+
+impl Git {
+    /// Runs a command and returns its output, or an error if it failed.
+    pub(super) async fn run(&self, args: &[&str]) -> Result<Vec<u8>> {
+        let output = self.execute(args, None, &[], Network::None).await?;
+        success(output)
+    }
+
+    /// Like `run`, for output that is a single line.
+    pub(super) async fn line(&self, args: &[&str]) -> Result<String> {
+        let output = self.run(args).await?;
+        Ok(String::from_utf8_lossy(&output).trim().to_owned())
+    }
+
+    pub(super) async fn run_with_input(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
+        let output = self.execute(args, Some(input), &[], Network::None).await?;
+        success(output)
+    }
+
+    pub(super) async fn run_network(&self, args: &[&str], network: Network) -> Result<Vec<u8>> {
+        success(self.execute(args, None, &[], network).await?)
+    }
+
+    /// Returns the raw output: for commands where a non-zero exit is an answer.
+    pub(super) async fn execute(
+        &self,
+        args: &[&str],
+        input: Option<&[u8]>,
+        env: &[(&str, &str)],
+        network: Network,
+    ) -> Result<Output> {
+        let mut command = base_command(Some(&self.path));
+        command.args(args).envs(env.iter().copied());
+        // File names follow `--`. A file called `*.rs` or `:x` is that file and
+        // not a pattern. This must not be set for every command: `git stash`
+        // uses patterns itself and would leave untracked files behind.
+        if args.contains(&"--") {
+            command.env("GIT_LITERAL_PATHSPECS", "1");
+        }
+        if network != Network::None {
+            self.prepare_network(&mut command, network).await;
+        }
+        if input.is_some() {
+            command.stdin(Stdio::piped());
+        }
+        let mut child = command.spawn().map_err(spawn_error)?;
+        // Write from a separate task: Git may start to answer before it has
+        // read everything, and both sides would wait for each other.
+        if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
+            let input = input.to_vec();
+            tokio::spawn(async move {
+                let _ = stdin.write_all(&input).await;
+            });
+        }
+        let limit = match network {
+            Network::Background => BACKGROUND_TIMEOUT,
+            _ => TIMEOUT,
+        };
+        let started = Instant::now();
+        let result = tokio::time::timeout(limit, child.wait_with_output()).await;
+        let milliseconds = started.elapsed().as_millis() as u64;
+        // Only the name of the command: arguments can contain messages.
+        let name = args.first().copied().unwrap_or_default();
+        let exit = match &result {
+            Ok(Ok(output)) => output.status.code(),
+            _ => None,
+        };
+        if network == Network::None {
+            tracing::debug!(command = name, milliseconds, exit, "git");
+        } else {
+            tracing::info!(command = name, milliseconds, exit, "git remote");
+        }
+        match result {
+            Ok(output) => Ok(output?),
+            Err(_) => Err(EngineError::new("git_timeout", name)),
+        }
+    }
+
+    /// SSH must not wait for a password on a terminal nobody looks at. A
+    /// command the user configured is left alone.
+    async fn prepare_network(&self, command: &mut Command, network: Network) {
+        let configured = std::env::var_os("GIT_SSH_COMMAND").is_some()
+            || std::env::var_os("GIT_SSH").is_some()
+            || base_command(Some(&self.path))
+                .args(["config", "core.sshCommand"])
+                .output()
+                .await
+                .is_ok_and(|output| output.status.success());
+        if !configured {
+            command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
+        }
+        if network == Network::Background {
+            command.env("GCM_INTERACTIVE", "never");
+            command.env("GIT_ASKPASS", "true");
+            command.env("SSH_ASKPASS_REQUIRE", "never");
+        }
+    }
+}
+
+/// Settings that every call shares.
+fn base_command(path: Option<&Path>) -> Command {
+    let mut command = Command::new("git");
+    if let Some(path) = path {
+        command.current_dir(path);
+    }
+    // The service may itself have been started from a Git hook.
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"] {
+        command.env_remove(name);
+    }
+    command
+        // Error texts are matched, so they have to be English.
+        .env("LC_ALL", "C.UTF-8")
+        .env("LANGUAGE", "")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        // No editor: messages come from the interface or stay as they are.
+        .env("GIT_EDITOR", "true")
+        .env("GIT_SEQUENCE_EDITOR", "true")
+        .env("GIT_MERGE_AUTOEDIT", "no")
+        .env("GIT_PAGER", "cat")
+        // Reading the status must not get in the way of a command elsewhere.
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .args(["-c", "core.quotepath=false", "-c", "color.ui=false"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        // When a request is cancelled, the process goes with it.
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
+/// Version of the installed Git, such as `2.56.1`.
+pub async fn git_version() -> Result<String> {
+    let output = base_command(None)
+        .arg("--version")
+        .output()
+        .await
+        .map_err(spawn_error)?;
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    Ok(text
+        .split_whitespace()
+        .nth(2)
+        .unwrap_or_default()
+        .to_owned())
+}
+
+pub(super) fn success(output: Output) -> Result<Vec<u8>> {
+    if output.status.success() {
+        return Ok(output.stdout);
+    }
+    Err(failure(&output))
+}
+
+/// Git writes some failures, such as "nothing to commit", to standard output.
+pub(super) fn failure(output: &Output) -> EngineError {
+    let mut text = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    if text.is_empty() {
+        text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    }
+    EngineError::new(classify(&text), text)
+}
+
+fn spawn_error(error: std::io::Error) -> EngineError {
+    if error.kind() == std::io::ErrorKind::NotFound {
+        EngineError::new("git_not_found", error.to_string())
+    } else {
+        error.into()
+    }
+}

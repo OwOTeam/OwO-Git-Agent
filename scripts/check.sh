@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Runs every check. Independent ones run side by side.
+#   scripts/check.sh          everything
+#   scripts/check.sh --quick  without the browser tests
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+[[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
+
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+failed=0
+
+# Usage: start <name> <command...>
+names=() pids=()
+start() {
+  local name="$1"
+  shift
+  "$@" > "$logs/$name" 2>&1 &
+  names+=("$name") pids+=("$!")
+}
+finish() {
+  for i in "${!pids[@]}"; do
+    if wait "${pids[$i]}"; then
+      echo "ok      ${names[$i]}"
+    else
+      echo "FAILED  ${names[$i]}"
+      tail -n 60 "$logs/${names[$i]}"
+      failed=1
+    fi
+  done
+  names=() pids=()
+}
+
+rust() {
+  cargo fmt --all --check &&
+    cargo clippy --quiet --workspace --all-targets -- -D warnings &&
+    cargo test --quiet --workspace &&
+    # Compiles for the other systems without linking. Running there is up to CI.
+    cargo clippy --quiet --workspace --all-targets \
+      --target x86_64-pc-windows-msvc --target aarch64-apple-darwin -- -D warnings
+}
+
+start rust rust
+start web-types npm --prefix web run --silent typecheck
+start web-units npm --prefix web test --silent
+start translations python3 scripts/check_i18n.py web/src/i18n --baseline en
+start versions python3 scripts/check_versions.py
+start layers python3 scripts/check_layers.py
+# The rules for the glass interface: contrast, amount of colour, variables only.
+start glass-styles python3 scripts/check_ui.py web/src/glass/styles
+# The exported conversation belongs to the owner and stays where it was put.
+start documents python3 scripts/check_docs_layout.py . --extra-root-allow 2026-12-23-owo-git-manager-需求分析.md
+finish
+
+if [[ "${1:-}" != "--quick" && $failed == 0 ]]; then
+  # The browser tests use the real program with the interface built in.
+  start build bash -c 'npm --prefix web run --silent build && cargo build --quiet'
+  finish
+  if [[ $failed == 0 ]]; then
+    start browser npm --prefix web run --silent e2e -- --reporter=line
+    finish
+  fi
+fi
+exit $failed

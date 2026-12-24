@@ -1,0 +1,125 @@
+import { useState } from 'react';
+import { api, ApiError } from '../api/client';
+import type { Candidate, Project, Summary } from '../api/types';
+import { useI18n, type Translate } from '../i18n';
+import { useAction, useShell } from './shell';
+
+/** Adds one folder, everything below a folder, or the Sublime Merge list. */
+export function useAddProjects(onAdded: (projects: Project[]) => void) {
+  const { t, explain } = useI18n();
+  const { notify } = useShell();
+  const { busy, run } = useAction();
+  const [folder, setFolder] = useState('');
+  const [found, setFound] = useState<Candidate[] | null>(null);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+
+  const show = (candidates: Candidate[]) => {
+    setFound(candidates);
+    setChosen(new Set(candidates.filter((item) => !item.added).map((item) => item.path)));
+  };
+  const add = () =>
+    run('add', async () => {
+      const results = await api.post<{ path: string; repo: Project | null; error: string | null }[]>('/projects', {
+        paths: [...chosen],
+      });
+      const added = results.flatMap((result) => result.repo ?? []);
+      const failed = results.flatMap(({ path, error }) => (error ? `${path}: ${explain(new ApiError(error))}` : []));
+      if (failed.length) {
+        notify({ tone: 'problem', title: t('add.failed', { count: failed.length }), detail: failed.join('\n') });
+      }
+      if (added.length) onAdded(added);
+    });
+  return {
+    folder,
+    setFolder,
+    found,
+    chosen,
+    toggle: (path: string) => {
+      const next = new Set(chosen);
+      if (!next.delete(path)) next.add(path);
+      setChosen(next);
+    },
+    scan: () => run('scan', async () => show(await api.post('/discover/folder', { folder: folder.trim() }))),
+    importSublime: () => run('sublime', async () => show(await api.get('/discover/sublime-merge'))),
+    add,
+    busy,
+  };
+}
+
+/** Name, group, pin and AI permission of a project, and the way off the list. */
+export function useProjectSettings(project: Project, onChanged: () => Promise<void>, onClose: () => void) {
+  const { t } = useI18n();
+  const { confirm, notify, fail } = useShell();
+  const { busy, run } = useAction();
+  const [draft, setDraft] = useState(project);
+
+  const save = () =>
+    run('save', async () => {
+      await api.put(`/projects/${project.id}`, { ...draft, name: draft.name.trim(), group: draft.group.trim() });
+      await onChanged();
+      onClose();
+    });
+  // Losing a project by a stray click is the reason this program exists: ask
+  // first, say what stays, and offer a way back.
+  const remove = async () => {
+    const agreed = await confirm({
+      title: t('project.remove_title', { project: project.name }),
+      lines: [t('project.remove_text')],
+      items: [project.path],
+      confirm: t('project.remove'),
+      danger: true,
+    });
+    if (!agreed) return;
+    await run('remove', async () => {
+      const removed = await api.remove<Project>(`/projects/${project.id}`);
+      await onChanged();
+      onClose();
+      notify({
+        tone: 'ok',
+        title: t('project.removed', { project: project.name }),
+        action: {
+          label: t('common.undo'),
+          run: () => void api.post('/projects/restore', removed).then(onChanged).catch(fail),
+        },
+      });
+    });
+  };
+  return {
+    draft,
+    change: (part: Partial<Project>) => setDraft({ ...draft, ...part }),
+    valid: draft.name.trim() !== '',
+    save,
+    remove,
+    openFolder: () => run('folder', () => api.post(`/projects/${project.id}/folder`)),
+    busy,
+  };
+}
+
+/** The second line of a project in the list. */
+export function describeSummary(summary: Summary, t: Translate): string {
+  if (summary.error) return t(`error.${summary.error}`);
+  if (summary.operation) return t(`operation.${summary.operation}`);
+  return summary.branch ?? t('branch.detached');
+}
+
+const CLOSED_KEY = 'owo-closed-groups';
+
+function readClosed(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]');
+  } catch {
+    // Damaged by hand or by another version: all groups open is a good start.
+    return [];
+  }
+}
+
+/** Groups the user folded up stay that way. */
+export function useClosedGroups() {
+  const [closed, setClosed] = useState(readClosed);
+  const toggle = (name: string) => {
+    const next = closed.includes(name) ? closed.filter((other) => other !== name) : [...closed, name];
+    setClosed(next);
+    localStorage.setItem(CLOSED_KEY, JSON.stringify(next));
+  };
+  return { isClosed: (name: string) => closed.includes(name), toggle };
+}

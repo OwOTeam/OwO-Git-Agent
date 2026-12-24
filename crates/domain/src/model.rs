@@ -1,0 +1,117 @@
+//! Data that is saved to disk or shared by several features.
+
+use serde::{Deserialize, Serialize};
+
+/// One project in the sidebar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepoEntry {
+    pub id: String,
+    pub path: String,
+    pub name: String,
+    /// Heading the project is listed under. Empty means "no group".
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub ai_policy: AiPolicy,
+}
+
+/// Whether code of a project may be sent to a cloud model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiPolicy {
+    /// Not decided yet: the interface asks before the first request.
+    #[default]
+    Ask,
+    /// Only models on this computer or a private network may see the code.
+    LocalOnly,
+    Allow,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+/// The two interfaces. They share every function and differ in looks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Interface {
+    /// Apple style: floating controls over calm content.
+    #[default]
+    Glass,
+    /// OwO style: flat, bordered surfaces.
+    Classic,
+}
+
+/// Whether the interface moves. "Off" also removes see-through surfaces,
+/// because people who choose it often have a slow computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Motion {
+    #[default]
+    System,
+    On,
+    Off,
+}
+
+/// Interface languages. The names on the wire are BCP 47 tags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Language {
+    #[default]
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "zh-CN")]
+    Chinese,
+    #[serde(rename = "de")]
+    German,
+}
+
+impl Language {
+    /// Name used when telling a model which language to answer in.
+    pub fn english_name(self) -> &'static str {
+        match self {
+            Language::English => "English",
+            Language::Chinese => "Simplified Chinese",
+            Language::German => "German",
+        }
+    }
+}
+
+/// User preferences.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Settings {
+    pub interface: Interface,
+    pub theme: Theme,
+    pub motion: Motion,
+    /// `None` follows the browser language.
+    pub language: Option<Language>,
+    /// Language of generated commit messages. Kept apart from the interface
+    /// language because many projects commit in English.
+    pub commit_language: Language,
+    /// Minutes between background fetches. Zero turns them off.
+    pub fetch_minutes: u32,
+    /// Provider used for AI features, or `None` until one is set up.
+    pub default_provider: Option<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            interface: Interface::default(),
+            theme: Theme::System,
+            motion: Motion::System,
+            language: None,
+            commit_language: Language::English,
+            fetch_minutes: 15,
+            default_provider: None,
+        }
+    }
+}

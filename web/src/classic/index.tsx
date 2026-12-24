@@ -1,0 +1,11 @@
+import type { InterfaceParts } from '../logic/Root';
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/shell.css';
+import './styles/views.css';
+import { FullProblem, SignedOut } from './components/ui';
+import { Main } from './Main';
+
+/** OwO style: flat, bordered surfaces. Rules: `docs/DESIGN.md`, section 7. */
+const parts: InterfaceParts = { Main, SignedOut, Problem: FullProblem };
+export default parts;

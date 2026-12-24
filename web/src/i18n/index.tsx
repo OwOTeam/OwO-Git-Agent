@@ -1,0 +1,91 @@
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import type { ApiError } from '../api/client';
+import type { Language } from '../api/types';
+import de from './de.json';
+import en from './en.json';
+import zh from './zh-CN.json';
+
+const TEXTS: Record<Language, Record<string, string>> = { en, 'zh-CN': zh, de };
+
+export const LANGUAGES: { id: Language; name: string }[] = [
+  { id: 'en', name: 'English' },
+  { id: 'zh-CN', name: '简体中文' },
+  { id: 'de', name: 'Deutsch' },
+];
+
+export type Values = Record<string, string | number>;
+export type Translate = (key: string, values?: Values) => string;
+
+export function browserLanguage(preferred: readonly string[] = navigator.languages): Language {
+  for (const tag of preferred) {
+    if (tag.startsWith('zh')) return 'zh-CN';
+    if (tag.startsWith('de')) return 'de';
+    if (tag.startsWith('en')) return 'en';
+  }
+  return 'en';
+}
+
+/**
+ * Falls back to English and then to the key itself, so that a gap is visible.
+ * With `count`, `key_one` is used where the language has a singular.
+ */
+export function translate(language: Language, key: string, values: Values = {}): string {
+  const find = (name: string) => TEXTS[language][name] ?? TEXTS.en[name];
+  const one =
+    typeof values.count === 'number' && new Intl.PluralRules(language).select(values.count) === 'one';
+  const text = (one ? find(`${key}_one`) : undefined) ?? find(key) ?? key;
+  return text.replace(/\{\{(\w+)\}\}/g, (match, name: string) => String(values[name] ?? match));
+}
+
+interface Localization {
+  language: Language;
+  t: Translate;
+  /** Headline and hint for an error. */
+  explain: (error: ApiError) => string;
+  ago: (time: string | number) => string;
+  dateTime: (time: string | number) => string;
+}
+
+const Context = createContext<Localization | null>(null);
+
+export function LanguageProvider({ language, children }: { language: Language; children: ReactNode }) {
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  const value = useMemo<Localization>(() => {
+    const t: Translate = (key, values) => translate(language, key, values);
+    const absolute = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
+    const relative = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+    return {
+      language,
+      t,
+      explain: (error) => {
+        const key = `error.${error.code}`;
+        const text = t(key, { detail: error.detail });
+        return text === key ? t('error.unexpected') : text;
+      },
+      ago: (time) => {
+        const seconds = (new Date(time).getTime() - Date.now()) / 1000;
+        const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+          ['year', 31_536_000],
+          ['month', 2_592_000],
+          ['day', 86_400],
+          ['hour', 3_600],
+          ['minute', 60],
+        ];
+        for (const [unit, size] of steps) {
+          if (Math.abs(seconds) >= size) return relative.format(Math.trunc(seconds / size), unit);
+        }
+        return t('common.now');
+      },
+      dateTime: (time) => absolute.format(new Date(time)),
+    };
+  }, [language]);
+  return <Context value={value}>{children}</Context>;
+}
+
+export function useI18n(): Localization {
+  const value = useContext(Context);
+  if (!value) throw new Error('LanguageProvider is missing');
+  return value;
+}

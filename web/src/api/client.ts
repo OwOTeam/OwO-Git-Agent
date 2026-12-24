@@ -1,0 +1,119 @@
+import type { ErrorBody } from './types';
+
+/** An error from the service. The interface translates `code`. */
+export class ApiError extends Error {
+  constructor(
+    /** Name without the number, such as `git_dirty`. */
+    readonly code: string,
+    /** Original text of Git or a provider. */
+    readonly detail = '',
+    /** Finds the request in the log files. */
+    readonly traceId = '',
+  ) {
+    super(detail || code);
+  }
+}
+
+export function toApiError(error: unknown): ApiError {
+  return error instanceof ApiError ? error : new ApiError('unexpected', String(error));
+}
+
+function fromBody(body: Partial<ErrorBody>, status: string): ApiError {
+  const code = body.code?.replace(/^\d+_/, '') ?? 'unexpected';
+  const detail = body.details?.map((item) => item.text).join('\n') ?? status;
+  return new ApiError(code, detail, body.trace_id);
+}
+
+const TOKEN_KEY = 'owo-token';
+
+/**
+ * Signs in with the one-time code of the link and removes it from the address.
+ * Returns the project the link points at. The token stays in this origin's
+ * storage: unlike a cookie, other local services never receive it.
+ */
+export async function signInFromAddress(): Promise<string | null> {
+  const values = new URLSearchParams(location.hash.slice(1));
+  const code = values.get('code');
+  if (!code) return null;
+  history.replaceState(null, '', location.pathname);
+  const { token } = await request<{ token: string }>('POST', '/session', { code });
+  localStorage.setItem(TOKEN_KEY, token);
+  return values.get('project');
+}
+
+async function send(method: string, path: string, body?: unknown, signal?: AbortSignal) {
+  const headers: Record<string, string> = {};
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (method === 'POST') headers['idempotency-key'] = crypto.randomUUID();
+  const options = { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal };
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, options).catch((error) => {
+      if (signal?.aborted || method !== 'POST') throw error;
+      // The connection broke, so nobody knows whether the change happened. The
+      // key makes sure that asking again cannot carry it out twice.
+      return fetch(`/api/v1${path}`, options);
+    });
+  } catch (error) {
+    if (signal?.aborted) throw new ApiError('cancelled');
+    throw new ApiError('service_unreachable', String(error));
+  }
+  if (!response.ok) throw fromBody(await response.json().catch(() => ({})), response.statusText);
+  return response;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await send(method, path, body);
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+type Query = Record<string, string | number | boolean | null | undefined>;
+
+export const api = {
+  get: <T>(path: string, query?: Query) => request<T>('GET', withQuery(path, query)),
+  post: <T = void>(path: string, body: unknown = {}) => request<T>('POST', path, body),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+  remove: <T = void>(path: string) => request<T>('DELETE', path),
+};
+
+function withQuery(path: string, query: Query = {}): string {
+  const values = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') values.set(name, String(value));
+  }
+  return values.size ? `${path}?${values}` : path;
+}
+
+/** Follows a streamed answer. `onText` receives everything written so far. */
+export async function follow<T>(
+  path: string,
+  body: unknown,
+  onText: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await send('POST', path, body, signal);
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let waiting = '';
+  let text = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      waiting += value;
+      const lines = waiting.split('\n');
+      waiting = lines.pop() ?? '';
+      for (const line of lines) {
+        const event = JSON.parse(line);
+        if (event.type === 'text') onText((text += event.text));
+        else if (event.type === 'done') return event.result as T;
+        else if (event.type === 'error') throw fromBody(event.error, '');
+      }
+    }
+  } catch (error) {
+    if (signal?.aborted) throw new ApiError('cancelled');
+    throw error;
+  }
+  throw new ApiError('ai_interrupted');
+}

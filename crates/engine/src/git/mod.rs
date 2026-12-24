@@ -1,0 +1,40 @@
+//! Works on one repository by running the installed `git`.
+//!
+//! Using the real program keeps hooks, credentials, signing and the user's own
+//! configuration working exactly as on the command line (ADR-0002).
+
+mod backup;
+mod branch;
+mod change;
+mod conflict;
+mod inspect;
+mod integrate;
+mod run;
+mod sync;
+
+use std::path::{Path, PathBuf};
+
+pub use backup::Backup;
+pub use branch::check_revision;
+pub use conflict::{ConflictFile, ConflictOverview, Resolution, Side, SideRole, WholeFile};
+pub use inspect::{CommitDetail, CommitRef, LogPage, LogQuery, Operation, OperationKind};
+pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
+pub use run::git_version;
+pub use sync::PushMode;
+
+/// A handle on one repository. It holds no state besides the path, so it can
+/// be created for every request.
+#[derive(Debug, Clone)]
+pub struct Git {
+    path: PathBuf,
+}
+
+impl Git {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Git { path: path.into() }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}

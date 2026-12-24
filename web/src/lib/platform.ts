@@ -1,0 +1,14 @@
+/** Macs use other keys and other names for them. */
+export const isMac = /mac/i.test(
+  (navigator as { userAgentData?: { platform: string } }).userAgentData?.platform ?? navigator.platform,
+);
+
+/** The key that starts commands: ⌘ on a Mac, Ctrl elsewhere. */
+export const hasCommandKey = (event: { metaKey: boolean; ctrlKey: boolean }) =>
+  isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+
+/** `shortcut('K')` is `⌘K` or `Ctrl+K`. */
+export function shortcut(key: string, mac = isMac): string {
+  const name = mac && key === 'Enter' ? '↩' : key;
+  return mac ? `⌘${name}` : `Ctrl+${name}`;
+}

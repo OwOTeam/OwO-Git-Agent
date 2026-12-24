@@ -1,0 +1,258 @@
+import { test as base, expect, type Page } from '@playwright/test';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import type { InterfaceId } from '../src/api/types';
+
+const PROGRAM = process.env.OWO_GIT_AGENT_BIN ?? join(import.meta.dirname, '../../target/debug/owo-git-agent');
+
+/** A real repository. */
+export class Repo {
+  constructor(readonly path: string) {}
+
+  static create(path: string) {
+    mkdirSync(path, { recursive: true });
+    const repo = new Repo(path);
+    repo.git('init', '-q', '-b', 'main');
+    repo.git('config', 'user.name', 'Ann');
+    repo.git('config', 'user.email', 'ann@example.com');
+    repo.git('config', 'commit.gpgsign', 'false');
+    return repo;
+  }
+
+  git(...args: string[]) {
+    return execFileSync('git', args, { cwd: this.path, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  }
+
+  write(file: string, text: string) {
+    mkdirSync(dirname(join(this.path, file)), { recursive: true });
+    writeFileSync(join(this.path, file), text);
+  }
+
+  read(file: string) {
+    return readFileSync(join(this.path, file), 'utf8');
+  }
+
+  commit(subject: string) {
+    this.git('add', '--all');
+    this.git('commit', '-q', '-m', subject);
+  }
+}
+
+/** Pretends to be an OpenAI-compatible model on this computer. */
+export class Model {
+  reply = 'ok';
+  readonly requests: string[] = [];
+  private constructor(private readonly server: Server) {}
+
+  static async start() {
+    const server = createServer();
+    const model = new Model(server);
+    server.on('request', (request, response) => {
+      let body = '';
+      request.on('data', (part) => (body += part));
+      request.on('end', () => {
+        if (request.url?.endsWith('/models')) {
+          response.setHeader('content-type', 'application/json');
+          response.end(JSON.stringify({ data: [{ id: 'small' }, { id: 'large' }] }));
+          return;
+        }
+        model.requests.push(body);
+        response.setHeader('content-type', 'text/event-stream');
+        for (const part of model.reply.match(/[\s\S]{1,12}/g) ?? []) {
+          response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`);
+        }
+        response.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return model;
+  }
+
+  get url() {
+    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}/v1`;
+  }
+
+  stop() {
+    this.server.closeAllConnections();
+    this.server.close();
+  }
+}
+
+/** The program with its own settings folder, and a folder for repositories. */
+export class World {
+  readonly folder = mkdtempSync(join(tmpdir(), 'owo-e2e-'));
+  readonly projects = join(this.folder, 'projects');
+  private service: ChildProcess | undefined;
+
+  constructor(ui: InterfaceId) {
+    mkdirSync(join(this.folder, 'home'), { recursive: true });
+    const settings = { schema_version: 1, content: { interface: ui } };
+    writeFileSync(join(this.folder, 'home/settings.json'), JSON.stringify(settings));
+  }
+
+  repo(name: string) {
+    return Repo.create(join(this.projects, name));
+  }
+
+  /** Writes a Sublime Merge session that lists these folders. */
+  sublimeMerge(paths: string[]) {
+    const folder = join(this.folder, 'config/sublime-merge/Local');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'Session.sublime_session'), JSON.stringify({ recent: paths.map((path) => ({ path })) }));
+  }
+
+  /** Returns the sign-in link. Another test may grab the free port first. */
+  async start(tries = 3): Promise<string> {
+    try {
+      return await this.launch(await freePort());
+    } catch (error) {
+      if (tries <= 1) throw error;
+      return this.start(tries - 1);
+    }
+  }
+
+  private launch(port: number) {
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      OWO_GIT_AGENT_HOME: join(this.folder, 'home'),
+      XDG_CONFIG_HOME: join(this.folder, 'config'),
+    };
+    for (const name of Object.keys(env)) if (name.endsWith('_API_KEY')) delete env[name];
+    const service = spawn(PROGRAM, ['serve', '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+    this.service = service;
+    return new Promise<string>((resolve, reject) => {
+      let text = '';
+      service.stdout.on('data', (part) => {
+        text += part;
+        const link = text.match(/http:\S+/)?.[0];
+        if (link) resolve(link);
+      });
+      service.on('exit', (code) => reject(new Error(`service ended with ${code}`)));
+    });
+  }
+
+  stop() {
+    this.service?.removeAllListeners('exit');
+    this.service?.kill();
+    rmSync(this.folder, { recursive: true, force: true });
+  }
+}
+
+async function freePort() {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+/** Calls the service as the signed-in page does. */
+export async function call(page: Page, method: string, path: string, body?: unknown) {
+  return page.evaluate(
+    async ([method, path, body]) => {
+      const response = await fetch(`/api/v1${path}`, {
+        method: method as string,
+        headers: {
+          authorization: `Bearer ${localStorage.getItem('owo-token')}`,
+          'content-type': 'application/json',
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      return response.status === 204 ? null : response.json();
+    },
+    [method, path, body] as const,
+  );
+}
+
+/** Signs in, adds the repositories, and shows the first one. */
+export async function open(page: Page, world: World, repos: Repo[]) {
+  await page.goto(await world.start());
+  // The project list is a drawer on narrow screens, so wait for the frame.
+  await expect(page.locator('main')).toBeVisible();
+  if (repos.length) {
+    await call(page, 'POST', '/projects', { paths: repos.map((repo) => repo.path) });
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+}
+
+export async function useModel(page: Page, model: Model) {
+  await call(page, 'PUT', '/providers/custom', { base_url: model.url, model: 'large', key: null });
+  const settings = await call(page, 'GET', '/settings');
+  await call(page, 'PUT', '/settings', { ...settings, default_provider: 'custom' });
+  await page.reload();
+}
+
+export interface Options {
+  ui: InterfaceId;
+}
+
+export const test = base.extend<Options & { world: World; model: Model }>({
+  ui: ['classic', { option: true }],
+  world: async ({ ui }, use) => {
+    const world = new World(ui);
+    await use(world);
+    world.stop();
+  },
+  model: async ({}, use) => {
+    const model = await Model.start();
+    await use(model);
+    model.stop();
+  },
+});
+
+/** Fetch, pull or push. The glass interface shows one and has the rest in a menu. */
+export async function sync(page: Page, ui: InterfaceId, name: 'Fetch' | 'Pull' | 'Push') {
+  const button = page.getByRole('button', { name: new RegExp(`^${name}`) });
+  if (ui === 'glass' && !(await button.isVisible())) {
+    await page.getByRole('button', { name: 'More ways to sync' }).click();
+    await page.getByRole('menuitem', { name: new RegExp(`^${name}`) }).click();
+  } else {
+    await button.click();
+  }
+}
+
+/** Opens the preview of bringing a branch in and returns its area. */
+export async function plan(page: Page, ui: InterfaceId, source: string, target: string) {
+  await page.getByRole('tab', { name: 'Branches and backups' }).click();
+  if (ui === 'glass') {
+    await page.getByRole('list', { name: 'On this computer' }).getByRole('button', { name: source }).click();
+    return page.getByRole('region', { name: `Bring ${source} into ${target}`, exact: true });
+  }
+  await page.getByRole('button', { name: `Bring in ${source}` }).click();
+  return page.getByRole('dialog');
+}
+
+/** Opens a backup and starts restoring it. */
+export async function restore(page: Page, ui: InterfaceId, name: string) {
+  await page.getByRole('tab', { name: 'Branches and backups' }).click();
+  if (ui === 'glass') {
+    await page.getByRole('button', { name: 'Backups', exact: true }).click();
+    await page.getByRole('list', { name: 'Backups' }).getByRole('button', { name }).click();
+    await page.getByRole('button', { name: 'Restore' }).click();
+  } else {
+    await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: 'Restore' }).click();
+  }
+}
+
+/** `topic` (current) and `main` both change line 2 of `greeting.txt`. */
+export function diverged(world: World, name = 'shop') {
+  const repo = world.repo(name);
+  repo.write('greeting.txt', 'title\nhello\nend\n');
+  repo.commit('feat: greet');
+  repo.git('switch', '-q', '-c', 'topic');
+  repo.write('greeting.txt', 'title\nhello from topic\nend\n');
+  repo.commit('feat: greet from topic');
+  repo.git('switch', '-q', 'main');
+  repo.write('greeting.txt', 'title\nhello from main\nend\n');
+  repo.commit('feat: greet from main');
+  repo.git('switch', '-q', 'topic');
+  return repo;
+}
+
+export { expect };

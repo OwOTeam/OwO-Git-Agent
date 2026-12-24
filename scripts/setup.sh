@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Builds OwO Git Agent and installs it for the current user, on Linux and macOS.
+# Run it again to update.
+#   scripts/setup.sh           build and install
+#   scripts/setup.sh --remove  take the program away; settings and projects stay
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# rustup does not always add this folder to PATH.
+if ! command -v cargo > /dev/null && [[ -f "$HOME/.cargo/env" ]]; then . "$HOME/.cargo/env"; fi
+
+case "${1:-}" in
+  "") ;;
+  --remove)
+    if [[ "$(uname)" == Darwin ]]; then
+      program="$HOME/Applications/OwO Git Agent.app/Contents/MacOS/owo-git-agent"
+    else
+      program="$HOME/.local/bin/owo-git-agent"
+    fi
+    if [[ ! -x "$program" ]]; then
+      echo "Not installed: $program"
+      exit 0
+    fi
+    exec "$program" uninstall
+    ;;
+  *)
+    sed -n '2,6s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+    exit 2
+    ;;
+esac
+
+missing=0
+# Usage: need <program> <lowest version> <where to get it> <version found>
+need() {
+  local lowest
+  lowest="$(printf '%s\n%s\n' "$2" "${4:-0}" | sort -V | head -n 1)"
+  if [[ "$lowest" != "$2" ]]; then
+    echo "Needed: $1 $2 or newer, found: ${4:-none}. See $3" >&2
+    missing=1
+  fi
+}
+version_of() { "$@" 2> /dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true; }
+need git 2.45 https://git-scm.com/downloads "$(version_of git --version)"
+need node 22 https://nodejs.org "$(version_of node --version)"
+need cargo 1.0 https://rustup.rs "$(version_of cargo --version)"
+if [[ $missing != 0 ]]; then exit 1; fi
+
+echo "1/3 Building the interface"
+npm --prefix web ci --no-fund --no-audit --loglevel=error
+npm --prefix web run --silent build > /dev/null
+echo "2/3 Building the program (some minutes the first time)"
+cargo build --release --locked --quiet
+echo "3/3 Installing"
+./target/release/owo-git-agent install

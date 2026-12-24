@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import { api } from '../api/client';
+import type { Preview, Project, Strategy } from '../api/types';
+import { useI18n, type Translate } from '../i18n';
+import { useResource } from '../lib/useResource';
+import { useAction, useShell } from './shell';
+
+/** What a merge and a rebase of `source` would do, and carrying one out. */
+export function useIntegration(project: Project, source: string, onDone: () => Promise<void>) {
+  const { t, language } = useI18n();
+  const { assist, notify } = useShell();
+  const { busy, run } = useAction();
+  const [autostash, setAutostash] = useState(false);
+  const [explanation, setExplanation] = useState('');
+  const url = `/projects/${project.id}/integrate`;
+  const preview = useResource(`${project.id}:${source}`, () => api.get<Preview>(url, { source }));
+  const data = preview.data;
+  const target = data?.branch ?? 'HEAD';
+
+  const start = (strategy: Strategy) =>
+    run(strategy, async () => {
+      const { result } = await api.post<{ result: 'done' | 'conflicts' }>(url, { source, strategy, autostash });
+      await onDone();
+      const done = result === 'done';
+      notify({ tone: done ? 'ok' : 'attention', title: done ? t('integrate.done', { source, target }) : t('integrate.stopped') });
+    });
+  const explain = () =>
+    run('explain', async () => {
+      const text = await assist<string>(project, 'integration', { source, language }, setExplanation);
+      if (text) setExplanation(text);
+    });
+  return {
+    preview,
+    data,
+    target,
+    /** Both sides have commits, so there is something to choose. */
+    diverged: data !== undefined && ['merge', 'rebase'].includes(data.advice.strategy),
+    blocked: Boolean(data?.dirty) && !autostash,
+    reason: data && t(`reason.${data.advice.reason}`, { source, target, count: data.published }),
+    autostash,
+    setAutostash,
+    start,
+    explain,
+    explanation,
+    busy,
+  };
+}
+
+/** Where a rebase would stop. What comes later depends on how it is resolved. */
+export function stopText(preview: Preview, t: Translate): string | null {
+  const stop = preview.rebase_stop;
+  if (!stop) return null;
+  const total = preview.rebase_steps;
+  const text = t('integrate.rebase_stop', { step: stop.step, total, subject: stop.commit.subject });
+  return stop.step < total ? `${text} ${t('integrate.rebase_later')}` : text;
+}

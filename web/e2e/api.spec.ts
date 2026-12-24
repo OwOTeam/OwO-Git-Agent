@@ -1,0 +1,192 @@
+import addFormats from 'ajv-formats';
+import Ajv, { type ValidateFunction } from 'ajv/dist/2020.js';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { diverged, expect, test, type World } from './world';
+
+const contract = JSON.parse(readFileSync(join(import.meta.dirname, '../../docs/api/openapi.json'), 'utf8'));
+const ajv = new Ajv({ strict: false });
+addFormats(ajv);
+ajv.addSchema(contract, 'api');
+
+type Method = 'get' | 'post' | 'put' | 'delete';
+
+const pointer = (...parts: string[]) =>
+  `api#/${parts.map((part) => encodeURIComponent(part.replaceAll('~', '~0').replaceAll('/', '~1'))).join('/')}`;
+
+function schemaFor(method: Method, path: string, status: number, kind: string): ValidateFunction | undefined {
+  const place = String(status) in contract.paths[path][method].responses;
+  return place
+    ? ajv.getSchema(pointer('paths', path, method, 'responses', String(status), 'content', kind, 'schema'))
+    : ajv.getSchema(pointer('components', 'schemas', 'Error'));
+}
+
+/** Calls the service directly and checks every answer against the contract. */
+class Client {
+  readonly used = new Set<string>();
+  private constructor(
+    private readonly base: string,
+    private readonly token: string,
+  ) {}
+
+  static async signIn(world: World) {
+    const link = new URL(await world.start());
+    const base = `${link.origin}/api/v1`;
+    const code = new URLSearchParams(link.hash.slice(1)).get('code');
+    const response = await fetch(`${base}/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    return new Client(base, (await response.json()).token);
+  }
+
+  /** `path` as in the contract; `values` fill its gaps, the rest is the query. */
+  async call(method: Method, path: string, values: Record<string, string> = {}, body?: unknown, headers = {}) {
+    this.used.add(`${method} ${path}`);
+    const query = new URLSearchParams();
+    let url = path;
+    for (const [name, value] of Object.entries(values)) {
+      if (path.includes(`{${name}}`)) url = url.replace(`{${name}}`, encodeURIComponent(value));
+      else query.set(name, value);
+    }
+    const response = await fetch(`${this.base}${url}${query.size ? `?${query}` : ''}`, {
+      method,
+      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    const kind = response.headers.get('content-type') ?? '';
+    const parts = kind.includes('ndjson') ? text.trim().split('\n') : text ? [text] : [];
+    const validate = text ? schemaFor(method, path, response.status, kind) : undefined;
+    if (text) expect(validate, `${method} ${path} ${response.status} ${kind}`).toBeDefined();
+    for (const part of parts) {
+      const valid = validate!(JSON.parse(part));
+      expect(valid, `${method} ${path}: ${ajv.errorsText(validate!.errors)}\n${part.slice(0, 400)}`).toBe(true);
+    }
+    expect(response.headers.get('x-request-id')).toBeTruthy();
+    return { status: response.status, data: parts.length ? JSON.parse(parts.at(-1)!) : null, headers: response.headers };
+  }
+}
+
+// The service is the same for both interfaces, so once is enough.
+test.skip(({ ui }) => ui !== 'classic', 'does not depend on the interface');
+
+test('answers as the contract says', async ({ world, model }) => {
+  const repo = diverged(world);
+  const spare = world.repo('spare');
+  world.sublimeMerge([repo.path]);
+  const api = await Client.signIn(world);
+  await api.call('get', '/health');
+  const added = await api.call('post', '/projects', {}, { paths: [repo.path, spare.path, '/nowhere'] });
+  const id = added.data[0].repo.id;
+  const on = (method: Method, path: string, values = {}, body?: unknown) =>
+    api.call(method, `/projects/{id}${path}`, { id, ...values }, body);
+
+  await api.call('get', '/projects');
+  await api.call('get', '/projects/summaries');
+  await api.call('get', '/discover/sublime-merge');
+  await api.call('post', '/discover/folder', {}, { folder: world.projects });
+  await api.call('post', '/links', {}, {});
+  const settings = await api.call('get', '/settings');
+  await api.call('put', '/settings', {}, { ...settings.data, default_provider: 'custom', fetch_minutes: 0 });
+  const removed = await api.call('delete', '/projects/{id}', { id: added.data[1].repo.id });
+  await api.call('post', '/projects/restore', {}, removed.data);
+  await api.call('put', '/projects/{id}', { id }, { ...added.data[0].repo, pinned: true });
+
+  await api.call('get', '/providers');
+  await api.call('put', '/providers/{id}', { id: 'custom' }, { base_url: model.url, model: 'large', key: 'test-only' });
+  await api.call('get', '/providers/{id}/models', { id: 'custom' });
+  await api.call('post', '/providers/{id}/test', { id: 'custom' });
+  await api.call('delete', '/providers/{id}/key', { id: 'custom' });
+
+  repo.write('greeting.txt', 'title\nchanged\nend\n');
+  repo.write('new.txt', '1\n');
+  await on('get', '/status');
+  const diff = await on('get', '/diff', { path: 'greeting.txt' });
+  await on('get', '/diff', { path: 'new.txt', untracked: 'true' });
+  await on('post', '/hunk', {}, { path: 'greeting.txt', fingerprint: diff.data.hunks[0].fingerprint, unstage: false });
+  await on('post', '/unstage', {}, { paths: ['greeting.txt'] });
+  await on('post', '/discard', {}, { tracked: ['greeting.txt'], untracked: ['new.txt'] });
+  repo.write('kept.txt', '1\n');
+  await on('post', '/stage', {}, { paths: ['kept.txt'] });
+  await on('post', '/assist/commit-message', {}, { language: 'de' });
+  await on('post', '/commits', {}, { message: 'feat: kept' });
+  await on('get', '/commits', { all: 'true', limit: '1' });
+  await on('get', '/commits/{commit}', { commit: 'HEAD' });
+  await on('get', '/commits/{commit}/diff', { commit: 'HEAD', path: 'kept.txt' });
+
+  await on('get', '/branches');
+  await on('post', '/branches', {}, { name: 'extra' });
+  await on('post', '/branches/switch', {}, { name: 'topic' });
+  await on('post', '/branches/delete', {}, { name: 'extra', force: true });
+  repo.write('kept.txt', '2\n');
+  await on('post', '/stashes', {}, { message: 'later' });
+  await on('get', '/stashes');
+  await on('post', '/stashes/{index}/apply', { index: '0' });
+  await on('post', '/stashes', {}, {});
+  await on('delete', '/stashes/{index}', { index: '0' });
+  const backups = await on('get', '/backups');
+  expect(backups.data[0]).toMatchObject({ action: 'stash' });
+  await on('post', '/backups/{backup}/restore', { backup: backups.data.find((item: { action: string }) => item.action === 'delete').id });
+
+  await on('get', '/integrate', { source: 'main' });
+  await on('post', '/assist/integration', {}, { source: 'main', language: 'en' });
+  await on('post', '/integrate', {}, { source: 'main', strategy: 'merge' });
+  await on('get', '/conflicts');
+  const file = await on('get', '/conflicts/file', { path: 'greeting.txt' });
+  model.reply = JSON.stringify({ summary: 's', checks: [], conflicts: [{ number: 1, choice: 'both', content: '', reason: 'r', confidence: 'high' }] });
+  await on('post', '/assist/conflict', {}, { path: 'greeting.txt', language: 'en' });
+  model.reply = 'ok';
+  await on('post', '/conflicts/resolve', {}, { path: 'greeting.txt', resolution: { texts: { 0: 'both\n' }, version: file.data.version } });
+  await on('post', '/conflicts/reopen', {}, { path: 'greeting.txt' });
+  await on('post', '/conflicts/resolve', {}, { path: 'greeting.txt', whole: 'ours' });
+  await on('post', '/operation', {}, { step: 'continue' });
+  await on('post', '/assist/chat', {}, { messages: [{ speaker: 'user', text: '?' }], language: 'en' });
+  await on('post', '/fetch');
+  await on('post', '/pull');
+  await on('post', '/push', {}, { mode: 'normal' });
+  await api.call('post', '/quit');
+
+  // `/session` was used to sign in, and opening a folder would show a window.
+  const all = Object.entries(contract.paths).flatMap(([path, methods]) =>
+    Object.keys(methods as object).map((method) => `${method} ${path}`),
+  );
+  const untouched = all.filter((name) => !api.used.has(name));
+  expect(untouched).toEqual(['post /session', 'post /projects/{id}/folder']);
+});
+
+test('a repeated request commits only once', async ({ world }) => {
+  const repo = world.repo('shop');
+  repo.write('a.txt', '1\n');
+  repo.git('add', '--all');
+  const api = await Client.signIn(world);
+  const id = (await api.call('post', '/projects', {}, { paths: [repo.path] })).data[0].repo.id;
+  const commit = (message: string, key: string) =>
+    api.call('post', '/projects/{id}/commits', { id }, { message }, { 'idempotency-key': key });
+  // At the same time, as when an impatient connection asks again.
+  const [first, second] = await Promise.all([commit('feat: once', 'key-00001'), commit('feat: once', 'key-00001')]);
+  expect(first.data.id).toBe(second.data.id);
+  expect(repo.git('rev-list', '--count', 'HEAD')).toBe('1');
+  // A refusal is repeated as well, and a key cannot be used for anything else.
+  expect((await commit('feat: again', 'key-00002')).data.code).toBe('30111_git_nothing_to_commit');
+  expect((await commit('feat: other', 'key-00001')).data.code).toBe('20003_key_reused');
+});
+
+test('an error can be found in the log, and the log keeps secrets', async ({ world }) => {
+  const repo = world.repo('shop');
+  const api = await Client.signIn(world);
+  const id = (await api.call('post', '/projects', {}, { paths: [repo.path] })).data[0].repo.id;
+  await api.call('put', '/providers/{id}', { id: 'openai' }, { base_url: '', model: '', key: 'sk-never-log-this' });
+  const failed = await api.call('post', '/projects/{id}/commits', { id }, { message: 'a private message' }, { 'x-request-id': 'my-request-1' });
+  expect(failed.status).toBe(409);
+  expect(failed.data.trace_id).toBe('my-request-1');
+  expect(failed.headers.get('x-request-id')).toBe('my-request-1');
+  const folder = join(world.folder, 'home/logs');
+  const read = () => readdirSync(folder).map((name) => readFileSync(join(folder, name), 'utf8')).join('');
+  await expect.poll(read).toContain('my-request-1');
+  const lines = read().trim().split('\n').map((line) => JSON.parse(line));
+  expect(lines.find((line) => line.message === 'ready')).toMatchObject({ level: 'INFO', port: expect.any(Number) });
+  expect(lines.find((line) => line.code === 'git_nothing_to_commit')).toBeDefined();
+  expect(read()).not.toMatch(/never-log-this|private message/);
+});

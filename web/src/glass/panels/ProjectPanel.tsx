@@ -1,0 +1,79 @@
+import { FolderOpen, Trash2 } from 'lucide-react';
+import type { AiPolicy, Project } from '../../api/types';
+import { useI18n } from '../../i18n';
+import { useProjectSettings } from '../../logic/projects';
+import { Btn, Field } from '../kit';
+
+interface Props {
+  project: Project;
+  groups: string[];
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+}
+
+export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
+  const { t } = useI18n();
+  const { draft, change, valid, save, remove, openFolder, busy } = useProjectSettings(project, onChanged, onClose);
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <div className="card stack">
+        <p className="mono prose">{project.path}</p>
+        <div className="row">
+          <Btn icon={FolderOpen} onClick={openFolder}>
+            {t('project.open_folder')}
+          </Btn>
+        </div>
+      </div>
+      <div className="card stack">
+        <div className="form">
+          <Field label={t('project.name')}>
+            <input value={draft.name} onChange={(event) => change({ name: event.target.value })} />
+          </Field>
+          <Field label={t('project.group')} hint={t('project.group_hint')}>
+            <input
+              list="project-groups"
+              value={draft.group}
+              onChange={(event) => change({ group: event.target.value })}
+            />
+          </Field>
+        </div>
+        <datalist id="project-groups">
+          {groups.map((group) => (
+            <option key={group} value={group} />
+          ))}
+        </datalist>
+        <label className="pick">
+          <input
+            type="checkbox"
+            checked={draft.pinned}
+            onChange={(event) => change({ pinned: event.target.checked })}
+          />
+          {t('project.pinned')}
+        </label>
+        <Field label={t('project.ai')} hint={t('project.ai_hint')}>
+          <select value={draft.ai_policy} onChange={(event) => change({ ai_policy: event.target.value as AiPolicy })}>
+            {(['ask', 'allow', 'local_only'] as const).map((policy) => (
+              <option key={policy} value={policy}>
+                {t(`project.ai_${policy}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <div className="line">
+        <Btn kind="quiet" icon={Trash2} className="alarm-ink" busy={busy === 'remove'} onClick={remove}>
+          {t('project.remove')}
+        </Btn>
+        <Btn type="submit" kind="primary" busy={busy === 'save'} disabled={!valid}>
+          {t('common.save')}
+        </Btn>
+      </div>
+    </form>
+  );
+}

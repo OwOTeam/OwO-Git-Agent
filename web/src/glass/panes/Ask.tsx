@@ -1,0 +1,103 @@
+import { ArrowUp, Square } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { useI18n } from '../../i18n';
+import { Bar } from '../Bar';
+import { useFrame } from '../frame';
+import { Btn, Icon, IconBtn, Loading, Statement } from '../kit';
+
+/** A conversation in place of the list. What is shown on the right stays. */
+export function Ask() {
+  const { t } = useI18n();
+  const { assistant } = useFrame();
+  const { messages, question, setQuestion, answer, ask, stop, clear, ideas } = assistant;
+  const pane = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    const element = pane.current;
+    if (element && messages.length) element.scrollTop = element.scrollHeight;
+  }, [messages, answer]);
+  return (
+    <>
+      <div className="pane scroll stack" ref={pane} role="region" aria-label={t('assistant.title')} tabIndex={0}>
+        <div className="line">
+          <h2>{t('assistant.title')}</h2>
+          {messages.length > 0 && answer === null && (
+            <Btn small kind="quiet" onClick={clear}>
+              {t('assistant.clear')}
+            </Btn>
+          )}
+        </div>
+        {messages.length === 0 && (
+          <>
+            <p className="muted">{t('assistant.intro')}</p>
+            <div className="ideas">
+              {ideas.map((idea) => (
+                <Btn key={idea} onClick={() => ask(idea)}>
+                  {idea}
+                </Btn>
+              ))}
+            </div>
+          </>
+        )}
+        {messages.map((message, index) =>
+          message.speaker === 'user' ? (
+            <p key={index} className="me">
+              {message.text}
+            </p>
+          ) : (
+            <Statement key={index} from="inf">
+              <p className="prose">{message.text}</p>
+            </Statement>
+          ),
+        )}
+        {answer === '' && <Loading label={t('ai.thinking')} />}
+        {answer && (
+          <Statement from="inf">
+            <p className="prose">{answer}</p>
+          </Statement>
+        )}
+      </div>
+      <Bar height="--dock" className="dock">
+        <form
+          className="composer glass thick"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void ask(question);
+          }}
+        >
+          <div className="inline">
+            <textarea
+              ref={input}
+              rows={1}
+              value={question}
+              placeholder={t('assistant.placeholder')}
+              aria-label={t('assistant.placeholder')}
+              onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            {answer === null ? (
+              <button
+                type="submit"
+                className="btn primary send"
+                disabled={!question.trim()}
+                aria-label={t('assistant.send')}
+                title={t('assistant.send')}
+              >
+                <Icon of={ArrowUp} />
+              </button>
+            ) : (
+              <IconBtn icon={Square} label={t('assistant.stop')} onClick={stop} />
+            )}
+          </div>
+        </form>
+        <p className="hint">{t('assistant.caution')}</p>
+      </Bar>
+    </>
+  );
+}

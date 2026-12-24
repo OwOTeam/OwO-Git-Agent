@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
+import type { FileChange, FileDiff, Hunk, Project, Status } from '../api/types';
+import { useI18n } from '../i18n';
+import { useResource } from '../lib/useResource';
+import { useAction, useShell } from './shell';
+
+interface Selection {
+  path: string;
+  staged: boolean;
+}
+
+/** Changed files, the difference of the selected one, and what to do with them. */
+export function useChanges(project: Project, status: Status, refresh: () => Promise<void>) {
+  const { t } = useI18n();
+  const { confirm, notify } = useShell();
+  const { busy, run } = useAction();
+  const [chosen, setChosen] = useState<Selection | null>(null);
+  const base = `/projects/${project.id}`;
+
+  const list = (staged: boolean) => (staged ? status.staged : status.unstaged);
+  const exists = chosen && list(chosen.staged).some((file) => file.path === chosen.path);
+  const first = status.unstaged[0] ?? status.staged[0];
+  const selection: Selection | null = exists
+    ? chosen
+    : first
+      ? { path: first.path, staged: !status.unstaged.length }
+      : null;
+  const file = selection && list(selection.staged).find((item) => item.path === selection.path);
+  const untracked = file?.kind === 'untracked';
+  const diff = useResource(
+    selection && `${project.id}:${selection.staged}:${selection.path}`,
+    () => api.get<FileDiff>(`${base}/diff`, { path: selection!.path, staged: selection!.staged, untracked }),
+    4000,
+  );
+
+  const act = (name: string, action: () => Promise<unknown>) =>
+    run(name, async () => {
+      await action();
+      await Promise.all([refresh(), diff.reload()]);
+    });
+  const move = (files: FileChange[], stage: boolean) =>
+    act(stage ? 'stage' : 'unstage', () => {
+      // A rename is two entries for Git, so both names have to move.
+      const paths = files.flatMap((item) => (item.old_path ? [item.old_path, item.path] : [item.path]));
+      return api.post(`${base}/${stage ? 'stage' : 'unstage'}`, { paths });
+    });
+  const discard = async (files: FileChange[]) => {
+    const names = files.map((item) => item.path);
+    const agreed = await confirm({
+      title: t('changes.discard_title', { count: files.length }),
+      lines: [t('changes.discard_text')],
+      items: names.length > 8 ? [...names.slice(0, 8), '…'] : names,
+      confirm: t('changes.discard'),
+      danger: true,
+    });
+    if (!agreed) return;
+    const paths = (wanted: boolean) =>
+      files.filter((item) => (item.kind === 'untracked') === wanted).map((item) => item.path);
+    await act('discard', async () => {
+      const { moved_to } = await api.post<{ moved_to: string | null }>(`${base}/discard`, {
+        tracked: paths(false),
+        untracked: paths(true),
+      });
+      notify({
+        tone: 'ok',
+        title: t('changes.discarded'),
+        detail: moved_to ? t('changes.moved_to', { folder: moved_to }) : undefined,
+      });
+    });
+  };
+  const moveHunk = (hunk: Hunk) =>
+    act(hunk.fingerprint, () =>
+      api.post(`${base}/hunk`, {
+        path: selection!.path,
+        fingerprint: hunk.fingerprint,
+        unstage: selection!.staged,
+      }),
+    );
+
+  return {
+    clean: !first,
+    selection,
+    select: (path: string, staged: boolean) => setChosen({ path, staged }),
+    diff,
+    busy,
+    stage: (files: FileChange[]) => move(files, true),
+    unstage: (files: FileChange[]) => move(files, false),
+    discard,
+    moveHunk,
+    /** Parts of new, renamed and binary files cannot be staged on their own. */
+    canSplit: Boolean(selection) && !untracked && !diff.data?.binary && file?.kind !== 'renamed',
+  };
+}
+
+/** The message being written, kept per project until it is committed. */
+export function useCommit(project: Project, status: Status, refresh: () => Promise<void>) {
+  const { t } = useI18n();
+  const { settings, assist, notify } = useShell();
+  const { busy, run } = useAction();
+  const draftKey = `owo-draft-${project.id}`;
+  const [message, setMessage] = useState(() => localStorage.getItem(draftKey) ?? '');
+  const [amend, setAmend] = useState(false);
+
+  // A half-written message survives switching projects and closing the window.
+  useEffect(() => {
+    if (message) localStorage.setItem(draftKey, message);
+    else localStorage.removeItem(draftKey);
+  }, [draftKey, message]);
+
+  const changeAmend = (next: boolean) => {
+    setAmend(next);
+    if (next && !message.trim()) {
+      void run('last', async () => {
+        const last = await api.get<{ message: string }>(`/projects/${project.id}/commits/HEAD`);
+        setMessage(last.message);
+      });
+    }
+  };
+  const suggest = () =>
+    run('suggest', async () => {
+      const text = await assist<string>(project, 'commit-message', { language: settings.commit_language }, setMessage);
+      if (text) setMessage(text);
+    });
+  const ready = message.trim() !== '' && (status.staged.length > 0 || amend) && !status.operation;
+  const commit = async () => {
+    if (!ready || busy) return;
+    await run('commit', async () => {
+      await api.post(`/projects/${project.id}/commits`, { message, amend });
+      setMessage('');
+      setAmend(false);
+      await refresh();
+      notify({ tone: 'ok', title: t('commit.done') });
+    });
+  };
+  const staged = status.staged.length;
+  return {
+    message,
+    setMessage,
+    amend,
+    setAmend: changeAmend,
+    canAmend: status.head !== null,
+    amendsPublished: amend && status.upstream !== null && status.ahead === 0,
+    suggest,
+    canSuggest: staged > 0,
+    commit,
+    ready,
+    busy,
+    label: t(amend ? 'commit.button_amend' : staged ? 'commit.button' : 'commit.button_none', { count: staged }),
+  };
+}

@@ -1,0 +1,13 @@
+[package]
+name = "owo-git-domain"
+description = "Pure rules and data types: parsing Git output, conflict blocks, merge-or-rebase advice, prompts. No IO."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

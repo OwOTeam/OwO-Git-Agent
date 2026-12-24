@@ -1,0 +1,131 @@
+# HTTP 接口
+
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，47 个路径、54 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+
+契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
+
+## 约定
+
+- JSON 字段用 `snake_case`。请求里出现不认识的字段会被拒绝。
+- 时间一律是 UTC 的 RFC 3339，例如 `2026-12-24T09:30:00Z`。
+- 请求体上限 16 MB。
+- 可以带 `X-Request-Id`（8 到 64 个字母、数字或 `-`）；不带就自动生成。回答头、错误和日志里是同一个编号。
+
+## 访问
+
+- 除 `/health` 和 `/session` 外，都需要 `Authorization: Bearer <令牌>`。
+- `Host` 必须是 `127.0.0.1`、`localhost` 或 `[::1]` 加端口；有 `Origin` 时也必须是这些地址。
+
+## 错误
+
+```json
+{
+  "code": "30103_git_dirty",
+  "message": "…",
+  "trace_id": "9f2c4e0b7a1d5c38",
+  "details": [{ "text": "Git 的原文" }]
+}
+```
+
+`message` 是英文，供日志和其他程序使用；界面按 `code` 显示译文。`details` 可能为空。第一位数字说明问题在哪里，状态码由它决定：
+
+| 编号 | 问题在哪里 | 状态码 |
+| --- | --- | --- |
+| `0xxxx` | 本程序或本机 | 500 |
+| `1xxxx` | 访问权限 | 401、403 |
+| `2xxxx` | 请求本身；`204xx` 起是没有找到 | 400、404 |
+| `3xxxx` | 项目当前的状态不允许 | 409 |
+| `4xxxx` | 模型等外部服务 | 502 |
+
+全部错误码在 `crates/domain/src/codes.rs`，编号的含义不再改变。Git 原文到错误码的对应在 `crates/domain/src/failure.rs`。
+
+## 重复请求
+
+`POST` 可以带 `Idempotency-Key`。10 分钟内用同一个键重发同一个请求，会得到第一次的回答，不会再执行一次；同一个键用于不同的请求时返回 `20003_key_reused`。`/assist/` 下的请求不支持，因为它们不改变任何东西。
+
+## 分页
+
+`GET /commits` 返回 `{ commits, next_cursor }`。`next_cursor` 为 `null` 表示没有更多；否则原样作为 `cursor` 传回。翻页期间分支有变化时返回 `cursor_expired`，要从头读取，否则会漏掉或重复提交。
+
+## 服务
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /health` | `{ app, version }`，无需登录 |
+| `POST /session` | `{ code }` → `{ token }`，代码只能用一次 |
+| `POST /links` | `{ path? }` → `{ url }`，可顺便添加项目 |
+| `POST /quit` | 停止服务 |
+| `GET`、`PUT /settings` | 读取、整体保存设置 |
+
+## 项目
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /projects` | `{ projects, sublime_merge }` |
+| `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error }]` |
+| `GET /projects/summaries` | 所有项目的状态摘要 |
+| `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可；`path` 不可改 |
+| `DELETE /projects/{id}` | 从列表移除并返回该项；不碰文件夹 |
+| `POST /projects/restore` | 放回刚移除的项 |
+| `POST /projects/{id}/folder` | 在文件管理器中打开 |
+| `POST /discover/folder` | `{ folder }` → `[{ path, added }]` |
+| `GET /discover/sublime-merge` | 同上，来自 Sublime Merge |
+
+## 仓库（前缀 `/projects/{id}`）
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /status` | 分支、上游、改动、冲突、进行中的操作 |
+| `GET /diff?path&staged&untracked` | 一个文件的差异 |
+| `POST /stage`、`POST /unstage` | `{ paths }` |
+| `POST /hunk` | `{ path, fingerprint, unstage }`；内容已变时返回 `git_outdated_view` |
+| `POST /discard` | `{ tracked, untracked }` → `{ moved_to }` |
+| `GET /commits?all&search&path&cursor&limit` | `{ commits, next_cursor }`，每页最多 200 |
+| `POST /commits` | `{ message, amend }` → `{ id }` |
+| `GET /commits/{commit}` | 详情和文件列表 |
+| `GET /commits/{commit}/diff?path&old_path` | 与第一个父提交的差异 |
+| `GET`、`POST /branches` | 列表；新建并切换 `{ name, start? }` |
+| `POST /branches/switch` | `{ name, remote }` |
+| `POST /branches/delete` | `{ name, force }` |
+| `POST /fetch`、`POST /pull` | pull 只快进，两边都有新提交时返回 `git_diverged` |
+| `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
+| `GET /integrate?source` | 预演 merge 和 rebase |
+| `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
+| `POST /operation` | `{ step: "continue" \| "skip" \| "abort" }` → 同上 |
+| `GET /conflicts` | 操作、两侧说明、冲突文件 |
+| `GET /conflicts/file?path` | 拆分后的冲突块和 `version` |
+| `POST /conflicts/resolve` | `{ path, resolution: { texts, version } }` 或 `{ path, whole: "ours" \| "theirs" \| "delete" \| "as_is" }` |
+| `POST /conflicts/reopen` | `{ path }`，恢复冲突重新处理 |
+| `GET`、`POST /stashes` | 列表；收起 `{ message }`，包含未跟踪文件 |
+| `POST /stashes/{index}/apply` | 取回 → `{ result }` |
+| `DELETE /stashes/{index}` | 删除，保留备份 |
+| `GET /backups`、`POST /backups/{backup}/restore` | 列表、恢复 |
+
+## 模型
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥 |
+| `PUT /providers/{id}` | `{ base_url, model, key }`；`key` 为 `null` 时保留原密钥 |
+| `DELETE /providers/{id}/key` | 删除密钥 |
+| `GET /providers/{id}/models` | 账号可用的模型名 |
+| `POST /providers/{id}/test` | 发一次很短的真实请求 → `{ answer }` |
+
+## AI 功能（前缀 `/projects/{id}/assist`）
+
+| 路径（均为 POST） | 请求 | 结果 |
+| --- | --- | --- |
+| `/commit-message` | `{ language }` | 字符串 |
+| `/integration` | `{ source, language }` | 字符串 |
+| `/conflict` | `{ path, language }` | `{ summary, checks, blocks }`，不写文件 |
+| `/chat` | `{ messages, language }` | 字符串 |
+
+回答是 `application/x-ndjson`，每行一个 JSON：
+
+```
+{"type":"thinking"}
+{"type":"text","text":"…"}
+{"type":"done","result":…}
+```
+
+失败时最后一行是 `{"type":"error","error":{…}}`，里面和普通错误的结构相同，HTTP 状态仍是 200。断开连接会取消请求。项目还没有许可云端模型时返回 `ai_consent_needed`，`details` 里是提供商名称。

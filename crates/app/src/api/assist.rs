@@ -1,0 +1,104 @@
+//! AI features. Each answer is a stream, see `stream.rs`.
+
+use axum::extract::{Path, State};
+use axum::response::Response;
+use axum::routing::post;
+use axum::{Extension, Router};
+use owo_git_domain::model::Language;
+use owo_git_engine::ai::Message;
+use serde::Deserialize;
+
+use super::stream::stream;
+use super::{App, Json};
+use crate::trace::TraceId;
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/projects/{id}/assist/commit-message", post(commit_message))
+        .route("/projects/{id}/assist/conflict", post(conflict))
+        .route("/projects/{id}/assist/integration", post(integration))
+        .route("/projects/{id}/assist/chat", post(chat))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageRequest {
+    language: Language,
+}
+
+async fn commit_message(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Extension(trace): Extension<TraceId>,
+    Json(body): Json<MessageRequest>,
+) -> Response {
+    stream(trace, async move |progress| {
+        let message = app
+            .workspace
+            .write_commit_message(&id, body.language, &progress);
+        message.await
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConflictRequest {
+    path: String,
+    language: Language,
+}
+
+async fn conflict(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Extension(trace): Extension<TraceId>,
+    Json(body): Json<ConflictRequest>,
+) -> Response {
+    stream(trace, async move |progress| {
+        let suggestion =
+            app.workspace
+                .suggest_resolution(&id, &body.path, body.language, &progress);
+        suggestion.await
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntegrationRequest {
+    source: String,
+    language: Language,
+}
+
+async fn integration(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Extension(trace): Extension<TraceId>,
+    Json(body): Json<IntegrationRequest>,
+) -> Response {
+    stream(trace, async move |progress| {
+        let explanation =
+            app.workspace
+                .explain_integration(&id, &body.source, body.language, &progress);
+        explanation.await
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatRequest {
+    messages: Vec<Message>,
+    language: Language,
+}
+
+async fn chat(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Extension(trace): Extension<TraceId>,
+    Json(body): Json<ChatRequest>,
+) -> Response {
+    stream(trace, async move |progress| {
+        let answer = app
+            .workspace
+            .chat(&id, body.messages, body.language, &progress);
+        answer.await
+    })
+}

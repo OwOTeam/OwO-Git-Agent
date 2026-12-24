@@ -1,0 +1,100 @@
+import { FolderGit2, FolderPlus, Menu } from 'lucide-react';
+import { useState } from 'react';
+import { useI18n } from '../i18n';
+import type { Workspace } from '../logic/Root';
+import { useShell } from '../logic/shell';
+import { AddProjects } from './components/AddProjects';
+import { Notices } from './components/Notices';
+import { ProjectDialog } from './components/ProjectDialog';
+import { QuickSwitcher } from './components/QuickSwitcher';
+import { SettingsDialog } from './components/SettingsDialog';
+import { Sidebar } from './components/Sidebar';
+import { Button, Empty, IconButton, Loading, Problem } from './components/ui';
+import { ProjectView } from './views/ProjectView';
+
+const FOLDED_KEY = 'owo-sidebar-folded';
+
+export function Main({ workspace }: { workspace: Workspace }) {
+  const { t } = useI18n();
+  const { section, openSettings } = useShell();
+  /** The project list as a drawer on narrow screens. */
+  const [drawer, setDrawer] = useState(false);
+  const [folded, setFolded] = useState(localStorage.getItem(FOLDED_KEY) === 'yes');
+  const { projects, project, summaries, dialog, setDialog, edited, edit } = workspace;
+  const fold = (next: boolean) => {
+    setFolded(next);
+    localStorage.setItem(FOLDED_KEY, next ? 'yes' : 'no');
+  };
+  const close = () => setDialog(null);
+
+  return (
+    <>
+      <a className="skip-link" href="#main-content">
+        {t('common.skip')}
+      </a>
+      <div className={`shell ${drawer ? 'shell--drawer' : ''} ${folded ? 'shell--folded' : ''}`}>
+        <Sidebar
+          projects={projects}
+          summaries={summaries}
+          selected={project?.id ?? null}
+          folded={folded && !drawer}
+          onFold={fold}
+          onSelect={(id) => {
+            workspace.select(id);
+            setDrawer(false);
+          }}
+          onAdd={() => setDialog('add')}
+          onEdit={edit}
+        />
+        {drawer && (
+          <button type="button" className="shade" aria-label={t('sidebar.close')} onClick={() => setDrawer(false)} />
+        )}
+        {project ? (
+          <ProjectView
+            key={project.id}
+            project={project}
+            summary={summaries.get(project.id)}
+            onChanged={workspace.refresh}
+            onMenu={() => setDrawer(true)}
+          />
+        ) : (
+          <main className="center" id="main-content" tabIndex={-1}>
+            <IconButton icon={Menu} className="only-narrow" label={t('sidebar.open')} onClick={() => setDrawer(true)} />
+            {workspace.error && <Problem error={workspace.error} onRetry={workspace.reload} />}
+            {!workspace.loaded && !workspace.error && <Loading />}
+            {workspace.loaded && (
+              <Empty heading icon={FolderGit2} title={t('welcome.title')}>
+                <p className="muted">{t(workspace.sublimeMerge ? 'welcome.sublime' : 'welcome.text')}</p>
+                <Button tone="primary" icon={FolderPlus} onClick={() => setDialog('add')}>
+                  {t('sidebar.add')}
+                </Button>
+              </Empty>
+            )}
+          </main>
+        )}
+      </div>
+      {dialog === 'add' && (
+        <AddProjects
+          sublimeMerge={workspace.sublimeMerge}
+          onClose={close}
+          onAdded={(added) => {
+            void workspace.refresh();
+            workspace.select(added[0]!.id);
+            close();
+          }}
+        />
+      )}
+      {dialog === 'switch' && <QuickSwitcher projects={projects} onSelect={workspace.select} onClose={close} />}
+      {edited && (
+        <ProjectDialog
+          project={edited}
+          groups={[...new Set(projects.map((item) => item.group).filter(Boolean))]}
+          onClose={() => edit(null)}
+          onChanged={workspace.refresh}
+        />
+      )}
+      {section && <SettingsDialog section={section} onSection={openSettings} onClose={() => openSettings(null)} />}
+      <Notices />
+    </>
+  );
+}

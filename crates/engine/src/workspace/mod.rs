@@ -1,0 +1,248 @@
+//! What the program can do, independent of who asks: the web interface, the
+//! command line or, later, a desktop window.
+
+mod assistant;
+mod fetching;
+mod providers;
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use owo_git_domain::model::{RepoEntry, Settings};
+use owo_git_domain::time::rfc3339;
+use serde::Serialize;
+use tokio::sync::{OwnedMutexGuard, Semaphore};
+
+pub use providers::{ProviderChange, ProviderView};
+
+use crate::error::{EngineError, Result};
+use crate::git::{Git, OperationKind, PushMode};
+use crate::store::{Home, Registry, SecretStore, new_entry, read_json, write_json};
+use fetching::FetchState;
+use providers::ProviderSettings;
+
+/// Status checks that run at the same time.
+const PARALLEL_CHECKS: usize = 8;
+
+pub struct Workspace {
+    home: Home,
+    registry: Mutex<Registry>,
+    settings: Mutex<Settings>,
+    providers: Mutex<ProviderSettings>,
+    secrets: SecretStore,
+    /// One lock per project, so that two commands never change the same
+    /// repository at once.
+    locks: Locks,
+    /// Separate locks for contact with a remote. A server that does not answer
+    /// must not keep the user from committing.
+    remote_locks: Locks,
+    fetches: Mutex<HashMap<String, FetchState>>,
+}
+
+/// Locks by project id.
+#[derive(Default)]
+struct Locks(Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>);
+
+impl Locks {
+    async fn wait(&self, id: &str) -> OwnedMutexGuard<()> {
+        let lock = lock(&self.0).entry(id.to_owned()).or_default().clone();
+        lock.lock_owned().await
+    }
+}
+
+/// One row of the sidebar.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct RepoSummary {
+    pub id: String,
+    /// Set when the project cannot be read, for example a removed folder.
+    pub error: Option<&'static str>,
+    pub branch: Option<String>,
+    pub upstream: Option<String>,
+    pub ahead: u32,
+    pub behind: u32,
+    pub changed: usize,
+    pub conflicts: usize,
+    pub operation: Option<OperationKind>,
+    /// Time of the last successful fetch.
+    pub fetched_at: Option<String>,
+    pub fetch_error: Option<&'static str>,
+}
+
+/// Result for one folder when several are added.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AddResult {
+    pub path: String,
+    pub repo: Option<RepoEntry>,
+    pub error: Option<&'static str>,
+}
+
+impl Workspace {
+    pub fn open(home: Home) -> Result<Self> {
+        Ok(Workspace {
+            registry: Mutex::new(Registry::load(home.data.join("projects.json"))?),
+            settings: Mutex::new(
+                read_json(&home.config.join("settings.json"))?.unwrap_or_default(),
+            ),
+            providers: Mutex::new(
+                read_json(&home.config.join("providers.json"))?.unwrap_or_default(),
+            ),
+            secrets: SecretStore::new(&home),
+            locks: Locks::default(),
+            remote_locks: Locks::default(),
+            fetches: Mutex::default(),
+            home,
+        })
+    }
+
+    pub fn home(&self) -> &Home {
+        &self.home
+    }
+
+    // --- Projects -------------------------------------------------------
+
+    pub fn repos(&self) -> Vec<RepoEntry> {
+        lock(&self.registry).all().to_vec()
+    }
+
+    pub fn repo(&self, id: &str) -> Result<RepoEntry> {
+        lock(&self.registry).get(id)
+    }
+
+    /// Adds the repository that contains `path`.
+    pub async fn add(&self, path: &Path) -> Result<RepoEntry> {
+        if !path.is_dir() {
+            let path = path.display().to_string();
+            return Err(EngineError::new("folder_missing", path));
+        }
+        let root = Git::new(path).root().await?;
+        let root = root.canonicalize().map(without_prefix).unwrap_or(root);
+        lock(&self.registry).add(new_entry(&root))
+    }
+
+    /// One bad folder does not stop the others.
+    pub async fn add_many(&self, paths: &[String]) -> Vec<AddResult> {
+        let mut results = Vec::new();
+        for path in paths {
+            let added = self.add(Path::new(path)).await;
+            results.push(AddResult {
+                path: path.clone(),
+                error: added.as_ref().err().map(|error| error.code),
+                repo: added.ok(),
+            });
+        }
+        results
+    }
+
+    /// Puts a removed project back with its name, group and pin.
+    pub fn restore(&self, entry: RepoEntry) -> Result<RepoEntry> {
+        // The id decides which folder is used, so it must fit the path.
+        if entry.id != new_entry(Path::new(&entry.path)).id {
+            return Err(EngineError::code("bad_request"));
+        }
+        lock(&self.registry).add(entry)
+    }
+
+    pub fn update(&self, entry: RepoEntry) -> Result<RepoEntry> {
+        lock(&self.registry).update(entry)
+    }
+
+    /// Takes the project off the list. The folder stays as it is.
+    pub fn remove(&self, id: &str) -> Result<RepoEntry> {
+        lock(&self.registry).remove(id)
+    }
+
+    pub fn git(&self, id: &str) -> Result<Git> {
+        Ok(Git::new(self.repo(id)?.path))
+    }
+
+    /// For commands that change something. Keep the guard until they finish.
+    pub async fn git_exclusive(&self, id: &str) -> Result<(Git, OwnedMutexGuard<()>)> {
+        Ok((self.git(id)?, self.locks.wait(id).await))
+    }
+
+    pub async fn pull(&self, id: &str) -> Result<()> {
+        let _remote = self.remote_locks.wait(id).await;
+        let (git, _guard) = self.git_exclusive(id).await?;
+        git.pull().await
+    }
+
+    pub async fn push(&self, id: &str, mode: PushMode) -> Result<()> {
+        let _remote = self.remote_locks.wait(id).await;
+        self.git(id)?.push(mode).await
+    }
+
+    pub async fn summaries(self: &Arc<Self>) -> Vec<RepoSummary> {
+        let limit = Arc::new(Semaphore::new(PARALLEL_CHECKS));
+        let mut tasks = Vec::new();
+        for repo in self.repos() {
+            let workspace = Arc::clone(self);
+            let limit = Arc::clone(&limit);
+            tasks.push(tokio::spawn(async move {
+                let _permit = limit.acquire_owned().await;
+                workspace.summary(&repo).await
+            }));
+        }
+        let mut summaries = Vec::new();
+        for task in tasks {
+            summaries.extend(task.await.ok());
+        }
+        summaries
+    }
+
+    async fn summary(&self, repo: &RepoEntry) -> RepoSummary {
+        let fetch = self.fetch_state(repo);
+        let mut summary = RepoSummary {
+            id: repo.id.clone(),
+            fetched_at: fetch.succeeded_at.map(|time| rfc3339((time / 1000) as i64)),
+            fetch_error: fetch.error,
+            ..RepoSummary::default()
+        };
+        if !Path::new(&repo.path).is_dir() {
+            summary.error = Some("folder_missing");
+            return summary;
+        }
+        let git = Git::new(&repo.path);
+        match tokio::try_join!(git.quick_status(), git.operation()) {
+            Ok((status, operation)) => {
+                summary.changed = status.changed_files();
+                summary.conflicts = status.conflicts.len();
+                summary.branch = status.branch;
+                summary.upstream = status.upstream;
+                summary.ahead = status.ahead;
+                summary.behind = status.behind;
+                summary.operation = operation.map(|operation| operation.kind);
+            }
+            Err(error) => summary.error = Some(error.code),
+        }
+        summary
+    }
+
+    // --- Settings -------------------------------------------------------
+
+    pub fn settings(&self) -> Settings {
+        lock(&self.settings).clone()
+    }
+
+    pub fn save_settings(&self, settings: Settings) -> Result<Settings> {
+        let mut current = lock(&self.settings);
+        write_json(&self.home.config.join("settings.json"), &settings)?;
+        *current = settings.clone();
+        Ok(settings)
+    }
+}
+
+/// A thread that panicked while holding the lock leaves valid data behind:
+/// every change replaces a whole value.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Windows marks absolute paths with `\\?\`, which other programs do not
+/// understand.
+fn without_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
+    match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+        Some(plain) if !plain.starts_with("UNC") => plain.into(),
+        _ => path,
+    }
+}

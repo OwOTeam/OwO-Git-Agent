@@ -1,0 +1,278 @@
+import { CheckCircle2, FileWarning, Sparkles } from 'lucide-react';
+import type { BlockSuggestion, ConflictBlock, ConflictKind, Project, Side, Status } from '../../api/types';
+import { useI18n } from '../../i18n';
+import {
+  choicesFor,
+  keepEndings,
+  missingSides,
+  nearbyLines,
+  sideTitle,
+  useConflicts,
+  useResolver,
+  type WholeChoice,
+} from '../../logic/conflicts';
+import { Badge, Button, Loading, Problem } from '../components/ui';
+
+interface Props {
+  project: Project;
+  status: Status;
+  refresh: () => Promise<void>;
+}
+
+export function ConflictsView({ project, status, refresh }: Props) {
+  const { t } = useI18n();
+  const { overview, path, select, why } = useConflicts(project, status);
+  if (overview.error) return <Problem error={overview.error} onRetry={overview.reload} />;
+  if (!overview.data) return <Loading />;
+  const { ours, theirs } = overview.data;
+  return (
+    <div className="split">
+      <div className="split__list">
+        <div className="callout callout--warning">
+          <p>{why}</p>
+          <dl className="sides">
+            <SideLine letter="A" side={ours} />
+            <SideLine letter="B" side={theirs} />
+          </dl>
+        </div>
+        <ul className="files" aria-label={t('tab.conflicts')}>
+          {status.conflicts.map((entry) => (
+            <li key={entry.path} className={entry.path === path ? 'files__current' : ''}>
+              <button type="button" aria-current={entry.path === path || undefined} onClick={() => select(entry.path)}>
+                <FileWarning size={16} className="danger-text" aria-hidden />
+                <span className="files__name">{entry.path}</span>
+                <span className="files__folder">{t(`conflict.${entry.kind}`)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="split__detail">
+        {path && (
+          <Resolver
+            key={`${path}:${status.operation?.step}`}
+            project={project}
+            path={path}
+            ours={ours}
+            theirs={theirs}
+            refresh={refresh}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SideLine({ letter, side }: { letter: 'A' | 'B'; side: Side }) {
+  const { t } = useI18n();
+  return (
+    <div>
+      <dt>
+        <span className={`side side--${letter.toLowerCase()}`}>{letter}</span> {t(`side.${side.role}`)}
+      </dt>
+      <dd>
+        {side.name && <span className="mono">{side.name}</span>} {side.commit?.subject}
+      </dd>
+    </div>
+  );
+}
+
+interface Sides {
+  ours: Side;
+  theirs: Side;
+}
+
+function Resolver({ project, path, ours, theirs, refresh }: Sides & { project: Project; path: string; refresh: () => Promise<void> }) {
+  const { t } = useI18n();
+  const resolver = useResolver(project, path, refresh);
+  const { file, blocks, open, suggestion, busy } = resolver;
+  const whole = { busy, resolveWhole: resolver.resolveWhole, ours, theirs };
+  if (file.error) {
+    return (
+      <>
+        <Problem error={file.error} onRetry={file.reload} />
+        {file.error.code === 'markers_broken' && <WholeFile {...whole} edited />}
+      </>
+    );
+  }
+  if (!file.data) return <Loading />;
+  const { segments, opaque, kind } = file.data;
+  return (
+    <div className="resolver">
+      <header className="resolver__header">
+        <h2 className="detail-title mono">{path}</h2>
+        {!opaque && blocks.length > 0 && (
+          <Button icon={Sparkles} busy={busy === 'suggest'} onClick={resolver.suggest}>
+            {t('conflict.suggest')}
+          </Button>
+        )}
+      </header>
+      {resolver.progress && (
+        <p className="hint" role="status">
+          {resolver.progress}
+        </p>
+      )}
+      {suggestion && (
+        <div className="callout callout--ai">
+          <p className="prose">{suggestion.summary}</p>
+          {suggestion.checks.length > 0 && (
+            <>
+              <p>{t('conflict.checks')}</p>
+              <ul className="bullets">
+                {suggestion.checks.map((check) => (
+                  <li key={check}>{check}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p className="hint">{t('conflict.ai_note')}</p>
+        </div>
+      )}
+      {opaque && <WholeFile {...whole} kind={kind} />}
+      {!opaque && blocks.length === 0 && (
+        <div className="callout">
+          <p>{t('conflict.already_edited')}</p>
+          <Button tone="primary" busy={busy === 'as_is'} onClick={() => resolver.resolveWhole('as_is')}>
+            {t('conflict.accept')}
+          </Button>
+        </div>
+      )}
+      {segments.map((segment, at) =>
+        segment.type === 'common' ? (
+          <pre key={at} className="context">
+            {nearbyLines(segment.text, at === 0, at === segments.length - 1)}
+          </pre>
+        ) : (
+          <Block
+            key={at}
+            block={segment}
+            total={blocks.length}
+            ours={ours}
+            theirs={theirs}
+            text={resolver.texts[segment.index]}
+            suggestion={resolver.suggestionFor(segment.index)}
+            onText={(text) => resolver.decide(segment.index, text)}
+          />
+        ),
+      )}
+      {blocks.length > 0 && (
+        <footer className="resolver__footer">
+          <span role="status">{open ? t('conflict.open', { count: open }) : t('conflict.all_decided')}</span>
+          <Button tone="primary" icon={CheckCircle2} disabled={open > 0} busy={busy === 'save'} onClick={resolver.save}>
+            {t('conflict.save')}
+          </Button>
+        </footer>
+      )}
+    </div>
+  );
+}
+
+interface BlockProps extends Sides {
+  block: ConflictBlock;
+  total: number;
+  text: string | undefined;
+  suggestion?: BlockSuggestion;
+  onText: (text: string | undefined) => void;
+}
+
+function Block({ block, total, ours, theirs, text, suggestion, onText }: BlockProps) {
+  const { t } = useI18n();
+  const decided = text !== undefined;
+  const fromAi = suggestion !== undefined && text === suggestion.text;
+  const name = t('conflict.number', { number: block.index + 1, total });
+  return (
+    <section className={`block ${decided ? 'block--decided' : ''}`} aria-label={name}>
+      <header>
+        <h3>{name}</h3>
+        <Badge tone={decided ? 'success' : 'warning'}>{t(decided ? 'conflict.decided' : 'conflict.undecided')}</Badge>
+        {fromAi && (
+          <Badge tone="ai">
+            <Sparkles size={12} aria-hidden /> {t(`confidence.${suggestion.confidence}`)}
+          </Badge>
+        )}
+      </header>
+      <div className="block__sides">
+        <Version letter="a" title={sideTitle(ours, t)} text={block.ours} />
+        <Version letter="b" title={sideTitle(theirs, t)} text={block.theirs} />
+      </div>
+      {block.base !== null && (
+        <details className="more">
+          <summary>{t('conflict.before')}</summary>
+          <pre className="code">{block.base || t('conflict.nothing')}</pre>
+        </details>
+      )}
+      {suggestion?.reason && <p className="reason">{suggestion.reason}</p>}
+      <div className="inline" role="group" aria-label={t('conflict.choose')}>
+        {choicesFor(block, t).map((choice) => (
+          <Button key={choice.id} aria-pressed={text === choice.text} onClick={() => onText(choice.text)}>
+            {choice.label}
+          </Button>
+        ))}
+        {suggestion && !fromAi && (
+          <Button icon={Sparkles} onClick={() => onText(suggestion.text)}>
+            {t('conflict.use_ai')}
+          </Button>
+        )}
+        {decided && (
+          <Button tone="quiet" onClick={() => onText(undefined)}>
+            {t('conflict.reset')}
+          </Button>
+        )}
+      </div>
+      <label className="field">
+        <span className="field__label">{t('conflict.result')}</span>
+        <textarea
+          className="input code"
+          spellCheck={false}
+          rows={Math.min(16, Math.max(2, (text ?? '').split('\n').length))}
+          value={text ?? ''}
+          placeholder={t('conflict.result_hint')}
+          onChange={(event) => onText(keepEndings(event.target.value, block))}
+        />
+      </label>
+    </section>
+  );
+}
+
+function Version({ letter, title, text }: { letter: 'a' | 'b'; title: string; text: string }) {
+  const { t } = useI18n();
+  return (
+    <figure className={`version version--${letter}`}>
+      <figcaption>
+        <span className={`side side--${letter}`}>{letter.toUpperCase()}</span> {title}
+      </figcaption>
+      <pre className="code">{text || <em>{t('conflict.nothing')}</em>}</pre>
+    </figure>
+  );
+}
+
+interface WholeProps extends Sides {
+  busy: string | null;
+  resolveWhole: (choice: WholeChoice) => void;
+  kind?: ConflictKind;
+  edited?: boolean;
+}
+
+/** For files without readable text, and for "one side deleted it". */
+function WholeFile({ busy, resolveWhole, ours, theirs, kind, edited }: WholeProps) {
+  const { t } = useI18n();
+  const missing = missingSides(kind);
+  return (
+    <div className="callout">
+      <p>{t(missing.ours || missing.theirs ? 'conflict.deleted_hint' : 'conflict.whole_hint')}</p>
+      <div className="stack">
+        <Button busy={busy === 'ours'} onClick={() => resolveWhole('ours')}>
+          {t(missing.ours ? 'conflict.delete_like' : 'conflict.keep_from', { side: `A · ${sideTitle(ours, t)}` })}
+        </Button>
+        <Button busy={busy === 'theirs'} onClick={() => resolveWhole('theirs')}>
+          {t(missing.theirs ? 'conflict.delete_like' : 'conflict.keep_from', { side: `B · ${sideTitle(theirs, t)}` })}
+        </Button>
+        {edited && (
+          <Button busy={busy === 'as_is'} onClick={() => resolveWhole('as_is')}>
+            {t('conflict.accept')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

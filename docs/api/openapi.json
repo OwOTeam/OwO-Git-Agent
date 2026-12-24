@@ -1,0 +1,4035 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "OwO Git Agent",
+  "version": "0.1.0",
+  "description": "Local interface of the service. All times are UTC."
+ },
+ "servers": [
+  {
+   "url": "http://127.0.0.1:7421/api/v1"
+  }
+ ],
+ "security": [
+  {
+   "token": []
+  }
+ ],
+ "paths": {
+  "/health": {
+   "get": {
+    "summary": "Who answers here",
+    "operationId": "getHealth",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "app",
+          "version"
+         ],
+         "properties": {
+          "app": {
+           "type": "string"
+          },
+          "version": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/session": {
+   "post": {
+    "summary": "Exchange a one-time code for the token",
+    "operationId": "postSession",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "code"
+        ],
+        "properties": {
+         "code": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "token"
+         ],
+         "properties": {
+          "token": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/links": {
+   "post": {
+    "summary": "Create a sign-in link, optionally for a folder",
+    "operationId": "postLinks",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+         "path": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "url"
+         ],
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/quit": {
+   "post": {
+    "summary": "Stop the service after running changes are finished",
+    "operationId": "postQuit",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/settings": {
+   "get": {
+    "summary": "Read the preferences",
+    "operationId": "getSettings",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Settings"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Replace the preferences",
+    "operationId": "putSettings",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Settings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Settings"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects": {
+   "get": {
+    "summary": "The project list",
+    "operationId": "getProjects",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "projects",
+          "sublime_merge"
+         ],
+         "properties": {
+          "projects": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Project"
+           }
+          },
+          "sublime_merge": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Add projects; each folder has its own result",
+    "operationId": "postProjects",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "paths"
+        ],
+        "properties": {
+         "paths": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "path",
+           "repo",
+           "error"
+          ],
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "repo": {
+            "anyOf": [
+             {
+              "$ref": "#/components/schemas/Project"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "error": {
+            "anyOf": [
+             {
+              "type": "string"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/summaries": {
+   "get": {
+    "summary": "State of all projects",
+    "operationId": "getProjectsSummaries",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Summary"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/restore": {
+   "post": {
+    "summary": "Put a removed project back",
+    "operationId": "postProjectsRestore",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Project"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Project"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}": {
+   "put": {
+    "summary": "Change name, group, pin or AI permission",
+    "operationId": "putProjectsId",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Project"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Project"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Take a project off the list; its folder stays",
+    "operationId": "deleteProjectsId",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Project"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/folder": {
+   "post": {
+    "summary": "Open the folder in the file manager",
+    "operationId": "postProjectsIdFolder",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/discover/folder": {
+   "post": {
+    "summary": "Find repositories below a folder",
+    "operationId": "postDiscoverFolder",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "folder"
+        ],
+        "properties": {
+         "folder": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Candidate"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/discover/sublime-merge": {
+   "get": {
+    "summary": "Projects known to Sublime Merge",
+    "operationId": "getDiscoverSublimeMerge",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Candidate"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/status": {
+   "get": {
+    "summary": "Branch, changes and conflicts",
+    "operationId": "getProjectsIdStatus",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Status"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/diff": {
+   "get": {
+    "summary": "Difference of one file",
+    "operationId": "getProjectsIdDiff",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "staged",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "name": "untracked",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileDiff"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/stage": {
+   "post": {
+    "summary": "Stage files",
+    "operationId": "postProjectsIdStage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "paths"
+        ],
+        "properties": {
+         "paths": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/unstage": {
+   "post": {
+    "summary": "Unstage files",
+    "operationId": "postProjectsIdUnstage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "paths"
+        ],
+        "properties": {
+         "paths": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/hunk": {
+   "post": {
+    "summary": "Stage or unstage one part of a file",
+    "operationId": "postProjectsIdHunk",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "fingerprint",
+         "unstage"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "fingerprint": {
+          "type": "string"
+         },
+         "unstage": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/discard": {
+   "post": {
+    "summary": "Discard changes and keep a backup",
+    "operationId": "postProjectsIdDiscard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "tracked",
+         "untracked"
+        ],
+        "properties": {
+         "tracked": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "untracked": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "moved_to"
+         ],
+         "properties": {
+          "moved_to": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/commits": {
+   "get": {
+    "summary": "One page of the history",
+    "operationId": "getProjectsIdCommits",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "all",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "name": "search",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommitPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Commit what is staged",
+    "operationId": "postProjectsIdCommits",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "message"
+        ],
+        "properties": {
+         "message": {
+          "type": "string"
+         },
+         "amend": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "id"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/commits/{commit}": {
+   "get": {
+    "summary": "One commit with its files",
+    "operationId": "getProjectsIdCommitsCommit",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "commit",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommitDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/commits/{commit}/diff": {
+   "get": {
+    "summary": "Difference of one file in a commit",
+    "operationId": "getProjectsIdCommitsCommitDiff",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "commit",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "old_path",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileDiff"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/branches": {
+   "get": {
+    "summary": "Local and remote branches",
+    "operationId": "getProjectsIdBranches",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Branch"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a branch and switch to it",
+    "operationId": "postProjectsIdBranches",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "start": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/branches/switch": {
+   "post": {
+    "summary": "Switch to a branch",
+    "operationId": "postProjectsIdBranchesSwitch",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "remote": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/branches/delete": {
+   "post": {
+    "summary": "Delete a local branch",
+    "operationId": "postProjectsIdBranchesDelete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "force": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/fetch": {
+   "post": {
+    "summary": "Get new commits; files and branches stay",
+    "operationId": "postProjectsIdFetch",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/pull": {
+   "post": {
+    "summary": "Move forward to the upstream, if possible",
+    "operationId": "postProjectsIdPull",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/push": {
+   "post": {
+    "summary": "Send commits",
+    "operationId": "postProjectsIdPush",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "mode"
+        ],
+        "properties": {
+         "mode": {
+          "type": "string",
+          "enum": [
+           "normal",
+           "force_with_lease"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/integrate": {
+   "get": {
+    "summary": "Rehearse merge and rebase",
+    "operationId": "getProjectsIdIntegrate",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Preview"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Merge, rebase or fast-forward",
+    "operationId": "postProjectsIdIntegrate",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "source",
+         "strategy"
+        ],
+        "properties": {
+         "source": {
+          "type": "string"
+         },
+         "strategy": {
+          "$ref": "#/components/schemas/Strategy"
+         },
+         "autostash": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntegrationResult"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/operation": {
+   "post": {
+    "summary": "Continue, skip or abort",
+    "operationId": "postProjectsIdOperation",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "step"
+        ],
+        "properties": {
+         "step": {
+          "type": "string",
+          "enum": [
+           "continue",
+           "skip",
+           "abort"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntegrationResult"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/conflicts": {
+   "get": {
+    "summary": "What collides and which side is which",
+    "operationId": "getProjectsIdConflicts",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConflictOverview"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/conflicts/file": {
+   "get": {
+    "summary": "A conflicted file in parts",
+    "operationId": "getProjectsIdConflictsFile",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConflictFile"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/conflicts/resolve": {
+   "post": {
+    "summary": "Resolve a file with texts or as a whole",
+    "operationId": "postProjectsIdConflictsResolve",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "whole": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "ours",
+             "theirs",
+             "delete",
+             "as_is"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "resolution": {
+          "anyOf": [
+           {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "texts",
+             "version"
+            ],
+            "properties": {
+             "texts": {
+              "type": "object",
+              "additionalProperties": {
+               "type": "string"
+              }
+             },
+             "version": {
+              "type": "string"
+             }
+            }
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/conflicts/reopen": {
+   "post": {
+    "summary": "Bring a resolved conflict back",
+    "operationId": "postProjectsIdConflictsReopen",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/stashes": {
+   "get": {
+    "summary": "Stashed changes",
+    "operationId": "getProjectsIdStashes",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Stash"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Put changes aside",
+    "operationId": "postProjectsIdStashes",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+         "message": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/stashes/{index}": {
+   "delete": {
+    "summary": "Delete a stash and keep a backup",
+    "operationId": "deleteProjectsIdStashesIndex",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "index",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/stashes/{index}/apply": {
+   "post": {
+    "summary": "Bring stashed changes back",
+    "operationId": "postProjectsIdStashesIndexApply",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "index",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntegrationResult"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/backups": {
+   "get": {
+    "summary": "Saved states",
+    "operationId": "getProjectsIdBackups",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Backup"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/backups/{backup}/restore": {
+   "post": {
+    "summary": "Go back to a saved state",
+    "operationId": "postProjectsIdBackupsBackupRestore",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "backup",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/providers": {
+   "get": {
+    "summary": "Model providers",
+    "operationId": "getProviders",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Provider"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/providers/{id}": {
+   "put": {
+    "summary": "Change address, model or key",
+    "operationId": "putProvidersId",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "base_url",
+         "model"
+        ],
+        "properties": {
+         "base_url": {
+          "type": "string"
+         },
+         "model": {
+          "type": "string"
+         },
+         "key": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Provider"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/providers/{id}/key": {
+   "delete": {
+    "summary": "Forget the key",
+    "operationId": "deleteProvidersIdKey",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Provider"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/providers/{id}/models": {
+   "get": {
+    "summary": "Models of the account",
+    "operationId": "getProvidersIdModels",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/providers/{id}/test": {
+   "post": {
+    "summary": "Send one very short request",
+    "operationId": "postProvidersIdTest",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "answer"
+         ],
+         "properties": {
+          "answer": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/assist/commit-message": {
+   "post": {
+    "summary": "Write a commit message",
+    "operationId": "postProjectsIdAssistCommitMessage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "language"
+        ],
+        "properties": {
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "One JSON object per line: progress, then the result or an error",
+      "content": {
+       "application/x-ndjson": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "thinking"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "text"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "text"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "result"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "done"
+             ]
+            },
+            "result": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "error"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "error"
+             ]
+            },
+            "error": {
+             "$ref": "#/components/schemas/Error"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/assist/integration": {
+   "post": {
+    "summary": "Explain the recommendation",
+    "operationId": "postProjectsIdAssistIntegration",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "source",
+         "language"
+        ],
+        "properties": {
+         "source": {
+          "type": "string"
+         },
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "One JSON object per line: progress, then the result or an error",
+      "content": {
+       "application/x-ndjson": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "thinking"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "text"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "text"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "result"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "done"
+             ]
+            },
+            "result": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "error"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "error"
+             ]
+            },
+            "error": {
+             "$ref": "#/components/schemas/Error"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/assist/conflict": {
+   "post": {
+    "summary": "Suggest a resolution without writing it",
+    "operationId": "postProjectsIdAssistConflict",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "language"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "One JSON object per line: progress, then the result or an error",
+      "content": {
+       "application/x-ndjson": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "thinking"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "text"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "text"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "result"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "done"
+             ]
+            },
+            "result": {
+             "$ref": "#/components/schemas/ConflictSuggestion"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "error"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "error"
+             ]
+            },
+            "error": {
+             "$ref": "#/components/schemas/Error"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/assist/chat": {
+   "post": {
+    "summary": "Answer a question about the project",
+    "operationId": "postProjectsIdAssistChat",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "messages",
+         "language"
+        ],
+        "properties": {
+         "messages": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "speaker",
+            "text"
+           ],
+           "properties": {
+            "speaker": {
+             "type": "string",
+             "enum": [
+              "user",
+              "assistant"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "One JSON object per line: progress, then the result or an error",
+      "content": {
+       "application/x-ndjson": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "thinking"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "text"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "text"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "result"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "done"
+             ]
+            },
+            "result": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "error"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "error"
+             ]
+            },
+            "error": {
+             "$ref": "#/components/schemas/Error"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "token": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "parameters": {
+   "IdempotencyKey": {
+    "name": "Idempotency-Key",
+    "in": "header",
+    "required": false,
+    "schema": {
+     "type": "string",
+     "minLength": 8,
+     "maxLength": 64
+    },
+    "description": "A repeated request with the same key gets the first answer again, for ten minutes."
+   }
+  },
+  "responses": {
+   "Error": {
+    "description": "Something went wrong",
+    "headers": {
+     "X-Request-Id": {
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "code",
+     "message",
+     "trace_id",
+     "details"
+    ],
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^\\d{5}_[a-z_]+$"
+     },
+     "message": {
+      "type": "string"
+     },
+     "trace_id": {
+      "type": "string"
+     },
+     "details": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "text"
+       ],
+       "properties": {
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "description": "The first digit is the area: 0 program, 1 access, 2 request, 3 project, 4 other service."
+   },
+   "Project": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "path",
+     "name",
+     "group",
+     "pinned",
+     "ai_policy"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "group": {
+      "type": "string"
+     },
+     "pinned": {
+      "type": "boolean"
+     },
+     "ai_policy": {
+      "type": "string",
+      "enum": [
+       "ask",
+       "local_only",
+       "allow"
+      ]
+     }
+    }
+   },
+   "OperationKind": {
+    "type": "string",
+    "enum": [
+     "merge",
+     "rebase",
+     "cherry_pick",
+     "revert"
+    ]
+   },
+   "Summary": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "error",
+     "branch",
+     "upstream",
+     "ahead",
+     "behind",
+     "changed",
+     "conflicts",
+     "operation",
+     "fetched_at",
+     "fetch_error"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "upstream": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ahead": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "behind": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "changed": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "conflicts": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "operation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OperationKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fetch_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Candidate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "added"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "added": {
+      "type": "boolean"
+     }
+    }
+   },
+   "FileChange": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "old_path",
+     "kind"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "old_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "added",
+       "modified",
+       "deleted",
+       "renamed",
+       "copied",
+       "type_changed",
+       "untracked"
+      ]
+     }
+    }
+   },
+   "ConflictKind": {
+    "type": "string",
+    "enum": [
+     "both_modified",
+     "both_added",
+     "both_deleted",
+     "added_by_us",
+     "added_by_them",
+     "deleted_by_us",
+     "deleted_by_them"
+    ]
+   },
+   "ConflictEntry": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "kind"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ConflictKind"
+     }
+    }
+   },
+   "Operation": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "step",
+     "total",
+     "branch"
+    ],
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/OperationKind"
+     },
+     "step": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Status": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "head",
+     "branch",
+     "upstream",
+     "upstream_gone",
+     "ahead",
+     "behind",
+     "stashes",
+     "staged",
+     "unstaged",
+     "conflicts",
+     "operation"
+    ],
+    "properties": {
+     "head": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "upstream": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "upstream_gone": {
+      "type": "boolean"
+     },
+     "ahead": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "behind": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "stashes": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "staged": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/FileChange"
+      }
+     },
+     "unstaged": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/FileChange"
+      }
+     },
+     "conflicts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ConflictEntry"
+      }
+     },
+     "operation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Operation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "FileDiff": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "binary",
+     "truncated",
+     "hunks"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "binary": {
+      "type": "boolean"
+     },
+     "truncated": {
+      "type": "boolean"
+     },
+     "hunks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "header",
+        "fingerprint",
+        "lines"
+       ],
+       "properties": {
+        "header": {
+         "type": "string"
+        },
+        "fingerprint": {
+         "type": "string"
+        },
+        "lines": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "kind",
+           "old_no",
+           "new_no",
+           "text"
+          ],
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "context",
+             "added",
+             "removed",
+             "no_newline"
+            ]
+           },
+           "old_no": {
+            "anyOf": [
+             {
+              "type": "integer",
+              "minimum": 0
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "new_no": {
+            "anyOf": [
+             {
+              "type": "integer",
+              "minimum": 0
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "text": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "Commit": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "parents",
+     "author",
+     "email",
+     "date",
+     "refs",
+     "subject"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "parents": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "author": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "refs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "subject": {
+      "type": "string"
+     }
+    }
+   },
+   "CommitDetail": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "parents",
+     "author",
+     "email",
+     "date",
+     "refs",
+     "subject",
+     "message",
+     "files"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "parents": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "author": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "refs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "subject": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/FileChange"
+      }
+     }
+    }
+   },
+   "CommitPage": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commits",
+     "next_cursor"
+    ],
+    "properties": {
+     "commits": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Commit"
+      }
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Branch": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "remote",
+     "current",
+     "head",
+     "upstream",
+     "upstream_gone",
+     "ahead",
+     "behind",
+     "date",
+     "subject"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "remote": {
+      "type": "boolean"
+     },
+     "current": {
+      "type": "boolean"
+     },
+     "head": {
+      "type": "string"
+     },
+     "upstream": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "upstream_gone": {
+      "type": "boolean"
+     },
+     "ahead": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "behind": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "subject": {
+      "type": "string"
+     }
+    }
+   },
+   "Stash": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "index",
+     "date",
+     "message"
+    ],
+    "properties": {
+     "index": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "message": {
+      "type": "string"
+     }
+    }
+   },
+   "Backup": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "time",
+     "action",
+     "branch",
+     "commit",
+     "subject"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "time": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "action": {
+      "type": "string"
+     },
+     "branch": {
+      "type": "string"
+     },
+     "commit": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     }
+    }
+   },
+   "Strategy": {
+    "type": "string",
+    "enum": [
+     "nothing",
+     "fast_forward",
+     "merge",
+     "rebase"
+    ]
+   },
+   "CommitRef": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "subject"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     }
+    }
+   },
+   "Preview": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "source",
+     "branch",
+     "ahead",
+     "behind",
+     "published",
+     "merge_conflicts",
+     "rebase_steps",
+     "rebase_stop",
+     "rebase_unknown",
+     "changed_on_both",
+     "dirty",
+     "incoming",
+     "local",
+     "advice"
+    ],
+    "properties": {
+     "source": {
+      "type": "string"
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ahead": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "behind": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "published": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "merge_conflicts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "rebase_steps": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "rebase_stop": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "step",
+         "commit",
+         "files"
+        ],
+        "properties": {
+         "step": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "commit": {
+          "$ref": "#/components/schemas/CommitRef"
+         },
+         "files": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rebase_unknown": {
+      "type": "boolean"
+     },
+     "changed_on_both": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "dirty": {
+      "type": "boolean"
+     },
+     "incoming": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Commit"
+      }
+     },
+     "local": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Commit"
+      }
+     },
+     "advice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "strategy",
+       "reason"
+      ],
+      "properties": {
+       "strategy": {
+        "$ref": "#/components/schemas/Strategy"
+       },
+       "reason": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "IntegrationResult": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "result"
+    ],
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "done",
+       "conflicts"
+      ]
+     }
+    }
+   },
+   "Side": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "role",
+     "name",
+     "commit"
+    ],
+    "properties": {
+     "role": {
+      "type": "string",
+      "enum": [
+       "current_branch",
+       "incoming_branch",
+       "rebase_target",
+       "moved_commit",
+       "picked_commit",
+       "before_reverted",
+       "stashed_changes"
+      ]
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "commit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CommitRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "ConflictOverview": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "operation",
+     "ours",
+     "theirs",
+     "files"
+    ],
+    "properties": {
+     "operation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Operation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ours": {
+      "$ref": "#/components/schemas/Side"
+     },
+     "theirs": {
+      "$ref": "#/components/schemas/Side"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ConflictEntry"
+      }
+     }
+    }
+   },
+   "ConflictFile": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "kind",
+     "opaque",
+     "version",
+     "segments"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ConflictKind"
+     },
+     "opaque": {
+      "type": "boolean"
+     },
+     "version": {
+      "type": "string"
+     },
+     "segments": {
+      "type": "array",
+      "items": {
+       "oneOf": [
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "type",
+          "text"
+         ],
+         "properties": {
+          "type": {
+           "type": "string",
+           "enum": [
+            "common"
+           ]
+          },
+          "text": {
+           "type": "string"
+          }
+         }
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "type",
+          "index",
+          "ours",
+          "base",
+          "theirs"
+         ],
+         "properties": {
+          "type": {
+           "type": "string",
+           "enum": [
+            "conflict"
+           ]
+          },
+          "index": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "ours": {
+           "type": "string"
+          },
+          "base": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "theirs": {
+           "type": "string"
+          }
+         }
+        }
+       ]
+      }
+     }
+    }
+   },
+   "ConflictSuggestion": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "summary",
+     "checks",
+     "blocks"
+    ],
+    "properties": {
+     "summary": {
+      "type": "string"
+     },
+     "checks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "index",
+        "choice",
+        "text",
+        "reason",
+        "confidence"
+       ],
+       "properties": {
+        "index": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "choice": {
+         "type": "string",
+         "enum": [
+          "ours",
+          "theirs",
+          "both",
+          "custom"
+         ]
+        },
+        "text": {
+         "type": "string"
+        },
+        "reason": {
+         "type": "string"
+        },
+        "confidence": {
+         "type": "string",
+         "enum": [
+          "high",
+          "medium",
+          "low"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "Language": {
+    "type": "string",
+    "enum": [
+     "en",
+     "zh-CN",
+     "de"
+    ]
+   },
+   "Settings": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "interface",
+     "theme",
+     "motion",
+     "language",
+     "commit_language",
+     "fetch_minutes",
+     "default_provider"
+    ],
+    "properties": {
+     "interface": {
+      "type": "string",
+      "enum": [
+       "glass",
+       "classic"
+      ]
+     },
+     "theme": {
+      "type": "string",
+      "enum": [
+       "system",
+       "light",
+       "dark"
+      ]
+     },
+     "motion": {
+      "type": "string",
+      "enum": [
+       "system",
+       "on",
+       "off"
+      ]
+     },
+     "language": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Language"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "commit_language": {
+      "$ref": "#/components/schemas/Language"
+     },
+     "fetch_minutes": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "default_provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Provider": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "base_url",
+     "model",
+     "needs_key",
+     "variable",
+     "primary",
+     "current_url",
+     "current_model",
+     "key_place",
+     "local",
+     "ready"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "base_url": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "needs_key": {
+      "type": "boolean"
+     },
+     "variable": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "primary": {
+      "type": "boolean"
+     },
+     "current_url": {
+      "type": "string"
+     },
+     "current_model": {
+      "type": "string"
+     },
+     "key_place": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "keyring",
+         "file",
+         "environment"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "local": {
+      "type": "boolean"
+     },
+     "ready": {
+      "type": "boolean"
+     }
+    },
+    "description": "Says where the key is stored, never what it is."
+   }
+  }
+ }
+}

@@ -1,0 +1,140 @@
+//! Real repositories in temporary folders.
+#![allow(dead_code, clippy::unwrap_used)]
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use owo_git_engine::git::Git;
+use tempfile::TempDir;
+
+pub struct TestRepo {
+    /// Deleted when the test ends.
+    _folder: TempDir,
+    pub path: PathBuf,
+}
+
+impl TestRepo {
+    /// `main` with one commit: `file.txt` containing the lines a, b and c.
+    pub fn new() -> Self {
+        let repo = TestRepo::empty();
+        repo.write("file.txt", "a\nb\nc\n");
+        repo.commit("base");
+        repo
+    }
+
+    pub fn empty() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().canonicalize().unwrap().join("repo");
+        std::fs::create_dir(&path).unwrap();
+        let repo = TestRepo {
+            _folder: folder,
+            path,
+        };
+        repo.git(&["init", "-q", "-b", "main"]);
+        repo.configure();
+        repo
+    }
+
+    fn configure(&self) {
+        // Independent of the settings of whoever runs the tests.
+        for (name, value) in [
+            ("user.name", "Test"),
+            ("user.email", "test@example.com"),
+            ("commit.gpgsign", "false"),
+            ("core.hooksPath", ".git/no-hooks"),
+            ("core.autocrlf", "false"),
+        ] {
+            self.git(&["config", name, value]);
+        }
+    }
+
+    /// A clone with this repository, turned into a bare one, as `origin`.
+    pub fn with_remote(&self) -> PathBuf {
+        let remote = self.path.with_file_name("remote.git");
+        self.git(&["clone", "-q", "--bare", ".", remote.to_str().unwrap()]);
+        self.git(&["remote", "add", "origin", remote.to_str().unwrap()]);
+        self.git(&["fetch", "-q"]);
+        self.git(&["branch", "-q", "--set-upstream-to=origin/main", "main"]);
+        remote
+    }
+
+    /// Commits to the remote as if a colleague had pushed.
+    pub fn colleague_pushes(&self, remote: &Path, file: &str, text: &str, subject: &str) {
+        let other = self.path.with_file_name("colleague");
+        if !other.exists() {
+            self.git(&[
+                "clone",
+                "-q",
+                remote.to_str().unwrap(),
+                other.to_str().unwrap(),
+            ]);
+        }
+        let other = TestRepo {
+            _folder: tempfile::tempdir().unwrap(),
+            path: other,
+        };
+        other.configure();
+        other.git(&["pull", "-q", "--ff-only"]);
+        other.write(file, text);
+        other.commit(subject);
+        other.git(&["push", "-q"]);
+    }
+
+    pub fn git(&self, args: &[&str]) -> String {
+        let (ok, text) = self.try_git(args);
+        assert!(ok, "git {args:?}: {text}");
+        text
+    }
+
+    pub fn try_git(&self, args: &[&str]) -> (bool, String) {
+        let output = Command::new("git")
+            .args(args)
+            .current_dir(&self.path)
+            .env("LC_ALL", "C.UTF-8")
+            .env("GIT_EDITOR", "true")
+            .output()
+            .unwrap();
+        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        (output.status.success(), text.trim().to_owned())
+    }
+
+    pub fn write(&self, file: &str, text: &str) {
+        let file = self.path.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+
+    pub fn read(&self, file: &str) -> String {
+        std::fs::read_to_string(self.path.join(file)).unwrap()
+    }
+
+    pub fn commit(&self, subject: &str) {
+        self.git(&["add", "--all"]);
+        self.git(&["commit", "-q", "-m", subject]);
+    }
+
+    pub fn head(&self) -> String {
+        self.git(&["rev-parse", "HEAD"])
+    }
+
+    pub fn engine(&self) -> Git {
+        Git::new(&self.path)
+    }
+
+    /// `topic` (current) and `main` both change line b. `topic` first has a
+    /// commit without a conflict.
+    pub fn diverged() -> Self {
+        let repo = TestRepo::new();
+        repo.git(&["switch", "-q", "-c", "topic"]);
+        repo.write("other.txt", "x\n");
+        repo.commit("topic: add other");
+        repo.write("file.txt", "a\nTOPIC\nc\n");
+        repo.commit("topic: change b");
+        repo.git(&["switch", "-q", "main"]);
+        repo.write("file.txt", "a\nMAIN\nc\n");
+        repo.commit("main: change b");
+        repo.git(&["switch", "-q", "topic"]);
+        repo
+    }
+}

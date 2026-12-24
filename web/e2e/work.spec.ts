@@ -1,0 +1,208 @@
+import { chmodSync, existsSync } from 'node:fs';
+import { diverged, expect, open, plan, restore, sync, test, useModel } from './world';
+
+test('stages one part, commits it, and shows it in the history', async ({ page, world }) => {
+  const repo = world.repo('code');
+  const lines = Array.from({ length: 40 }, (_, at) => `line ${at + 1}\n`);
+  repo.write('list.txt', lines.join(''));
+  repo.commit('feat: list');
+  repo.write('list.txt', lines.join('').replace('line 2\n', 'line two\n').replace('line 39\n', 'line thirty-nine\n'));
+  await open(page, world, [repo]);
+
+  await page.getByRole('button', { name: 'Stage this part' }).first().click();
+  await expect(page.getByRole('list', { name: 'Staged', exact: true }).getByText('list.txt')).toBeVisible();
+  await page.getByLabel('Commit message').fill('fix: second line');
+  await page.getByRole('button', { name: 'Commit 1 file' }).click();
+  await expect(page.getByText('Committed', { exact: true })).toBeVisible();
+  expect(repo.git('show', '--format=%s', 'HEAD')).toContain('+line two');
+  expect(repo.git('diff')).toContain('+line thirty-nine');
+
+  await page.getByRole('tab', { name: 'History' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'fix: second line' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Changes in list.txt' })).toContainText('line two');
+});
+
+test('discards only after a question and restores from the backup', async ({ page, world, ui }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', 'old\n');
+  repo.commit('init');
+  repo.write('a.txt', 'precious\n');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Discard changes in a.txt' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page.getByText('Nothing to commit')).toBeVisible();
+  expect(repo.read('a.txt')).toBe('old\n');
+
+  await restore(page, ui, 'Discarded changes');
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Backup restored')).toBeVisible();
+  expect(repo.read('a.txt')).toBe('precious\n');
+});
+
+test('a commit is finished although the window was closed', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.git('add', '--all');
+  repo.write('.git/hooks/pre-commit', '#!/bin/sh\nsleep 1\n');
+  chmodSync(`${repo.path}/.git/hooks/pre-commit`, 0o755);
+  repo.git('config', 'core.hooksPath', '.git/hooks');
+  await open(page, world, [repo]);
+  await page.getByLabel('Commit message').fill('feat: slow hook');
+  await page.getByRole('button', { name: 'Commit 1 file' }).click();
+  await page.waitForTimeout(300);
+  expect(existsSync(`${repo.path}/.git/refs/heads/main`)).toBe(false);
+  await page.close();
+  await expect.poll(() => existsSync(`${repo.path}/.git/refs/heads/main`)).toBe(true);
+  expect(repo.git('log', '--format=%s')).toBe('feat: slow hook');
+  expect(existsSync(`${repo.path}/.git/index.lock`)).toBe(false);
+});
+
+test('keeps a half-written message', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  await open(page, world, [repo]);
+  await page.getByLabel('Commit message').fill('wip: thinking');
+  await page.reload();
+  await expect(page.getByLabel('Commit message')).toHaveValue('wip: thinking');
+});
+
+test('previews merge and rebase, then resolves the conflict by hand', async ({ page, world, ui }) => {
+  const repo = diverged(world);
+  await open(page, world, [repo]);
+  const dialog = await plan(page, ui, 'main', 'topic');
+  await expect(dialog.getByText('Conflicts in 1 file')).toBeVisible();
+  await expect(dialog.getByText('Stops at commit 1 of 1, “feat: greet from topic”')).toBeVisible();
+  await expect(dialog.getByText('In a merge you resolve them once')).toBeVisible();
+  expect(repo.git('status', '--porcelain')).toBe('');
+  await dialog.getByRole('button', { name: 'Rebase' }).click();
+
+  // The sides carry names, because Git swaps "ours" and "theirs" here.
+  await expect(page.getByRole('tab', { name: 'Conflicts' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Your commits from topic are being moved')).toBeVisible();
+  const block = page.getByRole('region', { name: 'Conflict 1 of 1' });
+  await expect(block.getByRole('figure').first()).toContainText('The target branch · main');
+  await expect(block.getByRole('figure').first()).toContainText('hello from main');
+  const save = page.getByRole('button', { name: 'Save and mark as resolved' });
+  await expect(save).toBeDisabled();
+  await block.getByRole('button', { name: 'A, then B' }).click();
+  await block.getByLabel('Result').fill('hello from both\n');
+  await save.click();
+
+  await expect(page.getByText('All conflicts are resolved')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Finished')).toBeVisible();
+  expect(repo.read('greeting.txt')).toBe('title\nhello from both\nend\n');
+  expect(repo.git('rev-list', '--count', '--merges', 'HEAD')).toBe('0');
+});
+
+test('aborting a merge brings everything back', async ({ page, world, ui }) => {
+  const repo = diverged(world);
+  const before = repo.git('rev-parse', 'HEAD');
+  await open(page, world, [repo]);
+  const dialog = await plan(page, ui, 'main', 'topic');
+  await dialog.getByRole('button', { name: 'Merge' }).click();
+  await page.getByRole('button', { name: 'Abort' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Abort' }).click();
+  await expect(page.getByText('Everything is as before')).toBeVisible();
+  expect(repo.git('rev-parse', 'HEAD')).toBe(before);
+  expect(repo.git('status', '--porcelain')).toBe('');
+});
+
+test('a pull with commits on both sides leads to the preview', async ({ page, world, ui }) => {
+  const repo = world.repo('app');
+  repo.write('a.txt', '1\n');
+  repo.commit('init');
+  const remote = `${world.folder}/remote.git`;
+  repo.git('clone', '-q', '--bare', '.', remote);
+  repo.git('remote', 'add', 'origin', remote);
+  repo.write('theirs.txt', '1\n');
+  repo.commit('theirs');
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('reset', '-q', '--hard', 'HEAD~1');
+  repo.git('branch', '-q', '--set-upstream-to=origin/main');
+  repo.write('mine.txt', '1\n');
+  repo.commit('mine');
+  await open(page, world, [repo]);
+  await sync(page, ui, 'Pull');
+  const dialog = ui === 'glass' ? page.getByRole('region', { name: /^Bring/ }) : page.getByRole('dialog');
+  await expect(dialog.getByText('the history stays a straight line')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Rebase' }).click();
+  await expect(page.getByText('origin/main is now part of main')).toBeVisible();
+  expect(repo.git('log', '--format=%s')).toBe('mine\ntheirs\ninit');
+  await sync(page, ui, 'Push');
+  await expect(page.getByText('Pushed')).toBeVisible();
+});
+
+test('AI suggests a resolution, and only saving writes it', async ({ page, world, model }) => {
+  const repo = diverged(world);
+  repo.git('config', 'merge.conflictStyle', 'merge');
+  try {
+    repo.git('merge', 'main');
+  } catch {
+    // Conflicts are the point.
+  }
+  model.reply = JSON.stringify({
+    summary: 'Both sides changed the greeting.',
+    checks: ['Run the greeting test'],
+    conflicts: [{ number: 1, choice: 'custom', content: 'hello from topic and main', reason: 'Keeps both.', confidence: 'low' }],
+  });
+  await open(page, world, [repo]);
+  await useModel(page, model);
+  const before = repo.read('greeting.txt');
+  await page.getByRole('button', { name: 'Suggest with AI' }).click();
+  await expect(page.getByText('Both sides changed the greeting.')).toBeVisible();
+  await expect(page.getByText('AI: unsure, please check')).toBeVisible();
+  await expect(page.getByLabel('Result')).toHaveValue('hello from topic and main\n');
+  expect(repo.read('greeting.txt')).toBe(before);
+  await page.getByRole('button', { name: 'Save and mark as resolved' }).click();
+  await expect(page.getByText('All conflicts are resolved')).toBeVisible();
+  expect(repo.read('greeting.txt')).toBe('title\nhello from topic and main\nend\n');
+});
+
+test('AI writes a commit message and answers questions', async ({ page, world, model }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.write('.env', 'TOKEN=topsecret\n');
+  repo.git('add', '--all');
+  await open(page, world, [repo]);
+  await useModel(page, model);
+  model.reply = 'feat: add a';
+  await page.getByRole('button', { name: 'Write with AI' }).click();
+  await expect(page.getByLabel('Commit message')).toHaveValue('feat: add a');
+  expect(model.requests.join()).not.toContain('topsecret');
+
+  model.reply = 'There is one new file.';
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByLabel('Your question').fill('What is new?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('There is one new file.')).toBeVisible();
+});
+
+test('sets up a model and asks before code leaves the computer', async ({ page, world, model }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.git('add', '--all');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Write with AI' }).click();
+  await page.getByRole('button', { name: 'Open AI settings' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Provider').selectOption('custom');
+  await dialog.getByLabel('Address').fill(model.url);
+  await dialog.getByRole('button', { name: 'Load list' }).click();
+  await expect(dialog.getByText('2 models available')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save and test' }).click();
+  await expect(page.getByText('OpenAI-compatible answers: ok')).toBeVisible();
+
+  // A cloud provider: the question comes before any request.
+  await dialog.getByLabel('Provider').selectOption('deepseek');
+  await dialog.getByLabel('API key').fill('test-only');
+  await dialog.getByRole('button', { name: 'Save and use' }).click();
+  await expect(page.getByText('DeepSeek is now used')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Write with AI' }).click();
+  await expect(page.getByRole('heading', { name: 'May a cloud model read the code of code?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Local models only' }).click();
+  await page.getByRole('button', { name: 'Write with AI' }).click();
+  await expect(page.getByText('This project allows only local models.')).toBeVisible();
+});

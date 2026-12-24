@@ -1,0 +1,11 @@
+import type { InterfaceParts } from '../logic/Root';
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/shell.css';
+import './styles/git.css';
+import { FullProblem, SignedOut } from './kit';
+import { Main } from './Main';
+
+/** Apple style: floating controls over calm content. Rules: `docs/DESIGN.md`, section 7. */
+const parts: InterfaceParts = { Main, SignedOut, Problem: FullProblem };
+export default parts;

@@ -1,0 +1,220 @@
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { api, follow, toApiError, type ApiError } from '../api/client';
+import type { AiPolicy, Project, Settings } from '../api/types';
+import { useI18n } from '../i18n';
+
+export interface Notice {
+  id: number;
+  /** `attention`: it worked, and now something has to be decided. */
+  tone: 'ok' | 'attention' | 'problem';
+  title: string;
+  detail?: string;
+  action?: { label: string; run: () => void };
+}
+
+export interface Question {
+  title: string;
+  lines: string[];
+  /** Names of what is affected, such as files. */
+  items?: string[];
+  confirm: string;
+  /** For actions that take something away. */
+  danger?: boolean;
+}
+
+export type SettingsSection = 'general' | 'models';
+
+interface Shell {
+  settings: Settings;
+  saveSettings: (change: Partial<Settings>) => Promise<void>;
+  notices: Notice[];
+  notify: (notice: Omit<Notice, 'id'>) => void;
+  dismiss: (id: number) => void;
+  /** Reports a problem. With `again`, it offers to repeat what failed. */
+  fail: (error: unknown, again?: () => void) => void;
+  /** Asks in a dialog and resolves to true if the user agrees. */
+  confirm: (question: Question) => Promise<boolean>;
+  question: (Question & { answer: (agreed: boolean) => void }) | null;
+  /** Asks whether a cloud model may see the code of a project. */
+  consent: { project: Project; provider: string; answer: (policy: AiPolicy | null) => void } | null;
+  /** Runs an AI feature: asks for consent first when it is needed. */
+  assist: <T>(
+    project: Project,
+    feature: string,
+    body: object,
+    onText: (text: string) => void,
+    signal?: AbortSignal,
+  ) => Promise<T | null>;
+  section: SettingsSection | null;
+  openSettings: (section: SettingsSection | null) => void;
+}
+
+const Context = createContext<Shell | null>(null);
+
+export function useShell(): Shell {
+  const value = useContext(Context);
+  if (!value) throw new Error('ShellProvider is missing');
+  return value;
+}
+
+/** Fixed by the settings of the model, not by trying again. */
+const NEEDS_SETUP = ['ai_not_configured', 'ai_no_model', 'ai_key_missing', 'ai_key_rejected'];
+
+/** Likely to work a moment later. */
+const PASSING = [
+  'service_unreachable',
+  'io_failed',
+  'git_locked',
+  'git_timeout',
+  'git_network',
+  'git_auth_failed',
+  'ai_rate_limited',
+  'ai_unavailable',
+  'ai_unreachable',
+  'ai_timeout',
+  'ai_interrupted',
+  'ai_empty_reply',
+  'ai_bad_reply',
+];
+
+interface Props {
+  settings: Settings;
+  onSettings: (settings: Settings) => void;
+  onProjectChanged: () => Promise<void>;
+  children: ReactNode;
+}
+
+export function ShellProvider({ settings, onSettings, onProjectChanged, children }: Props) {
+  const { t, explain } = useI18n();
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [question, setQuestion] = useState<Shell['question']>(null);
+  const [consent, setConsent] = useState<Shell['consent']>(null);
+  const [section, openSettings] = useState<SettingsSection | null>(null);
+  const counter = useRef(0);
+
+  const dismiss = useCallback((id: number) => setNotices((all) => all.filter((notice) => notice.id !== id)), []);
+
+  const notify = useCallback(
+    (notice: Omit<Notice, 'id'>) => {
+      const id = ++counter.current;
+      // The same message twice says nothing new.
+      setNotices((all) => [...all.filter((old) => old.title !== notice.title).slice(-2), { ...notice, id }]);
+      // Problems stay until they are dismissed: they may need to be read twice.
+      if (notice.tone !== 'problem') setTimeout(() => dismiss(id), notice.action ? 12_000 : 4_000);
+    },
+    [dismiss],
+  );
+
+  const fail = useCallback(
+    (reason: unknown, again?: () => void) => {
+      const error: ApiError = toApiError(reason);
+      if (error.code === 'cancelled') return;
+      const trace = error.traceId && t('common.trace', { id: error.traceId });
+      const action = NEEDS_SETUP.includes(error.code)
+        ? { label: t('ai.open_settings'), run: () => openSettings('models') }
+        : again && PASSING.includes(error.code)
+          ? { label: t('common.retry'), run: again }
+          : undefined;
+      notify({
+        tone: 'problem',
+        title: explain(error),
+        detail: [error.detail, trace].filter(Boolean).join('\n\n'),
+        action,
+      });
+    },
+    [explain, notify, t],
+  );
+
+  const confirm = useCallback(
+    (next: Question) =>
+      new Promise<boolean>((resolve) => {
+        setQuestion({
+          ...next,
+          answer: (agreed) => {
+            setQuestion(null);
+            resolve(agreed);
+          },
+        });
+      }),
+    [],
+  );
+
+  const assist = useCallback<Shell['assist']>(
+    async (project, feature, body, onText, signal) => {
+      const run = () => follow<never>(`/projects/${project.id}/assist/${feature}`, body, onText, signal);
+      try {
+        return await run();
+      } catch (reason) {
+        const error = toApiError(reason);
+        if (error.code !== 'ai_consent_needed') throw error;
+        const policy = await new Promise<AiPolicy | null>((resolve) =>
+          setConsent({ project, provider: error.detail, answer: resolve }),
+        );
+        setConsent(null);
+        if (!policy) return null;
+        await api.put(`/projects/${project.id}`, { ...project, ai_policy: policy });
+        await onProjectChanged();
+        return policy === 'allow' ? run() : null;
+      }
+    },
+    [onProjectChanged],
+  );
+
+  const saveSettings = useCallback(
+    async (change: Partial<Settings>) => {
+      // Visible at once. If saving fails, the old value comes back.
+      const next = { ...settings, ...change };
+      onSettings(next);
+      try {
+        await api.put<Settings>('/settings', next);
+        // The styles of both interfaces must not be loaded at the same time.
+        if (next.interface !== settings.interface) location.reload();
+      } catch (error) {
+        onSettings(settings);
+        fail(error);
+      }
+    },
+    [fail, onSettings, settings],
+  );
+
+  const value = useMemo<Shell>(
+    () => ({
+      settings,
+      saveSettings,
+      notices,
+      notify,
+      dismiss,
+      fail,
+      confirm,
+      question,
+      consent,
+      assist,
+      section,
+      openSettings,
+    }),
+    [settings, saveSettings, notices, notify, dismiss, fail, confirm, question, consent, assist, section],
+  );
+  return <Context value={value}>{children}</Context>;
+}
+
+/** Tracks a running action, so that its button is busy and cannot run twice. */
+export function useAction() {
+  const { fail } = useShell();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = useCallback(
+    async (name: string, action: () => Promise<unknown>): Promise<boolean> => {
+      setBusy(name);
+      try {
+        await action();
+        return true;
+      } catch (error) {
+        fail(error, () => void run(name, action));
+        return false;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [fail],
+  );
+  return { busy, run };
+}

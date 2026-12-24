@@ -1,0 +1,51 @@
+import type { Motion, Theme } from '../api/types';
+
+// `public/theme-init.js` uses the same keys before the first paint.
+const THEME = 'owo-theme';
+const MOTION = 'owo-motion';
+
+const root = document.documentElement;
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const solid = matchMedia('(prefers-reduced-transparency: reduce)');
+
+let theme: Theme = 'system';
+let motion: Motion = 'system';
+let slow = false;
+
+/**
+ * Writes the result to `data-theme`, `data-motion` and `data-glass`. Styles
+ * and scripts read only these three.
+ */
+function show() {
+  root.dataset.theme = theme === 'system' ? (dark.matches ? 'dark' : 'light') : theme;
+  root.dataset.motion = motion === 'off' || (motion === 'system' && still.matches) ? 'off' : 'on';
+  const flat = motion === 'off' || solid.matches || (slow && motion !== 'on');
+  root.dataset.glass = flat ? 'off' : 'on';
+}
+
+// The desktop can switch between day and night while the window is open.
+for (const query of [dark, still, solid]) query.addEventListener('change', show);
+
+// Other windows of this program follow.
+addEventListener('storage', (event) => {
+  if (event.key === THEME) theme = (event.newValue ?? 'system') as Theme;
+  else if (event.key === MOTION) motion = (event.newValue ?? 'system') as Motion;
+  else return;
+  show();
+});
+
+export function applyAppearance(next: { theme: Theme; motion: Motion }) {
+  ({ theme, motion } = next);
+  localStorage.setItem(THEME, theme);
+  localStorage.setItem(MOTION, motion);
+  show();
+}
+
+/** See-through surfaces cost too much on this computer. */
+export function giveUpGlass() {
+  slow = true;
+  show();
+}
+
+export const isMoving = () => root.dataset.motion === 'on';

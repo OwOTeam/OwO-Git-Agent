@@ -1,0 +1,194 @@
+//! The HTTP interface under `/api/v1`. The contract is in `docs/API.md`.
+//!
+//! Handlers only translate between HTTP and the engine.
+
+mod assist;
+mod branches;
+mod changes;
+mod history;
+mod integration;
+mod projects;
+mod settings;
+mod stream;
+
+use std::sync::Arc;
+
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{DefaultBodyLimit, FromRequest, Request, State};
+use axum::http::{Method, StatusCode};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Router, middleware};
+use owo_git_engine::EngineError;
+use owo_git_engine::workspace::Workspace;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::sync::Notify;
+use tokio_util::task::TaskTracker;
+use tracing::Instrument;
+
+use crate::access::{Access, check_address, require_token};
+use crate::client::APP_NAME;
+use crate::replay::{Replays, replay};
+use crate::trace::{status_of, trace};
+
+/// A resolved file is sent back as a whole.
+pub const MAX_BODY: usize = 16 * 1024 * 1024;
+
+/// Shared by all handlers. Cloning copies only the pointers.
+#[derive(Clone)]
+pub struct App {
+    pub workspace: Arc<Workspace>,
+    pub access: Arc<Access>,
+    pub port: u16,
+    pub stop: Arc<Notify>,
+    /// Changes that are being carried out.
+    pub work: TaskTracker,
+    pub replays: Arc<Replays>,
+}
+
+impl App {
+    pub fn new(workspace: Arc<Workspace>, access: Arc<Access>, port: u16) -> Self {
+        App {
+            workspace,
+            access,
+            port,
+            stop: Arc::default(),
+            work: TaskTracker::new(),
+            replays: Arc::default(),
+        }
+    }
+}
+
+pub fn router(app: App) -> Router {
+    let private = Router::new()
+        .merge(projects::routes())
+        .merge(changes::routes())
+        .merge(history::routes())
+        .merge(branches::routes())
+        .merge(integration::routes())
+        .merge(assist::routes())
+        .merge(settings::routes())
+        .route("/links", post(create_link))
+        .route("/quit", post(quit))
+        .layer(middleware::from_fn_with_state(app.clone(), replay))
+        .layer(middleware::from_fn_with_state(app.clone(), require_token));
+    let api = Router::new()
+        .route("/health", get(health))
+        .route("/session", post(sign_in))
+        .merge(private)
+        .fallback(async || ApiError(EngineError::code("unknown_address")));
+    Router::new()
+        .nest("/api/v1", api)
+        .fallback(crate::assets::serve)
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+        .layer(middleware::from_fn_with_state(app.clone(), finish_changes))
+        .layer(middleware::from_fn_with_state(app.clone(), check_address))
+        .layer(middleware::from_fn(trace))
+        .with_state(app)
+}
+
+/// Lets a change run to its end even if the window is closed meanwhile.
+///
+/// Normally a handler is dropped when the browser goes away, and Git would be
+/// killed in the middle of a commit or rebase.
+async fn finish_changes(State(app): State<App>, request: Request, next: Next) -> Response {
+    if request.method() == Method::GET {
+        return next.run(request).await;
+    }
+    match app.work.spawn(next.run(request).in_current_span()).await {
+        Ok(response) => response,
+        Err(error) => ApiError(EngineError::new("io_failed", error.to_string())).into_response(),
+    }
+}
+
+async fn health() -> axum::Json<Value> {
+    axum::Json(json!({ "app": APP_NAME, "version": env!("CARGO_PKG_VERSION") }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SignIn {
+    code: String,
+}
+
+async fn sign_in(State(app): State<App>, Json(body): Json<SignIn>) -> Reply<Value> {
+    let token = app.access.redeem(&body.code);
+    let token = token.ok_or_else(|| EngineError::code("signed_out"))?;
+    reply(json!({ "token": token }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LinkRequest {
+    path: Option<std::path::PathBuf>,
+}
+
+async fn create_link(State(app): State<App>, Json(body): Json<LinkRequest>) -> Reply<Value> {
+    let project = match body.path {
+        Some(path) => Some(app.workspace.add(&path).await?.id),
+        None => None,
+    };
+    let url = app.access.link(app.port, project.as_deref())?;
+    reply(json!({ "url": url }))
+}
+
+async fn quit(State(app): State<App>) -> StatusCode {
+    app.stop.notify_one();
+    StatusCode::NO_CONTENT
+}
+
+/// What a handler returns: JSON, or an error with a code.
+pub type Reply<T> = Result<axum::Json<T>, ApiError>;
+
+pub fn reply<T>(value: T) -> Reply<T> {
+    Ok(axum::Json(value))
+}
+
+/// For commands without a result.
+pub type Done = Result<StatusCode, ApiError>;
+
+pub const DONE: Done = Ok(StatusCode::NO_CONTENT);
+
+pub struct ApiError(pub EngineError);
+
+impl From<EngineError> for ApiError {
+    fn from(error: EngineError) -> Self {
+        ApiError(error)
+    }
+}
+
+/// Only the status is decided here. `trace` writes the body, because it knows
+/// the id of the request.
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let mut response = status_of(&self.0).into_response();
+        response.extensions_mut().insert(self.0);
+        response
+    }
+}
+
+/// Reads a JSON body and reports a wrong one in the usual error format.
+pub struct Json<T>(pub T);
+
+impl<S, T> FromRequest<S> for Json<T>
+where
+    axum::Json<T>: FromRequest<S, Rejection = JsonRejection>,
+    S: Send + Sync,
+{
+    type Rejection = ApiError;
+
+    async fn from_request(
+        request: axum::extract::Request,
+        state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        match axum::Json::<T>::from_request(request, state).await {
+            Ok(axum::Json(value)) => Ok(Json(value)),
+            Err(rejection) => Err(ApiError(EngineError::new(
+                "bad_request",
+                rejection.body_text(),
+            ))),
+        }
+    }
+}

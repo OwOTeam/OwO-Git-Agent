@@ -1,0 +1,82 @@
+import { existsSync } from 'node:fs';
+import { expect, open, test } from './world';
+
+test('takes over the project list of Sublime Merge', async ({ page, world }) => {
+  const repos = [world.repo('alpha'), world.repo('beta')];
+  world.sublimeMerge([...repos.map((repo) => repo.path), '/gone']);
+  await open(page, world, []);
+  await page.getByRole('main').getByRole('button', { name: 'Add projects' }).click();
+  await page.getByRole('button', { name: 'Take over from Sublime Merge' }).click();
+  await expect(page.getByText('2 repositories found')).toBeVisible();
+  await page.getByRole('button', { name: 'Add 2 projects' }).click();
+  await expect(page.getByRole('navigation').getByRole('button', { name: /alpha/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'alpha' })).toBeVisible();
+});
+
+test('finds repositories below a folder', async ({ page, world }) => {
+  world.repo('one');
+  world.repo('nested/two');
+  await open(page, world, []);
+  await page.getByRole('main').getByRole('button', { name: 'Add projects' }).click();
+  await page.getByLabel('Folder').fill(world.projects);
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Add 2 projects' }).click();
+  await expect(page.getByRole('button', { name: /^nested/ })).toBeVisible();
+});
+
+test('finds a project by typing', async ({ page, world }) => {
+  const repos = Array.from({ length: 12 }, (_, at) => world.repo(`project-${at + 1}`));
+  await open(page, world, [...repos, world.repo('needle')]);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('need');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'needle' })).toBeVisible();
+
+  await page.getByRole('navigation').getByRole('searchbox').fill('project-7');
+  await expect(page.getByRole('navigation').getByRole('listitem')).toHaveCount(1);
+});
+
+test('never removes a project without asking, and can undo it', async ({ page, world }) => {
+  const repo = world.repo('precious');
+  await open(page, world, [repo]);
+  const row = page.getByRole('navigation').getByRole('listitem');
+  await row.hover();
+  await row.getByRole('button', { name: 'Settings for precious' }).click();
+  await page.getByRole('button', { name: 'Remove from list' }).click();
+
+  // Enter must not confirm by accident: "Cancel" has the focus.
+  await expect(page.getByRole('heading', { name: 'Remove precious from the list?' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(row).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Remove from list' }).click();
+  await page.getByRole('dialog', { name: 'Remove precious' }).getByRole('button', { name: 'Remove from list' }).click();
+  await expect(page.getByText('No projects yet')).toBeVisible();
+  expect(existsSync(repo.path)).toBe(true);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'precious' })).toBeVisible();
+});
+
+test('groups and pins projects', async ({ page, world }) => {
+  await open(page, world, [world.repo('a'), world.repo('b')]);
+  const row = page.getByRole('navigation').getByRole('listitem').filter({ hasText: 'b' });
+  await row.hover();
+  await row.getByRole('button', { name: 'Settings for b' }).click();
+  await page.getByLabel('Group').fill('Kunden');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /Kunden/ })).toBeVisible();
+  await page.getByRole('button', { name: /Kunden/ }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test('a link works once and a stranger gets nothing', async ({ page, browser, world }) => {
+  world.repo('x');
+  const link = await world.start();
+  await page.goto(link);
+  await expect(page.getByText('No projects yet')).toBeVisible();
+  expect(page.url()).not.toContain('code');
+  const stranger = await browser.newPage();
+  await stranger.goto(link);
+  await expect(stranger.getByText('This window is not signed in')).toBeVisible();
+  await stranger.close();
+});

@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, toApiError } from '../api/client';
+import type { Project, Status, Summary } from '../api/types';
+import { useI18n } from '../i18n';
+import { useResource } from '../lib/useResource';
+import { useAction, useShell } from './shell';
+
+export type Tab = 'conflicts' | 'changes' | 'history' | 'branches';
+
+/** One project: its state, the open tab and the contact with its remote. */
+export function useProject(project: Project, summary: Summary | undefined, onChanged: () => Promise<void>) {
+  const { t, ago } = useI18n();
+  const { confirm, notify } = useShell();
+  const { busy, run } = useAction();
+  const [chosen, setTab] = useState<Tab>('changes');
+  /** Branch whose merge or rebase is being considered. */
+  const [source, setSource] = useState<string | null>(null);
+  const base = `/projects/${project.id}`;
+  const status = useResource(project.id, () => api.get<Status>(`${base}/status`), 4000);
+  const { reload } = status;
+  const refresh = useCallback(async () => {
+    await Promise.all([reload(), onChanged()]);
+  }, [reload, onChanged]);
+
+  const data = status.data;
+  const conflicts = data?.conflicts.length ?? 0;
+  const hasConflicts = conflicts > 0;
+  // Conflicts come to the front when they appear, wherever the user is.
+  useEffect(() => {
+    if (hasConflicts) setTab('conflicts');
+  }, [hasConflicts]);
+  const tab: Tab = chosen === 'conflicts' && !hasConflicts ? 'changes' : chosen;
+  const tabs: Tab[] = hasConflicts
+    ? ['conflicts', 'changes', 'history', 'branches']
+    : ['changes', 'history', 'branches'];
+
+  const fetch = () => run('fetch', () => api.post(`${base}/fetch`).finally(refresh));
+  const pull = () =>
+    run('pull', async () => {
+      try {
+        await api.post(`${base}/pull`);
+        notify({ tone: 'ok', title: t('sync.pulled') });
+      } catch (reason) {
+        // Both sides have new commits: a decision, not a failure.
+        if (toApiError(reason).code !== 'git_diverged' || !data?.upstream) throw reason;
+        setSource(data.upstream);
+      } finally {
+        await refresh();
+      }
+    });
+  const push = () =>
+    run('push', async () => {
+      const send = (mode: string) => api.post(`${base}/push`, { mode });
+      try {
+        await send('normal');
+      } catch (reason) {
+        if (toApiError(reason).code !== 'git_push_rejected') throw reason;
+        const force = await confirm({
+          title: t('sync.force_title'),
+          lines: [t('sync.force_text'), t('sync.force_when')],
+          confirm: t('sync.force'),
+          danger: true,
+        });
+        if (!force) return;
+        await send('force_with_lease');
+      } finally {
+        await refresh();
+      }
+      notify({ tone: 'ok', title: t('sync.pushed') });
+    });
+
+  const changed = data ? new Set([...data.staged, ...data.unstaged].map((file) => file.path)).size : 0;
+  const fetchState = summary?.fetch_error
+    ? t(`error.${summary.fetch_error}`)
+    : summary?.fetched_at
+      ? t('sync.fetched', { ago: ago(summary.fetched_at) })
+      : undefined;
+  return {
+    status,
+    data,
+    refresh,
+    tab,
+    tabs,
+    setTab,
+    conflicts,
+    changed,
+    source,
+    setSource,
+    busy,
+    fetch,
+    pull,
+    push,
+    fetchState,
+    canPull: Boolean(data?.upstream),
+    canPush: Boolean(data?.branch && data.head),
+    branchName: data && (data.branch ?? data.operation?.branch ?? t('branch.detached')),
+  };
+}
+
+export type ProjectState = ReturnType<typeof useProject>;
+
+/** A merge or rebase that waits for the user. */
+export function useOperation(project: Project, status: Status, refresh: () => Promise<void>) {
+  const { t } = useI18n();
+  const { confirm, notify } = useShell();
+  const { busy, run } = useAction();
+  const operation = status.operation!;
+  const left = status.conflicts.length;
+  const step = (name: 'continue' | 'skip' | 'abort') =>
+    run(name, async () => {
+      try {
+        const { result } = await api.post<{ result: string }>(`/projects/${project.id}/operation`, { step: name });
+        const stopped = result === 'conflicts';
+        notify({
+          tone: stopped ? 'attention' : 'ok',
+          title: t(stopped ? 'operation.next_conflict' : `operation.${name}_done`),
+        });
+      } finally {
+        await refresh();
+      }
+    });
+  const ask = async (name: 'skip' | 'abort') => {
+    const agreed = await confirm({
+      title: t(`operation.${name}_title`),
+      lines: [t(`operation.${name}_text`)],
+      confirm: t(`operation.${name}`),
+      danger: true,
+    });
+    if (agreed) await step(name);
+  };
+  return {
+    busy,
+    left,
+    canSkip: operation.kind !== 'merge',
+    title: t(`operation.${operation.kind}`),
+    progress:
+      operation.step === null ? '' : t('operation.step', { step: operation.step, total: operation.total ?? '?' }),
+    state: left ? t('operation.left', { count: left }) : t('operation.ready'),
+    proceed: () => step('continue'),
+    skip: () => ask('skip'),
+    abort: () => ask('abort'),
+  };
+}

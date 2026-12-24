@@ -1,0 +1,17 @@
+//! Pure rules of OwO Git Agent.
+//!
+//! Nothing here reads a file, starts a process or opens a connection, so every
+//! rule can be tested with plain strings. For Go readers: think of this crate
+//! as an `internal/domain` package that imports only the standard library.
+
+pub mod advice;
+pub mod codes;
+pub mod conflict;
+pub mod diff;
+pub mod failure;
+pub mod history;
+pub mod model;
+pub mod prompt;
+pub mod redact;
+pub mod status;
+pub mod time;

@@ -1,0 +1,109 @@
+//! The project list.
+
+use std::path::PathBuf;
+
+use axum::Router;
+use axum::extract::{Path, State};
+use axum::routing::{get, post, put};
+use owo_git_domain::model::RepoEntry;
+use owo_git_engine::EngineError;
+use owo_git_engine::store::{
+    scan_for_repositories, sublime_merge_projects, sublime_session_exists,
+};
+use owo_git_engine::workspace::{AddResult, RepoSummary};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::{App, DONE, Done, Json, Reply, reply};
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/projects", get(list).post(add))
+        .route("/projects/summaries", get(summaries))
+        .route("/projects/restore", post(restore))
+        .route("/projects/{id}", put(update).delete(remove))
+        .route("/projects/{id}/folder", post(open_folder))
+        .route("/discover/folder", post(scan))
+        .route("/discover/sublime-merge", get(sublime))
+}
+
+async fn list(State(app): State<App>) -> Reply<Value> {
+    reply(json!({
+        "projects": app.workspace.repos(),
+        "sublime_merge": sublime_session_exists(),
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AddRequest {
+    paths: Vec<String>,
+}
+
+async fn add(State(app): State<App>, Json(body): Json<AddRequest>) -> Reply<Vec<AddResult>> {
+    reply(app.workspace.add_many(&body.paths).await)
+}
+
+async fn summaries(State(app): State<App>) -> Reply<Vec<RepoSummary>> {
+    reply(app.workspace.summaries().await)
+}
+
+async fn restore(State(app): State<App>, Json(entry): Json<RepoEntry>) -> Reply<RepoEntry> {
+    reply(app.workspace.restore(entry)?)
+}
+
+/// Name, group, pin and AI permission. The path is fixed.
+async fn update(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(entry): Json<RepoEntry>,
+) -> Reply<RepoEntry> {
+    let known = app.workspace.repo(&id)?;
+    if entry.id != known.id || entry.path != known.path || entry.name.trim().is_empty() {
+        return Err(EngineError::code("bad_request").into());
+    }
+    reply(app.workspace.update(entry)?)
+}
+
+async fn remove(State(app): State<App>, Path(id): Path<String>) -> Reply<RepoEntry> {
+    reply(app.workspace.remove(&id)?)
+}
+
+async fn open_folder(State(app): State<App>, Path(id): Path<String>) -> Done {
+    let repo = app.workspace.repo(&id)?;
+    open::that_detached(repo.path)
+        .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+    DONE
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScanRequest {
+    folder: PathBuf,
+}
+
+async fn scan(State(app): State<App>, Json(body): Json<ScanRequest>) -> Reply<Vec<Value>> {
+    const DEPTH: usize = 4;
+    if !body.folder.is_absolute() || !body.folder.is_dir() {
+        let folder = body.folder.display().to_string();
+        return Err(EngineError::new("folder_missing", folder).into());
+    }
+    // Reading many folders would hold up other requests.
+    let found = tokio::task::spawn_blocking(move || scan_for_repositories(&body.folder, DEPTH))
+        .await
+        .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+    reply(candidates(&app, found))
+}
+
+async fn sublime(State(app): State<App>) -> Reply<Vec<Value>> {
+    reply(candidates(&app, sublime_merge_projects()?))
+}
+
+/// Marks folders that are already on the list.
+fn candidates(app: &App, paths: Vec<PathBuf>) -> Vec<Value> {
+    let known = app.workspace.repos();
+    let paths = paths.into_iter().map(|path| path.display().to_string());
+    paths
+        .map(|path| json!({ "added": known.iter().any(|repo| repo.path == path), "path": path }))
+        .collect()
+}

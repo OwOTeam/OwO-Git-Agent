@@ -1,0 +1,87 @@
+/* 设计变量，来自 clear-glass-ui。组件只使用变量，不直接写颜色、字号、圆角和间距。
+   改动后运行 scripts/check.sh，它会检查深浅两套的对比度。规则见 docs/DESIGN.md 第 7 节 */
+:root {
+  /* 最底下一层是环境光：一处很淡的冷光，不用彩色渐变。--sheer 是区域的不透明度 */
+  --ambient:radial-gradient(70% 60% at 0 0,#e9f0fb,transparent),#f6f7fa;
+  --sheer:80%;
+  /* 底色：主内容区白，成组的区域浅灰，组里的卡片白。--fill 是普通按钮、气泡和分段的槽 */
+  --bg:#fff; --group:#f5f5f7; --card:#fff; --field:#fff; --fill:#ebebef;
+  /* 文字、分隔线、控件边框。正文最重，次要文字明显轻一级，两级拉开才有主次 */
+  --ink:#1d1d1f; --muted:#5a5a60; --line:#e3e3e8; --strong:#86868b;
+  /* 选中：先用中性色。--knob 是分段里浮起的那一块，--pick 是边栏和标签栏里选中的一行 */
+  --knob:#fff; --pick:rgb(0 0 0/.07);
+  /* 蓝：能操作。实底 act 只给主按钮和正在看的那一处；其余用浅底 act-soft 或蓝字 act-ink。--focus 是键盘焦点和连线 */
+  --act:#1e6ef4; --act-hover:#1a5fd6; --on-act:#fff; --act-soft:#edf3fd; --act-ink:#0a5bd0; --focus:#1e6ef4;
+  /* 橙：要处理的事。实底只给角标和图表里的小格子，其余用浅底 */
+  --alarm:#c55300; --on-alarm:#fff; --alarm-soft:#fdf1e7; --alarm-ink:#9a4200;
+  /* 红：删除和出错。和“要处理”是两件事，不混用 */
+  --danger:#e9152d; --on-danger:#fff; --danger-soft:#fdeeee; --danger-ink:#b81226;
+  /* 差异里的新增和删除。只用在代码行和字母，不表示“正常”或“出错” */
+  --add:#1c6b41; --add-soft:#e8f6ee; --del:#a3203f; --del-soft:#fdeef0;
+  /* 历史图里的线：压低鲜艳程度，只为分得开，不表示状态 */
+  --lane-0:#5f6b80; --lane-1:#4f83d1; --lane-2:#a9743a; --lane-3:#3f8d73; --lane-4:#a0668f; --lane-5:#7a78b8;
+  /* 来源：有依据的（原文、计算）用中性色，只有 AI 推断带颜色。没有 AI 内容的产品可以整组删掉 */
+  --src:#3d4452; --src-soft:#f5f5f7; --calc:#3d4452; --calc-soft:#f5f5f7; --inf:#0b6476; --inf-soft:#e8f3f5;
+  /* 悬停、按下，叠在原来的底色上；--veil 是面板背后的遮罩 */
+  --hover:rgb(0 0 0/.05); --press:rgb(0 0 0/.1); --veil:rgb(20 24 36/.2);
+  /* 玻璃：glass 给按钮和输入框，glass-thick 给文字多的边栏、菜单和面板。solid 是没有玻璃时的不透明底色 */
+  --glass:rgb(255 255 255/.72); --glass-thick:rgb(250 250 252/.86); --glass-fx:blur(24px) saturate(1.4);
+  --solid:#fff; --solid-thick:#f5f5f7;
+  /* 玻璃的边：上沿高光、下沿反光、外圈细线。--edge 是深色下卡片的上沿 */
+  --rim:inset 0 1px 0 rgb(255 255 255/.95),inset 0 -1px 0 rgb(255 255 255/.5),0 0 0 .5px rgb(0 0 0/.1); --edge:none;
+  --shadow:0 16px 48px rgb(20 24 36/.18); --lift:0 2px 12px rgb(20 24 36/.08); --low:0 1px 3px rgb(20 24 36/.16);
+  /* 间距 */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px;
+  /* 圆角：数据格 3，标签 6，输入框 10，卡片 18，浮层 26，按钮为胶囊。外层半径等于内层半径加间距 */
+  --r0:3px; --rt:6px; --r1:10px; --r2:18px; --r3:26px; --pill:999px;
+  /* 字号：标签 12，说明 13，界面正文 15，阅读正文 17，标题 22、28，大标题 34 */
+  --f1:.75rem; --f2:.8125rem; --f3:.9375rem; --f4:1.0625rem; --f5:1.375rem; --f6:1.75rem; --f7:2.125rem;
+  /* 控件高度：鼠标 36，触屏 44；行内小按钮 28 和 44 */
+  --ctl:36px; --ctl-s:28px;
+  /* 滚动条：主要区域 12，小区域 8 */
+  --bar:12px; --bar-s:8px; --thumb:var(--strong); --thumb-on:var(--muted);
+  /* 动效。--spring 有轻微回弹，只用于面板和控件，不用于数据 */
+  --fast:150ms; --mid:220ms; --slow:300ms; --show:450ms; --ease:cubic-bezier(.4,0,.2,1); --out:cubic-bezier(.2,0,0,1); --in:cubic-bezier(.4,0,1,1);
+  --spring:linear(0,.087,.27,.468,.644,.781,.879,.944,.983,1.004,1.013,1.015,1.014,1.011,1.008,1.005,1.003,1.002,1.001,1);
+  /* 外壳尺寸。--top、--dock、--foot、--tab 是工具栏、左右两栏底部浮条和标签栏的实际高度，由 Bar 组件更新 */
+  --side:260px; --inset:8px; --top:60px; --measure:760px; --dock:0px; --foot:0px; --tab:0px;
+  --fade:linear-gradient(transparent calc(var(--top) - 16px),#000 calc(var(--top) + 4px));
+  /* 西文字体在前：用中文字体排英文和德文时，引号会变成全角 */
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","Ubuntu Sans","Noto Sans","PingFang SC","Microsoft YaHei UI","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"JetBrains Mono","Ubuntu Sans Mono","Noto Sans Mono CJK SC",monospace;
+  color-scheme:light;
+}
+:root[data-theme=dark] {
+  /* 深色不是纯黑：底色是略偏冷的深灰，越靠上的层越亮。颜色比浅色更收：实底仍用白字，不用刺眼的亮蓝 */
+  --ambient:radial-gradient(70% 60% at 0 0,#344768,transparent),#22252e;
+  --sheer:66%;
+  --bg:#23252d; --group:#1e2027; --card:#2f323b; --field:#262831; --fill:#434651;
+  --ink:#f5f5f7; --muted:#bcbfc9; --line:#42454f; --strong:#9094a0;
+  --knob:#656975; --pick:rgb(255 255 255/.12);
+  --act:#1e6ef4; --act-hover:#1a63dd; --on-act:#fff; --act-soft:#273a53; --act-ink:#8cc4ff; --focus:#6fb1ff;
+  --alarm:#f0934a; --on-alarm:#2b1000; --alarm-soft:#453526; --alarm-ink:#ffb77d;
+  --danger:#ff6165; --on-danger:#2b0507; --danger-soft:#4a2d31; --danger-ink:#ff9a9c;
+  --add:#8fd9ae; --add-soft:#263f33; --del:#ffa9b4; --del-soft:#4a2d34;
+  --lane-0:#a9b2c3; --lane-1:#7fabe8; --lane-2:#d3a26b; --lane-3:#76bfa3; --lane-4:#cf9bc0; --lane-5:#aaa7e2;
+  --src:#c3c8d4; --src-soft:#2f323b; --calc:#c3c8d4; --calc-soft:#2f323b; --inf:#86d0dc; --inf-soft:#243d45;
+  --hover:rgb(255 255 255/.07); --press:rgb(255 255 255/.13); --veil:rgb(8 10 16/.36);
+  /* brightness 把背后的亮色压暗，白字才看得清 */
+  --glass:rgb(64 67 79/.7); --glass-thick:rgb(47 50 60/.82); --glass-fx:blur(24px) saturate(1.4) brightness(.64);
+  --solid:#3a3d48; --solid-thick:#2d3039;
+  --rim:inset 0 1px 0 rgb(255 255 255/.2),inset 0 -1px 0 rgb(255 255 255/.06),0 0 0 .5px rgb(255 255 255/.14); --edge:inset 0 1px 0 rgb(255 255 255/.06);
+  --shadow:0 16px 48px rgb(0 0 0/.45); --lift:0 2px 12px rgb(0 0 0/.24); --low:0 1px 3px rgb(0 0 0/.3);
+  color-scheme:dark;
+}
+/* 深色的下拉面板浮得最高，里面的卡片、控件和次要文字再亮一级 */
+:root[data-theme=dark] .raised { --card:#3a3d48; --fill:#4a4e5a; --field:#2c2f38; --line:#515562; --strong:#a4a8b4; --muted:#bfc2cc; --knob:#696d79; --act-soft:#2c4465; --act-ink:#a3d0ff; --danger-soft:#573538; --danger-ink:#ffabac; }
+/* 主内容区是白底，白卡片要加一条细边才看得出 */
+:root:not([data-theme=dark]) .on-white { --edge:inset 0 0 0 1px var(--line); }
+/* 没有玻璃：选择器要带 :root，否则优先级低于深色主题，变量换不掉，文字会叠在一起 */
+:root[data-glass=off] { --glass:var(--solid); --glass-thick:var(--solid-thick); --sheer:100%; }
+/* 用户在系统里打开“提高对比度”时，文字、边框和强调色都再重一级。默认值因此可以保持柔和 */
+@media (prefers-contrast:more) {
+  :root { --muted:#3f3f44; --line:#a6a6ad; --strong:#6c6c70; --pick:rgb(0 0 0/.14); --act:#0a58cc; --act-hover:#0a4bad; --act-ink:#00429c; --focus:#0a58cc; --alarm:#a34700; --alarm-ink:#7a3300; --danger:#c4122a; --danger-ink:#8f0d1d; --inf:#004a59; }
+  :root[data-theme=dark] { --ink:#fff; --muted:#dfe0e6; --line:#777a86; --strong:#b9bcc7; --pick:rgb(255 255 255/.22); --act:#1e6ef4; --act-hover:#1a63dd; --act-ink:#b9dcff; --focus:#a3d0ff; --alarm:#ffb077; --alarm-ink:#ffd0a8; --danger:#ff8a8d; --danger-ink:#ffc2c3; --inf:#b0e4ec; }
+  :root[data-theme=dark] .raised { --muted:#e8e9ee; --line:#858894; --strong:#c6c8d2; --act-ink:#c9e4ff; --danger-ink:#ffcfd0; }
+}
+@media (pointer:coarse) { :root { --ctl:44px; --ctl-s:44px; --bar:0px; --bar-s:0px; } }

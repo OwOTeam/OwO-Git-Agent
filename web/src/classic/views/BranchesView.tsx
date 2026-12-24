@@ -1,0 +1,216 @@
+import { Archive, ArrowDown, ArrowUp, GitBranchPlus, GitMerge, History, Trash2 } from 'lucide-react';
+import type { Branch, Project, Status } from '../../api/types';
+import { useI18n } from '../../i18n';
+import { useBackups, useBranches, useStashes } from '../../logic/branches';
+import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
+
+interface PartProps {
+  project: Project;
+  status: Status;
+  refresh: () => Promise<void>;
+}
+
+export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate: (source: string) => void }) {
+  const { t } = useI18n();
+  const { project, status, refresh } = part;
+  const state = useBranches(project, status, refresh);
+  const { branches, busy } = state;
+  const row = (branch: Branch) => (
+    <BranchRow
+      key={branch.name}
+      branch={branch}
+      busy={busy === branch.name}
+      canIntegrate={state.canIntegrate}
+      current={status.branch}
+      onSwitch={() => state.switchTo(branch)}
+      onIntegrate={() => onIntegrate(branch.name)}
+      onDelete={() => state.remove(branch)}
+    />
+  );
+  return (
+    <div className="columns">
+      <section className="panel">
+        <h2>{t('branch.title')}</h2>
+        <form
+          className="inline"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void state.create();
+          }}
+        >
+          <input
+            className="input mono"
+            value={state.name}
+            spellCheck={false}
+            placeholder={t('branch.new_placeholder')}
+            aria-label={t('branch.new_label', { branch: status.branch ?? 'HEAD' })}
+            onChange={(event) => state.setName(event.target.value)}
+          />
+          <Button type="submit" icon={GitBranchPlus} disabled={!state.name.trim()} busy={busy === 'create'}>
+            {t('branch.create')}
+          </Button>
+        </form>
+        <input
+          className="input"
+          type="search"
+          value={state.filter}
+          placeholder={t('branch.filter')}
+          aria-label={t('branch.filter')}
+          onChange={(event) => state.setFilter(event.target.value)}
+        />
+        {branches.error && <Problem error={branches.error} onRetry={branches.reload} />}
+        {branches.loading && <Loading />}
+        {state.local.length > 0 && (
+          <div>
+            <h3>{t('branch.local')}</h3>
+            <ul className="branches">{state.local.map(row)}</ul>
+          </div>
+        )}
+        {state.remote.length > 0 && (
+          <div>
+            <h3>{t('branch.remote')}</h3>
+            <ul className="branches">{state.remote.map(row)}</ul>
+          </div>
+        )}
+      </section>
+      <div className="stack">
+        <Stashes {...part} />
+        <Backups {...part} />
+      </div>
+    </div>
+  );
+}
+
+interface RowProps {
+  branch: Branch;
+  current: string | null;
+  busy: boolean;
+  canIntegrate: boolean;
+  onSwitch: () => void;
+  onIntegrate: () => void;
+  onDelete: () => void;
+}
+
+function BranchRow({ branch, current, busy, canIntegrate, onSwitch, onIntegrate, onDelete }: RowProps) {
+  const { t, ago } = useI18n();
+  return (
+    <li className={branch.current ? 'branches__current' : ''}>
+      <div className="branches__text">
+        <span className="branches__name mono">
+          {branch.name}
+          {branch.current && <Badge tone="primary">{t('branch.current')}</Badge>}
+          {branch.upstream_gone && <Badge tone="warning">{t('branch.gone')}</Badge>}
+          {branch.behind > 0 && (
+            <Badge title={t('sidebar.behind', { count: branch.behind })}>
+              <ArrowDown size={12} aria-hidden />
+              {branch.behind}
+            </Badge>
+          )}
+          {branch.ahead > 0 && (
+            <Badge title={t('sidebar.ahead', { count: branch.ahead })}>
+              <ArrowUp size={12} aria-hidden />
+              {branch.ahead}
+            </Badge>
+          )}
+        </span>
+        <span className="muted">
+          {branch.subject} · {ago(branch.date)}
+        </span>
+      </div>
+      {!branch.current && (
+        <div className="branches__actions">
+          <Button busy={busy} onClick={onSwitch}>
+            {t('branch.switch')}
+          </Button>
+          <Button
+            icon={GitMerge}
+            disabled={!canIntegrate}
+            aria-label={t('branch.integrate_label', { source: branch.name, target: current ?? 'HEAD' })}
+            onClick={onIntegrate}
+          >
+            {t('branch.integrate')}
+          </Button>
+          {!branch.remote && (
+            <IconButton icon={Trash2} label={t('branch.delete_label', { branch: branch.name })} onClick={onDelete} />
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Stashes({ project, status, refresh }: PartProps) {
+  const { t, ago } = useI18n();
+  const { stashes, message, setMessage, push, pop, drop, busy, canPush } = useStashes(project, status, refresh);
+  return (
+    <section className="panel">
+      <h2>{t('stash.title')}</h2>
+      <p className="muted">{t('stash.hint')}</p>
+      <form
+        className="inline"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void push();
+        }}
+      >
+        <input
+          className="input"
+          value={message}
+          placeholder={t('stash.placeholder')}
+          aria-label={t('stash.placeholder')}
+          onChange={(event) => setMessage(event.target.value)}
+        />
+        <Button type="submit" icon={Archive} busy={busy === 'push'} disabled={!canPush}>
+          {t('stash.push')}
+        </Button>
+      </form>
+      {stashes.error && <Problem error={stashes.error} onRetry={stashes.reload} />}
+      <ul className="branches" hidden={!stashes.data?.length}>
+        {(stashes.data ?? []).map((stash) => (
+          <li key={stash.index}>
+            <div className="branches__text">
+              <span>{stash.message}</span>
+              <span className="muted">{ago(stash.date)}</span>
+            </div>
+            <div className="branches__actions">
+              <Button busy={busy === 'pop'} onClick={() => pop(stash)}>
+                {t('stash.pop')}
+              </Button>
+              <IconButton icon={Trash2} label={t('stash.drop')} onClick={() => drop(stash)} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Backups({ project, status, refresh }: PartProps) {
+  const { t, ago } = useI18n();
+  const { backups, shown, restore } = useBackups(project, status, refresh);
+  return (
+    <section className="panel">
+      <h2>{t('backup.title')}</h2>
+      <p className="muted">{t('backup.hint')}</p>
+      {backups.error && <Problem error={backups.error} onRetry={backups.reload} />}
+      {backups.data?.length === 0 && <p className="hint">{t('backup.empty')}</p>}
+      <ul className="branches" hidden={!shown.length}>
+        {shown.map((backup) => (
+          <li key={backup.id}>
+            <div className="branches__text">
+              <span>
+                {t(`backup.before_${backup.action}`)} {backup.branch && <span className="mono">{backup.branch}</span>}
+              </span>
+              <span className="muted">
+                {ago(backup.time)} · <span className="mono">{backup.commit.slice(0, 8)}</span> {backup.subject}
+              </span>
+            </div>
+            <Button icon={History} onClick={() => restore(backup)}>
+              {t('backup.restore')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
