@@ -2307,6 +2307,7 @@
   "error.chatgpt_signed_out": "Du bist bei ChatGPT abgemeldet. Melde dich neu an.",
   "error.chatgpt_limit": "Das Limit deines ChatGPT-Abos oder dieser App ist erreicht. Du findest es in ChatGPT unter Einstellungen → Nutzung.",
   "error.chatgpt_not_eligible": "Dieses ChatGPT-Konto kann sein Abo hier nicht nutzen",
+  "error.chatgpt_refused": "OpenAI hat die Anmeldung nicht angenommen und keinen Grund genannt. Meist passt das Abo des Kontos nicht: Zurzeit muss es Plus oder Pro sein. Melde dich noch einmal an, dann steht der Grund wahrscheinlich auf der Seite von OpenAI.",
   "error.task_check_failed": "Die Prüfung konnte nicht gestartet werden",
   "settings.about": "Über",
   "about.version": "Version {{version}}",

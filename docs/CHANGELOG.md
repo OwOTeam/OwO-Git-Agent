@@ -75,7 +75,7 @@
 ### 还没有验证的
 
 - 在 Linux 上开发和日常使用。Windows 和 macOS 由自动测试检查过安装、启动和卸载，界面还没有人实际用过，程序也没有系统认可的签名。
-- Claude、OpenAI、DeepSeek 等云端模型和 ChatGPT 登录，只用模拟的服务器测试过；“问 AI”用本地模型实际试过。Claude Code 还没有用真实账号跑过完整的任务。
+- Claude、OpenAI、DeepSeek 等云端模型只用模拟的服务器测试过，ChatGPT 登录还没有用真实账号成功过；“问 AI”用本地模型实际试过。Claude Code 还没有用真实账号跑过完整的任务。
 - 新建、合并和发布等会改动 GitHub 的操作，只用模拟的 GitHub 测试过。
 - 完整的限制见[设计文档](https://github.com/OwOTeam/OwO-Git-Agent/blob/main/docs/DESIGN.md)第 9 节。
 

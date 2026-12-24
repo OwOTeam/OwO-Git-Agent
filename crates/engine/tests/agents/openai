@@ -10,7 +10,7 @@ subprocess.run(["openssl", "genrsa", "-out", KEY, "2048"], check=True, capture_o
 modulus = subprocess.run(["openssl", "rsa", "-in", KEY, "-noout", "-modulus"], check=True, capture_output=True, text=True)
 N = bytes.fromhex(modulus.stdout.strip().split("=")[1])
 
-seen = {"authorize": [], "responses": [], "renewed": 0, "revoked": 0}
+seen = {"authorize": [], "responses": [], "renewed": 0, "refused": 0, "revoked": 0}
 codes, tokens = {}, {"refresh": None, "count": 0}
 
 def b64(data):
@@ -34,6 +34,11 @@ def grant(asked=None, scope=None):
     answer = {"access_token": f"access-{tokens['count']}", "refresh_token": tokens["refresh"], "token_type": "Bearer", "expires_in": 10}
     if asked:
         answer |= {"id_token": id_token(asked), "scope": scope}
+        if asked.get("stand_in") == "early":
+            answer |= {"expires_in": 200, "earliest_refresh_at": int(time.time()) + 100}
+        if asked.get("stand_in") == "last":
+            answer |= {"expires_in": 2}
+            tokens["refresh"] = None
     return answer
 
 def answer_events(body):
@@ -77,7 +82,8 @@ class Handler(BaseHTTPRequestHandler):
                 back["error"] = "access_denied"
             else:
                 code = f"code-{len(codes)}"
-                codes[code] = asked
+                if asked.get("stand_in") != "refuse" and not tokens.pop("refuse", False):
+                    codes[code] = asked
                 back["code"] = code
                 if asked["client_id"] == "dynamic_agent_client" and asked.get("stand_in") != "no_client":
                     back["client_id"] = "oaiapp_1"
@@ -86,6 +92,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.is_signed_in():
                 names = [("gpt-first", "list"), ("gpt-hidden", "hide"), ("gpt-second", "list")]
                 self.reply(200, {"models": [{"slug": slug, "display_name": slug, "visibility": shown} for slug, shown in names]})
+        elif url.path == "/refuse":
+            # The next code. As the real one does it with an account it does not support.
+            tokens["refuse"] = True
+            self.reply(200)
         elif url.path == "/seen":
             self.reply(200, seen)
         else:
@@ -112,7 +122,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, grant(asked, scope))
         elif form.get("grant_type") == "refresh_token":
             if form["refresh_token"] != tokens["refresh"] or form["client_id"] != "oaiapp_1":
-                self.reply(400, {"error": {"code": "refresh_token_reused"}})
+                seen["refused"] += 1
+                self.reply(400, {"error": "invalid_grant", "error_reason": "refresh_token_invalidated"})
                 return
             seen["renewed"] += 1
             self.reply(200, grant())

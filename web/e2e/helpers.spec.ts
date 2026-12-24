@@ -168,17 +168,25 @@ test('selected lines are changed by a model, compared, and saved by the user', a
 test('ChatGPT answers with the plan of the user', async ({ page, world, ui }) => {
   const openai = spawn(join(AGENTS, 'openai'), { stdio: ['ignore', 'pipe', 'ignore'] });
   try {
-    world.env.OWO_GIT_AGENT_CHATGPT = await firstLine(openai);
+    const url = await firstLine(openai);
+    world.env.OWO_GIT_AGENT_CHATGPT = url;
     await start(page, world);
     await allowCloud(page);
     await openServices(page);
     await page.getByRole('button', { name: 'Set up ChatGPT' }).click();
     const dialog = page.getByRole('dialog').last();
     await check(page, `${ui}-chatgpt-sign-in`);
-    const popup = page.waitForEvent('popup');
-    await dialog.getByRole('button', { name: 'Continue with ChatGPT' }).click();
-    // The stand-in agrees at once and sends the browser back.
-    await expect((await popup).getByText('You are signed in.')).toBeVisible();
+    const signIn = async (result: string) => {
+      const popup = page.waitForEvent('popup');
+      await dialog.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+      // The stand-in agrees at once and sends the browser back.
+      await expect((await popup).getByText(result)).toBeVisible();
+    };
+    await fetch(`${url}/refuse`);
+    await signIn('The sign-in did not work.');
+    await expect(dialog.getByRole('alert')).toContainText('Sign in once more');
+    await check(page, `${ui}-chatgpt-refused`);
+    await signIn('You are signed in.');
     await expect(dialog.getByText('Signed in as someone@example.com')).toBeVisible();
     await expect(dialog.getByLabel('Model')).toHaveValue('gpt-first');
     await dialog.getByLabel('Model').selectOption('gpt-second');

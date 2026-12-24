@@ -151,6 +151,8 @@ async fn says_why_a_sign_in_did_not_work() {
         ("&stand_in=bad_signature", "chatgpt_sign_in_failed"),
         ("&stand_in=other_nonce", "chatgpt_sign_in_failed"),
         ("&stand_in=no_client", "chatgpt_sign_in_failed"),
+        // Not "signed out": nobody was signed in before.
+        ("&stand_in=refuse", "chatgpt_refused"),
         ("&stand_in=other_issuer", "chatgpt_sign_in_failed"),
     ] {
         let home = tempfile::tempdir().unwrap();
@@ -162,6 +164,80 @@ async fn says_why_a_sign_in_did_not_work() {
         // Without the plan the account is known, but cannot be asked.
         assert_eq!(view.signed_in, more.ends_with("no_plan"), "{more}");
     }
+}
+
+#[tokio::test]
+async fn after_a_refusal_the_same_registration_is_used_once_more() {
+    let openai = OpenAi::start().await;
+    let home = tempfile::tempdir().unwrap();
+    let workspace = open(home.path(), &openai);
+    for _ in 0..3 {
+        sign_in(&workspace, false, "&stand_in=refuse").await;
+        let view = workspace.chatgpt().await.unwrap();
+        assert_eq!(view.error, Some("chatgpt_refused"));
+        assert!(!view.signed_in && view.email.is_none());
+    }
+    // The third one starts from the beginning, so nobody is stuck.
+    let seen = openai.get("/seen").await;
+    let clients: Vec<&str> = (0..3)
+        .map(|at| seen["authorize"][at]["client_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        clients,
+        ["dynamic_agent_client", "oaiapp_1", "dynamic_agent_client"]
+    );
+    let again = &seen["authorize"][1];
+    assert!(again.get("agent_name_hint").is_none() && again.get("login_hint").is_none());
+
+    sign_in(&workspace, false, "").await;
+    assert!(workspace.chatgpt().await.unwrap().plan);
+}
+
+#[tokio::test]
+async fn a_silent_connection_does_not_keep_the_answer_waiting() {
+    let openai = OpenAi::start().await;
+    let home = tempfile::tempdir().unwrap();
+    let workspace = open(home.path(), &openai);
+    let url = workspace.chatgpt_sign_in(false).await.unwrap();
+    let page = reqwest::Url::parse(&url).unwrap();
+    let back = page.query_pairs().find(|(name, _)| name == "redirect_uri");
+    let back = reqwest::Url::parse(&back.unwrap().1).unwrap();
+    // Browsers open some in advance.
+    let _silent = tokio::net::TcpStream::connect(("127.0.0.1", back.port().unwrap())).await;
+    let answer = tokio::time::timeout(Duration::from_secs(5), reqwest::get(url)).await;
+    let text = answer.unwrap().unwrap().text().await.unwrap();
+    assert!(text.contains("You are signed in"), "{text}");
+}
+
+#[tokio::test]
+async fn access_is_renewed_when_openai_allows_it_and_used_until_it_ends() {
+    let openai = OpenAi::start().await;
+    let home = tempfile::tempdir().unwrap();
+    let workspace = open(home.path(), &openai);
+    // It ends soon, but the time to renew it has not come.
+    sign_in(&workspace, false, "&stand_in=early").await;
+    workspace.provider_models("chatgpt").await.unwrap();
+    let seen = openai.get("/seen").await;
+    assert_eq!((&seen["renewed"], &seen["refused"]), (&json!(0), &json!(0)));
+
+    // Renewing is refused: asked for once, and what is left can be used.
+    sign_in(&workspace, false, "&stand_in=last").await;
+    workspace.provider_models("chatgpt").await.unwrap();
+    assert!(workspace.chatgpt().await.unwrap().signed_in);
+    assert_eq!(openai.get("/seen").await["refused"], 1);
+    tokio::time::sleep(Duration::from_millis(3100)).await;
+    let error = workspace.provider_models("chatgpt").await.unwrap_err();
+    assert_eq!(error.code, "chatgpt_signed_out");
+    let view = workspace.chatgpt().await.unwrap();
+    assert!(!view.signed_in && view.email.is_some());
+
+    // The next sign-in is for the same account, so OpenAI need not ask again.
+    sign_in(&workspace, false, "").await;
+    let seen = openai.get("/seen").await;
+    let last = seen["authorize"].as_array().unwrap().last().unwrap();
+    assert_eq!(last["login_hint"], "someone@example.com");
+    assert!(last["id_token_hint"].as_str().unwrap().contains('.'));
+    assert!(workspace.chatgpt().await.unwrap().signed_in);
 }
 
 #[tokio::test]

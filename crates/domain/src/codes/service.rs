@@ -148,6 +148,11 @@ pub(super) const CODES: &[Code] = &[
         "The ChatGPT account cannot be used for this",
     ),
     code(
+        40_220,
+        "chatgpt_refused",
+        "OpenAI refused the sign-in with ChatGPT",
+    ),
+    code(
         40_501,
         "claude_failed",
         "The Claude app could not open the conversation",

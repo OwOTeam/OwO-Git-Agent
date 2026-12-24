@@ -2307,6 +2307,7 @@
   "error.chatgpt_signed_out": "ChatGPT 的登录已失效，请重新登录",
   "error.chatgpt_limit": "ChatGPT 的额度或本程序的上限用完了。可以在 ChatGPT 设置的“用量”里查看。",
   "error.chatgpt_not_eligible": "这个 ChatGPT 账号不能在这里使用订阅额度",
+  "error.chatgpt_refused": "OpenAI 没有接受这次登录，也没说原因。最常见的是账号的订阅不支持，目前要 Plus 或 Pro。再登录一次，OpenAI 的页面多半会写出原因。",
   "error.task_check_failed": "检查命令无法启动",
   "settings.about": "关于",
   "about.version": "版本 {{version}}",

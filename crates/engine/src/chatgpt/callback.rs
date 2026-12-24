@@ -8,6 +8,7 @@ use owo_git_domain::model::Language;
 use reqwest::Url;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::task::JoinSet;
 
 use crate::error::Result;
 
@@ -34,15 +35,23 @@ impl Listener {
     }
 
     /// Waits for the answer that belongs to the attempt. Everything else is
-    /// turned away.
+    /// turned away. Browsers also open connections in advance and say nothing on
+    /// them, so one must not keep the others waiting.
     pub async fn wait(&self, is_answer: impl Fn(&Callback) -> bool) -> Result<(Callback, Page)> {
+        let mut connections = JoinSet::new();
         loop {
-            let (stream, _) = self.0.accept().await?;
-            let mut page = Page(stream);
-            let read = tokio::time::timeout(TIMEOUT, page.read()).await;
-            match read.ok().flatten() {
-                Some(callback) if is_answer(&callback) => return Ok((callback, page)),
-                _ => page.write("404 Not Found", "").await,
+            tokio::select! {
+                accepted = self.0.accept() => {
+                    let mut page = Page(accepted?.0);
+                    connections.spawn(async move {
+                        let read = tokio::time::timeout(TIMEOUT, page.read()).await;
+                        (read.ok().flatten(), page)
+                    });
+                }
+                Some(Ok((callback, mut page))) = connections.join_next() => match callback {
+                    Some(callback) if is_answer(&callback) => return Ok((callback, page)),
+                    _ => page.write("404 Not Found", "").await,
+                }
             }
         }
     }

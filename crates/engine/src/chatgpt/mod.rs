@@ -4,6 +4,7 @@
 //! listens on this computer.
 
 mod callback;
+mod requests;
 mod token;
 
 use base64::Engine;
@@ -18,6 +19,7 @@ pub use token::Identity;
 
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
+use requests::{client, post, read, send};
 
 pub const ISSUER: &str = "https://auth.openai.com";
 pub const API: &str = "https://api.openai.com/v1";
@@ -27,7 +29,6 @@ const APP: &str = "OwO! Git Agent";
 const SCOPES: &str =
     "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const PLAN: &str = "chatgpt.tokens.use.direct";
-const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Where the sign-in is. Read from the provider, so it can move.
 #[derive(Debug, Clone, Deserialize)]
@@ -50,8 +51,19 @@ pub struct Session {
     pub id_token: String,
     /// Seconds since 1970.
     pub ends_at: i64,
+    /// OpenAI refuses to renew before this time.
+    #[serde(default)]
+    pub renew_from: i64,
     /// The user agreed that the plan is used.
     pub plan: bool,
+}
+
+impl Session {
+    /// The access has ended, and OpenAI does not give a new one. Kept all the
+    /// same: it helps to find the account when signing in again.
+    pub fn is_over(&self) -> bool {
+        self.refresh.is_empty() && self.ends_at <= now()
+    }
 }
 
 /// Who was signed in here before, so that OpenAI does not count this program
@@ -62,6 +74,18 @@ pub struct Known {
     pub client: String,
     pub subject: String,
     pub email: String,
+}
+
+impl Known {
+    /// OpenAI has already given this program a name, but refused the sign-in.
+    /// Nobody knows yet whose account it is.
+    pub fn unfinished(client: String) -> Self {
+        Known {
+            client,
+            subject: String::new(),
+            email: String::new(),
+        }
+    }
 }
 
 /// A sign-in that waits for the browser.
@@ -96,7 +120,9 @@ pub async fn begin(
         match &known {
             Some(known) => {
                 query.append_pair("client_id", &known.client);
-                query.append_pair("login_hint", &known.email);
+                if !known.email.is_empty() {
+                    query.append_pair("login_hint", &known.email);
+                }
                 if let Some(token) = id_token {
                     query.append_pair("id_token_hint", token);
                 }
@@ -137,8 +163,8 @@ impl Attempt {
         callback.get("state") == Some(self.state.as_str())
     }
 
-    /// Exchanges the answer of the browser for tokens and checks whose they are.
-    pub async fn finish(self, callback: Callback) -> Result<(Session, Known)> {
+    /// The name OpenAI uses for this program, from the answer of the browser.
+    pub fn client(&self, callback: &Callback) -> Result<String> {
         if callback
             .get("iss")
             .is_some_and(|from| from != self.places.issuer)
@@ -152,12 +178,20 @@ impl Attempt {
             });
         }
         let named = callback.get("client_id");
-        let client = match (&self.known, named) {
-            (Some(known), None) => known.client.clone(),
-            (Some(known), Some(named)) if known.client == named => known.client.clone(),
-            (None, Some(named)) if named != FIRST_TIME => named.to_owned(),
-            _ => return Err(failed("the registration is incomplete")),
-        };
+        match (&self.known, named) {
+            (Some(known), None) => Ok(known.client.clone()),
+            (Some(known), Some(named)) if known.client == named => Ok(known.client.clone()),
+            (None, Some(named)) if named != FIRST_TIME => Ok(named.to_owned()),
+            _ => Err(failed("the registration is incomplete")),
+        }
+    }
+
+    pub fn is_first(&self) -> bool {
+        self.known.is_none()
+    }
+
+    /// Exchanges the answer of the browser for tokens and checks whose they are.
+    pub async fn finish(self, callback: &Callback, client: String) -> Result<(Session, Known)> {
         let code = callback.get("code").ok_or_else(|| failed("no code"))?;
         let answer = post(
             &self.http,
@@ -171,7 +205,12 @@ impl Attempt {
                 ("resource", API),
             ],
         )
-        .await?;
+        .await
+        // Nobody is signed in yet, so nobody can be signed out.
+        .map_err(|error| match error.code {
+            "chatgpt_signed_out" => EngineError::new("chatgpt_refused", error.detail),
+            _ => error,
+        })?;
         let id_token = answer["id_token"].as_str().unwrap_or_default().to_owned();
         let keys = read(&self.http, &self.places.jwks_uri).await?;
         let expected = token::Expected {
@@ -181,7 +220,8 @@ impl Attempt {
             now: now(),
         };
         let Identity { subject, email } = token::check(&id_token, &keys, &expected)?;
-        if self.known.is_some_and(|known| known.subject != subject) {
+        let is_other = |known: Known| !known.subject.is_empty() && known.subject != subject;
+        if self.known.is_some_and(is_other) {
             return Err(failed("another account"));
         }
         let session = session(&answer, &client, id_token)?;
@@ -263,15 +303,10 @@ fn session(answer: &Value, client: &str, id_token: String) -> Result<Session> {
         refresh: text("refresh_token")?,
         id_token,
         ends_at: now() + answer["expires_in"].as_i64().unwrap_or(3600),
+        // Without it, or if it cannot be read, `EARLY` is late enough.
+        renew_from: answer["earliest_refresh_at"].as_i64().unwrap_or(0),
         plan: scopes.split(' ').any(|scope| scope == PLAN),
     })
-}
-
-fn client() -> Result<Client> {
-    let client = Client::builder().timeout(TIMEOUT);
-    // A redirect could carry a token to another host.
-    let client = client.redirect(reqwest::redirect::Policy::none());
-    client.build().map_err(unreachable)
 }
 
 async fn places(http: &Client, issuer: &str) -> Result<Places> {
@@ -290,56 +325,6 @@ async fn places(http: &Client, issuer: &str) -> Result<Places> {
     Ok(places)
 }
 
-async fn read(http: &Client, url: &str) -> Result<Value> {
-    let response = http.get(url).send().await.map_err(unreachable)?;
-    if !response.status().is_success() {
-        return Err(failed(&response.status().to_string()));
-    }
-    response.json().await.map_err(unreachable)
-}
-
-async fn send(http: &Client, url: &str, fields: &[(&str, &str)]) -> Result<reqwest::Response> {
-    // Only to write the fields in the form of a web page.
-    let mut form = Url::parse("form:/").map_err(broken)?;
-    form.query_pairs_mut().extend_pairs(fields);
-    let request = http
-        .post(url)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(form.query().unwrap_or_default().to_owned());
-    request.send().await.map_err(unreachable)
-}
-
-async fn post(http: &Client, url: &str, fields: &[(&str, &str)]) -> Result<Value> {
-    let response = send(http, url, fields).await?;
-    let status = response.status();
-    let answer: Value = response.json().await.unwrap_or_default();
-    if status.is_success() {
-        return Ok(answer);
-    }
-    if status.is_server_error() {
-        return Err(EngineError::new("ai_unavailable", status.to_string()));
-    }
-    // Two shapes are in use.
-    let code = answer["error"]
-        .as_str()
-        .or(answer["error"]["code"].as_str());
-    let code = code.unwrap_or_default();
-    let is_over = matches!(
-        code,
-        "invalid_grant"
-            | "invalid_refresh_token"
-            | "token_expired"
-            | "refresh_token_expired"
-            | "refresh_token_invalidated"
-            | "refresh_token_reused"
-    );
-    Err(if is_over {
-        EngineError::code("chatgpt_signed_out")
-    } else {
-        failed(&format!("{status} {code}"))
-    })
-}
-
 fn random() -> Result<String> {
     let mut bytes = [0_u8; 32];
     getrandom::fill(&mut bytes).map_err(|_| EngineError::code("no_random"))?;
@@ -352,11 +337,6 @@ fn failed(why: &str) -> EngineError {
 
 fn broken(error: impl std::fmt::Display) -> EngineError {
     failed(&error.to_string())
-}
-
-/// Without the address, which can contain a token.
-fn unreachable(error: reqwest::Error) -> EngineError {
-    EngineError::new("ai_unreachable", error.without_url().to_string())
 }
 
 #[cfg(test)]

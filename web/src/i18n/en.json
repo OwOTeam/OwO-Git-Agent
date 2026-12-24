@@ -2307,6 +2307,7 @@
   "error.chatgpt_signed_out": "You are signed out of ChatGPT. Sign in again.",
   "error.chatgpt_limit": "The limit of your ChatGPT plan or of this app is reached. Review it in ChatGPT under Settings → Usage.",
   "error.chatgpt_not_eligible": "This ChatGPT account cannot use its plan here",
+  "error.chatgpt_refused": "OpenAI did not accept the sign-in and gave no reason. Most often the plan of the account is not supported: it has to be Plus or Pro at the moment. Sign in once more, and the page of OpenAI will probably say why.",
   "error.task_check_failed": "The check could not be started",
   "settings.about": "About",
   "about.version": "Version {{version}}",

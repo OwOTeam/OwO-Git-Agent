@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use tokio::task::AbortHandle;
 
 use super::{Workspace, lock};
-use crate::chatgpt::{self, API, ISSUER, Known, Listener, Session};
+use crate::chatgpt::{self, API, Callback, ISSUER, Known, Listener, Session};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
 use crate::store::{Home, read_json, write_json};
@@ -16,8 +16,9 @@ pub(super) const ID: &str = "chatgpt";
 const FILE: &str = "chatgpt.json";
 /// As long as somebody may look for a password.
 const PATIENCE: Duration = Duration::from_secs(600);
-/// A long answer must not outlive its access.
-const EARLY: i64 = 600;
+/// A long answer must not outlive its access. OpenAI only renews it in the last
+/// minutes, so not any earlier.
+const EARLY: i64 = 300;
 
 pub(super) struct Access {
     issuer: String,
@@ -40,6 +41,9 @@ struct Attempt {
 struct Remembered {
     host: String,
     known: Option<Known>,
+    /// What OpenAI called this program in a first sign-in that it then refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    refused: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -102,11 +106,20 @@ impl Workspace {
         let mut remembered = self.remembered()?;
         if remembered.host.is_empty() {
             remembered.host = chatgpt::new_host()?;
-            write_json(&self.home.config.join(FILE), &remembered)?;
         }
+        // After a refusal OpenAI wants the same name again, and then its page says
+        // what is wrong. Only once, so that nobody is stuck with it.
+        let refused = remembered.refused.take();
+        write_json(&self.home.config.join(FILE), &remembered)?;
         let known = remembered.known.filter(|_| !other);
-        let before = self.chatgpt_session().await;
-        let hint = before.as_ref().filter(|_| known.is_some());
+        let known = known.or(refused.map(Known::unfinished));
+        let before = self.kept_session().await;
+        let is_same = |session: &&Session| {
+            known
+                .as_ref()
+                .is_some_and(|known| known.client == session.client)
+        };
+        let hint = before.as_ref().filter(is_same);
         let hint = hint.map(|session| session.id_token.as_str());
         let (listener, port) = Listener::open().await?;
         let issuer = &self.chatgpt.issuer;
@@ -140,16 +153,32 @@ impl Workspace {
 
     async fn finish_sign_in(&self, listener: &Listener, begun: chatgpt::Attempt) -> Result<()> {
         let (callback, page) = listener.wait(|callback| begun.is_answer(callback)).await?;
-        let result = match begun.finish(callback).await {
-            Ok((session, known)) => self.keep(&session, Some(known)).await.map(|()| session),
-            Err(error) => Err(error),
-        };
+        let result = self.exchange(begun, &callback).await;
         let language = self.settings().language.unwrap_or_default();
         page.say(result.is_ok(), language).await;
         if !result?.plan {
             return Err(EngineError::code("chatgpt_declined"));
         }
         self.choose_first_model().await
+    }
+
+    async fn exchange(&self, begun: chatgpt::Attempt, callback: &Callback) -> Result<Session> {
+        let client = begun.client(callback)?;
+        let is_first = begun.is_first();
+        match begun.finish(callback, client.clone()).await {
+            Ok((session, known)) => {
+                self.keep(&session, Some(known)).await?;
+                Ok(session)
+            }
+            Err(error) => {
+                if is_first && error.code == "chatgpt_refused" {
+                    let mut remembered = self.remembered()?;
+                    remembered.refused = Some(client);
+                    write_json(&self.home.config.join(FILE), &remembered)?;
+                }
+                Err(error)
+            }
+        }
     }
 
     /// The first model of the list is the one OpenAI recommends.
@@ -180,10 +209,14 @@ impl Workspace {
     pub async fn chatgpt_sign_out(&self) -> Result<bool> {
         self.chatgpt_cancel();
         let _guard = self.chatgpt.renewing.lock().await;
-        let Some(session) = self.chatgpt_session().await else {
+        let Some(session) = self.kept_session().await else {
             return Ok(true);
         };
-        let ended = chatgpt::end(&self.chatgpt.issuer, &session).await;
+        let ended = if session.refresh.is_empty() {
+            Ok(())
+        } else {
+            chatgpt::end(&self.chatgpt.issuer, &session).await
+        };
         if let Err(error) = &ended {
             tracing::warn!(%error, "session with ChatGPT not ended");
         }
@@ -199,7 +232,9 @@ impl Workspace {
         if !session.plan {
             return Err(EngineError::code("chatgpt_declined"));
         }
-        if session.ends_at - EARLY > now() {
+        let now = now();
+        let can_renew = !session.refresh.is_empty() && session.renew_from <= now;
+        if session.ends_at - EARLY > now || (session.ends_at > now && !can_renew) {
             return Ok(session.access);
         }
         match chatgpt::renew(&self.chatgpt.issuer, &session).await {
@@ -208,16 +243,33 @@ impl Workspace {
                 Ok(next.access)
             }
             Err(error) if error.code == "chatgpt_signed_out" => {
-                self.secrets.remove(ID).await?;
-                Err(error)
+                tracing::warn!(%error, "access to ChatGPT not renewed");
+                // Do not ask again with the same token. What is left of this
+                // access is still good.
+                let last = Session {
+                    refresh: String::new(),
+                    ..session
+                };
+                self.keep(&last, None).await?;
+                if last.ends_at > now {
+                    Ok(last.access)
+                } else {
+                    Err(error)
+                }
             }
             // It is still good for a while.
-            Err(_) if session.ends_at > now() + 30 => Ok(session.access),
+            Err(_) if session.ends_at > now + 30 => Ok(session.access),
             Err(error) => Err(error),
         }
     }
 
     pub(super) async fn chatgpt_session(&self) -> Option<Session> {
+        let session = self.kept_session().await;
+        session.filter(|session| !session.is_over())
+    }
+
+    /// Also one that is over.
+    async fn kept_session(&self) -> Option<Session> {
         let (text, _) = self.secrets.get(ID, None).await?;
         serde_json::from_str(&text).ok()
     }
