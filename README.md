@@ -30,7 +30,44 @@
 
 ## 安装
 
-先装好 Git 2.45 或更新（在 2.56.1 上测试）、[Node.js](https://nodejs.org) 22 或更新、[Rust](https://rustup.rs)。Rust 的版本写在 `rust-toolchain.toml`，由 rustup 自动选用；Windows 还需要 Visual Studio C++ 生成工具。然后在本文件夹运行一条命令，缺什么它会告诉你。
+两种方式都要先装好 Git 2.45 或更新（在 2.56.1 上测试）。
+
+### 下载安装
+
+1. 从[发布页](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest)下载对应的压缩包并解压：
+
+   | 系统 | 文件名里有 |
+   | --- | --- |
+   | Windows，64 位 | `x86_64-pc-windows-msvc.zip` |
+   | macOS，Apple 芯片 | `aarch64-apple-darwin.tar.gz` |
+   | macOS，Intel | `x86_64-apple-darwin.tar.gz` |
+   | Linux，64 位（glibc 2.35 或更新，例如 Ubuntu 22.04） | `x86_64-unknown-linux-gnu.tar.gz` |
+
+2. 在解压出来的文件夹里打开终端，运行一条命令：
+
+   Linux 和 macOS：
+
+   ```bash
+   ./owo-git-agent install --shell window
+   ```
+
+   Windows（PowerShell）：
+
+   ```powershell
+   .\owo-git-agent.exe install --shell window
+   ```
+
+   `window` 是压缩包里自带的窗口，约占 320 MB。不想要的话去掉 `--shell window`，界面就显示在已安装的浏览器里，功能一样。
+
+3. 装好后可以删掉压缩包和解压的文件夹。
+
+Windows 和 macOS 的程序还没有花钱买系统认可的签名，第一次打开时系统会提醒来源不明。Windows 点“更多信息 → 仍要运行”；macOS 在“系统设置 → 隐私与安全性”里点“仍要打开”。这两个系统上还没有人照着做过，遇到问题请[告诉我们](https://github.com/OwOTeam/OwO-Git-Agent/issues)。
+
+想核对下载的文件，发布页上有 `SHA256SUMS`。程序自己更新时会另外核对作者的签名。
+
+### 从源码构建
+
+另外需要 [Node.js](https://nodejs.org) 22 或更新、[Rust](https://rustup.rs)。Rust 的版本写在 `rust-toolchain.toml`，由 rustup 自动选用；Windows 还需要 Visual Studio C++ 生成工具。然后在本文件夹运行一条命令，缺什么它会告诉你。
 
 Linux 和 macOS：
 
@@ -44,11 +81,13 @@ Windows（PowerShell）：
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
-安装时会下载 Electron（约 120 到 160 MB），用来显示自己的窗口，装好约占 320 MB。不想要的话加上 `--no-window`（Windows 用 `-NoWindow`），界面就显示在已安装的浏览器里，功能一样。
+安装时会下载 Electron（约 120 到 160 MB），用来显示自己的窗口，装好约占 320 MB。不想要的话加上 `--no-window`（Windows 用 `-NoWindow`）。
+
+### 装好之后
 
 **Ubuntu 23.10 及以后的版本**默认不允许普通程序建立沙盒，自己的窗口因此打不开，会自动改用浏览器窗口。安装时会显示一条 `sudo` 命令，执行一次就可以了，它只添加一条针对这个窗口的 AppArmor 规则。程序不会为了绕过限制而关掉沙盒。
 
-之后可以从系统菜单打开“OwO! Git Agent”。更新时再运行一次同样的命令，然后在“设置 → 通用”里退出旧服务；从发布页下载安装的程序可以自己更新（第一个版本发布之后；macOS 上只提醒）。安装只影响当前用户，不需要管理员权限。
+之后可以从系统菜单打开“OwO! Git Agent”。有新版本时程序会提醒，点一下就能更新，设置和项目都保留；macOS 上只提醒，要自己下载。从源码更新时，再运行一次同样的命令，然后在“设置 → 通用”里退出旧服务。安装只影响当前用户，不需要管理员权限。
 
 | 系统 | 程序位置 | 菜单 |
 | --- | --- | --- |
@@ -56,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 | macOS | `~/Applications/OwO! Git Agent.app` | 启动台、聚焦搜索 |
 | Windows | `%LOCALAPPDATA%\Programs\OwO! Git Agent\` | 开始菜单 |
 
-卸载用 `scripts/setup.sh --remove` 或 `scripts\setup.ps1 -Remove`，设置和项目列表会保留。
+卸载时运行上表位置里的程序，后面加上 `uninstall`，例如 `~/.local/bin/owo-git-agent uninstall`。有源码时也可以用 `scripts/setup.sh --remove` 或 `scripts\setup.ps1 -Remove`。设置和项目列表会保留。
 
 首次打开时有一个简短的引导：选语言和外观、添加项目、看一遍各个功能在哪里。每一步都能跳过，以后可以在“设置 → 通用”里重看。添加项目时可以直接导入 Sublime Merge 的列表（只读取，不改动那边），也可以扫描一个文件夹。
 
@@ -271,7 +310,7 @@ AI 能做五件事：写提交说明、解释 merge 与 rebase 的取舍、为�
 
 “设置 → 用量”用一张日历显示过去一年每天的用量，颜色越深用得越多，可以在费用和 token 之间切换。点一天，看那天的费用、token、额度变化，以及用了哪些模型、项目和功能。日历下面是 7 天到一年的合计：
 
-- 费用按 Claude、OpenAI、DeepSeek 官方公布的价格**估算**（2026-12-24 核对），长文本加价、缓存和 DeepSeek 的高峰时段都算在内，实际以服务商的账单为准。
+- 费用按 Claude、OpenAI、DeepSeek 官方公布的价格**估算**（2026-12-25 核对），长文本加价、缓存和 DeepSeek 的高峰时段都算在内，实际以服务商的账单为准。
 - 其他服务商的价格不会猜，显示“费用未知”。可以自己填写价格，之前算不出的请求也会补上。本机和内网的模型算免费。
 - 从安装这个版本开始记录。记录只在这台电脑上，不含提问和回答的内容。
 - 每天的额度变化来自查到的余额，所以那天没有查过余额就没有。在别处用同一个账号花掉的也会算进来。
