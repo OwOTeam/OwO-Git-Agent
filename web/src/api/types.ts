@@ -269,6 +269,55 @@ export interface Provider {
   ready: boolean;
 }
 
+export type Stage = 'idea' | 'planned' | 'doing' | 'done' | 'dropped';
+export type Agent = 'claude' | 'codex';
+
+/** A conversation a card is based on. */
+export interface CardSource {
+  agent: Agent;
+  /** Id of the conversation. */
+  talk: string;
+  title: string;
+  at: string;
+  quote: string;
+}
+
+export interface Card {
+  id: string;
+  title: string;
+  note: string;
+  stage: Stage;
+  origin: 'manual' | 'talk' | 'leftover' | 'model';
+  /** Why it is in its column. `null` for cards of the user. */
+  reason: string | null;
+  open_steps: string[];
+  sources: CardSource[];
+  edited: boolean;
+  updated_at: string;
+  /** Another card that may be about the same thing. */
+  alike: { id: string; title: string; stage: Stage } | null;
+}
+
+export interface Board {
+  /** Latest first. */
+  cards: Card[];
+  scanned_at: string | null;
+  talks: number;
+  overview: { text: string; at: string; left_out: number } | null;
+  /** The folder above the project, if conversations were held there. */
+  above: { folder: string; talks: number; used: boolean } | null;
+}
+
+/** An earlier card, or an earlier request if `card` is `null`. */
+export interface Hit {
+  card: string | null;
+  stage: Stage | null;
+  agent: Agent | null;
+  title: string;
+  quote: string;
+  at: string;
+}
+
 export interface ChatMessage {
   speaker: 'user' | 'assistant';
   text: string;

@@ -6,6 +6,7 @@ import {
   History,
   Menu,
   RefreshCw,
+  SquareKanban,
   Sparkles,
   TriangleAlert,
   type LucideIcon,
@@ -19,6 +20,7 @@ import { ProjectLogo } from '../../features/pictures';
 import { Assistant } from '../components/Assistant';
 import { IntegrateDialog } from '../components/IntegrateDialog';
 import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
+import { BoardView } from './BoardView';
 import { BranchesView } from './BranchesView';
 import { ChangesView } from './ChangesView';
 import { ConflictsView } from './ConflictsView';
@@ -29,6 +31,7 @@ const ICONS: Record<Tab, LucideIcon> = {
   changes: FileDiff,
   history: History,
   branches: GitBranch,
+  board: SquareKanban,
 };
 
 interface Props {
@@ -77,7 +80,7 @@ export function ProjectView({ project, summary, onChanged, onMenu }: Props) {
         <div className="tabs tabs--main" role="tablist" aria-label={project.name} onKeyDown={onTabKeys}>
           {tabs.map((name) => {
             const Icon = ICONS[name];
-            const count = { conflicts: state.conflicts, changes: state.changed, history: 0, branches: 0 }[name];
+            const count = { conflicts: state.conflicts, changes: state.changed, history: 0, branches: 0, board: 0 }[name];
             return (
               <button
                 key={name}
@@ -105,6 +108,7 @@ export function ProjectView({ project, summary, onChanged, onMenu }: Props) {
           {data && tab === 'branches' && (
             <BranchesView project={project} status={data} refresh={refresh} onIntegrate={state.setSource} />
           )}
+          {data && tab === 'board' && <BoardView key={project.id} project={project} />}
         </main>
       </div>
       {assistant && <Assistant project={project} onClose={() => setAssistant(false)} />}

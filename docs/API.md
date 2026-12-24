@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，72 个路径、83 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，79 个路径、91 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -41,7 +41,7 @@
 
 ## 重复请求
 
-`POST` 可以带 `Idempotency-Key`。10 分钟内用同一个键重发同一个请求，会得到第一次的回答，不会再执行一次；同一个键用于不同的请求时返回 `20003_key_reused`。`/assist/` 下的请求不支持，因为它们不改变任何东西。
+`POST` 可以带 `Idempotency-Key`。10 分钟内用同一个键重发同一个请求，会得到第一次的回答，不会再执行一次；同一个键用于不同的请求时返回 `20003_key_reused`。`/assist/` 下的请求不支持：它们不改变仓库，`/assist/board` 重做一次也只是换掉上一次的归纳。
 
 ## 分页
 
@@ -142,6 +142,20 @@
 | `GET /skill-market/detail?id` | 说明、全部文件、扫描结论、`hash` |
 | `POST /skill-market/install?project` | `{ id, hash, agents }`；内容有变化时返回 `skill_changed` |
 
+## 看板（前缀 `/projects/{id}/board`）
+
+除 `/lookup` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above }`，卡片按时间从新到旧。
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET` | 保存的看板，不读取对话 |
+| `POST /scan` | `{ above? }`，读取对话并更新。`above` 决定以后是否包括上级文件夹，不写或为 `null` 时沿用上次的选择 |
+| `GET /lookup?text` | 相似的卡片和以前的提问，最多 5 条，最像的在前 |
+| `POST /cards` | `{ title, note, stage }`，自己记一张 |
+| `PUT /cards/{card}` | 同上，修改或移动。`stage` 为 `dropped` 表示放弃 |
+| `DELETE /cards/{card}` | 只能删除自己记的；其他卡片返回 `bad_request`，请改为放弃 |
+| `DELETE /summary` | 撤销模型的归纳 |
+
 ## 模型
 
 | 方法与路径 | 内容 |
@@ -160,6 +174,7 @@
 | `/integration` | `{ source, language }` | 字符串 |
 | `/conflict` | `{ path, language }` | `{ summary, checks, blocks }`，不写文件 |
 | `/chat` | `{ messages, language }` | 字符串 |
+| `/board` | `{ language }` | 整个看板。先重新读取对话；没有对话时返回 `no_conversations` |
 
 回答是 `application/x-ndjson`，每行一个 JSON：
 

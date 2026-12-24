@@ -15,6 +15,7 @@ mod run;
 mod signature;
 mod sync;
 mod tag;
+mod worktree;
 
 use std::path::{Path, PathBuf};
 

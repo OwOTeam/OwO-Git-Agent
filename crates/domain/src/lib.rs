@@ -5,6 +5,7 @@
 //! as an `internal/domain` package that imports only the standard library.
 
 pub mod advice;
+pub mod board;
 pub mod codes;
 pub mod conflict;
 pub mod diff;

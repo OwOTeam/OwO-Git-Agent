@@ -4,6 +4,7 @@ import {
   GitBranch,
   History,
   MessageCircle,
+  SquareKanban,
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import { Bar } from './Bar';
 import { Columns } from './Columns';
 import { FrameProvider } from './frame';
 import { Btn, Icon, IconBtn, Loading, Problem, Seg } from './kit';
+import { BoardPane } from './panes/BoardPane';
 import { BranchesPane } from './panes/BranchesPane';
 import { ChangesPane } from './panes/ChangesPane';
 import { ConflictsPane } from './panes/ConflictsPane';
@@ -29,6 +31,7 @@ const ICONS: Record<Tab, LucideIcon> = {
   changes: FileDiff,
   history: History,
   branches: GitBranch,
+  board: SquareKanban,
 };
 
 interface Props {
@@ -66,7 +69,7 @@ export function ProjectFrame({ project, summary, onChanged, covered, sideToggle 
     setAsking(false);
     setSee('left');
   };
-  const count = (name: Tab) => ({ conflicts: state.conflicts, changes: state.changed, history: 0, branches: 0 })[name];
+  const count = (name: Tab) => ({ conflicts: state.conflicts, changes: state.changed, history: 0, branches: 0, board: 0 })[name];
   const options = tabs.map((name) => ({ id: name, label: t(`tab.${name}`), count: count(name) }));
   const common = data && { project, status: data, refresh };
 
@@ -143,6 +146,7 @@ export function ProjectFrame({ project, summary, onChanged, covered, sideToggle 
               onSource={setSource}
             />
           )}
+          {common && tab === 'board' && <BoardPane project={project} />}
         </FrameProvider>
       </div>
       <Bar

@@ -1,0 +1,181 @@
+//! Recognises work that was already done, planned or asked for.
+
+use serde::Serialize;
+
+use super::likeness::{Likeness, Parts, parts};
+use super::{Agent, Board, Card, Stage, Talk, shorten};
+
+/// Good enough to be shown next to a card.
+const ALIKE: f64 = 0.6;
+/// While the user types, a weaker hint is still welcome.
+const WORTH_A_LOOK: f64 = 0.45;
+const MAX_HITS: usize = 5;
+const QUOTE_CHARS: usize = 160;
+
+/// Another card that may be about the same thing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Alike {
+    pub id: String,
+    pub title: String,
+    pub stage: Stage,
+}
+
+/// A card as it is shown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Shown {
+    #[serde(flatten)]
+    pub card: Card,
+    pub alike: Option<Alike>,
+}
+
+/// An earlier card or request that resembles what the user types.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Hit {
+    /// `None` for a request in a conversation.
+    pub card: Option<String>,
+    pub stage: Option<Stage>,
+    pub agent: Option<Agent>,
+    /// Title of the card or the conversation.
+    pub title: String,
+    pub quote: String,
+    pub at: String,
+}
+
+impl Board {
+    /// The cards to show, latest first. Open ones say if something like them
+    /// was already done, begun or decided against.
+    pub fn shown(&self) -> Vec<Shown> {
+        let mut cards: Vec<&Card> = self
+            .cards
+            .iter()
+            .filter(|card| !self.is_covered(card))
+            .collect();
+        cards.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        let known: Vec<Parts> = cards.iter().map(|card| parts(&card.title)).collect();
+        let likeness = Likeness::of(&known);
+        let open = |card: &Card| matches!(card.stage, Stage::Idea | Stage::Planned);
+        let alike = |index: usize| {
+            let others = cards.iter().zip(&known).filter(|(card, _)| !open(card));
+            let scored = others.map(|(card, parts)| (likeness.score(&known[index], parts), card));
+            let (score, card) = scored.max_by(|a, b| a.0.total_cmp(&b.0))?;
+            (score >= ALIKE).then(|| Alike {
+                id: card.id.clone(),
+                title: card.title.clone(),
+                stage: card.stage,
+            })
+        };
+        let shown = cards.iter().enumerate().map(|(index, card)| Shown {
+            card: (*card).clone(),
+            alike: if open(card) { alike(index) } else { None },
+        });
+        shown.collect()
+    }
+}
+
+/// Searches cards and every earlier request, best match first.
+pub fn lookup(text: &str, board: &Board, talks: &[Talk]) -> Vec<Hit> {
+    let wanted = parts(text);
+    let mut hits = Vec::new();
+    for card in board.cards.iter().filter(|card| !board.is_covered(card)) {
+        let hit = Hit {
+            card: Some(card.id.clone()),
+            stage: Some(card.stage),
+            agent: None,
+            title: card.title.clone(),
+            quote: shorten(&card.note, QUOTE_CHARS),
+            at: card.updated_at.clone(),
+        };
+        hits.push((parts(&format!("{}\n{}", card.title, card.note)), hit));
+    }
+    for talk in talks {
+        for ask in &talk.requests {
+            for line in ask
+                .text
+                .lines()
+                .filter(|line| !line.trim_start().starts_with('>'))
+            {
+                let hit = Hit {
+                    card: None,
+                    stage: None,
+                    agent: Some(talk.agent),
+                    title: talk.title.clone(),
+                    quote: shorten(line, QUOTE_CHARS),
+                    at: ask.at.clone(),
+                };
+                hits.push((parts(line), hit));
+            }
+        }
+    }
+    let likeness = Likeness::of(hits.iter().map(|(parts, _)| parts));
+    let mut scored: Vec<(f64, Hit)> = hits
+        .into_iter()
+        .map(|(parts, hit)| (likeness.score(&wanted, &parts), hit))
+        .filter(|(score, _)| *score >= WORTH_A_LOOK)
+        .collect();
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| b.1.at.cmp(&a.1.at)));
+    let mut best: Vec<Hit> = Vec::new();
+    for (_, hit) in scored {
+        // Copies of a conversation repeat the same words.
+        if best.len() < MAX_HITS && !best.iter().any(|known| known.at == hit.at) {
+            best.push(hit);
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Ask;
+    use super::*;
+
+    fn board(cards: &[(&str, Stage)]) -> Board {
+        let cards = cards.iter().enumerate().map(|(index, (title, stage))| {
+            let at = format!("2026-12-{:02}", index + 1);
+            Card::manual(index.to_string(), title, "", *stage, &at)
+        });
+        Board {
+            cards: cards.collect(),
+            ..Board::default()
+        }
+    }
+
+    #[test]
+    fn an_open_card_names_the_one_that_was_already_done() {
+        let board = board(&[
+            ("用户列表按登录时间排序", Stage::Done),
+            ("用户列表增加登录时间排序", Stage::Idea),
+            ("导出审计日志为表格", Stage::Idea),
+        ]);
+        let shown = board.shown();
+        let alike = |index: usize| shown[index].alike.as_ref().map(|alike| alike.id.as_str());
+        assert_eq!((alike(0), alike(1), alike(2)), (None, Some("0"), None));
+    }
+
+    #[test]
+    fn finds_earlier_requests_while_typing() {
+        let talk = Talk {
+            agent: Agent::Codex,
+            id: "t".to_owned(),
+            title: "登录".to_owned(),
+            requests: vec![Ask {
+                at: "2026-12-05".to_owned(),
+                text: "先修登录。\n用户列表里显示上次登录的 IP 地址".to_owned(),
+                ..Ask::default()
+            }],
+            offers: Vec::new(),
+            updated_at: "2026-12-05".to_owned(),
+        };
+        let board = board(&[("暗色主题", Stage::Done)]);
+        let hits = lookup(
+            "在用户列表显示登录 IP 地址",
+            &board,
+            std::slice::from_ref(&talk),
+        );
+        assert_eq!(hits.len(), 1);
+        assert_eq!(
+            (hits[0].agent, hits[0].title.as_str()),
+            (Some(Agent::Codex), "登录")
+        );
+        assert!(lookup("支付接口对接", &board, &[talk]).is_empty());
+    }
+}

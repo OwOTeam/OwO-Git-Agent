@@ -5,7 +5,7 @@ import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
-export type Tab = 'conflicts' | 'changes' | 'history' | 'branches';
+export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'board';
 
 /** One project: its state, the open tab and the contact with its remote. */
 export function useProject(project: Project, summary: Summary | undefined, onChanged: () => Promise<void>) {
@@ -31,8 +31,8 @@ export function useProject(project: Project, summary: Summary | undefined, onCha
   }, [hasConflicts]);
   const tab: Tab = chosen === 'conflicts' && !hasConflicts ? 'changes' : chosen;
   const tabs: Tab[] = hasConflicts
-    ? ['conflicts', 'changes', 'history', 'branches']
-    : ['changes', 'history', 'branches'];
+    ? ['conflicts', 'changes', 'history', 'branches', 'board']
+    : ['changes', 'history', 'branches', 'board'];
 
   const fetch = () => run('fetch', () => api.post(`${base}/fetch`).finally(refresh));
   const pull = () =>

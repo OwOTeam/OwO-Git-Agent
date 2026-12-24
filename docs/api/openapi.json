@@ -3927,6 +3927,496 @@
      }
     }
    }
+  },
+  "/projects/{id}/board": {
+   "get": {
+    "summary": "The saved board; reads no conversations",
+    "operationId": "getProjectsIdBoard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/scan": {
+   "post": {
+    "summary": "Read the conversations about the project and update the board",
+    "operationId": "postProjectsIdBoardScan",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "above": {
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "Include the folder above from now on; null keeps the last decision"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/lookup": {
+   "get": {
+    "summary": "Earlier cards and requests that resemble a text",
+    "operationId": "getProjectsIdBoardLookup",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "text",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "card",
+           "stage",
+           "agent",
+           "title",
+           "quote",
+           "at"
+          ],
+          "properties": {
+           "card": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "stage": {
+            "oneOf": [
+             {
+              "$ref": "#/components/schemas/Stage"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "agent": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "enum": [
+             "claude",
+             "codex",
+             null
+            ]
+           },
+           "title": {
+            "type": "string"
+           },
+           "quote": {
+            "type": "string"
+           },
+           "at": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/cards": {
+   "post": {
+    "summary": "Write down a card",
+    "operationId": "postProjectsIdBoardCards",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "title",
+         "note",
+         "stage"
+        ],
+        "properties": {
+         "title": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 4000
+         },
+         "stage": {
+          "$ref": "#/components/schemas/Stage"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/cards/{card}": {
+   "put": {
+    "summary": "Change or move a card",
+    "operationId": "putProjectsIdBoardCardsCard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "title",
+         "note",
+         "stage"
+        ],
+        "properties": {
+         "title": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 4000
+         },
+         "stage": {
+          "$ref": "#/components/schemas/Stage"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Delete a card written by the user",
+    "operationId": "deleteProjectsIdBoardCardsCard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/summary": {
+   "delete": {
+    "summary": "Take back what a model changed",
+    "operationId": "deleteProjectsIdBoardSummary",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/assist/board": {
+   "post": {
+    "summary": "Let the model tidy up the board",
+    "operationId": "postProjectsIdAssistBoard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "language"
+        ],
+        "properties": {
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "One JSON object per line: progress, then the result or an error",
+      "content": {
+       "application/x-ndjson": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "thinking"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "text"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "text"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "result"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "done"
+             ]
+            },
+            "result": {
+             "$ref": "#/components/schemas/Board"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "error"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "error"
+             ]
+            },
+            "error": {
+             "$ref": "#/components/schemas/Error"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -6203,6 +6693,263 @@
      },
      "hash": {
       "type": "string"
+     }
+    }
+   },
+   "Stage": {
+    "type": "string",
+    "enum": [
+     "idea",
+     "planned",
+     "doing",
+     "done",
+     "dropped"
+    ]
+   },
+   "CardSource": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agent",
+     "talk",
+     "title",
+     "at",
+     "quote"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "talk": {
+      "type": "string",
+      "description": "Id of the conversation"
+     },
+     "title": {
+      "type": "string"
+     },
+     "at": {
+      "type": "string"
+     },
+     "quote": {
+      "type": "string"
+     }
+    }
+   },
+   "Card": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "note",
+     "stage",
+     "origin",
+     "reason",
+     "open_steps",
+     "sources",
+     "edited",
+     "found_stage",
+     "merged_into",
+     "updated_at",
+     "alike"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     },
+     "stage": {
+      "$ref": "#/components/schemas/Stage"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "manual",
+       "talk",
+       "leftover",
+       "model"
+      ]
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "marked",
+       "waiting",
+       "paused",
+       "answered",
+       "steps_left",
+       "unanswered",
+       "resting",
+       "mentioned",
+       "offered",
+       "postponed",
+       "taken_up",
+       null
+      ],
+      "description": "Why it is in its column; null for cards of the user or a model"
+     },
+     "open_steps": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/CardSource"
+      }
+     },
+     "edited": {
+      "type": "boolean"
+     },
+     "found_stage": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Stage"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Where the rules had put it when the user moved it"
+     },
+     "merged_into": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "alike": {
+      "oneOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "title",
+         "stage"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "stage": {
+          "$ref": "#/components/schemas/Stage"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Another card that may be about the same thing"
+     }
+    }
+   },
+   "Board": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "cards",
+     "scanned_at",
+     "talks",
+     "overview",
+     "above"
+    ],
+    "properties": {
+     "cards": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Card"
+      }
+     },
+     "scanned_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "talks": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "overview": {
+      "oneOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "text",
+         "at",
+         "left_out"
+        ],
+        "properties": {
+         "text": {
+          "type": "string"
+         },
+         "at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "left_out": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "above": {
+      "oneOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "folder",
+         "talks",
+         "used"
+        ],
+        "properties": {
+         "folder": {
+          "type": "string"
+         },
+         "talks": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "used": {
+          "type": "boolean"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    }

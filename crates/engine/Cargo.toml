@@ -17,6 +17,8 @@ async-trait = "0.1.92"
 directories = "6.0.0"
 getrandom = "0.4.4"
 keyring = "4.2.0"
+# Conversations of Codex are packed. Written in Rust, so no C compiler is needed.
+ruzstd = "0.9.1"
 tempfile = "3.27.0"
 # Changes settings of agents without losing comments.
 toml_edit = "0.25.22"

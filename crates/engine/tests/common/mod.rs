@@ -1,6 +1,8 @@
 //! Real repositories in temporary folders.
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod server;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

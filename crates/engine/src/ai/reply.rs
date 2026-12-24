@@ -46,7 +46,7 @@ fn conflict_schema() -> Value {
 }
 
 /// Some local models wrap JSON in a code fence or add a sentence around it.
-fn json_part(reply: &str) -> &str {
+pub fn json_part(reply: &str) -> &str {
     match (reply.find('{'), reply.rfind('}')) {
         (Some(start), Some(end)) if start < end => &reply[start..=end],
         _ => reply,

@@ -161,4 +161,9 @@ pub(super) const CODES: &[Code] = &[
         "skill_changed",
         "The skill changed since it was shown",
     ),
+    code(
+        30_501,
+        "no_conversations",
+        "There are no conversations about this project",
+    ),
 ];

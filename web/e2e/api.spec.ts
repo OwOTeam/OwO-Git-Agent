@@ -3,6 +3,7 @@ import Ajv, { type ValidateFunction } from 'ajv/dist/2020.js';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from './outside';
+import { talk } from './talks';
 import { diverged, expect, type World } from './world';
 
 const contract = JSON.parse(readFileSync(join(import.meta.dirname, '../../docs/api/openapi.json'), 'utf8'));
@@ -159,6 +160,19 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/conflicts/resolve', {}, { path: 'greeting.txt', whole: 'ours' });
   await on('post', '/operation', {}, { step: 'continue' });
   await on('post', '/assist/chat', {}, { messages: [{ speaker: 'user', text: '?' }], language: 'en' });
+
+  await on('get', '/board');
+  talk(world, repo, 'a', { title: '[WIP] Greeting', request: 'Greet everybody', reply: 'Done.\n\nNot done yet:\n- Greet in German\n' });
+  await on('post', '/board/scan', {}, {});
+  const board = await on('post', '/board/cards', {}, { title: 'Greet in French', note: '', stage: 'idea' });
+  const card = board.data.cards.find((item: { origin: string }) => item.origin === 'manual').id;
+  await on('put', '/board/cards/{card}', { card }, { title: 'Greet in French', note: 'later', stage: 'planned' });
+  await on('get', '/board/lookup', { text: 'greet everybody in German' });
+  model.reply = JSON.stringify({ overview: 'o', cards: [{ title: 't', note: 'n', stage: 'doing', conversations: [1], replaces: [1] }] });
+  await on('post', '/assist/board', {}, { language: 'en' });
+  model.reply = 'ok';
+  await on('delete', '/board/summary');
+  await on('delete', '/board/cards/{card}', { card });
   await on('post', '/fetch');
   await on('post', '/pull');
   await on('post', '/push', {}, { mode: 'normal' });

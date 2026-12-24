@@ -3,6 +3,7 @@
 //! Handlers only translate between HTTP and the engine.
 
 mod assist;
+mod board;
 mod branches;
 mod changes;
 mod github;
@@ -74,6 +75,7 @@ pub fn router(app: App) -> Router {
         .merge(branches::routes())
         .merge(integration::routes())
         .merge(assist::routes())
+        .merge(board::routes())
         .merge(settings::routes())
         .merge(signing::routes())
         .merge(tags::routes())

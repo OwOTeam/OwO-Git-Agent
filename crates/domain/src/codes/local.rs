@@ -93,4 +93,5 @@ pub(super) const CODES: &[Code] = &[
     ),
     code(20_409, "unknown_skill", "The skill does not exist"),
     code(20_410, "file_missing", "The file does not exist there"),
+    code(20_450, "unknown_card", "The card is not on the board"),
 ];

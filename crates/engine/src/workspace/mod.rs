@@ -2,6 +2,7 @@
 //! command line or, later, a desktop window.
 
 mod assistant;
+mod board;
 mod fetching;
 mod github;
 mod logo;
@@ -18,6 +19,7 @@ use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 use tokio::sync::{OwnedMutexGuard, Semaphore};
 
+pub use board::BoardView;
 pub use github::{AccountSource, GitHubState};
 pub use logo::{Picture, ProjectLogo};
 pub use providers::{ProviderChange, ProviderView};
@@ -49,6 +51,7 @@ pub struct Workspace {
     skill_places: skills::SkillPlaces,
     /// Settings files of agents are changed one at a time.
     skill_lock: tokio::sync::Mutex<()>,
+    boards: board::Boards,
 }
 
 /// Locks by project id.
@@ -105,6 +108,7 @@ impl Workspace {
             github: github::Access::new(&home),
             skill_places: skills::SkillPlaces::new(&home),
             skill_lock: tokio::sync::Mutex::default(),
+            boards: board::Boards::new(&home),
             home,
         })
     }

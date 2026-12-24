@@ -12,6 +12,7 @@ pub mod github;
 pub mod gpg;
 pub mod skills;
 pub mod store;
+pub mod talks;
 pub mod workspace;
 
 pub use error::{EngineError, Result};
