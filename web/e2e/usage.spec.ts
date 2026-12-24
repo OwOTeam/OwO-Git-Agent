@@ -37,6 +37,9 @@ function earlier(world: World, project: string) {
     line(3, 'ollama', 'qwen3:8b', 'board', 12_000, 0),
     line(5, 'custom', 'house-model', 'conflict', 5000, null),
     line(6, 'custom', 'house-model', 'test', 20, null),
+    // Agents are counted for themselves.
+    line(2, 'codex', 'gpt-codex', 'task', 7000, null),
+    line(2, 'claude-code', 'claude-opus-5-6', 'task', 30_000, null),
   ];
   const folder = join(world.folder, 'home/usage');
   mkdirSync(folder, { recursive: true });
@@ -167,6 +170,29 @@ test('a day of the calendar shows its usage and credit', async ({ page, world, u
   await expect(page.getByRole('button', { name: 'Day before' })).toBeDisabled();
   await page.getByRole('button', { name: 'Back to the totals' }).click();
   await expect(total).toContainText('Requests39');
+});
+
+test('the calendar shows agents without a price', async ({ page, world, ui }) => {
+  const id = await start(page, world);
+  earlier(world, id);
+  credit(world);
+  await page.reload();
+  await openUsage(page);
+  await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Agents' }).click();
+  const calendar = page.getByRole('application', { name: /^Tokens per day/ });
+  await expect(calendar.locator('.heat__slot:not([data-level="0"])')).toHaveCount(1);
+  const total = page.locator('.usage-total');
+  await expect(total).toContainText('Requests2');
+  await expect(total).not.toContainText('Cost');
+  const day = new Date(Date.now() - 2 * DAY * 1000).toISOString().slice(0, 10);
+  await calendar.locator(`[data-day="${day}"]`).click();
+  const agents = page.getByRole('list', { name: 'By agent' });
+  await expect(agents.getByRole('listitem')).toHaveCount(2);
+  await expect(agents.getByRole('listitem').first()).toContainText('Claude Code');
+  await expect(agents).not.toContainText('Cost unknown');
+  await expect(page.getByRole('list', { name: 'Credit on that day' })).toHaveCount(0);
+  await expect(page.getByText('Nothing is known about the credit')).toHaveCount(0);
+  await check(page, `${ui}-usage-agents`);
 });
 
 test('the usage fits everywhere', async ({ page, world, ui }) => {
