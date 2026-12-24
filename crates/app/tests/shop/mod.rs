@@ -1,6 +1,6 @@
 //! The computer of a user, and the place that new versions come from.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -141,7 +141,7 @@ impl World {
         if folder.join("window").exists() {
             command.arg("--shell").arg(folder.join("window"));
         }
-        assert!(command.status().unwrap().success());
+        assert!(start(&mut command).wait().unwrap().success());
     }
 
     /// Offers this program as the version `later`.
@@ -194,7 +194,7 @@ impl World {
 
     pub async fn start(&mut self) {
         let mut command = self.command(&self.installed());
-        self.service = Some(command.arg("serve").spawn().unwrap());
+        self.service = Some(start(command.arg("serve")));
         self.wait("the service", async || self.version().await.is_some())
             .await;
     }
@@ -252,6 +252,19 @@ impl Drop for World {
                 .args(["/F", "/IM", PROGRAM])
                 .status();
             let _ = self.command(&self.installed()).arg("uninstall").status();
+        }
+    }
+}
+
+/// Another test can start a program just while this one writes the file. For a
+/// moment, the new process has it open too, and Linux calls it busy.
+fn start(command: &mut Command) -> Child {
+    loop {
+        match command.spawn() {
+            Err(error) if error.kind() == ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            started => return started.unwrap(),
         }
     }
 }
