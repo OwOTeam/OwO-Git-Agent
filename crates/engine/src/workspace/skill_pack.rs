@@ -2,23 +2,23 @@
 
 use std::path::Path;
 
+use owo_git_domain::model::RepoEntry;
 use owo_git_domain::skill_pack::CopyState;
 use serde::Serialize;
 
 use super::skills::waiting;
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
-use crate::skills::{Pack, PackOrder, PackPlace};
+use crate::git::Git;
+use crate::skills::{Pack, PackOrder, PackPlace, Skills, write_source};
 
 /// What happened, or has to be decided, when a project is opened.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct PackCheck {
     /// Nobody has decided yet whether the agents should get it here.
     pub ask: bool,
-    /// Copies for all projects were brought up to date.
-    pub updated_user: bool,
-    /// Copies in the project were, which changes files in it.
-    pub updated_project: bool,
+    /// The agents of this project have a newer one than before.
+    pub updated: bool,
     pub version: String,
 }
 
@@ -31,47 +31,52 @@ pub struct PackDone {
 impl Workspace {
     pub async fn skill_pack(&self, project: Option<&str>) -> Result<Pack> {
         let skills = self.skills_of(project)?;
-        waiting(move || Ok(skills.pack())).await
+        let data = self.home().data.clone();
+        waiting(move || Ok(skills.pack(&data))).await
     }
 
-    /// Runs whenever a project is opened. Copies follow the version of the
-    /// program, but only where the user has agreed, and never while a merge or
-    /// a rebase is unfinished.
+    /// Runs whenever a project is opened. What is linked follows the version of
+    /// the program at once. Copies in the project do so only where the user has
+    /// agreed, and never while a merge or a rebase is unfinished.
     pub async fn check_skill_pack(&self, project: &str) -> Result<PackCheck> {
         let repo = self.repo(project)?;
         let pack = self.skill_pack(Some(project)).await?;
-        let older = |places: &[PackPlace]| places.iter().any(|it| it.state == CopyState::Older);
-        let copied = pack
-            .user
-            .iter()
-            .chain(&pack.project)
-            .any(PackPlace::has_copy);
+        let everywhere = || pack.user.iter().chain(&pack.project);
         let mut check = PackCheck {
             ask: self.settings().offer_skill_pack
                 && repo.skill_pack.is_none()
-                && !copied
+                && !everywhere().any(PackPlace::has_copy)
                 && !pack.project.is_empty()
                 && Path::new(&repo.path).is_dir(),
-            version: pack.version,
+            version: pack.version.clone(),
             ..PackCheck::default()
         };
-        if older(&pack.user) {
-            let skills = self.skills_of(None)?;
+        let data = self.home().data.clone();
+        let old = |place: &PackPlace| place.state == CopyState::Older;
+        if everywhere().any(|place| place.linked && old(place)) {
+            let data = data.clone();
             let _guard = self.skill_lock.lock().await;
-            check.updated_user = waiting(move || skills.refresh_pack()).await?;
+            waiting(move || write_source(&data, false)).await?;
+            check.updated = true;
         }
-        if older(&pack.project) && repo.skill_pack == Some(true) {
+        let copied = |places: &[PackPlace]| places.iter().any(|it| old(it) && !it.linked);
+        if copied(&pack.user) {
+            let (skills, data) = (self.skills_of(None)?, data.clone());
+            let _guard = self.skill_lock.lock().await;
+            check.updated |= waiting(move || skills.refresh_pack(&data)).await?;
+        }
+        if copied(&pack.project) && repo.skill_pack == Some(true) {
             let (git, _changes) = self.git_exclusive(project).await?;
             if git.operation().await?.is_none() {
                 let skills = self.skills_of(Some(project))?;
                 let _guard = self.skill_lock.lock().await;
-                check.updated_project = waiting(move || skills.refresh_pack()).await?;
+                check.updated |= waiting(move || skills.refresh_pack(&data)).await?;
             }
         }
         Ok(check)
     }
 
-    /// Copies the skill into the project, or into the folders of the user.
+    /// Links the skill into the project, or into the folders of the user.
     pub async fn install_skill_pack(
         &self,
         project: Option<&str>,
@@ -99,8 +104,8 @@ impl Workspace {
         install: bool,
     ) -> Result<PackDone> {
         let skills = self.skills_of(project)?;
-        let kept = self.home().data.join("replaced");
-        let _changes = match project {
+        let data = self.home().data.clone();
+        let changes = match project {
             Some(id) => {
                 let path = self.repo(id)?.path;
                 if !Path::new(&path).is_dir() {
@@ -111,17 +116,21 @@ impl Workspace {
             None => None,
         };
         let _guard = self.skill_lock.lock().await;
-        let (kept, left) = waiting(move || {
+        let (kept, left, paths) = waiting(move || {
+            let paths = skills.pack_paths(&order.folders);
             let kept = if install {
-                skills.install_pack(&order, &kept)?
+                skills.install_pack(&order, &data)?
             } else {
-                skills.remove_pack(&order.folders, &kept)?
+                skills.remove_pack(&order.folders, &data)?
             };
-            Ok((kept, skills.pack()))
+            Ok((kept, skills.pack(&data), paths))
         })
         .await?;
-        if let Some(id) = project {
+        if let (Some(id), Some((git, _))) = (project, &changes) {
+            // The link leads to a folder of this computer, so it is not for
+            // others. Everybody who opens the project is asked.
             self.remember_answer(id, &left)?;
+            git.hide(&paths, install).await?;
         }
         Ok(PackDone { kept })
     }
@@ -132,5 +141,36 @@ impl Workspace {
         let mut entry = registry.get(project)?;
         entry.skill_pack = Some(pack.project.iter().any(PackPlace::has_copy));
         registry.update(entry).map(drop)
+    }
+
+    /// A task has a folder of its own, where files that Git does not see are
+    /// missing. Without the skill, the task still works.
+    pub(super) async fn link_skill_pack(&self, repo: &RepoEntry, folder: &Path) {
+        if repo.skill_pack != Some(true) {
+            return;
+        }
+        let Ok(pack) = self.skill_pack(Some(&repo.id)).await else {
+            return;
+        };
+        let linked = pack.project.iter().filter(|place| place.linked);
+        let folders: Vec<String> = linked.map(|place| place.folder.to_owned()).collect();
+        let (Some(user), false) = (self.skill_places.user.clone(), folders.is_empty()) else {
+            return;
+        };
+        let skills = Skills::new(user, Some(folder.to_path_buf()));
+        let data = self.home().data.clone();
+        let done = waiting(move || {
+            let paths = skills.pack_paths(&folders);
+            let replace = false;
+            skills.install_pack(&PackOrder { folders, replace }, &data)?;
+            Ok(paths)
+        });
+        let done = match done.await {
+            Ok(paths) => Git::new(folder).hide(&paths, true).await,
+            Err(error) => Err(error),
+        };
+        if let Err(error) = done {
+            tracing::warn!(%error, "a task works without the skill of the program");
+        }
     }
 }

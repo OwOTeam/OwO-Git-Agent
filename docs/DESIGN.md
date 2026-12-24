@@ -111,7 +111,7 @@
 | FR-79 | 用 ChatGPT 账号登录，使用订阅额度 | `engine/chatgpt`、`workspace/chatgpt.rs`、`features/services/ChatGptAccount` | `chatgpt.rs`、`helpers.spec` |
 | FR-80 | 从失败的 CI、Issue 和看板卡片直接交给智能体；做完后运行检查，没通过就退回再改 | `logic/handover.ts`、`workspace/tasks/check.rs` | `tasks.rs`、`helpers.spec` |
 | FR-81 | “关于”页：简介、版本、仓库、开发者、许可证、技术栈和第三方组件 | `logic/about.ts`、`features/about`、`scripts/third_party.py` | `about.test`、`about.spec` |
-| FR-82 | 内置的通用技能包：按项目询问，装进项目或用户文件夹，随程序更新，改过的不覆盖 | `skills/work-with-owo-git-agent`、`domain/skill_pack.rs`、`skills/pack.rs`、`workspace/skill_pack.rs`、`logic/skillPack.ts`、`features/pack` | `skill_pack.rs`（规则和文件各一份）、`skill_words.rs`、`pack.spec` |
+| FR-82 | 内置的通用技能包：按项目询问，用链接装进项目或用户文件夹，有全局开关，随程序更新，改过的不覆盖 | `skills/work-with-owo-git-agent`、`domain/skill_pack.rs`、`skills/pack.rs`、`skills/pack_files.rs`、`git/hide.rs`、`workspace/skill_pack.rs`、`logic/skillPack.ts`、`features/pack` | `skill_pack.rs`（规则和文件各一份）、`skill_words.rs`、`pack.spec` |
 
 ### 质量
 
@@ -672,25 +672,34 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 [ADR-0029](adr/0029-built-in-skill-for-agents.md)。
 
 ```
- skills/work-with-owo-git-agent ──编译──▶ skills/pack.rs ──▶ <项目>/.claude/skills、.agents/skills
-                                                │            或 ~/.claude/skills、~/.agents/skills
- 打开项目 ─▶ POST /skill-pack/check ─▶ 更新没改过的旧副本；还没决定就询问
+ skills/work-with-owo-git-agent ──编译──▶ <数据文件夹>/skills/work-with-owo-git-agent   只有这一份
+                                                ▲ 链接            ▲ 链接             ▲ 链接
+                             <项目>/.claude/skills   <项目>/.agents/skills   ~/.claude/skills、~/.agents/skills
+ 打开项目 ─▶ POST /skill-pack/check ─▶ 更新那一份；还没决定就询问
 ```
+
+- **链接**：安装就是放一个指向数据文件夹的软链接，所以程序更新后只写一次，全部项目同时更新。数据文件夹被清空时，下次打开项目会补上。
+- **不进 Git**：链接里有这台电脑上的绝对路径，所以安装时把它写进 `.git/info/exclude`（`git/hide.rs`），移除时删掉这一行。这个文件不会提交，对项目的全部 worktree 都有效。
+- **退回副本**：不能建立链接时（Windows 没有打开开发者模式，或者磁盘不支持）改放副本，同样不进 Git，打开项目时更新。别人提交到项目里的也是副本，更新后仍然是文件，不会变成链接。
+- **任务自己的文件夹**：新的 worktree 里没有 Git 忽略的文件，所以开始任务时再放一次链接。用户自己建的 worktree 不管，打开全局开关就都能用。
+- **全局开关**：设置里的“用于所有项目”就是用户文件夹里的链接，没有另外保存状态；打开后不再逐个项目询问。
 
 | 状态 | 判断 | 打开项目时 |
 | --- | --- | --- |
 | `missing` | 没有这个文件夹 | 没决定过就问 |
 | `current` | 内容和程序自带的一样，版本号不同也算 | 不动 |
-| `older` | 和自己的校验和一致，版本较旧 | 更新并提示 |
+| `older` | 和自己的校验和一致，版本较旧；链接指向的内容不见了也算 | 更新并提示 |
 | `newer` | 和自己的校验和一致，版本较新 | 不动 |
-| `edited` | 和自己的校验和不一致，或者是链接 | 不动，由用户在设置里换 |
+| `edited` | 和自己的校验和不一致，或者是指向别处的链接 | 不动，由用户在设置里换 |
 
+- 状态之外还有 `linked`：是不是指向程序的那一份。改了链接里的文件就是改了那一份，所有用到它的地方都显示“你改过”。
 - 校验和包括全部文件的路径和内容，不包括 `version` 和 `checksum` 这两行，换行符先统一。它只用来发现改动，不能防止有人故意伪造。以 `.` 开头的文件不算。
-- 回答存在 `RepoEntry::skill_pack`：安装就是“要”，移除就是“不要”，没有回答是空。只有“要”的项目才自动更新，所以克隆来的副本不会被悄悄改动。`Settings::offer_skill_pack` 是总开关；从用户文件夹移除最后一份时，界面把它关掉。
+- 回答存在 `RepoEntry::skill_pack`：安装就是“要”，移除就是“不要”，没有回答是空。项目里的副本只在“要”的项目里自动更新，合并或变基没做完时不更新，所以克隆来的副本不会被悄悄改动。`Settings::offer_skill_pack` 决定要不要询问。
 - 写入前先核对全部文件夹，有一个不行就都不写：文件夹必须是列出过的，解析链接后仍在项目里。新内容先写在旁边再改名，不会出现写了一半的副本。
-- 换掉或移除改过的副本时，先复制到数据文件夹的 `replaced/`，并显示位置。
+- 换掉改过的内容或移除改过的副本时，先复制到数据文件夹的 `replaced/`，并显示位置。移除链接不会丢东西，所以不问。
 - 询问不会盖在别的弹窗上面：等它们关闭才出现，选择 logo 的询问也反过来等它。
 - 技能包里写到的内容由测试和程序比对：看板标记（`title.rs`）、工具的名称和提示的原文（`skill_words.rs`）、文件有没有漏（`pack.rs`）。
+- Claude Code 和 Codex 的文档写明会跟随链接。2026-12-24 用 `codex debug prompt-input` 离线核对过：被 Git 忽略的链接，在项目、worktree 和用户文件夹里都能读到。其他智能体的文档没有写。
 
 ## 6. 数据
 
@@ -718,6 +727,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `desktop/`、`window/` | 自己的窗口、浏览器窗口的配置和缓存；大小在 `desktop/shell.json` |
 | `update.json` | 上次检查更新的时间和结果，是否提醒过，上次安装是否成功 |
 | `updates/` | 只在更新时存在：下载的新版本、旧版本的副本、设置和数据的备份 |
+| `skills/` | 通用技能包唯一的一份，各个项目里的链接都指向它 |
 | `replaced/` | 用户改过、后来被换掉或移除的通用技能包 |
 | `token` | 登录令牌，只有本人可读 |
 | `logs/*.jsonl` | 日志 |

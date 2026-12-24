@@ -1,14 +1,18 @@
-//! The skill that comes with this program: copies it for the agents, and keeps
-//! the copies up to date. It is part of the program, so nothing is downloaded.
+//! The skill that comes with this program: where agents get it, and how it
+//! stays up to date. It is part of the program, so nothing is downloaded.
+//!
+//! There is one real copy, in the data folder. Every other place is a link to
+//! it, so a new version has to be written only once.
 
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::skill::read_skill;
-use owo_git_domain::skill_pack::{CopyState, PackFile, judge, seal, version};
+use owo_git_domain::skill_pack::{CopyState, PackFile, seal, version};
 use serde::{Deserialize, Serialize};
 
+use super::Skills;
 use super::agents::{AGENTS, Agent};
-use super::{Skills, list_files, read_text};
+use super::pack_files::{Found, Way, clear, look, place_below, put};
 use crate::error::{EngineError, Result};
 
 /// The folder. Not the name of the skill for developers of this program.
@@ -54,6 +58,9 @@ pub struct PackPlace {
     /// Names of the agents on this computer that read it.
     pub agents: Vec<&'static str>,
     pub state: CopyState,
+    /// Leads to the copy of this program. Otherwise it is a copy of its own:
+    /// where links are not possible, or because somebody committed it.
+    pub linked: bool,
     pub version: Option<String>,
 }
 
@@ -73,7 +80,17 @@ pub struct PackOrder {
     pub replace: bool,
 }
 
-fn own() -> Vec<PackFile> {
+/// The one real copy, below the data folder of the program.
+pub(super) fn source(data: &Path) -> PathBuf {
+    data.join("skills").join(NAME)
+}
+
+/// What the user had changed, before something else took its place.
+fn kept(data: &Path) -> PathBuf {
+    data.join("replaced")
+}
+
+pub(super) fn own() -> Vec<PackFile> {
     let file = |(path, text): &(&str, &str)| PackFile {
         path: (*path).to_owned(),
         text: (*text).to_owned(),
@@ -82,73 +99,70 @@ fn own() -> Vec<PackFile> {
 }
 
 impl Skills {
-    pub fn pack(&self) -> Pack {
+    /// `data` is the data folder of the program, here and below.
+    pub fn pack(&self, data: &Path) -> Pack {
         let own = own();
+        let source = source(data);
         Pack {
             name: NAME,
             version: version(&own).unwrap_or_default(),
             description: read_skill(&own[0].text, NAME).description,
             files: seal(&own),
-            user: places(&self.home, &self.home, |agent| agent.user_folders),
+            user: places(&self.home, &self.home, &source, |agent| agent.user_folders),
             project: self.project().map_or(Vec::new(), |project| {
-                places(project, &self.home, |agent| agent.project_folders)
+                places(project, &self.home, &source, |agent| agent.project_folders)
             }),
         }
     }
 
     /// The places of the project if there is one, otherwise those of the user.
-    fn scope(&self) -> Vec<PackPlace> {
-        let pack = self.pack();
+    fn scope(&self, data: &Path) -> Vec<PackPlace> {
+        let pack = self.pack(data);
         match self.project {
             Some(_) => pack.project,
             None => pack.user,
         }
     }
 
-    fn root(&self) -> &Path {
-        self.project().unwrap_or(&self.home)
-    }
-
-    /// Writes the skill into these folders, or none of them if one is refused.
-    /// Copies with changes go to `kept`; the answer says where they are.
-    pub fn install_pack(&self, order: &PackOrder, kept: &Path) -> Result<Vec<String>> {
-        let mut targets = Vec::new();
-        for (place, folder) in self.chosen(&order.folders)? {
-            let target = folder.join(NAME);
-            match place.state {
-                CopyState::Current | CopyState::Newer => continue,
-                CopyState::Edited if !order.replace => {
-                    let path = target.display().to_string();
-                    return Err(EngineError::new("skill_exists", path));
-                }
-                state => targets.push((folder, target, state)),
+    /// Links the skill into these folders, or into none if one is refused.
+    /// What the user has changed is kept; the answer says where.
+    pub fn install_pack(&self, order: &PackOrder, data: &Path) -> Result<Vec<String>> {
+        let chosen = self.chosen(&order.folders, data)?;
+        for (place, folder) in &chosen {
+            if place.state == CopyState::Edited && !order.replace {
+                let path = folder.join(NAME).display().to_string();
+                return Err(EngineError::new("skill_exists", path));
             }
         }
-        let mut moved = Vec::new();
-        for (folder, target, state) in targets {
-            std::fs::create_dir_all(&folder)?;
-            // Prepared next to its place, so an incomplete skill is never seen.
-            let prepared = tempfile::Builder::new()
-                .prefix(".owo-new-")
-                .tempdir_in(&folder)?;
-            for file in seal(&own()) {
-                let path = prepared.path().join(&file.path);
-                if let Some(parent) = path.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                std::fs::write(path, file.text)?;
+        // Whoever only adds a link does not touch what is changed there.
+        let renew = chosen.iter().any(|(place, _)| place.linked) && order.replace;
+        let mut moved: Vec<String> = write_source(data, renew)?.into_iter().collect();
+        for (place, folder) in chosen {
+            if place.linked {
+                continue;
             }
-            moved.extend(clear(&target, state, kept)?);
-            std::fs::rename(prepared.keep(), &target)?;
+            if matches!(place.state, CopyState::Current | CopyState::Newer) {
+                continue;
+            }
+            let target = folder.join(NAME);
+            // Files may be a part of the project, and colleagues would lose
+            // them. So they stay files.
+            let way = if target.is_dir() && !target.is_symlink() {
+                Way::Copy
+            } else {
+                Way::Link(source(data))
+            };
+            moved.extend(put(&target, &way, place.state, &kept(data))?);
         }
         Ok(moved)
     }
 
-    /// Takes the skill out of these folders. Changes of the user go to `kept`.
-    pub fn remove_pack(&self, folders: &[String], kept: &Path) -> Result<Vec<String>> {
+    /// Takes the skill out of these folders. The real copy stays, because
+    /// other projects can use it.
+    pub fn remove_pack(&self, folders: &[String], data: &Path) -> Result<Vec<String>> {
         let mut moved = Vec::new();
-        for (place, folder) in self.chosen(folders)? {
-            moved.extend(clear(&folder.join(NAME), place.state, kept)?);
+        for (place, folder) in self.chosen(folders, data)? {
+            moved.extend(clear(&folder.join(NAME), place.state, &kept(data))?);
             if self.project.is_some() {
                 // Only succeeds if nothing else is in there.
                 let _ = std::fs::remove_dir(&folder);
@@ -160,37 +174,30 @@ impl Skills {
 
     /// Brings copies of older versions up to date that nobody has changed.
     /// Says whether there were any.
-    pub fn refresh_pack(&self) -> Result<bool> {
-        let old: Vec<String> = self
-            .scope()
-            .into_iter()
-            .filter(|place| place.state == CopyState::Older)
-            .map(|place| place.folder.to_owned())
-            .collect();
-        if old.is_empty() {
+    pub fn refresh_pack(&self, data: &Path) -> Result<bool> {
+        let old = |place: &PackPlace| place.state == CopyState::Older && !place.linked;
+        let places = self.scope(data).into_iter().filter(old);
+        let folders: Vec<String> = places.map(|place| place.folder.to_owned()).collect();
+        if folders.is_empty() {
             return Ok(false);
         }
-        let order = PackOrder {
-            folders: old,
-            replace: false,
-        };
-        // Nothing is kept: such a copy can be found in the older version.
-        self.install_pack(&order, Path::new(""))?;
+        let replace = false;
+        self.install_pack(&PackOrder { folders, replace }, data)?;
         Ok(true)
     }
 
     /// Only folders that were offered, and only inside the project.
-    fn chosen(&self, folders: &[String]) -> Result<Vec<(PackPlace, PathBuf)>> {
-        let places = self.scope();
+    fn chosen(&self, folders: &[String], data: &Path) -> Result<Vec<(PackPlace, PathBuf)>> {
+        let places = self.scope(data);
         let mut chosen = Vec::new();
         for folder in folders {
             let mut offered = places.iter();
             let place = offered
                 .find(|place| place.folder == folder)
                 .ok_or_else(|| EngineError::new("bad_request", folder))?;
-            let path = self.root().join(folder);
+            let path = self.project().unwrap_or(&self.home).join(folder);
             if let Some(project) = self.project()
-                && !stays_inside(project, &path)
+                && place_below(project, &path).is_none()
             {
                 return Err(EngineError::new("bad_path", folder));
             }
@@ -201,12 +208,38 @@ impl Skills {
         }
         Ok(chosen)
     }
+
+    /// Where the skill really is in the project, for the rules of Git. One
+    /// folder for skills is often a link to another one.
+    pub fn pack_paths(&self, folders: &[String]) -> Vec<String> {
+        let Some(project) = self.project() else {
+            return Vec::new();
+        };
+        let real = |folder: &String| place_below(project, &project.join(folder));
+        let paths = folders.iter().filter_map(real);
+        paths
+            .map(|path| path.join(NAME).to_string_lossy().replace('\\', "/"))
+            .collect()
+    }
+}
+
+/// Brings the real copy up to date. One that the user has changed stays,
+/// unless it is to be replaced.
+pub fn write_source(data: &Path, replace: bool) -> Result<Option<String>> {
+    let source = source(data);
+    let state = look(&source, &source).state;
+    match state {
+        CopyState::Current | CopyState::Newer => Ok(None),
+        CopyState::Edited if !replace => Ok(None),
+        _ => put(&source, &Way::Copy, state, &kept(data)),
+    }
 }
 
 /// One place for each folder that agents on this computer read.
 fn places(
     root: &Path,
     home: &Path,
+    source: &Path,
     folders: fn(&Agent) -> &'static [&'static str],
 ) -> Vec<PackPlace> {
     let mut places: Vec<PackPlace> = Vec::new();
@@ -218,106 +251,32 @@ fn places(
             place.agents.push(agent.name);
             continue;
         }
-        let (state, version) = look(&root.join(folder).join(NAME));
+        let Found {
+            state,
+            linked,
+            version,
+        } = look(&root.join(folder).join(NAME), source);
         places.push(PackPlace {
             folder,
             agents: vec![agent.name],
             state,
+            linked,
             version,
         });
     }
     places
 }
 
-/// Most agents also read one common folder. With it, a project does not get a
-/// copy for each of them.
+/// Most agents also read one common folder. With it, a project does not get
+/// one entry for each of them.
 fn shared(folders: &'static [&'static str]) -> Option<&'static str> {
     let common = folders.iter().find(|folder| **folder == ".agents/skills");
     common.or(folders.first()).copied()
 }
 
-fn look(path: &Path) -> (CopyState, Option<String>) {
-    let Ok(info) = std::fs::symlink_metadata(path) else {
-        return (CopyState::Missing, None);
-    };
-    let mut names = Vec::new();
-    list_files(path, path, 0, &mut names);
-    let hidden = |name: &String| name.split('/').any(|part| part.starts_with('.'));
-    let found: Vec<PackFile> = names
-        .into_iter()
-        .filter(|name| !hidden(name))
-        .map(|name| PackFile {
-            text: read_text(&path.join(&name)).unwrap_or_default(),
-            path: name,
-        })
-        .collect();
-    let state = match judge(&found, &own()) {
-        // There is something, but no skill.
-        CopyState::Missing => CopyState::Edited,
-        // Somebody made this link on purpose. It is never replaced unasked.
-        CopyState::Older | CopyState::Newer if info.is_symlink() => CopyState::Edited,
-        state => state,
-    };
-    (state, version(&found))
-}
-
-/// Makes room. Returns where a copy with changes is from now on.
-fn clear(target: &Path, state: CopyState, kept: &Path) -> Result<Option<String>> {
-    let Ok(info) = std::fs::symlink_metadata(target) else {
-        return Ok(None);
-    };
-    if info.is_symlink() {
-        // Only the link goes, not what it leads to. Windows has two kinds.
-        std::fs::remove_file(target).or_else(|_| std::fs::remove_dir(target))?;
-        return Ok(None);
-    }
-    let mut place = None;
-    if state == CopyState::Edited {
-        std::fs::create_dir_all(kept)?;
-        let folder = tempfile::Builder::new()
-            .prefix("skill-")
-            .tempdir_in(kept)?
-            .keep();
-        // Copied and not moved: it can be on another disk.
-        copy_all(target, &folder.join(NAME))?;
-        place = Some(folder.join(NAME).display().to_string());
-    }
-    if info.is_dir() {
-        std::fs::remove_dir_all(target)?;
-    } else {
-        std::fs::remove_file(target)?;
-    }
-    Ok(place)
-}
-
-fn copy_all(from: &Path, to: &Path) -> Result<()> {
-    if !from.is_dir() {
-        std::fs::copy(from, to)?;
-        return Ok(());
-    }
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        copy_all(&entry.path(), &to.join(entry.file_name()))?;
-    }
-    Ok(())
-}
-
-/// A link in a project could lead anywhere, also to the files of the user.
-fn stays_inside(project: &Path, folder: &Path) -> bool {
-    let Ok(project) = project.canonicalize() else {
-        return false;
-    };
-    // What does not exist yet is created below its nearest parent.
-    let existing = folder
-        .ancestors()
-        .find(|path| std::fs::symlink_metadata(path).is_ok());
-    let real = existing.and_then(|path| path.canonicalize().ok());
-    real.is_some_and(|path| path.starts_with(&project))
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::list_files;
     use super::*;
 
     #[test]

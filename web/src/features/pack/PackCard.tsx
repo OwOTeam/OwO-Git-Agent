@@ -30,34 +30,58 @@ export function PackCard({ project, onChanged }: Props) {
   const { Card, Loading, Problem, names } = useKit();
   const state = usePack(project);
   const { data, error, reload } = state.pack;
-  const places = (project ? data?.project : data?.user) ?? [];
-  const covered = project && data?.user.some((place) => place.state !== 'missing');
+  const { everywhere } = state;
+  const wanted = (project ? data?.project : data?.user) ?? [];
+  // With the switch on, a project needs nothing of its own, and without it
+  // there is nothing to say about the home folder.
+  const places = !!project === everywhere ? wanted.filter((place) => place.state !== 'missing') : wanted;
   return (
     <Card title={t('pack.title')}>
       <p>{t('pack.text')}</p>
       {error && <Problem error={error} onRetry={reload} />}
       {!data && !error && <Loading />}
-      {data && places.length === 0 && <p className={names.muted}>{t('skills.no_agents')}</p>}
-      {covered && <p className={names.muted}>{t('pack.covered')}</p>}
-      {data && (
-        <ul className="pack-places" aria-label={t('pack.title')}>
-          {places.map((place) => (
-            <li key={place.folder}>
-              <Place place={place} pack={data} everywhere={!project} state={state} onChanged={onChanged} />
-            </li>
-          ))}
-        </ul>
+      {data?.user.length === 0 && <p className={names.muted}>{t('skills.no_agents')}</p>}
+      {data && data.user.length > 0 && (
+        <label className={`${names.check} pack-switch`}>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={everywhere}
+            disabled={state.busy !== null}
+            onChange={(event) => void state.switchEverywhere(event.target.checked).then(onChanged)}
+          />
+          <span className="ways__text">
+            <strong>{t('pack.everywhere')}</strong>
+            <span className={names.muted}>{t(everywhere ? 'pack.everywhere_on' : 'pack.everywhere_hint')}</span>
+          </span>
+        </label>
       )}
-      <label className={names.check}>
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          checked={settings.offer_skill_pack}
-          onChange={(event) => void saveSettings({ offer_skill_pack: event.target.checked })}
-        />
-        {t('pack.offer')}
-      </label>
+      {data && places.length > 0 && (
+        <>
+          {project && <h3 className="pack-title">{t('pack.only_here')}</h3>}
+          <ul className="pack-places" aria-label={t('pack.title')}>
+            {places.map((place) => (
+              <li key={place.folder}>
+                <Place place={place} pack={data} everywhere={!project} state={state} onChanged={onChanged} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {/* Nobody is asked while it is there for all projects. */}
+      {data && !everywhere && (
+        <label className={names.check}>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={settings.offer_skill_pack}
+            onChange={(event) => void saveSettings({ offer_skill_pack: event.target.checked })}
+          />
+          {t('pack.offer')}
+        </label>
+      )}
       {data && <PackFiles pack={data} />}
     </Card>
   );
@@ -73,19 +97,11 @@ interface PlaceProps {
 
 function Place({ place, pack, everywhere, state, onChanged }: PlaceProps) {
   const { t } = useI18n();
-  const { settings, saveSettings } = useShell();
   const { Button, Tag, names } = useKit();
   const { busy } = state;
   const agents = place.agents.join(', ');
-  const explained = place.state === 'edited' || place.state === 'newer' || place.state === 'older';
+  const hint = hintOf(place);
   const install = () => state.install([place.folder]).then(onChanged);
-  const remove = async () => {
-    if (!(await state.remove(place))) return;
-    onChanged();
-    // Whoever takes it away everywhere does not want to be asked in the next project.
-    const others = pack.user.some((other) => other.folder !== place.folder && other.state !== 'missing');
-    if (everywhere && !others && settings.offer_skill_pack) await saveSettings({ offer_skill_pack: false });
-  };
   return (
     <>
       <div className="pack-place">
@@ -119,14 +135,22 @@ function Place({ place, pack, everywhere, state, onChanged }: PlaceProps) {
               busy={busy === `remove:${place.folder}`}
               disabled={busy !== null}
               label={t('pack.remove_label', { agents })}
-              onClick={() => void remove()}
+              onClick={() => void state.remove(place).then(onChanged)}
             >
               {t('pack.remove')}
             </Button>
           )}
         </div>
       </div>
-      {explained && <p className={names.muted}>{t(`pack.hint_${place.state}`)}</p>}
+      {hint && <p className={names.muted}>{t(hint)}</p>}
     </>
   );
+}
+
+function hintOf({ state, linked }: PackPlace): string | null {
+  if (state === 'missing') return null;
+  if (state === 'edited') return linked ? 'pack.hint_edited_shared' : 'pack.hint_edited';
+  if (state === 'newer') return 'pack.hint_newer';
+  if (linked) return null;
+  return state === 'older' ? 'pack.hint_older' : 'pack.hint_copy';
 }

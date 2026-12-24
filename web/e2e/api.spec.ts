@@ -1,6 +1,6 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { useHelpers, useTasks, type On } from './api-parts';
+import { useHelpers, useSkillPack, useTasks, type On } from './api-parts';
 import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
 import { talk } from './talks';
@@ -286,6 +286,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await api.call('get', '/skill-market', { q: 'pdf' });
   const found = await api.call('get', '/skill-market/detail', { id: 'bob/skills/pdf' });
   await api.call('post', '/skill-market/install', {}, { id: found.data.id, hash: found.data.hash, agents: ['claude'] });
+  await useSkillPack(api, id);
   const logs = join(world.folder, 'home/logs');
   const written = readdirSync(logs).map((file) => readFileSync(join(logs, file), 'utf8')).join('');
   expect(written).not.toMatch(/never-log-this/);

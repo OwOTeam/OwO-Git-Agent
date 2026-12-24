@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, colourOf, settled } from './checks';
 import { call, expect, open, test, type Repo, type World } from './world';
@@ -9,6 +9,8 @@ const CLAUDE = join('.claude/skills', NAME, 'SKILL.md');
 const COMMON = join('.agents/skills', NAME, 'SKILL.md');
 
 const user = (world: World) => join(world.folder, 'home/user');
+/** The one real copy, which all links lead to. */
+const source = (world: World) => join(world.folder, 'home/skills', NAME);
 
 /** Agents that are on this computer, and a program that may ask. */
 function prepare(world: World, agents = ['.claude', '.codex', '.gemini'], more: object = {}) {
@@ -89,9 +91,9 @@ test('asks in every project, and closing the question puts it off', async ({ pag
   await expect(page.getByText('Installed. New conversations will use it.')).toBeVisible();
   expect(first.read(CLAUDE)).toMatch(/checksum: [0-9a-f]{16}\n/);
   expect(first.read(COMMON)).toBe(first.read(CLAUDE));
-  // The user sees the new files, and decides about them.
-  await expect(page.getByText('SKILL.md').first()).toBeVisible();
-  expect(first.git('status', '--porcelain')).toContain('??');
+  // A link to a folder of this computer, so it must never be committed.
+  expect(readlinkSync(join(first.path, CLAUDE, '..'))).toBe(source(world));
+  expect(first.git('status', '--porcelain')).toBe('');
   expect(await answers(page)).toEqual({ one: true, two: false, three: null });
 
   await project(page, 'two').click();
@@ -157,26 +159,57 @@ test('waits for other questions, and without an agent there is none', async ({ p
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
-test('copies get newer by themselves, but never what the user has changed', async ({ page, world, ui }) => {
+test('one switch for all projects', async ({ page, world, ui }) => {
+  prepare(world, ['.claude', '.codex'], { offer_skill_pack: false });
+  await open(page, world, [shop(world)]);
+  await settings(page);
+  const everywhere = page.getByRole('switch', { name: 'For all projects on this computer' });
+  const ask = page.getByRole('switch', { name: 'Ask when a project is opened' });
+  await expect(everywhere).not.toBeChecked();
+  await expect(ask).toBeVisible();
+  await everywhere.click();
+  await expect(everywhere).toBeChecked();
+  for (const file of [CLAUDE, COMMON]) {
+    expect(readlinkSync(join(user(world), file, '..'))).toBe(source(world));
+  }
+  // Nobody is asked any more, so there is no switch for it.
+  await expect(ask).toBeHidden();
+  const card = page.getByRole('list', { name: 'Skill pack of OwO! Git Agent' });
+  await expect(card.getByRole('listitem')).toHaveCount(2);
+  await check(page, `${ui}-pack-everywhere`);
+  // A project needs nothing of its own then.
+  await page.getByRole('combobox', { name: 'Show skills for' }).selectOption('shop');
+  await expect(everywhere).toBeChecked();
+  await expect(card).toBeHidden();
+  await everywhere.click();
+  await expect(everywhere).not.toBeChecked();
+  expect(existsSync(join(user(world), CLAUDE, '..'))).toBe(false);
+  await expect(card.getByRole('button', { name: 'Install for Codex' })).toBeVisible();
+});
+
+test('one new version for all projects, but never over what the user has changed', async ({ page, world, ui }) => {
   prepare(world, ['.claude']);
-  const repo = shop(world);
-  await open(page, world, [repo]);
+  const [first, second] = ['one', 'two'].map((name) => shop(world, name)) as [Repo, Repo];
+  await open(page, world, [first, second]);
   await question(page).getByRole('button', { name: 'Install', exact: true }).click();
   await expect(question(page)).toBeHidden();
-  const file = join(repo.path, CLAUDE);
+  await project(page, 'two').click();
+  await question(page).getByRole('button', { name: 'Install', exact: true }).click();
+  await expect(question(page)).toBeHidden();
+  const file = join(source(world), 'SKILL.md');
   const fresh = readFileSync(file, 'utf8');
   age(file);
   await page.reload();
-  await expect(page.getByText(/^The skill pack of this project is now \d/)).toBeVisible();
-  expect(readFileSync(file, 'utf8')).toBe(fresh);
+  await expect(page.getByText(/^The skill pack is now \d/)).toBeVisible();
+  for (const repo of [first, second]) expect(repo.read(CLAUDE)).toBe(fresh);
 
-  writeFileSync(file, `${fresh}\nMy own rule.\n`);
+  writeFileSync(join(first.path, CLAUDE), `${fresh}\nMy own rule.\n`);
   await page.reload();
   await settings(page);
-  await page.getByRole('combobox', { name: 'Show skills for' }).selectOption('shop');
+  await page.getByRole('combobox', { name: 'Show skills for' }).selectOption('one');
   const card = page.getByRole('list', { name: 'Skill pack of OwO! Git Agent' });
   await expect(card).toContainText('Changed');
-  await expect(card).toContainText('it is not updated by itself');
+  await expect(card).toContainText('the copy that all links lead to');
   const remove = card.getByRole('button', { name: 'Remove for Claude Code' });
   expect(await colourOf(remove)).toBe('red');
   await check(page, `${ui}-pack-changed`);
@@ -188,14 +221,44 @@ test('copies get newer by themselves, but never what the user has changed', asyn
   expect(readFileSync(file, 'utf8')).toBe(fresh);
   await expect(card).toContainText('Installed');
 
+  // Only the link goes, so there is nothing to confirm, and the other project keeps it.
   await remove.click();
   await expect(card).toContainText('Not installed');
-  expect(existsSync(join(repo.path, '.claude'))).toBe(false);
-  expect(await answers(page)).toEqual({ shop: false });
+  expect(existsSync(join(first.path, '.claude'))).toBe(false);
+  expect(second.read(CLAUDE)).toBe(fresh);
+  expect(await answers(page)).toEqual({ one: false, two: true });
   // From here, it can come back at any time.
   await card.getByRole('button', { name: 'Install for Claude Code' }).click();
   await expect(card).toContainText('Installed');
-  expect(readFileSync(file, 'utf8')).toBe(fresh);
+  expect(first.read(CLAUDE)).toBe(fresh);
+});
+
+test('a copy that somebody committed stays a copy', async ({ page, world, ui }) => {
+  prepare(world, ['.claude'], { offer_skill_pack: false });
+  const repo = shop(world);
+  await open(page, world, [repo]);
+  const { id } = (await call(page, 'GET', '/projects')).projects[0];
+  await call(page, 'PUT', `/skill-pack?project=${id}`, { folders: ['.claude/skills'] });
+  const folder = join(repo.path, CLAUDE, '..');
+  rmSync(folder);
+  cpSync(source(world), folder, { recursive: true });
+  age(join(repo.path, CLAUDE));
+  await page.reload();
+  await expect(page.getByText(/^The skill pack is now \d/)).toBeVisible();
+  expect(lstatSync(folder).isDirectory()).toBe(true);
+  expect(repo.read(CLAUDE)).toBe(readFileSync(join(source(world), 'SKILL.md'), 'utf8'));
+
+  writeFileSync(join(repo.path, CLAUDE), 'Mine\n');
+  await settings(page);
+  await page.getByRole('combobox', { name: 'Show skills for' }).selectOption('shop');
+  const card = page.getByRole('list', { name: 'Skill pack of OwO! Git Agent' });
+  await card.getByRole('button', { name: 'Remove for Claude Code' }).click();
+  // Here, words of the user would be lost.
+  const sure = page.getByRole('dialog', { name: 'Remove the skill pack you changed?' });
+  await check(page, `${ui}-pack-remove`);
+  await sure.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('Done. Your version is saved here')).toBeVisible();
+  await expect(card).toContainText('Not installed');
 });
 
 for (const [language, theme, width] of [
@@ -221,6 +284,9 @@ for (const [language, theme, width] of [
     await check(page, `${ui}-pack-${name}-2-content`);
     const { id } = (await call(page, 'GET', '/projects')).projects[0];
     await call(page, 'PUT', `/skill-pack?project=${id}`, { folders: ['.claude/skills', '.agents/skills'] });
+    // One link, one copy with changes, and one that is missing.
+    rmSync(join(repo.path, COMMON, '..'));
+    mkdirSync(join(repo.path, COMMON, '..'));
     writeFileSync(join(repo.path, COMMON), 'Mine\n');
     await page.reload();
     await expect(page.locator('dialog[open]')).toBeHidden();
@@ -233,5 +299,9 @@ for (const [language, theme, width] of [
     await page.locator('dialog select, select').first().selectOption(id);
     await expect(page.locator('.pack-places li')).toHaveCount(3);
     await check(page, `${ui}-pack-${name}-3-settings`);
+    await page.locator('.pack-switch input').click();
+    await expect(page.locator('.pack-switch input')).toBeChecked();
+    await expect(page.locator('.pack-places li')).toHaveCount(2);
+    await check(page, `${ui}-pack-${name}-4-everywhere`);
   });
 }

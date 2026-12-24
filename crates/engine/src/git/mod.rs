@@ -10,6 +10,7 @@ mod config;
 mod conflict;
 mod content;
 mod files;
+mod hide;
 mod inspect;
 mod integrate;
 mod past;

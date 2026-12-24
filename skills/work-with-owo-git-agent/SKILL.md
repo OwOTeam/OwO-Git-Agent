@@ -24,6 +24,9 @@ what you do show up there correctly.
 **What wins:** the words of the user, then the rules of the project (`CLAUDE.md`, `AGENTS.md`, a contributing guide),
 then this skill. It gives no permission by itself: not to commit, push, publish or delete.
 
+Do not edit this skill. It is usually a link to one copy that the program keeps for all projects and replaces with every
+version. Rules of the project belong into `CLAUDE.md` or `AGENTS.md`.
+
 ## Which parts of the program you have
 
 Look for tools of a server called `owo` or `owo-git-agent`. They only read, so use them without asking.

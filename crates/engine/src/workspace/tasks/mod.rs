@@ -170,6 +170,7 @@ impl Workspace {
                 branch: branch(&title, &task_id),
             };
             git.add_worktree(&tree.folder, &tree.branch).await?;
+            self.link_skill_pack(&repo, &tree.folder).await;
             Some(tree)
         } else {
             None

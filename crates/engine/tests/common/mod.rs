@@ -3,6 +3,7 @@
 
 pub mod asking;
 pub mod hub;
+pub mod pack;
 pub mod server;
 
 use std::path::{Path, PathBuf};

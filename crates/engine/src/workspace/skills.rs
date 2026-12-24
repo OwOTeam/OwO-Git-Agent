@@ -11,7 +11,7 @@ use crate::store::Home;
 
 /// Folder with the skills of the user, and address of the registry.
 pub(super) struct SkillPlaces {
-    user: Option<PathBuf>,
+    pub(super) user: Option<PathBuf>,
     market: String,
 }
 

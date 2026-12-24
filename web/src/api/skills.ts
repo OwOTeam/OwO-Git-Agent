@@ -70,6 +70,8 @@ export interface PackPlace {
   folder: string;
   agents: string[];
   state: PackState;
+  /** Leads to the one copy of the program. Otherwise it is a copy of its own. */
+  linked: boolean;
   version: string | null;
 }
 
@@ -85,8 +87,8 @@ export interface Pack {
 }
 
 export interface PackCheck {
+  /** Nobody has decided yet about this project. */
   ask: boolean;
-  updated_user: boolean;
-  updated_project: boolean;
+  updated: boolean;
   version: string;
 }

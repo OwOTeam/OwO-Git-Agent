@@ -26,12 +26,10 @@ export function PackOffer({ project }: { project: Project | undefined }) {
   const { data } = useResource(id && `pack-check:${id}`, () => api.post<PackCheck>(`/skill-pack/check${at(id!)}`));
   useEffect(() => {
     if (!data || !project || seen.current.has(project.id)) return;
-    const { version } = data;
-    if (data.updated_project) {
+    if (data.updated) {
+      // A copy that somebody committed is a file like any other.
       announce(project.id);
-      notify({ tone: 'ok', title: t('pack.updated_here', { version }) });
-    } else if (data.updated_user) {
-      notify({ tone: 'ok', title: t('pack.updated', { version }) });
+      notify({ tone: 'ok', title: t('pack.updated', { version: data.version }) });
     }
     if (!data.ask) {
       seen.current.add(project.id);
@@ -59,25 +57,37 @@ export function usePack(project: string) {
   const { busy, run } = useAction();
   const pack = useResource(`pack:${project}`, () => api.get<Pack>(`/skill-pack${at(project)}`));
 
-  const change = (name: string, action: () => Promise<{ kept: string[] }>, title: string) =>
+  /** `scope` is the project, or empty for all of them. */
+  const change = (name: string, action: () => Promise<{ kept: string[] }>, title: string, scope = project) =>
     run(name, async () => {
       const { kept } = await action();
-      if (project) {
-        announce(project);
+      if (scope) {
+        announce(scope);
         await reloadProjects();
       }
       await pack.reload();
       if (kept.length) notify({ tone: 'ok', title: t('pack.kept'), detail: kept.join('\n'), stays: true });
       else notify({ tone: 'ok', title });
     });
-  /** What the user has written is kept, and the question says so. */
-  const agreed = (place: PackPlace, what: 'replace' | 'remove') =>
-    place.state !== 'edited' ||
+  const everywhere = pack.data?.user.filter((place) => place.state !== 'missing') ?? [];
+  /** What the user has written is kept, and the question says so. Behind a link, nothing is lost. */
+  const agreed = (places: PackPlace[], what: 'replace' | 'remove') =>
+    !places.some((place) => place.state === 'edited' && (what === 'replace' || !place.linked)) ||
     confirm({ title: t(`pack.${what}_ask`), lines: [t('pack.kept_hint')], confirm: t(`pack.${what}`), danger: true });
 
   return {
     pack,
     busy,
+    /** One switch for all agents: links in the home folder, or none. */
+    everywhere: everywhere.length > 0,
+    switchEverywhere: async (on: boolean) => {
+      const path = on ? '/skill-pack' : '/skill-pack/remove';
+      const places = on ? (pack.data?.user.filter((place) => place.state === 'missing') ?? []) : everywhere;
+      if (!on && !(await agreed(places, 'remove'))) return;
+      const body = { folders: places.map((place) => place.folder) };
+      const title = t(on ? 'pack.installed_everywhere' : 'pack.removed');
+      await change('everywhere', () => (on ? api.put(path, body) : api.post(path, body)), title, '');
+    },
     install: (folders: string[], replace = false) =>
       change(
         `install:${folders.join()}`,
@@ -85,14 +95,14 @@ export function usePack(project: string) {
         t(project ? 'pack.installed_here' : 'pack.installed_everywhere'),
       ),
     replace: async (place: PackPlace) => {
-      if (!(await agreed(place, 'replace'))) return;
+      if (!(await agreed([place], 'replace'))) return;
       const body = { folders: [place.folder], replace: true };
       await change(`install:${place.folder}`, () => api.put(`/skill-pack${at(project)}`, body), t('pack.replaced'));
     },
     remove: async (place: PackPlace) => {
-      if (!(await agreed(place, 'remove'))) return false;
+      if (!(await agreed([place], 'remove'))) return;
       const body = { folders: [place.folder] };
-      return change(`remove:${place.folder}`, () => api.post(`/skill-pack/remove${at(project)}`, body), t('pack.removed'));
+      await change(`remove:${place.folder}`, () => api.post(`/skill-pack/remove${at(project)}`, body), t('pack.removed'));
     },
   };
 }

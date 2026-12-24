@@ -4947,7 +4947,7 @@
     }
    },
    "put": {
-    "summary": "Install or update it, for all projects or one",
+    "summary": "Link or update it, for all projects or one. A copy where links are not possible",
     "operationId": "putSkillPack",
     "parameters": [
      {
@@ -17332,6 +17332,7 @@
      "folder",
      "agents",
      "state",
+     "linked",
      "version"
     ],
     "properties": {
@@ -17354,6 +17355,10 @@
        "newer",
        "edited"
       ]
+     },
+     "linked": {
+      "type": "boolean",
+      "description": "Leads to the one copy of the program. Otherwise it is a copy of its own"
      },
      "version": {
       "type": [
@@ -17423,19 +17428,16 @@
     "additionalProperties": false,
     "required": [
      "ask",
-     "updated_user",
-     "updated_project",
+     "updated",
      "version"
     ],
     "properties": {
      "ask": {
       "type": "boolean"
      },
-     "updated_user": {
-      "type": "boolean"
-     },
-     "updated_project": {
-      "type": "boolean"
+     "updated": {
+      "type": "boolean",
+      "description": "The agents of this project have a newer one than before"
      },
      "version": {
       "type": "string"

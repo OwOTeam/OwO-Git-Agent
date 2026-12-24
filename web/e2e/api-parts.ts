@@ -84,3 +84,16 @@ export async function useTasks(api: Client, on: On, id: string) {
   const wish = { args: ['commit'], folder: '/', input: '', editor: false };
   expect((await api.call('post', '/git-wishes', {}, wish)).data).toMatchObject({ code: '10001_signed_out' });
 }
+
+/** The skill that comes with the program, for one project and for all. */
+export async function useSkillPack(api: Client, project: string) {
+  const folders = ['.claude/skills'];
+  const pack = await api.call('get', '/skill-pack', { project });
+  expect(pack.data.project).toMatchObject([{ folder: '.claude/skills', state: 'missing', linked: false }]);
+  await api.call('post', '/skill-pack/check', { project });
+  await api.call('put', '/skill-pack', { project }, { folders });
+  await api.call('put', '/skill-pack', {}, { folders });
+  expect((await api.call('get', '/skill-pack', { project })).data.user[0]).toMatchObject({ state: 'current', linked: true });
+  await api.call('post', '/skill-pack/remove', {}, { folders });
+  await api.call('post', '/skill-pack/remove', { project }, { folders });
+}
