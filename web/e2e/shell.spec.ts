@@ -50,6 +50,8 @@ const told = (page: Page, name: string) =>
     (wanted) => (window as unknown as Shelled).fake.calls.filter(([call]) => call === wanted).map(([, value]) => value),
     name,
   );
+/** The page needs a moment until it has said something, more so on a busy computer. */
+const last = (page: Page, name: string) => expect.poll(async () => (await told(page, name)).at(-1));
 const outside = (page: Page) => page.evaluate(() => (window as unknown as Shelled).fake.outside);
 const tell = (page: Page, asked: object) =>
   page.evaluate((value) => (window as unknown as Shelled).fake.tell(value), asked);
@@ -94,13 +96,13 @@ test('the strip carries the title, and everything else lies below it', async ({ 
   // The buttons that the window draws follow the theme.
   await page.setViewportSize(looks[0]!);
   await page.reload();
-  const light = (await told(page, 'setColours')).at(-1);
-  expect(light).toMatchObject({
+  await last(page, 'setColours').toMatchObject({
     background: expect.stringMatching(/^#[0-9a-f]{6}$/),
     symbols: expect.stringMatching(/^#[0-9a-f]{6}$/),
   });
+  const light = (await told(page, 'setColours')).at(-1);
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(async () => (await told(page, 'setColours')).at(-1)).not.toEqual(light);
+  await last(page, 'setColours').not.toEqual(light);
   await page.getByRole('button', { name: 'Settings' }).first().click();
   await page.getByText('Window and messages').scrollIntoViewIfNeeded();
   await check(page, `${ui}-window-settings`);
@@ -109,7 +111,7 @@ test('the strip carries the title, and everything else lies below it', async ({ 
 test('closing is asked for once and can be changed later', async ({ page, world, ui }) => {
   await inWindow(page);
   await open(page, world, [shared(world).repo]);
-  expect((await told(page, 'setClosing')).at(-1)).toBeNull();
+  await last(page, 'setClosing').toBeNull();
   const question = page
     .getByRole('dialog')
     .or(page.getByRole('alertdialog'))
@@ -124,11 +126,11 @@ test('closing is asked for once and can be changed later', async ({ page, world,
   await question.getByRole('radio', { name: /Keep it in the tray/ }).check();
   await question.getByRole('button', { name: 'Close window' }).click();
   await expect.poll(() => told(page, 'close')).toEqual(['tray']);
-  expect((await told(page, 'setClosing')).at(-1)).toBe('tray');
+  await last(page, 'setClosing').toBe('tray');
   expect((await call(page, 'GET', '/settings')).keep_in_tray).toBe(true);
   await page.getByRole('button', { name: 'Settings' }).first().click();
   await page.getByLabel('When the window is closed').selectOption('Quit');
-  await expect.poll(async () => (await told(page, 'setClosing')).at(-1)).toBe('quit');
+  await last(page, 'setClosing').toBe('quit');
 });
 
 test('tells about news only while nobody is looking', async ({ page, world }) => {
