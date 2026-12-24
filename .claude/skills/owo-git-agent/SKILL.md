@@ -61,12 +61,12 @@ description: >-
 
 ## 测试
 
-本机先测够，远程只做本机做不到的事。
+本机先测够，远程只做本机做不到的事。先静态后动态：每次构建要写几 GB，不要靠反复构建找错误。中间的提交只要求静态检查通过。
 
 | 时候 | 跑什么 |
 | --- | --- |
-| 写的过程中 | 只跑相关的：`cargo test -p owo-git-engine --test <名字>`、`npm --prefix web run e2e -- e2e/<文件>.spec.ts --project glass` |
-| 每次提交前 | `scripts/check.sh --quick` |
+| 写的过程中 | 只做静态检查，攒几处一起跑：`cargo check --workspace --tests`、`npm --prefix web run typecheck`、`scripts/check_*.py` |
+| 一批改动全部做完 | `scripts/check.sh --quick` 一次。没过的先全部读完、一起改好，再只跑那几项：`cargo test -p owo-git-engine --test <名字>`、`npm --prefix web run e2e -- e2e/<文件>.spec.ts --project glass` |
 | 合并到 main 前 | `scripts/check.sh` 一次，跑完再改了代码就重跑受影响的部分 |
 | 推送后 | 远程 CI，只为 Windows、macOS 和干净的环境 |
 

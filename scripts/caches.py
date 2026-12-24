@@ -11,6 +11,7 @@ never touched.
 """
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -59,6 +60,21 @@ def work_trees() -> list[tuple[Path, str]]:
     return found
 
 
+def build_folder(tree: Path) -> Path | None:
+    """Where Cargo keeps what only it needs, if that is not in the work tree.
+
+    `build.build-dir` in ~/.cargo/config.toml can move it, for example to memory.
+    """
+    try:
+        done = subprocess.run(["cargo", "metadata", "--offline", "--no-deps", "--format-version", "1"],
+                              cwd=tree, capture_output=True, text=True, encoding="utf-8", check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    named = json.loads(done.stdout).get("build_directory")
+    folder = Path(named) if named else tree
+    return None if folder.is_relative_to(tree) else folder
+
+
 def show() -> None:
     merged = set(git("branch", "--merged", "main", "--format=%(refname:short)").split())
     for tree, branch in work_trees():
@@ -69,7 +85,21 @@ def show() -> None:
         print(f"{sum(part for part, _ in parts) / 1e9:6.1f} GB  {tree}  [{branch}] {state}".rstrip())
         for part, name in sorted(parts, reverse=True)[:3]:
             print(f"{part / 1e9:10.1f} GB  {name}")
+        built = build_folder(tree)
+        if built and built.is_dir():
+            free = shutil.disk_usage(built).free / 1e9
+            print(f"{size(built) / 1e9:10.1f} GB  {built} (outside, {free:.0f} GB free there)")
     print(f"{shutil.disk_usage(ROOT).free / 1e9:6.1f} GB  free on this disk")
+
+
+def remove_built(names: tuple[str, ...]) -> None:
+    """The same outside of the work tree, unless others build there, too."""
+    folder = build_folder(ROOT)
+    if folder is None or any(build_folder(tree) == folder for tree, _ in work_trees() if tree != ROOT):
+        return
+    for path in [folder / name for name in names]:
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
 
 
 def remove(names: tuple[str, ...]) -> None:
@@ -94,11 +124,13 @@ def main() -> int:
     before = shutil.disk_usage(ROOT).free
     if args.trim:
         remove(TRIM)
+        remove_built(tuple(name.removeprefix("target/") for name in TRIM if name.startswith("target/")))
         if (ROOT / "target").is_dir():
             packages = [word for name in OWN for word in ("-p", name)]
             subprocess.run(["cargo", "clean", "--quiet", *packages], cwd=ROOT, check=True)
     else:
         remove(MADE)
+        remove_built((".",))
     print(f"{(shutil.disk_usage(ROOT).free - before) / 1e9:.1f} GB are free again in {ROOT}")
     return 0
 

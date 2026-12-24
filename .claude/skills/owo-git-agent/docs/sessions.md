@@ -60,6 +60,8 @@ git branch -d feature/<主题>
 
 ## 省硬盘
 
+- 编译的中间结果放在内存里。`/tmp` 是 `tmpfs` 的电脑，在 `~/.cargo/config.toml` 的 `[build]` 里设 `build-dir = "/tmp/cargo-build/{workspace-path-hash}"`：每个工作树各用一份，成品仍在 `target/`，脚本不用改。重启后第一次构建从头开始。`caches.py` 会一起列出和清理。
+- 内存里的也有限，几个工作树共用。剩不到 10 GB 时先 `--trim`。
 - 调试版只带行号信息（`Cargo.toml` 的 `[profile.dev]`），出错时仍能看到文件和行号。要用调试器单步执行时，临时设 `CARGO_PROFILE_DEV_DEBUG=full`。
 - 每改一次代码，编译器都会留下一份新的测试程序，旧的不会自己消失。每批工作做完运行一次 `python3 scripts/caches.py --trim`，外部库的编译结果会留着，下次不用从头来。
 - 分支合并后不再用的工作树，用 `--clean` 或直接删除。
