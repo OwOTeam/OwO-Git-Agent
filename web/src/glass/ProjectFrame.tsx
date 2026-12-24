@@ -1,7 +1,11 @@
 import {
+  BookOpen,
   ChevronLeft,
+  Ellipsis,
+  FileCode,
   FileDiff,
   GitBranch,
+  GitFork,
   History,
   MessageCircle,
   SquareKanban,
@@ -13,7 +17,10 @@ import type { Project, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { onTabKeys } from '../lib/tabKeys';
 import { useAssistant } from '../logic/assistant';
-import { useProject, type Tab } from '../logic/project';
+import { FileView } from '../features/files/FileView';
+import { GitHubView } from '../features/github/GitHubView';
+import { WikiView } from '../features/wiki/WikiView';
+import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/project';
 import { Bar } from './Bar';
 import { Columns } from './Columns';
 import { FrameProvider } from './frame';
@@ -24,6 +31,7 @@ import { ChangesPane } from './panes/ChangesPane';
 import { ConflictsPane } from './panes/ConflictsPane';
 import { HistoryPane } from './panes/HistoryPane';
 import { Waiting } from './panes/Waiting';
+import { MoreViews } from '../features/MoreViews';
 import { SyncButton, Toolbar } from './Toolbar';
 
 const ICONS: Record<Tab, LucideIcon> = {
@@ -31,7 +39,10 @@ const ICONS: Record<Tab, LucideIcon> = {
   changes: FileDiff,
   history: History,
   branches: GitBranch,
+  file: FileCode,
   board: SquareKanban,
+  wiki: BookOpen,
+  github: GitFork,
 };
 
 interface Props {
@@ -39,12 +50,14 @@ interface Props {
   summary: Summary | undefined;
   onChanged: () => Promise<void>;
   covered: boolean;
+  file: OpenedFile | null;
+  onCloseFile: () => void;
   sideToggle: ReactNode;
 }
 
-export function ProjectFrame({ project, summary, onChanged, covered, sideToggle }: Props) {
+export function ProjectFrame({ project, summary, onChanged, covered, sideToggle, file, onCloseFile }: Props) {
   const { t } = useI18n();
-  const state = useProject(project, summary, onChanged);
+  const state = useProject(project, summary, onChanged, file);
   const assistant = useAssistant(project);
   const [asking, setAsking] = useState(false);
   /** Which side is visible where only one fits. */
@@ -69,8 +82,8 @@ export function ProjectFrame({ project, summary, onChanged, covered, sideToggle 
     setAsking(false);
     setSee('left');
   };
-  const count = (name: Tab) => ({ conflicts: state.conflicts, changes: state.changed, history: 0, branches: 0, board: 0 })[name];
-  const options = tabs.map((name) => ({ id: name, label: t(`tab.${name}`), count: count(name) }));
+  const options = tabs.map((name) => ({ id: name, label: t(`tab.${name}`), count: state.count(name) }));
+  const { first, more } = splitTabs(tabs);
   const common = data && { project, status: data, refresh };
 
   return (
@@ -146,35 +159,37 @@ export function ProjectFrame({ project, summary, onChanged, covered, sideToggle 
               onSource={setSource}
             />
           )}
+          {common && tab === 'file' && file && (
+            <FileView key={file.path} project={project} path={file.path} refresh={refresh} onClose={onCloseFile} />
+          )}
           {common && tab === 'board' && <BoardPane project={project} />}
+          {common && tab === 'wiki' && <WikiView {...common} onChanged={onChanged} />}
+          {common && tab === 'github' && <GitHubView {...common} />}
         </FrameProvider>
       </div>
-      <Bar
-        as="nav"
-        height="--tab"
-        className="tabs glass thick"
-        role="tablist"
-        aria-label={t('common.views')}
-        inert={covered}
-        onKeyDown={onTabKeys}
-      >
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            role="tab"
-            aria-selected={option.id === tab}
-            aria-controls="main"
-            tabIndex={option.id === tab ? 0 : -1}
-            onClick={() => go(option.id)}
-          >
-            <Icon of={ICONS[option.id]} />
-            <span>
-              {option.label}
-              {option.count ? ` ${option.count}` : ''}
-            </span>
-          </button>
-        ))}
+      <Bar as="nav" height="--tab" className="tabs glass thick" aria-label={t('common.views')} inert={covered}>
+        <div className="tab-set" role="tablist" aria-label={t('common.views')} onKeyDown={onTabKeys}>
+          {options
+            .filter((option) => first.includes(option.id))
+            .map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                role="tab"
+                aria-selected={option.id === tab}
+                aria-controls="main"
+                tabIndex={option.id === tab || (option.id === first[0] && more.includes(tab)) ? 0 : -1}
+                onClick={() => go(option.id)}
+              >
+                <Icon of={ICONS[option.id]} />
+                <span>
+                  {option.label}
+                  {option.count ? ` ${option.count}` : ''}
+                </span>
+              </button>
+            ))}
+        </div>
+        <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={go} />
       </Bar>
     </div>
   );

@@ -219,6 +219,15 @@ export const test = base.extend<Options & { world: World; model: Model }>({
   },
 });
 
+/** Shows a view. On phones some of them are behind "More". */
+export async function openView(page: Page, name: string) {
+  const tab = page.getByRole('tab', { name, exact: true });
+  await expect(page.getByRole('tab').first()).toBeVisible();
+  if (await tab.isVisible()) return tab.click();
+  await page.locator('.more-views > button').click();
+  await page.getByRole('menuitemradio', { name, exact: true }).click();
+}
+
 /** Fetch, pull or push. The glass interface shows one and has the rest in a menu. */
 export async function sync(page: Page, ui: InterfaceId, name: 'Fetch' | 'Pull' | 'Push') {
   const button = page.getByRole('button', { name: new RegExp(`^${name}`) });

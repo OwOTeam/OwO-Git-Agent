@@ -50,6 +50,17 @@ pub(super) const CODES: &[Code] = &[
         "The sign-in was not completed",
     ),
     code(
+        40_307,
+        "github_not_found",
+        "GitHub does not have this, or the account may not see it",
+    ),
+    code(40_308, "github_refused", "The account may not do this"),
+    code(
+        40_309,
+        "github_invalid",
+        "GitHub does not accept the information",
+    ),
+    code(
         40_401,
         "market_unreachable",
         "The registry of skills cannot be reached",

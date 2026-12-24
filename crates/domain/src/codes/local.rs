@@ -71,6 +71,7 @@ pub(super) const CODES: &[Code] = &[
         "ai_insecure_url",
         "An unencrypted address is only allowed in a private network",
     ),
+    code(20_008, "bad_page_name", "This is not a valid page name"),
     code(
         20_401,
         "unknown_address",

@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
+import type { Owner, Project, Published, Repository, Status } from '../api/types';
+import { useI18n } from '../i18n';
+import { useResource } from '../lib/useResource';
+import { useAction, useShell } from './shell';
+import { useSigning } from './signing';
+
+export const HUB_SECTIONS = ['runs', 'pulls', 'issues', 'releases'] as const;
+export type HubSection = (typeof HUB_SECTIONS)[number];
+
+const SECTION_KEY = 'owo-hub';
+
+/** What the parts of the GitHub view have in common. */
+export interface HubProps {
+  project: Project;
+  repository: Repository;
+  status: Status;
+  refresh: () => Promise<void>;
+}
+
+/** The repository on GitHub, or what is missing to have one. */
+export function useHosting(project: Project) {
+  const repository = useResource(project.id, () => api.get<Repository>(`/projects/${project.id}/github`), 300_000);
+  const [section, setSection] = useState<HubSection>(
+    () => HUB_SECTIONS.find((name) => name === localStorage.getItem(SECTION_KEY)) ?? 'runs',
+  );
+  const { error } = repository;
+  return {
+    repository,
+    missing: !repository.data && error?.code === 'not_on_github' && !error.detail,
+    /** The remote is with another provider. */
+    elsewhere: !repository.data && error?.code === 'not_on_github' ? error.detail : '',
+    signedOut: !repository.data && ['github_signed_out', 'github_token_rejected'].includes(error?.code ?? ''),
+    section,
+    setSection: (next: HubSection) => {
+      localStorage.setItem(SECTION_KEY, next);
+      setSection(next);
+    },
+  };
+}
+
+/** Signing in right where it is needed. */
+export function useSignIn(onDone: () => Promise<void>) {
+  const signing = useSigning();
+  const account = signing.github.data?.account?.login;
+  const [before] = useState(account);
+  useEffect(() => {
+    if (account && account !== before) void onDone();
+  }, [account]);
+  return signing;
+}
+
+const plainName = (name: string) => name.trim().replaceAll(/[^\w.-]+/g, '-').replace(/^[-.]+|-+$/g, '');
+
+/** Creates a repository for a project that has none. */
+export function usePublish(project: Project, onDone: () => Promise<void>) {
+  const { t, explain } = useI18n();
+  const { confirm, notify } = useShell();
+  const { busy, run } = useAction();
+  const owners = useResource(project.id, () => api.get<Owner[]>('/github/owners'));
+  const [draft, setDraft] = useState({
+    owner: '',
+    name: plainName(project.name),
+    description: '',
+    // The careful choice: it can be opened later, but not taken back.
+    private: true,
+    ssh: false,
+  });
+  const owner = draft.owner || owners.data?.[0]?.login || '';
+  const name = plainName(draft.name);
+  return {
+    owners,
+    draft: { ...draft, owner },
+    change: (part: Partial<typeof draft>) => setDraft({ ...draft, ...part }),
+    /** GitHub allows only some characters, so this is what it will be called. */
+    result: owner && name ? `${owner}/${name}` : '',
+    renamed: name !== draft.name.trim(),
+    busy: busy !== null,
+    create: async () => {
+      if (!draft.private) {
+        const agreed = await confirm({
+          title: t('hub.public_title', { name: `${owner}/${name}` }),
+          lines: [t('hub.public_text')],
+          confirm: t('hub.create_public'),
+        });
+        if (!agreed) return;
+      }
+      await run('create', async () => {
+        const done = await api.post<Published>(`/projects/${project.id}/github`, { ...draft, owner, name });
+        await onDone();
+        notify({
+          tone: done.error ? 'attention' : 'ok',
+          title: t(done.error ? 'hub.created_not_pushed' : 'hub.created', { name: `${owner}/${name}` }),
+          detail: done.error ? [explain({ code: done.error, detail: done.detail } as never), done.detail].join('\n') : undefined,
+        });
+      });
+    },
+  };
+}

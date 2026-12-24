@@ -2,7 +2,7 @@ import addFormats from 'ajv-formats';
 import Ajv, { type ValidateFunction } from 'ajv/dist/2020.js';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from './outside';
+import { test, type Outside } from './outside';
 import { talk } from './talks';
 import { diverged, expect, type World } from './world';
 
@@ -83,6 +83,7 @@ class Client {
 test.skip(({ ui }) => ui !== 'classic', 'does not depend on the interface');
 
 test('answers as the contract says', async ({ world, model, outside }) => {
+  world.env.OWO_GIT_AGENT_WIKIS = world.folder;
   const repo = diverged(world);
   const spare = world.repo('spare');
   world.sublimeMerge([repo.path]);
@@ -110,6 +111,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await api.call('post', '/providers/{id}/test', { id: 'custom' });
   await api.call('delete', '/providers/{id}/key', { id: 'custom' });
 
+  await useWiki(on);
   repo.write('greeting.txt', 'title\nchanged\nend\n');
   repo.write('new.txt', '1\n');
   await on('get', '/status');
@@ -220,6 +222,13 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const signed = await on('post', '/commits', {}, { message: 'feat: signed' });
   const verdicts = await on('get', '/signatures/github', { ids: signed.data.id });
   expect(verdicts.data).toEqual([{ id: signed.data.id, verified: true, reason: 'valid' }]);
+  await useGitHub(on, outside);
+  // The push fails on this computer, so nothing leaves it.
+  spare.git('config', 'core.sshCommand', 'false');
+  const place = { owner: 'ann', name: 'spare', private: true, ssh: true };
+  const published = await api.call('post', '/projects/{id}/github', { id: added.data[1].repo.id }, place);
+  expect(published.data).toMatchObject({ pushed: false, url: 'https://github.com/ann/spare' });
+  await api.call('get', '/github/owners');
   await api.call('delete', '/github/token');
 
   const skill = join(world.folder, 'home/user/.claude/skills/notes');
@@ -243,6 +252,62 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const untouched = all.filter((name) => !api.used.has(name));
   expect(untouched).toEqual(['post /session', 'post /projects/{id}/folder']);
 });
+
+type On = (method: Method, path: string, values?: Record<string, string>, body?: unknown) => ReturnType<Client['call']>;
+
+async function useWiki(on: On) {
+  const files = await on('get', '/files');
+  expect(files.data.files).toContain('greeting.txt');
+  const place = 'project';
+  const made = await on('post', '/wiki/pages', {}, { place, name: 'Set up', text: 'one\n' });
+  expect(made.data).toEqual({ path: 'Set-up.md' });
+  await on('put', '/wiki/pages', {}, { place, path: 'Set-up.md', old: ['one'], new: ['two'] });
+  expect((await on('get', '/wiki/file', { place, path: 'Set-up.md' })).data).toBe('two\n');
+  await on('post', '/wiki/pages/rename', {}, { place, path: 'Set-up.md', name: 'Home' });
+  expect((await on('get', '/wiki', { place })).data).toMatchObject({ folder: 'wiki', changed: ['Home.md'] });
+  await on('post', '/wiki/commit', {}, { place, message: 'docs: wiki' });
+  await on('post', '/wiki/pages/delete', {}, { place, path: 'Home.md', text: 'two\n' });
+  const bad = await on('post', '/wiki/pages', {}, { place, name: '../x', text: '' });
+  expect([bad.status, bad.data.code]).toEqual([400, '20008_bad_page_name']);
+}
+
+async function useGitHub(on: On, outside: Outside) {
+  expect((await on('post', '/wiki/sync')).data).toMatchObject({ code: '30601_wiki_missing' });
+  expect((await on('get', '/wiki', { place: 'github' })).data).toMatchObject({ here: false, on_github: true });
+  await on('get', '/github');
+  await on('get', '/github/runs', { branch: 'main' });
+  await on('get', '/github/runs/{run}', { run: '100' });
+  await on('get', '/github/jobs/{job}/log', { job: '1' });
+  await on('post', '/github/runs/{run}/rerun', { run: '100' }, { only_failed: true });
+  const missing = await on('post', '/github/runs/{run}/cancel', { run: '1' });
+  expect([missing.status, missing.data.code]).toEqual([502, '40307_github_not_found']);
+  await on('get', '/github/workflows');
+  await on('post', '/github/workflows/{workflow}/start', { workflow: '2' }, { branch: 'main' });
+  const words = { title: 'T', notes: 'N', draft: true, prerelease: false };
+  const early = await on('post', '/github/releases', {}, { tag: 'v1.0', ...words });
+  expect(early.data).toMatchObject({ code: '30125_release_tag_missing' });
+  outside.hub.tags.add('v1.0');
+  await on('post', '/github/releases/notes', {}, { tag: 'v1.0' });
+  await on('post', '/github/releases', {}, { tag: 'v1.0', ...words });
+  await on('put', '/github/releases/{release}', { release: '2' }, words);
+  await on('put', '/github/releases/{release}/assets', { release: '2', name: 'a.txt' }, 'content');
+  await on('get', '/github/releases');
+  const published = await on('delete', '/github/releases/{release}', { release: '1' });
+  expect(published.data).toMatchObject({ code: '30126_github_outdated' });
+  await on('post', '/github/issues', {}, { title: 'Bug', body: 'Text' });
+  await on('post', '/github/issues/{number}/comments', { number: '8' }, { body: 'Yes' });
+  await on('get', '/github/issues', { state: 'open' });
+  await on('get', '/github/issues/{number}', { number: '8' });
+  await on('post', '/github/issues/{number}/state', { number: '8' }, { verb: 'dismiss' });
+  await on('get', '/github/pulls', { state: 'open' });
+  await on('get', '/github/pulls/{number}', { number: '12' });
+  await on('post', '/github/pulls', {}, { head: 'other', base: 'main', title: 'T' });
+  await on('post', '/github/pulls/{number}/state', { number: '13' }, { open: false });
+  await on('post', '/github/pulls/{number}/ready', { number: '13' });
+  const old = await on('post', '/github/pulls/{number}/merge', { number: '13' }, { method: 'merge', commit: 'old' });
+  expect(old.data).toMatchObject({ code: '30126_github_outdated' });
+  await on('post', '/github/pulls/{number}/merge', { number: '13' }, { method: 'merge', commit: 'c0ffee', delete_branch: true });
+}
 
 test('a repeated request commits only once', async ({ world }) => {
   const repo = world.repo('shop');

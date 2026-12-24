@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { talk } from './talks';
-import { call, expect, open, test, useModel, type Repo, type World } from './world';
+import { call, expect, open, test, useModel, type Repo, type World, openView } from './world';
 
 const lane = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const card = (page: Page, name: string, title: string) =>
@@ -31,7 +31,7 @@ function talks(world: World, repo: Repo) {
 }
 
 async function openBoard(page: Page, name = 'Board') {
-  await page.getByRole('tab', { name }).click();
+  await openView(page, name);
   await expect(page.locator('.board')).toBeVisible();
 }
 

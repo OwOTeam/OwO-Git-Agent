@@ -4417,6 +4417,1841 @@
      }
     }
    }
+  },
+  "/projects/{id}/files": {
+   "get": {
+    "summary": "Files that Git tracks or would track",
+    "operationId": "getProjectsIdFiles",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "files",
+          "truncated"
+         ],
+         "properties": {
+          "files": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "truncated": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/wiki": {
+   "get": {
+    "summary": "Pages of the wiki",
+    "operationId": "getProjectsIdWiki",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/WikiPlace"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Wiki"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/wiki/file": {
+   "get": {
+    "summary": "Bytes of a page or of a picture in it",
+    "operationId": "getProjectsIdWikiFile",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/WikiPlace"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/wiki/pages": {
+   "post": {
+    "summary": "Create a page",
+    "operationId": "postProjectsIdWikiPages",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "place",
+         "name",
+         "text"
+        ],
+        "properties": {
+         "place": {
+          "$ref": "#/components/schemas/WikiPlace"
+         },
+         "name": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "path"
+         ],
+         "properties": {
+          "path": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Save a page; `old` is the whole page as the user saw it",
+    "operationId": "putProjectsIdWikiPages",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "place",
+         "path",
+         "old",
+         "new"
+        ],
+        "properties": {
+         "place": {
+          "$ref": "#/components/schemas/WikiPlace"
+         },
+         "path": {
+          "type": "string"
+         },
+         "old": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "new": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/wiki/pages/rename": {
+   "post": {
+    "summary": "Rename a page",
+    "operationId": "postProjectsIdWikiPagesRename",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "place",
+         "path",
+         "name"
+        ],
+        "properties": {
+         "place": {
+          "$ref": "#/components/schemas/WikiPlace"
+         },
+         "path": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "path"
+         ],
+         "properties": {
+          "path": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/wiki/pages/delete": {
+   "post": {
+    "summary": "Delete a page if it still has this text",
+    "operationId": "postProjectsIdWikiPagesDelete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "place",
+         "path",
+         "text"
+        ],
+        "properties": {
+         "place": {
+          "$ref": "#/components/schemas/WikiPlace"
+         },
+         "path": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/wiki/commit": {
+   "post": {
+    "summary": "Commit the wiki and nothing else",
+    "operationId": "postProjectsIdWikiCommit",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "place",
+         "message"
+        ],
+        "properties": {
+         "place": {
+          "$ref": "#/components/schemas/WikiPlace"
+         },
+         "message": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "id"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/wiki/sync": {
+   "post": {
+    "summary": "Get the wiki of GitHub, or exchange commits with it",
+    "operationId": "postProjectsIdWikiSync",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/github/owners": {
+   "get": {
+    "summary": "The account and its organizations",
+    "operationId": "getGithubOwners",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Owner"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github": {
+   "get": {
+    "summary": "The repository on GitHub",
+    "operationId": "getProjectsIdGithub",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Repository"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a repository, make it the remote and push",
+    "operationId": "postProjectsIdGithub",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "owner",
+         "name",
+         "private"
+        ],
+        "properties": {
+         "owner": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "private": {
+          "type": "boolean"
+         },
+         "description": {
+          "type": "string"
+         },
+         "ssh": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Published"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/runs": {
+   "get": {
+    "summary": "Runs of GitHub Actions, newest first",
+    "operationId": "getProjectsIdGithubRuns",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "branch",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/runs/{run}": {
+   "get": {
+    "summary": "A run with its jobs and steps",
+    "operationId": "getProjectsIdGithubRunsRun",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/runs/{run}/rerun": {
+   "post": {
+    "summary": "Run again, all or only what failed",
+    "operationId": "postProjectsIdGithubRunsRunRerun",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "only_failed"
+        ],
+        "properties": {
+         "only_failed": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/runs/{run}/cancel": {
+   "post": {
+    "summary": "Stop a run",
+    "operationId": "postProjectsIdGithubRunsRunCancel",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/jobs/{job}/log": {
+   "get": {
+    "summary": "Log of a finished job, at most the last 5000 lines",
+    "operationId": "getProjectsIdGithubJobsJobLog",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "job",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobLog"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/workflows": {
+   "get": {
+    "summary": "Workflows, and which can be started by hand",
+    "operationId": "getProjectsIdGithubWorkflows",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Workflow"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/workflows/{workflow}/start": {
+   "post": {
+    "summary": "Start a workflow on a branch",
+    "operationId": "postProjectsIdGithubWorkflowsWorkflowStart",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "workflow",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "branch"
+        ],
+        "properties": {
+         "branch": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "run"
+         ],
+         "properties": {
+          "run": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/releases": {
+   "get": {
+    "summary": "Releases, newest first; drafts only for people who may write",
+    "operationId": "getProjectsIdGithubReleases",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReleasePage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a release for a tag that is on GitHub",
+    "operationId": "postProjectsIdGithubReleases",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "tag",
+         "title",
+         "notes",
+         "draft",
+         "prerelease"
+        ],
+        "properties": {
+         "tag": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "notes": {
+          "type": "string"
+         },
+         "draft": {
+          "type": "boolean"
+         },
+         "prerelease": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Release"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/releases/notes": {
+   "post": {
+    "summary": "Let GitHub list the changes since the last release",
+    "operationId": "postProjectsIdGithubReleasesNotes",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "tag"
+        ],
+        "properties": {
+         "tag": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "title",
+          "notes"
+         ],
+         "properties": {
+          "title": {
+           "type": "string"
+          },
+          "notes": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/releases/{release}": {
+   "put": {
+    "summary": "Change or publish a release",
+    "operationId": "putProjectsIdGithubReleasesRelease",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "release",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "title",
+         "notes",
+         "draft",
+         "prerelease"
+        ],
+        "properties": {
+         "title": {
+          "type": "string"
+         },
+         "notes": {
+          "type": "string"
+         },
+         "draft": {
+          "type": "boolean"
+         },
+         "prerelease": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Release"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Delete a draft",
+    "operationId": "deleteProjectsIdGithubReleasesRelease",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "release",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/releases/{release}/assets": {
+   "put": {
+    "summary": "Attach a file; the body is the file itself",
+    "operationId": "putProjectsIdGithubReleasesReleaseAssets",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "release",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Asset"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/issues": {
+   "get": {
+    "summary": "Issues, newest first",
+    "operationId": "getProjectsIdGithubIssues",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "closed"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IssuePage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Create an issue",
+    "operationId": "postProjectsIdGithubIssues",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "title"
+        ],
+        "properties": {
+         "title": {
+          "type": "string"
+         },
+         "body": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "number"
+         ],
+         "properties": {
+          "number": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/issues/{number}": {
+   "get": {
+    "summary": "An issue with its latest comments",
+    "operationId": "getProjectsIdGithubIssuesNumber",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IssueDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/issues/{number}/state": {
+   "post": {
+    "summary": "Close or reopen an issue",
+    "operationId": "postProjectsIdGithubIssuesNumberState",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "verb"
+        ],
+        "properties": {
+         "verb": {
+          "type": "string",
+          "enum": [
+           "complete",
+           "dismiss",
+           "reopen"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/issues/{number}/comments": {
+   "post": {
+    "summary": "Comment on an issue or pull request",
+    "operationId": "postProjectsIdGithubIssuesNumberComments",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "body"
+        ],
+        "properties": {
+         "body": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/pulls": {
+   "get": {
+    "summary": "Pull requests, newest first",
+    "operationId": "getProjectsIdGithubPulls",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "closed"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PullPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a pull request",
+    "operationId": "postProjectsIdGithubPulls",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "head",
+         "base",
+         "title"
+        ],
+        "properties": {
+         "head": {
+          "type": "string"
+         },
+         "base": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "body": {
+          "type": "string"
+         },
+         "draft": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "number"
+         ],
+         "properties": {
+          "number": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/pulls/{number}": {
+   "get": {
+    "summary": "A pull request with checks, reviews and comments",
+    "operationId": "getProjectsIdGithubPullsNumber",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PullDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/pulls/{number}/merge": {
+   "post": {
+    "summary": "Merge; refused if `commit` is no longer the last one",
+    "operationId": "postProjectsIdGithubPullsNumberMerge",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "method",
+         "commit"
+        ],
+        "properties": {
+         "method": {
+          "$ref": "#/components/schemas/MergeMethod"
+         },
+         "commit": {
+          "type": "string"
+         },
+         "delete_branch": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "branch_deleted"
+         ],
+         "properties": {
+          "branch_deleted": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/pulls/{number}/state": {
+   "post": {
+    "summary": "Close or reopen a pull request",
+    "operationId": "postProjectsIdGithubPullsNumberState",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "open"
+        ],
+        "properties": {
+         "open": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/pulls/{number}/ready": {
+   "post": {
+    "summary": "End the draft",
+    "operationId": "postProjectsIdGithubPullsNumberReady",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -4534,6 +6369,16 @@
      },
      "logo": {
       "$ref": "#/components/schemas/LogoChoice"
+     },
+     "wiki": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -6950,6 +8795,1059 @@
         "type": "null"
        }
       ]
+     }
+    }
+   },
+   "WikiPlace": {
+    "type": "string",
+    "enum": [
+     "project",
+     "github"
+    ]
+   },
+   "WikiPage": {
+    "type": "object",
+    "required": [
+     "path",
+     "title",
+     "kind",
+     "format"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "home",
+       "page",
+       "sidebar",
+       "footer"
+      ]
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "markdown",
+       "html"
+      ]
+     }
+    }
+   },
+   "Wiki": {
+    "type": "object",
+    "required": [
+     "place",
+     "folder",
+     "folders",
+     "pages",
+     "changed",
+     "on_github",
+     "url",
+     "here",
+     "ahead",
+     "behind"
+    ],
+    "properties": {
+     "place": {
+      "$ref": "#/components/schemas/WikiPlace"
+     },
+     "folder": {
+      "type": "string"
+     },
+     "folders": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "pages": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/WikiPage"
+      }
+     },
+     "changed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "on_github": {
+      "type": "boolean"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "here": {
+      "type": "boolean"
+     },
+     "ahead": {
+      "type": "integer"
+     },
+     "behind": {
+      "type": "integer"
+     }
+    }
+   },
+   "Owner": {
+    "type": "object",
+    "required": [
+     "login",
+     "organization"
+    ],
+    "properties": {
+     "login": {
+      "type": "string"
+     },
+     "organization": {
+      "type": "boolean"
+     }
+    }
+   },
+   "MergeMethod": {
+    "type": "string",
+    "enum": [
+     "merge",
+     "squash",
+     "rebase"
+    ]
+   },
+   "Repository": {
+    "type": "object",
+    "required": [
+     "owner",
+     "name",
+     "url",
+     "description",
+     "private",
+     "default_branch",
+     "can_write",
+     "has_issues",
+     "has_wiki",
+     "merge_methods"
+    ],
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "private": {
+      "type": "boolean"
+     },
+     "default_branch": {
+      "type": "string"
+     },
+     "can_write": {
+      "type": "boolean"
+     },
+     "has_issues": {
+      "type": "boolean"
+     },
+     "has_wiki": {
+      "type": "boolean"
+     },
+     "merge_methods": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/MergeMethod"
+      }
+     }
+    }
+   },
+   "Published": {
+    "type": "object",
+    "required": [
+     "url",
+     "pushed",
+     "error",
+     "detail"
+    ],
+    "properties": {
+     "url": {
+      "type": "string"
+     },
+     "pushed": {
+      "type": "boolean"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "detail": {
+      "type": "string"
+     }
+    }
+   },
+   "RunState": {
+    "type": "string",
+    "enum": [
+     "waiting",
+     "running",
+     "passed",
+     "failed",
+     "cancelled",
+     "skipped"
+    ]
+   },
+   "Run": {
+    "type": "object",
+    "required": [
+     "id",
+     "workflow",
+     "title",
+     "branch",
+     "event",
+     "state",
+     "number",
+     "attempt",
+     "commit",
+     "actor",
+     "started_at",
+     "updated_at",
+     "url"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "workflow": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "event": {
+      "type": "string"
+     },
+     "state": {
+      "$ref": "#/components/schemas/RunState"
+     },
+     "number": {
+      "type": "integer"
+     },
+     "attempt": {
+      "type": "integer"
+     },
+     "commit": {
+      "type": "string"
+     },
+     "actor": {
+      "type": "string"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "url": {
+      "type": "string"
+     }
+    }
+   },
+   "RunPage": {
+    "type": "object",
+    "required": [
+     "runs",
+     "next_cursor"
+    ],
+    "properties": {
+     "runs": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Run"
+      }
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "RunJob": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "state",
+     "started_at",
+     "completed_at",
+     "steps",
+     "url"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "state": {
+      "$ref": "#/components/schemas/RunState"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "completed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "number",
+        "name",
+        "state"
+       ],
+       "properties": {
+        "number": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "state": {
+         "$ref": "#/components/schemas/RunState"
+        }
+       }
+      }
+     },
+     "url": {
+      "type": "string"
+     }
+    }
+   },
+   "RunDetail": {
+    "type": "object",
+    "required": [
+     "run",
+     "jobs"
+    ],
+    "properties": {
+     "run": {
+      "$ref": "#/components/schemas/Run"
+     },
+     "jobs": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RunJob"
+      }
+     }
+    }
+   },
+   "JobLog": {
+    "type": "object",
+    "required": [
+     "lines",
+     "truncated"
+    ],
+    "properties": {
+     "lines": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "text"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "text",
+          "group",
+          "command",
+          "warning",
+          "error"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "truncated": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Workflow": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "path",
+     "active",
+     "by_hand"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "active": {
+      "type": "boolean"
+     },
+     "by_hand": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Asset": {
+    "type": "object",
+    "required": [
+     "name",
+     "size",
+     "downloads",
+     "url"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "downloads": {
+      "type": "integer"
+     },
+     "url": {
+      "type": "string"
+     }
+    }
+   },
+   "Release": {
+    "type": "object",
+    "required": [
+     "id",
+     "tag",
+     "title",
+     "notes",
+     "draft",
+     "prerelease",
+     "author",
+     "created_at",
+     "published_at",
+     "url",
+     "assets"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "tag": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "notes": {
+      "type": "string"
+     },
+     "draft": {
+      "type": "boolean"
+     },
+     "prerelease": {
+      "type": "boolean"
+     },
+     "author": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "url": {
+      "type": "string"
+     },
+     "assets": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Asset"
+      }
+     }
+    }
+   },
+   "ReleasePage": {
+    "type": "object",
+    "required": [
+     "releases",
+     "next_cursor"
+    ],
+    "properties": {
+     "releases": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Release"
+      }
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Review": {
+    "type": "string",
+    "enum": [
+     "approved",
+     "changes_requested",
+     "required",
+     "commented"
+    ]
+   },
+   "Comment": {
+    "type": "object",
+    "required": [
+     "author",
+     "body",
+     "created_at",
+     "url",
+     "review"
+    ],
+    "properties": {
+     "author": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "url": {
+      "type": "string"
+     },
+     "review": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Review"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Issue": {
+    "type": "object",
+    "required": [
+     "number",
+     "title",
+     "state",
+     "author",
+     "created_at",
+     "updated_at",
+     "comments",
+     "labels",
+     "url"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "open",
+       "completed",
+       "not_planned"
+      ]
+     },
+     "author": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "labels": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "url": {
+      "type": "string"
+     }
+    }
+   },
+   "IssuePage": {
+    "type": "object",
+    "required": [
+     "issues",
+     "total",
+     "next_cursor"
+    ],
+    "properties": {
+     "issues": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Issue"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "IssueDetail": {
+    "type": "object",
+    "required": [
+     "number",
+     "title",
+     "state",
+     "author",
+     "created_at",
+     "updated_at",
+     "comments",
+     "labels",
+     "url",
+     "body",
+     "talk",
+     "earlier"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "open",
+       "completed",
+       "not_planned"
+      ]
+     },
+     "author": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "labels": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "url": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "talk": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Comment"
+      }
+     },
+     "earlier": {
+      "type": "integer"
+     }
+    }
+   },
+   "Pull": {
+    "type": "object",
+    "required": [
+     "number",
+     "title",
+     "state",
+     "draft",
+     "author",
+     "created_at",
+     "head",
+     "base",
+     "commit",
+     "from_fork",
+     "checks",
+     "review",
+     "comments",
+     "url"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "open",
+       "merged",
+       "closed"
+      ]
+     },
+     "draft": {
+      "type": "boolean"
+     },
+     "author": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "head": {
+      "type": "string"
+     },
+     "base": {
+      "type": "string"
+     },
+     "commit": {
+      "type": "string"
+     },
+     "from_fork": {
+      "type": "boolean"
+     },
+     "checks": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RunState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "review": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Review"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "url": {
+      "type": "string"
+     }
+    }
+   },
+   "PullPage": {
+    "type": "object",
+    "required": [
+     "pulls",
+     "total",
+     "next_cursor"
+    ],
+    "properties": {
+     "pulls": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Pull"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Check": {
+    "type": "object",
+    "required": [
+     "name",
+     "state",
+     "run",
+     "url"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "state": {
+      "$ref": "#/components/schemas/RunState"
+     },
+     "run": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "PullDetail": {
+    "type": "object",
+    "required": [
+     "number",
+     "title",
+     "state",
+     "draft",
+     "author",
+     "created_at",
+     "head",
+     "base",
+     "commit",
+     "from_fork",
+     "checks",
+     "review",
+     "comments",
+     "url",
+     "body",
+     "merge",
+     "files",
+     "added",
+     "removed",
+     "check_list",
+     "talk",
+     "earlier"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "open",
+       "merged",
+       "closed"
+      ]
+     },
+     "draft": {
+      "type": "boolean"
+     },
+     "author": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "head": {
+      "type": "string"
+     },
+     "base": {
+      "type": "string"
+     },
+     "commit": {
+      "type": "string"
+     },
+     "from_fork": {
+      "type": "boolean"
+     },
+     "checks": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RunState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "review": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Review"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "url": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "merge": {
+      "type": "string",
+      "enum": [
+       "ready",
+       "unstable",
+       "conflicts",
+       "behind",
+       "blocked",
+       "draft",
+       "unknown"
+      ]
+     },
+     "files": {
+      "type": "integer"
+     },
+     "added": {
+      "type": "integer"
+     },
+     "removed": {
+      "type": "integer"
+     },
+     "check_list": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Check"
+      }
+     },
+     "talk": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Comment"
+      }
+     },
+     "earlier": {
+      "type": "integer"
      }
     }
    }

@@ -1,0 +1,72 @@
+import { Check, Pencil } from 'lucide-react';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { useI18n } from '../../i18n';
+import { shortcut } from '../../lib/platform';
+import type { TextState } from '../../logic/files';
+import { useKit } from '../../parts/kit';
+
+// The editor is large, and many visits never need it.
+const CodeEditor = lazy(() => import('./CodeEditor'));
+
+export function Editor({ state, path, wrap }: { state: TextState; path: string; wrap?: boolean }) {
+  const { Loading } = useKit();
+  return (
+    <Suspense fallback={<Loading />}>
+      <CodeEditor
+        path={path}
+        text={state.text ?? ''}
+        editable={state.editing}
+        wrap={wrap}
+        onChange={state.change}
+        onSave={() => void state.save()}
+      />
+    </Suspense>
+  );
+}
+
+/** "Edit", or "Save" and "Cancel". Saving never replaces what others wrote. */
+export function EditActions({ state, children }: { state: TextState; children?: ReactNode }) {
+  const { t } = useI18n();
+  const { Button, names } = useKit();
+  if (!state.editing) {
+    return (
+      <div className={names.row}>
+        {state.canEdit && (
+          <Button icon={Pencil} onClick={state.start}>
+            {t('edit.start')}
+          </Button>
+        )}
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div className={names.row}>
+      <Button kind="primary" icon={Check} busy={state.busy} disabled={!state.changed} onClick={() => void state.save()}>
+        {t('common.save')}
+      </Button>
+      <Button onClick={() => void state.cancel()}>{t('common.cancel')}</Button>
+      <span className={`edit-keys ${names.muted}`}>{t('file.keys', { save: shortcut('S') })}</span>
+    </div>
+  );
+}
+
+/** Somebody else changed the text while it was edited here. */
+export function Refused({ state }: { state: TextState }) {
+  const { t } = useI18n();
+  const { Button, Note } = useKit();
+  if (!state.refused) return null;
+  return (
+    <div role="alert">
+      <Note>
+        {t('file.changed_elsewhere')}{' '}
+        <Button kind="quiet" onClick={() => void state.keepMine()}>
+          {t('file.keep_mine')}
+        </Button>
+        <Button kind="quiet" onClick={() => void state.cancel()}>
+          {t('file.take_theirs')}
+        </Button>
+      </Note>
+    </div>
+  );
+}

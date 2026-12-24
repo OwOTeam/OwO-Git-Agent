@@ -10,6 +10,31 @@ import { useAction, useShell } from './shell';
 /** Where a tag is: `other` means the remote has a different one of this name. */
 export type TagPlace = 'here' | 'published' | 'other' | 'unknown';
 
+/** Sends a tag to the remote. An unsigned one only if the user agrees. */
+export function usePushTag(project: Project) {
+  const { t } = useI18n();
+  const { confirm } = useShell();
+  const signing = useProjectSigning(project);
+  return async (name: string): Promise<boolean> => {
+    const send = (allow: boolean) =>
+      api.post(`/projects/${project.id}/tags/push`, { names: [name], allow_unsigned: allow });
+    try {
+      await send(false);
+    } catch (reason) {
+      if (toApiError(reason).code !== 'tag_unsigned') throw reason;
+      const agreed = await confirm({
+        title: t('tag.push_unsigned_title', { tag: name }),
+        lines: [t('tag.unsigned_text'), t(signing.data?.ready ? 'tag.push_sign_first' : 'tag.unsigned_set_up')],
+        confirm: t('tag.push_anyway'),
+        danger: true,
+      });
+      if (!agreed) return false;
+      await send(true);
+    }
+    return true;
+  };
+}
+
 /** Tags of a project. No tag is made or sent without a signature by accident. */
 export function useTags(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
@@ -67,22 +92,10 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
       await reload();
       notify({ tone: 'ok', title: t(sign ? 'tag.created_signed' : 'tag.created', { tag: label }) });
     });
+  const send = usePushTag(project);
   const push = (tag: Tag) =>
     run(`push:${tag.name}`, async () => {
-      const send = (allow: boolean) => api.post(`${base}/push`, { names: [tag.name], allow_unsigned: allow });
-      try {
-        await send(false);
-      } catch (reason) {
-        if (toApiError(reason).code !== 'tag_unsigned') throw reason;
-        const agreed = await confirm({
-          title: t('tag.push_unsigned_title', { tag: tag.name }),
-          lines: [t('tag.unsigned_text'), t(ready ? 'tag.push_sign_first' : 'tag.unsigned_set_up')],
-          confirm: t('tag.push_anyway'),
-          danger: true,
-        });
-        if (!agreed) return;
-        await send(true);
-      }
+      if (!(await send(tag.name))) return;
       await remote.reload();
       notify({ tone: 'ok', title: t('tag.pushed', { tag: tag.name }) });
     });

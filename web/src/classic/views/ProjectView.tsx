@@ -1,8 +1,12 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  BookOpen,
+  Ellipsis,
+  FileCode,
   FileDiff,
   GitBranch,
+  GitFork,
   History,
   Menu,
   RefreshCw,
@@ -15,7 +19,12 @@ import { useState } from 'react';
 import type { Project, Status, Summary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
-import { useOperation, useProject, type Tab } from '../../logic/project';
+import { useMedia } from '../../lib/useMedia';
+import { splitTabs, useOperation, useProject, type OpenedFile, type Tab } from '../../logic/project';
+import { FileView } from '../../features/files/FileView';
+import { GitHubView } from '../../features/github/GitHubView';
+import { MoreViews } from '../../features/MoreViews';
+import { WikiView } from '../../features/wiki/WikiView';
 import { ProjectLogo } from '../../features/pictures';
 import { Assistant } from '../components/Assistant';
 import { IntegrateDialog } from '../components/IntegrateDialog';
@@ -31,7 +40,10 @@ const ICONS: Record<Tab, LucideIcon> = {
   changes: FileDiff,
   history: History,
   branches: GitBranch,
+  file: FileCode,
   board: SquareKanban,
+  wiki: BookOpen,
+  github: GitFork,
 };
 
 interface Props {
@@ -39,13 +51,17 @@ interface Props {
   summary: Summary | undefined;
   onChanged: () => Promise<void>;
   onMenu: () => void;
+  file: OpenedFile | null;
+  onCloseFile: () => void;
 }
 
-export function ProjectView({ project, summary, onChanged, onMenu }: Props) {
+export function ProjectView({ project, summary, onChanged, onMenu, file, onCloseFile }: Props) {
   const { t } = useI18n();
   const [assistant, setAssistant] = useState(false);
-  const state = useProject(project, summary, onChanged);
-  const { status, data, refresh, tab, tabs, setTab, busy } = state;
+  const state = useProject(project, summary, onChanged, file);
+  const phone = useMedia('(max-width: 649px)');
+  const { first, more } = phone ? splitTabs(state.tabs) : { first: state.tabs, more: [] };
+  const { status, data, refresh, tab, setTab, busy } = state;
   return (
     <div className={`project ${assistant ? 'project--assistant' : ''}`}>
       <div className="project__main">
@@ -77,17 +93,18 @@ export function ProjectView({ project, summary, onChanged, onMenu }: Props) {
         </header>
         {data?.operation && <OperationBar project={project} status={data} refresh={refresh} />}
         {/* Along the top on wide screens, along the bottom on phones. */}
-        <div className="tabs tabs--main" role="tablist" aria-label={project.name} onKeyDown={onTabKeys}>
-          {tabs.map((name) => {
+        <div className="tabs tabs--main">
+          <div className="tab-set" role="tablist" aria-label={project.name} onKeyDown={onTabKeys}>
+          {first.map((name) => {
             const Icon = ICONS[name];
-            const count = { conflicts: state.conflicts, changes: state.changed, history: 0, branches: 0, board: 0 }[name];
+            const count = state.count(name);
             return (
               <button
                 key={name}
                 type="button"
                 role="tab"
                 id={`tab-${name}`}
-                tabIndex={name === tab ? 0 : -1}
+                tabIndex={name === tab || (name === first[0] && !first.includes(tab)) ? 0 : -1}
                 aria-selected={name === tab}
                 aria-controls="main-content"
                 onClick={() => setTab(name)}
@@ -98,8 +115,12 @@ export function ProjectView({ project, summary, onChanged, onMenu }: Props) {
               </button>
             );
           })}
+          </div>
+          {more.length > 0 && (
+            <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={setTab} />
+          )}
         </div>
-        <main id="main-content" role="tabpanel" aria-labelledby={`tab-${tab}`} className="content" tabIndex={-1}>
+        <main id="main-content" role="tabpanel" aria-label={t(`tab.${tab}`)} className="content" tabIndex={-1}>
           {status.error && !data && <Problem error={status.error} onRetry={status.reload} />}
           {status.loading && <Loading />}
           {data && tab === 'conflicts' && <ConflictsView project={project} status={data} refresh={refresh} />}
@@ -108,7 +129,12 @@ export function ProjectView({ project, summary, onChanged, onMenu }: Props) {
           {data && tab === 'branches' && (
             <BranchesView project={project} status={data} refresh={refresh} onIntegrate={state.setSource} />
           )}
+          {data && tab === 'file' && file && (
+            <FileView key={file.path} project={project} path={file.path} refresh={refresh} onClose={onCloseFile} />
+          )}
           {data && tab === 'board' && <BoardView key={project.id} project={project} />}
+          {data && tab === 'wiki' && <WikiView project={project} status={data} refresh={refresh} onChanged={onChanged} />}
+          {data && tab === 'github' && <GitHubView project={project} status={data} refresh={refresh} />}
         </main>
       </div>
       {assistant && <Assistant project={project} onClose={() => setAssistant(false)} />}

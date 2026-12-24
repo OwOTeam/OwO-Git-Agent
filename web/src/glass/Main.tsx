@@ -92,6 +92,12 @@ export function Main({ workspace }: { workspace: Workspace }) {
             workspace.select(id);
             if (narrow) changeSide(false);
           }}
+          project={project}
+          file={workspace.file?.path}
+          onOpenFile={(path) => {
+            workspace.openFile(path);
+            if (narrow) changeSide(false);
+          }}
           onAdd={() => setDialog('add')}
           onEdit={edit}
           onClose={() => changeSide(false)}
@@ -103,6 +109,8 @@ export function Main({ workspace }: { workspace: Workspace }) {
             project={project}
             summary={summaries.get(project.id)}
             onChanged={workspace.refresh}
+            file={workspace.file}
+            onCloseFile={() => workspace.openFile(null)}
             {...shared}
           />
         ) : (

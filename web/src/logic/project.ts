@@ -5,10 +5,29 @@ import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
-export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'board';
+export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'board' | 'wiki' | 'github';
+
+/** What fits along the bottom of a phone. The rest is one step further away. */
+const EVERY_DAY: Tab[] = ['conflicts', 'changes', 'history', 'branches'];
+
+export const splitTabs = (tabs: Tab[]) => ({
+  first: tabs.filter((tab) => EVERY_DAY.includes(tab)),
+  more: tabs.filter((tab) => !EVERY_DAY.includes(tab)),
+});
+
+/** A file chosen in the tree. `at` tells apart choosing the same one twice. */
+export interface OpenedFile {
+  path: string;
+  at: number;
+}
 
 /** One project: its state, the open tab and the contact with its remote. */
-export function useProject(project: Project, summary: Summary | undefined, onChanged: () => Promise<void>) {
+export function useProject(
+  project: Project,
+  summary: Summary | undefined,
+  onChanged: () => Promise<void>,
+  file: OpenedFile | null,
+) {
   const { t, ago } = useI18n();
   const { confirm, notify } = useShell();
   const { busy, run } = useAction();
@@ -29,10 +48,23 @@ export function useProject(project: Project, summary: Summary | undefined, onCha
   useEffect(() => {
     if (hasConflicts) setTab('conflicts');
   }, [hasConflicts]);
-  const tab: Tab = chosen === 'conflicts' && !hasConflicts ? 'changes' : chosen;
-  const tabs: Tab[] = hasConflicts
-    ? ['conflicts', 'changes', 'history', 'branches', 'board']
-    : ['changes', 'history', 'branches', 'board'];
+  // A file that is chosen in the tree is what the user wants to see.
+  const fileAt = file?.at;
+  useEffect(() => {
+    if (fileAt !== undefined) setTab('file');
+  }, [fileAt]);
+  const gone = (chosen === 'conflicts' && !hasConflicts) || (chosen === 'file' && !file);
+  const tab: Tab = gone ? 'changes' : chosen;
+  const tabs: Tab[] = [
+    ...(hasConflicts ? (['conflicts'] as const) : []),
+    'changes',
+    'history',
+    'branches',
+    ...(file ? (['file'] as const) : []),
+    'board',
+    'wiki',
+    'github',
+  ];
 
   const fetch = () => run('fetch', () => api.post(`${base}/fetch`).finally(refresh));
   const pull = () =>
@@ -82,6 +114,8 @@ export function useProject(project: Project, summary: Summary | undefined, onCha
     tab,
     tabs,
     setTab,
+    /** Numbers next to the names of views. */
+    count: (name: Tab) => (name === 'conflicts' ? conflicts : name === 'changes' ? changed : 0),
     conflicts,
     changed,
     source,

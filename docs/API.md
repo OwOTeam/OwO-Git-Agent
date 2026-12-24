@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，79 个路径、91 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，109 个路径、127 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -8,7 +8,7 @@
 
 - JSON 字段用 `snake_case`。请求里出现不认识的字段会被拒绝。
 - 时间一律是 UTC 的 RFC 3339，例如 `2026-12-24T09:30:00Z`。
-- 请求体上限 16 MB。
+- 请求体上限 16 MB；上传发布附件除外，它边收边转发。
 - 可以带 `X-Request-Id`（8 到 64 个字母、数字或 `-`）；不带就自动生成。回答头、错误和日志里是同一个编号。
 
 ## 访问
@@ -64,7 +64,7 @@
 | `GET /projects` | `{ projects, sublime_merge }` |
 | `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error }]` |
 | `GET /projects/summaries` | 所有项目的状态摘要 |
-| `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可；`path` 不可改 |
+| `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可、wiki 文件夹；`path` 不可改 |
 | `DELETE /projects/{id}` | 从列表移除并返回该项；不碰文件夹 |
 | `POST /projects/restore` | 放回刚移除的项 |
 | `POST /projects/{id}/folder` | 在文件管理器中打开 |
@@ -76,6 +76,7 @@
 | 方法与路径 | 内容 |
 | --- | --- |
 | `GET /status` | 分支、上游、改动、冲突、进行中的操作 |
+| `GET /files` | `{ files, truncated }`：Git 跟踪的和没被忽略的文件，最多 50,000 个 |
 | `GET /diff?path&staged&untracked` | 一个文件的差异 |
 | `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |
 | `POST /edit` | `{ path, first, old, new }`：把从第 `first` 行起的 `old` 换成 `new`，行内不含换行符。文件里不是 `old` 时返回 `file_changed` |
@@ -116,6 +117,45 @@
 | `POST /tags/push` | `{ names, allow_unsigned? }`；有未签名的标签时返回 `tag_unsigned` |
 | `GET /signatures?ids` | 用本机密钥检查提交和标签，逗号分隔，最多 200 个 |
 | `GET /signatures/github?ids` | GitHub 的结论；没有签名或 GitHub 上没有的对象不返回 |
+
+## Wiki（前缀 `/projects/{id}/wiki`）
+
+`place` 为 `project`（项目里的文件夹）或 `github`（GitHub 的 wiki 仓库），除 `/sync` 外都要带。路径都从 wiki 的文件夹算起。
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET ?place` | `{ place, folder, folders, pages, changed, on_github, url, here, ahead, behind }`。`here` 为 `false` 表示 GitHub 的 wiki 还没取到本机 |
+| `GET /file?place&path` | 页面或图片的原始字节，规则同 `/content` |
+| `POST /pages` | `{ place, name, text }` → `{ path }`。空格变成连字符，不写扩展名就是 `.md`；已存在返回 `git_exists`，名称不能用返回 `bad_page_name` |
+| `PUT /pages` | `{ place, path, old, new }`，`old` 是用户看到的整页；文件里不是它时返回 `file_changed` |
+| `POST /pages/rename` | `{ place, path, name }` → `{ path }`；不改其他页面里的链接 |
+| `POST /pages/delete` | `{ place, path, text }`，内容不一致时拒绝。撤销就是用同样的内容再新建 |
+| `POST /commit` | `{ place, message }` → `{ id }`，只提交 wiki 的文件夹 |
+| `POST /sync` | 取到本机，或与 GitHub 互相同步。GitHub 上没有时返回 `wiki_missing`；两边改了同一处返回 `wiki_conflict`，本机保持原样 |
+
+## GitHub 上的仓库（前缀 `/projects/{id}/github`）
+
+项目的远程仓库不在 github.com 时返回 `not_on_github`，`details` 里是主机名；没有远程仓库时 `details` 为空。没有登录返回 `github_signed_out`。游标原样传回即可。
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /github/owners`（无前缀） | 账号和它的组织 `[{ login, organization }]` |
+| `GET`、`POST` | 仓库信息；新建 `{ owner, name, description?, private, ssh? }` → `{ url, pushed, error, detail }`。推送失败不影响仓库已建好 |
+| `GET /runs?branch&cursor`、`GET /runs/{run}` | 运行；一次运行的任务和步骤 |
+| `POST /runs/{run}/rerun`、`/cancel` | `{ only_failed }`；停止 |
+| `GET /jobs/{job}/log` | `{ lines: [{ kind, text }], truncated }`，去掉时间和颜色，最多最后 5000 行 |
+| `GET /workflows`、`POST /workflows/{workflow}/start` | 列表；`{ branch }` → `{ run }` |
+| `GET`、`POST /releases` | 列表；新建 `{ tag, title, notes, draft, prerelease }`。标签不在 GitHub 上时返回 `release_tag_missing` |
+| `POST /releases/notes` | `{ tag }` → `{ title, notes }`，由 GitHub 列出改动 |
+| `PUT`、`DELETE /releases/{release}` | 修改或发布；只能删除草稿 |
+| `PUT /releases/{release}/assets?name` | 请求体就是文件，必须带 `Content-Length` |
+| `GET /issues?state&cursor`、`POST /issues` | 列表；新建 `{ title, body? }` → `{ number }` |
+| `GET /issues/{number}`、`POST /issues/{number}/state` | 详情和最近 50 条评论；`{ verb: "complete" \| "dismiss" \| "reopen" }` |
+| `POST /issues/{number}/comments` | `{ body }`，PR 也用这个 |
+| `GET /pulls?state&cursor`、`POST /pulls` | 列表；新建 `{ head, base, title, body?, draft? }`。当前分支有没推送的提交时返回 `branch_not_pushed` |
+| `GET /pulls/{number}` | 详情、检查、评审、评论、能否合并 |
+| `POST /pulls/{number}/merge` | `{ method, commit, delete_branch? }`；`commit` 不再是最后一个提交时返回 `github_outdated` |
+| `POST /pulls/{number}/state`、`/ready` | `{ open }`；结束草稿 |
 
 ## 签名与 GitHub
 

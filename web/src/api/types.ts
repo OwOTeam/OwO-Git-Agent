@@ -23,6 +23,8 @@ export interface Project {
   pinned: boolean;
   ai_policy: AiPolicy;
   logo: LogoChoice;
+  /** Folder with the wiki. Null: it is looked for. */
+  wiki: string | null;
 }
 
 export type OperationKind = 'merge' | 'rebase' | 'cherry_pick' | 'revert';
@@ -336,5 +338,7 @@ export interface ProjectLogo {
   language: string | null;
 }
 
+export type * from './hosting';
 export type * from './signing';
 export type * from './skills';
+export type * from './wiki';

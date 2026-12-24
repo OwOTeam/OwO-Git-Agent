@@ -1,12 +1,13 @@
 import { Info } from 'lucide-react';
 import type { Kit } from '../parts/kit';
-import { Badge, Button, Field, Loading, Problem } from './components/ui';
+import { Badge, Button, Empty, Field, IconButton, Loading, Problem } from './components/ui';
 
 const TONES = { good: 'success', active: 'primary', plain: 'plain', warning: 'warning', problem: 'danger' } as const;
 
 /** The shared parts in OwO style. */
 export const kit: Kit = {
   Button: ({ kind, label, ...rest }) => <Button tone={kind ?? 'plain'} aria-label={label} {...rest} />,
+  IconButton,
   Field,
   Choice: ({ label, hint, children }) => (
     <div className="choice-row">
@@ -51,6 +52,43 @@ export const kit: Kit = {
         </Button>
       ))}
     </div>
+  ),
+  Empty,
+  Panes: ({ left, right, rightKey, rightLabel }) => (
+    <div className="split split--hub">
+      <div className="split__list">{left}</div>
+      <section className="split__detail hub-detail" aria-label={rightLabel} key={rightKey}>
+        {right}
+      </section>
+    </div>
+  ),
+  Page: ({ label, children }) => (
+    <section className="whole" aria-label={label}>
+      {children}
+    </section>
+  ),
+  // On phones the right side is below the list and comes into view.
+  useShowRight: () => () =>
+    requestAnimationFrame(() => {
+      if (matchMedia('(max-width: 760px)').matches) document.querySelector('.hub-detail')?.scrollIntoView();
+    }),
+  Rows: ({ label, children }) => (
+    <ul className="commits hub-rows" aria-label={label}>
+      {children}
+    </ul>
+  ),
+  Row: ({ current, onOpen, title, marks, note }) => (
+    <li className={current ? 'commits__current' : ''}>
+      <button type="button" aria-current={current || undefined} onClick={onOpen}>
+        <span className="commits__text">
+          <span className="commits__subject">
+            <span className="hub-rows__name">{title}</span>
+            {marks}
+          </span>
+          {note && <span className="commits__meta">{note}</span>}
+        </span>
+      </button>
+    </li>
   ),
   names: {
     input: 'input',

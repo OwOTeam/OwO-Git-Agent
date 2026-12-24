@@ -97,6 +97,7 @@ pub fn new_entry(root: &Path) -> RepoEntry {
         pinned: false,
         ai_policy: AiPolicy::Ask,
         logo: LogoChoice::Auto,
+        wiki: None,
         path,
     }
 }

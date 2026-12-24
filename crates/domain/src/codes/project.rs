@@ -87,6 +87,36 @@ pub(super) const CODES: &[Code] = &[
         "No GitHub account is connected",
     ),
     code(
+        30_124,
+        "github_name_taken",
+        "The account already has a repository with this name",
+    ),
+    code(
+        30_125,
+        "release_tag_missing",
+        "The tag is not on GitHub yet",
+    ),
+    code(
+        30_126,
+        "github_outdated",
+        "Something changed on GitHub in the meantime",
+    ),
+    code(
+        30_127,
+        "github_not_mergeable",
+        "GitHub does not allow this merge at the moment",
+    ),
+    code(
+        30_128,
+        "branch_not_pushed",
+        "The branch has commits that are not on GitHub",
+    ),
+    code(
+        30_129,
+        "git_remote_exists",
+        "The project already has a remote",
+    ),
+    code(
         30_201,
         "operation_running",
         "A merge or rebase is still in progress",
@@ -165,5 +195,15 @@ pub(super) const CODES: &[Code] = &[
         30_501,
         "no_conversations",
         "There are no conversations about this project",
+    ),
+    code(
+        30_601,
+        "wiki_missing",
+        "The repository has no wiki on GitHub yet",
+    ),
+    code(
+        30_602,
+        "wiki_conflict",
+        "The wiki was changed in the same place on GitHub",
     ),
 ];

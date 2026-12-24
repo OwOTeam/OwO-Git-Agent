@@ -8,6 +8,7 @@ mod branches;
 mod changes;
 mod github;
 mod history;
+mod hosting;
 mod integration;
 mod logo;
 mod projects;
@@ -16,6 +17,8 @@ mod signing;
 mod skills;
 mod stream;
 mod tags;
+mod talk;
+mod wiki;
 
 use std::sync::Arc;
 
@@ -80,6 +83,9 @@ pub fn router(app: App) -> Router {
         .merge(signing::routes())
         .merge(tags::routes())
         .merge(github::routes())
+        .merge(hosting::routes())
+        .merge(talk::routes())
+        .merge(wiki::routes())
         .merge(logo::routes())
         .merge(skills::routes())
         .route("/links", post(create_link))

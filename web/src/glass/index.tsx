@@ -4,6 +4,7 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles/git.css';
 import '../features/preview/preview.css';
+import '../features/work.css';
 import './styles/preview.css';
 import './styles/board.css';
 import { FullProblem, SignedOut } from './kit';

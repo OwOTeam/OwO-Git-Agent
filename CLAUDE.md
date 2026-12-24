@@ -37,7 +37,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -76,8 +76,11 @@ Git 和服务：
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
 - 改动仓库的接口必须用 `git_exclusive`；访问远程用 `remote_locks`，否则卡住的服务器会挡住提交。
 - 非 GET 请求在独立任务里执行完，关窗口也不会中断 Git（`finish_changes`）。AI 请求相反：断开就取消，避免继续计费。
+- GitHub 的令牌只能发给接口地址；要请求别的地址（日志、下载）就不带令牌。`github/mod.rs` 的 `request_to` 会带上令牌，用之前先核对地址。
+- 往项目里写文件先过 `inside` 和 `real_folder`：前者挡住 `..`，后者挡住符号链接。
 - 日志里不要写提交说明、代码、提示词和完整的命令参数。GitHub 令牌、GPG 密钥和口令也不行。
-- 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`）。
+- 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`、`e2e/hub.ts`）。推送到 github.com 的测试用 `hosted()`，它让一个本地脚本代替 SSH；不要让测试连真的 GitHub。用到替身的测试必须取 `outside`，否则它不启动。
+- 只跑某个浏览器测试时写完整文件名，例如 `e2e/hub.spec.ts`：`hub` 会匹配到文件夹名里的 `github`。
 - Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
 - 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch.rs`）。
 
@@ -90,6 +93,7 @@ Git 和服务：
 - 截图测试一律用 `e2e/checks.ts` 的 `check`，它同时查溢出、裁切和无障碍。自己写截图函数会漏掉这些检查。
 - `parts`、`features` 的类名在两套界面里都生效。取名前先在两套样式里搜一遍，撞名时布局会悄悄变坏（`.keys` 就撞过）。
 - 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。
+- 代码编辑器在 shadow root 里，外面的样式进不去，颜色用 `--code-*` 变量传入（ADR-0015）。
 - 页面的安全策略禁止内联样式：不要写 `style="…"` 的 HTML，也不要为了某个库放宽它。React 的 `style` 属性没有问题。
 - 仓库里的内容不可信。显示它时要么用 `<img>`，要么先经过 `lib/markdown.ts` 的 `buildBlock`；不要直接写 `innerHTML`。
 - Office 文件的元素前缀不固定，用 `lib/office/package.ts` 的 `kid`、`all`、`attribute` 按名称查找，不要写死 `w:p` 这样的名字。
@@ -110,6 +114,7 @@ Git 和服务：
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
 | 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
+| GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md` |
 | 重大取舍 | 新增 `docs/adr/` |
 | 目录、命令、约定 | 本文件 |

@@ -123,3 +123,17 @@ export function useClosedGroups() {
   };
   return { isClosed: (name: string) => closed.includes(name), toggle };
 }
+
+const TREE_KEY = 'owo-files';
+
+/** Whether the files of the project are unfolded below the list of projects. */
+export function useTreeOpen() {
+  const [open, setOpen] = useState(localStorage.getItem(TREE_KEY) !== 'closed');
+  return {
+    open,
+    toggle: () => {
+      localStorage.setItem(TREE_KEY, open ? 'closed' : 'open');
+      setOpen(!open);
+    },
+  };
+}

@@ -1,0 +1,156 @@
+import { ChevronRight, ChevronsDownUp } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import type { ChangeKind, Project } from '../../api/types';
+import { useI18n } from '../../i18n';
+import type { TreeRow } from '../../lib/tree';
+import { useFiles } from '../../logic/files';
+import { FileIcon, FolderIcon } from '../../parts/FileIcon';
+import { useKit } from '../../parts/kit';
+
+const LETTERS: Record<ChangeKind, string> = {
+  added: 'A',
+  modified: 'M',
+  deleted: 'D',
+  renamed: 'R',
+  copied: 'C',
+  type_changed: 'T',
+  untracked: 'U',
+};
+
+interface Props {
+  project: Project;
+  opened: string | undefined;
+  onOpen: (path: string) => void;
+}
+
+/** The files of a project, with the marks that Git gives them. */
+export function FileTree({ project, opened, onOpen }: Props) {
+  const { t } = useI18n();
+  const { IconButton, Loading, Problem, names } = useKit();
+  const state = useFiles(project, opened);
+  const { rows, list, searching } = state;
+  const box = useRef<HTMLDivElement>(null);
+  /** The row the keyboard is at. Only this one can be reached with Tab. */
+  const [at, setAt] = useState<string | null>(null);
+  const active = rows.find((row) => row.path === at) ?? rows.find((row) => row.path === opened) ?? rows[0];
+  useEffect(() => {
+    box.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+  }, [opened]);
+
+  const go = (row: TreeRow | undefined) => {
+    if (!row) return;
+    setAt(row.path);
+    box.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(row.path)}"]`)?.focus();
+  };
+  const press = (row: TreeRow) => {
+    setAt(row.path);
+    if (row.folder) state.toggle(row.path);
+    else onOpen(row.path);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!active) return;
+    const index = rows.indexOf(active);
+    const parent = () => rows.slice(0, index).findLast((row) => row.depth < active.depth);
+    const actions: Record<string, () => void> = {
+      ArrowDown: () => go(rows[index + 1]),
+      ArrowUp: () => go(rows[index - 1]),
+      Home: () => go(rows[0]),
+      End: () => go(rows.at(-1)),
+      ArrowRight: () => (active.folder && !active.open ? state.toggle(active.path) : active.folder && go(rows[index + 1])),
+      ArrowLeft: () => (active.folder && active.open ? state.toggle(active.path) : go(parent())),
+      Enter: () => press(active),
+      ' ': () => press(active),
+    };
+    const action = actions[event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
+  };
+  return (
+    <div className="files-tree">
+      <div className="files-tree__find">
+        <input
+          type="search"
+          className={names.input}
+          value={state.query}
+          placeholder={t('tree.search')}
+          aria-label={t('tree.search')}
+          onChange={(event) => state.setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              go(rows[0]);
+            }
+            if (event.key === 'Enter' && searching && rows[0]) press(rows[0]);
+          }}
+        />
+        <IconButton icon={ChevronsDownUp} label={t('tree.fold_all')} onClick={state.foldAll} />
+      </div>
+      {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
+      {list.loading && <Loading />}
+      {list.data && rows.length === 0 && (
+        <p className={names.muted}>{t(searching ? 'tree.no_hits' : 'tree.empty')}</p>
+      )}
+      <div
+        className="files-tree__rows"
+        role="tree"
+        aria-label={t('tree.label', { project: project.name })}
+        ref={box}
+        onKeyDown={onKeyDown}
+        hidden={!rows.length}
+      >
+        {rows.map((row) => (
+          <Row
+            key={row.path}
+            row={row}
+            kind={state.marks.kinds.get(row.path)}
+            inside={row.folder && state.marks.folders.has(row.path)}
+            opened={row.path === opened}
+            reachable={row === active}
+            onPress={() => press(row)}
+          />
+        ))}
+      </div>
+      {list.data?.truncated && <p className={names.muted}>{t('tree.truncated')}</p>}
+    </div>
+  );
+}
+
+interface RowProps {
+  row: TreeRow;
+  kind: ChangeKind | undefined;
+  /** Something in the folder changed. */
+  inside: boolean;
+  opened: boolean;
+  reachable: boolean;
+  onPress: () => void;
+}
+
+function Row({ row, kind, inside, opened, reachable, onPress }: RowProps) {
+  const { t } = useI18n();
+  return (
+    <div
+      className="tree-row"
+      role="treeitem"
+      aria-level={row.depth + 1}
+      aria-expanded={row.folder ? row.open : undefined}
+      aria-selected={opened}
+      tabIndex={reachable ? 0 : -1}
+      data-path={row.path}
+      data-kind-of={kind}
+      title={row.path}
+      style={{ '--depth': row.depth } as CSSProperties}
+      onClick={onPress}
+    >
+      <span className="tree-row__fold">{row.folder && <ChevronRight size={14} aria-hidden data-open={row.open || undefined} />}</span>
+      {row.folder ? <FolderIcon name={row.name} open={row.open} /> : <FileIcon path={row.path} />}
+      <span className="tree-row__name">{row.name}</span>
+      {kind && (
+        <abbr className="tree-row__mark" title={t(`change.${kind}`)}>
+          {LETTERS[kind]}
+        </abbr>
+      )}
+      {inside && <span className="tree-row__dot" role="img" aria-label={t('tree.changed_inside')} />}
+    </div>
+  );
+}

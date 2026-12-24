@@ -1,0 +1,203 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Repo, type World } from './world';
+
+export interface Reply {
+  status?: number;
+  headers?: Record<string, string>;
+  /** Text is sent as it is, everything else as JSON. */
+  body?: unknown;
+}
+
+const TIME = '2026-12-24T07:00:00Z';
+const HOSTILE = '<img src=x onerror="document.title=1"><script>document.title=2</script>**Bold** text, `code` and [a link](https://example.com).';
+
+/** A repository on GitHub that remembers what was done to it. */
+export class Hub {
+  readonly calls: string[] = [];
+  created: string | null = null;
+  rerun = false;
+  readonly comments: string[] = [];
+  readonly tags = new Set<string>();
+  readonly issues = [{ number: 7, title: 'The menu is hard to read in dark mode', state: 'OPEN', reason: null as string | null, body: HOSTILE }];
+  readonly releases = [release(1, 'v0.9.0', false, '## First\n\n- Everything is new')];
+  pull = { number: 12, title: 'Bring in the new menu', state: 'OPEN', merge: 'CLEAN' };
+  uploaded = '';
+
+  answer(call: string, body: string, url: string): Reply | undefined {
+    this.calls.push(`${call} ${body.length < 2000 ? body : ''}`);
+    const [method, address = ''] = call.split(' ');
+    if (address === '/storage/log') {
+      return {
+        body: `${TIME.replace('Z', '.0000000Z')} ##[group]Run npm test\n${'a line of the log\n'.repeat(60)}\u001b[31mexpected 1, received 2\u001b[0m\n##[error]Process completed with exit code 1.\n`,
+      };
+    }
+    if (address.startsWith('/user/orgs')) return { body: [{ login: 'club' }] };
+    if (call === 'POST /user/repos') {
+      this.created = JSON.parse(body).name;
+      return { status: 201, body: this.repository() };
+    }
+    if (address === '/graphql') return this.graphql(body);
+    const path = address.replace(/^\/repos\/ann\/[\w-]+/, '');
+    if (path === address) return undefined;
+    if (method === 'GET' && path === '') return { body: this.repository() };
+    return this.actions(method!, path, url) ?? this.publishing(method!, path, body, url) ?? this.changes(method!, path, body);
+  }
+
+  private repository() {
+    const name = this.created ?? 'shop';
+    return {
+      owner: { login: 'ann' }, name, html_url: `https://github.com/ann/${name}`, description: 'A shop', private: false,
+      default_branch: 'main', permissions: { push: true }, has_issues: true, has_wiki: true,
+      clone_url: `https://github.com/ann/${name}.git`, ssh_url: `git@github.com:ann/${name}.git`,
+    };
+  }
+
+  private actions(method: string, path: string, url: string): Reply | undefined {
+    if (path.startsWith('/actions/runs?')) {
+      return { body: { total_count: 2, workflow_runs: [this.run(100), run(99, 'completed', 'success', 'docs: explain the menu')] } };
+    }
+    if (path === '/actions/runs/100') return { body: this.run(100) };
+    if (path.startsWith('/actions/runs/100/jobs')) {
+      const step = (number: number, name: string, conclusion: string) => ({ number, name, status: 'completed', conclusion });
+      const job = (id: number, name: string, conclusion: string, steps: unknown[]) => ({
+        id, name, status: 'completed', conclusion, started_at: TIME, completed_at: '2026-12-24T07:01:12Z', steps, html_url: 'https://github.com/x',
+      });
+      const failed = this.rerun ? 'success' : 'failure';
+      return {
+        body: { jobs: [
+          job(1, 'All checks (Linux)', failed, [step(1, 'Set up job', 'success'), step(2, 'Run npm test', failed)]),
+          job(2, 'Tests and installation (windows-2025)', 'success', [step(1, 'Set up job', 'success')]),
+        ] },
+      };
+    }
+    if (path === '/actions/jobs/1/logs') return { status: 302, headers: { location: `${url}/storage/log` } };
+    if (path === '/actions/runs/100/rerun-failed-jobs') return (this.rerun = true), { status: 201, body: {} };
+    if (path.startsWith('/actions/workflows?')) {
+      const flow = (id: number, name: string, file: string) => ({ id, name, path: `.github/workflows/${file}`, state: 'active' });
+      return { body: { workflows: [flow(1, 'CI', 'ci.yml'), flow(2, 'Nightly', 'nightly.yml')] } };
+    }
+    if (path === '/actions/workflows/2/dispatches' && method === 'POST') return { body: { workflow_run_id: 100 } };
+    return undefined;
+  }
+
+  private run(id: number) {
+    return run(id, 'completed', this.rerun ? 'success' : 'failure', 'feat: a new menu with a rather long subject that has to be cut');
+  }
+
+  private publishing(method: string, path: string, body: string, url: string): Reply | undefined {
+    if (path.startsWith('/git/ref/tags/')) return this.tags.has(path.slice(14)) ? { body: {} } : { status: 404, body: {} };
+    if (path === '/releases/generate-notes') return { body: { name: 'v1.0.0', body: '## What changed\n\n- A new menu' } };
+    if (path.startsWith('/releases?')) return { body: this.releases };
+    if (method === 'POST' && path === '/releases') {
+      const { tag_name, body: notes, draft } = JSON.parse(body);
+      const made = release(2, tag_name, draft, notes);
+      this.releases.unshift(made);
+      return { status: 201, body: made };
+    }
+    const found = this.releases.find((item) => path === `/releases/${item.id}`);
+    if (found && method === 'PATCH') {
+      const { name, body: notes, draft } = JSON.parse(body);
+      return { body: Object.assign(found, { name, body: notes, draft }) };
+    }
+    if (found && method === 'GET') return { body: { ...found, upload_url: `${url}/repos/ann/shop/upload/${found.id}{?name}` } };
+    if (path.startsWith('/upload/')) {
+      const asset = { name: 'shop.zip', size: body.length, download_count: 0, browser_download_url: 'https://github.com/x' };
+      this.uploaded = body;
+      this.releases[0]!.assets.push(asset);
+      return { status: 201, body: asset };
+    }
+    return undefined;
+  }
+
+  private changes(method: string, path: string, body: string): Reply | undefined {
+    if (method === 'POST' && path === '/issues') {
+      const { title, body: text } = JSON.parse(body);
+      this.issues.unshift({ number: 8, title, state: 'OPEN', reason: null, body: text });
+      return { status: 201, body: { number: 8 } };
+    }
+    if (/^\/issues\/\d+\/comments$/.test(path)) return this.comments.push(JSON.parse(body).body), { status: 201, body: {} };
+    const issue = this.issues.find((item) => path === `/issues/${item.number}`);
+    if (issue && method === 'PATCH') {
+      const { state, state_reason } = JSON.parse(body);
+      Object.assign(issue, { state: state.toUpperCase(), reason: state_reason.toUpperCase() });
+      return { body: {} };
+    }
+    if (method === 'PATCH' && path.startsWith('/pulls/')) return { body: {} };
+    if (method === 'POST' && path === '/pulls') {
+      this.pull = { number: 13, title: JSON.parse(body).title, state: 'OPEN', merge: 'CLEAN' };
+      return { status: 201, body: { number: 13 } };
+    }
+    if (method === 'PUT' && /^\/pulls\/\d+\/merge$/.test(path)) {
+      if (JSON.parse(body).sha !== 'c0ffee') return { status: 409, body: { message: 'Head branch was modified' } };
+      this.pull.state = 'MERGED';
+      return { body: { merged: true } };
+    }
+    if (method === 'DELETE' && path.startsWith('/git/refs/heads/')) return { status: 204 };
+    return undefined;
+  }
+
+  private graphql(body: string): Reply {
+    const repository = (part: object) => ({ body: { data: { repository: part } } });
+    const { query, variables } = JSON.parse(body);
+    if (query.startsWith('mutation')) return { body: { data: { markPullRequestReadyForReview: { pullRequest: { number: 13 } } } } };
+    const talk = { nodes: this.comments.map((text) => ({ author: { login: 'ann' }, body: text, createdAt: TIME, url: 'https://github.com/x' })) };
+    const page = <T,>(nodes: T[]) => ({ totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+    const issue = (item: Hub['issues'][number]) => ({
+      ...item, stateReason: item.reason, url: 'https://github.com/x', createdAt: TIME, updatedAt: TIME, author: { login: 'bob' },
+      comments: { totalCount: this.comments.length }, labels: { nodes: [{ name: 'bug' }, { name: 'accessibility' }] }, talk,
+    });
+    const open = query.includes('[OPEN]');
+    if (query.startsWith('query Issues')) return repository({ issues: page(this.issues.filter((item) => (item.state === 'OPEN') === open).map(issue)) });
+    if (query.startsWith('query Issue(')) {
+      const found = this.issues.find((item) => item.number === variables.number);
+      return repository({ issue: found ? issue(found) : null });
+    }
+    const pull = {
+      id: 'PR_1', ...this.pull, isDraft: false, url: 'https://github.com/x', createdAt: TIME, author: { login: 'bob' }, headRefName: 'topic',
+      baseRefName: 'main', headRefOid: 'c0ffee', isCrossRepository: false, reviewDecision: 'APPROVED', comments: { totalCount: this.comments.length },
+      body: HOSTILE, mergeStateStatus: this.pull.merge, changedFiles: 3, additions: 40, deletions: 8, talk,
+      reviews: { nodes: [{ author: { login: 'eva' }, body: 'Looks good.', state: 'APPROVED', submittedAt: TIME, url: 'https://github.com/x' }] },
+      commits: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS', contexts: { nodes: [
+        { __typename: 'CheckRun', name: 'All checks (Linux)', status: 'COMPLETED', conclusion: 'SUCCESS', detailsUrl: 'https://github.com/x', checkSuite: { workflowRun: { databaseId: 100, workflow: { name: 'CI' } } } },
+        { __typename: 'StatusContext', context: 'preview', state: 'SUCCESS', targetUrl: null },
+      ] } } } }] },
+    };
+    if (query.startsWith('query Pulls')) return repository({ pullRequests: page((this.pull.state === 'OPEN') === open ? [pull] : []) });
+    return repository({ pullRequest: pull });
+  }
+}
+
+function run(id: number, status: string, conclusion: string | null, title: string) {
+  return {
+    id, name: 'CI', display_title: title, head_branch: 'main', event: 'push', status, conclusion, run_number: id - 90, run_attempt: 1,
+    head_sha: 'c0ffee00c0ffee', triggering_actor: { login: 'ann' }, run_started_at: TIME, updated_at: TIME, html_url: 'https://github.com/x',
+  };
+}
+
+function release(id: number, tag: string, draft: boolean, notes: string) {
+  return {
+    id, tag_name: tag, name: tag, body: notes, draft, prerelease: false, author: { login: 'ann' }, created_at: TIME,
+    published_at: draft ? null : TIME, html_url: 'https://github.com/x', assets: [] as object[],
+  };
+}
+
+/**
+ * Repositories in a folder take the place of those on github.com. Git thinks it
+ * talks through SSH; a script answers with the repository from the folder.
+ */
+export function hosted(world: World, name: string) {
+  const folder = join(world.folder, 'hosted');
+  const bare = Repo.create(join(folder, `ann/${name}.git`));
+  bare.git('config', 'core.bare', 'true');
+  const ssh = join(world.folder, 'ssh');
+  writeFileSync(ssh, `#!/bin/sh\nfor last; do :; done\ncd '${folder}' && eval "$last"\n`, { mode: 0o755 });
+  const config = `[user]\n\tname = Ann\n\temail = ann@example.com\n[core]\n\tsshCommand = ${ssh}\n`;
+  writeFileSync(join(world.folder, 'gitconfig'), config);
+  return bare;
+}
+
+export function signedIn(world: World) {
+  mkdirSync(world.folder, { recursive: true });
+  writeFileSync(join(world.folder, 'signed-in'), '');
+}

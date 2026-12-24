@@ -49,6 +49,7 @@ impl Git {
         new: &[String],
     ) -> Result<()> {
         let file = self.inside(path)?;
+        self.real_folder(path).await?;
         let info = tokio::fs::symlink_metadata(&file).await;
         // A link would lead the change to another file, maybe outside.
         if !info.is_ok_and(|info| info.is_file()) {

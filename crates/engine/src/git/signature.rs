@@ -104,8 +104,11 @@ impl Git {
 
     /// Owner and name on github.com, if the main remote is there.
     pub async fn github_repository(&self) -> Option<(String, String)> {
-        let remote = self.default_remote().await.ok()?;
-        let url = self.line(&["remote", "get-url", "--", &remote]).await;
-        github_repository(&url.ok()?)
+        github_repository(&self.remote_url().await.ok()?)
+    }
+
+    pub async fn remote_url(&self) -> Result<String> {
+        let remote = self.default_remote().await?;
+        self.line(&["remote", "get-url", "--", &remote]).await
     }
 }

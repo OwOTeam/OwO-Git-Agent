@@ -18,6 +18,9 @@ pub struct RepoEntry {
     pub ai_policy: AiPolicy,
     #[serde(default)]
     pub logo: LogoChoice,
+    /// Folder with the wiki. `None` means it is looked for.
+    #[serde(default)]
+    pub wiki: Option<String>,
 }
 
 /// Which picture stands for a project.

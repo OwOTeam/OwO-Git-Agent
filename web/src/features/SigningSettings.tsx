@@ -140,7 +140,8 @@ function Keys({ state }: { state: State }) {
   );
 }
 
-function Account({ state }: { state: State }) {
+/** Signing in to GitHub, and what is known about the account. */
+export function Account({ state }: { state: State }) {
   const { t, explain } = useI18n();
   const { Button, Card, Disclose, Field, Loading, Note, Problem, Tag, names } = useKit();
   const [token, setToken] = useState('');

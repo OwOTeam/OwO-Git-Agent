@@ -1,0 +1,183 @@
+import { useMemo, useState } from 'react';
+import { api, toApiError } from '../api/client';
+import type { Project, Status, Wiki, WikiPage, WikiPlace } from '../api/types';
+import { useI18n } from '../i18n';
+import { mimeOf } from '../lib/formats';
+import { useResource } from '../lib/useResource';
+import { findPage } from '../lib/wiki';
+import { hasDraft, useText } from './files';
+import { useAction, useShell } from './shell';
+
+const PLACE_KEY = 'owo-wiki-place:';
+
+export const wikiKey = (project: Project, place: WikiPlace, path: string) => `wiki:${project.id}:${place}:${path}`;
+
+/** The pages of a wiki, what is not committed yet, and the way to GitHub. */
+export function useWiki(project: Project, status: Status, refresh: () => Promise<void>, onChanged: () => Promise<void>) {
+  const { t } = useI18n();
+  const { confirm, notify, fail } = useShell();
+  const { busy, run } = useAction();
+  const base = `/projects/${project.id}/wiki`;
+  const [place, setPlace] = useState<WikiPlace>(() =>
+    localStorage.getItem(PLACE_KEY + project.id) === 'github' ? 'github' : 'project',
+  );
+  const wiki = useResource(`${project.id}:${place}:${project.wiki}`, () => api.get<Wiki>(base, { place }), 10_000);
+  const [chosen, choose] = useState<string | null>(null);
+  const [creating, setCreating] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const { data } = wiki;
+  const pages = data?.pages ?? [];
+  const special = (kind: WikiPage['kind']) => pages.find((page) => page.kind === kind);
+  const page = pages.find((item) => item.path === chosen) ?? special('home') ?? pages.find((item) => item.kind === 'page');
+  const reload = async () => {
+    await Promise.all([wiki.reload(), refresh()]);
+  };
+  const open = (path: string) => {
+    choose(path);
+    setCreating(null);
+  };
+  const read = async (path: string) => new Blob([await api.bytes(`${base}/file`, { place, path })], { type: mimeOf(path) });
+
+  // Names of what changed say more than "update wiki".
+  const names = (data?.changed ?? []).map((path) => path.slice(path.lastIndexOf('/') + 1).replace(/\.\w+$/, ''));
+  const suggestion = t('wiki.message', { pages: names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '') });
+  const words = message ?? suggestion;
+  /** Where the wiki lies if both sides changed the same place. */
+  const [conflict, setConflict] = useState<string | null>(null);
+  const sync = async (): Promise<boolean> => {
+    setConflict(null);
+    try {
+      await api.post(`${base}/sync`);
+      return true;
+    } catch (reason) {
+      const error = toApiError(reason);
+      if (error.code !== 'wiki_conflict') throw reason;
+      setConflict(error.detail);
+      return false;
+    } finally {
+      await wiki.reload();
+    }
+  };
+  return {
+    wiki,
+    place,
+    setPlace: (next: WikiPlace) => {
+      localStorage.setItem(PLACE_KEY + project.id, next);
+      setPlace(next);
+      choose(null);
+      setCreating(null);
+      setMessage(null);
+    },
+    pages: pages.filter((item) => item.kind === 'home' || item.kind === 'page'),
+    sidebar: special('sidebar'),
+    footer: special('footer'),
+    page,
+    open,
+    read,
+    busy,
+    reload,
+    isChanged: (path: string) => data?.changed.includes(path) || hasDraft(wikiKey(project, place, path)),
+    link: (from: string) => (address: string) => findPage(address, from, pages, data?.url ?? null),
+    chooseFolder: (folder: string) =>
+      run('folder', async () => {
+        await api.put(`/projects/${project.id}`, { ...project, wiki: folder });
+        await onChanged();
+      }),
+    /** Name of the page that is being created, or null. */
+    creating,
+    startCreating: (name = '') => setCreating(name),
+    setName: setCreating,
+    stopCreating: () => setCreating(null),
+    create: (name: string) =>
+      run('create', async () => {
+        const title = name.trim().split('/').at(-1)!.replace(/\.\w+$/, '');
+        const text = /\.html?$/i.test(name) ? `<h1>${title}</h1>\n<p></p>\n` : `# ${title}\n`;
+        const { path } = await api.post<{ path: string }>(`${base}/pages`, { place, name, text });
+        await reload();
+        open(path);
+      }),
+    rename: (from: WikiPage, name: string) =>
+      run('rename', async () => {
+        const { path } = await api.post<{ path: string }>(`${base}/pages/rename`, { place, path: from.path, name });
+        await reload();
+        open(path);
+      }),
+    remove: async (item: WikiPage) => {
+      const agreed = await confirm({
+        title: t('wiki.delete_title', { page: item.title }),
+        lines: [t('wiki.delete_text')],
+        confirm: t('wiki.delete'),
+        danger: true,
+      });
+      if (!agreed) return;
+      await run('delete', async () => {
+        const text = await (await read(item.path)).text();
+        await api.post(`${base}/pages/delete`, { place, path: item.path, text });
+        choose(null);
+        await reload();
+        const undo = () => api.post(`${base}/pages`, { place, name: item.path, text }).then(reload);
+        notify({
+          tone: 'ok',
+          title: t('wiki.deleted', { page: item.title }),
+          action: { label: t('common.undo'), run: () => void undo().catch(fail) },
+        });
+      });
+    },
+    message: words,
+    setMessage,
+    canCommit: Boolean(data?.changed.length) && words.trim() !== '',
+    /** A wiki on GitHub is there to be read, so it is sent right away. */
+    commit: () =>
+      run('commit', async () => {
+        await api.post(`${base}/commit`, { place, message: words });
+        setMessage(null);
+        await reload();
+        if (place === 'github') {
+          if (await sync()) notify({ tone: 'ok', title: t('wiki.published') });
+          return;
+        }
+        const push = () => api.post(`/projects/${project.id}/push`, { mode: 'normal' }).finally(refresh);
+        const pushed = () => notify({ tone: 'ok', title: t('sync.pushed') });
+        notify({
+          tone: 'ok',
+          title: t('wiki.committed'),
+          action: status.branch && data?.on_github ? { label: t('sync.push'), run: () => void push().then(pushed, fail) } : undefined,
+        });
+      }),
+    sync: () =>
+      run('sync', async () => {
+        if (await sync()) notify({ tone: 'ok', title: t('wiki.synced') });
+      }),
+    conflict,
+    /** The wiki becomes a project, with all tools for a conflict. */
+    openAsProject: () =>
+      run('project', async () => {
+        await api.post('/projects', { paths: [conflict] });
+        setConflict(null);
+        await onChanged();
+      }),
+  };
+}
+
+export type WikiState = ReturnType<typeof useWiki>;
+
+export function useWikiText(project: Project, state: WikiState, page: WikiPage) {
+  const base = `/projects/${project.id}/wiki`;
+  const { place } = state;
+  return useText(
+    {
+      key: wikiKey(project, place, page.path),
+      read: () => state.read(page.path),
+      save: (old, fresh) => api.put(`${base}/pages`, { place, path: page.path, old, new: fresh }),
+    },
+    state.reload,
+  );
+}
+
+/** Reads a small page once, such as the list of contents. */
+export function useWikiPart(project: Project, state: WikiState, page: WikiPage | undefined) {
+  const version = state.isChanged(page?.path ?? '') ? 'changed' : '';
+  const key = page ? `${wikiKey(project, state.place, page.path)}:${version}` : null;
+  const load = useMemo(() => async () => (page ? (await state.read(page.path)).text() : ''), [key]);
+  return useResource(key, load, 15_000);
+}

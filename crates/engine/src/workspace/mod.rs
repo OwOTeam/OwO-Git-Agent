@@ -5,10 +5,12 @@ mod assistant;
 mod board;
 mod fetching;
 mod github;
+mod hosting;
 mod logo;
 mod providers;
 mod signing;
 mod skills;
+mod wiki;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -21,9 +23,11 @@ use tokio::sync::{OwnedMutexGuard, Semaphore};
 
 pub use board::BoardView;
 pub use github::{AccountSource, GitHubState};
+pub use hosting::{NewRemote, Published};
 pub use logo::{Picture, ProjectLogo};
 pub use providers::{ProviderChange, ProviderView};
 pub use signing::{SigningChange, SigningState};
+pub use wiki::{WikiPlace, WikiView};
 
 use crate::error::{EngineError, Result};
 use crate::git::{Git, OperationKind, PushMode};

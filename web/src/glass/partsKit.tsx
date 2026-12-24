@@ -1,12 +1,15 @@
 import { TriangleAlert } from 'lucide-react';
 import type { Kit } from '../parts/kit';
-import { Btn, Field, Icon, Loading, Problem, Seg } from './kit';
+import { Columns } from './Columns';
+import { useFrame } from './frame';
+import { Btn, Empty, Field, Icon, IconBtn, Loading, Problem, Seg } from './kit';
 
 const TONES = { good: 'good', active: 'ok', plain: '', warning: 'bad', problem: 'fail' } as const;
 
 /** The shared parts in Apple style. */
 export const kit: Kit = {
   Button: ({ label, ...rest }) => <Btn aria-label={label} {...rest} />,
+  IconButton: IconBtn,
   Field,
   Choice: ({ label, hint, children }) => (
     <div className="choice">
@@ -44,6 +47,34 @@ export const kit: Kit = {
   Loading,
   Problem,
   Views: Seg,
+  Empty,
+  Panes: ({ left, right, rightKey, rightLabel }) => (
+    <Columns left={<div className="stack hub">{left}</div>} right={right ?? <span />} rightKey={rightKey} rightLabel={rightLabel} />
+  ),
+  Page: ({ label, children }) => (
+    <main className="left on-white" id="main" role="tabpanel" aria-label={label} tabIndex={-1}>
+      <div className="pane whole">{children}</div>
+    </main>
+  ),
+  useShowRight: () => useFrame().showRight,
+  Rows: ({ label, children }) => (
+    <ul className="rows" aria-label={label}>
+      {children}
+    </ul>
+  ),
+  Row: ({ current, onOpen, title, marks, note }) => (
+    <li>
+      <button type="button" className="pickrow" aria-current={current || undefined} onClick={onOpen}>
+        <span className="two">
+          <span className="top-line">
+            <span className="name">{title}</span>
+            {marks}
+          </span>
+          {note && <span className="small muted">{note}</span>}
+        </span>
+      </button>
+    </li>
+  ),
   names: {
     input: 'inp',
     check: 'pick',

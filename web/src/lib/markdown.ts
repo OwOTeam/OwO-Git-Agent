@@ -10,14 +10,41 @@ const marked = new Marked({
   },
 });
 
+/** The same, and `[[Page]]` or `[[Words|Page]]` as in a wiki. */
+const wiki = new Marked({
+  gfm: true,
+  renderer: { checkbox: ({ checked }) => (checked ? '☑ ' : '☐ ') },
+  extensions: [
+    {
+      name: 'wikiLink',
+      level: 'inline',
+      start: (text) => text.indexOf('[['),
+      tokenizer(text) {
+        const found = /^\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/.exec(text);
+        if (!found) return undefined;
+        const [raw, first, second] = found;
+        return { type: 'wikiLink', raw, words: first!.trim(), target: (second ?? first)!.trim() };
+      },
+      renderer: ({ words, target }) => {
+        const [text, address] = [words, target].map(escape);
+        const picture = /\.(png|jpe?g|gif|webp|svg)$/i.test(words);
+        return picture ? `<img src="${text}" alt="">` : `<a href="${address}">${text}</a>`;
+      },
+    },
+  ],
+});
+
+const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
+
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
-export function readBlocks(text: string): Block[] {
+export function readBlocks(text: string, kind: 'file' | 'wiki' = 'file'): Block[] {
+  const parser = kind === 'wiki' ? wiki : marked;
   const front = text.match(FRONT_MATTER);
   const blocks: Block[] = [];
-  const add = (token: Token) => blocks.push({ key: token.raw.trim(), html: marked.parser([token]) });
+  const add = (token: Token) => blocks.push({ key: token.raw.trim(), html: parser.parser([token]) });
   if (front) add({ type: 'code', raw: front[0], text: front[1]!, lang: 'yaml' } as Tokens.Code);
-  for (const token of marked.lexer(front ? text.slice(front[0].length) : text)) {
+  for (const token of parser.lexer(front ? text.slice(front[0].length) : text)) {
     if (token.type === 'space' || token.type === 'def') continue;
     if (token.type !== 'list') {
       add(token);
@@ -33,12 +60,28 @@ export function readBlocks(text: string): Block[] {
   return blocks;
 }
 
+/** Where a link inside the project leads. */
+export interface PageLink {
+  /** Null if there is no such page yet. */
+  page: string | null;
+  /** What was asked for, to offer creating it. */
+  name: string;
+  /** A heading on the page. */
+  anchor: string;
+}
+
+interface Options {
+  external: (alt: string) => string;
+  /** Finds pages. Without it, or if it returns null, a link leads nowhere. */
+  link?: (address: string) => PageLink | null;
+}
+
 /**
  * Harmless elements for a block. The text comes from a repository, which may
  * be anybody's: no scripts, no styles, no forms, no names that this interface
  * uses itself, and nothing is fetched from the internet.
  */
-export function buildBlock(html: string, words: { external: (alt: string) => string }): DocumentFragment {
+export function buildBlock(html: string, { external, link: find }: Options): DocumentFragment {
   const part = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: { html: true },
@@ -58,7 +101,15 @@ export function buildBlock(html: string, words: { external: (alt: string) => str
   }
   for (const link of part.querySelectorAll('a')) {
     const address = link.getAttribute('href') ?? '';
-    if (/^(https?:|mailto:)/i.test(address)) {
+    const target = find?.(address);
+    if (target) {
+      // Followed by the interface, which knows how to show the page.
+      link.href = '#';
+      link.dataset.name = target.name;
+      link.dataset.anchor = target.anchor;
+      if (target.page === null) link.dataset.missing = '';
+      else link.dataset.page = target.page;
+    } else if (/^(https?:|mailto:)/i.test(address)) {
       link.target = '_blank';
       link.rel = 'noreferrer noopener';
     } else {
@@ -69,13 +120,15 @@ export function buildBlock(html: string, words: { external: (alt: string) => str
   }
   for (const image of part.querySelectorAll('img')) {
     const address = image.getAttribute('src') ?? '';
+    // Without words of the author, the name of the file has to do.
+    if (!image.hasAttribute('alt')) image.alt = address.startsWith('data:') ? '' : address.slice(address.lastIndexOf('/') + 1);
     if (address.startsWith('data:image/')) continue;
     image.removeAttribute('src');
     if (/^([a-z][a-z\d+.-]*:|\/\/)/i.test(address)) {
       const note = document.createElement('span');
       note.dataset.external = '';
       note.title = address;
-      note.textContent = words.external(image.alt);
+      note.textContent = external(image.alt);
       image.replaceWith(note);
     } else {
       image.dataset.file = address;

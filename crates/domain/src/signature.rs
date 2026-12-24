@@ -264,12 +264,29 @@ pub fn github_repository(url: &str) -> Option<(String, String)> {
     let rest = rest.trim_matches('/');
     let (owner, name) = rest.strip_suffix(".git").unwrap_or(rest).split_once('/')?;
     let plain = |part: &str| {
-        !part.is_empty()
+        !matches!(part, "" | "." | "..")
             && part
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     };
     (plain(owner) && plain(name)).then(|| (owner.to_owned(), name.to_owned()))
+}
+
+/// Where a remote is, without a user name or password. Empty for a folder.
+pub fn remote_host(url: &str) -> String {
+    let url = url.trim();
+    let host = match url.split_once("://") {
+        Some((_, rest)) => rest.split('/').next(),
+        None => url.split_once(':').map(|(host, _)| host),
+    };
+    let host = host.unwrap_or_default().rsplit('@').next();
+    let host = host.unwrap_or_default().split(':').next();
+    // `C:\work` is a folder on Windows.
+    let host = host.unwrap_or_default();
+    if host.len() < 2 || host.contains('/') {
+        return String::new();
+    }
+    host.to_lowercase()
 }
 
 fn is_github(host: &str) -> bool {
@@ -361,6 +378,21 @@ mod tests {
             "git@github.com:a/b/c",
         ] {
             assert_eq!(found(url), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn names_the_host_without_a_password() {
+        let cases = [
+            ("https://ann:secret@GitLab.com:8443/a/b.git", "gitlab.com"),
+            ("git@codeberg.org:a/b.git", "codeberg.org"),
+            ("ssh://git@example.com:22/a", "example.com"),
+            ("/srv/git/a.git", ""),
+            ("../a.git", ""),
+            ("C:\\work\\a", ""),
+        ];
+        for (url, host) in cases {
+            assert_eq!(remote_host(url), host, "{url}");
         }
     }
 }

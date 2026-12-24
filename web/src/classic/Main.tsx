@@ -48,6 +48,12 @@ export function Main({ workspace }: { workspace: Workspace }) {
             workspace.select(id);
             setDrawer(false);
           }}
+          project={project}
+          file={workspace.file?.path}
+          onOpenFile={(path) => {
+            workspace.openFile(path);
+            setDrawer(false);
+          }}
           onAdd={() => setDialog('add')}
           onEdit={edit}
         />
@@ -60,6 +66,8 @@ export function Main({ workspace }: { workspace: Workspace }) {
             project={project}
             summary={summaries.get(project.id)}
             onChanged={workspace.refresh}
+            file={workspace.file}
+            onCloseFile={() => workspace.openFile(null)}
             onMenu={() => setDrawer(true)}
           />
         ) : (

@@ -6,6 +6,7 @@ import { applyAppearance } from '../lib/appearance';
 import { hasCommandKey } from '../lib/platform';
 import { useResource } from '../lib/useResource';
 import { Crash } from './Crash';
+import type { OpenedFile } from './project';
 import { ShellProvider, useShell } from './shell';
 
 /** What an interface has to provide. Everything else is shared. */
@@ -30,6 +31,9 @@ export interface Workspace {
   refresh: () => Promise<void>;
   dialog: DialogName | null;
   setDialog: (dialog: DialogName | null) => void;
+  /** The file of the project that is open, if there is one. */
+  file: OpenedFile | null;
+  openFile: (path: string | null) => void;
   /** Project whose settings are open. */
   edited: Project | null;
   edit: (project: Project | null) => void;
@@ -81,6 +85,8 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const [selected, setSelected] = useState(startProject ?? localStorage.getItem(LAST_KEY));
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [edited, edit] = useState<Project | null>(null);
+  /** One per project, so that coming back shows the same as before. */
+  const [files, setFiles] = useState<Record<string, OpenedFile | null>>({});
 
   const { reload } = list;
   const { reload: reloadSummaries } = summaries;
@@ -109,6 +115,8 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
     project,
     select,
     refresh,
+    file: (project && files[project.id]) ?? null,
+    openFile: (path) => project && setFiles({ ...files, [project.id]: path === null ? null : { path, at: Date.now() } }),
     dialog,
     setDialog,
     edited,

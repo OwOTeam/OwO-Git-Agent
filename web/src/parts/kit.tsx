@@ -22,6 +22,7 @@ export type Tone = 'good' | 'active' | 'plain' | 'warning' | 'problem';
  */
 export interface Kit {
   Button: ComponentType<ButtonProps>;
+  IconButton: ComponentType<{ icon: LucideIcon; label: string; onClick: () => void }>;
   Field: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;
   /** A name on the left and a control on the right. */
   Choice: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;
@@ -38,6 +39,15 @@ export interface Kit {
     options: { id: string; label: string }[];
     onChange: (id: string) => void;
   }>;
+  Empty: ComponentType<{ icon: LucideIcon; title: string; children?: ReactNode }>;
+  /** A list or form on the left and what is chosen on the right. */
+  Panes: ComponentType<{ left: ReactNode; right: ReactNode; rightKey?: string; rightLabel?: string }>;
+  /** One thing that needs the whole width. */
+  Page: ComponentType<{ label: string; children: ReactNode }>;
+  /** Brings the right side forward where only one side fits. */
+  useShowRight: () => () => void;
+  Rows: ComponentType<{ label: string; children: ReactNode }>;
+  Row: ComponentType<{ current: boolean; onOpen: () => void; title: string; marks?: ReactNode; note?: ReactNode }>;
   /** Class names. */
   names: { input: string; check: string; muted: string; mono: string; raw: string; row: string; stack: string };
 }

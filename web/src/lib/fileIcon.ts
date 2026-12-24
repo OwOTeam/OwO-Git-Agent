@@ -29,6 +29,25 @@ const BY_ENDING = new Map(
   Object.entries(ENDINGS).flatMap(([icon, endings]) => endings.split(' ').map((ending) => [ending, icon] as const)),
 );
 
+/** Folders that have an icon of their own, open and closed. */
+const FOLDERS = new Map(
+  Object.entries({
+    src: 'src source', docs: 'doc docs documentation wiki', test: 'test tests spec specs e2e __tests__', github: '.github',
+    scripts: 'script scripts bin', images: 'images img pictures', public: 'public static', components: 'components',
+    lib: 'lib libs', config: 'config configs .config', api: 'api', dist: 'dist build out',
+  }).flatMap(([icon, names]) => names.split(' ').map((name) => [name, icon] as const)),
+);
+
+export function folderIcon(name: string, open: boolean): string {
+  // `src/main/java` is drawn as one row; its beginning says what it is.
+  const icon = FOLDERS.get(name.split('/')[0]!.toLowerCase());
+  return `folder${icon ? `-${icon}` : ''}${open ? '-open' : ''}`;
+}
+
+export const FOLDER_ICONS = [undefined, ...new Set(FOLDERS.values())].flatMap((icon) =>
+  ['', '-open'].map((end) => `folder${icon ? `-${icon}` : ''}${end}`),
+);
+
 export const ICONS = [...new Set([...Object.keys(ENDINGS), ...NAMES.values(), 'file'])];
 
 /** Name of the icon for a path. Unknown files get a plain sheet. */

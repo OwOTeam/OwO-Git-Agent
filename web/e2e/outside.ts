@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { Hub } from './hub';
 import { expect, test as base } from './world';
 
 /** Stands in for GitHub and for the registry of skills. */
@@ -9,11 +10,21 @@ export class Outside {
   /** Id of a key that was added, once it was. */
   readonly keys: string[] = [];
   keyId = '';
+  /** Repositories, issues and so on. */
+  readonly hub = new Hub();
   private readonly server = createServer((request, response) => {
     let body = '';
     request.on('data', (part) => (body += part));
     request.on('end', () => {
-      const answer = this.answer(`${request.method} ${request.url}`, body);
+      const call = `${request.method} ${request.url}`;
+      const answer = this.answer(call, body);
+      const reply = answer ? undefined : this.hub.answer(call, body, `http://${request.headers.host}`);
+      if (reply) {
+        const text = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body ?? {});
+        response.writeHead(reply.status ?? 200, reply.headers);
+        response.end(reply.status === 204 ? undefined : text);
+        return;
+      }
       response.writeHead(answer ? 200 : 404, {
         'content-type': 'application/json',
         'x-oauth-scopes': 'repo, write:gpg_key',
@@ -43,7 +54,7 @@ export class Outside {
     if (call.startsWith('GET /user/gpg_keys')) {
       return this.keys.map((id) => ({ key_id: id, emails: [{ email: 'ann@example.com', verified: true }] }));
     }
-    if (call === 'POST /graphql') {
+    if (call === 'POST /graphql' && /c\d+: object/.test(body)) {
       const count = [...body.matchAll(/c\d+: object/g)].length;
       const commit = { signature: { isValid: true, state: 'VALID' } };
       return { data: { repository: Object.fromEntries(Array.from({ length: count }, (_, at) => [`c${at}`, commit])) } };

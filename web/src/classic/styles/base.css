@@ -263,6 +263,8 @@ kbd { flex: none; padding: 1px 6px; border: 1px solid var(--color-border); borde
 .more > :not(summary) { margin-top: var(--space-sm); }
 
 /* Tabs */
+.tab-set { display: flex; gap: var(--space-xs); min-width: 0; }
+.menu { position: absolute; z-index: 8; padding: var(--space-xs); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-lg); }
 .tabs { display: flex; gap: var(--space-xs); min-width: 0; overflow-x: auto; border-bottom: 1px solid var(--color-border); }
 .tabs button {
   transition: color var(--duration-slow) var(--easing-standard);
@@ -280,7 +282,7 @@ kbd { flex: none; padding: 1px 6px; border: 1px solid var(--color-border); borde
 
 .tabs button:hover { color: var(--color-text-primary); }
 .tabs button:focus-visible { outline-offset: -3px; }
-.tabs button[aria-selected='true'] { border-bottom-color: var(--color-primary); color: var(--color-on-primary-soft); font-weight: var(--font-weight-semibold); }
+.tabs button:is([aria-selected='true'], [data-current]) { border-bottom-color: var(--color-primary); color: var(--color-on-primary-soft); font-weight: var(--font-weight-semibold); }
 
 /* Dialogs */
 .dialog {

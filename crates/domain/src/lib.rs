@@ -21,3 +21,5 @@ pub mod signing_key;
 pub mod skill;
 pub mod status;
 pub mod time;
+pub mod wiki;
+pub mod workflow;

@@ -16,7 +16,8 @@ import type { Project, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { filterProjects, groupProjects } from '../lib/filter';
 import { shortcut } from '../lib/platform';
-import { describeSummary, useClosedGroups } from '../logic/projects';
+import { FileTree } from '../features/files/FileTree';
+import { describeSummary, useClosedGroups, useTreeOpen } from '../logic/projects';
 import { useShell } from '../logic/shell';
 import { ProjectLogo } from '../features/pictures';
 import { Icon, IconBtn } from './kit';
@@ -26,6 +27,10 @@ interface Props {
   summaries: Map<string, Summary>;
   selected: string | null;
   inert: boolean;
+  /** The project whose files are shown below the list. */
+  project: Project | undefined;
+  file: string | undefined;
+  onOpenFile: (path: string) => void;
   onSelect: (id: string) => void;
   onAdd: () => void;
   onEdit: (project: Project) => void;
@@ -33,11 +38,12 @@ interface Props {
 }
 
 /** Projects in at most two levels: groups and what is in them. */
-export function Side({ projects, summaries, selected, inert, onSelect, onAdd, onEdit, onClose }: Props) {
+export function Side({ projects, summaries, selected, inert, project, file, onOpenFile, onSelect, onAdd, onEdit, onClose }: Props) {
   const { t, language } = useI18n();
   const { openSettings } = useShell();
   const [query, setQuery] = useState('');
   const folded = useClosedGroups();
+  const tree = useTreeOpen();
   const hits = filterProjects(projects, query);
   const { pinned, groups } = groupProjects(hits, language);
   const row = (project: Project) => (
@@ -108,6 +114,17 @@ export function Side({ projects, summaries, selected, inert, onSelect, onAdd, on
         })}
         {projects.length > 0 && hits.length === 0 && <p className="hint">{t('sidebar.no_hits', { query })}</p>}
       </div>
+      {project && (
+        <section className="side-files" data-open={tree.open || undefined}>
+          <h2>
+            <button type="button" className="group" aria-expanded={tree.open} onClick={tree.toggle}>
+              <Icon of={tree.open ? ChevronDown : ChevronRight} />
+              <span>{t('tree.title', { project: project.name })}</span>
+            </button>
+          </h2>
+          {tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} />}
+        </section>
+      )}
     </nav>
   );
 }

@@ -18,7 +18,8 @@ import type { Project, Summary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { filterProjects, groupProjects } from '../../lib/filter';
 import { shortcut } from '../../lib/platform';
-import { describeSummary, useClosedGroups } from '../../logic/projects';
+import { FileTree } from '../../features/files/FileTree';
+import { describeSummary, useClosedGroups, useTreeOpen } from '../../logic/projects';
 import { useShell } from '../../logic/shell';
 import { ProjectLogo } from '../../features/pictures';
 import { Badge, IconButton } from './ui';
@@ -30,16 +31,21 @@ interface Props {
   /** Only a narrow rail with initials. */
   folded: boolean;
   onFold: (folded: boolean) => void;
+  /** The project whose files are shown below the list. */
+  project: Project | undefined;
+  file: string | undefined;
+  onOpenFile: (path: string) => void;
   onSelect: (id: string) => void;
   onAdd: () => void;
   onEdit: (project: Project) => void;
 }
 
-export function Sidebar({ projects, summaries, selected, folded, onFold, onSelect, onAdd, onEdit }: Props) {
+export function Sidebar({ projects, summaries, selected, folded, onFold, project, file, onOpenFile, onSelect, onAdd, onEdit }: Props) {
   const { t, language } = useI18n();
   const { openSettings } = useShell();
   const [query, setQuery] = useState('');
   const groupsClosed = useClosedGroups();
+  const tree = useTreeOpen();
   const hits = folded ? projects : filterProjects(projects, query);
   const { pinned, groups } = groupProjects(hits, language);
 
@@ -138,6 +144,17 @@ export function Sidebar({ projects, summaries, selected, folded, onFold, onSelec
         })}
         {projects.length > 0 && hits.length === 0 && <p className="hint">{t('sidebar.no_hits', { query })}</p>}
       </div>
+      {project && !folded && (
+        <section className="sidebar__files" data-open={tree.open || undefined}>
+          <h2>
+            <button type="button" className="group" aria-expanded={tree.open} onClick={tree.toggle}>
+              {tree.open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+              <span>{t('tree.title', { project: project.name })}</span>
+            </button>
+          </h2>
+          {tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} />}
+        </section>
+      )}
     </nav>
   );
 }

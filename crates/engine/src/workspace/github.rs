@@ -1,6 +1,7 @@
 //! The GitHub account: signing in, sending keys, asking about signatures.
 
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tokio::task::AbortHandle;
@@ -18,13 +19,19 @@ const TOKEN: &str = "github";
 const MOST_TAGS: usize = 30;
 /// Verified commits stay verified, so their answer is remembered.
 const MOST_REMEMBERED: usize = 20_000;
+/// After this, a new sign-in outside of this program is noticed.
+const CLIENT_LIFETIME: Duration = Duration::from_secs(60);
 
 /// Connection to GitHub.
 pub(super) struct Access {
     base_url: String,
+    /// Only in tests: a folder with wikis instead of github.com.
+    wikis: Option<String>,
     /// `None` in tests, which must not use the real account.
     gh: Option<Gh>,
     login: std::sync::Mutex<Login>,
+    /// Asking `gh` for the token takes a moment, and lists are refreshed often.
+    client: std::sync::Mutex<Option<(Instant, GitHub)>>,
     verified: std::sync::Mutex<HashMap<String, Verdict>>,
 }
 
@@ -64,14 +71,20 @@ impl Access {
         let variable = |name| home.isolated.then(|| std::env::var(name).ok()).flatten();
         Access {
             base_url: variable("OWO_GIT_AGENT_GITHUB_API").unwrap_or_else(|| API.to_owned()),
+            wikis: variable("OWO_GIT_AGENT_WIKIS"),
             gh: if home.isolated {
                 variable("OWO_GIT_AGENT_GH").map(Gh::new)
             } else {
                 Some(Gh::new("gh"))
             },
             login: Default::default(),
+            client: Default::default(),
             verified: Default::default(),
         }
+    }
+
+    pub(super) fn wikis(&self) -> Option<&str> {
+        self.wikis.as_deref()
     }
 }
 
@@ -83,6 +96,12 @@ impl Workspace {
         self
     }
 
+    /// For tests: a folder with wikis instead of github.com.
+    pub fn with_wikis(mut self, folder: &str) -> Self {
+        self.github.wikis = Some(folder.to_owned());
+        self
+    }
+
     async fn github_token(&self) -> Option<(String, AccountSource)> {
         if let Some((token, _)) = self.secrets.get(TOKEN, None).await {
             return Some((token, AccountSource::Token));
@@ -91,12 +110,19 @@ impl Workspace {
         Some((token, AccountSource::Gh))
     }
 
-    async fn github_client(&self) -> Result<GitHub> {
+    pub async fn github_client(&self) -> Result<GitHub> {
+        if let Some((since, client)) = &*lock(&self.github.client)
+            && since.elapsed() < CLIENT_LIFETIME
+        {
+            return Ok(client.clone());
+        }
         let (token, _) = self
             .github_token()
             .await
             .ok_or_else(|| EngineError::code("github_signed_out"))?;
-        GitHub::new(&self.github.base_url, token)
+        let client = GitHub::new(&self.github.base_url, token)?;
+        *lock(&self.github.client) = Some((Instant::now(), client.clone()));
+        Ok(client)
     }
 
     pub async fn github_state(&self) -> Result<GitHubState> {
@@ -161,6 +187,7 @@ impl Workspace {
             login.code = None;
             login.task = None;
             login.error = (!done).then_some("github_login_failed");
+            *lock(&workspace.github.client) = None;
         });
         login.task = Some(task.abort_handle());
         Ok(code)
@@ -185,11 +212,13 @@ impl Workspace {
             .account()
             .await?;
         self.secrets.set(TOKEN, token).await?;
+        *lock(&self.github.client) = None;
         Ok(())
     }
 
     /// The sign-in of `gh` belongs to that program and stays.
     pub async fn forget_github_token(&self) -> Result<()> {
+        *lock(&self.github.client) = None;
         self.secrets.remove(TOKEN).await
     }
 

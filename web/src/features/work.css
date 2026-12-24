@@ -1,0 +1,97 @@
+/* Layout of the panels that both interfaces share: the tree of files, the code
+   editor, the wiki and GitHub. Colours and sizes come from the variables that
+   each interface sets in its own `preview.css`. */
+
+/* Without a keyboard, its shortcuts are only in the way. */
+@media (pointer: coarse), (max-width: 649px) { .edit-keys { display: none; } }
+
+/* Tree of files */
+.files-tree { display: grid; grid-template-rows: auto; grid-auto-rows: max-content; gap: var(--v-gap-small); min-width: 0; min-height: 0; }
+.files-tree:has(.files-tree__rows:not([hidden])) { grid-template-rows: auto minmax(0, 1fr); }
+.files-tree__find { display: flex; gap: 4px; align-items: center; min-width: 0; padding: 2px; }
+.files-tree__find input { flex: 1; min-width: 0; }
+.files-tree__rows { min-height: 0; overflow: auto; }
+.tree-row { display: flex; gap: 6px; align-items: center; min-width: 0; min-height: var(--v-tree-row); padding-inline: calc(var(--depth, 0) * 12px + 4px) 8px; border-radius: var(--v-radius-tag); cursor: pointer; user-select: none; }
+.tree-row:hover { background: var(--v-hover); }
+.tree-row[aria-selected='true'] { background: var(--v-pick); font-weight: 600; }
+.tree-row:focus-visible { outline-offset: -3px; }
+.tree-row__fold { flex: none; width: 14px; height: 14px; color: var(--v-muted); }
+.tree-row__fold svg { display: block; transition: transform var(--v-time); }
+.tree-row__fold [data-open] { transform: rotate(90deg); }
+.tree-row > .file-icon { flex: none; }
+.tree-row__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row__mark { flex: none; color: var(--v-muted); font: 600 var(--v-small)/1 var(--v-mono); text-decoration: none; }
+.tree-row[data-kind-of='added'] .tree-row__mark, .tree-row[data-kind-of='untracked'] .tree-row__mark { color: var(--v-add); }
+.tree-row[data-kind-of='deleted'] .tree-row__mark { color: var(--v-del); }
+.tree-row__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--v-control); }
+
+/* A file, or a page of the wiki */
+.file-page { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-auto-rows: auto; gap: var(--v-gap-small); align-content: start; height: 100%; min-height: 0; }
+.file-page:has(> .file-page__body) { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+.file-page:has(> [role='alert'] + .file-page__body) { grid-template-rows: auto auto minmax(0, 1fr); }
+.file-page__head { display: flex; flex-wrap: wrap; gap: var(--v-gap-small) var(--v-gap); align-items: center; min-width: 0; }
+.file-page__head h2 { display: flex; flex: 1 1 14rem; gap: var(--v-gap-small); align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.file-page__head h2 > span { min-width: 0; }
+.file-page__do { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; }
+.file-page__body { min-width: 0; min-height: 0; overflow: auto; }
+.code-editor { height: 100%; min-height: 12rem; overflow: hidden; border: 1px solid var(--v-line); border-radius: var(--v-radius-small); background: var(--code-ground); }
+.code-editor[data-editable] { border-color: var(--v-control); }
+.code-editor:focus-within { border-color: var(--v-accent); box-shadow: 0 0 0 1px var(--v-accent); }
+.file-page__body .file-content { min-height: 100%; }
+.file-page__body .file-content > .code-editor { height: auto; }
+
+.wiki-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap); min-width: 0; container: wiki / inline-size; }
+.wiki-page__text { min-width: 0; max-width: 52rem; }
+.wiki-page__foot { padding-top: var(--v-gap-small); border-top: 1px solid var(--v-line); color: var(--v-muted); font-size: var(--v-small); }
+.wiki-page__edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-gap); }
+.wiki-page__edit > * { height: calc(100dvh - 15rem); min-height: 18rem; }
+.wiki-page__edit > .wiki-page__text { overflow: auto; }
+.wiki-page__sides { display: none; }
+@container wiki (max-width: 46rem) {
+  .wiki-page__sides { display: block; }
+  .wiki-page__edit { grid-template-columns: minmax(0, 1fr); }
+  .wiki-page__edit[data-side='write'] > .wiki-page__text, .wiki-page__edit[data-side='read'] > .code-editor { display: none; }
+}
+.prose-text { min-width: 0; }
+.prose-text a[data-missing] { color: var(--v-muted); text-decoration: underline dashed; }
+.wiki-contents .md-text { padding-block: 2px; }
+.wiki-contents .md-text :is(p, ul, ol) { margin-bottom: 0.3em; }
+.wiki-contents .md-text [data-level] { font-size: 1em; }
+
+/* GitHub */
+:is(.hub-name, .hub-line, .hub-by, .steps, .hub-links) a, p > a[target], div > a[target='_blank']:not([class]) { color: var(--v-link); }
+.hub-name { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.hub-name a { min-width: 0; color: inherit; font-weight: 600; }
+.hub-line { display: flex; flex-wrap: wrap; gap: var(--v-gap-small) var(--v-gap); align-items: center; justify-content: space-between; min-width: 0; }
+.hub-line h2 { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.hub-by { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: baseline; margin: 0; }
+.jobs, .steps { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.jobs { overflow: hidden; border: 1px solid var(--v-line); border-radius: var(--v-radius); background: var(--v-ground); }
+.jobs > li + li { border-top: 1px solid var(--v-line); }
+.job { display: flex; flex-wrap: wrap; gap: 4px var(--v-gap-small); align-items: center; width: 100%; min-height: calc(var(--v-control-height) + 8px); padding: 4px var(--v-gap); border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.job:hover { background: var(--v-hover); }
+.job:focus-visible { outline-offset: -3px; }
+.job > svg { flex: none; }
+.job__name { flex: 1 1 8rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.job-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap-small); padding: 0 var(--v-gap) var(--v-gap); }
+.steps > li { display: flex; flex-wrap: wrap; gap: 2px var(--v-gap-small); align-items: center; justify-content: space-between; min-width: 0; padding-block: 6px; border-top: 1px solid var(--v-line); }
+.steps > li:first-child { border-top: 0; }
+.steps > li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.log { position: relative; max-height: 28rem; padding: var(--v-gap-small) var(--v-gap); overflow: auto; border: 1px solid var(--v-line); border-radius: var(--v-radius-small); background: var(--v-soft); color: var(--v-ink); font: 400 var(--v-small)/1.6 var(--v-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.log [data-kind-of='group'] { font-weight: 700; }
+.log [data-kind-of='command'] { color: var(--v-muted); }
+.log [data-kind-of='warning'] { font-weight: 600; }
+.log [data-kind-of='error'] { background: var(--v-del-soft); color: var(--v-del); }
+.attach { position: relative; display: inline-flex; gap: var(--v-gap-small); align-items: center; justify-self: start; min-height: var(--v-control-height); color: var(--v-link); font-weight: 500; cursor: pointer; }
+.attach input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.attach:has(:focus-visible) { border-radius: var(--v-radius-small); outline: 3px solid var(--v-accent); }
+
+/* Phones: views that do not fit along the bottom */
+.more-views { position: relative; display: grid; min-width: 0; }
+.more-views__menu { inset: auto 0 calc(100% + 12px) auto; width: max-content; min-width: 12rem; }
+.more-views__menu button { display: flex; gap: var(--v-gap-small); align-items: center; }
+.more-views__menu [aria-checked='true'] { font-weight: 600; }
+
+@media (forced-colors: active) {
+  .tree-row[aria-selected='true'], .log [data-kind-of='error'] { outline: 2px solid Highlight; outline-offset: -2px; }
+}

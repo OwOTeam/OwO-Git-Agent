@@ -22,4 +22,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | [maxGraph](https://github.com/maxGraph/maxGraph) | 0.25.3 | Apache-2.0 |
 | [PDF.js](https://github.com/mozilla/pdf.js) | 6.5.438 | Apache-2.0；附带的字体和图片解码器各有许可，文件在程序的 `pdf/` 目录里 |
 
+代码编辑器使用 [CodeMirror](https://codemirror.net) 6（`@codemirror/*`）及其语法解析器 Lezer（`@lezer/*`）、`style-mod`、`w3c-keyname`、`crelt`，都是 MIT 许可，Copyright (c) 2018-2021 Marijn Haverbeke 等，条款同上。各包的版本见 `web/package-lock.json`。
+
 Apache-2.0 全文：<https://www.apache.org/licenses/LICENSE-2.0>

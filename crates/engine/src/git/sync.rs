@@ -53,6 +53,25 @@ impl Git {
         Ok(())
     }
 
+    /// Fills the folder of this repository, which must not exist yet, from
+    /// another place. Nothing is left behind if it fails.
+    pub async fn clone_from(&self, url: &str) -> Result<()> {
+        let missing = || EngineError::code("bad_path");
+        let parent = self.path().parent().ok_or_else(missing)?;
+        std::fs::create_dir_all(parent)?;
+        let waiting = tempfile::Builder::new()
+            .prefix(".new-")
+            .tempdir_in(parent)?;
+        let folder = waiting.path().join("clone");
+        let target = folder.to_str().ok_or_else(missing)?;
+        let args = ["clone", "--quiet", "--", url, target];
+        Git::new(parent)
+            .run_network(&args, Network::Foreground)
+            .await?;
+        std::fs::rename(&folder, self.path())?;
+        Ok(())
+    }
+
     /// Pushes the current branch, and sets its upstream the first time.
     pub async fn push(&self, mode: PushMode) -> Result<()> {
         let status = self.status().await?;
@@ -71,6 +90,17 @@ impl Git {
         }
         self.run_network(&args, Network::Foreground).await?;
         Ok(())
+    }
+
+    /// Connects the repository with a place it can push to.
+    pub async fn add_remote(&self, name: &str, url: &str) -> Result<()> {
+        self.run(&["remote", "add", "--", name, url]).await?;
+        Ok(())
+    }
+
+    pub async fn has_remote(&self, name: &str) -> Result<bool> {
+        let remotes = self.line(&["remote"]).await?;
+        Ok(remotes.lines().any(|known| known == name))
     }
 
     /// `origin`, or the only remote there is.

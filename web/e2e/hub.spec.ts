@@ -1,0 +1,178 @@
+import type { Page } from '@playwright/test';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { check } from './checks';
+import { hosted, signedIn } from './hub';
+import { test } from './outside';
+import { call, expect, open, openView, type Repo, type World } from './world';
+
+/** A project that is on GitHub, with a branch of its own. */
+async function shop(page: Page, world: World): Promise<{ repo: Repo; bare: Repo }> {
+  signedIn(world);
+  const bare = hosted(world, 'shop');
+  const repo = world.repo('shop');
+  repo.write('menu.txt', 'one\n');
+  repo.write('.github/workflows/ci.yml', 'on: push\n');
+  repo.write('.github/workflows/nightly.yml', 'on:\n  workflow_dispatch:\n');
+  repo.commit('feat: a menu');
+  repo.git('remote', 'add', 'origin', 'git@github.com:ann/shop.git');
+  repo.git('push', '-q', bare.path, 'main');
+  repo.git('fetch', '-q', bare.path, 'main:refs/remotes/origin/main');
+  repo.git('switch', '-q', '-c', 'topic');
+  repo.write('menu.txt', 'two\n');
+  repo.commit('feat: another menu');
+  repo.git('tag', 'v1.0.0');
+  await open(page, world, [repo]);
+  await openView(page, 'GitHub');
+  return { repo, bare };
+}
+
+const section = (page: Page, name: string) => page.getByRole('group', { name: 'Parts of GitHub' }).getByRole('button', { name }).click();
+const dialog = (page: Page, name: string) => page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+
+test('signs in, creates a repository and pushes', async ({ page, world, outside }) => {
+  const bare = hosted(world, 'my-shop');
+  const repo = world.repo('my shop');
+  repo.write('a.txt', 'a\n');
+  repo.commit('first');
+  await open(page, world, [repo]);
+  await openView(page, 'GitHub');
+  await page.getByRole('button', { name: 'Sign in to GitHub' }).click();
+  await expect(page.getByText('AB12-CD34')).toBeVisible();
+  signedIn(world);
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await expect(name).toHaveValue('my-shop', { timeout: 15_000 });
+  await name.fill('our shop!');
+  await expect(page.getByText('It will be called ann/our-shop.')).toBeVisible();
+  await name.fill('my-shop');
+  await page.getByRole('button', { name: 'SSH', exact: true }).click();
+  await page.getByRole('button', { name: 'Public', exact: true }).click();
+  await page.getByRole('button', { name: 'Create and push' }).click();
+  // Opening the code to everybody needs a second look.
+  await dialog(page, 'Cancel');
+  expect(outside.hub.created).toBeNull();
+  await page.getByRole('button', { name: 'Private', exact: true }).click();
+  await page.getByRole('button', { name: 'Create and push' }).click();
+  await expect(page.getByRole('link', { name: 'ann/my-shop' })).toBeVisible();
+  expect(bare.git('rev-parse', 'main')).toBe(repo.git('rev-parse', 'HEAD'));
+  expect(outside.hub.calls.find((line) => line.startsWith('POST /user/repos'))).toContain('"private":true');
+});
+
+test('shows why CI failed and runs it again', async ({ page, world, outside }) => {
+  await shop(page, world);
+  await expect(page.getByRole('list', { name: 'CI' }).getByRole('button')).toHaveCount(2);
+  const log = page.getByRole('region', { name: 'Log' });
+  await expect(log.getByText('Process completed with exit code 1.')).toBeInViewport();
+  await expect(log).toContainText('expected 1, received 2');
+  await expect(log).not.toContainText('[31m');
+  await page.getByRole('button', { name: 'Run failed jobs again' }).click();
+  await expect(page.getByRole('button', { name: 'Run failed jobs again' })).toHaveCount(0);
+  expect(outside.hub.rerun).toBe(true);
+  // Only the workflow that allows it is offered.
+  await page.getByText('Start a workflow').click();
+  await expect(page.getByRole('combobox').first().getByRole('option')).toHaveText(['Nightly']);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText('“Nightly” was started')).toBeVisible();
+});
+
+test('publishes a release for a tag that is pushed first', async ({ page, world, outside }) => {
+  const { bare } = await shop(page, world);
+  await section(page, 'Releases');
+  await page.getByRole('button', { name: 'New release' }).click();
+  await page.getByRole('button', { name: 'Let GitHub list the changes' }).click();
+  await dialog(page, 'Push the tag');
+  // The tag carries no signature, which has to be confirmed as anywhere else.
+  outside.hub.tags.add('v1.0.0');
+  await dialog(page, 'Push unsigned');
+  await expect(page.getByLabel('What is new')).toHaveValue(/A new menu/);
+  expect(bare.git('tag')).toBe('v1.0.0');
+  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(page.getByRole('heading', { name: 'What changed' })).toBeVisible();
+  const file = join(world.folder, 'shop.zip');
+  writeFileSync(file, 'content of the file');
+  await page.getByLabel('Attach files').setInputFiles(file);
+  await expect(page.getByRole('link', { name: 'shop.zip' })).toBeVisible();
+  expect(outside.hub.uploaded).toBe('content of the file');
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await dialog(page, 'Publish');
+  await expect(page.getByText('v1.0.0 is published')).toBeVisible();
+  expect(outside.hub.releases[0]!.draft).toBe(false);
+});
+
+test('writes an issue, answers and closes it', async ({ page, world, outside }) => {
+  await shop(page, world);
+  await section(page, 'Issues');
+  // Text from strangers is shown, but nothing in it runs.
+  await expect(page.locator('strong').getByText('Bold')).toBeVisible();
+  await expect(page).toHaveTitle('shop');
+  await page.getByRole('button', { name: 'New issue' }).click();
+  await page.getByLabel('Title').fill('Prices are missing');
+  await page.getByLabel('Description').fill('They used to be **there**.');
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  await expect(page.getByRole('heading', { name: 'Prices are missing' })).toBeVisible();
+  await page.getByLabel('Your comment').fill('Found it.');
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(page.getByText('Found it.')).toBeVisible();
+  await expect(page.getByLabel('Your comment')).toHaveValue('');
+  await page.getByRole('button', { name: 'Close as done' }).click();
+  await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
+  expect(outside.hub.issues[0]).toMatchObject({ state: 'CLOSED', reason: 'COMPLETED' });
+});
+
+test('pushes the branch for a pull request and merges what was seen', async ({ page, world, outside }) => {
+  const { repo, bare } = await shop(page, world);
+  await section(page, 'Pull requests');
+  await expect(page.getByText('Looks good.')).toBeVisible();
+  await page.getByRole('button', { name: 'New pull request' }).click();
+  await page.getByLabel('Title').fill('Another menu');
+  await page.getByRole('button', { name: 'Create pull request' }).click();
+  await dialog(page, 'Push and create');
+  await expect(page.getByRole('heading', { name: 'Another menu' })).toBeVisible();
+  expect(bare.git('rev-parse', 'topic')).toBe(repo.git('rev-parse', 'HEAD'));
+  await page.getByRole('button', { name: 'Squash', exact: true }).click();
+  await page.getByRole('checkbox', { name: /Delete the branch topic/ }).check();
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Delete the branch topic');
+  await dialog(page, 'Merge');
+  await expect(page.getByText('#13 is merged into main')).toBeVisible();
+  const merge = outside.hub.calls.find((line) => line.startsWith('PUT /repos/ann/shop/pulls/13/merge'));
+  expect(merge).toContain('"merge_method":"squash"');
+  expect(merge).toContain('"sha":"c0ffee"');
+  expect(outside.hub.calls.some((line) => line.startsWith('DELETE /repos/ann/shop/git/refs/heads/topic'))).toBe(true);
+  // The token is never written down.
+  const logs = join(world.folder, 'home/logs');
+  const written = readdirSync(logs).map((file) => readFileSync(join(logs, file), 'utf8')).join('');
+  expect(written).not.toMatch(/Bearer|Another menu/);
+});
+
+const LOOKS = [
+  { language: 'en', scheme: 'light', width: 1360 },
+  { language: 'de', scheme: 'dark', width: 1024 },
+  { language: 'zh-CN', scheme: 'dark', width: 1360 },
+  { language: 'de', scheme: 'light', width: 390 },
+  { language: 'zh-CN', scheme: 'light', width: 320 },
+] as const;
+
+for (const { language, scheme, width } of LOOKS) {
+  test(`GitHub looks right: ${language}, ${scheme}, ${width}px`, async ({ page, world, ui, outside }) => {
+    expect(outside.hub.created).toBeNull();
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height: 860 });
+    await shop(page, world);
+    const settings = await call(page, 'GET', '/settings');
+    await call(page, 'PUT', '/settings', { ...settings, language });
+    await page.reload();
+    await openView(page, 'GitHub');
+    const sections = page.locator('.hub-name + *').getByRole('button');
+    for (const [at, name] of ['runs', 'pulls', 'issues', 'releases'].entries()) {
+      await sections.nth(at).click();
+      await page.waitForLoadState('networkidle');
+      await check(page, `${ui}-hub-${language}-${scheme}-${width}-${name}`);
+      if (ui === 'glass' && width < 1024) {
+        await page.locator('.left .rows button').first().click();
+        await check(page, `${ui}-hub-${language}-${scheme}-${width}-${name}-right`);
+        await page.locator('.top .icon-btn.narrow').click();
+      }
+    }
+  });
+}

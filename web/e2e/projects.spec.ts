@@ -32,7 +32,7 @@ test('finds a project by typing', async ({ page, world }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'needle' })).toBeVisible();
 
-  await page.getByRole('navigation').getByRole('searchbox').fill('project-7');
+  await page.getByRole('searchbox', { name: 'Find a project' }).fill('project-7');
   await expect(page.getByRole('navigation').getByRole('listitem')).toHaveCount(1);
 });
 

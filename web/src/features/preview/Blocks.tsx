@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'rea
 import { useI18n } from '../../i18n';
 import type { Row } from '../../lib/align';
 import type { Block } from '../../lib/blocks';
-import { buildBlock } from '../../lib/markdown';
+import { buildBlock, type PageLink } from '../../lib/markdown';
 import { changedRanges, markRanges } from '../../lib/words';
 import { useKit } from '../../parts/kit';
 
@@ -47,6 +47,8 @@ interface PageProps {
   rows: Row<Block>[];
   both: boolean;
   pictures: Pictures;
+  /** Finds the page a link leads to. */
+  link?: (address: string) => PageLink | null;
 }
 
 /** A text of one piece with its changes. */
@@ -74,7 +76,7 @@ export function BlockPage({ rows, both, pictures }: PageProps) {
   );
 }
 
-export function BlockRows({ rows, both, pictures }: PageProps) {
+export function BlockRows({ rows, both, pictures, link }: PageProps) {
   const { t } = useI18n();
   return (
     <>
@@ -85,17 +87,17 @@ export function BlockRows({ rows, both, pictures }: PageProps) {
         </div>
       )}
       {rows.map((row, at) => (
-        <Line key={at} row={row} both={both} pictures={pictures} />
+        <Line key={at} row={row} both={both} pictures={pictures} link={link} />
       ))}
     </>
   );
 }
 
-function Line({ row, both, pictures }: { row: Row<Block>; both: boolean; pictures: Pictures }) {
+function Line({ row, both, pictures, link }: { row: Row<Block> } & Omit<PageProps, 'rows'>) {
   const { t } = useI18n();
   const built = useMemo(() => {
     const external = (alt: string) => t('preview.external', { name: alt || '…' });
-    const [old, fresh] = [row.before, row.after].map((block) => block && buildBlock(block.html, { external }));
+    const [old, fresh] = [row.before, row.after].map((block) => block && buildBlock(block.html, { external, link }));
     if (row.type === 'changed' && old && fresh) {
       const ranges = changedRanges(old.textContent ?? '', fresh.textContent ?? '');
       if (ranges) {
@@ -104,7 +106,7 @@ function Line({ row, both, pictures }: { row: Row<Block>; both: boolean; picture
       }
     }
     return { old, fresh };
-  }, [row, t]);
+  }, [row, t, link]);
   const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} />;
   const after = built.fresh && <Part part={built.fresh} block={row.after!} load={pictures.after} />;
   if (!both) return after ?? before;
@@ -137,7 +139,15 @@ function Part({ part, block, load }: { part: DocumentFragment; block: Block; loa
     for (const image of box.current?.querySelectorAll<HTMLImageElement>('img[data-file]') ?? []) {
       load(image.dataset.file!)
         .then((blob) => {
-          if (!current || !blob) return;
+          if (!current) return;
+          if (!blob) {
+            // Its name says more than the sign for a broken picture.
+            const note = document.createElement('span');
+            note.dataset.external = '';
+            note.textContent = t('preview.missing_picture', { name: image.alt || '…' });
+            image.replaceWith(note);
+            return;
+          }
           const address = URL.createObjectURL(blob);
           addresses.push(address);
           image.src = address;
@@ -149,7 +159,7 @@ function Part({ part, block, load }: { part: DocumentFragment; block: Block; loa
       current = false;
       addresses.forEach((address) => URL.revokeObjectURL(address));
     };
-  }, [part, load]);
+  }, [part, load, t]);
   const text = <div className="md-text" ref={box} />;
   if (!block.label && !block.indent && !block.mark) return text;
   return (

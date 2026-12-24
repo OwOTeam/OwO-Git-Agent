@@ -17,6 +17,7 @@ const RULES: &[(&str, &str)] = &[
     ("Failed to connect", "git_network"),
     ("unable to access", "git_network"),
     ("Repository not found", "git_remote_missing"),
+    ("fatal: repository '", "git_remote_missing"),
     (
         "does not appear to be a git repository",
         "git_remote_missing",

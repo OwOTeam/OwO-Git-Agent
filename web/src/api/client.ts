@@ -77,6 +77,18 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   remove: <T = void>(path: string) => request<T>('DELETE', path),
   bytes: async (path: string, query?: Query) => (await send('GET', withQuery(path, query))).arrayBuffer(),
+  /** Sends a file as it is. The browser reads it piece by piece. */
+  upload: async (path: string, file: Blob, query?: Query) => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const response = await fetch(`/api/v1${withQuery(path, query)}`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' },
+      body: file,
+    }).catch((error) => {
+      throw new ApiError('service_unreachable', String(error));
+    });
+    if (!response.ok) throw fromBody(await response.json().catch(() => ({})), response.statusText);
+  },
   /** As a `data:` address: an `<img>` cannot send the token itself. */
   picture: async (path: string, query?: Query) => {
     const blob = await (await send('GET', withQuery(path, query))).blob();

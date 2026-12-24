@@ -1,0 +1,124 @@
+import type { Page } from '@playwright/test';
+import { check } from './checks';
+import { call, expect, open, test, type Repo } from './world';
+
+function sources(repo: Repo) {
+  repo.write('src/main/app.ts', 'export const one = 1;\nexport const two = "zwei"; // a comment\n');
+  repo.write('src/main/style.css', 'a { color: red; }\n');
+  repo.write('docs/guide.md', '# Guide\n\nText\n');
+  repo.write('Cargo.toml', '[package]\nname = "x"\n');
+  repo.write('data.bin', 'a\u0000b');
+  repo.write('.gitignore', 'dist/\n');
+  repo.commit('first');
+  repo.write('dist/out.js', 'x');
+  repo.write('src/main/app.ts', 'export const one = 1;\nexport const two = "deux"; // a comment\n');
+  repo.write('src/new.rs', 'fn main() {}\n');
+}
+
+const tree = (page: Page) => page.getByRole('tree');
+const row = (page: Page, name: string) => tree(page).getByRole('treeitem', { name });
+
+test('shows the files of the project with their pictures and marks', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  sources(repo);
+  const other = world.repo('other');
+  other.write('only-here.txt', 'x\n');
+  other.commit('first');
+  await open(page, world, [repo, other]);
+  await expect(tree(page).getByRole('treeitem')).toHaveText([/^docs/, /^src/, /^\.gitignore/, /^Cargo\.toml/, /^data\.bin/]);
+  await expect(row(page, 'src').getByRole('img', { name: 'contains changes' })).toBeVisible();
+  await row(page, 'src').click();
+  await expect(row(page, 'new.rs')).toContainText('U');
+  await expect(row(page, 'new.rs').locator('img')).toHaveAttribute('src', /rust/);
+  // With the keyboard, as in any tree.
+  await row(page, 'src').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await expect(row(page, 'app.ts')).toContainText('M');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Content of src/main/app.ts' })).toContainText('deux');
+  await expect(page.getByRole('tab', { name: 'File' })).toHaveAttribute('aria-selected', 'true');
+  await expect(row(page, 'app.ts')).toHaveAttribute('aria-selected', 'true');
+
+  await page.getByRole('searchbox', { name: 'Find a file' }).fill('main css');
+  await expect(tree(page).getByRole('treeitem')).toHaveCount(1);
+  await row(page, 'style.css').click();
+  await expect(page.getByRole('textbox', { name: 'Content of src/main/style.css' })).toBeVisible();
+
+  // Another project brings its own files.
+  await page.getByRole('button', { name: /^other/ }).first().click();
+  await expect(row(page, 'only-here.txt')).toBeVisible();
+});
+
+test('edits a file only when asked to, and saves it', async ({ page, world }) => {
+  const errors: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  const repo = world.repo('shop');
+  sources(repo);
+  await open(page, world, [repo]);
+  await row(page, 'Cargo.toml').click();
+  const shown = page.getByRole('textbox', { name: 'Content of Cargo.toml' });
+  await shown.click();
+  await page.keyboard.type('typed by accident');
+  await expect(shown).not.toContainText('accident');
+  // Colours arrive although the page forbids styles made by scripts.
+  await expect(page.locator('.code-editor .cm-line span').first()).not.toHaveCSS('color', await shown.evaluate((box) => getComputedStyle(box).color));
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Edit Cargo.toml' })).toBeFocused();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.insertText('version = "1"\n');
+  await expect(page.getByText('Not saved')).toBeVisible();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  expect(repo.read('Cargo.toml')).toBe('[package]\nname = "x"\nversion = "1"\n');
+  await expect(row(page, 'Cargo.toml')).toContainText('M', { timeout: 12_000 });
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(shown).not.toContainText('version');
+  expect(repo.read('Cargo.toml')).toBe('[package]\nname = "x"\n');
+
+  // Pages are shown as pages, and what is no text is not shown as such.
+  await row(page, 'docs').click();
+  await row(page, 'guide.md').click();
+  await expect(page.locator('main').getByText('Guide', { exact: true })).toBeVisible();
+  await row(page, 'data.bin').click();
+  await expect(page.getByText('This file is not text')).toBeVisible();
+  await page.getByRole('button', { name: 'Close data.bin' }).click();
+  await expect(page.getByRole('tab', { name: 'File' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+const LOOKS = [
+  { language: 'en', scheme: 'light', width: 1360 },
+  { language: 'de', scheme: 'dark', width: 1180 },
+  { language: 'zh-CN', scheme: 'dark', width: 1360 },
+  { language: 'zh-CN', scheme: 'light', width: 390 },
+] as const;
+
+for (const { language, scheme, width } of LOOKS) {
+  test(`files look right: ${language}, ${scheme}, ${width}px`, async ({ page, world, ui }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const repo = world.repo('shop');
+    sources(repo);
+    await open(page, world, [repo]);
+    const settings = await call(page, 'GET', '/settings');
+    await call(page, 'PUT', '/settings', { ...settings, language });
+    await page.setViewportSize({ width, height: 860 });
+    await page.reload();
+    const name = `${ui}-files-${language}-${scheme}-${width}`;
+    if (width < 860) await page.locator(ui === 'glass' ? '.side-toggle' : '.topbar .only-narrow').click();
+    await row(page, 'src').click();
+    await row(page, 'main').click();
+    await check(page, `${name}-1-tree`);
+    await row(page, 'app.ts').click();
+    await expect(page.locator('.code-editor .cm-line').first()).toBeVisible();
+    await check(page, `${name}-2-file`);
+    await page.locator('.file-page__do button').first().click();
+    await check(page, `${name}-3-edit`);
+    if (width < 650) {
+      await page.locator('.more-views > button').click();
+      await check(page, `${name}-4-more`);
+    }
+  });
+}

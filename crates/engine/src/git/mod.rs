@@ -9,6 +9,7 @@ mod change;
 mod config;
 mod conflict;
 mod content;
+mod files;
 mod inspect;
 mod integrate;
 mod run;
