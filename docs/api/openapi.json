@@ -7284,7 +7284,7 @@
     }
    },
    "post": {
-    "summary": "Create a repository, make it the remote and push",
+    "summary": "Create a repository, make it the remote and push if wanted",
     "operationId": "postProjectsIdGithub",
     "parameters": [
      {
@@ -7326,6 +7326,11 @@
          },
          "ssh": {
           "type": "boolean"
+         },
+         "push": {
+          "type": "boolean",
+          "default": true,
+          "description": "False leaves the new repository empty"
          }
         }
        }
@@ -12076,6 +12081,8 @@
      "url",
      "description",
      "private",
+     "stars",
+     "forks",
      "default_branch",
      "can_write",
      "has_issues",
@@ -12104,6 +12111,22 @@
      },
      "private": {
       "type": "boolean"
+     },
+     "stars": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Null for private repositories"
+     },
+     "forks": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Null for private repositories"
      },
      "default_branch": {
       "type": "string"

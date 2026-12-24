@@ -13,6 +13,9 @@ export interface Repository {
   url: string;
   description: string | null;
   private: boolean;
+  /** Null for private repositories. */
+  stars: number | null;
+  forks: number | null;
   default_branch: string;
   can_write: boolean;
   has_issues: boolean;

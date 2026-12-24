@@ -65,7 +65,7 @@
 | FR-32 | Word、PowerPoint、Excel 按内容对比：改了哪个词、哪一页、哪个单元格 | `lib/office`、`features/preview/Office`、`features/preview/Sheets` | `office.test`、`office.spec` |
 | FR-33 | 侧边栏显示当前项目的文件树，带图标和改动标记；打开文件查看，需要时修改 | `git/files.rs`、`lib/tree.ts`、`logic/files.ts`、`features/files` | `work.test`、`tree.spec` |
 | FR-34 | 把项目里的文件夹或 GitHub 的 wiki 当作 wiki 阅读、编辑、提交、推送 | `domain/wiki.rs`、`workspace/wiki.rs`、`lib/wiki.ts`、`logic/wiki.ts`、`features/wiki` | `wiki.rs`、`work.test`、`wiki.spec` |
-| FR-35 | 在 GitHub 上新建仓库并推送 | `github/repos.rs`、`workspace/hosting.rs`、`logic/hosting.ts` | `hosting.rs`（模拟 GitHub）、`hub.spec` |
+| FR-35 | 在 GitHub 上新建仓库，可选择是否推送 | `github/repos.rs`、`workspace/hosting.rs`、`logic/hosting.ts` | `hosting.rs`（模拟 GitHub）、`hub.spec` |
 | FR-36 | 查看 CI 的运行和日志，重跑、停止、手动启动 | `domain/workflow.rs`、`github/actions.rs`、`logic/runs.ts` | `hosting.rs`、`hub.spec` |
 | FR-37 | 用标签发布版本：说明、草稿、附件 | `github/releases.rs`、`logic/releases.ts` | `hosting.rs`、`hub.spec` |
 | FR-38 | Issue 和 PR：列出、新建、评论、关闭、合并 | `github/issues.rs`、`github/pulls.rs`、`logic/issues.ts`、`logic/pulls.ts` | `hosting.rs`、`hub.spec` |
@@ -339,6 +339,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 还在运行时每 8 秒刷新，否则每分钟一次，窗口不可见时停止。接口额度是每小时 5000 次。
 - 状态归成六种：等待、运行、通过、失败、取消、跳过。只有失败用红色，因为只有它需要处理。
 - 新建仓库前先确认没有 `origin`，免得在 GitHub 上留下空仓库。新建成功而推送失败时，两件事分开说明。
+- “仅新建”也会把仓库设为 `origin`，只是不推送，之后用普通的“推送”即可。不关联的话，GitHub 页面仍会当它不存在。
 - 发布和生成说明之前先确认标签在 GitHub 上，不在就问是否推送；没有签名的标签照样先提醒（5.9）。
 - 合并带上用户看到的提交编号。合并后删除分支失败不算合并失败。
 - Issue、PR 和发布说明来自任何人，显示前经过 5.13 的清洗，不加载网络图片。
@@ -486,6 +487,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 图片通过服务从默认分支读取，因为私有仓库需要令牌。图片地址是别人写的，所以含有 `..` 的路径一律拒绝，否则会带着令牌访问别的接口。网络图片不加载，和其他预览一致。
 - 指向仓库里其他文件的链接在浏览器里打开 github.com；指向本页标题的就地滚动。
 - 仓库的地址不直接写在页面上。各部分的左边有一个 GitHub 标志，点一下打开仓库；鼠标停在上面或用键盘选中时，弹出归属、名称、公开或私有、说明和地址，地址可以复制。触屏没有悬停，第一次点只弹出详情，从里面再打开。
+- 公开仓库的 star 和 fork 数量是两个胶囊标签，跟在首页的项目名后面，来自已经在读的 `/repos` 接口，不多发请求。README 以一级标题开头时就跟在那个标题后面，否则先补一行仓库名。没有 README 就没有首页，只在标志的详情里显示。私有仓库没有。
 - 详情由 `parts/HoverCard.tsx` 显示：放在浏览器的顶层，不会被窄栏裁掉；鼠标可以移进去；Esc、滚动和点别处都会关闭。只读的短提示仍用 `title`。
 - 离开程序的链接只有两种样子（`parts/OutLink.tsx`）：和按钮排在一起时是 GitHub 标志，在文字或列表里是带小箭头的文字。不用浏览器默认的蓝色下划线。
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { check, settled } from './checks';
 import { hosted, signedIn } from './hub';
 import { test } from './outside';
-import { call, expect, open, openView, type Repo, type World } from './world';
+import { call, expect, open, openView, sync, type Repo, type World } from './world';
 
 /** A project that is on GitHub, with a branch of its own. */
 async function shop(page: Page, world: World): Promise<{ repo: Repo; bare: Repo }> {
@@ -29,6 +29,34 @@ async function shop(page: Page, world: World): Promise<{ repo: Repo; bare: Repo 
 
 const section = (page: Page, name: string) => page.getByRole('group', { name: 'Parts of GitHub' }).getByRole('button', { name }).click();
 const dialog = (page: Page, name: string) => page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+
+test('creates a repository without pushing', async ({ page, world, outside, ui }) => {
+  expect(outside.hub.created).toBeNull();
+  const bare = hosted(world, 'my-shop');
+  const repo = world.repo('my shop');
+  repo.write('a.txt', 'a\n');
+  repo.commit('first');
+  signedIn(world);
+  await open(page, world, [repo]);
+  const settings = await call(page, 'GET', '/settings');
+  for (const { language, width } of [{ language: 'de', width: 320 }, { language: 'zh-CN', width: 1024 }, { language: 'en', width: 1360 }]) {
+    await call(page, 'PUT', '/settings', { ...settings, language });
+    await page.setViewportSize({ width, height: 860 });
+    await page.reload();
+    await openView(page, 'GitHub');
+    await expect(page.locator('form select')).toHaveValue('ann');
+    await check(page, `${ui}-hub-create-${language}-${width}`);
+  }
+  await page.getByRole('button', { name: 'SSH', exact: true }).click();
+  await page.getByRole('button', { name: 'Create only' }).click();
+  await expect(page.getByText('Nothing was pushed yet.')).toBeVisible();
+  // The project is connected, so the page of GitHub is there and pushing works.
+  await expect(page.getByRole('link', { name: 'Open ann/my-shop on GitHub' })).toBeVisible();
+  expect(bare.git('branch', '--list')).toBe('');
+  await sync(page, ui, 'Push');
+  await expect.poll(() => bare.git('branch', '--list')).toContain('main');
+  expect(bare.git('rev-parse', 'main')).toBe(repo.git('rev-parse', 'HEAD'));
+});
 
 test('signs in, creates a repository and pushes', async ({ page, world, outside }) => {
   const bare = hosted(world, 'my-shop');
@@ -89,6 +117,39 @@ test('begins with the README, if there is one', async ({ page, world, outside, u
   await expect(page.getByRole('button', { name: 'Home', exact: true })).toHaveCount(0);
 });
 
+test('shows stars and forks next to the name of a public repository', async ({ page, world, outside, ui }) => {
+  const home = page.locator('.hub-home');
+  const stars = home.getByRole('link', { name: '12345 stars' });
+  /** Whether the numbers stand right of the name and in its line. */
+  const beside = async (name: string) => {
+    const [title, count] = await Promise.all([home.getByRole('heading', { name }).boundingBox(), stars.boundingBox()]);
+    const middle = count!.y + count!.height / 2;
+    return count!.x > title!.x && middle > title!.y && middle < title!.y + title!.height;
+  };
+  outside.hub.readme = '# <img src="docs/plan.svg" alt="" width="40"> Our Shop\n\nWords.\n';
+  await shop(page, world);
+  await expect(stars).toHaveText('12.3K');
+  await expect(stars).toHaveAttribute('href', 'https://github.com/ann/shop/stargazers');
+  await expect(home.getByRole('link', { name: '1 fork', exact: true })).toHaveText('1');
+  await expect.poll(() => beside('Our Shop')).toBe(true);
+  await check(page, `${ui}-hub-counts-title`);
+
+  // A README without a title gets the name of the repository above it.
+  outside.hub.readme = 'Just words.\n';
+  await page.reload();
+  await openView(page, 'GitHub');
+  await expect.poll(() => beside('shop')).toBe(true);
+  await check(page, `${ui}-hub-counts-name`);
+
+  // Nobody can star what nobody sees.
+  outside.hub.details = { private: true };
+  await page.reload();
+  await openView(page, 'GitHub');
+  await expect(home.getByText('Just words.')).toBeVisible();
+  await expect(stars).toHaveCount(0);
+  await expect(home.getByRole('heading')).toHaveCount(0);
+});
+
 test('leads to the repository and says more about it on request', async ({ page, world, outside, ui }) => {
   const name = 'a-shop-with-a-name-that-does-not-fit-into-a-narrow-column';
   const description = 'Everything about the shop: the menu, the prices, the opening hours and the people who work there.';
@@ -104,6 +165,8 @@ test('leads to the repository and says more about it on request', async ({ page,
   await sign.hover();
   await expect(card.getByText(description)).toBeVisible();
   await expect(card).toContainText('Private');
+  // Nobody can star what nobody sees.
+  await expect(card.getByRole('link', { name: /star/ })).toHaveCount(0);
   await check(page, `${ui}-hub-card`);
   const copy = card.getByRole('button', { name: 'Copy the address' });
   await copy.click();

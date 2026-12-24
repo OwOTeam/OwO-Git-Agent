@@ -96,6 +96,14 @@
 /* The sign of GitHub and the sections in one row */
 .hub-head { display: flex; gap: var(--v-gap-small); align-items: center; width: 100%; min-width: 0; }
 .hub-head > :last-child { min-width: 0; }
+.hub-counts { display: inline-flex; flex: none; gap: 6px; align-items: center; }
+.hub-counts a { display: inline-flex; gap: 5px; align-items: center; min-height: 26px; padding-inline: 10px; border: 1px solid var(--v-line); border-radius: 999px; background: var(--v-soft); color: var(--v-ink); font-size: var(--v-small); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; text-decoration: none; }
+.hub-counts a:hover { border-color: var(--v-muted); }
+.hub-counts svg { flex: none; color: var(--v-muted); }
+/* The title of a text with something next to it. */
+.prose-title { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.prose-title > :first-child { min-width: 0; }
+.prose-title :is(h1, h2) { margin: 0; }
 .hub-card { display: grid; gap: 6px; padding: 16px; }
 .hub-card p { margin: 0; overflow-wrap: anywhere; }
 .hub-card__owner { display: flex; flex-wrap: wrap; gap: 2px var(--v-gap-small); align-items: center; }

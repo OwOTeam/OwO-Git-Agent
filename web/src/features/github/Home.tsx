@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { useI18n } from '../../i18n';
 import { formatOf } from '../../lib/formats';
-import { resolvePath, type PageLink } from '../../lib/markdown';
+import { beginsWithTitle, resolvePath, type PageLink } from '../../lib/markdown';
 import { slug } from '../../lib/wiki';
 import { readHosted } from '../../logic/hosting';
 import { useKit } from '../../parts/kit';
 import { FileIcon } from '../../parts/FileIcon';
 import { Prose } from '../preview/Prose';
 import type { SectionProps } from './GitHubView';
+import { Popularity } from './Popularity';
 
 /** What visitors of the repository read first. */
 export function Home({ project, repository, readme, head }: SectionProps) {
@@ -40,19 +41,28 @@ export function Home({ project, repository, readme, head }: SectionProps) {
     const wanted = decodeURIComponent(anchor).toLowerCase();
     headings.find((heading) => slug(heading.textContent ?? '') === wanted)?.scrollIntoView();
   };
+  const markdown = formatOf(path) === 'markdown';
+  const titled = useMemo(() => markdown && beginsWithTitle(text), [markdown, text]);
+  const counts = repository.private ? null : <Popularity repository={repository} />;
   return (
     <Page label={t('hub.home')}>
       <div className="hub-home">
         <div className="hub-home__head">{head}</div>
         <div className="hub-home__text" ref={area} tabIndex={0} role="region" aria-label={path}>
+          {counts && !titled && (
+            <div className="prose-title">
+              <h2>{repository.name}</h2>
+              {counts}
+            </div>
+          )}
           {repository.description && <p className={names.muted}>{repository.description}</p>}
           <Card>
             <p className={`hub-home__file ${names.muted}`}>
               <FileIcon path={path} size={16} />
               {path}
             </p>
-            {formatOf(path) === 'markdown' ? (
-              <Prose {...{ text, load, link, outside }} onLink={follow} />
+            {markdown ? (
+              <Prose {...{ text, load, link, outside }} onLink={follow} beside={titled && counts} />
             ) : (
               <pre className="hub-home__plain">{text}</pre>
             )}

@@ -31,6 +31,9 @@ pub struct Repository {
     pub url: String,
     pub description: Option<String>,
     pub private: bool,
+    /// `None` for private repositories, where they say nothing.
+    pub stars: Option<u64>,
+    pub forks: Option<u64>,
     pub default_branch: String,
     /// The account may push, merge and publish.
     pub can_write: bool,
@@ -106,12 +109,16 @@ fn repository(value: &Value) -> Repository {
         (MergeMethod::Squash, "allow_squash_merge"),
         (MergeMethod::Rebase, "allow_rebase_merge"),
     ];
+    let private = value["private"] == true;
+    let count = |name: &str| value[name].as_u64().filter(|_| !private);
     Repository {
         owner: text(&value["owner"]["login"]),
         name: text(&value["name"]),
         url: text(&value["html_url"]),
         description: maybe(&value["description"]),
-        private: value["private"] == true,
+        private,
+        stars: count("stargazers_count"),
+        forks: count("forks_count"),
         default_branch: text(&value["default_branch"]),
         can_write: value["permissions"]["push"] == true,
         has_issues: value["has_issues"] == true,

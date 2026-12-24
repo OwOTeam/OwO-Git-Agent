@@ -182,7 +182,7 @@
 | 方法与路径 | 内容 |
 | --- | --- |
 | `GET /github/owners`（无前缀） | 账号和它的组织 `[{ login, organization }]` |
-| `GET`、`POST` | 仓库信息；新建 `{ owner, name, description?, private, ssh? }` → `{ url, pushed, error, detail }`。推送失败不影响仓库已建好 |
+| `GET`、`POST` | 仓库信息；新建 `{ owner, name, description?, private, ssh?, push? }` → `{ url, pushed, error, detail }`。`push` 默认为 `true`；为 `false` 时只新建并关联，不推送。推送失败不影响仓库已建好 |
 | `GET /readme` | `{ path, text }`，没有 README 时是 `null` |
 | `GET /file?path` | 默认分支上一个文件的原始字节，给 README 里的图片用；上限 20 MB，含有 `..` 的路径返回 `bad_path` |
 | `GET /runs?branch&cursor`、`GET /runs/{run}` | 运行；一次运行的任务和步骤 |

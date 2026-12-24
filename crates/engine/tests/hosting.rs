@@ -7,6 +7,7 @@ mod common;
 use common::TestRepo;
 use common::hub::{Answer, FakeHub, answer};
 use owo_git_domain::workflow::LogKind;
+use owo_git_engine::git::PushMode;
 use owo_git_engine::github::{
     Body, IssueState, ListState, Merge, MergeMethod, MergeState, NewPull, NewRepository, PullState,
     ReleaseText, Review, RunState, Verb,
@@ -45,6 +46,7 @@ fn new_remote(owner: &str, name: &str) -> NewRemote {
             private: true,
         },
         ssh: false,
+        push: true,
     }
 }
 
@@ -121,6 +123,33 @@ async fn a_failed_push_does_not_hide_the_new_repository() {
     let done = done.unwrap();
     assert!(!done.pushed);
     assert_eq!(done.error, Some("git_remote_missing"));
+}
+
+#[tokio::test]
+async fn a_new_repository_can_stay_empty() {
+    let repo = TestRepo::new();
+    let bare = repo.path.with_file_name("hosted.git");
+    repo.git(&["init", "-q", "--bare", bare.to_str().unwrap()]);
+    let address = bare.to_str().unwrap().to_owned();
+    let hub = FakeHub::start(move |line, _, _| match line {
+        "GET /user" => answer(200, json!({ "login": "ann" })),
+        "POST /user/repos" => answer(
+            201,
+            json!({ "html_url": "https://github.com/ann/demo", "clone_url": address }),
+        ),
+        _ => not_found(),
+    })
+    .await;
+    let (_folder, workspace, id) = open(&hub, &repo).await;
+    let mut new = new_remote("ann", "demo");
+    new.push = false;
+    let done = workspace.publish(&id, &new).await.unwrap();
+    assert!(!done.pushed && done.error.is_none(), "{done:?}");
+    let on_github = || repo.git(&["ls-remote", "--heads", "origin"]);
+    assert_eq!(on_github(), "", "connected, but nothing was sent");
+    // Pushing later needs nothing else.
+    workspace.push(&id, PushMode::Normal).await.unwrap();
+    assert!(on_github().contains(&repo.head()));
 }
 
 fn run(status: &str, conclusion: Value) -> Value {

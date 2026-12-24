@@ -102,7 +102,7 @@ function Publish({ project, onDone }: { project: Project; onDone: () => Promise<
               className={names.stack}
               onSubmit={(event) => {
                 event.preventDefault();
-                void state.create();
+                void state.create(true);
               }}
             >
               <Field label={t('hub.owner')}>
@@ -143,8 +143,11 @@ function Publish({ project, onDone }: { project: Project; onDone: () => Promise<
                 <p className={names.muted}>{t(draft.ssh ? 'hub.ssh_hint' : 'hub.https_hint')}</p>
               </div>
               <div className={names.row}>
-                <Button type="submit" kind="primary" busy={state.busy} disabled={!state.result}>
+                <Button type="submit" kind="primary" busy={state.busy === 'push'} disabled={!state.result || state.busy !== null}>
                   {t('hub.create')}
+                </Button>
+                <Button busy={state.busy === 'create'} disabled={!state.result || state.busy !== null} onClick={() => void state.create(false)}>
+                  {t('hub.create_only')}
                 </Button>
               </div>
             </form>

@@ -101,8 +101,9 @@ export function usePublish(project: Project, onDone: () => Promise<void>) {
     /** GitHub allows only some characters, so this is what it will be called. */
     result: owner && name ? `${owner}/${name}` : '',
     renamed: name !== draft.name.trim(),
-    busy: busy !== null,
-    create: async () => {
+    busy,
+    /** Without `push` the repository is connected, but stays empty for now. */
+    create: async (push: boolean) => {
       if (!draft.private) {
         const agreed = await confirm({
           title: t('hub.public_title', { name: `${owner}/${name}` }),
@@ -111,14 +112,15 @@ export function usePublish(project: Project, onDone: () => Promise<void>) {
         });
         if (!agreed) return;
       }
-      await run('create', async () => {
-        const done = await api.post<Published>(`/projects/${project.id}/github`, { ...draft, owner, name });
+      await run(push ? 'push' : 'create', async () => {
+        const done = await api.post<Published>(`/projects/${project.id}/github`, { ...draft, owner, name, push });
         await onDone();
         announce(project.id);
         announceHosting();
+        const outcome = done.error ? 'created_not_pushed' : push ? 'created' : 'created_only';
         notify({
           tone: done.error ? 'attention' : 'ok',
-          title: t(done.error ? 'hub.created_not_pushed' : 'hub.created', { name: `${owner}/${name}` }),
+          title: t(`hub.${outcome}`, { name: `${owner}/${name}` }),
           detail: done.error ? [explain({ code: done.error, detail: done.detail } as never), done.detail].join('\n') : undefined,
         });
       });

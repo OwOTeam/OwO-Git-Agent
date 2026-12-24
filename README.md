@@ -147,8 +147,8 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 
 | 部分 | 能做什么 |
 | --- | --- |
-| Home | 仓库的 README，和 github.com 首页显示的是同一份；没有 README 时不显示这一项 |
-| 新建仓库 | 还没有远程仓库的项目：选择归属（自己或组织）、公开或私有，新建后关联并推送当前分支 |
+| Home | 公开仓库的 star 和 fork 数量，以及仓库的 README，和 github.com 首页显示的是同一份；没有 README 时不显示这一项 |
+| 新建仓库 | 还没有远程仓库的项目：选择归属（自己或组织）、公开或私有。新建后和项目关联，可以同时推送当前分支，也可以先不推送 |
 | CI | 查看 GitHub Actions 的运行、任务、步骤和日志，直接跳到第一处错误；重跑、停止；手动启动带 `workflow_dispatch` 的工作流 |
 | PR | 新建（没推送的分支会先问是否推送）、查看检查和评审、评论、合并、关闭 |
 | Issue | 新建、评论、关闭、重新打开 |

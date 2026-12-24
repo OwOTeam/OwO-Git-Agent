@@ -1,4 +1,4 @@
-import { useMemo, type MouseEvent } from 'react';
+import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { readBlocks, type PageLink } from '../../lib/markdown';
 import { BlockRows, type LoadPicture } from './Blocks';
 
@@ -11,12 +11,14 @@ interface Props {
   /** Where links to other files lead, if they can be seen somewhere. */
   outside?: (address: string) => string | null;
   onLink?: (link: PageLink) => void;
+  /** Stands next to the title. Only for texts that begin with one. */
+  beside?: ReactNode;
 }
 
 const nothing: LoadPicture = () => Promise.resolve(null);
 
 /** Written text as it is meant to be read. It may come from anybody. */
-export function Prose({ text, kind = 'file', load = nothing, link, outside, onLink }: Props) {
+export function Prose({ text, kind = 'file', load = nothing, link, outside, onLink, beside }: Props) {
   const rows = useMemo(() => {
     const blocks = kind === 'html' ? [{ key: text, html: text }] : readBlocks(text, kind);
     return blocks.map((block) => ({ type: 'same' as const, before: block, after: block }));
@@ -32,7 +34,13 @@ export function Prose({ text, kind = 'file', load = nothing, link, outside, onLi
   // Links are real links, so the keyboard reaches them and clicks as well.
   return (
     <div className="prose-text" onClick={follow}>
-      <BlockRows rows={rows} both={false} {...{ pictures, link, outside }} />
+      {beside && (
+        <div className="prose-title">
+          <BlockRows rows={rows.slice(0, 1)} both={false} {...{ pictures, link, outside }} />
+          {beside}
+        </div>
+      )}
+      <BlockRows rows={beside ? rows.slice(1) : rows} both={false} {...{ pictures, link, outside }} />
     </div>
   );
 }

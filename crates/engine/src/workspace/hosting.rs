@@ -19,6 +19,13 @@ pub struct NewRemote {
     /// Pushes go through SSH instead of HTTPS.
     #[serde(default)]
     pub ssh: bool,
+    /// Otherwise the repository stays empty until the user pushes.
+    #[serde(default = "yes")]
+    pub push: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// The repository exists in any case. Pushing can fail on its own.
@@ -41,7 +48,7 @@ impl Workspace {
         Ok((self.github_client().await?, place))
     }
 
-    /// Creates a repository on GitHub, makes it the remote and pushes.
+    /// Creates a repository on GitHub, makes it the remote and pushes if wanted.
     pub async fn publish(&self, id: &str, new: &NewRemote) -> Result<Published> {
         let _remote = self.remote_locks.wait(id).await;
         let (git, guard) = self.git_exclusive(id).await?;
@@ -65,6 +72,9 @@ impl Workspace {
             error: None,
             detail: String::new(),
         };
+        if !new.push {
+            return Ok(published);
+        }
         let status = git.status().await?;
         if status.head.is_none() || status.branch.is_none() {
             return Ok(published);

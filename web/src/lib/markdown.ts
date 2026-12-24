@@ -65,6 +65,9 @@ export function readBlocks(text: string, kind: 'file' | 'wiki' = 'file'): Block[
   return blocks;
 }
 
+/** Whether a text begins with its title, so that something can stand next to it. A centred one stays alone. */
+export const beginsWithTitle = (text: string) => /^<h1(?![^>]*\balign)/i.test(readBlocks(text)[0]?.html ?? '');
+
 /** Where a link inside the project leads. */
 export interface PageLink {
   /** Null if there is no such page yet. */

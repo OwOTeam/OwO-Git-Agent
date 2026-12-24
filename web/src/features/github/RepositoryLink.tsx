@@ -5,6 +5,7 @@ import { HoverCard } from '../../parts/HoverCard';
 import { useKit } from '../../parts/kit';
 import { GitHubLink } from '../../parts/OutLink';
 import { Address } from '../Address';
+import { Popularity } from './Popularity';
 
 /** The sign of GitHub. It leads to the repository and says which one it is. */
 export function RepositoryLink({ repository }: { repository: Repository }) {
@@ -31,6 +32,7 @@ export function RepositoryLink({ repository }: { repository: Repository }) {
           <ArrowUpRight size={16} aria-hidden />
         </a>
         {description && <p>{description}</p>}
+        <Popularity repository={repository} />
         <Address text={url.replace(/^https?:\/\//, '')} copied={url} label={t('hub.copy_address')} />
       </div>
     </HoverCard>

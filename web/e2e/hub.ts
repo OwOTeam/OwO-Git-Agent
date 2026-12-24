@@ -57,7 +57,7 @@ export class Hub {
   private repository() {
     const name = this.created ?? 'shop';
     return {
-      owner: { login: 'ann' }, name, html_url: `https://github.com/ann/${name}`, description: 'A shop', private: false,
+      owner: { login: 'ann' }, name, html_url: `https://github.com/ann/${name}`, description: 'A shop', private: false, stargazers_count: 12_345, forks_count: 1,
       default_branch: 'main', permissions: { push: true }, has_issues: true, has_wiki: true,
       clone_url: `https://github.com/ann/${name}.git`, ssh_url: `git@github.com:ann/${name}.git`,
       ...this.details,
