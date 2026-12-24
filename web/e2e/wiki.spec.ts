@@ -186,7 +186,7 @@ for (const { language, scheme, width } of LOOKS) {
     await page.emulateMedia({ colorScheme: scheme });
     await onGitHub(page, world);
     const id = (await call(page, 'GET', '/projects')).projects[0].id;
-    await call(page, 'POST', `/projects/${id}/wiki/sync`);
+    await call(page, 'POST', `/projects/${id}/wiki/sync`, { accepted: [] });
     const settings = await call(page, 'GET', '/settings');
     await call(page, 'PUT', '/settings', { ...settings, language });
     await page.setViewportSize({ width, height: 860 });

@@ -35,7 +35,7 @@ B 档。与规范的差异：
 ## 结构与依赖方向
 
 ```
-crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词、错误码、脱敏、模型价格。没有 IO，也不碰 JSON
+crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词、错误码、脱敏、密钥的规则（`secrets/`）、模型价格。没有 IO，也不碰 JSON
 crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude Code 和 Codex；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
@@ -101,6 +101,10 @@ Git 和服务：
 - 预演在用户同意之前执行智能体给的命令，所以不能运行命令里夹带的程序。给 `git/rehearse` 加选项或设置之前，先确认它不会启动任何东西，并在 `starts_no_program_that_an_agent_brings_along` 里加一条。
 - 新的 Git 命令要在 `domain/git_command.rs` 里归类，否则会直接放行。
 - 测试不能启动真的 Claude Code 和 Codex，会用掉使用者的额度：引擎用 `with_agents`，浏览器测试用 `OWO_GIT_AGENT_CLAUDE`、`OWO_GIT_AGENT_CODEX`，替身在 `crates/engine/tests/agents`。
+
+- 每一个会提交或推送的入口都要先经过 `Workspace::stop_secrets`，并带上用户同意的 `accepted`；界面用 `logic/secrets.ts` 的 `useSecretCheck` 询问。什么算密钥只写在 `domain/secrets`，不要在别处另写规则。
+- 找到的密钥只在 `PatchReader` 和 `screening.rs` 里经过。不进日志、错误和接口，要给人看只用 `hint`。
+- 测试里的假密钥要拼起来写（`format!("ghp_{…}")`），否则 CI 里的 gitleaks 会拦下。
 
 界面：
 

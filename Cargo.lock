@@ -1924,6 +1924,7 @@ dependencies = [
  "flate2",
  "fs4",
  "getrandom 0.4.4",
+ "hmac",
  "keyring",
  "lzma-rust2 0.26.1",
  "md-5",

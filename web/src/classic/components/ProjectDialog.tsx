@@ -6,6 +6,7 @@ import { useProjectSettings } from '../../logic/projects';
 import { useTools } from '../../logic/tools';
 import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
+import { HookChoice } from '../../features/secrets/HookChoice';
 import { Button, Dialog, Field } from './ui';
 
 interface Props {
@@ -86,6 +87,7 @@ export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
           ))}
         </select>
       </Field>
+      <HookChoice project={project} />
     </Dialog>
   );
 }

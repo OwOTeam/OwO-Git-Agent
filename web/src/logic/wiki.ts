@@ -8,6 +8,7 @@ import type { PageLink } from '../lib/markdown';
 import { sameContent, useResource } from '../lib/useResource';
 import { findPage } from '../lib/wiki';
 import { hasDraft, useText } from './files';
+import { usePush, useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 
 const PLACE_KEY = 'owo-wiki-place:';
@@ -18,6 +19,8 @@ export const wikiKey = (project: Project, place: WikiPlace, path: string) => `wi
 export function useWiki(project: Project, status: Status, refresh: () => Promise<void>, onChanged: () => Promise<void>) {
   const { t } = useI18n();
   const { confirm, notify, fail } = useShell();
+  const check = useSecretCheck();
+  const push = usePush(project);
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/wiki`;
   const [place, setPlace] = useState<WikiPlace>(() =>
@@ -54,10 +57,12 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
   const words = message ?? suggestion;
   /** Where the wiki lies if both sides changed the same place. */
   const [conflict, setConflict] = useState<string | null>(null);
-  const sync = async (): Promise<boolean> => {
+  const sync = async (agreed: string[] = []): Promise<boolean> => {
     setConflict(null);
+    const accepted = await check(project, { before: 'push_wiki' }, agreed);
+    if (!accepted) return false;
     try {
-      await api.post(`${base}/sync`);
+      await api.post(`${base}/sync`, { accepted });
       return true;
     } catch (reason) {
       const error = toApiError(reason);
@@ -143,19 +148,21 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     /** A wiki on GitHub is there to be read, so it is sent right away. */
     commit: () =>
       run('commit', async () => {
-        await api.post(`${base}/commit`, { place, message: words });
+        const accepted = await check(project, { before: 'commit_wiki', place });
+        if (!accepted) return;
+        await api.post(`${base}/commit`, { place, message: words, accepted });
         setMessage(null);
         await reload();
         if (place === 'github') {
-          if (await sync()) notify({ tone: 'ok', title: t('wiki.published') });
+          if (await sync(accepted)) notify({ tone: 'ok', title: t('wiki.published') });
           return;
         }
-        const push = () => api.post(`/projects/${project.id}/push`, { mode: 'normal' }).finally(refresh);
-        const pushed = () => notify({ tone: 'ok', title: t('sync.pushed') });
+        const pushAll = () => push().finally(refresh);
+        const pushed = (done: boolean) => done && notify({ tone: 'ok', title: t('sync.pushed') });
         notify({
           tone: 'ok',
           title: t('wiki.committed'),
-          action: status.branch && data?.on_github ? { label: t('sync.push'), run: () => void push().then(pushed, fail) } : undefined,
+          action: status.branch && data?.on_github ? { label: t('sync.push'), run: () => void pushAll().then(pushed, fail) } : undefined,
         });
       }),
     sync: () =>

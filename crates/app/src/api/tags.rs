@@ -92,11 +92,13 @@ struct PushTags {
     /// The user has seen the warning.
     #[serde(default)]
     allow_unsigned: bool,
+    #[serde(default)]
+    accepted: Vec<String>,
 }
 
 async fn push(State(app): State<App>, Path(id): Path<String>, Json(body): Json<PushTags>) -> Done {
     app.workspace
-        .push_tags(&id, &body.names, body.allow_unsigned)
+        .push_tags(&id, &body.names, body.allow_unsigned, &body.accepted)
         .await?;
     DONE
 }

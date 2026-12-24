@@ -4,6 +4,7 @@ mod access;
 mod api;
 mod assets;
 mod bridge;
+mod check;
 mod cli;
 mod client;
 mod desktop;
@@ -38,6 +39,7 @@ async fn main() -> ExitCode {
     }
     let cli = Cli::parse();
     let result = match cli.command {
+        Some(Command::CheckSecrets) => return check::run().await,
         Some(Command::Serve) => serve(cli.port).await,
         Some(Command::Replace(order)) => replace::run(cli.port, &order).await,
         // Its output belongs to the agent, so nothing else may be printed.
@@ -66,7 +68,7 @@ async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> 
         Some(Command::Install { shell }) => return install::install(shell.as_deref()),
         Some(Command::Uninstall) => return install::uninstall(),
         Some(Command::Open(options)) => options,
-        Some(Command::Serve | Command::Replace(_) | Command::Mcp) | None => default,
+        Some(Command::Serve | Command::Replace(_) | Command::Mcp | Command::CheckSecrets) | None => default,
     };
     launch::open(port, &options).await
 }

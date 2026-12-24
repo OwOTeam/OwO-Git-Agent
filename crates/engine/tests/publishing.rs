@@ -20,6 +20,7 @@ fn new_remote(owner: &str, name: &str) -> NewRemote {
         },
         ssh: false,
         push: true,
+        accepted: Vec::new(),
     }
 }
 
@@ -121,6 +122,6 @@ async fn a_new_repository_can_stay_empty() {
     let on_github = || repo.git(&["ls-remote", "--heads", "origin"]);
     assert_eq!(on_github(), "", "connected, but nothing was sent");
     // Pushing later needs nothing else.
-    workspace.push(&id, PushMode::Normal).await.unwrap();
+    workspace.push(&id, PushMode::Normal, &[]).await.unwrap();
     assert!(on_github().contains(&repo.head()));
 }

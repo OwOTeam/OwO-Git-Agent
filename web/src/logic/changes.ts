@@ -7,6 +7,7 @@ import { useResource } from '../lib/useResource';
 import { someOf, useAgree } from './agree';
 import { changedFile } from './content';
 import { useEditing } from './editing';
+import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 
 interface Selection {
@@ -140,6 +141,7 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
   const { t } = useI18n();
   const { settings, assist, notify } = useShell();
   const agree = useAgree();
+  const check = useSecretCheck();
   const { busy, run } = useAction();
   const draftKey = `owo-draft-${project.id}`;
   const [message, setMessage] = useState(() => localStorage.getItem(draftKey) ?? '');
@@ -190,7 +192,9 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
     });
     if (!agreed) return;
     await run('commit', async () => {
-      await api.post(`/projects/${project.id}/commits`, { message, amend });
+      const accepted = await check(project, { before: amend ? 'amend' : 'commit' });
+      if (!accepted) return;
+      await api.post(`/projects/${project.id}/commits`, { message, amend, accepted });
       setMessage('');
       setAmend(false);
       await refresh();

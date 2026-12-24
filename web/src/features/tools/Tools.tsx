@@ -7,6 +7,7 @@ import { IgnoreFile } from '../ignore/IgnoreFile';
 import { Reason } from '../ignore/Reason';
 import { Rules } from '../ignore/Rules';
 import { PackWindow } from '../pack/PackWindow';
+import { Secrets } from '../secrets/Secrets';
 import { Storage } from '../storage/Storage';
 import { Compare } from './Compare';
 import { FileStory } from './FileStory';
@@ -75,6 +76,8 @@ export function Tools() {
           <Reason project={project} path={tool.path} asked />
         </Window>
       );
+    case 'secrets':
+      return <Secrets project={project} before={tool.before} first={tool.first} answer={tool.answer} />;
     case 'talk':
       return (
         <Window title={tool.source.title || t('board.untitled')} wide onClose={close}>

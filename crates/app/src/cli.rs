@@ -39,6 +39,9 @@ pub enum Command {
     },
     /// Remove the program from the menu. Settings and projects stay.
     Uninstall,
+    /// Look for secrets in what is staged. The Git hook calls this before a
+    /// commit, if it is switched on for a project.
+    CheckSecrets,
     /// Put another version in place of the installed one. The service calls
     /// this itself.
     #[command(hide = true)]

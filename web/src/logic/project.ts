@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useHandover } from './handover';
+import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 
 export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'tasks' | 'board' | 'wiki' | 'github';
@@ -32,6 +33,7 @@ export function useProject(
 ) {
   const { t, ago } = useI18n();
   const { confirm, notify } = useShell();
+  const check = useSecretCheck();
   const { busy, run } = useAction();
   const [chosen, setTab] = useState<Tab>('changes');
   /** Branch whose merge or rebase is being considered. */
@@ -89,7 +91,9 @@ export function useProject(
     });
   const push = () =>
     run('push', async () => {
-      const send = (mode: string) => api.post(`${base}/push`, { mode });
+      const accepted = await check(project, { before: 'push' });
+      if (!accepted) return;
+      const send = (mode: string) => api.post(`${base}/push`, { mode, accepted });
       try {
         await send('normal');
       } catch (reason) {

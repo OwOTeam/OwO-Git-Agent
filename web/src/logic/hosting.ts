@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { announce, announceHosting } from '../lib/changed';
 import { mimeOf } from '../lib/formats';
 import { sameContent, useResource } from '../lib/useResource';
+import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 import { useSigning } from './signing';
 
@@ -82,6 +83,7 @@ const plainName = (name: string) => name.trim().replaceAll(/[^\w.-]+/g, '-').rep
 export function usePublish(project: Project, onDone: () => Promise<void>) {
   const { t, explain } = useI18n();
   const { confirm, notify } = useShell();
+  const check = useSecretCheck();
   const { busy, run } = useAction();
   const owners = useResource(project.id, () => api.get<Owner[]>('/github/owners'));
   const [draft, setDraft] = useState({
@@ -113,7 +115,10 @@ export function usePublish(project: Project, onDone: () => Promise<void>) {
         if (!agreed) return;
       }
       await run(push ? 'push' : 'create', async () => {
-        const done = await api.post<Published>(`/projects/${project.id}/github`, { ...draft, owner, name, push });
+        const accepted = push ? await check(project, { before: 'push' }) : [];
+        if (!accepted) return;
+        const body = { ...draft, owner, name, push, accepted };
+        const done = await api.post<Published>(`/projects/${project.id}/github`, body);
         await onDone();
         announce(project.id);
         announceHosting();

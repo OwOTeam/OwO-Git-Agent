@@ -35,6 +35,8 @@ MD5 由 `md-5`（MIT 或 Apache-2.0，RustCrypto）计算，GitHub 返回的 REA
 
 磁盘的大小由 `fs4`（MIT 或 Apache-2.0）查询。
 
+各家平台密钥的格式参考 [gitleaks](https://github.com/gitleaks/gitleaks) 的规则（MIT，Copyright (c) 2019 Zachary Rice，条款同上），写在 `crates/domain/src/secrets/known.rs`。“不是密钥”的标记由 `hmac` 和 `sha2`（MIT 或 Apache-2.0，RustCrypto）计算。
+
 新版本的签名由 `minisign-verify`（MIT，Copyright (c) Frank Denis，条款同上）检查。
 
 读取压缩包使用 `zip`（MIT，Copyright (c) 2014 Mathijs van de Nes）、`sevenz-rust2` 和 `lzma-rust2`（Apache-2.0）、`tar`、`flate2`、`bzip2`（MIT 或 Apache-2.0）、`encoding_rs`（Apache-2.0 或 MIT，数据部分 BSD-3-Clause）、`ruzstd`（MIT，Copyright (c) 2019 Moritz Borcherding，也用来读取 Codex 压缩过的对话记录）。各包的版本见 `Cargo.lock`。

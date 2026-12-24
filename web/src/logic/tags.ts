@@ -6,6 +6,7 @@ import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useSignatures } from './signatures';
 import { useProjectSigning } from './signing';
+import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 
 /** Where a tag is: `other` means the remote has a different one of this name. */
@@ -16,9 +17,12 @@ export function usePushTag(project: Project) {
   const { t } = useI18n();
   const { confirm } = useShell();
   const signing = useProjectSigning(project);
+  const check = useSecretCheck();
   return async (name: string): Promise<boolean> => {
+    const accepted = await check(project, { before: 'push_tags', names: [name] });
+    if (!accepted) return false;
     const send = (allow: boolean) =>
-      api.post(`/projects/${project.id}/tags/push`, { names: [name], allow_unsigned: allow });
+      api.post(`/projects/${project.id}/tags/push`, { names: [name], allow_unsigned: allow, accepted });
     try {
       await send(false);
     } catch (reason) {

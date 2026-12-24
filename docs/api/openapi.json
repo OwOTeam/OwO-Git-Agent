@@ -1535,6 +1535,12 @@
          },
          "amend": {
           "type": "boolean"
+         },
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
          }
         }
        }
@@ -1935,6 +1941,12 @@
            "normal",
            "force_with_lease"
           ]
+         },
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
          }
         }
        }
@@ -4240,6 +4252,12 @@
          },
          "allow_unsigned": {
           "type": "boolean"
+         },
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
          }
         }
        }
@@ -7657,6 +7675,12 @@
          },
          "message": {
           "type": "string"
+         },
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
          }
         }
        }
@@ -7711,6 +7735,25 @@
      },
      "default": {
       "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
      }
     }
    }
@@ -7817,6 +7860,12 @@
           "type": "boolean",
           "default": true,
           "description": "False leaves the new repository empty"
+         },
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
          }
         }
        }
@@ -10933,6 +10982,291 @@
            }
           }
          }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/secrets/check": {
+   "post": {
+    "summary": "What looks like a secret in the next commit or push. Changes nothing",
+    "operationId": "postProjectsIdSecretsCheck",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Before"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Screening"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/secrets/marks": {
+   "get": {
+    "summary": "What the user said is not a secret",
+    "operationId": "getProjectsIdSecretsMarks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Mark"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Remember that something is not a secret",
+    "operationId": "postProjectsIdSecretsMarks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "marks"
+        ],
+        "properties": {
+         "marks": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "path",
+            "kind"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "path": {
+             "type": "string"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "key",
+              "private_key",
+              "address",
+              "password",
+              "random",
+              "login",
+              "file"
+             ]
+            },
+            "at": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/secrets/marks/remove": {
+   "post": {
+    "summary": "Report them again",
+    "operationId": "postProjectsIdSecretsMarksRemove",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/secrets/hook": {
+   "get": {
+    "summary": "Whether commits from a terminal are checked",
+    "operationId": "getProjectsIdSecretsHook",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Hook"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Write the Git hook or take it away",
+    "operationId": "putProjectsIdSecretsHook",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "on"
+        ],
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Hook"
         }
        }
       }
@@ -18026,6 +18360,182 @@
         }
        }
       }
+     }
+    }
+   },
+   "Before": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "before"
+    ],
+    "properties": {
+     "before": {
+      "type": "string",
+      "enum": [
+       "commit",
+       "amend",
+       "push",
+       "push_tags",
+       "commit_wiki",
+       "push_wiki"
+      ]
+     },
+     "names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "place": {
+      "$ref": "#/components/schemas/WikiPlace"
+     }
+    }
+   },
+   "Finding": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "commit",
+     "path",
+     "line",
+     "level",
+     "kind",
+     "service",
+     "hint"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "commit": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "path": {
+      "type": "string"
+     },
+     "line": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "level": {
+      "type": "string",
+      "enum": [
+       "ask",
+       "stop"
+      ]
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "key",
+       "private_key",
+       "address",
+       "password",
+       "random",
+       "login",
+       "file"
+      ]
+     },
+     "service": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "hint": {
+      "type": "string"
+     }
+    }
+   },
+   "Screening": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "findings",
+     "more",
+     "unread",
+     "failed"
+    ],
+    "properties": {
+     "findings": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Finding"
+      }
+     },
+     "more": {
+      "type": "integer"
+     },
+     "unread": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "failed": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Mark": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "path",
+     "kind",
+     "at"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "key",
+       "private_key",
+       "address",
+       "password",
+       "random",
+       "login",
+       "file"
+      ]
+     },
+     "at": {
+      "type": "string"
+     }
+    }
+   },
+   "Hook": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "state",
+     "path"
+    ],
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "off",
+       "on",
+       "taken",
+       "elsewhere"
+      ]
+     },
+     "path": {
+      "type": "string"
      }
     }
    }

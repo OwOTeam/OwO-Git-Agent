@@ -292,6 +292,9 @@ struct CommitRequest {
     message: String,
     #[serde(default)]
     amend: bool,
+    /// Findings the user has seen, see `secrets`.
+    #[serde(default)]
+    accepted: Vec<String>,
 }
 
 async fn commit(
@@ -299,7 +302,8 @@ async fn commit(
     Path(id): Path<String>,
     Json(body): Json<CommitRequest>,
 ) -> Reply<Value> {
-    let (git, _guard) = app.workspace.git_exclusive(&id).await?;
-    let commit = git.commit(&body.message, body.amend).await?;
-    reply(json!({ "id": commit }))
+    let done = app
+        .workspace
+        .commit(&id, &body.message, body.amend, &body.accepted);
+    reply(json!({ "id": done.await? }))
 }

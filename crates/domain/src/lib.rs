@@ -33,6 +33,7 @@ pub mod rehearsal;
 pub mod release;
 pub mod remote;
 pub mod rewriting;
+pub mod secrets;
 pub mod signature;
 pub mod signing_key;
 pub mod skill;

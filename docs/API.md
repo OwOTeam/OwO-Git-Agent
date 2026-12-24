@@ -146,6 +146,10 @@
 | `GET /ignore/reason?path` | `{ reason: { path, source, line, rule } \| null }`：是哪条规则。文件夹的路径以 `/` 结尾 |
 | `GET /ignore/choices?path` | 忽略一个新文件时可用的规则和可以写进的文件。已跟踪的文件返回 `git_already_tracked` |
 | `POST /ignore/untrack` | `{ paths, dry }` → `{ paths }`：停止跟踪，本机文件保留。`dry` 为 `true` 时只演练。其中有不符合规则的文件时返回 `git_outdated_view` |
+| `POST /secrets/check` | `{ before, names?, place? }` → `{ findings, more, unread, failed }`：提交或推送前可能是密钥的内容，不改动任何东西。`before` 为 `commit`、`amend`、`push`、`push_tags`（带 `names`）、`commit_wiki`（带 `place`）或 `push_wiki`。只返回位置、种类和开头几个字符，不返回密钥 |
+| `GET·POST /secrets/marks` | 用户标为“不是密钥”的内容；`{ marks: [{ id, path, kind }] }` 增加 |
+| `POST /secrets/marks/remove` | `{ ids }`：以后重新提醒 |
+| `GET·PUT /secrets/hook` | `{ state, path }`；`{ on }` 写入或删除 Git 钩子。已有别的钩子时返回 `hook_taken`，不覆盖 |
 
 ### 远程（前缀 `/projects/{id}`）
 

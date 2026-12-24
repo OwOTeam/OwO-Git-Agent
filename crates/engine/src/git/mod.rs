@@ -11,6 +11,7 @@ mod conflict;
 mod content;
 mod files;
 mod hide;
+mod hook;
 mod ignore;
 mod inspect;
 mod integrate;
@@ -20,6 +21,7 @@ mod remote;
 mod rewrite;
 mod rules;
 mod run;
+mod screen;
 mod search;
 mod signature;
 mod snapshot;
@@ -34,6 +36,7 @@ pub use branch::check_revision;
 pub use config::ConfigScope;
 pub use conflict::{ConflictFile, ConflictOverview, Resolution, Side, SideRole, WholeFile};
 pub use content::Place;
+pub use hook::{Hook, HookState};
 pub use ignore::{IgnoreRules, Ignored, RuleFile, RulePlace};
 pub use inspect::{CommitDetail, CommitRef, LogPage, LogQuery, Operation, OperationKind};
 pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
@@ -47,16 +50,26 @@ pub use snapshot::Beginning;
 pub use sync::PushMode;
 pub use tag::NewTag;
 
-/// A handle on one repository. It holds no state besides the path, so it can
-/// be created for every request.
+/// A handle on one repository. It holds no state besides places, so it can be
+/// created for every request.
 #[derive(Debug, Clone)]
 pub struct Git {
     path: PathBuf,
+    /// Only in a hook: what Git is about to commit can be in another place.
+    index: Option<PathBuf>,
 }
 
 impl Git {
     pub fn new(path: impl Into<PathBuf>) -> Self {
-        Git { path: path.into() }
+        Git {
+            path: path.into(),
+            index: None,
+        }
+    }
+
+    pub fn with_index(mut self, index: Option<PathBuf>) -> Self {
+        self.index = index;
+        self
     }
 
     pub fn path(&self) -> &Path {

@@ -4,7 +4,7 @@ use owo_git_domain::signature::Signature;
 use owo_git_domain::signing_key::SigningKey;
 use serde::{Deserialize, Serialize};
 
-use super::Workspace;
+use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::{ConfigScope, Git, NewTag};
 use crate::gpg::Gpg;
@@ -138,8 +138,18 @@ impl Workspace {
         git.create_tag(tag).await
     }
 
-    pub async fn push_tags(&self, id: &str, names: &[String], allow_unsigned: bool) -> Result<()> {
+    pub async fn push_tags(
+        &self,
+        id: &str,
+        names: &[String],
+        allow_unsigned: bool,
+        accepted: &[String],
+    ) -> Result<()> {
         let _remote = self.remote_locks.wait(id).await;
+        let before = Before::PushTags {
+            names: names.to_vec(),
+        };
+        self.stop_secrets(id, &before, accepted).await?;
         self.git(id)?.push_tags(names, allow_unsigned).await
     }
 

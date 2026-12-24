@@ -233,6 +233,17 @@ pub(super) const CODES: &[Code] = &[
     ),
     code(30_502, "too_many_terminals", "Too many terminals are open"),
     code(
+        30_801,
+        "secrets_found",
+        "There may be secrets in it that nobody has agreed to",
+    ),
+    code(
+        30_802,
+        "secrets_unchecked",
+        "It was not possible to look for secrets",
+    ),
+    code(30_803, "hook_taken", "There is another hook in its place"),
+    code(
         30_601,
         "wiki_missing",
         "The repository has no wiki on GitHub yet",

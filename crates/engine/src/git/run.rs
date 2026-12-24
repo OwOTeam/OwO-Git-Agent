@@ -11,7 +11,6 @@ use tokio::process::Command;
 
 use super::Git;
 use crate::error::{EngineError, Result};
-use crate::measure::Measure;
 
 /// Long enough for a large history over a slow line.
 const TIMEOUT: Duration = Duration::from_secs(600);
@@ -51,13 +50,18 @@ impl Git {
     }
 
     /// Reads the output piece by piece, because it may not fit into the memory.
-    pub(super) async fn stream(&self, args: &[&str], measure: &mut Measure) -> Result<()> {
+    pub(super) async fn stream(
+        &self,
+        args: &[&str],
+        target: &mut (impl Write + Send),
+    ) -> Result<()> {
         let mut command = base_command(Some(&self.path));
         command.args(args).stderr(Stdio::null());
+        self.finish(&mut command, args);
         let mut child = command.spawn().map_err(spawn_error)?;
         let work = async {
             if let Some(mut output) = child.stdout.take() {
-                pour(&mut output, measure).await?;
+                pour(&mut output, target).await?;
             }
             child.wait().await
         };
@@ -80,12 +84,7 @@ impl Git {
     ) -> Result<Output> {
         let mut command = base_command(Some(&self.path));
         command.args(args).envs(env.iter().copied());
-        // File names follow `--`. A file called `*.rs` or `:x` is that file and
-        // not a pattern. This must not be set for every command: `git stash`
-        // uses patterns itself and would leave untracked files behind.
-        if args.contains(&"--") {
-            command.env("GIT_LITERAL_PATHSPECS", "1");
-        }
+        self.finish(&mut command, args);
         if network != Network::None {
             self.prepare_network(&mut command, network).await;
         }
@@ -125,6 +124,18 @@ impl Git {
         }
     }
 
+    fn finish(&self, command: &mut Command, args: &[&str]) {
+        // File names follow `--`. A file called `*.rs` or `:x` is that file and
+        // not a pattern. This must not be set for every command: `git stash`
+        // uses patterns itself and would leave untracked files behind.
+        if args.contains(&"--") {
+            command.env("GIT_LITERAL_PATHSPECS", "1");
+        }
+        if let Some(index) = &self.index {
+            command.env("GIT_INDEX_FILE", index);
+        }
+    }
+
     /// SSH must not wait for a password on a terminal nobody looks at. A
     /// command the user configured is left alone.
     async fn prepare_network(&self, command: &mut Command, network: Network) {
@@ -148,7 +159,7 @@ impl Git {
 
 pub(super) async fn pour(
     source: &mut (impl AsyncRead + Unpin),
-    measure: &mut Measure,
+    target: &mut (impl Write + Send),
 ) -> std::io::Result<()> {
     let mut piece = vec![0; 256 * 1024];
     loop {
@@ -156,7 +167,7 @@ pub(super) async fn pour(
         if count == 0 {
             return Ok(());
         }
-        measure.write_all(&piece[..count])?;
+        target.write_all(&piece[..count])?;
     }
 }
 
@@ -180,6 +191,8 @@ pub(super) fn base_command(path: Option<&Path>) -> Command {
         .env("GIT_SEQUENCE_EDITOR", "true")
         .env("GIT_MERGE_AUTOEDIT", "no")
         .env("GIT_PAGER", "cat")
+        // Before a commit from here, the user was asked already.
+        .env(super::hook::CHECKED, "1")
         // Reading the status must not get in the way of a command elsewhere.
         .env("GIT_OPTIONAL_LOCKS", "0")
         .args(["-c", "core.quotepath=false", "-c", "color.ui=false"])

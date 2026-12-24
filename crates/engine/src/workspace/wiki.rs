@@ -8,7 +8,7 @@ use owo_git_domain::wiki::{PageKind, WikiPage, page, page_path, wiki_folders};
 use serde::{Deserialize, Serialize};
 use tokio::sync::OwnedMutexGuard;
 
-use super::Workspace;
+use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::{ConfigScope, Git, Integration, OperationStep, Place, PushMode};
 
@@ -47,9 +47,9 @@ pub struct WikiView {
 }
 
 /// The repository and folder that hold the pages.
-struct Shelf {
-    git: Git,
-    folder: String,
+pub(super) struct Shelf {
+    pub(super) git: Git,
+    pub(super) folder: String,
     /// For the locks: the wiki of GitHub is a repository of its own.
     key: String,
 }
@@ -168,14 +168,22 @@ impl Workspace {
         shelf.git.delete_file(&shelf.full(path), seen).await
     }
 
-    pub async fn commit_wiki(&self, id: &str, place: WikiPlace, message: &str) -> Result<String> {
+    pub async fn commit_wiki(
+        &self,
+        id: &str,
+        place: WikiPlace,
+        message: &str,
+        accepted: &[String],
+    ) -> Result<String> {
         let (shelf, _guard) = self.shelf_exclusive(id, place).await?;
+        let before = Before::CommitWiki { place };
+        self.stop_secrets(id, &before, accepted).await?;
         shelf.git.commit_folder(&shelf.folder, message).await
     }
 
     /// Gets the wiki of GitHub, or brings both sides together: new commits
     /// from there first, then the ones from here.
-    pub async fn sync_wiki(&self, id: &str) -> Result<()> {
+    pub async fn sync_wiki(&self, id: &str, accepted: &[String]) -> Result<()> {
         let shelf = self.shelf(id, WikiPlace::Github).await?;
         let _remote = self.remote_locks.wait(&shelf.key).await;
         let _guard = self.locks.wait(&shelf.key).await;
@@ -209,10 +217,11 @@ impl Workspace {
             }
             _ => return Err(EngineError::code("git_no_upstream")),
         }
+        self.stop_secrets(id, &Before::PushWiki, accepted).await?;
         git.push(PushMode::Normal).await
     }
 
-    async fn shelf(&self, id: &str, place: WikiPlace) -> Result<Shelf> {
+    pub(super) async fn shelf(&self, id: &str, place: WikiPlace) -> Result<Shelf> {
         let git = self.git(id)?;
         if place == WikiPlace::Project {
             let folder = match self.repo(id)?.wiki {

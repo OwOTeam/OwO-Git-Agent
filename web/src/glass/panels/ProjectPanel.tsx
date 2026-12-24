@@ -6,6 +6,7 @@ import { useProjectSettings } from '../../logic/projects';
 import { useTools } from '../../logic/tools';
 import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
+import { HookChoice } from '../../features/secrets/HookChoice';
 import { Btn, Field } from '../kit';
 
 interface Props {
@@ -82,6 +83,9 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
             ))}
           </select>
         </Field>
+      </div>
+      <div className="card">
+        <HookChoice project={project} />
       </div>
       <div className="line">
         <Btn kind="remove" icon={Trash2} busy={busy === 'remove'} onClick={remove}>

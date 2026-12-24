@@ -144,6 +144,8 @@ async fn delete_page(
 struct WikiCommit {
     place: WikiPlace,
     message: String,
+    #[serde(default)]
+    accepted: Vec<String>,
 }
 
 async fn commit(
@@ -153,12 +155,19 @@ async fn commit(
 ) -> Reply<Value> {
     let commit = app
         .workspace
-        .commit_wiki(&id, body.place, &body.message)
+        .commit_wiki(&id, body.place, &body.message, &body.accepted)
         .await?;
     reply(json!({ "id": commit }))
 }
 
-async fn sync(State(app): State<App>, Path(id): Path<String>) -> Done {
-    app.workspace.sync_wiki(&id).await?;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WikiSync {
+    #[serde(default)]
+    accepted: Vec<String>,
+}
+
+async fn sync(State(app): State<App>, Path(id): Path<String>, Json(body): Json<WikiSync>) -> Done {
+    app.workspace.sync_wiki(&id, &body.accepted).await?;
     DONE
 }

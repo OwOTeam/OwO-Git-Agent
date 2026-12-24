@@ -101,6 +101,9 @@ async fn pull(State(app): State<App>, Path(id): Path<String>) -> Done {
 #[serde(deny_unknown_fields)]
 struct PushRequest {
     mode: PushMode,
+    /// Findings the user has seen, see `secrets`.
+    #[serde(default)]
+    accepted: Vec<String>,
 }
 
 async fn push(
@@ -108,7 +111,7 @@ async fn push(
     Path(id): Path<String>,
     Json(body): Json<PushRequest>,
 ) -> Done {
-    app.workspace.push(&id, body.mode).await?;
+    app.workspace.push(&id, body.mode, &body.accepted).await?;
     DONE
 }
 

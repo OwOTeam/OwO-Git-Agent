@@ -5,7 +5,7 @@ use owo_git_domain::signature::{github_repository, remote_host};
 use owo_git_domain::workflow::starts_by_hand;
 use serde::{Deserialize, Serialize};
 
-use super::Workspace;
+use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Place as GitPlace, PushMode};
 use crate::github::{GitHub, NewPull, NewRepository, Place, Workflow};
@@ -22,6 +22,9 @@ pub struct NewRemote {
     /// Otherwise the repository stays empty until the user pushes.
     #[serde(default = "yes")]
     pub push: bool,
+    /// Findings the user has seen and wants to push anyway.
+    #[serde(default)]
+    pub accepted: Vec<String>,
 }
 
 fn yes() -> bool {
@@ -55,6 +58,9 @@ impl Workspace {
         // Checked first, so that no empty repository is left behind.
         if git.has_remote(REMOTE).await? {
             return Err(EngineError::code("git_remote_exists"));
+        }
+        if new.push {
+            self.stop_secrets(id, &Before::Push, &new.accepted).await?;
         }
         let client = self.github_client().await?;
         let repository = client.create_repository(&new.repository).await?;

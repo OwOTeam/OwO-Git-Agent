@@ -7,11 +7,13 @@ import type { HubProps } from './hosting';
 import { useComment, useEntries, type ListState } from './issues';
 import { useLively, usePages } from './pages';
 import { isOver } from './runs';
+import { usePush } from './secrets';
 import { useAction, useShell } from './shell';
 
 export function usePulls({ project, repository, status, refresh }: HubProps) {
   const { t } = useI18n();
   const { confirm, notify } = useShell();
+  const push = usePush(project);
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/github/pulls`;
   const [state, setListState] = useState<ListState>('open');
@@ -39,8 +41,8 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
         confirm: t('pull.push'),
       });
       if (!agreed) return null;
-      await api.post(`/projects/${project.id}/push`, { mode: 'normal' }).finally(refresh);
-      return send();
+      const pushed = await push().finally(refresh);
+      return pushed ? send() : null;
     }
   };
   return {

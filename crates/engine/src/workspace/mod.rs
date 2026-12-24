@@ -20,6 +20,7 @@ mod providers;
 mod quota;
 mod rewrite;
 mod servers;
+mod screening;
 mod signing;
 mod skill_pack;
 mod skills;
@@ -57,6 +58,7 @@ pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
 pub use rewrite::{Rewriting, Rewritten};
 pub use servers::{Reach, ServerChange, ServerView, ToolServer};
+pub use screening::{Before, Finding, Mark, Screening};
 pub use signing::{SigningChange, SigningState};
 pub use skill_pack::{PackCheck, PackDone};
 pub use storage::{StorageView, Worktree};
@@ -115,6 +117,8 @@ pub struct Workspace {
     /// Changes of a repository that must not be cut off when the service ends,
     /// even if nobody waits for their result any more.
     pub changes: TaskTracker,
+    /// For the list of what is not a secret, and its key.
+    marks_lock: tokio::sync::Mutex<()>,
 }
 
 /// Locks by project id.
@@ -192,6 +196,7 @@ impl Workspace {
             servers: servers::Servers::open(&home)?,
             chatgpt: chatgpt::Access::new(&home),
             changes: TaskTracker::new(),
+            marks_lock: tokio::sync::Mutex::default(),
             home,
         })
     }
@@ -280,9 +285,24 @@ impl Workspace {
         git.pull().await
     }
 
-    pub async fn push(&self, id: &str, mode: PushMode) -> Result<()> {
+    /// `accepted` holds the findings the user has seen and wants to push anyway.
+    pub async fn push(&self, id: &str, mode: PushMode, accepted: &[String]) -> Result<()> {
         let _remote = self.remote_locks.wait(id).await;
+        self.stop_secrets(id, &Before::Push, accepted).await?;
         self.git(id)?.push(mode).await
+    }
+
+    pub async fn commit(
+        &self,
+        id: &str,
+        message: &str,
+        amend: bool,
+        accepted: &[String],
+    ) -> Result<String> {
+        let (git, _guard) = self.git_exclusive(id).await?;
+        let before = if amend { Before::Amend } else { Before::Commit };
+        self.stop_secrets(id, &before, accepted).await?;
+        git.commit(message, amend).await
     }
 
     pub async fn summaries(self: &Arc<Self>) -> Vec<RepoSummary> {

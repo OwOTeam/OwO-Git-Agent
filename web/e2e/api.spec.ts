@@ -270,6 +270,20 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   expect((await on('get', '/ignore/reason', { path: 'kept.txt' })).data).toEqual({ reason: null });
   const untracked = await on('post', '/ignore/untrack', {}, { paths: ['kept.txt'], dry: true });
   expect(untracked.data).toMatchObject({ code: '30117_git_outdated_view' });
+  repo.write('app.ini', 'password = never-log-this-password\n');
+  repo.git('add', 'app.ini');
+  const screened = await on('post', '/secrets/check', {}, { before: 'commit' });
+  expect(JSON.stringify(screened.data)).not.toContain('never-log-this-password');
+  const [{ id: secret, path, kind }] = screened.data.findings;
+  expect((await on('post', '/commits', {}, { message: 'x' })).data).toMatchObject({ code: '30801_secrets_found' });
+  await on('post', '/secrets/marks', {}, { marks: [{ id: secret, path, kind }] });
+  expect((await on('get', '/secrets/marks')).data).toMatchObject([{ id: secret, path: 'app.ini' }]);
+  await on('post', '/secrets/marks/remove', {}, { ids: [secret] });
+  expect((await on('post', '/secrets/check', {}, { before: 'commit' })).data.findings).toHaveLength(1);
+  repo.git('rm', '-q', '-f', 'app.ini');
+  await on('get', '/secrets/hook');
+  expect((await on('put', '/secrets/hook', {}, { on: true })).data.state).toBe('on');
+  expect((await on('put', '/secrets/hook', {}, { on: false })).data.state).toBe('off');
   await on('post', '/remotes', {}, { name: 'spare', url: 'https://me:never-log-this-password@example.com/a.git' });
   const remotes = await on('get', '/remotes');
   expect(JSON.stringify(remotes.data)).not.toContain('never-log-this-password');
@@ -332,7 +346,7 @@ async function useWiki(on: On) {
 }
 
 async function useGitHub(on: On, outside: Outside) {
-  expect((await on('post', '/wiki/sync')).data).toMatchObject({ code: '30601_wiki_missing' });
+  expect((await on('post', '/wiki/sync', {}, { accepted: [] })).data).toMatchObject({ code: '30601_wiki_missing' });
   expect((await on('get', '/wiki', { place: 'github' })).data).toMatchObject({ here: false, on_github: true });
   await on('get', '/github');
   expect((await on('get', '/github/readme')).data).toBeNull();

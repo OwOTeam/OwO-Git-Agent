@@ -20,6 +20,7 @@ mod projects;
 mod remotes;
 mod rewrite;
 mod services;
+mod secrets;
 mod settings;
 mod signing;
 mod skill_pack;
@@ -109,6 +110,7 @@ pub fn router(app: App) -> Router {
         .merge(program::routes())
         .merge(rewrite::routes())
         .merge(remotes::routes())
+        .merge(secrets::routes())
         .merge(talks::routes())
         .merge(tasks::routes())
         .merge(terminals::routes())
