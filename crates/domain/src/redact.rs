@@ -1,36 +1,17 @@
 //! Keeps secrets out of text that is sent to a model.
 //!
-//! This is a safety net for well-known shapes, not a guarantee. The interface
-//! says so where it asks for permission to use a cloud model.
+//! What a secret looks like is decided in `secrets`. This is a safety net, not
+//! a guarantee. The interface says so where it asks for permission to use a
+//! cloud model.
 
-/// Files whose content is never sent.
+use crate::secrets::{Care, Hit, Scanner, care_for, is_private};
+
+/// Files whose content is never sent. Some of them belong into a repository,
+/// but often have a token in them all the same.
 pub fn is_sensitive_path(path: &str) -> bool {
-    let name = path
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(path)
-        .to_lowercase();
-    let example = name.ends_with(".example") || name.ends_with(".sample") || name.ends_with(".tpl");
-    if example {
-        return false;
-    }
-    name == ".env"
-        || name.starts_with(".env.")
-        || name.starts_with("id_rsa")
-        || name.starts_with("id_ed25519")
-        || name.starts_with("id_ecdsa")
-        || matches!(
-            name.as_str(),
-            ".netrc"
-                | ".npmrc"
-                | ".pypirc"
-                | ".git-credentials"
-                | "credentials.json"
-                | "secrets.json"
-        )
-        || [".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".kdbx"]
-            .iter()
-            .any(|suffix| name.ends_with(suffix))
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let more = [".npmrc", ".pypirc", ".envrc", "wp-config.php"];
+    is_private(path) || more.contains(&name.to_lowercase().as_str())
 }
 
 /// Replaced secrets, in the order of their placeholders.
@@ -39,40 +20,29 @@ pub struct Masked {
     secrets: Vec<String>,
 }
 
-const PREFIXES: &[&str] = &[
-    "sk-",
-    "ghp_",
-    "gho_",
-    "ghs_",
-    "ghu_",
-    "github_pat_",
-    "glpat-",
-    "xoxb-",
-    "xoxp-",
-    "AKIA",
-    "ASIA",
-    "AIza",
-    "npm_",
-    "hf_",
-];
-
-const NAMES: &[&str] = &[
-    "password",
-    "passwd",
-    "secret",
-    "token",
-    "api_key",
-    "apikey",
-    "private_key",
-];
-
 impl Masked {
     /// Replaces secrets with numbered placeholders. Calling it again continues
     /// the numbering and reuses the placeholder of a secret seen before.
+    ///
+    /// The text can be a diff. Then its headers say what kind of file follows.
+    /// Of other text, nothing is known, so it is looked at most closely.
     pub fn mask(&mut self, text: &str) -> String {
+        self.mask_as(Care::Settings, text)
+    }
+
+    /// Text that comes from one file.
+    pub fn mask_file(&mut self, path: &str, text: &str) -> String {
+        self.mask_as(care_for(path), text)
+    }
+
+    fn mask_as(&mut self, care: Care, text: &str) -> String {
         let mut result = String::with_capacity(text.len());
+        let mut scanner = Scanner::for_models(care);
         let mut in_key = false;
         for line in text.split_inclusive('\n') {
+            if let Some(path) = line.strip_prefix("+++ b/") {
+                scanner = Scanner::for_models(care_for(path.trim_end()));
+            }
             if line.contains("-----BEGIN ") && line.contains("PRIVATE KEY") {
                 in_key = true;
             }
@@ -82,8 +52,8 @@ impl Masked {
                 result.push_str(&self.placeholder(body));
                 result.push_str(&line[body.len()..]);
             } else {
-                let line = self.mask_tokens(line);
-                result.push_str(&self.mask_assignment(&line));
+                let hits = scanner.line(line.trim_end_matches(['\n', '\r']));
+                self.replace(line, &hits, &mut result);
             }
         }
         result
@@ -113,58 +83,14 @@ impl Masked {
         name(index)
     }
 
-    /// Words that start like a known access token.
-    fn mask_tokens(&mut self, line: &str) -> String {
-        let is_token_char = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-        let mut result = String::with_capacity(line.len());
-        let mut rest = line;
-        while let Some(start) = rest.find(is_token_char) {
-            result.push_str(&rest[..start]);
-            rest = &rest[start..];
-            let end = rest.find(|c| !is_token_char(c)).unwrap_or(rest.len());
-            let word = &rest[..end];
-            if word.len() >= 20 && PREFIXES.iter().any(|prefix| word.starts_with(prefix)) {
-                result.push_str(&self.placeholder(word));
-            } else {
-                result.push_str(word);
-            }
-            rest = &rest[end..];
+    fn replace(&mut self, line: &str, hits: &[Hit], result: &mut String) {
+        let mut done = 0;
+        for hit in hits {
+            result.push_str(&line[done..hit.start]);
+            result.push_str(&self.placeholder(&line[hit.start..hit.end]));
+            done = hit.end;
         }
-        result.push_str(rest);
-        result
-    }
-
-    /// `password = "..."` and similar, with a quoted literal value.
-    fn mask_assignment(&mut self, line: &str) -> String {
-        let lower = line.to_ascii_lowercase();
-        let Some(name_end) = NAMES
-            .iter()
-            .filter_map(|name| lower.find(name).map(|start| start + name.len()))
-            .min()
-        else {
-            return line.to_owned();
-        };
-        let Some(sign) = line[name_end..]
-            .find(['=', ':'])
-            .map(|at| name_end + at + 1)
-        else {
-            return line.to_owned();
-        };
-        let Some(open) = line[sign..].find(['"', '\'']).map(|at| sign + at) else {
-            return line.to_owned();
-        };
-        let quote = &line[open..=open];
-        let Some(close) = line[open + 1..].find(quote).map(|at| open + 1 + at) else {
-            return line.to_owned();
-        };
-        let value = &line[open + 1..close];
-        // Short values and references such as "${TOKEN}" are not secrets.
-        let reference = value.contains(['$', '{', '<', ' ']) || value.starts_with("[[");
-        if value.len() < 8 || reference {
-            return line.to_owned();
-        }
-        let placeholder = self.placeholder(value);
-        format!("{}{placeholder}{}", &line[..=open], &line[close..])
+        result.push_str(&line[done..]);
     }
 }
 
@@ -216,6 +142,26 @@ mod tests {
         let safe = masked.mask(text);
         assert!(!safe.contains("abc") && safe.starts_with("x\n") && safe.ends_with("y\n"));
         assert_eq!(masked.restore(&safe), text);
+    }
+
+    #[test]
+    fn masks_settings_without_quotes() {
+        let diff = "+++ b/config.yaml\n password: hunter2\n-  api_key: a1b2c3 # old\n+++ b/main.ts\n+const token = other;\n+const token = 'hunter2x';\n";
+        let mut masked = Masked::default();
+        let safe = masked.mask(diff);
+        assert_eq!(
+            safe,
+            "+++ b/config.yaml\n password: [[SECRET_1]]\n-  api_key: [[SECRET_2]] # old\n+++ b/main.ts\n+const token = other;\n+const token = '[[SECRET_3]]';\n"
+        );
+        assert_eq!(masked.restore(&safe), diff);
+        // A key that is cut off is not sent either.
+        let part = "It is ghp_0123456789abcdefghij.\n";
+        assert_eq!(Masked::default().mask(part), "It is [[SECRET_1]].\n");
+        // The mark for other scanners does not send a secret to a model.
+        let marked = "password: hunter2 # gitleaks:allow\n";
+        assert!(!Masked::default().mask(marked).contains("hunter2"));
+        let code = "secret: value,\n";
+        assert_eq!(Masked::default().mask_file("a.rs", code), code);
     }
 
     #[test]

@@ -73,12 +73,15 @@ impl Workspace {
         let mut masked = Masked::default();
         let mut safe = original.clone();
         for block in &mut safe {
-            block.ours = masked.mask(&block.ours);
-            block.theirs = masked.mask(&block.theirs);
-            block.base = block.base.as_deref().map(|base| masked.mask(base));
+            block.ours = masked.mask_file(path, &block.ours);
+            block.theirs = masked.mask_file(path, &block.theirs);
+            block.base = block
+                .base
+                .as_deref()
+                .map(|base| masked.mask_file(path, base));
         }
         let text = tokio::fs::read_to_string(git.path().join(path)).await?;
-        let (text, _) = limit(&masked.mask(&text), MAX_CONTEXT_CHARS);
+        let (text, _) = limit(&masked.mask_file(path, &text), MAX_CONTEXT_CHARS);
         let overview = git.conflicts().await?;
         let (ours, theirs) = git.conflict_commits(path).await?;
         let context = ConflictContext {
