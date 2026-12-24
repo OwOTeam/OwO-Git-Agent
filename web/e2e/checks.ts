@@ -33,6 +33,8 @@ async function badlyPlaced(page: Page) {
     // is more. Text for screen readers is cut on purpose.
     const words = [...document.querySelectorAll<HTMLElement>('body *')].filter((element) => {
       const text = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+      // Text that runs through because the mouse happens to be on it shows everything.
+      if (element.dataset.marquee !== undefined) return false;
       if (!text || element.clientWidth < 8 || !element.checkVisibility({ visibilityProperty: true })) return false;
       const style = getComputedStyle(element);
       const hides = ['hidden', 'clip'].includes(style.overflowX);

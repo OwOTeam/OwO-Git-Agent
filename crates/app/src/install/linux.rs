@@ -78,7 +78,10 @@ mod tests {
             assert!(!installed.with_extension("old").exists());
         }
         let entry = std::fs::read_to_string(places(&folders).entry).unwrap();
-        assert!(entry.contains("home me/.local/bin/owo-git-agent\" open"));
+        // Written as the system writes paths, because this runs on all of them.
+        let program = places(&folders).program;
+        assert!(program.starts_with(&folders.home));
+        assert!(entry.contains(&format!("Exec=\"{}\" open\n", program.display())));
         assert!(entry.contains("Name=OwO! Git Agent\n"));
         assert!(entry.contains("__owo-git-agent-Default\n"));
         // Installing the installed program again must not delete it.

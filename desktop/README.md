@@ -14,7 +14,7 @@ npm run pack              # 打包到 out/shell
 真实窗口的测试需要屏幕，会弹出窗口。Linux 上可以用看不见的屏幕：
 
 ```bash
-OWO_SHELL_TEST=1 xvfb-run -a npm --prefix ../web run e2e -- --project glass e2e/electron.spec.ts
+OWO_SHELL_TEST=1 xvfb-run -a npm --prefix ../web run e2e -- --project=glass e2e/electron.spec.ts
 ```
 
 | 文件 | 内容 |

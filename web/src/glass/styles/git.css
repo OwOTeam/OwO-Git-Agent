@@ -32,7 +32,7 @@
 
 /* 成组的行：文件、提交、分支。选中是中性底加粗：它一直在屏幕上，不用彩色 */
 .rows{display:grid;gap:2px;margin-inline:calc(var(--s2) * -1)} .rows>li{display:flex;align-items:center;min-width:0;border-radius:var(--r1)} .rows>li:hover{background:var(--hover)} .rows>li:has(>[aria-current]){background:var(--pick)}
-.pickrow{display:flex;flex:1;align-items:center;gap:var(--s3);min-width:0;min-height:var(--ctl);padding:var(--s1) var(--s2);border:0;border-radius:inherit;background:none;text-align:left} .pickrow .name{overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap} .pickrow .place{flex:1 1 0;min-width:0;overflow:hidden;color:var(--muted);font-size:var(--f2);text-overflow:ellipsis;white-space:nowrap} .pickrow[aria-current] :is(.name,.two>:first-child){font-weight:600} .two{display:grid;flex:1;min-width:0;line-height:1.4} .two>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .two .top-line{display:flex;gap:var(--s1);align-items:center} .two>.labels{overflow:visible;padding-top:var(--s1)} .top-line>.cut{min-width:0;overflow:hidden;text-overflow:ellipsis} .two>.top-line:has(.labels){overflow:visible;white-space:normal} .top-line:has(.labels){flex-wrap:wrap}
+.pickrow{display:flex;flex:1;align-items:center;gap:var(--s3);min-width:0;min-height:var(--ctl);padding:var(--s1) var(--s2);border:0;border-radius:inherit;background:none;text-align:left} .pickrow .name{overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap} .pickrow .place{flex:1 1 0;min-width:0;overflow:hidden;color:var(--muted);font-size:var(--f2);text-overflow:ellipsis;white-space:nowrap} .pickrow[aria-current] :is(.name,.two>:first-child){font-weight:600} .two{display:grid;flex:1;min-width:0;line-height:1.4;grid-template-columns:minmax(0,1fr)} .two>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .two .top-line{display:flex;gap:var(--s1);align-items:center} .two>.labels{overflow:visible;padding-top:var(--s1)} .top-line>.cut{min-width:0;overflow:hidden;text-overflow:ellipsis} .two>.top-line:has(.labels){overflow:visible;white-space:normal} .top-line:has(.labels){flex-wrap:wrap}
 /* 分支和标签的名称只占一行，放不下时以省略号结尾，鼠标停上去会滚动（lib/marquee）；全名写在右侧的标题里 */
 .labels.labels>*{overflow:hidden;white-space:nowrap} .labels>.tag>span:not(.labels__here){min-width:0;overflow:hidden;text-overflow:ellipsis}
 .rows [aria-current] .tag:not(.label,.current),.side-b[aria-current] .tag:not(.late){background:var(--card)}
@@ -67,7 +67,7 @@
 @media (forced-colors:active){.letter,.kind,.version,.note,.alert,.spot,.notice,.way{border:1px solid} .diff .added .t{border-inline-start:3px solid} .diff .removed .t{border-inline-start:3px double} .spot [aria-selected=true]{outline:2px solid Highlight;outline-offset:-3px}}
 
 /* 项目图标、签名和标签 */
-.top-line .tag{flex:none} .title .logo{align-self:center} fieldset legend{padding:0;font-weight:600} .card .logo-choices{padding-block:var(--s1)}
+.top-line .tag{flex:none} .top-line .labels>.tag{flex:0 1 auto} .title .logo{align-self:center} fieldset legend{padding:0;font-weight:600} .card .logo-choices{padding-block:var(--s1)}
 .composer .unsigned-hint{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2)}
 .side-b .logo{flex:none} .card.stack>h2{padding-bottom:0} .card.stack>.choice+.choice{margin-top:0}
 /* 四个以上的选项在手机上放不下一行 */

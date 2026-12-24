@@ -206,7 +206,7 @@ for (const [language, scheme, width, names] of [
     writeFileSync(join(world.folder, 'signed-in'), '');
     await call(page, 'PUT', '/signing', { scope: 'all', key, sign_commits: true, sign_tags: false });
     const { projects } = await call(page, 'GET', '/projects');
-    for (const [name, sign] of [['v1.0.0', true], ['release/2026-12-24-with-a-long-name', false]] as const) {
+    for (const [name, sign] of [['v1.0.0', true], ['release/2026-12-24-with-a-name-that-is-too-long', false]] as const) {
       await call(page, 'POST', `/projects/${projects[0].id}/tags`, { name, sign });
     }
     await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), language });

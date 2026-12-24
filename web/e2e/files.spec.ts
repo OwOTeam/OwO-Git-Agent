@@ -12,8 +12,13 @@ const choose = (page: Page, file: string) => page.getByRole('button', { name: fi
 function complaints(page: Page) {
   const found: string[] = [];
   page.on('console', (message) => {
+    if (message.type() !== 'error') return;
     // A picture that a text mentions may be missing. That is no fault here.
-    if (message.type() === 'error' && !message.text().includes('404')) found.push(message.text());
+    const missing = message.text().includes('404');
+    // Chrome 158 and older also report what is blocked while the text is being
+    // cleaned, before anything of it is on the page.
+    const cleaning = message.location().url.includes('/purify') && message.text().includes('inline event handler');
+    if (!missing && !cleaning) found.push(message.text());
   });
   page.on('pageerror', (error) => found.push(String(error)));
   return found;
