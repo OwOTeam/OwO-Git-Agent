@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 
 use owo_git_domain::diff::{FileDiff, fingerprint, parse_diff, untracked_diff};
 use owo_git_domain::history::{Commit, LOG_FORMAT, parse_log};
+use owo_git_domain::labels::Label;
 use owo_git_domain::status::{FileChange, Status, change_kind, parse_status};
+use owo_git_domain::time::rfc3339_from_git;
 use serde::Serialize;
 
 use super::{Git, check_revision};
@@ -13,7 +15,7 @@ use crate::error::{EngineError, Result};
 /// Untracked files above this size are not read for display.
 const MAX_FILE_BYTES: u64 = 2_000_000;
 
-const DIFF_OPTIONS: [&str; 5] = [
+pub(super) const DIFF_OPTIONS: [&str; 5] = [
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",
@@ -52,6 +54,13 @@ pub struct CommitDetail {
     #[serde(flatten)]
     pub commit: Commit,
     pub message: String,
+    /// Who made this version of the commit, and when. After a rebase that is
+    /// somebody else than the author, or later.
+    pub committer: String,
+    pub committer_email: String,
+    pub committed_at: String,
+    /// Branches and tags that point here.
+    pub labels: Vec<Label>,
     pub files: Vec<FileChange>,
 }
 
@@ -73,22 +82,13 @@ pub struct LogPage {
 
 impl Git {
     pub async fn status(&self) -> Result<Status> {
-        self.read_status("--untracked-files=all").await
-    }
-
-    /// Cheaper variant for the sidebar: a new folder counts as one change.
-    pub async fn quick_status(&self) -> Result<Status> {
-        self.read_status("--untracked-files=normal").await
-    }
-
-    async fn read_status(&self, untracked: &str) -> Result<Status> {
         let args = [
             "status",
             "--porcelain=v2",
             "--branch",
             "--show-stash",
             "-z",
-            untracked,
+            "--untracked-files=all",
         ];
         Ok(parse_status(&self.run(&args).await?))
     }
@@ -286,7 +286,14 @@ impl Git {
             .into_iter()
             .next()
             .ok_or_else(|| EngineError::new("git_unknown_revision", revision))?;
-        let message = self.line(&["show", "-s", "--format=%B", &id]).await?;
+        let facts = self
+            .line(&["show", "-s", "--format=%cn%x1f%ce%x1f%ct%x1f%B", &id])
+            .await?;
+        let mut facts = facts.splitn(4, '\x1f').map(str::to_owned);
+        let mut next = || facts.next().unwrap_or_default();
+        let (committer, committer_email, committed_at) = (next(), next(), next());
+        let message = next();
+        let labels = self.labels(&id).await?;
         let parent = self.parent_or_empty(&commit).await?;
         let names = self
             .run(&[
@@ -301,6 +308,10 @@ impl Git {
         Ok(CommitDetail {
             commit,
             message,
+            committer,
+            committer_email,
+            committed_at: rfc3339_from_git(&committed_at),
+            labels,
             files: parse_name_status(&names),
         })
     }
@@ -362,7 +373,7 @@ fn read_line(path: &Path) -> Option<String> {
     Some(text.trim().to_owned())
 }
 
-fn parse_name_status(output: &[u8]) -> Vec<FileChange> {
+pub(super) fn parse_name_status(output: &[u8]) -> Vec<FileChange> {
     let text = String::from_utf8_lossy(output);
     let mut fields = text.split('\0');
     let mut files = Vec::new();

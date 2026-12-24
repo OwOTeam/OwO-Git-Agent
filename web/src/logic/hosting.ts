@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Owner, Project, Published, Repository, Status } from '../api/types';
 import { useI18n } from '../i18n';
+import { announce, announceHosting } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 import { useSigning } from './signing';
@@ -89,6 +90,8 @@ export function usePublish(project: Project, onDone: () => Promise<void>) {
       await run('create', async () => {
         const done = await api.post<Published>(`/projects/${project.id}/github`, { ...draft, owner, name });
         await onDone();
+        announce(project.id);
+        announceHosting();
         notify({
           tone: done.error ? 'attention' : 'ok',
           title: t(done.error ? 'hub.created_not_pushed' : 'hub.created', { name: `${owner}/${name}` }),

@@ -117,6 +117,41 @@ pub(super) const CODES: &[Code] = &[
         "The project already has a remote",
     ),
     code(
+        30_140,
+        "git_nothing_to_tidy",
+        "There are no commits that only exist here",
+    ),
+    code(
+        30_141,
+        "git_history_changed",
+        "The commits changed since they were shown",
+    ),
+    code(
+        30_142,
+        "git_already_tracked",
+        "Git already keeps this file, so it cannot be ignored",
+    ),
+    code(
+        30_143,
+        "archive_unreadable",
+        "The archive is damaged or of an unknown kind",
+    ),
+    code(
+        30_144,
+        "archive_password_needed",
+        "The archive has a password",
+    ),
+    code(
+        30_145,
+        "archive_password_wrong",
+        "The password does not fit the archive",
+    ),
+    code(
+        30_146,
+        "archive_too_large",
+        "The archive unpacks to more than can be read",
+    ),
+    code(
         30_201,
         "operation_running",
         "A merge or rebase is still in progress",
@@ -196,6 +231,7 @@ pub(super) const CODES: &[Code] = &[
         "no_conversations",
         "There are no conversations about this project",
     ),
+    code(30_502, "too_many_terminals", "Too many terminals are open"),
     code(
         30_601,
         "wiki_missing",

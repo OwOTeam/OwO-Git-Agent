@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { FileChange, FileDiff, Hunk, Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
+import { someOf, useAgree } from './agree';
 import { changedFile } from './content';
 import { useEditing } from './editing';
 import { useAction, useShell } from './shell';
@@ -16,6 +17,7 @@ interface Selection {
 export function useChanges(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
   const { confirm, notify } = useShell();
+  const agree = useAgree();
   const { busy, run } = useAction();
   const [chosen, setChosen] = useState<Selection | null>(null);
   const base = `/projects/${project.id}`;
@@ -41,18 +43,26 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
       await action();
       await Promise.all([refresh(), diff.reload()]);
     });
-  const move = (files: FileChange[], stage: boolean) =>
-    act(stage ? 'stage' : 'unstage', () => {
+  const move = async (files: FileChange[], stage: boolean) => {
+    const name = stage ? 'stage' : 'unstage';
+    const agreed = await agree({
+      title: t(`changes.${name}_title`, { count: files.length }),
+      lines: [t(`changes.${name}_text`)],
+      items: someOf(files.map((item) => item.path)),
+      confirm: t(`changes.${name}`),
+    });
+    if (!agreed) return;
+    await act(name, () => {
       // A rename is two entries for Git, so both names have to move.
       const paths = files.flatMap((item) => (item.old_path ? [item.old_path, item.path] : [item.path]));
-      return api.post(`${base}/${stage ? 'stage' : 'unstage'}`, { paths });
+      return api.post(`${base}/${name}`, { paths });
     });
+  };
   const discard = async (files: FileChange[]) => {
-    const names = files.map((item) => item.path);
     const agreed = await confirm({
       title: t('changes.discard_title', { count: files.length }),
       lines: [t('changes.discard_text')],
-      items: names.length > 8 ? [...names.slice(0, 8), '…'] : names,
+      items: someOf(files.map((item) => item.path)),
       confirm: t('changes.discard'),
       danger: true,
     });
@@ -71,14 +81,20 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
       });
     });
   };
-  const moveHunk = (hunk: Hunk) =>
-    act(hunk.fingerprint, () =>
-      api.post(`${base}/hunk`, {
-        path: selection!.path,
-        fingerprint: hunk.fingerprint,
-        unstage: selection!.staged,
-      }),
+  const moveHunk = async (hunk: Hunk) => {
+    const { path, staged } = selection!;
+    const name = staged ? 'unstage' : 'stage';
+    const agreed = await agree({
+      title: t(`changes.${name}_hunk_title`),
+      lines: [t(`changes.${name}_text`)],
+      items: [`${path} ${hunk.header}`],
+      confirm: t(`changes.${name}`),
+    });
+    if (!agreed) return;
+    await act(hunk.fingerprint, () =>
+      api.post(`${base}/hunk`, { path, fingerprint: hunk.fingerprint, unstage: staged }),
     );
+  };
 
   // What is staged can only be edited while the folder holds the same.
   const alsoUnstaged = status.unstaged.some((item) => item.path === file?.path);
@@ -119,6 +135,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
 export function useCommit(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
   const { settings, assist, notify } = useShell();
+  const agree = useAgree();
   const { busy, run } = useAction();
   const draftKey = `owo-draft-${project.id}`;
   const [message, setMessage] = useState(() => localStorage.getItem(draftKey) ?? '');
@@ -147,6 +164,13 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
   const ready = message.trim() !== '' && (status.staged.length > 0 || amend) && !status.operation;
   const commit = async () => {
     if (!ready || busy) return;
+    const agreed = await agree({
+      title: t(amend ? 'commit.amend_title' : 'commit.title', { branch: status.branch ?? 'HEAD' }),
+      lines: [message.trim().split('\n')[0]!],
+      items: someOf(status.staged.map((file) => file.path)),
+      confirm: t(amend ? 'commit.button_amend' : 'commit.confirm'),
+    });
+    if (!agreed) return;
     await run('commit', async () => {
       await api.post(`/projects/${project.id}/commits`, { message, amend });
       setMessage('');

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useState } from 'react';
 import { api, toApiError, type ApiError } from '../api/client';
 import type { ChangeKind, Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
+import { announce, useChanged } from '../lib/changed';
 import { fileLines, readText, stamp, unify } from '../lib/lines';
 import { buildTree, findFiles, foldersOf, visibleRows, type TreeRow } from '../lib/tree';
 import { useResource } from '../lib/useResource';
@@ -16,6 +17,7 @@ export function useFiles(project: Project, opened: string | undefined) {
   const base = `/projects/${project.id}`;
   const list = useResource(project.id, () => api.get<{ files: string[]; truncated: boolean }>(`${base}/files`), 15_000);
   const status = useResource(project.id, () => api.get<Status>(`${base}/status`), 8000);
+  useChanged(project.id, status.reload);
   const key = OPEN_KEY + project.id;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(JSON.parse(localStorage.getItem(key) ?? '[]')));
   const [query, setQuery] = useState('');
@@ -194,13 +196,13 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
 
 export type TextState = ReturnType<typeof useText>;
 
-export function useProjectFile(project: Project, path: string, onSaved: () => Promise<unknown>) {
+export function useProjectFile(project: Project, path: string) {
   return useText(
     {
       key: `file:${project.id}:${path}`,
       read: () => readFile(project, { path, place: 'folder' }),
       save: (old, fresh) => api.post(`/projects/${project.id}/edit`, { path, first: 1, old, new: fresh }),
     },
-    onSaved,
+    async () => void announce(project.id),
   );
 }

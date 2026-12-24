@@ -1,0 +1,39 @@
+/* The windows for looking back, tidying, remotes and conversations */
+.plain-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.plain-list > li { display: grid; min-width: 0; padding: 8px 0; border-top: 1px solid var(--p-line); }
+.plain-list > li:first-child { border-top: 0; }
+.plain-list > .plain-list__row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: center; }
+.plain-list__main { display: grid; min-width: 0; }
+.plain-list__text { min-width: 0; overflow-wrap: anywhere; }
+.plain-list--pick > li { padding: 0; border: 0; }
+.plain-list--pick button { display: grid; width: 100%; padding: 8px 12px; border: 0; border-radius: var(--p-radius); background: none; color: inherit; text-align: start; }
+.plain-list--pick button:hover { background: var(--p-hover); }
+.plain-list--pick button[aria-current] { background: var(--p-pick); font-weight: 600; }
+
+/* Who wrote each line */
+.origins-table { max-height: 65vh; overflow: auto; border: 1px solid var(--p-line); border-radius: var(--p-radius); font: 400 var(--p-small)/1.6 var(--p-mono); }
+.origins-table table { width: 100%; border-collapse: collapse; }
+.origins-table td { padding: 2px 8px; border-top: 1px solid var(--p-line); vertical-align: top; }
+.origins-table tr:first-child td { border-top: 0; }
+.origins-table td:first-child { width: 14rem; min-width: 10rem; font-family: inherit; }
+.origins-table__subject { display: block; overflow-wrap: anywhere; }
+.origins-table__numbers { width: 1%; color: var(--p-muted); text-align: end; white-space: pre; user-select: none; }
+.origins-table pre { margin: 0; font: inherit; tab-size: 4; white-space: pre; }
+
+/* Commits that wait to be pushed */
+.tidy { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tidy__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(8rem, 13rem); gap: var(--p-gap); align-items: center; padding: 4px 8px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); cursor: grab; }
+.tidy__row[data-held] { border-color: var(--p-accent); background: var(--p-accent-soft); }
+.tidy__row--join { margin-inline-start: 24px; }
+.tidy__row--drop .tidy__text > :first-child { color: var(--p-muted); text-decoration: line-through; }
+.tidy__order { display: flex; }
+.tidy__text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .tidy__row { grid-template-columns: auto minmax(0, 1fr) auto; } .tidy__row > select { grid-column: 1 / -1; } .tidy__row--join { margin-inline-start: 12px; } }
+
+/* A conversation, only for reading */
+.talk-head { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: space-between; }
+.talk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.talk > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.talk > .talk__user > .talk__words { padding: 10px 14px; border-radius: var(--p-radius); background: var(--p-fill); }
+.talk__words { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); min-width: 0; }
+.talk__plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,4 +1,4 @@
-# CLAUDE.md — OwO Git Agent 开发约定
+# CLAUDE.md — OwO! Git Agent 开发约定
 
 权威设计见 [docs/DESIGN.md](docs/DESIGN.md)。本文件只写项目差异和高频注意事项。
 
@@ -37,7 +37,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、AI 对话、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -83,6 +83,9 @@ Git 和服务：
 - 只跑某个浏览器测试时写完整文件名，例如 `e2e/hub.spec.ts`：`hub` 会匹配到文件夹名里的 `github`。
 - Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
 - 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch.rs`）。
+- 终端的输入输出、和模型的对话都不写日志。
+- 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`，否则别的视图还显示旧内容。
+- 测试里两个父提交、内容和时间都相同的提交，编号也相同。要比较两个提交时，先让分支有差别。
 
 界面：
 
@@ -93,10 +96,18 @@ Git 和服务：
 - 截图测试一律用 `e2e/checks.ts` 的 `check`，它同时查溢出、裁切和无障碍。自己写截图函数会漏掉这些检查。
 - `parts`、`features` 的类名在两套界面里都生效。取名前先在两套样式里搜一遍，撞名时布局会悄悄变坏（`.keys` 就撞过）。
 - 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。
+- 压缩包只在内存里读，不解压到硬盘。它声明的大小和文件名都不可信；新格式要沿用 `archive/mod.rs` 的上限。密码只走请求头 `x-archive-password`，不进地址和日志。
+- 测试用的压缩包在 `crates/engine/tests/archives`，由 7-Zip 和 Info-ZIP 生成，不要用自己的代码重新生成。
+- 显示代码一律用 `features/code.tsx`，不要直接写文字；它负责语言、后台上色和“太长”的说明。
+- 经典界面的颜色只写在 `classic/styles/tokens.css`，数值以 `ui-ux-design` 为准，由 `scripts/check_classic.py` 比对。
 - 代码编辑器在 shadow root 里，外面的样式进不去，颜色用 `--code-*` 变量传入（ADR-0015）。
 - 页面的安全策略禁止内联样式：不要写 `style="…"` 的 HTML，也不要为了某个库放宽它。React 的 `style` 属性没有问题。
 - 仓库里的内容不可信。显示它时要么用 `<img>`，要么先经过 `lib/markdown.ts` 的 `buildBlock`；不要直接写 `innerHTML`。
 - Office 文件的元素前缀不固定，用 `lib/office/package.ts` 的 `kid`、`all`、`attribute` 按名称查找，不要写死 `w:p` 这样的名字。
+- `xterm.js` 的版本固定。它要写样式，`features/terminal/styles.ts` 替它改写，其中一处用到库的内部结构；升级后先跑终端的测试。
+- 分支和标签的名称用 `parts/Labels.tsx` 显示，不要自己写，否则会被截断。其他可能放不下的文字要有 `text-overflow: ellipsis`，滚动显示是自动的。
+- 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
+- `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 
 错误码：先在 `crates/domain/src/codes/` 登记（按首位数字分文件），再在三份译文里加 `error.<名称>`，否则测试失败。
@@ -110,9 +121,12 @@ Git 和服务：
 | 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/types.ts`、三份译文 |
 | 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
-| 看板的规则、对话记录的格式 | `docs/DESIGN.md` 5.14、ADR-0011；改阈值或词表后用真实对话核对一次误报 |
+| 看板的规则、对话记录的格式 | `docs/DESIGN.md` 5.14、ADR-0011、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
+| `ui-ux-design` 有更新 | `web/src/classic/styles/tokens.css`、`scripts/check_classic.py` |
+| 标志 `web/public/icon.svg` | 重新生成 `crates/app/assets` 的 256 和 512 像素 PNG |
+| 窗口的地址或浏览器列表（`window.rs`） | 菜单条目的 `StartupWMClass` 必须和窗口标识一致，见 `docs/DESIGN.md` 5.29 |
 | 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md` |

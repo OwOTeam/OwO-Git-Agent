@@ -7,6 +7,7 @@
 mod claude;
 mod codex;
 mod tasks;
+mod transcript;
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -15,7 +16,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
+use owo_git_domain::board::transcript::Said;
 use owo_git_domain::board::{Agent, Talk};
+use serde::Serialize;
 
 use crate::error::{EngineError, Result};
 use crate::store::Home;
@@ -52,6 +55,16 @@ impl Places {
             codex: place("CODEX_HOME", ".codex"),
         }
     }
+}
+
+/// The conversations of one agent on this computer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Source {
+    pub agent: Agent,
+    pub folder: Option<String>,
+    /// The folder exists, so the agent was used here.
+    pub found: bool,
+    pub talks: usize,
 }
 
 /// Where conversations about a project are held.
@@ -114,8 +127,20 @@ impl Library {
 
     /// Conversations held in one of `wanted`. `others` are folders of projects
     /// of their own, which may lie inside.
-    pub async fn talks(&self, wanted: &[Place], others: &[PathBuf]) -> Result<Vec<Talk>> {
-        let places = self.places.clone();
+    /// Only the agents in `allowed` are read at all.
+    pub async fn talks(
+        &self,
+        wanted: &[Place],
+        others: &[PathBuf],
+        allowed: &[Agent],
+    ) -> Result<Vec<Talk>> {
+        let mut places = self.places.clone();
+        if !allowed.contains(&Agent::Claude) {
+            places.claude = None;
+        }
+        if !allowed.contains(&Agent::Codex) {
+            places.codex = None;
+        }
         let asked = wanted.to_vec();
         let entries = blocking(move || {
             let mut entries = Vec::new();
@@ -173,6 +198,56 @@ impl Library {
             .collect())
     }
 
+    /// Where each agent keeps its conversations, and how many files there are.
+    /// Nothing is read for this.
+    pub async fn sources(&self) -> Result<Vec<Source>> {
+        let places = self.places.clone();
+        blocking(move || {
+            let source = |agent, folder: Option<PathBuf>, talks: usize| Source {
+                agent,
+                found: folder.as_ref().is_some_and(|folder| folder.is_dir()),
+                folder: folder.map(|folder| folder.display().to_string()),
+                talks,
+            };
+            let claude = places.claude.map(|root| root.join("projects"));
+            let codex = places.codex;
+            let in_claude = claude.as_deref().map_or(0, count_sessions);
+            let in_codex = codex.as_deref().map_or(0, |root| codex::files(root).len());
+            vec![
+                source(Agent::Claude, claude, in_claude),
+                source(Agent::Codex, codex, in_codex),
+            ]
+        })
+        .await
+    }
+
+    /// Everything said in a conversation that was found before.
+    pub async fn transcript(&self, agent: Agent, id: &str) -> Result<Vec<Said>> {
+        let path = self.latest(agent, id)?.entry.path;
+        Ok(blocking(move || transcript::read(&path, agent)).await??)
+    }
+
+    /// Where a conversation that was found before was held.
+    pub fn folder(&self, agent: Agent, id: &str) -> Result<PathBuf> {
+        Ok(self.latest(agent, id)?.folder)
+    }
+
+    fn latest(&self, agent: Agent, id: &str) -> Result<Known> {
+        let fits = |known: &&Known| {
+            let talk = known.talk.as_ref();
+            known.entry.agent == agent && talk.is_some_and(|talk| talk.id == id)
+        };
+        // A conversation that was moved has two files. The newer one counts.
+        let all = self.lock();
+        let latest = all
+            .values()
+            .filter(fits)
+            .max_by_key(|known| known.entry.changed);
+        latest
+            .cloned()
+            .ok_or_else(|| EngineError::new("unknown_talk", id))
+    }
+
     fn remembered(&self, entry: &Entry, wanted: &[Place]) -> Option<Known> {
         let known = self.lock().get(&entry.path).cloned()?;
         let enough = known.whole || !may_belong(Some(&known.folder), wanted);
@@ -182,6 +257,19 @@ impl Library {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<PathBuf, Known>> {
         self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// How many conversations of Claude there are, without opening one.
+fn count_sessions(projects: &Path) -> usize {
+    let list = |folder: &Path| std::fs::read_dir(folder).into_iter().flatten().flatten();
+    list(projects)
+        .flat_map(|project| list(&project.path()))
+        .filter(|item| {
+            item.path()
+                .extension()
+                .is_some_and(|ending| ending == "jsonl")
+        })
+        .count()
 }
 
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {

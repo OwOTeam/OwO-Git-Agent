@@ -11,12 +11,13 @@ import {
   Menu,
   RefreshCw,
   SquareKanban,
-  Sparkles,
+  SquareTerminal,
+  MessageCircle,
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import type { Project, Status, Summary } from '../../api/types';
+import type { Project, Standing, Status, Summary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { useMedia } from '../../lib/useMedia';
@@ -25,7 +26,10 @@ import { FileView } from '../../features/files/FileView';
 import { GitHubView } from '../../features/github/GitHubView';
 import { MoreViews } from '../../features/MoreViews';
 import { WikiView } from '../../features/wiki/WikiView';
+import { useTools } from '../../logic/tools';
 import { ProjectLogo } from '../../features/pictures';
+import { TerminalDock } from '../../features/terminal/Dock';
+import { StandingTags } from '../../parts/Standing';
 import { Assistant } from '../components/Assistant';
 import { IntegrateDialog } from '../components/IntegrateDialog';
 import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
@@ -49,19 +53,22 @@ const ICONS: Record<Tab, LucideIcon> = {
 interface Props {
   project: Project;
   summary: Summary | undefined;
+  standing: Standing | undefined;
   onChanged: () => Promise<void>;
   onMenu: () => void;
   file: OpenedFile | null;
   onCloseFile: () => void;
 }
 
-export function ProjectView({ project, summary, onChanged, onMenu, file, onCloseFile }: Props) {
+export function ProjectView({ project, summary, standing, onChanged, onMenu, file, onCloseFile }: Props) {
   const { t } = useI18n();
   const [assistant, setAssistant] = useState(false);
   const state = useProject(project, summary, onChanged, file);
   const phone = useMedia('(max-width: 649px)');
   const { first, more } = phone ? splitTabs(state.tabs) : { first: state.tabs, more: [] };
   const { status, data, refresh, tab, setTab, busy } = state;
+  const { terminals, showTerminal } = useTools();
+  const typing = terminals.has(project.id);
   return (
     <div className={`project ${assistant ? 'project--assistant' : ''}`}>
       <div className="project__main">
@@ -69,6 +76,7 @@ export function ProjectView({ project, summary, onChanged, onMenu, file, onClose
           <IconButton icon={Menu} className="only-narrow" label={t('sidebar.open')} onClick={onMenu} />
           <ProjectLogo project={project} size={28} />
           <h1 title={project.path}>{project.name}</h1>
+          {standing && <StandingTags standing={standing} />}
           {data && (
             <button type="button" className="branch-button" onClick={() => setTab('branches')}>
               <GitBranch size={16} aria-hidden />
@@ -77,6 +85,7 @@ export function ProjectView({ project, summary, onChanged, onMenu, file, onClose
             </button>
           )}
           <div className="topbar__actions">
+            <div className="inline" data-tour="sync">
             <Button icon={RefreshCw} busy={busy === 'fetch'} title={state.fetchState} onClick={state.fetch}>
               {t('sync.fetch')}
             </Button>
@@ -86,7 +95,16 @@ export function ProjectView({ project, summary, onChanged, onMenu, file, onClose
             <Button icon={ArrowUpFromLine} busy={busy === 'push'} disabled={!state.canPush} onClick={state.push}>
               {`${t('sync.push')}${data?.ahead ? ` ${data.ahead}` : ''}`}
             </Button>
-            <Button icon={Sparkles} aria-pressed={assistant} onClick={() => setAssistant(!assistant)}>
+            </div>
+            <Button
+              icon={SquareTerminal}
+              aria-pressed={typing}
+              data-tour="terminal"
+              onClick={() => showTerminal(project, !typing)}
+            >
+              {t('terminal.title')}
+            </Button>
+            <Button icon={MessageCircle} data-tour="ask" aria-pressed={assistant} onClick={() => setAssistant(!assistant)}>
               {t('assistant.short')}
             </Button>
           </div>
@@ -104,6 +122,7 @@ export function ProjectView({ project, summary, onChanged, onMenu, file, onClose
                 type="button"
                 role="tab"
                 id={`tab-${name}`}
+                data-tour={`view-${name}`}
                 tabIndex={name === tab || (name === first[0] && !first.includes(tab)) ? 0 : -1}
                 aria-selected={name === tab}
                 aria-controls="main-content"
@@ -130,12 +149,13 @@ export function ProjectView({ project, summary, onChanged, onMenu, file, onClose
             <BranchesView project={project} status={data} refresh={refresh} onIntegrate={state.setSource} />
           )}
           {data && tab === 'file' && file && (
-            <FileView key={file.path} project={project} path={file.path} refresh={refresh} onClose={onCloseFile} />
+            <FileView key={file.path} project={project} path={file.path} onClose={onCloseFile} />
           )}
           {data && tab === 'board' && <BoardView key={project.id} project={project} />}
           {data && tab === 'wiki' && <WikiView project={project} status={data} refresh={refresh} onChanged={onChanged} />}
           {data && tab === 'github' && <GitHubView project={project} status={data} refresh={refresh} />}
         </main>
+        <TerminalDock project={project} />
       </div>
       {assistant && <Assistant project={project} onClose={() => setAssistant(false)} />}
       {state.source && (

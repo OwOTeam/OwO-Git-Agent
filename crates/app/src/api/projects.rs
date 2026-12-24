@@ -8,9 +8,9 @@ use axum::routing::{get, post, put};
 use owo_git_domain::model::RepoEntry;
 use owo_git_engine::EngineError;
 use owo_git_engine::store::{
-    scan_for_repositories, sublime_merge_projects, sublime_session_exists,
+    Dropped, scan_for_repositories, sublime_merge_projects, sublime_session_exists,
 };
-use owo_git_engine::workspace::{AddResult, RepoSummary};
+use owo_git_engine::workspace::{AddResult, Place, ProjectStanding, RepoSummary};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -20,10 +20,12 @@ pub fn routes() -> Router<App> {
     Router::new()
         .route("/projects", get(list).post(add))
         .route("/projects/summaries", get(summaries))
+        .route("/projects/standings", get(standings))
         .route("/projects/restore", post(restore))
         .route("/projects/{id}", put(update).delete(remove))
         .route("/projects/{id}/folder", post(open_folder))
         .route("/discover/folder", post(scan))
+        .route("/discover/dropped", post(dropped))
         .route("/discover/sublime-merge", get(sublime))
 }
 
@@ -46,6 +48,10 @@ async fn add(State(app): State<App>, Json(body): Json<AddRequest>) -> Reply<Vec<
 
 async fn summaries(State(app): State<App>) -> Reply<Vec<RepoSummary>> {
     reply(app.workspace.summaries().await)
+}
+
+async fn standings(State(app): State<App>) -> Reply<Vec<ProjectStanding>> {
+    reply(app.workspace.standings().await?)
 }
 
 async fn restore(State(app): State<App>, Json(entry): Json<RepoEntry>) -> Reply<RepoEntry> {
@@ -93,6 +99,10 @@ async fn scan(State(app): State<App>, Json(body): Json<ScanRequest>) -> Reply<Ve
         .await
         .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
     reply(candidates(&app, found))
+}
+
+async fn dropped(State(app): State<App>, Json(body): Json<Dropped>) -> Reply<Vec<Place>> {
+    reply(app.workspace.find_dropped(body).await?)
 }
 
 async fn sublime(State(app): State<App>) -> Reply<Vec<Value>> {

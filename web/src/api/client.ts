@@ -41,8 +41,10 @@ export async function signInFromAddress(): Promise<string | null> {
   return values.get('project');
 }
 
-async function send(method: string, path: string, body?: unknown, signal?: AbortSignal) {
-  const headers: Record<string, string> = {};
+type Headers = Record<string, string>;
+
+async function send(method: string, path: string, body?: unknown, signal?: AbortSignal, more?: Headers) {
+  const headers: Headers = { ...more };
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -64,19 +66,21 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
   return response;
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await send(method, path, body);
+async function request<T>(method: string, path: string, body?: unknown, headers?: Headers): Promise<T> {
+  const response = await send(method, path, body, undefined, headers);
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 export const api = {
-  get: <T>(path: string, query?: Query) => request<T>('GET', withQuery(path, query)),
+  get: <T>(path: string, query?: Query, headers?: Headers) =>
+    request<T>('GET', withQuery(path, query), undefined, headers),
   post: <T = void>(path: string, body: unknown = {}) => request<T>('POST', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   remove: <T = void>(path: string) => request<T>('DELETE', path),
-  bytes: async (path: string, query?: Query) => (await send('GET', withQuery(path, query))).arrayBuffer(),
+  bytes: async (path: string, query?: Query, headers?: Headers) =>
+    (await send('GET', withQuery(path, query), undefined, undefined, headers)).arrayBuffer(),
   /** Sends a file as it is. The browser reads it piece by piece. */
   upload: async (path: string, file: Blob, query?: Query) => {
     const token = localStorage.getItem(TOKEN_KEY);
@@ -88,6 +92,18 @@ export const api = {
       throw new ApiError('service_unreachable', String(error));
     });
     if (!response.ok) throw fromBody(await response.json().catch(() => ({})), response.statusText);
+  },
+  /** Bytes as they arrive, until the answer ends or `signal` stops it. */
+  listen: async (path: string, onBytes: (bytes: Uint8Array) => void, signal: AbortSignal, query?: Query) => {
+    const reader = (await send('GET', withQuery(path, query), undefined, signal)).body!.getReader();
+    for (;;) {
+      const { done, value } = await reader.read().catch((error) => {
+        if (signal.aborted) return { done: true, value: undefined };
+        throw error;
+      });
+      if (done) return;
+      onBytes(value!);
+    }
   },
   /** As a `data:` address: an `<img>` cannot send the token itself. */
   picture: async (path: string, query?: Query) => {

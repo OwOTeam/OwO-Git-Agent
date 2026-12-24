@@ -98,10 +98,10 @@ for (const look of LOOKS) {
     await expect(file).toBeVisible();
     if (ui === 'glass' && look.width < 1024) await check(page, `${ui}-${prefix}-5-conflict-left`);
     await file.click();
-    await expect(page.locator('textarea.code')).toBeVisible();
+    await expect(page.locator('.code-field textarea')).toBeVisible();
     await check(page, `${ui}-${prefix}-5-conflict`);
     await page.getByRole('button', { name: /^(Suggest with AI|让 AI 给出建议|KI-Vorschlag)$/ }).click();
-    await expect(page.locator('textarea.code')).toHaveValue('hello from both\n');
+    await expect(page.locator('.code-field textarea')).toHaveValue('hello from both\n');
     await check(page, `${ui}-${prefix}-5-suggestion`);
     await page.keyboard.press('Control+,');
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -141,7 +141,7 @@ test('stays usable in high contrast and without motion', async ({ page, world, u
   const merge = await showPlan(page, ui);
   await merge.click();
   await page.getByRole('button', { name: /greeting\.txt/ }).first().click();
-  await expect(page.locator('textarea.code')).toBeVisible();
+  await expect(page.locator('.code-field textarea')).toBeVisible();
   // Nothing moves, so everything is in place at once.
   const running = await page.evaluate(
     () => document.getAnimations().filter((animation) => Number(animation.effect?.getTiming().duration) > 1).length,

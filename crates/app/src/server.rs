@@ -22,6 +22,7 @@ pub struct Server {
     router: Router,
     stop: Arc<Notify>,
     work: TaskTracker,
+    workspace: Arc<Workspace>,
 }
 
 impl Server {
@@ -30,11 +31,12 @@ impl Server {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
             .await
             .map_err(|error| EngineError::new("port_in_use", format!("{port}: {error}")))?;
-        let app = App::new(workspace, access, port);
+        let app = App::new(Arc::clone(&workspace), access, port);
         Ok(Server {
             listener,
             stop: Arc::clone(&app.stop),
             work: app.work.clone(),
+            workspace,
             router: api::router(app),
         })
     }
@@ -43,6 +45,7 @@ impl Server {
     /// First no new requests are taken, then running changes are finished.
     pub async fn run(self) -> Result<()> {
         let stop = self.stop;
+        let workspace = self.workspace;
         axum::serve(self.listener, self.router)
             .with_graceful_shutdown(async move {
                 let reason = tokio::select! {
@@ -51,6 +54,7 @@ impl Server {
                     () = stop.notified() => "quit",
                 };
                 tracing::info!(reason, "stopping");
+                workspace.close_all_terminals();
             })
             .await?;
         self.work.close();

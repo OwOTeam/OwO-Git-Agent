@@ -54,9 +54,9 @@ describe('texts', () => {
 
 describe('translate', () => {
   it('uses the singular only where the language has one', () => {
-    expect(translate('en', 'sidebar.changed', { count: 1 })).toBe('1 changed file');
-    expect(translate('de', 'sidebar.changed', { count: 2 })).toBe('2 geänderte Dateien');
-    expect(translate('zh-CN', 'sidebar.changed', { count: 1 })).toBe('1 个文件有改动');
+    expect(translate('en', 'compare.files', { count: 1 })).toBe('1 changed file');
+    expect(translate('de', 'compare.files', { count: 2 })).toBe('2 geänderte Dateien');
+    expect(translate('zh-CN', 'compare.files', { count: 1 })).toBe('1 个文件不同');
   });
 
   it('shows the key when a text is missing', () => {

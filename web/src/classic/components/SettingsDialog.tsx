@@ -1,10 +1,13 @@
-import { CheckCircle2, KeyRound, Power, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Compass, KeyRound, Power, RefreshCw } from 'lucide-react';
 import type { InterfaceId, Language, Provider, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
+import { useGuide } from '../../logic/guide';
 import { useProviderForm, useProviders, useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { SigningSettings } from '../../features/SigningSettings';
+import { TalkSourceSettings } from '../../features/board/TalkSources';
+import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { Badge, Button, Dialog, Field, Loading, Problem } from './ui';
 
@@ -37,6 +40,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
         {section === 'models' && <Models />}
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
+        {section === 'board' && <TalkSourceSettings />}
       </div>
     </Dialog>
   );
@@ -44,7 +48,8 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
 
 function General() {
   const { t, language } = useI18n();
-  const { settings, saveSettings } = useShell();
+  const { settings, saveSettings, openSettings } = useShell();
+  const guide = useGuide();
   const quit = useQuit();
   const languages = LANGUAGES.map((item) => (
     <option key={item.id} value={item.id} lang={item.id}>
@@ -112,6 +117,30 @@ function General() {
           ))}
         </select>
       </Field>
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.confirm_changes}
+            onChange={(event) => saveSettings({ confirm_changes: event.target.checked })}
+          />
+          {t('settings.confirm_changes')}
+        </label>
+        <span className="field__hint">{t('settings.confirm_changes_hint')}</span>
+      </div>
+      <Folders />
+      <div className="callout">
+        <p>{t('settings.guide_hint')}</p>
+        <Button
+          icon={Compass}
+          onClick={() => {
+            openSettings(null);
+            guide.go('welcome');
+          }}
+        >
+          {t('settings.guide_open')}
+        </Button>
+      </div>
       <div className="callout">
         <p>{t('settings.quit_hint')}</p>
         <Button icon={Power} onClick={quit}>

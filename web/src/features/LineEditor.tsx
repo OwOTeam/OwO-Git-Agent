@@ -4,9 +4,18 @@ import { useI18n } from '../i18n';
 import { hasCommandKey, shortcut } from '../lib/platform';
 import type { Editing } from '../logic/editing';
 import { useKit } from '../parts/kit';
+import { CodeLimit, WHILE_TYPING } from './code';
+import { CodeField } from './CodeField';
+
+interface Props {
+  editing: Editing;
+  first: number;
+  /** Its ending tells the language. */
+  path: string;
+}
 
 /** Takes the place of a part of the difference while its lines are edited. */
-export function LineEditor({ editing, first }: { editing: Editing; first: number }) {
+export function LineEditor({ editing, first, path }: Props) {
   const { t } = useI18n();
   const { Button } = useKit();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -37,19 +46,17 @@ export function LineEditor({ editing, first }: { editing: Editing; first: number
   const lines = editing.text.split('\n').length;
   return (
     <div className="editor">
+      <CodeLimit text={editing.text} path={path} most={WHILE_TYPING} />
       <div className="editor__field">
         <pre className="editor__numbers" aria-hidden>
           {Array.from({ length: lines }, (_, at) => first + at).join('\n')}
         </pre>
-        <textarea
-          ref={field}
+        <CodeField
+          field={field}
+          path={path}
           aria-label={t('edit.field')}
           value={editing.text}
           rows={lines}
-          wrap="off"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
           onChange={(event) => editing.change(event.target.value)}
           onKeyDown={onKeyDown}
         />

@@ -25,6 +25,23 @@ unwrap_used = "warn"
 expect_used = "warn"
 todo = "warn"
 
+# Without this, unpacking is fifty times slower while developing, and a
+# password for a 7z file takes seconds.
+[profile.dev.package]
+aes = { opt-level = 3 }
+cbc = { opt-level = 3 }
+crc32fast = { opt-level = 3 }
+flate2 = { opt-level = 3 }
+hmac = { opt-level = 3 }
+libbz2-rs-sys = { opt-level = 3 }
+lzma-rust2 = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }
+pbkdf2 = { opt-level = 3 }
+ppmd-rust = { opt-level = 3 }
+ruzstd = { opt-level = 3 }
+sha1 = { opt-level = 3 }
+sha2 = { opt-level = 3 }
+
 [profile.release]
 lto = "thin"
 strip = true

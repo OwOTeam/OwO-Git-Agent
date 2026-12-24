@@ -1,14 +1,24 @@
-import { Copy, Info, NotebookPen, Plus, RefreshCw, Sparkles, Square, Trash2, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { Info, MessageSquare, NotebookPen, NotebookText, Plus, RefreshCw, Square, Trash2, TriangleAlert } from 'lucide-react';
+import { useState, type MouseEvent } from 'react';
 import type { Card, Project, Stage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS, STAGES, cardMark, describeCard, useBoard, useCard, type BoardState } from '../../logic/board';
-import { Badge, Button, Dialog, Empty, Field, IconButton, Loading, Problem } from '../components/ui';
+import { useCardMenu } from '../../logic/cardMenu';
+import { useMenu } from '../../logic/menu';
+import { useOpenTalk } from '../../logic/talk';
+import { Packed } from '../../parts/Packed';
+import { BoardHelp } from '../../features/board/BoardHelp';
+import { StagePick } from '../../features/board/StagePick';
+import { ReadFrom, TalkQuestion } from '../../features/board/TalkSources';
+import { Badge, Button, Claim, Dialog, Empty, Field, IconButton, Loading, Problem } from '../components/ui';
 
 /** What was started, what is left and what was only mentioned. */
 export function BoardView({ project }: { project: Project }) {
   const { t, ago } = useI18n();
   const state = useBoard(project);
+  const menu = useMenu();
+  const entries = useCardMenu(project, state);
+  const onMenu = (event: MouseEvent, card: Card) => menu.open(event, card.title, entries(card));
   const { saved, board, columns, dropped, busy } = state;
   if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
   if (!board) return <Loading />;
@@ -23,7 +33,9 @@ export function BoardView({ project }: { project: Project }) {
               ? t('board.scanning')
               : board.scanned_at && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
           </p>
-          <Button icon={RefreshCw} busy={reading} onClick={() => state.scan()}>
+          {!state.sources.undecided && <ReadFrom state={state.sources} />}
+          <BoardHelp />
+          <Button icon={RefreshCw} busy={reading} disabled={!state.sources.read.length} onClick={() => state.scan()}>
             {t('board.scan')}
           </Button>
           {state.summarizing ? (
@@ -31,13 +43,14 @@ export function BoardView({ project }: { project: Project }) {
               {t('assistant.stop')}
             </Button>
           ) : (
-            <Button icon={Sparkles} disabled={reading || board.talks === 0} onClick={state.summarize}>
+            <Button icon={NotebookText} disabled={reading || board.talks === 0} onClick={state.summarize}>
               {t('board.summarize')}
             </Button>
           )}
         </div>
       </div>
       <div className="board__notes">
+        {state.sources.undecided && <TalkQuestion state={state.sources} />}
         {board.above && (
           <label className="check">
             <input
@@ -54,8 +67,7 @@ export function BoardView({ project }: { project: Project }) {
         )}
         {state.summarizing && <Loading label={t('board.summarizing')} />}
         {board.overview && (
-          <section className="callout callout--ai" aria-label={t('board.by_model')}>
-            <strong>{t('board.by_model')}</strong>
+          <Claim label={t('board.by_model')}>
             <p className="prose">{board.overview.text}</p>
             {board.overview.left_out > 0 && (
               <p className="muted">{t('board.left_out', { count: board.overview.left_out })}</p>
@@ -63,28 +75,28 @@ export function BoardView({ project }: { project: Project }) {
             <Button busy={busy === 'forget'} onClick={state.forget}>
               {t('board.forget')}
             </Button>
-          </section>
+          </Claim>
         )}
-        {board.cards.length === 0 && !reading && (
+        {board.cards.length === 0 && !reading && !state.sources.undecided && (
           <Empty icon={NotebookPen} title={t('board.none')}>
             <p>{t('board.none_text')}</p>
           </Empty>
         )}
       </div>
-      <div className="board__columns">
+      <Packed className="board__columns">
         {columns.map((column) => (
-          <Column key={column.stage} column={column} state={state} />
+          <Column key={column.stage} column={column} state={state} onMenu={onMenu} />
         ))}
-      </div>
+      </Packed>
       {dropped.count > 0 && (
         <details className="more board__dropped">
           <summary>
             {t('board.stage_dropped')} {dropped.count}
           </summary>
-          <Cards column={dropped} state={state} />
+          <Cards column={dropped} state={state} onMenu={onMenu} />
         </details>
       )}
-      {state.card && <CardDialog key={state.card.id} card={state.card} state={state} />}
+      {state.card && <CardDialog key={state.card.id} project={project} card={state.card} state={state} />}
     </div>
   );
 }
@@ -99,14 +111,16 @@ function Capture({ state }: { state: BoardState }) {
         void state.add();
       }}
     >
-      <div className="inline">
+      <div className="capture-line">
         <input
+          ref={state.capture}
           className="input"
           value={state.typed}
           placeholder={t('board.capture')}
           aria-label={t('board.capture')}
           onChange={(event) => state.setTyped(event.target.value)}
         />
+        <StagePick className="input" state={state} />
         <Button type="submit" tone="primary" icon={Plus} busy={state.busy === 'add'} disabled={!state.typed.trim()}>
           {t('board.add')}
         </Button>
@@ -138,7 +152,13 @@ function Capture({ state }: { state: BoardState }) {
 
 type ColumnState = BoardState['dropped'];
 
-function Column({ column, state }: { column: ColumnState; state: BoardState }) {
+interface ColumnProps {
+  column: ColumnState;
+  state: BoardState;
+  onMenu: (event: MouseEvent, card: Card) => void;
+}
+
+function Column({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
   const [over, setOver] = useState(false);
   return (
@@ -158,24 +178,31 @@ function Column({ column, state }: { column: ColumnState; state: BoardState }) {
         state.move(event.dataTransfer.getData('text/plain'), column.stage);
       }}
     >
-      <h2>
-        {t(`board.stage_${column.stage}`)} <span className="muted">{column.count}</span>
-      </h2>
-      <Cards column={column} state={state} />
+      <div className="lane-title">
+        <h2>
+          {t(`board.stage_${column.stage}`)} <span className="muted">{column.count}</span>
+        </h2>
+        <IconButton
+          icon={Plus}
+          label={t('board.add_to', { stage: t(`board.stage_${column.stage}`) })}
+          onClick={() => state.addTo(column.stage)}
+        />
+      </div>
+      <Cards column={column} state={state} onMenu={onMenu} />
     </section>
   );
 }
 
-function Cards({ column, state }: { column: ColumnState; state: BoardState }) {
+function Cards({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
   if (!column.count) return <p className="muted board__empty">{t('board.empty_stage')}</p>;
   return (
     <>
-      <ul className="board__cards">
+      <Packed as="ul" className="board__cards">
         {column.cards.map((card) => (
-          <CardItem key={card.id} card={card} onOpen={() => state.open(card.id)} />
+          <CardItem key={card.id} card={card} onOpen={() => state.open(card.id)} onMenu={(event) => onMenu(event, card)} />
         ))}
-      </ul>
+      </Packed>
       {column.cards.length < column.count && (
         <Button tone="quiet" onClick={column.showAll}>
           {t('board.show_all', { count: column.count })}
@@ -185,11 +212,21 @@ function Cards({ column, state }: { column: ColumnState; state: BoardState }) {
   );
 }
 
-function CardItem({ card, onOpen }: { card: Card; onOpen: () => void }) {
+interface CardProps {
+  card: Card;
+  onOpen: () => void;
+  onMenu: (event: MouseEvent) => void;
+}
+
+function CardItem({ card, onOpen, onMenu }: CardProps) {
   const { t, ago, dateTime } = useI18n();
   const mark = cardMark(card);
   return (
-    <li draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)}>
+    <li
+      draggable
+      onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)}
+      onContextMenu={onMenu}
+    >
       <button type="button" className="board__card" onClick={onOpen}>
         <span className="board__title">{card.title}</span>
         {card.note && <span className="board__note">{card.note}</span>}
@@ -212,9 +249,10 @@ function CardItem({ card, onOpen }: { card: Card; onOpen: () => void }) {
   );
 }
 
-function CardDialog({ card, state }: { card: Card; state: BoardState }) {
+function CardDialog({ project, card, state }: { project: Project; card: Card; state: BoardState }) {
+  const talk = useOpenTalk(project);
   const { t, dateTime } = useI18n();
-  const { draft, change, valid, save, drop, remove, copyCommand, close } = useCard(card, state);
+  const { draft, change, valid, save, drop, remove, close } = useCard(card, state);
   return (
     <Dialog
       title={t('board.card')}
@@ -289,7 +327,9 @@ function CardDialog({ card, state }: { card: Card; state: BoardState }) {
                   </span>
                   <p className="prose">{source.quote}</p>
                 </div>
-                <IconButton icon={Copy} label={t('board.resume')} onClick={() => copyCommand(source)} />
+                <Button icon={MessageSquare} onClick={() => void talk.open(source)}>
+                  {t('talk.go_on')}
+                </Button>
               </li>
             ))}
           </ul>

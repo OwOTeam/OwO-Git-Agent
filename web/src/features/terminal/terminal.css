@@ -1,0 +1,19 @@
+/* Both interfaces share the layout. Colours come from --p-* and, for the
+   programs in it, from --term-*, which each theme sets below. */
+:root { --term-black: #3a3d44; --term-red: #b42323; --term-green: #1c6b41; --term-yellow: #7a5200; --term-blue: #1a56c4; --term-magenta: #8a2f86; --term-cyan: #0b6476; --term-white: #5c6068; --term-select: rgb(30 110 244 / 0.25); }
+:root[data-theme='dark'] { --term-black: #8b909c; --term-red: #ff9a9c; --term-green: #8fd9ae; --term-yellow: #f0c674; --term-blue: #8cc4ff; --term-magenta: #dba6e0; --term-cyan: #86d0dc; --term-white: #e6e8ee; --term-select: rgb(120 170 255 / 0.35); }
+.terminal { position: relative; display: grid; flex: none; grid-template-rows: auto minmax(0, 1fr); min-width: 0; border-top: 1px solid var(--p-line); background: var(--p-field); color: var(--p-ink); }
+.terminal__handle { position: absolute; z-index: 1; inset: -4px 0 auto; height: 9px; cursor: ns-resize; touch-action: none; }
+.terminal__handle:is(:hover, :focus-visible)::after { content: ''; position: absolute; inset: 3px 0 auto; height: 3px; background: var(--p-accent); }
+.terminal__handle:focus-visible { outline: 0; }
+.terminal__bar { display: flex; gap: 4px; align-items: center; min-width: 0; padding: 4px var(--p-gap); }
+.terminal__tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
+.terminal__tabs button, .terminal__end { flex: none; min-height: 28px; padding: 0 12px; border: 0; border-radius: var(--p-radius-small); background: none; color: var(--p-muted); font-size: var(--p-small); }
+.terminal__tabs button[aria-selected='true'] { background: var(--p-pick); color: var(--p-ink); font-weight: 600; }
+.terminal__space { flex: 1; }
+.terminal__end { color: var(--p-accent-ink); }
+.terminal__screen { min-width: 0; min-height: 0; padding: 4px 0 4px var(--p-gap); background: var(--p-field); color: var(--p-ink); font: 400 0.8125rem/1.4 var(--p-mono); }
+@media (pointer: coarse) { .terminal__tabs button, .terminal__end { min-height: 44px; } }
+@media (forced-colors: active) { .terminal__tabs button[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
+/* The library would write this into a style element, which is not allowed here */
+.terminal__screen .scrollbar > .slider { border-radius: 4px; background: var(--p-control); }

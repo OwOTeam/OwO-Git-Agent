@@ -1,0 +1,14 @@
+/* Parts of the board that both interfaces share */
+.talk-sources { display: grid; gap: var(--p-gap); margin: 0; padding: 0; list-style: none; }
+.talk-sources label { align-items: start; }
+.talk-sources__text { display: grid; min-width: 0; }
+.read-from { display: inline-flex; flex-wrap: wrap; gap: 0 4px; align-items: center; color: var(--p-muted); font-size: var(--p-small); }
+.board-marks { width: 100%; border-collapse: collapse; }
+.board-marks :is(th, td) { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--p-line); text-align: start; vertical-align: top; }
+.board-marks th { color: var(--p-muted); font-size: var(--p-small); font-weight: 500; }
+.board-marks code { display: inline-block; margin-inline-end: 8px; padding: 1px 6px; border-radius: 4px; background: var(--p-fill); font-family: var(--p-mono); font-size: var(--p-small); }
+.board-rules { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.2em; list-style: disc; }
+.capture-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--p-gap); }
+.capture-line > select { width: auto; }
+.lane-title { display: flex; gap: 4px; align-items: center; justify-content: space-between; width: 100%; }
+@container board (max-width: 30rem) { .capture-line { grid-template-columns: minmax(0, 1fr) auto; } .capture-line > input { grid-column: 1 / -1; } }

@@ -111,7 +111,7 @@ test('reads and publishes the wiki of GitHub', async ({ page, world }) => {
   await page.getByText('All 3 pages').click();
   await pages(page).getByRole('button', { name: /notes/ }).click();
   await expect(page.getByText('Plain')).toBeVisible();
-  await expect(page).toHaveTitle('shop');
+  await expect(page).toHaveTitle(/^shop - OwO!/);
 
   await contents.getByRole('link', { name: 'Linux' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();

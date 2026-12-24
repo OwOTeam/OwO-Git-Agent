@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import type { SkillGroup } from '../lib/skills';
 import { useSkillMarket, useSkills, type SkillsState } from '../logic/skills';
 import { useKit } from '../parts/kit';
+import { Code, CodeLimit } from './code';
 
 /** Installed skills with their switches, and the registry to find more. */
 export function SkillsSettings() {
@@ -57,9 +58,7 @@ function Installed({ state }: { state: SkillsState }) {
         aria-label={t('skills.filter')}
         onChange={(event) => state.setQuery(event.target.value)}
       />
-      {groups.length === 0 && (
-        <p className={names.muted}>{t(query ? 'skills.no_hits' : 'skills.none', { query })}</p>
-      )}
+      {groups.length === 0 && <p className={names.muted}>{t(query ? 'skills.no_hits' : 'skills.none', { query })}</p>}
       <ul className="skills" aria-label={t('skills.view_installed')}>
         {groups.map((group) => (
           <li key={group.main.id}>
@@ -96,7 +95,9 @@ function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
         <Tag>{t(`skills.trigger_${main.trigger}`)}</Tag>
       </div>
       <p className="skill-text">{main.description || t('skills.no_description')}</p>
-      <p className={names.muted}>{t('skills.by', { author: main.author ?? main.source ?? t('skills.unknown_author') })}</p>
+      <p className={names.muted}>
+        {t('skills.by', { author: main.author ?? main.source ?? t('skills.unknown_author') })}
+      </p>
       <ul className="skill-agents" aria-label={t('skills.agents_of', { skill: group.name })}>
         {group.members.map((skill) => (
           <li key={skill.id}>
@@ -207,8 +208,9 @@ function Content({ text, files }: { text: string; files: string[] }) {
       <p>
         <strong>{t('skills.instructions')}</strong>
       </p>
+      <CodeLimit text={text} path="SKILL.md" />
       <pre className={names.raw} tabIndex={0}>
-        {text}
+        <Code text={text} path="SKILL.md" />
       </pre>
     </>
   );

@@ -89,7 +89,7 @@ export function Seg<T extends string>({ label, value, options, onChange, tabs, g
       {options.map((option) => {
         const chosen = option.id === value;
         const state = tabs
-          ? { role: 'tab', 'aria-selected': chosen, 'aria-controls': tabs, tabIndex: chosen ? 0 : -1 }
+          ? { role: 'tab', 'aria-selected': chosen, 'aria-controls': tabs, tabIndex: chosen ? 0 : -1, 'data-tour': `view-${option.id}` }
           : { 'aria-pressed': chosen };
         return (
           <button key={option.id} type="button" onClick={() => onChange(option.id)} {...state}>

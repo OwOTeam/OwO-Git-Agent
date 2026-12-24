@@ -2,8 +2,13 @@ import { FolderGit2, FolderPlus, Menu } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import type { Workspace } from '../logic/Root';
+import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
 import { useShell } from '../logic/shell';
+import { ContextMenu } from '../features/ContextMenu';
+import { DropArea } from '../features/DropArea';
+import { Guide } from '../features/guide/Guide';
+import { Tools } from '../features/tools/Tools';
 import { KitProvider } from '../parts/kit';
 import { AddProjects } from './components/AddProjects';
 import { Notices } from './components/Notices';
@@ -21,6 +26,7 @@ const FOLDED_KEY = 'owo-sidebar-folded';
 export function Main({ workspace }: { workspace: Workspace }) {
   const { t } = useI18n();
   const { section, openSettings } = useShell();
+  const guide = useGuide();
   /** The project list as a drawer on narrow screens. */
   const [drawer, setDrawer] = useState(false);
   const [folded, setFolded] = useState(localStorage.getItem(FOLDED_KEY) === 'yes');
@@ -41,6 +47,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
         <Sidebar
           projects={projects}
           summaries={summaries}
+          standings={workspace.standings}
           selected={project?.id ?? null}
           folded={folded && !drawer}
           onFold={fold}
@@ -56,6 +63,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
           }}
           onAdd={() => setDialog('add')}
           onEdit={edit}
+          onChanged={workspace.refresh}
         />
         {drawer && (
           <button type="button" className="shade" aria-label={t('sidebar.close')} onClick={() => setDrawer(false)} />
@@ -65,6 +73,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
             key={project.id}
             project={project}
             summary={summaries.get(project.id)}
+            standing={workspace.standings.get(project.id)}
             onChanged={workspace.refresh}
             file={workspace.file}
             onCloseFile={() => workspace.openFile(null)}
@@ -107,8 +116,21 @@ export function Main({ workspace }: { workspace: Workspace }) {
         />
       )}
       {section && <SettingsDialog section={section} onSection={openSettings} onClose={() => openSettings(null)} />}
-      {logoQuestion && !dialog && !edited && !section && <LogoDialog question={logoQuestion} />}
+      {logoQuestion && !dialog && !edited && !section && !guide.page && <LogoDialog question={logoQuestion} />}
+      <Tools />
+      {workspace.loaded && (
+        <Guide
+          projects={projects}
+          sublimeMerge={workspace.sublimeMerge}
+          onAdded={(added) => {
+            void workspace.refresh();
+            workspace.select(added[0]!.id);
+          }}
+        />
+      )}
       <Notices />
+      <ContextMenu />
+      <DropArea workspace={workspace} />
     </KitProvider>
   );
 }

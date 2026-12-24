@@ -118,7 +118,7 @@ export function SyncButton({ state }: { state: ProjectState }) {
     }
   };
   return (
-    <div className="anchor" ref={box} onKeyDown={onKeys}>
+    <div className="anchor" ref={box} data-tour="sync" onKeyDown={onKeys}>
       <div className="joined glass">
         <Btn
           icon={working.icon}

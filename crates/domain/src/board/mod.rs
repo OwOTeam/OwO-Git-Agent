@@ -14,6 +14,7 @@ mod open;
 pub mod question;
 pub mod summary;
 pub mod title;
+pub mod transcript;
 
 use serde::{Deserialize, Serialize};
 

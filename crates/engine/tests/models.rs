@@ -7,7 +7,6 @@ use common::TestRepo;
 use common::server::{FakeServer, chat_reply};
 use owo_git_domain::advice::Strategy;
 use owo_git_domain::model::{AiPolicy, Language, Settings};
-use owo_git_engine::ai::{Message, Speaker};
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{ProviderChange, Workspace};
 use serde_json::{Value, json};
@@ -73,6 +72,7 @@ async fn every_wire_format_writes_a_commit_message() {
     for (provider, events, path) in [
         ("deepseek", chat_reply(text), "post /chat/completions"),
         ("ollama", chat_reply(text), "post /chat/completions"),
+        ("owo-ai-studio", chat_reply(text), "post /chat/completions"),
         ("openai", responses_reply(text), "post /responses"),
         ("anthropic", anthropic_reply(text), "post /v1/messages"),
     ] {
@@ -95,6 +95,13 @@ async fn every_wire_format_writes_a_commit_message() {
         let (head, body) = server.last_request();
         assert!(head.starts_with(path), "{provider}: {head}");
         assert!(head.contains("test-key"), "{provider} sends the key");
+        let effort = match provider {
+            "deepseek" => json!("low"),
+            // Thinking takes too long on this computer for something this short.
+            "owo-ai-studio" => json!("none"),
+            _ => Value::Null,
+        };
+        assert_eq!(body["reasoning_effort"], effort, "{provider}");
         let body = body.to_string();
         assert!(
             body.contains("content of x") && body.contains("German"),
@@ -203,13 +210,10 @@ async fn a_project_decides_what_leaves_the_computer() {
     let fixture = fixture(TestRepo::new(), "deepseek", "https://api.deepseek.com").await;
     let ask = async || {
         let (progress, _events) = mpsc::channel(16);
-        let question = vec![Message {
-            speaker: Speaker::User,
-            text: "?".to_owned(),
-        }];
-        let answer = fixture
-            .workspace
-            .chat(&fixture.id, question, Language::English, &progress);
+        let answer =
+            fixture
+                .workspace
+                .ask_about(&fixture.id, None, "?", Language::English, &progress);
         answer.await.unwrap_err().code
     };
     assert_eq!(ask().await, "ai_consent_needed");

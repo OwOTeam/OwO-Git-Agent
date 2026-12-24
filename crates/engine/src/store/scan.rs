@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 const MAX_FOUND: usize = 500;
 /// Folders that hold generated or downloaded files.
-const SKIPPED: [&str; 6] = ["node_modules", "target", "vendor", "dist", "build", "venv"];
+pub(super) const SKIPPED: [&str; 6] = ["node_modules", "target", "vendor", "dist", "build", "venv"];
 
 /// Searches a few levels deep. A repository is not searched any further, so
 /// submodules and vendored sources do not show up as projects.

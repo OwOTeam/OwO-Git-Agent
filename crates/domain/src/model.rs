@@ -118,6 +118,14 @@ pub struct Settings {
     pub fetch_minutes: u32,
     /// Provider used for AI features, or `None` until one is set up.
     pub default_provider: Option<String>,
+    /// Asks before every action in the view of changes.
+    pub confirm_changes: bool,
+    /// The guide for the first start was finished or skipped.
+    pub guide_done: bool,
+    /// Whether conversations of an agent may be read. `None` until the user
+    /// decided, and then nothing is read.
+    pub read_claude: Option<bool>,
+    pub read_codex: Option<bool>,
 }
 
 impl Default for Settings {
@@ -130,6 +138,10 @@ impl Default for Settings {
             commit_language: Language::English,
             fetch_minutes: 15,
             default_provider: None,
+            confirm_changes: true,
+            guide_done: false,
+            read_claude: None,
+            read_codex: None,
         }
     }
 }

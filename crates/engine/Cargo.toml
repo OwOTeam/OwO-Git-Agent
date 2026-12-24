@@ -22,6 +22,16 @@ ruzstd = "0.9.1"
 tempfile = "3.27.0"
 # Changes settings of agents without losing comments.
 toml_edit = "0.25.22"
+portable-pty = "0.9.0"
+# Archives are only read, in memory. All of these are written in Rust, so no C
+# compiler is needed on any system.
+bzip2 = "0.6.1"
+encoding_rs = "0.8.35"
+flate2 = "1.1.11"
+lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
+sevenz-rust2 = { version = "0.30.0", default-features = false, features = ["aes256", "bzip2", "deflate", "ppmd"] }
+tar = { version = "0.4.47", default-features = false }
+zip = { version = "9.10.1", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2", "deflate64", "lzma", "ppmd", "xz"] }
 
 # Windows and macOS bring their own TLS, which also knows the certificates of
 # company networks and needs no C compiler. On Linux there is no such standard.

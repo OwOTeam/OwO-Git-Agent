@@ -6,6 +6,7 @@
 //! `if err != nil { return err }`.
 
 pub mod ai;
+pub mod archive;
 pub mod error;
 pub mod git;
 pub mod github;
@@ -13,6 +14,7 @@ pub mod gpg;
 pub mod skills;
 pub mod store;
 pub mod talks;
+mod terminal;
 pub mod workspace;
 
 pub use error::{EngineError, Result};

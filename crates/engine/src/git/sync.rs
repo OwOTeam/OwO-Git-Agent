@@ -92,12 +92,6 @@ impl Git {
         Ok(())
     }
 
-    /// Connects the repository with a place it can push to.
-    pub async fn add_remote(&self, name: &str, url: &str) -> Result<()> {
-        self.run(&["remote", "add", "--", name, url]).await?;
-        Ok(())
-    }
-
     pub async fn has_remote(&self, name: &str) -> Result<bool> {
         let remotes = self.line(&["remote"]).await?;
         Ok(remotes.lines().any(|known| known == name))

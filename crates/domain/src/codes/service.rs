@@ -122,4 +122,9 @@ pub(super) const CODES: &[Code] = &[
         "ai_bad_request",
         "The provider did not accept the request",
     ),
+    code(
+        40_501,
+        "claude_failed",
+        "The Claude app could not open the conversation",
+    ),
 ];

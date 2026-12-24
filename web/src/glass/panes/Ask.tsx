@@ -1,5 +1,7 @@
-import { ArrowUp, Square } from 'lucide-react';
+import { ArrowUp, History, SquarePen, Square } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { Answer } from '../../features/chats/Answer';
+import { ChatList } from '../../features/chats/ChatList';
 import { useI18n } from '../../i18n';
 import { Bar } from '../Bar';
 import { useFrame } from '../frame';
@@ -9,7 +11,7 @@ import { Btn, Icon, IconBtn, Loading, Statement } from '../kit';
 export function Ask() {
   const { t } = useI18n();
   const { assistant } = useFrame();
-  const { messages, question, setQuestion, answer, ask, stop, clear, ideas } = assistant;
+  const { messages, question, setQuestion, answer, ask, stop, start, ideas, listed, setListed, current } = assistant;
   const pane = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => input.current?.focus(), []);
@@ -20,15 +22,21 @@ export function Ask() {
   return (
     <>
       <div className="pane scroll stack" ref={pane} role="region" aria-label={t('assistant.title')} tabIndex={0}>
-        <div className="line">
-          <h2>{t('assistant.title')}</h2>
-          {messages.length > 0 && answer === null && (
-            <Btn small kind="quiet" onClick={clear}>
-              {t('assistant.clear')}
-            </Btn>
-          )}
+        <div className="heading">
+          <h2>{listed ? t('chats.title') : (current?.title ?? t('assistant.title'))}</h2>
+          <span className="end">
+            <IconBtn icon={SquarePen} label={t('chats.new')} disabled={answer !== null} onClick={start} />
+            <IconBtn
+              icon={History}
+              label={t('chats.title')}
+              aria-pressed={listed}
+              disabled={answer !== null}
+              onClick={() => setListed(!listed)}
+            />
+          </span>
         </div>
-        {messages.length === 0 && (
+        {listed && <ChatList assistant={assistant} />}
+        {!listed && messages.length === 0 && (
           <>
             <p className="muted">{t('assistant.intro')}</p>
             <div className="ideas">
@@ -40,21 +48,21 @@ export function Ask() {
             </div>
           </>
         )}
-        {messages.map((message, index) =>
+        {(listed ? [] : messages).map((message, index) =>
           message.speaker === 'user' ? (
             <p key={index} className="me">
               {message.text}
             </p>
           ) : (
             <Statement key={index} from="inf">
-              <p className="prose">{message.text}</p>
+              <Answer text={message.text} />
             </Statement>
           ),
         )}
         {answer === '' && <Loading label={t('ai.thinking')} />}
         {answer && (
           <Statement from="inf">
-            <p className="prose">{answer}</p>
+            <Answer text={answer} />
           </Statement>
         )}
       </div>
@@ -63,6 +71,7 @@ export function Ask() {
           className="composer glass thick"
           onSubmit={(event) => {
             event.preventDefault();
+            setListed(false);
             void ask(question);
           }}
         >

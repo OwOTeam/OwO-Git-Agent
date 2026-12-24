@@ -1,0 +1,138 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useI18n } from '../../i18n';
+import { useKit } from '../../parts/kit';
+
+interface Stop {
+  /** Texts are `tour.<id>` and `tour.<id>_text`. */
+  id: string;
+  /** Value of `data-tour`. The first one that is visible is lit up. */
+  target: string;
+  /** View that has to be open. */
+  view?: string;
+}
+
+const STOPS: Stop[] = [
+  { id: 'projects', target: 'projects' },
+  { id: 'find', target: 'find' },
+  { id: 'changes', target: 'view-changes', view: 'changes' },
+  { id: 'history', target: 'view-history', view: 'history' },
+  { id: 'branches', target: 'view-branches', view: 'branches' },
+  { id: 'board', target: 'view-board', view: 'board' },
+  { id: 'github', target: 'view-github', view: 'github' },
+  { id: 'files', target: 'files' },
+  { id: 'sync', target: 'sync' },
+  { id: 'menus', target: 'project' },
+  { id: 'terminal', target: 'terminal' },
+  { id: 'ask', target: 'ask' },
+  { id: 'settings', target: 'settings' },
+];
+
+const visible = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>(`[data-tour~="${name}"]`)].find(
+    (element) => element.checkVisibility({ visibilityProperty: true }) && element.getBoundingClientRect().width > 0,
+  );
+
+const GAP = 12;
+const ROOM = 6;
+
+/**
+ * Leads through the real window: a light on the place, and a card beside it.
+ * It covers everything, so nothing below can be clicked and nothing changes.
+ */
+export function Tour({ onDone, onSkip }: { onDone: () => void; onSkip: () => void }) {
+  const { t } = useI18n();
+  const { Button, names } = useKit();
+  // What is not on the screen, such as the sidebar on a phone, is left out.
+  const [stops] = useState(() => STOPS.filter((stop) => visible(stop.target)));
+  const [at, setAt] = useState(0);
+  const [light, setLight] = useState<DOMRect | null>(null);
+  const [place, setPlace] = useState({ left: GAP, top: GAP });
+  const dialog = useRef<HTMLDialogElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const next = useRef<HTMLDivElement>(null);
+  const stop = stops[at];
+  const last = at === stops.length - 1;
+
+  useEffect(() => {
+    dialog.current!.showModal();
+    return () => dialog.current?.close();
+  }, []);
+  useEffect(() => {
+    if (!stop) {
+      onDone();
+      return;
+    }
+    if (stop.view) {
+      const tab = visible(`view-${stop.view}`);
+      if (tab?.getAttribute('aria-selected') === 'false') tab.click();
+    }
+    const measure = () => setLight(visible(stop.target)?.getBoundingClientRect() ?? null);
+    measure();
+    next.current?.querySelector<HTMLElement>('button:last-child')?.focus();
+    // The view that was opened may move things.
+    const timer = setInterval(measure, 200);
+    addEventListener('resize', measure);
+    return () => {
+      clearInterval(timer);
+      removeEventListener('resize', measure);
+    };
+  }, [stop]);
+  useLayoutEffect(() => {
+    if (!light || !card.current) return;
+    const { offsetWidth: width, offsetHeight: height } = card.current;
+    const inside = (value: number, size: number, all: number) => Math.max(GAP, Math.min(value, all - size - GAP));
+    const below = light.bottom + ROOM + GAP;
+    const above = light.top - ROOM - GAP - height;
+    if (below + height <= innerHeight - GAP) setPlace({ left: inside(light.left, width, innerWidth), top: below });
+    else if (above >= GAP) setPlace({ left: inside(light.left, width, innerWidth), top: above });
+    else {
+      // A tall place, such as the list of projects: beside it.
+      const right = light.right + ROOM + GAP;
+      const left = right + width <= innerWidth - GAP ? right : light.left - ROOM - GAP - width;
+      setPlace({ left: inside(left, width, innerWidth), top: inside(light.top, height, innerHeight) });
+    }
+  }, [light?.left, light?.top, light?.width, light?.height, at]);
+
+  if (!stop) return null;
+  return (
+    <dialog
+      ref={dialog}
+      className="tour"
+      aria-label={t('guide.tour')}
+      onCancel={(event) => {
+        event.preventDefault();
+        onSkip();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowRight' && !last) setAt(at + 1);
+        if (event.key === 'ArrowLeft' && at > 0) setAt(at - 1);
+      }}
+    >
+      {light && (
+        <div
+          className="tour__light"
+          style={{
+            left: light.left - ROOM,
+            top: light.top - ROOM,
+            width: light.width + 2 * ROOM,
+            height: light.height + 2 * ROOM,
+          }}
+        />
+      )}
+      <div ref={card} className="tour__card" style={place} aria-live="polite">
+        <h2>{t(`tour.${stop.id}`)}</h2>
+        <p>{t(`tour.${stop.id}_text`)}</p>
+        <div ref={next} className="tour__foot">
+          <span className={names.muted}>{t('guide.place', { at: at + 1, of: stops.length })}</span>
+          <Button kind="quiet" onClick={onSkip}>
+            {t('guide.skip_tour')}
+          </Button>
+          {at > 0 && <Button onClick={() => setAt(at - 1)}>{t('common.back')}</Button>}
+          <Button kind="primary" onClick={() => (last ? onDone() : setAt(at + 1))}>
+            {t(last ? 'guide.finish_tour' : 'common.next')}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  );
+}

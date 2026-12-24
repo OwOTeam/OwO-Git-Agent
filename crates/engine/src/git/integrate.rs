@@ -279,7 +279,7 @@ impl Git {
             args.push("--autostash");
         }
         args.push(source);
-        self.advance(&args).await
+        self.advance(&args, &[]).await
     }
 
     /// Continues, skips a commit, or goes back to the state before.
@@ -307,12 +307,12 @@ impl Git {
             OperationStep::Skip => "--skip",
             OperationStep::Abort => "--abort",
         };
-        self.advance(&[command, flag]).await
+        self.advance(&[command, flag], &[]).await
     }
 
     /// Runs a command that may stop with conflicts, which is not a failure.
-    async fn advance(&self, args: &[&str]) -> Result<Integration> {
-        let output = self.execute(args, None, &[], Network::None).await?;
+    pub(super) async fn advance(&self, args: &[&str], env: &[(&str, &str)]) -> Result<Integration> {
+        let output = self.execute(args, None, env, Network::None).await?;
         // Checked even after success: bringing back stashed changes can leave
         // conflicts, and Git reports success then.
         if !self.status().await?.conflicts.is_empty() {

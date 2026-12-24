@@ -104,7 +104,7 @@ impl Workspace {
             .map(|path| shelf.short(path).to_owned())
             .collect();
         if place == WikiPlace::Github {
-            let status = shelf.git.quick_status().await?;
+            let status = shelf.git.status().await?;
             (view.ahead, view.behind) = (status.ahead, status.behind);
         }
         Ok(view)

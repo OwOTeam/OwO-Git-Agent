@@ -1,27 +1,23 @@
 /* Colours and sizes of the previews and the line editor in this interface.
    Their layout is in features/preview/preview.css. */
-:is(.split__detail, .split__list, .sidebar, .whole, .tabs) { --v-gap: var(--space-md); --v-gap-small: var(--space-sm); --v-radius: var(--radius-sm); --v-radius-small: var(--radius-sm); --v-small: var(--font-size-label); --v-line: var(--color-border); --v-control: var(--color-border-strong); --v-control-height: var(--control); --v-muted: var(--color-text-secondary); --v-ink: var(--color-text-primary); --v-ground: var(--color-surface); --v-field: var(--color-surface); --v-soft: var(--color-surface-raised); --v-code: color-mix(in srgb, var(--color-text-primary) 7%, transparent); --v-accent: var(--color-primary); --v-link: var(--color-on-primary-soft); --v-add: var(--color-success); --v-add-soft: var(--color-added); --v-del: var(--color-danger); --v-del-soft: var(--color-removed); --v-mono: var(--font-family-mono); --v-sans: var(--font-family-sans); --v-hover: var(--color-surface-raised); --v-pick: var(--color-primary-soft); --v-tree-row: 28px; --v-radius-tag: 4px; --v-time: var(--duration-fast) var(--easing-standard) }
-.split__detail .file-content { padding: 0 var(--space-md) var(--space-md); }
-/* The lines of a difference reach from edge to edge. */
-.split__detail .file-content > .diff { margin-inline: calc(var(--space-md) * -1); }
+:is(.split__detail, .split__list, .sidebar, .whole, .tabs, .dialog, .assistant) { --v-gap: var(--space-md); --v-gap-small: var(--space-sm); --v-radius: var(--radius-sm); --v-radius-small: var(--radius-sm); --v-small: var(--font-size-label); --v-line: var(--color-border); --v-control: var(--color-border-strong); --v-control-height: var(--control); --v-muted: var(--color-text-secondary); --v-ink: var(--color-text-primary); --v-ground: var(--color-surface); --v-field: var(--color-field); --v-soft: var(--color-background); --v-code: color-mix(in srgb, var(--color-text-primary) 7%, transparent); --v-accent: var(--color-primary); --v-link: var(--color-primary-ink); --v-add: var(--color-success-ink); --v-add-soft: var(--color-added); --v-del: var(--color-danger-ink); --v-del-soft: var(--color-removed); --v-mono: var(--font-family-mono); --v-sans: var(--font-family-sans); --v-hover: var(--color-on-surface-a04); --v-pick: var(--color-selected); --v-tree-row: 28px; --v-radius-tag: var(--radius-tag); --v-time: var(--duration-fast) var(--easing-standard) }
 .diff__hunk .diff__actions { display: flex; flex: none; gap: var(--space-xs); }
 
 /* The code editor lives in a shadow root and gets its colours only through these. */
-:is(.split__detail, .whole) { --code-ink: var(--color-text-primary); --code-ground: var(--color-surface); --code-quiet: var(--color-text-secondary); --code-line: var(--color-surface-raised); --code-selection: var(--color-primary-soft); --code-match: var(--color-warning-soft); --code-focus: var(--color-primary); --code-panel: var(--color-surface-raised); --code-border: var(--color-border); --code-control: var(--color-border-strong); --code-keyword: var(--color-on-primary-soft); --code-string: var(--color-success); --code-value: var(--color-warning); --code-type: var(--color-side-a); --code-font: var(--font-family-mono); --code-size: var(--font-size-code); }
+:is(.split__detail, .whole) { --code-ink: var(--color-text-primary); --code-ground: var(--color-surface); --code-quiet: var(--color-text-secondary); --code-line: var(--color-on-surface-a04); --code-selection: color-mix(in srgb, var(--color-primary) 24%, transparent); --code-match: var(--color-warning-soft); --code-focus: var(--color-focus-ring); --code-panel: var(--color-background); --code-border: var(--color-border); --code-control: var(--color-border-strong); --code-keyword: var(--color-primary-ink); --code-string: var(--color-success-ink); --code-value: var(--color-warning-ink); --code-type: var(--color-side-a); --code-font: var(--font-family-mono); --code-size: var(--font-size-code); }
 
 /* Files of the project below the list of projects */
 .sidebar__files { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); flex: none; min-height: 0; padding-top: var(--space-xs); border-top: 1px solid var(--color-border); }
 /* Large text or a low window must not squeeze either of the two lists. */
 .sidebar__files[data-open] { flex: 1.4 1 0; min-height: min(13rem, 45%); }
-.sidebar__files .tree-row:hover { background: var(--color-surface); }
 .sidebar__files .input { min-height: var(--row); }
 @media (pointer: coarse) { .sidebar__files { --v-tree-row: 44px; } }
 
 /* One file over the whole width */
-.whole { height: 100%; padding: var(--space-md); background: var(--color-surface); }
+.whole { height: 100%; padding: 20px var(--page) var(--page); }
 /* Wiki and GitHub */
 @media (min-width: 761px) { .split--hub { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); } }
-.hub-detail { gap: var(--space-md); padding: var(--space-md); }
+.hub-detail { gap: var(--space-md); padding-top: 20px; }
 .hub-detail .panel { padding: var(--space-md); }
 .hub-rows button { height: auto; min-height: 3rem; padding-block: var(--space-xs); }
 .hub-rows__name { overflow: hidden; font-weight: var(--font-weight-semibold); text-overflow: ellipsis; }

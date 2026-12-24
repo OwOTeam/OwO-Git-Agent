@@ -1,0 +1,23 @@
+/* The guide. Both interfaces bring the window, the buttons and the colours. */
+.guide-place { margin-inline-end: auto; align-self: center; }
+.guide-hello { display: flex; gap: 16px; align-items: center; }
+.guide-hello > img { flex: none; }
+.guide-hello > p { margin: 0; }
+.guide-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: start; }
+.guide-scan > button { margin-top: 1.5rem; }
+.guide-found { display: grid; max-height: 240px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.guide-checks { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.guide-checks li { display: flex; flex-wrap: wrap; gap: var(--p-gap) 12px; align-items: center; }
+.guide-checks__text { display: grid; flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.tour { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--p-ink); overflow: hidden; }
+.tour::backdrop { background: none; }
+/* The shadow darkens everything except the place itself. */
+.tour__light { position: fixed; border-radius: var(--p-radius); box-shadow: 0 0 0 3px var(--p-accent), 0 0 0 200vmax var(--p-shade); transition: left var(--p-time), top var(--p-time), width var(--p-time), height var(--p-time); }
+.tour__card { position: fixed; display: grid; gap: var(--p-gap); width: min(400px, calc(100vw - 24px)); padding: 20px; border-radius: 16px; background: var(--p-field); box-shadow: var(--p-shadow); }
+.tour__card h2 { margin: 0; font-size: 1.0625rem; line-height: 1.35; }
+.tour__card p { margin: 0; }
+.tour__foot { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: flex-end; padding-top: 4px; }
+.tour__foot > span { margin-inline-end: auto; }
+@media (max-width: 480px) { .guide-scan { grid-template-columns: minmax(0, 1fr); } .guide-scan > button { margin-top: 0; justify-self: start; } }
+@media (forced-colors: active) { .tour__light { outline: 3px solid Highlight; } .tour__card { border: 1px solid; } }
+[data-motion='off'] .tour__light { transition: none; }

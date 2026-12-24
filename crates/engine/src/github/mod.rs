@@ -8,6 +8,7 @@ mod login;
 mod pulls;
 mod releases;
 mod repos;
+mod standing;
 
 use std::time::Duration;
 
@@ -28,6 +29,7 @@ pub use releases::{Asset, Release, ReleaseNotes, ReleasePage, ReleaseText};
 pub use repos::{NewRepository, Owner, Repository};
 /// What an uploaded file is passed on as.
 pub use reqwest::Body;
+pub use standing::{Relation, Standing};
 
 use crate::error::{EngineError, Result};
 

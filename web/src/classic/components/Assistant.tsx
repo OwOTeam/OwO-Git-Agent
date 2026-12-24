@@ -1,13 +1,16 @@
-import { SendHorizontal, Sparkles, Square, Trash2, X } from 'lucide-react';
+import { History, MessageCircle, SendHorizontal, Square, SquarePen, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { Project } from '../../api/types';
+import { Answer } from '../../features/chats/Answer';
+import { ChatList } from '../../features/chats/ChatList';
 import { useI18n } from '../../i18n';
 import { useAssistant } from '../../logic/assistant';
-import { Button, IconButton } from './ui';
+import { Button, Claim, IconButton, Loading } from './ui';
 
 export function Assistant({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useI18n();
-  const { messages, question, setQuestion, answer, ask, stop, clear, ideas } = useAssistant(project);
+  const assistant = useAssistant(project);
+  const { messages, question, setQuestion, answer, ask, stop, start, ideas, listed, setListed, current } = assistant;
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Braces matter: newer browsers return a promise here, and React would
@@ -19,15 +22,22 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
     <aside className="assistant" aria-label={t('assistant.title')}>
       <header>
         <h2>
-          <Sparkles size={18} aria-hidden /> {t('assistant.title')}
+          <MessageCircle size={18} aria-hidden />
+          <span>{listed ? t('chats.title') : (current?.title ?? t('assistant.title'))}</span>
         </h2>
-        {messages.length > 0 && answer === null && (
-          <IconButton icon={Trash2} label={t('assistant.clear')} onClick={clear} />
-        )}
+        <IconButton icon={SquarePen} label={t('chats.new')} disabled={answer !== null} onClick={start} />
+        <IconButton
+          icon={History}
+          label={t('chats.title')}
+          aria-pressed={listed}
+          disabled={answer !== null}
+          onClick={() => setListed(!listed)}
+        />
         <IconButton icon={X} label={t('common.close')} onClick={onClose} />
       </header>
       <div className="assistant__messages">
-        {messages.length === 0 && (
+        {listed && <ChatList assistant={assistant} />}
+        {!listed && messages.length === 0 && (
           <div className="stack">
             <p className="muted">{t('assistant.intro')}</p>
             {ideas.map((idea) => (
@@ -37,21 +47,29 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
             ))}
           </div>
         )}
-        {messages.map((message, index) => (
-          <div key={index} className={`message message--${message.speaker}`}>
-            {message.text}
-          </div>
-        ))}
-        {answer !== null && (
-          <div className="message message--assistant" aria-busy>
-            {answer || <span className="muted">{t('ai.thinking')}</span>}
-          </div>
+        {(listed ? [] : messages).map((message, index) =>
+          message.speaker === 'user' ? (
+            <p key={index} className="message message--user">
+              {message.text}
+            </p>
+          ) : (
+            <Claim key={index}>
+              <Answer text={message.text} />
+            </Claim>
+          ),
+        )}
+        {answer === '' && <Loading label={t('ai.thinking')} />}
+        {answer && (
+          <Claim busy>
+            <Answer text={answer} />
+          </Claim>
         )}
         <div ref={end} />
       </div>
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          setListed(false);
           void ask(question);
         }}
       >

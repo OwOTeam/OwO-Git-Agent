@@ -6,18 +6,24 @@ mod assist;
 mod board;
 mod branches;
 mod changes;
+mod chats;
 mod github;
 mod history;
 mod hosting;
 mod integration;
 mod logo;
+mod past;
 mod projects;
+mod remotes;
+mod rewrite;
 mod settings;
 mod signing;
 mod skills;
 mod stream;
 mod tags;
 mod talk;
+mod talks;
+mod terminals;
 mod wiki;
 
 use std::sync::Arc;
@@ -74,7 +80,13 @@ pub fn router(app: App) -> Router {
     let private = Router::new()
         .merge(projects::routes())
         .merge(changes::routes())
+        .merge(chats::routes())
         .merge(history::routes())
+        .merge(past::routes())
+        .merge(rewrite::routes())
+        .merge(remotes::routes())
+        .merge(talks::routes())
+        .merge(terminals::routes())
         .merge(branches::routes())
         .merge(integration::routes())
         .merge(assist::routes())

@@ -16,8 +16,10 @@ export default function Markdown({ project, file, before, after }: PreviewProps)
   // Pictures of the project, as they were in each version.
   const pictures = useMemo(() => {
     const from = (place: Place | null): LoadPicture => async (address) => {
-      const path = place && resolvePath(place.path, address);
-      return path ? readFile(project, { ...place, path }) : null;
+      if (!place) return null;
+      // In an archive, the picture is in there as well.
+      const path = resolvePath(place.entry ?? place.path, address);
+      return path ? readFile(project, place.entry ? { ...place, entry: path } : { ...place, path }) : null;
     };
     return { before: from(file.before), after: from(file.after) };
   }, [file.before?.commit, file.after?.commit, file.path, file.version, project]);

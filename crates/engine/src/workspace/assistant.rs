@@ -125,32 +125,6 @@ impl Workspace {
         let prompt = prompt::explain_strategy(language, &masked.mask(&facts), &incoming, &local);
         ask(&model, &request(prompt, Effort::Low), progress).await
     }
-
-    /// Answers a question about the project from a fresh snapshot.
-    pub async fn chat(
-        &self,
-        id: &str,
-        messages: Vec<Message>,
-        language: Language,
-        progress: &ProgressSender,
-    ) -> Result<String> {
-        let ends_with_question = messages
-            .last()
-            .is_some_and(|message| message.speaker == Speaker::User && !message.text.is_empty());
-        if !ends_with_question {
-            return Err(EngineError::code("bad_request"));
-        }
-        let repo = self.repo(id)?;
-        let model = self.model_for(&repo).await?;
-        let snapshot = snapshot(&Git::new(&repo.path)).await?;
-        let request = Request {
-            system: prompt::assistant(language, &repo.name, &snapshot),
-            messages,
-            schema: None,
-            effort: Effort::Medium,
-        };
-        ask(&model, &request, progress).await
-    }
 }
 
 fn request(prompt: Prompt, effort: Effort) -> Request {
@@ -182,7 +156,7 @@ async fn safe_changes(
     Ok(text)
 }
 
-async fn snapshot(git: &Git) -> Result<String> {
+pub(super) async fn snapshot(git: &Git) -> Result<String> {
     let mut masked = Masked::default();
     let status = git.status().await?;
     let operation = git.operation().await?;

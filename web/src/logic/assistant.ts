@@ -1,16 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChatMessage, Project } from '../api/types';
+import { api } from '../api/client';
+import type { Answered, Chat, ChatMessage, ChatSummary, Project } from '../api/types';
 import { useI18n } from '../i18n';
-import { useShell } from './shell';
+import { useResource } from '../lib/useResource';
+import { useAction, useShell } from './shell';
 
 /** Questions about the project. The model reads a snapshot and cannot act. */
 export function useAssistant(project: Project) {
   const { t, language } = useI18n();
-  const { assist, fail } = useShell();
+  const { assist, ask: askUser, confirm, fail, notify } = useShell();
+  const { busy, run } = useAction();
+  const base = `/projects/${project.id}/chats`;
+  const chats = useResource(base, () => api.get<ChatSummary[]>(base));
+  /** The conversation that goes on. `null` until the first answer. */
+  const [current, setCurrent] = useState<ChatSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState('');
   /** Text of the answer that is being written, or `null`. */
   const [answer, setAnswer] = useState<string | null>(null);
+  /** The list of earlier conversations takes the place of the current one. */
+  const [listed, setListed] = useState(false);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
@@ -28,9 +37,13 @@ export function useAssistant(project: Project) {
       setQuestion(text);
     };
     try {
-      const reply = await assist<string>(project, 'chat', { messages: next, language }, setAnswer, controller.signal);
-      if (reply) setMessages([...next, { speaker: 'assistant', text: reply }]);
-      else giveBack();
+      const body = { chat: current?.id ?? null, text: text.trim(), language };
+      const reply = await assist<Answered>(project, 'chat', body, setAnswer, controller.signal);
+      if (reply) {
+        setMessages([...next, { speaker: 'assistant', text: reply.text }]);
+        setCurrent(reply.chat);
+        void chats.reload();
+      } else giveBack();
     } catch (error) {
       giveBack();
       fail(error);
@@ -39,6 +52,62 @@ export function useAssistant(project: Project) {
       setAnswer(null);
     }
   };
+  const start = () => {
+    setCurrent(null);
+    setMessages([]);
+    setListed(false);
+  };
+  const open = (chat: ChatSummary) =>
+    run('open', async () => {
+      const found = await api.get<Chat>(`${base}/${chat.id}`);
+      setCurrent(chat);
+      setMessages(found.messages);
+      setListed(false);
+    });
+  const change = (chat: ChatSummary, part: Partial<Pick<ChatSummary, 'title' | 'archived'>>) =>
+    run('change', async () => {
+      const { title, archived } = { ...chat, ...part };
+      const changed = await api.put<ChatSummary>(`${base}/${chat.id}`, { title, archived });
+      if (current?.id === chat.id) setCurrent(changed);
+      await chats.reload();
+    });
+  const rename = async (chat: ChatSummary) => {
+    const reply = await askUser({
+      title: t('chats.rename_title'),
+      lines: [],
+      input: { label: t('chats.name'), value: chat.title },
+      confirm: t('git.rename'),
+      easy: true,
+    });
+    if (reply && reply.text !== chat.title) await change(chat, { title: reply.text });
+  };
+  const setArchived = async (chat: ChatSummary, archived: boolean) => {
+    if (!(await change(chat, { archived }))) return;
+    notify({
+      tone: 'ok',
+      title: t(archived ? 'chats.archived_done' : 'chats.unarchived_done', { title: chat.title }),
+      action: { label: t('common.undo'), run: () => void change(chat, { archived: !archived }) },
+    });
+  };
+  const remove = async (chat: ChatSummary) => {
+    const agreed = await confirm({
+      title: t('chats.delete_title'),
+      lines: [t('chats.delete_text')],
+      items: [chat.title],
+      confirm: t('chats.delete'),
+      danger: true,
+    });
+    if (!agreed) return;
+    await run('delete', async () => {
+      await api.remove(`${base}/${chat.id}`);
+      if (current?.id === chat.id) {
+        setCurrent(null);
+        setMessages([]);
+      }
+      await chats.reload();
+      notify({ tone: 'ok', title: t('chats.deleted') });
+    });
+  };
   return {
     messages,
     question,
@@ -46,7 +115,18 @@ export function useAssistant(project: Project) {
     answer,
     ask,
     stop: () => running.current?.abort(),
-    clear: () => setMessages([]),
+    start,
     ideas: ['summary', 'next', 'risk'].map((name) => t(`assistant.idea_${name}`)),
+    chats,
+    current,
+    listed,
+    setListed,
+    open,
+    rename,
+    setArchived,
+    remove,
+    busy: busy !== null,
   };
 }
+
+export type Assistant = ReturnType<typeof useAssistant>;

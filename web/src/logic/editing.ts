@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { FileDiff, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { currentLines, offsetOf, toLines, type Part } from '../lib/hunks';
+import { useAgree } from './agree';
 import { useAction, useShell } from './shell';
 
 interface Draft {
@@ -46,6 +47,7 @@ interface Options {
 export function useEditing({ project, path, staged, diff, allowed, onSaved }: Options) {
   const { t } = useI18n();
   const { notify } = useShell();
+  const agree = useAgree();
   const { busy, run } = useAction();
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const key = `${project.id}:${staged}:${path}`;
@@ -58,11 +60,18 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
 
   const replace = (first: number, old: string[], fresh: string[]) =>
     api.post(`/projects/${project.id}/edit`, { path, first, old, new: fresh });
-  const save = () => {
+  const save = async () => {
     if (!draft) return;
     const { first, lines } = draft.original;
     const fresh = toLines(draft.text);
-    void run('save', async () => {
+    const agreed = await agree({
+      title: t('edit.save_title'),
+      lines: [t(staged ? 'edit.save_text_staged' : 'edit.save_text')],
+      items: [path!],
+      confirm: t('common.save'),
+    });
+    if (!agreed) return;
+    await run('save', async () => {
       await replace(first, lines, fresh);
       drafts.delete(key);
       await onSaved();
@@ -99,7 +108,7 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
         },
         change: (text) => draft && set({ ...draft, text }),
         cancel: () => set(null),
-        save,
+        save: () => void save(),
       }
     : undefined;
   return { shown: draft?.diff ?? diff, editing };

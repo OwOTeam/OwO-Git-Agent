@@ -1,8 +1,15 @@
-import { Copy, NotebookPen, RefreshCw, TriangleAlert } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { MessageSquare, NotebookPen, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import type { Card, Project, Stage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS, STAGES, cardMark, describeCard, useBoard, useCard, type BoardState } from '../../logic/board';
+import { useCardMenu } from '../../logic/cardMenu';
+import { useMenu } from '../../logic/menu';
+import { useOpenTalk } from '../../logic/talk';
+import { Packed } from '../../parts/Packed';
+import { BoardHelp } from '../../features/board/BoardHelp';
+import { StagePick } from '../../features/board/StagePick';
+import { ReadFrom, TalkQuestion } from '../../features/board/TalkSources';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Disclose, Empty, Field, Icon, IconBtn, Loading, Problem, Statement } from '../kit';
@@ -12,17 +19,20 @@ export function BoardPane({ project }: { project: Project }) {
   const { t } = useI18n();
   const { asking } = useFrame();
   const state = useBoard(project);
+  const menu = useMenu();
+  const entries = useCardMenu(project, state);
+  const onMenu = (event: MouseEvent, card: Card) => menu.open(event, card.title, entries(card));
   const { saved, board, dropped } = state;
   const stages = board && (
     <div className="board">
-      <div className="lanes">
+      <Packed className="lanes">
         {state.columns.map((column) => (
-          <Lane key={column.stage} column={column} state={state} />
+          <Lane key={column.stage} column={column} state={state} onMenu={onMenu} />
         ))}
-      </div>
+      </Packed>
       {dropped.count > 0 && (
         <Disclose summary={`${t('board.stage_dropped')} ${dropped.count}`}>
-          <Cards column={dropped} state={state} />
+          <Cards column={dropped} state={state} onMenu={onMenu} />
         </Disclose>
       )}
     </div>
@@ -41,7 +51,7 @@ export function BoardPane({ project }: { project: Project }) {
         // While a conversation takes the left side, the board stays in view.
         right={asking ? stages : undefined}
       />
-      {state.card && <CardPanel key={state.card.id} card={state.card} state={state} />}
+      {state.card && <CardPanel key={state.card.id} project={project} card={state.card} state={state} />}
     </>
   );
 }
@@ -54,8 +64,9 @@ function Head({ state }: { state: BoardState }) {
   return (
     <div className="board-head">
       <Capture state={state} />
+      {state.sources.undecided && <TalkQuestion state={state.sources} />}
       <div className="row">
-        <Btn icon={RefreshCw} busy={reading} onClick={() => state.scan()}>
+        <Btn icon={RefreshCw} busy={reading} disabled={!state.sources.read.length} onClick={() => state.scan()}>
           {t('board.scan')}
         </Btn>
         {state.summarizing ? (
@@ -70,6 +81,8 @@ function Head({ state }: { state: BoardState }) {
             ? t('board.scanning')
             : board.scanned_at && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
         </span>
+        {!state.sources.undecided && <ReadFrom state={state.sources} />}
+        <BoardHelp />
       </div>
       {board.above && (
         <label className="pick">
@@ -97,7 +110,7 @@ function Head({ state }: { state: BoardState }) {
           </Btn>
         </Statement>
       )}
-      {board.cards.length === 0 && !reading && (
+      {board.cards.length === 0 && !reading && !state.sources.undecided && (
         <Empty icon={NotebookPen} title={t('board.none')}>
           <p className="muted">{t('board.none_text')}</p>
         </Empty>
@@ -116,14 +129,16 @@ function Capture({ state }: { state: BoardState }) {
         void state.add();
       }}
     >
-      <div className="inline">
+      <div className="capture-line">
         <input
+          ref={state.capture}
           className="inp"
           value={state.typed}
           placeholder={t('board.capture')}
           aria-label={t('board.capture')}
           onChange={(event) => state.setTyped(event.target.value)}
         />
+        <StagePick className="inp" state={state} />
         <Btn type="submit" kind="primary" busy={state.busy === 'add'} disabled={!state.typed.trim()}>
           {t('board.add')}
         </Btn>
@@ -153,7 +168,13 @@ function Capture({ state }: { state: BoardState }) {
 
 type ColumnState = BoardState['dropped'];
 
-function Lane({ column, state }: { column: ColumnState; state: BoardState }) {
+interface ColumnProps {
+  column: ColumnState;
+  state: BoardState;
+  onMenu: (event: MouseEvent, card: Card) => void;
+}
+
+function Lane({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
   const [over, setOver] = useState(false);
   return (
@@ -174,24 +195,36 @@ function Lane({ column, state }: { column: ColumnState; state: BoardState }) {
         state.move(event.dataTransfer.getData('text/plain'), column.stage);
       }}
     >
-      <h2>
-        {t(`board.stage_${column.stage}`)} <span className="muted">{column.count}</span>
-      </h2>
-      <Cards column={column} state={state} />
+      <div className="lane-title">
+        <h2>
+          {t(`board.stage_${column.stage}`)} <span className="muted">{column.count}</span>
+        </h2>
+        <IconBtn
+          icon={Plus}
+          label={t('board.add_to', { stage: t(`board.stage_${column.stage}`) })}
+          onClick={() => state.addTo(column.stage)}
+        />
+      </div>
+      <Cards column={column} state={state} onMenu={onMenu} />
     </section>
   );
 }
 
-function Cards({ column, state }: { column: ColumnState; state: BoardState }) {
+function Cards({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
   if (!column.count) return <p className="small muted">{t('board.empty_stage')}</p>;
   return (
     <>
-      <ul className="tickets">
+      <Packed as="ul" className="tickets">
         {column.cards.map((card) => (
-          <Ticket key={card.id} card={card} onOpen={() => state.open(card.id)} />
+          <Ticket
+            key={card.id}
+            card={card}
+            onOpen={() => state.open(card.id)}
+            onMenu={(event) => onMenu(event, card)}
+          />
         ))}
-      </ul>
+      </Packed>
       {column.cards.length < column.count && (
         <Btn small kind="quiet" onClick={column.showAll}>
           {t('board.show_all', { count: column.count })}
@@ -201,11 +234,17 @@ function Cards({ column, state }: { column: ColumnState; state: BoardState }) {
   );
 }
 
-function Ticket({ card, onOpen }: { card: Card; onOpen: () => void }) {
+interface CardProps {
+  card: Card;
+  onOpen: () => void;
+  onMenu: (event: MouseEvent) => void;
+}
+
+function Ticket({ card, onOpen, onMenu }: CardProps) {
   const { t, ago, dateTime } = useI18n();
   const mark = cardMark(card);
   return (
-    <li draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)}>
+    <li draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)} onContextMenu={onMenu}>
       <button type="button" className="ticket" onClick={onOpen}>
         <strong>{card.title}</strong>
         {card.note && <span className="ticket-note">{card.note}</span>}
@@ -228,9 +267,10 @@ function Ticket({ card, onOpen }: { card: Card; onOpen: () => void }) {
   );
 }
 
-function CardPanel({ card, state }: { card: Card; state: BoardState }) {
+function CardPanel({ project, card, state }: { project: Project; card: Card; state: BoardState }) {
+  const talk = useOpenTalk(project);
   const { t, dateTime } = useI18n();
-  const { draft, change, valid, save, drop, remove, copyCommand, close } = useCard(card, state);
+  const { draft, change, valid, save, drop, remove, close } = useCard(card, state);
   const element = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useEffect(() => {
@@ -307,7 +347,9 @@ function CardPanel({ card, state }: { card: Card; state: BoardState }) {
                     </span>
                     <p className="prose">{source.quote}</p>
                   </div>
-                  <IconBtn icon={Copy} label={t('board.resume')} onClick={() => copyCommand(source)} />
+                  <Btn small icon={MessageSquare} onClick={() => void talk.open(source)}>
+                    {t('talk.go_on')}
+                  </Btn>
                 </li>
               ))}
             </ul>

@@ -2,18 +2,22 @@ import DOMPurify from 'dompurify';
 import { Marked, type Token, type Tokens } from 'marked';
 import type { Block } from './blocks';
 
-const marked = new Marked({
-  gfm: true,
-  renderer: {
-    // A box that cannot be ticked is a sign, not a control.
-    checkbox: ({ checked }) => (checked ? '☑ ' : '☐ '),
-  },
-});
+const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
+
+const renderer = {
+  // A box that cannot be ticked is a sign, not a control.
+  checkbox: ({ checked }: Tokens.Checkbox) => (checked ? '☑ ' : '☐ '),
+  // Its language is only ever looked up by name, never used as a style.
+  code: ({ text, lang }: Tokens.Code) =>
+    `<pre><code data-lang="${escape(lang?.trim().split(/\s/)[0] ?? '')}">${escape(text)}\n</code></pre>\n`,
+};
+
+const marked = new Marked({ gfm: true, renderer });
 
 /** The same, and `[[Page]]` or `[[Words|Page]]` as in a wiki. */
 const wiki = new Marked({
   gfm: true,
-  renderer: { checkbox: ({ checked }) => (checked ? '☑ ' : '☐ ') },
+  renderer,
   extensions: [
     {
       name: 'wikiLink',
@@ -33,8 +37,6 @@ const wiki = new Marked({
     },
   ],
 });
-
-const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
@@ -88,6 +90,7 @@ export function buildBlock(html: string, { external, link: find }: Options): Doc
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'dialog', 'audio', 'video', 'source', 'picture'],
     FORBID_ATTR: ['style', 'class', 'id', 'name', 'srcset', 'background', 'tabindex', 'role'],
     ALLOW_DATA_ATTR: false,
+    ADD_ATTR: ['data-lang'],
     ALLOW_ARIA_ATTR: false,
   });
   if (!part) return document.createDocumentFragment();
@@ -132,6 +135,8 @@ export function buildBlock(html: string, { external, link: find }: Options): Doc
       image.replaceWith(note);
     } else {
       image.dataset.file = address;
+      // Without words of its own, the name says more than nothing.
+      if (!image.alt) image.alt = address.split('/').at(-1)!;
     }
   }
   for (const table of part.querySelectorAll('table')) {

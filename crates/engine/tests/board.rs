@@ -26,6 +26,13 @@ async fn fixture() -> Fixture {
     let repo = TestRepo::new();
     let home = tempfile::tempdir().unwrap();
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    workspace
+        .save_settings(Settings {
+            read_claude: Some(true),
+            read_codex: Some(true),
+            ..Settings::default()
+        })
+        .unwrap();
     let id = workspace.add(&repo.path).await.unwrap().id;
     Fixture {
         repo,
@@ -313,6 +320,8 @@ async fn a_model_tidies_the_board_and_can_be_undone() {
         .unwrap();
     let settings = Settings {
         default_provider: Some("custom".to_owned()),
+        read_claude: Some(true),
+        read_codex: Some(true),
         ..Settings::default()
     };
     fixture.workspace.save_settings(settings).unwrap();
@@ -350,4 +359,42 @@ async fn a_model_tidies_the_board_and_can_be_undone() {
 
     let board = fixture.workspace.forget_summary(&fixture.id).unwrap();
     assert!(board.overview.is_none() && board.cards[0].card.title.starts_with("Add a rate limit"));
+}
+
+#[tokio::test]
+async fn reads_nothing_before_the_user_agreed() {
+    let it = fixture().await;
+    let path = it.repo.path.clone();
+    let request = asked(&path, "2026-12-01T10:00:00.000Z", "Show the audit log");
+    let events = [request, answered("2026-12-01T11:00:00.000Z", REPLY)];
+    it.claude(&path, "a", &events);
+    let decide = |claude, codex| {
+        let settings = Settings {
+            read_claude: claude,
+            read_codex: codex,
+            ..Settings::default()
+        };
+        it.workspace.save_settings(settings).unwrap();
+    };
+    decide(None, None);
+    // Counted by their files, so that the question can say what it is about.
+    let sources = it.workspace.talk_sources().await.unwrap();
+    assert_eq!((sources[0].found, sources[0].talks), (true, 1));
+    assert!(!sources[1].found);
+    let board = it.scan().await;
+    assert_eq!((board.talks, board.cards.len()), (0, 0));
+    assert!(
+        it.workspace
+            .look_up(&it.id, "audit log")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    decide(Some(true), None);
+    assert_eq!(it.scan().await.talks, 1);
+    // Taking it back also takes back what was read.
+    decide(Some(false), Some(false));
+    let board = it.scan().await;
+    assert_eq!((board.talks, board.cards.len()), (0, 0));
 }

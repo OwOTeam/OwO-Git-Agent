@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
+import { useFileMenu } from '../../logic/menus';
 import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { Columns } from '../Columns';
@@ -15,6 +16,8 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
   const { showRight } = useFrame();
   const changes = useChanges(project, status, refresh);
   const { selection, diff, busy, stage, unstage, discard } = changes;
+  const unstagedMenu = useFileMenu({ project, onStage: (file) => stage([file]), onDiscard: (file) => discard([file]) });
+  const stagedMenu = useFileMenu({ project, onUnstage: (file) => unstage([file]) });
   const select = (path: string, staged: boolean) => {
     changes.select(path, staged);
     showRight();
@@ -56,6 +59,7 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
                 files={status.unstaged}
                 selected={selection && !selection.staged ? selection.path : null}
                 onSelect={(item) => select(item.path, false)}
+                menu={unstagedMenu.entries}
                 actions={(item) => (
                   <>
                     <IconBtn
@@ -92,6 +96,7 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
                 files={status.staged}
                 selected={selection?.staged ? selection.path : null}
                 onSelect={(item) => select(item.path, true)}
+                menu={stagedMenu.entries}
                 actions={(item) => (
                   <IconBtn
                     icon={Minus}

@@ -1,9 +1,11 @@
 import { ChevronRight, ChevronsDownUp } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChangeKind, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { TreeRow } from '../../lib/tree';
 import { useFiles } from '../../logic/files';
+import { useMenu } from '../../logic/menu';
+import { useTreeMenu } from '../../logic/menus';
 import { FileIcon, FolderIcon } from '../../parts/FileIcon';
 import { useKit } from '../../parts/kit';
 
@@ -28,6 +30,8 @@ export function FileTree({ project, opened, onOpen }: Props) {
   const { t } = useI18n();
   const { IconButton, Loading, Problem, names } = useKit();
   const state = useFiles(project, opened);
+  const menu = useMenu();
+  const entries = useTreeMenu(project, onOpen);
   const { rows, list, searching } = state;
   const box = useRef<HTMLDivElement>(null);
   /** The row the keyboard is at. Only this one can be reached with Tab. */
@@ -108,6 +112,10 @@ export function FileTree({ project, opened, onOpen }: Props) {
             opened={row.path === opened}
             reachable={row === active}
             onPress={() => press(row)}
+            onMenu={(event) => {
+              setAt(row.path);
+              menu.open(event, row.path, entries(row.path, row.folder, state.marks.kinds.get(row.path)));
+            }}
           />
         ))}
       </div>
@@ -124,9 +132,10 @@ interface RowProps {
   opened: boolean;
   reachable: boolean;
   onPress: () => void;
+  onMenu: (event: MouseEvent) => void;
 }
 
-function Row({ row, kind, inside, opened, reachable, onPress }: RowProps) {
+function Row({ row, kind, inside, opened, reachable, onPress, onMenu }: RowProps) {
   const { t } = useI18n();
   return (
     <div
@@ -141,6 +150,7 @@ function Row({ row, kind, inside, opened, reachable, onPress }: RowProps) {
       title={row.path}
       style={{ '--depth': row.depth } as CSSProperties}
       onClick={onPress}
+      onContextMenu={onMenu}
     >
       <span className="tree-row__fold">{row.folder && <ChevronRight size={14} aria-hidden data-open={row.open || undefined} />}</span>
       {row.folder ? <FolderIcon name={row.name} open={row.open} /> : <FileIcon path={row.path} />}

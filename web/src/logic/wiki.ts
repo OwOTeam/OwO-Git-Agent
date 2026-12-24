@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Project, Status, Wiki, WikiPage, WikiPlace } from '../api/types';
 import { useI18n } from '../i18n';
+import { announce } from '../lib/changed';
 import { mimeOf } from '../lib/formats';
 import { useResource } from '../lib/useResource';
 import { findPage } from '../lib/wiki';
@@ -30,7 +31,8 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
   const special = (kind: WikiPage['kind']) => pages.find((page) => page.kind === kind);
   const page = pages.find((item) => item.path === chosen) ?? special('home') ?? pages.find((item) => item.kind === 'page');
   const reload = async () => {
-    await Promise.all([wiki.reload(), refresh()]);
+    announce(project.id);
+    await wiki.reload();
   };
   const open = (path: string) => {
     choose(path);

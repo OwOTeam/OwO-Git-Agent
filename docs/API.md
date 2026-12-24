@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，109 个路径、127 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，143 个路径、166 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -56,6 +56,7 @@
 | `POST /links` | `{ path? }` → `{ url }`，可顺便添加项目 |
 | `POST /quit` | 停止服务 |
 | `GET`、`PUT /settings` | 读取、整体保存设置 |
+| `GET /folders`、`POST /folders/{name}/open` | 数据和设置所在的文件夹；在文件管理器中打开 `data` 或 `settings` |
 
 ## 项目
 
@@ -64,11 +65,13 @@
 | `GET /projects` | `{ projects, sublime_merge }` |
 | `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error }]` |
 | `GET /projects/summaries` | 所有项目的状态摘要 |
+| `GET /projects/standings` | GitHub 上的项目：公开或私有、所有者、`relation`（`own`、`organization`、`external` 或 `null`）、`fork_of`。没有登录时是空列表 |
 | `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可、wiki 文件夹；`path` 不可改 |
 | `DELETE /projects/{id}` | 从列表移除并返回该项；不碰文件夹 |
 | `POST /projects/restore` | 放回刚移除的项 |
 | `POST /projects/{id}/folder` | 在文件管理器中打开 |
 | `POST /discover/folder` | `{ folder }` → `[{ path, added }]` |
+| `POST /discover/dropped` | 拖进窗口的文件或文件夹在哪里：`{ name, folder, size?, modified?, children? }` → `[{ path, repository }]`。浏览器不提供路径，所以按名称、大小和修改时间查找，最多 4 秒 |
 | `GET /discover/sublime-merge` | 同上，来自 Sublime Merge |
 
 ## 仓库（前缀 `/projects/{id}`）
@@ -79,6 +82,7 @@
 | `GET /files` | `{ files, truncated }`：Git 跟踪的和没被忽略的文件，最多 50,000 个 |
 | `GET /diff?path&staged&untracked` | 一个文件的差异 |
 | `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |
+| `GET /archive?path&place&commit`、`GET /archive/file?…&entry` | 压缩包里的文件列表，和其中一个文件的原始字节。密码放在请求头 `x-archive-password`（UTF-8，百分号编码），不放在地址里，因为地址会进日志。需要密码时返回 `archive_password_needed`，不对时返回 `archive_password_wrong`。最多列出 2 万个文件，解开后超过 2 GB 返回 `archive_too_large` |
 | `POST /edit` | `{ path, first, old, new }`：把从第 `first` 行起的 `old` 换成 `new`，行内不含换行符。文件里不是 `old` 时返回 `file_changed` |
 | `POST /stage`、`POST /unstage` | `{ paths }` |
 | `POST /hunk` | `{ path, fingerprint, unstage }`；内容已变时返回 `git_outdated_view` |
@@ -103,6 +107,43 @@
 | `POST /stashes/{index}/apply` | 取回 → `{ result }` |
 | `DELETE /stashes/{index}` | 删除，保留备份 |
 | `GET /backups`、`POST /backups/{backup}/restore` | 列表、恢复 |
+
+### 回看和改写（前缀 `/projects/{id}`）
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /commits/{commit}/branches` | 历史里包含这个提交的分支，最多 200 个 |
+| `GET /blame?path&commit` | 逐行作者 `{ blocks, cut }`；不写 `commit` 时是文件夹里的内容 |
+| `GET /reflog` | 这台电脑上的操作记录，最多 200 条 |
+| `GET /contributors` | `{ people, others, commits }`，每个人带每周的数字，最多 100 人 |
+| `GET /compare?from&to` | `{ ahead, behind, commits, files }`，从 `from` 的角度看 `to` 多了什么 |
+| `GET /compare/diff?from&to&path&old_path` | 其中一个文件的差异 |
+| `POST /pick`、`POST /revert` | `{ commit }` → `{ result }` |
+| `POST /reset` | `{ commit, mode: "soft" \| "mixed" \| "hard" }` |
+| `GET /tidy` | 还没推送、可以整理的提交 `{ head, commits, more }`，旧的在前 |
+| `POST /tidy` | `{ head, steps: [{ commit, action: "keep" \| "join" \| "drop", message? }], autostash? }` → `{ result }`。`head` 已变时返回 `git_history_changed` |
+| `POST /ignore` | `{ path }`，写进 `.gitignore` |
+
+### 远程（前缀 `/projects/{id}`）
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET`、`POST /remotes` | 列表，地址里的密码不返回；添加 `{ name, url }` |
+| `POST /remotes/change` | `{ name, new_name, url? }`；`url` 为 `null` 时保留原地址 |
+| `POST /remotes/remove`、`POST /remotes/prune` | `{ name }`；去掉连接，或清理服务器上已删除的分支 |
+| `POST /branches/rename` | `{ name, new_name }` |
+| `POST /branches/upstream` | `{ name, upstream }`；`upstream` 为 `null` 时取消对应 |
+| `POST /branches/delete-remote` | `{ name }`，例如 `origin/old`，从服务器删除 |
+
+### 终端（前缀 `/projects/{id}/terminals`）
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET`、`POST` | 列表；新建 `{ columns, rows }`，每个项目和总数都有上限，超过时返回 `too_many_terminals` |
+| `GET /{terminal}/output?from` | 从第 `from` 个字节起的输出，类型 `application/octet-stream`，一直连着，终端结束时才结束 |
+| `POST /{terminal}/input` | `{ text }`，按发送的顺序写入 |
+| `POST /{terminal}/size` | `{ columns, rows }` |
+| `DELETE /{terminal}` | 结束 |
 
 ### 图标、标签和签名（前缀 `/projects/{id}`）
 
@@ -184,6 +225,8 @@
 
 ## 看板（前缀 `/projects/{id}/board`）
 
+`GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话。
+
 除 `/lookup` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above }`，卡片按时间从新到旧。
 
 | 方法与路径 | 内容 |
@@ -195,6 +238,8 @@
 | `PUT /cards/{card}` | 同上，修改或移动。`stage` 为 `dropped` 表示放弃 |
 | `DELETE /cards/{card}` | 只能删除自己记的；其他卡片返回 `bad_request`，请改为放弃 |
 | `DELETE /summary` | 撤销模型的归纳 |
+| `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话 |
+| `POST /talks/{agent}/{talk}/open` | 在 Claude 应用里打开，仅限 `claude` |
 
 ## 模型
 
@@ -206,6 +251,15 @@
 | `GET /providers/{id}/models` | 账号可用的模型名 |
 | `POST /providers/{id}/test` | 发一次很短的真实请求 → `{ answer }` |
 
+## 和模型的对话（前缀 `/projects/{id}/chats`）
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET` | `[{ id, title, updated_at, archived, messages }]`，最近的在前 |
+| `GET /{chat}` | 一个对话和全部消息 |
+| `PUT /{chat}` | `{ title, archived }` |
+| `DELETE /{chat}` | 永久删除 |
+
 ## AI 功能（前缀 `/projects/{id}/assist`）
 
 | 路径（均为 POST） | 请求 | 结果 |
@@ -213,7 +267,7 @@
 | `/commit-message` | `{ language }` | 字符串 |
 | `/integration` | `{ source, language }` | 字符串 |
 | `/conflict` | `{ path, language }` | `{ summary, checks, blocks }`，不写文件 |
-| `/chat` | `{ messages, language }` | 字符串 |
+| `/chat` | `{ chat?, text, language }` | `{ chat, text }`。不写 `chat` 时开始新对话；有回答后才保存 |
 | `/board` | `{ language }` | 整个看板。先重新读取对话；没有对话时返回 `no_conversations` |
 
 回答是 `application/x-ndjson`，每行一个 JSON：

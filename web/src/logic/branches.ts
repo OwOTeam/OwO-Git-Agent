@@ -2,8 +2,13 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type { Backup, Branch, Project, Stash, Status } from '../api/types';
 import { useI18n } from '../i18n';
+import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
+
+/** A branch on the same commit has nothing to bring in. */
+export const canIntegrate = (branch: Branch, status: Status) =>
+  !status.operation && status.head !== null && !branch.current && branch.head !== status.head;
 
 export function useBranches(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
@@ -17,6 +22,7 @@ export function useBranches(project: Project, status: Status, refresh: () => Pro
     () => api.get<Branch[]>(base),
     15_000,
   );
+  useChanged(project.id, branches.reload);
   const act = (id: string, action: () => Promise<unknown>) =>
     run(id, async () => {
       await action();
@@ -56,7 +62,9 @@ export function useBranches(project: Project, status: Status, refresh: () => Pro
     switchTo,
     remove,
     busy,
-    canIntegrate: !status.operation && status.head !== null,
+    canIntegrate: (branch: Branch) => canIntegrate(branch, status),
+    /** Nothing to merge in either direction, and worth saying so. */
+    isSame: (branch: Branch) => !branch.current && branch.head === status.head,
   };
 }
 

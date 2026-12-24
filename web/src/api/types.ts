@@ -1,6 +1,8 @@
 // Mirrors `docs/api/openapi.json`. The browser tests check real answers
 // against that file.
 
+import type { Label } from './moreTypes';
+
 export interface ErrorBody {
   code: string;
   message: string;
@@ -36,8 +38,14 @@ export interface Summary {
   upstream: string | null;
   ahead: number;
   behind: number;
+  /** Distinct files. The next three can add up to more. */
   changed: number;
+  staged: number;
+  modified: number;
+  untracked: number;
   conflicts: number;
+  /** The branch exists only here, although there is a remote. */
+  unpublished: boolean;
   operation: OperationKind | null;
   fetched_at: string | null;
   fetch_error: string | null;
@@ -127,6 +135,11 @@ export interface Commit {
 
 export interface CommitDetail extends Commit {
   message: string;
+  committer: string;
+  committer_email: string;
+  committed_at: string;
+  /** All branches and tags that point here. */
+  labels: Label[];
   files: FileChange[];
 }
 
@@ -254,6 +267,12 @@ export interface Settings {
   commit_language: Language;
   fetch_minutes: number;
   default_provider: string | null;
+  /** Ask before every action in the view of changes. */
+  confirm_changes: boolean;
+  guide_done: boolean;
+  /** Whether conversations may be read. `null` until the user decided. */
+  read_claude: boolean | null;
+  read_codex: boolean | null;
 }
 
 export interface Provider {
@@ -342,3 +361,4 @@ export type * from './hosting';
 export type * from './signing';
 export type * from './skills';
 export type * from './wiki';
+export * from './moreTypes';

@@ -48,6 +48,8 @@ start versions python3 scripts/check_versions.py
 start layers python3 scripts/check_layers.py
 # The rules for the glass interface: contrast, amount of colour, variables only.
 start glass-styles python3 scripts/check_ui.py web/src/glass/styles
+# The classic interface against the skill it follows, where that is installed.
+start classic-styles python3 scripts/check_classic.py
 # The exported conversation belongs to the owner and stays where it was put.
 start documents python3 scripts/check_docs_layout.py . --extra-root-allow 2026-12-23-owo-git-manager-需求分析.md
 finish

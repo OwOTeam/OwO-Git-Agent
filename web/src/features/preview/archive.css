@@ -1,0 +1,17 @@
+/* Files in an archive. Colours and sizes are the variables of preview.css. */
+.archive { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap); min-width: 0; }
+.archive__head { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; min-width: 0; }
+.archive__head strong { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.archive__list { display: grid; gap: 2px; margin: 0; padding: var(--v-gap-small); border: 1px solid var(--v-line); border-radius: var(--v-radius); background: var(--v-ground); list-style: none; }
+.archive__list[hidden] { display: none; }
+.archive__list button { display: flex; flex-wrap: wrap; gap: 4px var(--v-gap-small); align-items: center; width: 100%; min-height: var(--v-control-height); padding: 4px var(--v-gap-small); border: 0; border-radius: var(--v-radius-small); background: none; color: inherit; font: inherit; text-align: start; }
+.archive__list button:hover:not(:disabled) { background: var(--v-hover); }
+.archive__list button:disabled { cursor: default; }
+.archive__list button > :is(img, svg) { flex: none; }
+.archive__name { display: grid; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.archive__name small { color: var(--v-muted); font-size: var(--v-small); }
+.archive__size { flex: none; color: var(--v-muted); font-size: var(--v-small); font-variant-numeric: tabular-nums; }
+.archive__password { display: grid; gap: var(--v-gap); justify-items: start; max-width: 26rem; }
+.archive__password > label { width: 100%; }
+.archive__password p { margin: 0; }
+.archive__password [role='alert'] { color: var(--v-del); }

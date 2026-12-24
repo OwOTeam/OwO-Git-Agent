@@ -10,7 +10,7 @@ use owo_git_domain::board::find::{Context, find};
 use owo_git_domain::board::lookup::{Hit, Shown, lookup};
 use owo_git_domain::board::question::question;
 use owo_git_domain::board::summary::SummaryReply;
-use owo_git_domain::board::{Above, Board, Card, Origin, Overview, Stage, Talk};
+use owo_git_domain::board::{Above, Agent, Board, Card, Origin, Overview, Stage, Talk};
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
 use owo_git_domain::redact::Masked;
@@ -23,7 +23,7 @@ use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, ask, reply::j
 use crate::error::{EngineError, Result};
 use crate::git::{Git, LogQuery};
 use crate::store::{Home, read_json, write_json};
-use crate::talks::{Library, Place};
+use crate::talks::{Library, Place, Source};
 
 /// Open work without news for this long is resting.
 const RESTING_AFTER: i64 = 3 * 86_400;
@@ -37,7 +37,7 @@ const MAX_TITLE: usize = 200;
 const MAX_NOTE: usize = 4_000;
 
 pub(super) struct Boards {
-    library: Library,
+    pub(super) library: Library,
     /// A board is read, changed and saved as a whole.
     saving: Mutex<()>,
 }
@@ -96,6 +96,11 @@ impl Workspace {
     /// Reads the conversations about a project and brings the board up to date.
     /// `above` decides about the folder above from now on.
     pub async fn scan_board(&self, id: &str, above: Option<bool>) -> Result<BoardView> {
+        let settings = self.settings();
+        if settings.read_claude.is_none() && settings.read_codex.is_none() {
+            // Nobody has agreed or refused yet. What is there stays.
+            return self.board(id);
+        }
         let mut folder = self.load_board(id)?.above;
         folder.wanted = above.or(folder.wanted);
         let talks = self.talks(id, &mut folder).await?;
@@ -217,7 +222,25 @@ impl Workspace {
         })
     }
 
-    async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
+    /// Agents whose conversations the user lets this program read.
+    fn allowed_agents(&self) -> Vec<Agent> {
+        let settings = self.settings();
+        let answers = [
+            (Agent::Claude, settings.read_claude),
+            (Agent::Codex, settings.read_codex),
+        ];
+        let allowed = answers
+            .into_iter()
+            .filter(|(_, answer)| *answer == Some(true));
+        allowed.map(|(agent, _)| agent).collect()
+    }
+
+    /// Where conversations could be read. The answers are in the settings.
+    pub async fn talk_sources(&self) -> Result<Vec<Source>> {
+        self.boards.library.sources().await
+    }
+
+    pub(super) async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
         let repo = self.repo(id)?;
         let project = PathBuf::from(&repo.path);
         // Agents often work in further checkouts of the same repository.
@@ -231,7 +254,8 @@ impl Workspace {
         let others = self.repos().into_iter().filter(|other| other.id != repo.id);
         let others: Vec<PathBuf> = others.map(|other| PathBuf::from(other.path)).collect();
         let library = &self.boards.library;
-        let mut talks = library.talks(&places, &others).await?;
+        let allowed = self.allowed_agents();
+        let mut talks = library.talks(&places, &others, &allowed).await?;
         let parent = project.parent().map(Path::to_path_buf);
         // A folder that is a project itself has its own board.
         let Some(folder) = parent.filter(|parent| !others.contains(parent)) else {
@@ -243,7 +267,7 @@ impl Workspace {
             folder,
             below: false,
         };
-        let more = library.talks(&[place], &others).await?;
+        let more = library.talks(&[place], &others, &allowed).await?;
         above.talks = more.len();
         above.used = above.wanted.unwrap_or(talks.is_empty() && product);
         if above.used {
@@ -317,8 +341,13 @@ fn now_nanos() -> u128 {
     since_1970().as_nanos()
 }
 
-fn now() -> String {
+pub(super) fn now() -> String {
     rfc3339(now_seconds())
+}
+
+/// An id for something that begins now.
+pub(super) fn fingerprint_now(text: &str) -> String {
+    fingerprint(format!("{} {text}", now_nanos()).as_bytes())
 }
 
 fn schema() -> Value {

@@ -20,7 +20,7 @@ use macos as system;
 #[cfg(windows)]
 use windows as system;
 
-pub const NAME: &str = "OwO Git Agent";
+pub const NAME: &str = "OwO! Git Agent";
 
 pub fn install() -> Result<()> {
     let program = std::env::current_exe()?;

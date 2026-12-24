@@ -8,7 +8,7 @@ fn main() {
     println!("cargo:rerun-if-changed={}", dist.display());
     let index = dist.join("index.html");
     if !index.exists() {
-        let page = "<!doctype html><meta charset=utf-8><title>OwO Git Agent</title>\
+        let page = "<!doctype html><meta charset=utf-8><title>OwO! Git Agent</title>\
             <p>The interface is not built yet. Run <code>npm --prefix web run build</code> and build again.";
         let written = std::fs::create_dir_all(dist).and_then(|()| std::fs::write(index, page));
         if let Err(error) = written {

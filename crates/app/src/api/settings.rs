@@ -9,11 +9,13 @@ use owo_git_engine::ai::find_provider;
 use owo_git_engine::workspace::{ProviderChange, ProviderView};
 use serde_json::{Value, json};
 
-use super::{App, Json, Reply, reply};
+use super::{App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/settings", get(read).put(save))
+        .route("/folders", get(folders))
+        .route("/folders/{name}/open", post(open_folder))
         .route("/providers", get(providers))
         .route("/providers/{id}", put(save_provider))
         .route("/providers/{id}/key", delete(forget_key))
@@ -32,6 +34,27 @@ async fn save(State(app): State<App>, Json(settings): Json<Settings>) -> Reply<S
         return Err(EngineError::new("unknown_provider", id).into());
     }
     reply(app.workspace.save_settings(settings)?)
+}
+
+/// Where this program keeps its files. On macOS, both are the same folder.
+async fn folders(State(app): State<App>) -> Reply<Value> {
+    let home = app.workspace.home();
+    reply(json!({ "data": home.data, "settings": home.config }))
+}
+
+/// Shows one of them in the file manager. Any other folder is refused.
+async fn open_folder(State(app): State<App>, Path(name): Path<String>) -> Done {
+    let home = app.workspace.home();
+    let folder = match name.as_str() {
+        "data" => &home.data,
+        "settings" => &home.config,
+        _ => return Err(EngineError::new("bad_request", name).into()),
+    };
+    // Nothing may have been saved yet.
+    std::fs::create_dir_all(folder).map_err(EngineError::from)?;
+    open::that_detached(folder)
+        .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+    DONE
 }
 
 async fn providers(State(app): State<App>) -> Reply<Vec<ProviderView>> {

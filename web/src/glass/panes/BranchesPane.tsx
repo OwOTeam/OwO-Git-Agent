@@ -1,11 +1,15 @@
-import { Archive, ArchiveRestore, GitBranch, History, Search, ShieldCheck, Trash2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Cloud, Ellipsis, GitBranch, Search, Trash2 } from 'lucide-react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Branch } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { useBackups, useBranches, useStashes } from '../../logic/branches';
+import { useBranches } from '../../logic/branches';
+import { useMenu } from '../../logic/menu';
+import { useBranchMenu } from '../../logic/menus';
+import { useTools } from '../../logic/tools';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
-import { Btn, Empty, Icon, Loading, Problem, Seg } from '../kit';
+import { Btn, Empty, Icon, IconBtn, Loading, Problem, Seg } from '../kit';
+import { Backups, Stashes } from './KeptParts';
 import { Plan } from './Plan';
 import { Tags } from './TagsPart';
 import type { PaneProps } from './shared';
@@ -59,11 +63,28 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
   const state = useBranches(project, status, refresh);
   const { branches, local, remote, busy } = state;
   const all = branches.data ?? [];
+  const tools = useTools();
+  const menu = useMenu();
+  const { entries } = useBranchMenu({
+    project,
+    status,
+    branches: all,
+    onSwitch: state.switchTo,
+    onDelete: state.remove,
+    onIntegrate: (branch) => {
+      onSource(branch.name);
+      showRight();
+    },
+  });
+  const openMenu = (event: MouseEvent, branch: Branch) => menu.open(event, branch.name, entries(branch));
   const chosen = all.find((branch) => branch.name === source) ?? all.find((branch) => branch.current) ?? all[0];
-  const list = (title: string, rows: Branch[]) =>
-    rows.length > 0 && (
+  const list = (title: string, rows: Branch[], more?: ReactNode) =>
+    (rows.length > 0 || more) && (
       <section className="stack">
-        <h2>{title}</h2>
+        <div className="line">
+          <h2>{title}</h2>
+          {more}
+        </div>
         <ul className="rows" aria-label={title}>
           {rows.map((branch) => (
             <BranchRow
@@ -74,6 +95,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
                 onSource(branch.name);
                 showRight();
               }}
+              onMenu={(event) => openMenu(event, branch)}
             />
           ))}
         </ul>
@@ -116,7 +138,13 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
           {branches.error && <Problem error={branches.error} onRetry={branches.reload} />}
           {branches.loading && <Loading />}
           {list(t('branch.local'), local)}
-          {list(t('branch.remote'), remote)}
+          {list(
+            t('branch.remote'),
+            remote,
+            <Btn small kind="quiet" icon={Cloud} onClick={() => tools.open({ kind: 'remotes', project })}>
+              {t('remote.manage')}
+            </Btn>,
+          )}
         </>
       }
       rightKey={chosen?.name}
@@ -124,10 +152,11 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
       right={
         chosen ? (
           <>
-            <div className="line">
+            <div className="heading">
               <h2>{chosen.name}</h2>
               {chosen.current && <span className="tag ok">{t('branch.current')}</span>}
               {chosen.upstream_gone && <span className="tag open">{t('branch.gone')}</span>}
+              <IconBtn icon={Ellipsis} label={t('git.more')} onClick={(event) => openMenu(event, chosen)} />
             </div>
             <BranchFacts branch={chosen} />
             {!chosen.current && (
@@ -142,7 +171,8 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
                 )}
               </div>
             )}
-            {state.canIntegrate && !chosen.current && (
+            {state.isSame(chosen) && <p className="missing">{t('branch.same_commit')}</p>}
+            {state.canIntegrate(chosen) && (
               <Plan
                 key={`${chosen.name}:${chosen.head}:${status.head}`}
                 project={project}
@@ -161,14 +191,21 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
   );
 }
 
-function BranchRow({ branch, current, onSelect }: { branch: Branch; current: boolean; onSelect: () => void }) {
+interface RowProps {
+  branch: Branch;
+  current: boolean;
+  onSelect: () => void;
+  onMenu: (event: MouseEvent) => void;
+}
+
+function BranchRow({ branch, current, onSelect, onMenu }: RowProps) {
   const { t, ago } = useI18n();
   return (
-    <li>
+    <li onContextMenu={onMenu}>
       <button type="button" className="pickrow" aria-current={current || undefined} onClick={onSelect}>
         <span className="two">
           <span className="top-line">
-            <span className="name">{branch.name}</span>
+            <span className="name unclipped">{branch.name}</span>
             {branch.current && <span className="tag ok">{t('branch.current')}</span>}
           </span>
           <span className="small muted">
@@ -197,153 +234,5 @@ function BranchFacts({ branch }: { branch: Branch }) {
       )}
       {!branch.remote && !branch.upstream && <p className="missing">{t('branch.no_upstream')}</p>}
     </div>
-  );
-}
-
-function Stashes({ project, status, refresh, head }: PartProps) {
-  const { t, ago } = useI18n();
-  const { showRight } = useFrame();
-  const { stashes, message, setMessage, push, pop, drop, busy, canPush } = useStashes(project, status, refresh);
-  const [index, setIndex] = useState(0);
-  const all = stashes.data ?? [];
-  const chosen = all.find((stash) => stash.index === index) ?? all[0];
-  return (
-    <Columns
-      left={
-        <>
-          {head}
-          <p className="muted">{t('stash.hint')}</p>
-          <form
-            className="inline"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void push();
-            }}
-          >
-            <input
-              className="inp"
-              value={message}
-              placeholder={t('stash.placeholder')}
-              aria-label={t('stash.placeholder')}
-              onChange={(event) => setMessage(event.target.value)}
-            />
-            <Btn type="submit" busy={busy === 'push'} disabled={!canPush}>
-              {t('stash.push')}
-            </Btn>
-          </form>
-          {stashes.error && <Problem error={stashes.error} onRetry={stashes.reload} />}
-          <ul className="rows" aria-label={t('stash.short')} hidden={!all.length}>
-            {all.map((stash) => (
-              <li key={stash.index}>
-                <button
-                  type="button"
-                  className="pickrow"
-                  aria-current={stash === chosen || undefined}
-                  onClick={() => {
-                    setIndex(stash.index);
-                    showRight();
-                  }}
-                >
-                  <span className="two">
-                    <span className="name">{stash.message}</span>
-                    <span className="small muted">{ago(stash.date)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      }
-      rightKey={String(chosen?.index)}
-      rightLabel={t('stash.short')}
-      right={
-        chosen ? (
-          <>
-            <h2>{chosen.message}</h2>
-            <p className="muted">{ago(chosen.date)}</p>
-            <div className="row">
-              <Btn kind="primary" icon={ArchiveRestore} busy={busy === 'pop'} onClick={() => pop(chosen)}>
-                {t('stash.pop')}
-              </Btn>
-              <Btn kind="quiet" icon={Trash2} onClick={() => drop(chosen)}>
-                {t('stash.drop')}
-              </Btn>
-            </div>
-          </>
-        ) : (
-          <Empty icon={Archive} title={t('stash.empty')}>
-            <p className="muted">{t('stash.hint')}</p>
-          </Empty>
-        )
-      }
-    />
-  );
-}
-
-function Backups({ project, status, refresh, head }: PartProps) {
-  const { t, ago, dateTime } = useI18n();
-  const { showRight } = useFrame();
-  const { backups, shown, describe, restore, busy } = useBackups(project, status, refresh);
-  const [id, setId] = useState<string | null>(null);
-  const chosen = shown.find((backup) => backup.id === id) ?? shown[0];
-  return (
-    <Columns
-      left={
-        <>
-          {head}
-          <p className="muted">{t('backup.hint')}</p>
-          {backups.error && <Problem error={backups.error} onRetry={backups.reload} />}
-          <ul className="rows" aria-label={t('backup.title')} hidden={!shown.length}>
-            {shown.map((backup) => (
-              <li key={backup.id}>
-                <button
-                  type="button"
-                  className="pickrow"
-                  aria-current={backup === chosen || undefined}
-                  onClick={() => {
-                    setId(backup.id);
-                    showRight();
-                  }}
-                >
-                  <span className="two">
-                    <span className="name">
-                      {t(`backup.before_${backup.action}`)} {backup.branch}
-                    </span>
-                    <span className="small muted">
-                      {ago(backup.time)} · {backup.subject}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      }
-      rightKey={chosen?.id}
-      rightLabel={t('backup.title')}
-      right={
-        chosen ? (
-          <>
-            <h2>
-              {t(`backup.before_${chosen.action}`)} {chosen.branch}
-            </h2>
-            <p className="muted">{dateTime(chosen.time)}</p>
-            <div className="card stack">
-              <p>{describe(chosen)}</p>
-              <p className="mono muted">{chosen.commit}</p>
-            </div>
-            <div className="row">
-              <Btn kind="primary" icon={History} busy={busy === 'restore'} onClick={() => restore(chosen)}>
-                {t('backup.restore')}
-              </Btn>
-            </div>
-          </>
-        ) : (
-          <Empty icon={ShieldCheck} title={t('backup.empty')}>
-            <p className="muted">{t('backup.hint')}</p>
-          </Empty>
-        )
-      }
-    />
   );
 }

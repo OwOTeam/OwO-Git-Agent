@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { GitHubState, Project, Signing, SigningKey } from '../api/types';
 import { useI18n } from '../i18n';
+import { announceHosting } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -39,6 +40,13 @@ export function useSigning() {
   // While the user is on the page of GitHub, look whether they are done.
   const github = useResource('github', () => api.get<GitHubState>('/github'), waiting ? 2000 : 0);
   const login = github.data?.login ?? null;
+  // Undefined until it is known, so that opening this does not count as a change.
+  const account = github.data && (github.data.account?.login ?? null);
+  const before = useRef(account);
+  useEffect(() => {
+    if (before.current !== undefined && account !== undefined && account !== before.current) announceHosting();
+    if (account !== undefined) before.current = account;
+  }, [account]);
   useEffect(() => {
     setWaiting(login !== null);
   }, [login]);

@@ -1,5 +1,5 @@
 /* Board: columns that fold by the width of the area, not of the window */
-.board { container: board / inline-size; display: grid; gap: var(--space-md); align-content: start; padding: var(--space-md); }
+.board { container: board / inline-size; display: grid; gap: var(--space-md); align-content: start; padding: 20px var(--page) var(--page); }
 .board__top { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-lg); align-items: start; justify-content: space-between; }
 .board__capture { display: grid; flex: 1 1 320px; gap: var(--space-sm); min-width: 0; max-width: 640px; }
 .board__hits { width: 100%; }
@@ -12,8 +12,8 @@
 .board__notes .callout { max-width: 760px; }
 .board__hint { font-size: var(--font-size-label); }
 .board__columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); align-items: start; }
-.board__column { display: grid; gap: var(--space-sm); min-width: 0; padding: var(--space-sm); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); }
-.board__column--over { border-color: var(--color-primary); }
+.board__column { display: grid; gap: var(--space-sm); min-width: 0; padding: var(--space-sm); border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-surface-container-highest); }
+.board__column--over { border-color: var(--color-focus-ring); }
 .board__column h2 { padding: var(--space-xs) var(--space-sm); font-size: var(--font-size-body); }
 .board__empty { padding: var(--space-xs) var(--space-sm); font-size: var(--font-size-label); }
 .board__cards { display: grid; gap: var(--space-sm); }
@@ -23,7 +23,7 @@
 .board__title { font-weight: var(--font-weight-semibold); }
 .board__note { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .board__alike { display: flex; gap: var(--space-xs); align-items: start; font-size: var(--font-size-label); }
-.board__alike svg { flex: none; margin-top: 2px; color: var(--color-warning); }
+.board__alike svg { flex: none; margin-top: 2px; color: var(--color-warning-ink); }
 .board__dropped { display: grid; gap: var(--space-sm); }
 .board__dropped .board__cards { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); margin-top: var(--space-sm); }
 .board__part { gap: var(--space-sm); }

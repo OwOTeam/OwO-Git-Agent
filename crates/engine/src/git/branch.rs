@@ -46,7 +46,7 @@ impl Git {
         Ok(())
     }
 
-    async fn check_new_name(&self, name: &str) -> Result<()> {
+    pub(super) async fn check_new_name(&self, name: &str) -> Result<()> {
         check_revision(name).map_err(|_| EngineError::new("git_bad_name", name))?;
         self.run(&["check-ref-format", "--branch", name])
             .await

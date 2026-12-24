@@ -9,18 +9,22 @@ import {
   History,
   MessageCircle,
   SquareKanban,
+  SquareTerminal,
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Project, Summary } from '../api/types';
+import type { Project, Standing, Summary } from '../api/types';
 import { useI18n } from '../i18n';
+import { TerminalDock } from '../features/terminal/Dock';
 import { onTabKeys } from '../lib/tabKeys';
 import { useAssistant } from '../logic/assistant';
 import { FileView } from '../features/files/FileView';
 import { GitHubView } from '../features/github/GitHubView';
 import { WikiView } from '../features/wiki/WikiView';
 import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/project';
+import { useTools } from '../logic/tools';
+import { StandingMark, StandingTags } from '../parts/Standing';
 import { Bar } from './Bar';
 import { Columns } from './Columns';
 import { FrameProvider } from './frame';
@@ -48,6 +52,7 @@ const ICONS: Record<Tab, LucideIcon> = {
 interface Props {
   project: Project;
   summary: Summary | undefined;
+  standing: Standing | undefined;
   onChanged: () => Promise<void>;
   covered: boolean;
   file: OpenedFile | null;
@@ -55,10 +60,12 @@ interface Props {
   sideToggle: ReactNode;
 }
 
-export function ProjectFrame({ project, summary, onChanged, covered, sideToggle, file, onCloseFile }: Props) {
+export function ProjectFrame({ project, summary, standing, onChanged, covered, sideToggle, file, onCloseFile }: Props) {
   const { t } = useI18n();
   const state = useProject(project, summary, onChanged, file);
   const assistant = useAssistant(project);
+  const { terminals, showTerminal } = useTools();
+  const typing = terminals.has(project.id);
   const [asking, setAsking] = useState(false);
   /** Which side is visible where only one fits. */
   const [see, setSee] = useState<'left' | 'right'>('left');
@@ -88,109 +95,130 @@ export function ProjectFrame({ project, summary, onChanged, covered, sideToggle,
 
   return (
     <div className="work" data-see={see}>
-      <Toolbar
-        inert={covered}
-        start={
-          <>
-            {sideToggle}
-            {see === 'right' && (
-              <IconBtn icon={ChevronLeft} label={t('common.back')} className="narrow" glass onClick={() => setSee('left')} />
-            )}
-            <div className="title">
-              <h1 title={project.path} id="view-title">
-                {project.name}
-              </h1>
-              {data && (
-                <button type="button" className="branch" onClick={() => go('branches')}>
-                  <Icon of={GitBranch} />
-                  <span>{state.branchName}</span>
-                </button>
+      <div className="stage">
+        <Toolbar
+          inert={covered}
+          start={
+            <>
+              {sideToggle}
+              {see === 'right' && (
+                <IconBtn icon={ChevronLeft} label={t('common.back')} className="narrow" glass onClick={() => setSee('left')} />
               )}
-            </div>
-          </>
-        }
-        center={
-          <Seg
-            glass
-            tabs="main"
-            className="views"
-            label={t('common.views')}
-            value={tab}
-            options={options}
-            onChange={go}
-          />
-        }
-        end={
-          <>
-            <SyncButton state={state} />
-            <Btn
+              <div className="title">
+                <div className="title-line">
+                  <h1 title={project.path} id="view-title">
+                    {project.name}
+                  </h1>
+                  {standing && <StandingTags standing={standing} />}
+                </div>
+                <div className="title-line">
+                  {data && (
+                    <button type="button" className="branch" onClick={() => go('branches')}>
+                      <Icon of={GitBranch} />
+                      <span>{state.branchName}</span>
+                    </button>
+                  )}
+                  {/* Where there is no room for the words above. */}
+                  {standing && <StandingMark standing={standing} />}
+                </div>
+              </div>
+            </>
+          }
+          center={
+            <Seg
               glass
-              icon={MessageCircle}
-              className="ask"
-              title={t('assistant.short')}
-              aria-pressed={asking}
-              onClick={() => {
-                setAsking(!asking);
-                setSee('left');
-              }}
-            >
-              {t('assistant.short')}
-            </Btn>
-          </>
-        }
-      />
-      <div className="body" inert={covered}>
-        <FrameProvider value={{ assistant, asking, showRight: () => setSee('right') }}>
-          {!common && (
-            <Columns
-              left={status.error ? <Problem error={status.error} onRetry={status.reload} /> : <Loading />}
+              tabs="main"
+              className="views"
+              label={t('common.views')}
+              value={tab}
+              options={options}
+              onChange={go}
             />
-          )}
-          {common && tab === 'conflicts' && <ConflictsPane {...common} />}
-          {common && tab === 'changes' && (
-            <ChangesPane {...common} banner={common.status.operation && <Waiting {...common} />} />
-          )}
-          {common && tab === 'history' && <HistoryPane {...common} />}
-          {common && tab === 'branches' && (
-            <BranchesPane
-              {...common}
-              banner={common.status.operation && <Waiting {...common} />}
-              source={source}
-              onSource={setSource}
-            />
-          )}
-          {common && tab === 'file' && file && (
-            <FileView key={file.path} project={project} path={file.path} refresh={refresh} onClose={onCloseFile} />
-          )}
-          {common && tab === 'board' && <BoardPane project={project} />}
-          {common && tab === 'wiki' && <WikiView {...common} onChanged={onChanged} />}
-          {common && tab === 'github' && <GitHubView {...common} />}
-        </FrameProvider>
-      </div>
-      <Bar as="nav" height="--tab" className="tabs glass thick" aria-label={t('common.views')} inert={covered}>
-        <div className="tab-set" role="tablist" aria-label={t('common.views')} onKeyDown={onTabKeys}>
-          {options
-            .filter((option) => first.includes(option.id))
-            .map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="tab"
-                aria-selected={option.id === tab}
-                aria-controls="main"
-                tabIndex={option.id === tab || (option.id === first[0] && more.includes(tab)) ? 0 : -1}
-                onClick={() => go(option.id)}
+          }
+          end={
+            <>
+              <SyncButton state={state} />
+              <IconBtn
+                glass
+                icon={SquareTerminal}
+                className="wide"
+                label={t(typing ? 'terminal.hide' : 'terminal.open')}
+                aria-pressed={typing}
+                data-tour="terminal"
+                onClick={() => showTerminal(project, !typing)}
+              />
+              <Btn
+                glass
+                icon={MessageCircle}
+                className="ask"
+                data-tour="ask"
+                title={t('assistant.short')}
+                aria-pressed={asking}
+                onClick={() => {
+                  setAsking(!asking);
+                  setSee('left');
+                }}
               >
-                <Icon of={ICONS[option.id]} />
-                <span>
-                  {option.label}
-                  {option.count ? ` ${option.count}` : ''}
-                </span>
-              </button>
-            ))}
+                {t('assistant.short')}
+              </Btn>
+            </>
+          }
+        />
+        <div className="body" inert={covered}>
+          <FrameProvider value={{ assistant, asking, showRight: () => setSee('right') }}>
+            {!common && (
+              <Columns
+                left={status.error ? <Problem error={status.error} onRetry={status.reload} /> : <Loading />}
+              />
+            )}
+            {common && tab === 'conflicts' && <ConflictsPane {...common} />}
+            {common && tab === 'changes' && (
+              <ChangesPane {...common} banner={common.status.operation && <Waiting {...common} />} />
+            )}
+            {common && tab === 'history' && <HistoryPane {...common} />}
+            {common && tab === 'branches' && (
+              <BranchesPane
+                {...common}
+                banner={common.status.operation && <Waiting {...common} />}
+                source={source}
+                onSource={setSource}
+              />
+            )}
+            {common && tab === 'file' && file && (
+              <FileView key={file.path} project={project} path={file.path} onClose={onCloseFile} />
+            )}
+            {common && tab === 'board' && <BoardPane project={project} />}
+            {common && tab === 'wiki' && <WikiView {...common} onChanged={onChanged} />}
+            {common && tab === 'github' && <GitHubView {...common} />}
+          </FrameProvider>
         </div>
-        <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={go} />
-      </Bar>
+        <Bar as="nav" height="--tab" className="tabs glass thick" aria-label={t('common.views')} inert={covered}>
+          <div className="tab-set" role="tablist" aria-label={t('common.views')} onKeyDown={onTabKeys}>
+            {options
+              .filter((option) => first.includes(option.id))
+              .map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={option.id === tab}
+                  data-tour={`view-${option.id}`}
+                  aria-controls="main"
+                  tabIndex={option.id === tab || (option.id === first[0] && more.includes(tab)) ? 0 : -1}
+                  onClick={() => go(option.id)}
+                >
+                  <Icon of={ICONS[option.id]} />
+                  <span>
+                    {option.label}
+                    {option.count ? ` ${option.count}` : ''}
+                  </span>
+                </button>
+              ))}
+          </div>
+          <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={go} />
+        </Bar>
+      </div>
+      <TerminalDock project={project} inert={covered} />
     </div>
   );
 }

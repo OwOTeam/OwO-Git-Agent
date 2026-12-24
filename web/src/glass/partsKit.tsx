@@ -3,13 +3,29 @@ import type { Kit } from '../parts/kit';
 import { Columns } from './Columns';
 import { useFrame } from './frame';
 import { Btn, Empty, Field, Icon, IconBtn, Loading, Problem, Seg } from './kit';
+import { Diff, Files } from './panes/shared';
+import { Window } from './Window';
 
-const TONES = { good: 'good', active: 'ok', plain: '', warning: 'bad', problem: 'fail' } as const;
+const TONES = {
+  good: 'good',
+  active: 'ok',
+  plain: '',
+  warning: 'bad',
+  problem: 'fail',
+  open: 'open',
+  tag: 'label',
+} as const;
 
 /** The shared parts in Apple style. */
 export const kit: Kit = {
   Button: ({ label, ...rest }) => <Btn aria-label={label} {...rest} />,
-  IconButton: IconBtn,
+  IconButton: ({ icon, busy, disabled, ...rest }) => (
+    <IconBtn icon={icon} disabled={disabled || busy} aria-busy={busy || undefined} {...rest} />
+  ),
+  Window,
+  Empty,
+  Files,
+  Diff,
   Field,
   Choice: ({ label, hint, children }) => (
     <div className="choice">
@@ -47,7 +63,6 @@ export const kit: Kit = {
   Loading,
   Problem,
   Views: Seg,
-  Empty,
   Panes: ({ left, right, rightKey, rightLabel }) => (
     <Columns left={<div className="stack hub">{left}</div>} right={right ?? <span />} rightKey={rightKey} rightLabel={rightLabel} />
   ),
@@ -83,5 +98,6 @@ export const kit: Kit = {
     raw: 'raw',
     row: 'row',
     stack: 'stack',
+    menu: 'menu',
   },
 };

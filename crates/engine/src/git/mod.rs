@@ -12,6 +12,9 @@ mod content;
 mod files;
 mod inspect;
 mod integrate;
+mod past;
+mod remote;
+mod rewrite;
 mod run;
 mod signature;
 mod sync;
@@ -27,6 +30,8 @@ pub use conflict::{ConflictFile, ConflictOverview, Resolution, Side, SideRole, W
 pub use content::Place;
 pub use inspect::{CommitDetail, CommitRef, LogPage, LogQuery, Operation, OperationKind};
 pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
+pub use past::Comparison;
+pub use rewrite::{ResetMode, Unpublished};
 pub use run::git_version;
 pub use sync::PushMode;
 pub use tag::NewTag;

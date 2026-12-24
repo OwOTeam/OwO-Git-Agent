@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "OwO Git Agent",
+  "title": "OwO! Git Agent",
   "version": "0.1.0",
   "description": "Local interface of the service. All times are UTC."
  },
@@ -229,6 +229,68 @@
     }
    }
   },
+  "/folders": {
+   "get": {
+    "summary": "Where this program keeps its files",
+    "operationId": "getFolders",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "data",
+          "settings"
+         ],
+         "properties": {
+          "data": {
+           "type": "string"
+          },
+          "settings": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/folders/{name}/open": {
+   "post": {
+    "summary": "Shows one of these folders in the file manager",
+    "operationId": "postFoldersNameOpen",
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "data",
+        "settings"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects": {
    "get": {
     "summary": "The project list",
@@ -359,6 +421,30 @@
          "type": "array",
          "items": {
           "$ref": "#/components/schemas/Summary"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/standings": {
+   "get": {
+    "summary": "Public or private, and whose, for the projects on GitHub",
+    "operationId": "getProjectsStandings",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Standing"
          }
         }
        }
@@ -551,6 +637,62 @@
     }
    }
   },
+  "/discover/dropped": {
+   "post": {
+    "summary": "Finds a file or folder that was dropped on the window",
+    "operationId": "postDiscoverDropped",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Dropped"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "path",
+           "repository"
+          ],
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "repository": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "description": "Top folder of the repository that contains it"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/discover/sublime-merge": {
    "get": {
     "summary": "Projects known to Sublime Merge",
@@ -699,6 +841,149 @@
       "name": "commit",
       "in": "query",
       "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {}
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/archive": {
+   "get": {
+    "summary": "Files in an archive",
+    "operationId": "listArchive",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "folder",
+        "staged",
+        "commit"
+       ]
+      }
+     },
+     {
+      "name": "commit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "x-archive-password",
+      "in": "header",
+      "required": false,
+      "description": "Percent-encoded UTF-8. Never part of the address, because addresses are logged.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArchiveListing"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/archive/file": {
+   "get": {
+    "summary": "One file of an archive",
+    "operationId": "readArchiveFile",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "folder",
+        "staged",
+        "commit"
+       ]
+      }
+     },
+     {
+      "name": "commit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "entry",
+      "in": "query",
+      "required": true,
+      "description": "Path inside of the archive",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "x-archive-password",
+      "in": "header",
+      "required": false,
+      "description": "Percent-encoded UTF-8. Never part of the address, because addresses are logged.",
       "schema": {
        "type": "string"
       }
@@ -2709,35 +2994,22 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-         "messages",
+         "text",
          "language"
         ],
         "properties": {
-         "messages": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "additionalProperties": false,
-           "required": [
-            "speaker",
-            "text"
-           ],
-           "properties": {
-            "speaker": {
-             "type": "string",
-             "enum": [
-              "user",
-              "assistant"
-             ]
-            },
-            "text": {
-             "type": "string"
-            }
-           }
-          }
-         },
          "language": {
           "$ref": "#/components/schemas/Language"
+         },
+         "chat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "The conversation it belongs to. Without it, a new one begins"
+         },
+         "text": {
+          "type": "string"
          }
         }
        }
@@ -2800,7 +3072,20 @@
              ]
             },
             "result": {
-             "type": "string"
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "chat",
+              "text"
+             ],
+             "properties": {
+              "chat": {
+               "$ref": "#/components/schemas/ChatSummary"
+              },
+              "text": {
+               "type": "string"
+              }
+             }
             }
            }
           },
@@ -2827,6 +3112,169 @@
         }
        }
       }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/chats": {
+   "get": {
+    "summary": "Earlier conversations with the model, latest first",
+    "operationId": "getProjectsIdChats",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ChatSummary"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/chats/{chat}": {
+   "get": {
+    "summary": "One conversation",
+    "operationId": "getProjectsIdChatsChat",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "chat",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Chat"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Rename or archive a conversation",
+    "operationId": "putProjectsIdChatsChat",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "chat",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "title",
+         "archived"
+        ],
+        "properties": {
+         "title": {
+          "type": "string"
+         },
+         "archived": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSummary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Delete a conversation for good",
+    "operationId": "deleteProjectsIdChatsChat",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "chat",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -4408,6 +4856,1434 @@
            }
           }
          ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/commits/{commit}/branches": {
+   "get": {
+    "summary": "Branches that contain a commit",
+    "operationId": "getProjectsIdCommitsCommitBranches",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "commit",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Label"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/blame": {
+   "get": {
+    "summary": "Which commit each line of a file comes from",
+    "operationId": "getProjectsIdBlame",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "commit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Blame"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/reflog": {
+   "get": {
+    "summary": "Where HEAD was before, newest first",
+    "operationId": "getProjectsIdReflog",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ReflogStep"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/contributors": {
+   "get": {
+    "summary": "Who worked on the current branch, and when",
+    "operationId": "getProjectsContributors",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Contributors"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/compare": {
+   "get": {
+    "summary": "What one branch has that another does not",
+    "operationId": "getProjectsIdCompare",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Comparison"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/compare/diff": {
+   "get": {
+    "summary": "Difference of one file between two branches",
+    "operationId": "getProjectsIdCompareDiff",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "old_path",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileDiff"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/pick": {
+   "post": {
+    "summary": "Repeat a commit on the current branch",
+    "operationId": "postProjectsIdPick",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commit"
+        ],
+        "properties": {
+         "commit": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntegrationResult"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/revert": {
+   "post": {
+    "summary": "Take back a commit with a new one",
+    "operationId": "postProjectsIdRevert",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commit"
+        ],
+        "properties": {
+         "commit": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntegrationResult"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/reset": {
+   "post": {
+    "summary": "Move the current branch to a commit",
+    "operationId": "postProjectsIdReset",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commit",
+         "mode"
+        ],
+        "properties": {
+         "commit": {
+          "type": "string"
+         },
+         "mode": {
+          "type": "string",
+          "enum": [
+           "soft",
+           "mixed",
+           "hard"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tidy": {
+   "get": {
+    "summary": "Commits that only exist here, oldest first",
+    "operationId": "getProjectsIdTidy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Unpublished"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Reorder, join, reword or drop these commits",
+    "operationId": "postProjectsIdTidy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "head",
+         "steps"
+        ],
+        "properties": {
+         "head": {
+          "type": "string"
+         },
+         "steps": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "commit",
+            "action"
+           ],
+           "properties": {
+            "commit": {
+             "type": "string"
+            },
+            "action": {
+             "type": "string",
+             "enum": [
+              "keep",
+              "join",
+              "drop"
+             ]
+            },
+            "message": {
+             "anyOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           }
+          }
+         },
+         "autostash": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntegrationResult"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore": {
+   "post": {
+    "summary": "Add an untracked file to .gitignore",
+    "operationId": "postProjectsIdIgnore",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/remotes": {
+   "get": {
+    "summary": "Remotes with their addresses, without passwords",
+    "operationId": "getProjectsIdRemotes",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Remote"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Add a remote",
+    "operationId": "postProjectsIdRemotes",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "url"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "url": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/remotes/change": {
+   "post": {
+    "summary": "Rename a remote or change its address",
+    "operationId": "postProjectsIdRemotesChange",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "new_name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "new_name": {
+          "type": "string"
+         },
+         "url": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/remotes/remove": {
+   "post": {
+    "summary": "Remove a remote from this repository",
+    "operationId": "postProjectsIdRemotesRemove",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/remotes/prune": {
+   "post": {
+    "summary": "Forget branches that were deleted on the remote",
+    "operationId": "postProjectsIdRemotesPrune",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/branches/rename": {
+   "post": {
+    "summary": "Rename a local branch",
+    "operationId": "postProjectsIdBranchesRename",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "new_name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "new_name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/branches/upstream": {
+   "post": {
+    "summary": "Choose the remote branch for pull and push",
+    "operationId": "postProjectsIdBranchesUpstream",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "upstream": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/branches/delete-remote": {
+   "post": {
+    "summary": "Delete a branch on the remote",
+    "operationId": "postProjectsIdBranchesDeleteRemote",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/talks/{agent}/{talk}": {
+   "get": {
+    "summary": "Read a conversation again",
+    "operationId": "getProjectsIdBoardTalksAgentTalk",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "talk",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TalkPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/talks/{agent}/{talk}/open": {
+   "post": {
+    "summary": "Open a conversation in the Claude app",
+    "operationId": "postProjectsIdBoardTalksAgentTalkOpen",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "talk",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/terminals": {
+   "get": {
+    "summary": "Open terminals of a project",
+    "operationId": "getProjectsIdTerminals",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Terminal"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Open a shell in the folder of a project",
+    "operationId": "postProjectsIdTerminals",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "columns",
+         "rows"
+        ],
+        "properties": {
+         "columns": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "rows": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Terminal"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/terminals/{terminal}": {
+   "delete": {
+    "summary": "Close a terminal and end its shell",
+    "operationId": "deleteProjectsIdTerminalsTerminal",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "terminal",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/terminals/{terminal}/input": {
+   "post": {
+    "summary": "Type into a terminal",
+    "operationId": "postProjectsIdTerminalsTerminalInput",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "terminal",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "text"
+        ],
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/terminals/{terminal}/size": {
+   "post": {
+    "summary": "Tell a terminal its size",
+    "operationId": "postProjectsIdTerminalsTerminalSize",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "terminal",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "columns",
+         "rows"
+        ],
+        "properties": {
+         "columns": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "rows": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/terminals/{terminal}/output": {
+   "get": {
+    "summary": "Follow the output of a terminal",
+    "operationId": "getProjectsIdTerminalsTerminalOutput",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "terminal",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Bytes as they come",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/talk-sources": {
+   "get": {
+    "summary": "Where conversations with agents are on this computer. Only counts files",
+    "operationId": "getTalkSources",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "agent",
+           "folder",
+           "found",
+           "talks"
+          ],
+          "properties": {
+           "agent": {
+            "type": "string",
+            "enum": [
+             "claude",
+             "codex"
+            ]
+           },
+           "folder": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "found": {
+            "type": "boolean"
+           },
+           "talks": {
+            "type": "integer",
+            "minimum": 0
+           }
+          }
+         }
         }
        }
       }
@@ -6405,7 +8281,11 @@
      "conflicts",
      "operation",
      "fetched_at",
-     "fetch_error"
+     "fetch_error",
+     "staged",
+     "modified",
+     "untracked",
+     "unpublished"
     ],
     "properties": {
      "id": {
@@ -6486,6 +8366,67 @@
        {
         "type": "null"
        }
+      ]
+     },
+     "staged": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "modified": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "untracked": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "unpublished": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Standing": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "owner",
+     "name",
+     "private",
+     "relation",
+     "fork_of"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Of the project"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "private": {
+      "type": "boolean"
+     },
+     "relation": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "own",
+       "organization",
+       "external",
+       null
+      ],
+      "description": "`own` includes organizations that the account runs. `null` if GitHub does not tell"
+     },
+     "fork_of": {
+      "type": [
+       "string",
+       "null"
       ]
      }
     }
@@ -6858,7 +8799,11 @@
      "refs",
      "subject",
      "message",
-     "files"
+     "files",
+     "committer",
+     "committer_email",
+     "committed_at",
+     "labels"
     ],
     "properties": {
      "id": {
@@ -6896,6 +8841,22 @@
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/FileChange"
+      }
+     },
+     "committer": {
+      "type": "string"
+     },
+     "committer_email": {
+      "type": "string"
+     },
+     "committed_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "labels": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Label"
       }
      }
     }
@@ -7456,7 +9417,11 @@
      "language",
      "commit_language",
      "fetch_minutes",
-     "default_provider"
+     "default_provider",
+     "confirm_changes",
+     "guide_done",
+     "read_claude",
+     "read_codex"
     ],
     "properties": {
      "interface": {
@@ -7508,6 +9473,26 @@
         "type": "null"
        }
       ]
+     },
+     "confirm_changes": {
+      "type": "boolean"
+     },
+     "guide_done": {
+      "type": "boolean"
+     },
+     "read_claude": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Whether conversations of this agent may be read. `null` until the user decided"
+     },
+     "read_codex": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Whether conversations of this agent may be read. `null` until the user decided"
      }
     }
    },
@@ -8798,6 +10783,507 @@
      }
     }
    },
+   "Label": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "name",
+     "current"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "branch",
+       "remote",
+       "tag"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "current": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Blame": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "blocks",
+     "cut"
+    ],
+    "properties": {
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "commit",
+        "author",
+        "date",
+        "subject",
+        "first",
+        "lines"
+       ],
+       "properties": {
+        "commit": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "author": {
+         "type": "string"
+        },
+        "date": {
+         "type": "string"
+        },
+        "subject": {
+         "type": "string"
+        },
+        "first": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "lines": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "cut": {
+      "type": "boolean"
+     }
+    }
+   },
+   "ReflogStep": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commit",
+     "date",
+     "action",
+     "detail",
+     "subject"
+    ],
+    "properties": {
+     "commit": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "action": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     }
+    }
+   },
+   "Comparison": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "ahead",
+     "behind",
+     "commits",
+     "files"
+    ],
+    "properties": {
+     "ahead": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "behind": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "commits": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Commit"
+      }
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/FileChange"
+      }
+     }
+    }
+   },
+   "Unpublished": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "head",
+     "commits",
+     "more"
+    ],
+    "properties": {
+     "head": {
+      "type": "string"
+     },
+     "commits": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Commit"
+      }
+     },
+     "more": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Remote": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "url",
+     "push_url",
+     "hides_password"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "push_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "hides_password": {
+      "type": "boolean"
+     }
+    }
+   },
+   "TalkPage": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "title",
+     "updated_at",
+     "messages",
+     "first",
+     "total"
+    ],
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "role",
+        "at",
+        "text",
+        "tools"
+       ],
+       "properties": {
+        "role": {
+         "type": "string",
+         "enum": [
+          "user",
+          "agent"
+         ]
+        },
+        "at": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        },
+        "tools": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "name",
+           "count"
+          ],
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 0
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "first": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "total": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "Terminal": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "running"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "running": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Contributors": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "people",
+     "others",
+     "commits"
+    ],
+    "properties": {
+     "people": {
+      "type": "array",
+      "description": "Most commits first, at most 100",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "name",
+        "emails",
+        "commits",
+        "added",
+        "removed",
+        "weeks"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "emails": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "commits": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "added": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "removed": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "weeks": {
+         "type": "array",
+         "description": "Only weeks with commits, oldest first",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "start",
+           "commits",
+           "added",
+           "removed"
+          ],
+          "properties": {
+           "start": {
+            "type": "string",
+            "description": "The Monday, such as 2026-12-21"
+           },
+           "commits": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "added": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "removed": {
+            "type": "integer",
+            "minimum": 0
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "others": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many people are not listed"
+     },
+     "commits": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "Dropped": {
+    "type": "object",
+    "description": "What a browser tells about it, which never includes the path",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "folder"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "folder": {
+      "type": "boolean"
+     },
+     "size": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0
+     },
+     "modified": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Milliseconds since 1970, of files only"
+     },
+     "children": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Dropped"
+      }
+     }
+    }
+   },
+   "ChatSummary": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "updated_at",
+     "archived",
+     "messages"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "archived": {
+      "type": "boolean"
+     },
+     "messages": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many"
+     }
+    }
+   },
+   "Chat": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "created_at",
+     "updated_at",
+     "archived",
+     "messages"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "archived": {
+      "type": "boolean"
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "speaker",
+        "text"
+       ],
+       "properties": {
+        "speaker": {
+         "type": "string",
+         "enum": [
+          "user",
+          "assistant"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
    "WikiPlace": {
     "type": "string",
     "enum": [
@@ -9848,6 +12334,77 @@
      },
      "earlier": {
       "type": "integer"
+     }
+    }
+   },
+   "ArchiveEntry": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "size",
+     "folder",
+     "locked",
+     "checksum"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "folder": {
+      "type": "boolean"
+     },
+     "locked": {
+      "type": "boolean",
+      "description": "Its content needs a password"
+     },
+     "checksum": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The same for the same content. Null where only the password would tell"
+     }
+    }
+   },
+   "ArchiveListing": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "entries",
+     "truncated",
+     "locked"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "zip",
+       "7z",
+       "tar",
+       "gz",
+       "bz2",
+       "xz",
+       "zst"
+      ]
+     },
+     "entries": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ArchiveEntry"
+      }
+     },
+     "truncated": {
+      "type": "boolean"
+     },
+     "locked": {
+      "type": "boolean",
+      "description": "Some content cannot be read without the password"
      }
     }
    }

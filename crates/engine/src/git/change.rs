@@ -67,6 +67,29 @@ impl Git {
         Ok(())
     }
 
+    /// Adds a file to `.gitignore` at the top of the project. Only for files Git
+    /// does not know yet: for others, the entry would have no effect.
+    pub async fn ignore(&self, path: &str) -> Result<()> {
+        self.inside(path)?;
+        let known = self.run(&["ls-files", "-z", "--", path]).await?;
+        if !known.is_empty() {
+            return Err(EngineError::new("git_already_tracked", path));
+        }
+        let file = self.path().join(".gitignore");
+        let mut text = match tokio::fs::read_to_string(&file).await {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(error) => return Err(error.into()),
+        };
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(&ignore_line(path));
+        text.push('\n');
+        tokio::fs::write(&file, text).await?;
+        Ok(())
+    }
+
     /// Throws away changes in the working folder, but keeps a way back:
     /// tracked files go into a backup, untracked files into a folder inside
     /// `.git`. Returns that folder if something was moved there.
@@ -124,5 +147,34 @@ impl Git {
             self.run(&args).await?;
         }
         Ok(())
+    }
+}
+
+/// The line of `.gitignore` that means exactly this path.
+fn ignore_line(path: &str) -> String {
+    let mut line = String::from("/");
+    for letter in path.chars() {
+        if matches!(letter, '*' | '?' | '[' | '\\') {
+            line.push('\\');
+        }
+        line.push(letter);
+    }
+    // Git ignores spaces at the end unless they are marked.
+    if line.ends_with(' ') {
+        line.pop();
+        line.push_str("\\ ");
+    }
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ignore_line;
+
+    #[test]
+    fn ignores_one_path_and_nothing_else() {
+        assert_eq!(ignore_line("a/b c.txt"), "/a/b c.txt");
+        assert_eq!(ignore_line("a[1]*.txt"), "/a\\[1]\\*.txt");
+        assert_eq!(ignore_line("x "), "/x\\ ");
     }
 }

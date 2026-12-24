@@ -5,7 +5,6 @@ use axum::response::Response;
 use axum::routing::post;
 use axum::{Extension, Router};
 use owo_git_domain::model::Language;
-use owo_git_engine::ai::Message;
 use serde::Deserialize;
 
 use super::stream::stream;
@@ -85,7 +84,9 @@ async fn integration(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChatRequest {
-    messages: Vec<Message>,
+    /// The conversation it belongs to. Without it, a new one begins.
+    chat: Option<String>,
+    text: String,
     language: Language,
 }
 
@@ -96,9 +97,9 @@ async fn chat(
     Json(body): Json<ChatRequest>,
 ) -> Response {
     stream(trace, async move |progress| {
-        let answer = app
-            .workspace
-            .chat(&id, body.messages, body.language, &progress);
-        answer.await
+        let chat = body.chat.as_deref();
+        app.workspace
+            .ask_about(&id, chat, &body.text, body.language, &progress)
+            .await
     })
 }

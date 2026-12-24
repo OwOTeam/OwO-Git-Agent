@@ -170,3 +170,54 @@ for (const look of LOOKS) {
     await check(page, `${ui}-board-${name}-3-card`);
   });
 }
+
+test('asks before it reads conversations, and says whose they are', async ({ page, world, ui }) => {
+  const repo = shop(world);
+  talks(world, repo);
+  await open(page, world, [repo]);
+  const settings = await call(page, 'GET', '/settings');
+  await call(page, 'PUT', '/settings', { ...settings, read_claude: null, read_codex: null });
+  await page.reload();
+  await openBoard(page);
+  await expect(page.getByText('Sort your conversations onto the board?')).toBeVisible();
+  await expect(page.locator('.talk-sources')).toContainText('3 conversations');
+  await expect(page.locator('.talk-sources')).toContainText('agents/claude/projects');
+  await expect(card(page, 'Done', 'User list')).toHaveCount(0);
+  await check(page, `${ui}-board-question`);
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(card(page, 'Done', 'User list')).toBeVisible();
+  await expect(page.getByText('from Claude', { exact: true })).toBeVisible();
+
+  // The answer can be changed at any time.
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  const choice = page.getByRole('dialog').getByRole('switch', { name: /Claude/ });
+  await expect(choice).toBeChecked();
+  await expect(page.getByRole('dialog').getByRole('switch', { name: /Codex/ })).toBeDisabled();
+  await check(page, `${ui}-board-sources`);
+  await choice.uncheck();
+  await page.keyboard.press('Escape');
+  await expect(card(page, 'Done', 'User list')).toHaveCount(0);
+  await expect(page.getByText('No conversations are read')).toBeVisible();
+});
+
+test('explains the marks, and cards go straight into a column', async ({ page, world, ui }) => {
+  await open(page, world, [shop(world)]);
+  await openBoard(page);
+  await page.getByRole('button', { name: 'How it works' }).click();
+  const help = page.getByRole('dialog', { name: 'How the board works' });
+  await expect(help.getByRole('row').filter({ hasText: '[WIP]' })).toContainText('In progress');
+  await expect(help).toContainText('CLAUDE.md');
+  await check(page, `${ui}-board-help`);
+  await page.keyboard.press('Escape');
+
+  const field = page.getByLabel('Note an idea');
+  await field.fill('Write the manual');
+  await page.getByLabel('Column').selectOption({ label: 'Planned' });
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(card(page, 'Planned', 'Write the manual')).toBeVisible();
+  await lane(page, 'In progress').getByRole('button', { name: 'Add to “In progress”' }).click();
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Translate it');
+  await page.keyboard.press('Enter');
+  await expect(card(page, 'In progress', 'Translate it')).toBeVisible();
+});

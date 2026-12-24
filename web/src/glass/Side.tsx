@@ -1,6 +1,4 @@
 import {
-  ArrowDown,
-  ArrowUp,
   ChevronDown,
   ChevronRight,
   FolderPlus,
@@ -11,20 +9,24 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
-import type { Project, Summary } from '../api/types';
+import { useState, type MouseEvent } from 'react';
+import type { Project, Standing, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { filterProjects, groupProjects } from '../lib/filter';
 import { shortcut } from '../lib/platform';
 import { FileTree } from '../features/files/FileTree';
 import { describeSummary, useClosedGroups, useTreeOpen } from '../logic/projects';
 import { useShell } from '../logic/shell';
+import { useSidebarMenus } from '../logic/sidebarMenus';
+import { ProjectStates } from '../parts/ProjectStates';
+import { StandingMark } from '../parts/Standing';
 import { ProjectLogo } from '../features/pictures';
 import { Icon, IconBtn } from './kit';
 
 interface Props {
   projects: Project[];
   summaries: Map<string, Summary>;
+  standings: Map<string, Standing>;
   selected: string | null;
   inert: boolean;
   /** The project whose files are shown below the list. */
@@ -34,11 +36,26 @@ interface Props {
   onSelect: (id: string) => void;
   onAdd: () => void;
   onEdit: (project: Project) => void;
+  onChanged: () => Promise<void>;
   onClose: () => void;
 }
 
 /** Projects in at most two levels: groups and what is in them. */
-export function Side({ projects, summaries, selected, inert, project, file, onOpenFile, onSelect, onAdd, onEdit, onClose }: Props) {
+export function Side({
+  projects,
+  summaries,
+  standings,
+  selected,
+  inert,
+  project,
+  file,
+  onOpenFile,
+  onSelect,
+  onAdd,
+  onEdit,
+  onChanged,
+  onClose,
+}: Props) {
   const { t, language } = useI18n();
   const { openSettings } = useShell();
   const [query, setQuery] = useState('');
@@ -46,14 +63,17 @@ export function Side({ projects, summaries, selected, inert, project, file, onOp
   const tree = useTreeOpen();
   const hits = filterProjects(projects, query);
   const { pinned, groups } = groupProjects(hits, language);
+  const menus = useSidebarMenus({ folded, groups, onSelect, onEdit, onChanged });
   const row = (project: Project) => (
     <Row
       key={project.id}
       project={project}
       summary={summaries.get(project.id)}
+      standing={standings.get(project.id)}
       current={project.id === selected}
       onSelect={() => onSelect(project.id)}
       onEdit={() => onEdit(project)}
+      onMenu={(event) => menus.project(event, project)}
     />
   );
   return (
@@ -61,10 +81,15 @@ export function Side({ projects, summaries, selected, inert, project, file, onOp
       <div className="side-top">
         <strong>{t('sidebar.label')}</strong>
         <IconBtn icon={FolderPlus} label={t('sidebar.add')} onClick={onAdd} />
-        <IconBtn icon={Settings2} label={t('settings.title')} onClick={() => openSettings('general')} />
+        <IconBtn
+          icon={Settings2}
+          label={t('settings.title')}
+          data-tour="settings"
+          onClick={() => openSettings('general')}
+        />
         <IconBtn icon={X} label={t('sidebar.close')} className="narrow" onClick={onClose} />
       </div>
-      <div className="find">
+      <div className="find" data-tour="find">
         <Icon of={Search} />
         <input
           type="search"
@@ -88,7 +113,7 @@ export function Side({ projects, summaries, selected, inert, project, file, onOp
           </span>
         )}
       </div>
-      <div className="grow scroll">
+      <div className="grow scroll" data-tour="projects">
         {pinned.length > 0 && (
           <section>
             <h2 className="group">
@@ -102,7 +127,7 @@ export function Side({ projects, summaries, selected, inert, project, file, onOp
           const open = query !== '' || !folded.isClosed(group.name);
           return (
             <section key={group.name}>
-              <h2>
+              <h2 onContextMenu={(event) => menus.group(event, group)}>
                 <button type="button" className="group" aria-expanded={open} onClick={() => folded.toggle(group.name)}>
                   <Icon of={open ? ChevronDown : ChevronRight} />
                   <span>{group.name || t('sidebar.no_group')}</span>
@@ -115,7 +140,7 @@ export function Side({ projects, summaries, selected, inert, project, file, onOp
         {projects.length > 0 && hits.length === 0 && <p className="hint">{t('sidebar.no_hits', { query })}</p>}
       </div>
       {project && (
-        <section className="side-files" data-open={tree.open || undefined}>
+        <section className="side-files" data-tour="files" data-open={tree.open || undefined}>
           <h2>
             <button type="button" className="group" aria-expanded={tree.open} onClick={tree.toggle}>
               <Icon of={tree.open ? ChevronDown : ChevronRight} />
@@ -132,15 +157,17 @@ export function Side({ projects, summaries, selected, inert, project, file, onOp
 interface RowProps {
   project: Project;
   summary: Summary | undefined;
+  standing: Standing | undefined;
   current: boolean;
   onSelect: () => void;
   onEdit: () => void;
+  onMenu: (event: MouseEvent) => void;
 }
 
-function Row({ project, summary, current, onSelect, onEdit }: RowProps) {
+function Row({ project, summary, standing, current, onSelect, onEdit, onMenu }: RowProps) {
   const { t } = useI18n();
   return (
-    <li className="proj">
+    <li className="proj" onContextMenu={onMenu} data-tour={current ? 'project' : undefined}>
       <button
         type="button"
         className="side-b"
@@ -150,10 +177,13 @@ function Row({ project, summary, current, onSelect, onEdit }: RowProps) {
       >
         <ProjectLogo project={project} />
         <span className="who">
-          <span>{project.name}</span>
+          <span className="who-name">
+            <span>{project.name}</span>
+            {standing && <StandingMark standing={standing} />}
+          </span>
           <small>{summary && describeSummary(summary, t)}</small>
+          {summary && <ProjectStates summary={summary} />}
         </span>
-        {summary && !summary.error && <Marks summary={summary} />}
         {summary?.error && (
           <span className="marks">
             <span className="tag bad">
@@ -169,37 +199,5 @@ function Row({ project, summary, current, onSelect, onEdit }: RowProps) {
         onClick={onEdit}
       />
     </li>
-  );
-}
-
-/** A label only for conflicts: everything else is information, so plain numbers. */
-function Marks({ summary }: { summary: Summary }) {
-  const { t } = useI18n();
-  return (
-    <span className="marks">
-      {summary.conflicts > 0 && (
-        <span className="tag late" title={t('sidebar.conflicts', { count: summary.conflicts })}>
-          <Icon of={TriangleAlert} />
-          {summary.conflicts}
-        </span>
-      )}
-      {summary.behind > 0 && (
-        <span className="num" title={t('sidebar.behind', { count: summary.behind })}>
-          <Icon of={ArrowDown} />
-          {summary.behind}
-        </span>
-      )}
-      {summary.ahead > 0 && (
-        <span className="num" title={t('sidebar.ahead', { count: summary.ahead })}>
-          <Icon of={ArrowUp} />
-          {summary.ahead}
-        </span>
-      )}
-      {summary.changed > 0 && (
-        <span className="num" title={t('sidebar.changed', { count: summary.changed })}>
-          {summary.changed}
-        </span>
-      )}
-    </span>
   );
 }

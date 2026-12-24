@@ -11,7 +11,8 @@ export interface PreviewProps extends Contents {
 }
 
 // Each kind is loaded when it is needed: most files are plain text.
-const PREVIEWS: Record<Format, ReturnType<typeof lazy<(props: PreviewProps) => ReactNode>>> = {
+const Archive = lazy(() => import('./Archive'));
+const PREVIEWS: Record<Exclude<Format, 'archive'>, ReturnType<typeof lazy<(props: PreviewProps) => ReactNode>>> = {
   markdown: lazy(() => import('./Markdown')),
   diagram: lazy(() => import('./Diagram')),
   svg: lazy(() => import('./Picture')),
@@ -36,6 +37,7 @@ export function FileContent({ project, file, children }: { project: Project; fil
   const [view, setView] = useState(() => localStorage.getItem(KEY) ?? 'preview');
   const format = formatOf(file.path);
   if (!format) return children;
+  if (format === 'archive') return <Packed project={project} file={file} />;
   const choice = hasSource(file.path);
   const change = (next: string) => {
     setView(next);
@@ -61,7 +63,25 @@ export function FileContent({ project, file, children }: { project: Project; fil
   );
 }
 
-function Preview({ project, file, format }: { project: Project; file: ChangedFile; format: Format }) {
+/** Only its list is loaded, not all of its bytes. */
+function Packed(props: { project: Project; file: ChangedFile }) {
+  const { Loading } = useKit();
+  return (
+    <Suspense fallback={<Loading />}>
+      <Archive {...props} />
+    </Suspense>
+  );
+}
+
+function Preview({
+  project,
+  file,
+  format,
+}: {
+  project: Project;
+  file: ChangedFile;
+  format: Exclude<Format, 'archive'>;
+}) {
   const { t } = useI18n();
   const { Loading, Problem } = useKit();
   const contents = useContents(project, file);

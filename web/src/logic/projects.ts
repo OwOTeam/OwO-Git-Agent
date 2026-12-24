@@ -46,22 +46,14 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
   };
 }
 
-/** Name, group, pin and AI permission of a project, and the way off the list. */
-export function useProjectSettings(project: Project, onChanged: () => Promise<void>, onClose: () => void) {
+/** The way off the list, from the settings of a project or from its menu. */
+export function useRemoveProject(onChanged: () => Promise<void>, onDone?: () => void) {
   const { t } = useI18n();
   const { confirm, notify, fail } = useShell();
   const { busy, run } = useAction();
-  const [draft, setDraft] = useState(project);
-
-  const save = () =>
-    run('save', async () => {
-      await api.put(`/projects/${project.id}`, { ...draft, name: draft.name.trim(), group: draft.group.trim() });
-      await onChanged();
-      onClose();
-    });
   // Losing a project by a stray click is the reason this program exists: ask
   // first, say what stays, and offer a way back.
-  const remove = async () => {
+  const remove = async (project: Project) => {
     const agreed = await confirm({
       title: t('project.remove_title', { project: project.name }),
       lines: [t('project.remove_text')],
@@ -73,7 +65,7 @@ export function useProjectSettings(project: Project, onChanged: () => Promise<vo
     await run('remove', async () => {
       const removed = await api.remove<Project>(`/projects/${project.id}`);
       await onChanged();
-      onClose();
+      onDone?.();
       notify({
         tone: 'ok',
         title: t('project.removed', { project: project.name }),
@@ -84,14 +76,29 @@ export function useProjectSettings(project: Project, onChanged: () => Promise<vo
       });
     });
   };
+  return { remove, busy };
+}
+
+/** Name, group, pin and AI permission of a project. */
+export function useProjectSettings(project: Project, onChanged: () => Promise<void>, onClose: () => void) {
+  const { busy, run } = useAction();
+  const removal = useRemoveProject(onChanged, onClose);
+  const [draft, setDraft] = useState(project);
+
+  const save = () =>
+    run('save', async () => {
+      await api.put(`/projects/${project.id}`, { ...draft, name: draft.name.trim(), group: draft.group.trim() });
+      await onChanged();
+      onClose();
+    });
   return {
     draft,
     change: (part: Partial<Project>) => setDraft({ ...draft, ...part }),
     valid: draft.name.trim() !== '',
     save,
-    remove,
+    remove: () => removal.remove(project),
     openFolder: () => run('folder', () => api.post(`/projects/${project.id}/folder`)),
-    busy,
+    busy: busy ?? removal.busy,
   };
 }
 
@@ -116,12 +123,17 @@ function readClosed(): string[] {
 /** Groups the user folded up stay that way. */
 export function useClosedGroups() {
   const [closed, setClosed] = useState(readClosed);
-  const toggle = (name: string) => {
-    const next = closed.includes(name) ? closed.filter((other) => other !== name) : [...closed, name];
+  const change = (next: string[]) => {
     setClosed(next);
     localStorage.setItem(CLOSED_KEY, JSON.stringify(next));
   };
-  return { isClosed: (name: string) => closed.includes(name), toggle };
+  return {
+    isClosed: (name: string) => closed.includes(name),
+    toggle: (name: string) =>
+      change(closed.includes(name) ? closed.filter((other) => other !== name) : [...closed, name]),
+    /** Closes exactly these. */
+    setClosed: change,
+  };
 }
 
 const TREE_KEY = 'owo-files';

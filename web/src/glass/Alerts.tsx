@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import { useShell } from '../logic/shell';
+import { QuestionBody } from '../features/QuestionBody';
+import { useQuestion } from '../logic/question';
+import type { Shell } from '../logic/shell';
 import { Btn } from './kit';
 
 /** Questions that have to be answered first, in the middle of the window. */
@@ -10,26 +13,8 @@ export function Alerts() {
   return (
     <>
       {question && (
-        <Alert title={question.title} onCancel={() => question.answer(false)}>
-          {question.lines.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-          {question.items && (
-            <ul className="raw">
-              {question.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          )}
-          <div className="choices">
-            <Btn data-focus onClick={() => question.answer(false)}>
-              {t('common.cancel')}
-            </Btn>
-            <Btn kind={question.danger ? 'danger' : 'primary'} onClick={() => question.answer(true)}>
-              {question.confirm}
-            </Btn>
-          </div>
-        </Alert>
+        // A question that follows another one starts afresh.
+        <Asked key={question.title} question={question} />
       )}
       {consent && (
         <Alert title={t('consent.title', { project: consent.project.name })} onCancel={() => consent.answer(null)}>
@@ -51,6 +36,46 @@ export function Alerts() {
         </Alert>
       )}
     </>
+  );
+}
+
+function Asked({ question }: { question: NonNullable<Shell['question']> }) {
+  const { t } = useI18n();
+  const state = useQuestion(question);
+  return (
+    <Alert title={question.title} onCancel={state.cancel}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          state.agree();
+        }}
+      >
+        {question.lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        {question.items && (
+          <ul className="raw">
+            {question.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
+        <QuestionBody question={question} state={state} />
+        <div className="choices">
+          <Btn data-focus={question.easy || question.input ? undefined : ''} onClick={state.cancel}>
+            {t('common.cancel')}
+          </Btn>
+          <Btn
+            type="submit"
+            kind={question.danger ? 'danger' : 'primary'}
+            disabled={!state.ready}
+            data-focus={question.easy && !question.input ? '' : undefined}
+          >
+            {question.confirm}
+          </Btn>
+        </div>
+      </form>
+    </Alert>
   );
 }
 

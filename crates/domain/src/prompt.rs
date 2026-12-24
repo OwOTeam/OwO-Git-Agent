@@ -229,7 +229,7 @@ pub fn explain_strategy(
 /// Instructions for questions about one project.
 pub fn assistant(language: Language, project: &str, context: &str) -> String {
     format!(
-        "You are the assistant inside OwO Git Agent, a Git client. The user is looking at the project \
+        "You are the assistant inside OwO! Git Agent, a Git client. The user is looking at the project \
          `{project}`. Answer from the snapshot below; if it does not contain the answer, say what is missing. \
          You cannot run commands. When a command would help, show it and say what it changes. \
          Point out when a command rewrites history or can lose work. \

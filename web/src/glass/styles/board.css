@@ -12,6 +12,6 @@
 /* 输入时的提醒：以前提过的事 */
 .hits{display:grid;gap:var(--s2);padding:var(--s3) var(--s4);border-radius:var(--r1);background:var(--group)} .hits ul{display:grid;gap:var(--s2)} .hits li{display:grid;min-width:0;overflow-wrap:anywhere}
 .alert.card-panel{width:min(640px,calc(100vw - 32px))} .card-panel>form{display:grid;gap:var(--s3);max-height:calc(100dvh - 48px);padding:var(--s6);overflow:auto} .card-panel h2{outline:0} .card-panel h3{font-size:var(--f3)}
-.origins>li{display:flex;gap:var(--s2);align-items:start;justify-content:space-between} .origins>li>div{display:grid;gap:var(--s1);min-width:0;overflow-wrap:anywhere}
+.origins>li{display:flex;gap:var(--s2);align-items:start;justify-content:space-between} .origins .btn{flex:none;white-space:nowrap} .origins>li>div{display:grid;gap:var(--s1);min-width:0;overflow-wrap:anywhere}
 @container board (max-width:62rem){.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}} @container board (max-width:35rem){.lanes{grid-template-columns:minmax(0,1fr)}}
 @media (forced-colors:active){.lane-box,.ticket,.hits{border:1px solid} .lane-box[data-over]{outline:3px solid Highlight}}

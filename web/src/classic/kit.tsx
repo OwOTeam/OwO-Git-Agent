@@ -1,13 +1,27 @@
 import { Info } from 'lucide-react';
 import type { Kit } from '../parts/kit';
-import { Badge, Button, Empty, Field, IconButton, Loading, Problem } from './components/ui';
+import { DiffView } from './components/DiffView';
+import { FileList } from './components/FileList';
+import { Badge, Button, Dialog, Empty, Field, IconButton, Loading, Problem } from './components/ui';
 
-const TONES = { good: 'success', active: 'primary', plain: 'plain', warning: 'warning', problem: 'danger' } as const;
+const TONES = {
+  good: 'success',
+  active: 'primary',
+  plain: 'plain',
+  warning: 'warning',
+  problem: 'danger',
+  open: 'plain',
+  tag: 'tag',
+} as const;
 
 /** The shared parts in OwO style. */
 export const kit: Kit = {
   Button: ({ kind, label, ...rest }) => <Button tone={kind ?? 'plain'} aria-label={label} {...rest} />,
   IconButton,
+  Window: ({ wide, ...rest }) => <Dialog size={wide ? 'large' : 'medium'} {...rest} />,
+  Empty,
+  Files: FileList,
+  Diff: DiffView,
   Field,
   Choice: ({ label, hint, children }) => (
     <div className="choice-row">
@@ -45,15 +59,14 @@ export const kit: Kit = {
   Loading,
   Problem,
   Views: ({ label, value, options, onChange }) => (
-    <div className="inline" role="group" aria-label={label}>
+    <div className="seg" role="group" aria-label={label}>
       {options.map((option) => (
-        <Button key={option.id} aria-pressed={option.id === value} onClick={() => onChange(option.id)}>
+        <button key={option.id} type="button" aria-pressed={option.id === value} onClick={() => onChange(option.id)}>
           {option.label}
-        </Button>
+        </button>
       ))}
     </div>
   ),
-  Empty,
   Panes: ({ left, right, rightKey, rightLabel }) => (
     <div className="split split--hub">
       <div className="split__list">{left}</div>
@@ -98,5 +111,6 @@ export const kit: Kit = {
     raw: 'raw',
     row: 'inline',
     stack: 'stack',
+    menu: 'menu',
   },
 };

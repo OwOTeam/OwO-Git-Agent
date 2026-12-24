@@ -1,20 +1,60 @@
-import { GitCommitHorizontal, Search } from 'lucide-react';
-import type { Commit, Project, Status } from '../../api/types';
+import { GitCommitHorizontal, ListOrdered, Search } from 'lucide-react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
+import type { Commit, Label, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { GraphRow } from '../../lib/graph';
 import { useCommitDetail, useHistory } from '../../logic/history';
+import { useMenu } from '../../logic/menu';
+import { useCommitMenu, useFileMenu } from '../../logic/menus';
 import { useSignatures, type Checked } from '../../logic/signatures';
+import { useTools } from '../../logic/tools';
 import { Graph } from '../../parts/Graph';
+import { Labels, readLabels } from '../../parts/Labels';
+import { CommitFacts } from '../../features/commit/CommitFacts';
 import { FileContent } from '../../features/preview/FileContent';
-import { SignatureLine, SignatureMark } from '../../features/SignatureMark';
+import { SignatureMark } from '../../features/SignatureMark';
+import { People } from '../../features/people/People';
+import { useKit } from '../../parts/kit';
 import { DiffView } from '../components/DiffView';
 import { FileList } from '../components/FileList';
-import { Badge, Button, Empty, Loading, Problem } from '../components/ui';
+import { Button, Empty, IconButton, Loading, Problem } from '../components/ui';
 
-export function HistoryView({ project, status }: { project: Project; status: Status }) {
+interface Props {
+  project: Project;
+  status: Status;
+}
+
+export function HistoryView(props: Props) {
+  const { t } = useI18n();
+  const { Views } = useKit();
+  const [part, setPart] = useState('commits');
+  const head = (
+    <Views
+      label={t('tab.history')}
+      value={part}
+      options={[
+        { id: 'commits', label: t('history.commits') },
+        { id: 'people', label: t('people.title') },
+      ]}
+      onChange={setPart}
+    />
+  );
+  if (part === 'commits') return <Commits {...props} head={head} />;
+  return (
+    <div className="page">
+      {head}
+      <People {...props} />
+    </div>
+  );
+}
+
+function Commits({ project, status, head }: Props & { head: ReactNode }) {
   const { t } = useI18n();
   const history = useHistory(project, status);
   const { first, commits, graph, current } = history;
+  const menu = useMenu();
+  const commitMenu = useCommitMenu(project, status);
+  const tools = useTools();
   const signatures = useSignatures(
     project,
     commits.map((commit) => commit.id),
@@ -22,6 +62,7 @@ export function HistoryView({ project, status }: { project: Project; status: Sta
   return (
     <div className="split split--history">
       <div className="split__list">
+        {head}
         <div className="toolbar">
           <div className="search">
             <Search size={16} aria-hidden />
@@ -37,6 +78,12 @@ export function HistoryView({ project, status }: { project: Project; status: Sta
             <input type="checkbox" checked={history.all} onChange={(event) => history.setAll(event.target.checked)} />
             {t('history.all')}
           </label>
+          <IconButton
+            icon={ListOrdered}
+            label={t('git.tidy')}
+            disabled={Boolean(status.operation)}
+            onClick={() => tools.open({ kind: 'tidy', project })}
+          />
         </div>
         {first.error && <Problem error={first.error} onRetry={first.reload} />}
         {first.loading && <Loading />}
@@ -48,10 +95,12 @@ export function HistoryView({ project, status }: { project: Project; status: Sta
             <CommitRow
               key={commit.id}
               commit={commit}
+              labels={readLabels(commit.refs, history.remotes)}
               checked={signatures.get(commit.id)}
               row={graph?.[index]}
               current={commit.id === current}
               onSelect={() => history.select(commit.id)}
+              onMenu={(event) => menu.open(event, commit.subject, commitMenu.entries(commit))}
             />
           ))}
         </ol>
@@ -61,83 +110,101 @@ export function HistoryView({ project, status }: { project: Project; status: Sta
           </Button>
         )}
       </div>
-      <div className="split__detail">{current && <CommitView key={current} project={project} id={current} checked={signatures.get(current)} />}</div>
+      <div className="split__detail">
+        {current && (
+          <CommitView
+            key={current}
+            {...{ project, status }}
+            id={current}
+            checked={signatures.get(current)}
+            onFollow={history.follow}
+          />
+        )}
+      </div>
     </div>
   );
 }
 
+/** More names than this say little, and the detail lists them all. */
+const MOST_LABELS = 3;
+
 interface RowProps {
   commit: Commit;
+  labels: Label[];
   checked: Checked | undefined;
   row?: GraphRow;
   current: boolean;
   onSelect: () => void;
+  onMenu: (event: MouseEvent) => void;
 }
 
-function CommitRow({ commit, checked, row, current, onSelect }: RowProps) {
+function CommitRow({ commit, labels, checked, row, current, onSelect, onMenu }: RowProps) {
   const { ago, dateTime } = useI18n();
   return (
-    <li className={current ? 'commits__current' : ''}>
+    <li className={current ? 'commits__current' : ''} onContextMenu={onMenu}>
       <button type="button" aria-current={current || undefined} onClick={onSelect}>
         {row && <Graph row={row} />}
         <span className="commits__text">
-          <span className="commits__subject">
-            {commit.refs.map((name) => (
-              <Badge
-                key={name}
-                tone={name.startsWith('HEAD') ? 'primary' : name.startsWith('tag: ') ? 'warning' : 'plain'}
-              >
-                {name.replace('HEAD -> ', '').replace('tag: ', '')}
-              </Badge>
-            ))}
-            <SignatureMark checked={checked} quiet />
-            {commit.subject}
-          </span>
+          <span className="commits__subject">{commit.subject}</span>
           <span className="commits__meta">
-            {commit.author} ·{' '}
-            <time dateTime={commit.date} title={dateTime(commit.date)}>
-              {ago(commit.date)}
-            </time>{' '}
-            · <span className="mono">{commit.id.slice(0, 8)}</span>
+            <span>
+              {commit.author} ·{' '}
+              <time dateTime={commit.date} title={dateTime(commit.date)}>
+                {ago(commit.date)}
+              </time>{' '}
+              · <span className="mono">{commit.id.slice(0, 8)}</span>
+            </span>
+            <SignatureMark checked={checked} quiet />
           </span>
+          {labels.length > 0 && <Labels labels={labels} most={MOST_LABELS} />}
         </span>
       </button>
     </li>
   );
 }
 
-function CommitView({ project, id, checked }: { project: Project; id: string; checked: Checked | undefined }) {
-  const { t, dateTime } = useI18n();
+interface DetailProps {
+  project: Project;
+  status: Status;
+  id: string;
+  checked: Checked | undefined;
+  onFollow: (id: string) => void;
+}
+
+function CommitView({ project, status, id, checked, onFollow }: DetailProps) {
+  const { t } = useI18n();
   const { detail, file, changed, setPath, diff, subject, body } = useCommitDetail(project, id);
+  const menu = useFileMenu({ project, commit: id });
   if (detail.error) return <Problem error={detail.error} onRetry={detail.reload} />;
   if (!detail.data) return <Loading />;
+  const { files } = detail.data;
   return (
     <article className="commit">
-      <header>
-        <h2>{subject}</h2>
-        {body && <pre className="commit__body">{body}</pre>}
-        <p className="muted">
-          {detail.data.author} &lt;{detail.data.email}&gt; · {dateTime(detail.data.date)}
-        </p>
-        <p className="mono muted">{id}</p>
-        <SignatureLine checked={checked} />
-      </header>
-      {detail.data.files.length === 0 ? (
-        <p className="hint commit__empty">{t('history.no_files')}</p>
-      ) : (
-        <FileList
-          label={t('history.files')}
-          files={detail.data.files}
-          selected={file?.path ?? null}
-          onSelect={(item) => setPath(item.path)}
-        />
-      )}
+      <CommitFacts {...{ project, status, subject, body, checked }} detail={detail.data} onSelect={onFollow} />
+      <section className="panel">
+        <h2>
+          {t('history.files')} <span className="muted">{files.length}</span>
+        </h2>
+        {files.length === 0 ? (
+          <p className="hint">{t('history.no_files')}</p>
+        ) : (
+          <FileList
+            label={t('history.files')}
+            files={files}
+            selected={file?.path ?? null}
+            onSelect={(item) => setPath(item.path)}
+            menu={menu.entries}
+          />
+        )}
+      </section>
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
       {diff.loading && file && <Loading />}
       {diff.data && changed && (
-        <FileContent project={project} file={changed}>
-          <DiffView diff={diff.data} />
-        </FileContent>
+        <div className="commit__diff">
+          <FileContent project={project} file={changed}>
+            <DiffView diff={diff.data} />
+          </FileContent>
+        </div>
       )}
     </article>
   );

@@ -88,6 +88,17 @@ pub const PROVIDERS: &[ProviderSpec] = &[
         primary: true,
         ..COMPATIBLE
     },
+    // Our own gateway to models on this computer. It asks for a key only if that
+    // is turned on there.
+    ProviderSpec {
+        id: "owo-ai-studio",
+        name: "OwO! AI Studio",
+        base_url: "http://127.0.0.1:8787/v1",
+        needs_key: false,
+        json: JsonSupport::Schema,
+        primary: true,
+        ..COMPATIBLE
+    },
     ProviderSpec {
         id: "ollama",
         name: "Ollama",

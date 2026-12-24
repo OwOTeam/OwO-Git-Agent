@@ -9,6 +9,8 @@ export interface Place {
   path: string;
   place: 'folder' | 'staged' | 'commit';
   commit?: string;
+  /** Path of a file in it, if it is an archive. */
+  entry?: string;
 }
 
 /** A changed file with both of its versions, as far as they exist. */
@@ -32,9 +34,30 @@ export function changedFile(file: FileChange, before: At | null, after: At, vers
   };
 }
 
-export const readFile = async (project: Project, place: Place): Promise<Blob> =>
+/** Which version of which archive. */
+const placeKey = (project: Project, { path, place, commit }: Place) =>
+  JSON.stringify([project.id, path, place, commit]);
+
+/** Only in the memory of this window: never stored, never part of an address. */
+const passwords = new Map<string, string>();
+export const archivePassword = {
+  set: (project: Project, place: Place, password: string) => passwords.set(placeKey(project, place), password),
+  forget: (project: Project, place: Place) => passwords.delete(placeKey(project, place)),
+  header(project: Project, place: Place): Record<string, string> {
+    const password = passwords.get(placeKey(project, place));
+    // Headers know only plain letters.
+    return password === undefined ? {} : { 'x-archive-password': encodeURIComponent(password) };
+  },
+};
+
+export async function readFile(project: Project, place: Place): Promise<Blob> {
+  const base = `/projects/${project.id}`;
+  const bytes = place.entry
+    ? await api.bytes(`${base}/archive/file`, { ...place }, archivePassword.header(project, place))
+    : await api.bytes(`${base}/content`, { ...place });
   // The service does not say what it is, so that nothing can pretend.
-  new Blob([await api.bytes(`/projects/${project.id}/content`, { ...place })], { type: mimeOf(place.path) });
+  return new Blob([bytes], { type: mimeOf(place.entry ?? place.path) });
+}
 
 const LFS = 'version https://git-lfs.github.com/spec/';
 

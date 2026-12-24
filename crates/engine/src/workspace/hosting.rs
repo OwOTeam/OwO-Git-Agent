@@ -56,7 +56,7 @@ impl Workspace {
         } else {
             &repository.https
         };
-        git.add_remote(REMOTE, address).await?;
+        git.create_remote(REMOTE, address).await?;
         // Committing may go on while the server is slow.
         drop(guard);
         let mut published = Published {
@@ -65,7 +65,7 @@ impl Workspace {
             error: None,
             detail: String::new(),
         };
-        let status = git.quick_status().await?;
+        let status = git.status().await?;
         if status.head.is_none() || status.branch.is_none() {
             return Ok(published);
         }
@@ -92,7 +92,7 @@ impl Workspace {
 
     pub async fn create_pull(&self, id: &str, new: &NewPull) -> Result<u64> {
         let (client, place) = self.on_github(id).await?;
-        let status = self.git(id)?.quick_status().await?;
+        let status = self.git(id)?.status().await?;
         let current = status.branch.as_deref() == Some(new.head.as_str());
         // Otherwise the newest commits would silently be missing.
         if current && (status.upstream.is_none() || status.upstream_gone || status.ahead > 0) {

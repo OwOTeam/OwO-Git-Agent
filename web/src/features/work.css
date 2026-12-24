@@ -6,7 +6,7 @@
 @media (pointer: coarse), (max-width: 649px) { .edit-keys { display: none; } }
 
 /* Tree of files */
-.files-tree { display: grid; grid-template-rows: auto; grid-auto-rows: max-content; gap: var(--v-gap-small); min-width: 0; min-height: 0; }
+.files-tree { display: grid; grid-template-rows: auto; grid-auto-rows: max-content; align-content: start; gap: var(--v-gap-small); min-width: 0; min-height: 0; }
 .files-tree:has(.files-tree__rows:not([hidden])) { grid-template-rows: auto minmax(0, 1fr); }
 .files-tree__find { display: flex; gap: 4px; align-items: center; min-width: 0; padding: 2px; }
 .files-tree__find input { flex: 1; min-width: 0; }

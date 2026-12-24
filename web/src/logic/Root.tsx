@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { api, type ApiError } from '../api/client';
-import type { Project, Settings, Summary } from '../api/types';
+import type { Project, Settings, Standing, Summary } from '../api/types';
 import { browserLanguage, LanguageProvider } from '../i18n';
 import { applyAppearance } from '../lib/appearance';
+import { useChanged, useHostingChanged } from '../lib/changed';
+import { startMarquees } from '../lib/marquee';
 import { hasCommandKey } from '../lib/platform';
 import { useResource } from '../lib/useResource';
+import { windowTitle } from '../lib/version';
 import { Crash } from './Crash';
+import { GuideProvider } from './guide';
+import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
 import { ShellProvider, useShell } from './shell';
+import { ToolsProvider, useTools } from './tools';
 
 /** What an interface has to provide. Everything else is shared. */
 export interface InterfaceParts {
@@ -26,6 +32,8 @@ export interface Workspace {
   error: ApiError | undefined;
   reload: () => Promise<void>;
   summaries: Map<string, Summary>;
+  /** Only projects on GitHub, and only while signed in there. */
+  standings: Map<string, Standing>;
   project: Project | undefined;
   select: (id: string) => void;
   refresh: () => Promise<void>;
@@ -82,6 +90,8 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
     30_000,
   );
   const summaries = useResource('summaries', () => api.get<Summary[]>('/projects/summaries'), 20_000);
+  // Rarely changes. Without a connection, the marks are simply missing.
+  const standings = useResource('standings', () => api.get<Standing[]>('/projects/standings'), 600_000);
   const [selected, setSelected] = useState(startProject ?? localStorage.getItem(LAST_KEY));
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [edited, edit] = useState<Project | null>(null);
@@ -93,16 +103,26 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const refresh = useCallback(async () => {
     await Promise.all([reload(), reloadSummaries()]);
   }, [reload, reloadSummaries]);
+  useChanged(null, reloadSummaries);
+  useEffect(startMarquees, []);
   const select = useCallback((id: string) => {
     setSelected(id);
     localStorage.setItem(LAST_KEY, id);
   }, []);
   const byId = useMemo(() => new Map((summaries.data ?? []).map((item) => [item.id, item])), [summaries.data]);
 
+  const whose = useMemo(() => new Map((standings.data ?? []).map((item) => [item.id, item])), [standings.data]);
+
   const projects = list.data?.projects ?? [];
+  // A project that was just added is not in the answer yet.
+  const { reload: reloadStandings } = standings;
+  useEffect(() => {
+    if (projects.length) void reloadStandings();
+  }, [projects.length, reloadStandings]);
+  useHostingChanged(reloadStandings);
   const project = projects.find((item) => item.id === selected) ?? projects[0];
   useEffect(() => {
-    document.title = project?.name ?? 'OwO Git Agent';
+    document.title = windowTitle(project?.name);
   }, [project?.name]);
 
   const workspace: Workspace = {
@@ -112,11 +132,13 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
     error: list.data ? undefined : list.error,
     reload,
     summaries: byId,
+    standings: whose,
     project,
     select,
     refresh,
     file: (project && files[project.id]) ?? null,
-    openFile: (path) => project && setFiles({ ...files, [project.id]: path === null ? null : { path, at: Date.now() } }),
+    openFile: (path) =>
+      project && setFiles({ ...files, [project.id]: path === null ? null : { path, at: Date.now() } }),
     dialog,
     setDialog,
     edited,
@@ -125,18 +147,41 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const { Main } = parts;
   return (
     <ShellProvider settings={settings} onSettings={onSettings} onProjectChanged={refresh}>
-      <Shortcuts onSwitch={() => setDialog('switch')}>
-        <Main workspace={workspace} />
-      </Shortcuts>
+      <MenuProvider>
+        <ToolsProvider>
+          <GuideProvider>
+            <Shortcuts project={project} onSwitch={() => setDialog('switch')}>
+              <Main workspace={workspace} />
+            </Shortcuts>
+          </GuideProvider>
+        </ToolsProvider>
+      </MenuProvider>
     </ShellProvider>
   );
 }
 
-/** ⌘K or Ctrl+K switches projects, and ⌘, opens the settings as on a Mac. */
-function Shortcuts({ onSwitch, children }: { onSwitch: () => void; children: ReactNode }) {
+interface ShortcutsProps {
+  project: Project | undefined;
+  onSwitch: () => void;
+  children: ReactNode;
+}
+
+/**
+ * ⌘K or Ctrl+K switches projects, and ⌘, opens the settings as on a Mac.
+ * Ctrl+` shows the terminal, as in editors.
+ */
+function Shortcuts({ project, onSwitch, children }: ShortcutsProps) {
   const { openSettings } = useShell();
+  const { terminals, showTerminal } = useTools();
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
+      if (event.key === '`' && event.ctrlKey && project) {
+        event.preventDefault();
+        showTerminal(project, !terminals.has(project.id));
+        return;
+      }
+      // In the terminal, Ctrl+K and others belong to the shell.
+      if ((event.target as Element).closest?.('.xterm')) return;
       if (!hasCommandKey(event) || event.shiftKey || event.altKey) return;
       const action = { k: onSwitch, p: onSwitch, ',': () => openSettings('general') }[event.key.toLowerCase()];
       if (!action) return;
@@ -145,6 +190,6 @@ function Shortcuts({ onSwitch, children }: { onSwitch: () => void; children: Rea
     };
     addEventListener('keydown', listen);
     return () => removeEventListener('keydown', listen);
-  }, [onSwitch, openSettings]);
+  }, [project, onSwitch, openSettings, terminals, showTerminal]);
   return children;
 }

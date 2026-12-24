@@ -1,0 +1,109 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useMenu, type OpenMenu } from '../logic/menu';
+import { useKit } from '../parts/kit';
+
+/** The menu that is open, if there is one. */
+export function ContextMenu() {
+  const { menu, close } = useMenu();
+  return menu && <Opened key={`${menu.x}:${menu.y}:${menu.title}`} menu={menu} onClose={close} />;
+}
+
+const MARGIN = 8;
+
+function Opened({ menu, onClose }: { menu: OpenMenu; onClose: () => void }) {
+  const { names } = useKit();
+  const element = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState({ left: menu.x, top: menu.y });
+
+  useLayoutEffect(() => {
+    const box = element.current!;
+    // In the top layer, so it is also above windows that are open.
+    box.showPopover();
+    const { offsetWidth: width, offsetHeight: height } = box;
+    // It opens to the other side where there is no room, as menus do.
+    const left = menu.x + width + MARGIN > innerWidth ? menu.x - width : menu.x;
+    const top = menu.y + height + MARGIN > innerHeight ? innerHeight - height - MARGIN : menu.y;
+    setPlace({ left: Math.max(MARGIN, left), top: Math.max(MARGIN, top) });
+  }, [menu]);
+  useEffect(() => {
+    const before = document.activeElement;
+    const opened = performance.now();
+    element.current?.focus();
+    const leave = (event: Event) => {
+      const target = event.target as Element;
+      // Text that runs through scrolls, too, and nobody moved anything.
+      if (target instanceof HTMLElement && target.dataset.marquee !== undefined) return;
+      // A list that was still moving when the menu opened comes to rest.
+      if (event.type === 'scroll' && performance.now() - opened < 250) return;
+      if (!element.current?.contains(target)) onClose();
+    };
+    addEventListener('pointerdown', leave, true);
+    addEventListener('scroll', leave, true);
+    addEventListener('blur', onClose);
+    addEventListener('resize', onClose);
+    return () => {
+      removeEventListener('pointerdown', leave, true);
+      removeEventListener('scroll', leave, true);
+      removeEventListener('blur', onClose);
+      removeEventListener('resize', onClose);
+      if (before instanceof HTMLElement && document.activeElement === document.body) before.focus();
+    };
+  }, [onClose]);
+
+  const onKeys = (event: KeyboardEvent) => {
+    const items = [...element.current!.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = {
+      ArrowDown: at + 1,
+      ArrowUp: at < 0 ? items.length - 1 : at - 1,
+      Home: 0,
+      End: items.length - 1,
+    }[event.key];
+    if (next !== undefined) items[(next + items.length) % items.length]?.focus();
+    else if (event.key === 'Escape' || event.key === 'Tab') onClose();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  return (
+    <div
+      ref={element}
+      popover="manual"
+      className={`${names.menu} context-menu`}
+      role="menu"
+      aria-label={menu.title}
+      tabIndex={-1}
+      style={place}
+      onKeyDown={onKeys}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      <p className="context-menu__title" aria-hidden>
+        {menu.title}
+      </p>
+      {menu.entries.map((entry, at) =>
+        entry === null ? (
+          <hr key={at} />
+        ) : (
+          <button
+            key={at}
+            type="button"
+            role="menuitem"
+            className={entry.danger ? 'danger' : undefined}
+            disabled={entry.disabled}
+            onClick={() => {
+              onClose();
+              entry.run();
+            }}
+          >
+            {entry.icon ? <entry.icon size={16} aria-hidden /> : <span className="context-menu__gap" />}
+            <span>{entry.label}</span>
+            {entry.hint && <kbd>{entry.hint}</kbd>}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}

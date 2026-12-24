@@ -44,6 +44,9 @@ interface Localization {
   explain: (error: ApiError) => string;
   ago: (time: string | number) => string;
   dateTime: (time: string | number) => string;
+  /** A day written as `2026-12-21`, the same day everywhere. */
+  day: (day: string) => string;
+  number: (value: number) => string;
   /** `12.4 kB` */
   size: (bytes: number) => string;
 }
@@ -57,6 +60,8 @@ export function LanguageProvider({ language, children }: { language: Language; c
   const value = useMemo<Localization>(() => {
     const t: Translate = (key, values) => translate(language, key, values);
     const absolute = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
+    const dayOnly = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' });
+    const plain = new Intl.NumberFormat(language);
     const relative = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
     return {
       language,
@@ -81,6 +86,8 @@ export function LanguageProvider({ language, children }: { language: Language; c
         return t('common.now');
       },
       dateTime: (time) => absolute.format(new Date(time)),
+      day: (day) => dayOnly.format(new Date(day)),
+      number: (value) => plain.format(value),
       size: (bytes) => {
         const steps = ['byte', 'kilobyte', 'megabyte', 'gigabyte'];
         const step = Math.min(Math.floor(Math.log10(Math.max(bytes, 1)) / 3), steps.length - 1);

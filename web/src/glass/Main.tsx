@@ -2,8 +2,13 @@ import { FolderGit2, FolderPlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { Workspace } from '../logic/Root';
+import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
 import { useShell } from '../logic/shell';
+import { ContextMenu } from '../features/ContextMenu';
+import { DropArea } from '../features/DropArea';
+import { Guide } from '../features/guide/Guide';
+import { Tools } from '../features/tools/Tools';
 import { KitProvider } from '../parts/kit';
 import { Alerts } from './Alerts';
 import { land } from './focus';
@@ -38,6 +43,7 @@ function useNarrow() {
 export function Main({ workspace }: { workspace: Workspace }) {
   const { t } = useI18n();
   const { section, openSettings } = useShell();
+  const guide = useGuide();
   const narrow = useNarrow();
   const [side, setSide] = useState(WIDE.matches && localStorage.getItem(SIDE_KEY) !== 'off');
   const toggle = useRef<HTMLButtonElement>(null);
@@ -86,6 +92,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
         <Side
           projects={projects}
           summaries={summaries}
+          standings={workspace.standings}
           selected={project?.id ?? null}
           inert={panel !== null}
           onSelect={(id) => {
@@ -100,6 +107,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
           }}
           onAdd={() => setDialog('add')}
           onEdit={edit}
+          onChanged={workspace.refresh}
           onClose={() => changeSide(false)}
         />
         <div className="scrim" onClick={() => changeSide(false)} />
@@ -108,6 +116,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
             key={project.id}
             project={project}
             summary={summaries.get(project.id)}
+            standing={workspace.standings.get(project.id)}
             onChanged={workspace.refresh}
             file={workspace.file}
             onCloseFile={() => workspace.openFile(null)}
@@ -170,8 +179,21 @@ export function Main({ workspace }: { workspace: Workspace }) {
       {dialog === 'switch' && (
         <Spot projects={projects} onSelect={workspace.select} onClose={() => setDialog(null)} />
       )}
-      {logoQuestion && !dialog && !panel && <LogoAlert question={logoQuestion} />}
+      {logoQuestion && !dialog && !panel && !guide.page && <LogoAlert question={logoQuestion} />}
+      <Tools />
+      {workspace.loaded && (
+        <Guide
+          projects={projects}
+          sublimeMerge={workspace.sublimeMerge}
+          onAdded={(added) => {
+            void workspace.refresh();
+            workspace.select(added[0]!.id);
+          }}
+        />
+      )}
       <Alerts />
+      <ContextMenu />
+      <DropArea workspace={workspace} />
     </KitProvider>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
+import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -40,6 +41,7 @@ export function useProject(
   const refresh = useCallback(async () => {
     await Promise.all([reload(), onChanged()]);
   }, [reload, onChanged]);
+  useChanged(project.id, refresh);
 
   const data = status.data;
   const conflicts = data?.conflicts.length ?? 0;

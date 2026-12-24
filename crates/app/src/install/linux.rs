@@ -49,8 +49,9 @@ fn menu_entry(program: &Path) -> String {
          Icon=owo-git-agent\n\
          Terminal=false\n\
          Categories=Development;RevisionControl;\n\
-         StartupWMClass=owo-git-agent\n",
-        program.display()
+         StartupWMClass={}\n",
+        program.display(),
+        crate::window::class()
     )
 }
 
@@ -74,6 +75,8 @@ mod tests {
         }
         let entry = std::fs::read_to_string(places(&folders).entry).unwrap();
         assert!(entry.contains("home me/.local/bin/owo-git-agent\" open"));
+        assert!(entry.contains("Name=OwO! Git Agent\n"));
+        assert!(entry.contains("__owo-git-agent-Default\n"));
         // Installing the installed program again must not delete it.
         let installed = places(&folders).program;
         install(&installed, &folders).unwrap();

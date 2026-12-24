@@ -1,5 +1,7 @@
 import { CheckCircle2, TriangleAlert, X } from 'lucide-react';
-import { useShell } from '../../logic/shell';
+import { QuestionBody } from '../../features/QuestionBody';
+import { useQuestion } from '../../logic/question';
+import { useShell, type Shell } from '../../logic/shell';
 import { useI18n } from '../../i18n';
 import { Button, Dialog, IconButton } from './ui';
 
@@ -37,32 +39,8 @@ export function Notices() {
         ))}
       </div>
       {question && (
-        <Dialog
-          title={question.title}
-          size="small"
-          onClose={() => question.answer(false)}
-          footer={
-            <>
-              <Button data-focus onClick={() => question.answer(false)}>
-                {t('common.cancel')}
-              </Button>
-              <Button tone={question.danger ? 'danger' : 'primary'} onClick={() => question.answer(true)}>
-                {question.confirm}
-              </Button>
-            </>
-          }
-        >
-          {question.lines.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-          {question.items && (
-            <ul className="bullets mono">
-              {question.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          )}
-        </Dialog>
+        // A question that follows another one starts afresh.
+        <Asked key={question.title} question={question} />
       )}
       {consent && (
         <Dialog
@@ -87,5 +65,54 @@ export function Notices() {
         </Dialog>
       )}
     </>
+  );
+}
+
+function Asked({ question }: { question: NonNullable<Shell['question']> }) {
+  const { t } = useI18n();
+  const state = useQuestion(question);
+  return (
+    <Dialog
+      title={question.title}
+      size="small"
+      onClose={state.cancel}
+      footer={
+        <>
+          <Button data-focus={question.easy || question.input ? undefined : ''} onClick={state.cancel}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            type="submit"
+            form="question"
+            tone={question.danger ? 'danger' : 'primary'}
+            disabled={!state.ready}
+            data-focus={question.easy && !question.input ? '' : undefined}
+          >
+            {question.confirm}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="question"
+        className="stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          state.agree();
+        }}
+      >
+        {question.lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        {question.items && (
+          <ul className="bullets mono">
+            {question.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
+        <QuestionBody question={question} state={state} />
+      </form>
+    </Dialog>
   );
 }

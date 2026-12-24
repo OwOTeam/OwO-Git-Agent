@@ -1,8 +1,24 @@
-import { Archive, ArrowDown, ArrowUp, GitBranchPlus, GitMerge, History, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  Cloud,
+  Ellipsis,
+  GitBranchPlus,
+  GitMerge,
+  History,
+  Rewind,
+  Trash2,
+} from 'lucide-react';
+import type { MouseEvent } from 'react';
 import type { Branch, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useBackups, useBranches, useStashes } from '../../logic/branches';
+import { useMenu } from '../../logic/menu';
+import { useBranchMenu, useStashMenu, useTagMenu } from '../../logic/menus';
 import { useTags } from '../../logic/tags';
+import { useTools } from '../../logic/tools';
+import { Labels } from '../../parts/Labels';
 import { SignatureMark } from '../../features/SignatureMark';
 import { TagActions, TagForm, TagPlaceLabel } from '../../features/TagParts';
 import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
@@ -18,16 +34,28 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
   const { project, status, refresh } = part;
   const state = useBranches(project, status, refresh);
   const { branches, busy } = state;
+  const tools = useTools();
+  const menu = useMenu();
+  const { entries } = useBranchMenu({
+    project,
+    status,
+    branches: branches.data ?? [],
+    onSwitch: state.switchTo,
+    onDelete: state.remove,
+    onIntegrate: (branch) => onIntegrate(branch.name),
+  });
   const row = (branch: Branch) => (
     <BranchRow
       key={branch.name}
       branch={branch}
       busy={busy === branch.name}
-      canIntegrate={state.canIntegrate}
+      canIntegrate={state.canIntegrate(branch)}
+      isSame={state.isSame(branch)}
       current={status.branch}
       onSwitch={() => state.switchTo(branch)}
       onIntegrate={() => onIntegrate(branch.name)}
       onDelete={() => state.remove(branch)}
+      onMenu={(event) => menu.open(event, branch.name, entries(branch))}
     />
   );
   return (
@@ -69,12 +97,15 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
             <ul className="branches">{state.local.map(row)}</ul>
           </div>
         )}
-        {state.remote.length > 0 && (
-          <div>
+        <div>
+          <div className="part-head">
             <h3>{t('branch.remote')}</h3>
-            <ul className="branches">{state.remote.map(row)}</ul>
+            <Button icon={Cloud} tone="quiet" onClick={() => tools.open({ kind: 'remotes', project })}>
+              {t('remote.manage')}
+            </Button>
           </div>
-        )}
+          {state.remote.length > 0 && <ul className="branches">{state.remote.map(row)}</ul>}
+        </div>
       </section>
       <div className="stack">
         <Tags {...part} />
@@ -90,15 +121,18 @@ interface RowProps {
   current: string | null;
   busy: boolean;
   canIntegrate: boolean;
+  /** On the same commit as the current branch. */
+  isSame: boolean;
   onSwitch: () => void;
   onIntegrate: () => void;
   onDelete: () => void;
+  onMenu: (event: MouseEvent) => void;
 }
 
-function BranchRow({ branch, current, busy, canIntegrate, onSwitch, onIntegrate, onDelete }: RowProps) {
+function BranchRow({ branch, current, busy, canIntegrate, isSame, onSwitch, onIntegrate, onDelete, onMenu }: RowProps) {
   const { t, ago } = useI18n();
   return (
-    <li className={branch.current ? 'branches__current' : ''}>
+    <li className={branch.current ? 'branches__current' : ''} onContextMenu={onMenu}>
       <div className="branches__text">
         <span className="branches__name mono">
           {branch.name}
@@ -120,25 +154,30 @@ function BranchRow({ branch, current, busy, canIntegrate, onSwitch, onIntegrate,
         <span className="muted">
           {branch.subject} · {ago(branch.date)}
         </span>
+        {isSame && <span className="muted">{t('branch.same_commit')}</span>}
       </div>
-      {!branch.current && (
-        <div className="branches__actions">
-          <Button busy={busy} onClick={onSwitch}>
-            {t('branch.switch')}
-          </Button>
-          <Button
-            icon={GitMerge}
-            disabled={!canIntegrate}
-            aria-label={t('branch.integrate_label', { source: branch.name, target: current ?? 'HEAD' })}
-            onClick={onIntegrate}
-          >
-            {t('branch.integrate')}
-          </Button>
-          {!branch.remote && (
-            <IconButton icon={Trash2} label={t('branch.delete_label', { branch: branch.name })} onClick={onDelete} />
-          )}
-        </div>
-      )}
+      <div className="branches__actions">
+        {!branch.current && (
+          <>
+            <Button busy={busy} onClick={onSwitch}>
+              {t('branch.switch')}
+            </Button>
+            {canIntegrate && (
+              <Button
+                icon={GitMerge}
+                aria-label={t('branch.integrate_label', { source: branch.name, target: current ?? 'HEAD' })}
+                onClick={onIntegrate}
+              >
+                {t('branch.integrate')}
+              </Button>
+            )}
+            {!branch.remote && (
+              <IconButton icon={Trash2} label={t('branch.delete_label', { branch: branch.name })} onClick={onDelete} />
+            )}
+          </>
+        )}
+        <IconButton icon={Ellipsis} label={t('git.more_of', { name: branch.name })} onClick={onMenu} />
+      </div>
     </li>
   );
 }
@@ -147,6 +186,8 @@ function Tags({ project, status, refresh }: PartProps) {
   const { t, ago } = useI18n();
   const state = useTags(project, status, refresh);
   const { tags, all } = state;
+  const menu = useMenu();
+  const entries = useTagMenu(project, status, state);
   return (
     <section className="panel">
       <h2>{t('tag.title')}</h2>
@@ -156,10 +197,10 @@ function Tags({ project, status, refresh }: PartProps) {
       {tags.data?.length === 0 && <p className="hint">{t('tag.empty')}</p>}
       <ul className="branches" aria-label={t('tag.title')} hidden={!all.length}>
         {all.map((tag) => (
-          <li key={tag.name}>
+          <li key={tag.name} onContextMenu={(event) => menu.open(event, tag.name, entries(tag))}>
             <div className="branches__text">
-              <span className="branches__name mono">
-                {tag.name}
+              <span className="branches__name">
+                <Labels labels={[{ kind: 'tag', name: tag.name, current: false }]} />
                 <SignatureMark checked={state.signatures.get(tag.id)} />
                 <TagPlaceLabel state={state} tag={tag} />
               </span>
@@ -177,7 +218,10 @@ function Tags({ project, status, refresh }: PartProps) {
 
 function Stashes({ project, status, refresh }: PartProps) {
   const { t, ago } = useI18n();
-  const { stashes, message, setMessage, push, pop, drop, busy, canPush } = useStashes(project, status, refresh);
+  const state = useStashes(project, status, refresh);
+  const { stashes, message, setMessage, push, pop, drop, busy, canPush } = state;
+  const menu = useMenu();
+  const entries = useStashMenu(state);
   return (
     <section className="panel">
       <h2>{t('stash.title')}</h2>
@@ -191,6 +235,7 @@ function Stashes({ project, status, refresh }: PartProps) {
       >
         <input
           className="input"
+          disabled={!canPush}
           value={message}
           placeholder={t('stash.placeholder')}
           aria-label={t('stash.placeholder')}
@@ -200,10 +245,11 @@ function Stashes({ project, status, refresh }: PartProps) {
           {t('stash.push')}
         </Button>
       </form>
+      {!canPush && <p className="hint">{t('stash.nothing')}</p>}
       {stashes.error && <Problem error={stashes.error} onRetry={stashes.reload} />}
       <ul className="branches" hidden={!stashes.data?.length}>
         {(stashes.data ?? []).map((stash) => (
-          <li key={stash.index}>
+          <li key={stash.index} onContextMenu={(event) => menu.open(event, stash.message, entries(stash))}>
             <div className="branches__text">
               <span>{stash.message}</span>
               <span className="muted">{ago(stash.date)}</span>
@@ -224,9 +270,15 @@ function Stashes({ project, status, refresh }: PartProps) {
 function Backups({ project, status, refresh }: PartProps) {
   const { t, ago } = useI18n();
   const { backups, shown, restore } = useBackups(project, status, refresh);
+  const tools = useTools();
   return (
     <section className="panel">
-      <h2>{t('backup.title')}</h2>
+      <div className="part-head">
+        <h2>{t('backup.title')}</h2>
+        <Button icon={Rewind} tone="quiet" onClick={() => tools.open({ kind: 'steps', project })}>
+          {t('steps.title')}
+        </Button>
+      </div>
       <p className="muted">{t('backup.hint')}</p>
       {backups.error && <Problem error={backups.error} onRetry={backups.reload} />}
       {backups.data?.length === 0 && <p className="hint">{t('backup.empty')}</p>}

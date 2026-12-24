@@ -1,5 +1,9 @@
 /* Layout of the parts that both interfaces share. Colours, radii and spacing
    come from variables that each interface sets for itself (--p-*). */
+/* Tags of Git are yellow in both interfaces and both themes, as in Sublime
+   Merge. Branches stay neutral, so the two are told apart at a glance. */
+:root { --p-tag: #5c4500; --p-tag-soft: #ffe89a; --p-tag-line: #b08600; }
+:root[data-theme='dark'] { --p-tag: #ffe08a; --p-tag-soft: #5a4a16; --p-tag-line: #a8871f; }
 .file-icon { flex: none; }
 .logo { display: inline-grid; flex: none; place-items: center; object-fit: contain; border-radius: var(--p-radius-small); }
 .logo--letters { background: var(--p-fill); font-size: 0.625rem; font-weight: 600; line-height: 1; text-transform: uppercase; white-space: nowrap; }
@@ -38,7 +42,80 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .login-code { font-family: var(--p-mono); font-size: 1.75rem; font-weight: 600; letter-spacing: 0.08em; user-select: all; }
 .link-button { display: inline-flex; gap: var(--p-gap); align-items: center; min-height: var(--p-control-height); padding-inline: 16px; border-radius: var(--p-radius-button); background: var(--p-accent); color: var(--p-on-accent); font-weight: 600; text-decoration: none; }
 
+.break-anywhere { overflow-wrap: anywhere; }
+
+/* Names of branches and tags: never cut, whatever the width */
+.labels { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; white-space: normal; }
+.labels.labels > * { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+
+/* What waits in a project: the number is what counts, the word explains it */
+.states { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--p-muted); font-size: var(--p-small); font-weight: 400; line-height: 1.45; white-space: normal; }
+.states__one { white-space: nowrap; }
+.states__one b { color: var(--p-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.states__one--conflicts, .states__one--conflicts b { color: var(--p-danger); font-weight: 600; }
+
+/* Who can see a repository, and whose it is */
+.standing { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.standing-mark { display: inline-flex; flex: none; gap: 4px; align-items: center; color: var(--p-muted); font-size: var(--p-small); font-weight: 400; }
+.standing-mark svg { flex: none; }
+.standing-mark__external { padding: 0 5px; border: 1px dashed var(--p-control); border-radius: 5px; font-size: 0.6875rem; line-height: 1.35; }
+
+/* Parts of a board fill the gaps above them (parts/Packed.tsx) */
+.packed.packed { grid-auto-rows: 4px; grid-auto-flow: row dense; row-gap: 0; align-items: start; }
+
+/* A text that was cut runs through while the mouse is on it (lib/marquee.ts) */
+[data-marquee] { text-overflow: clip !important; }
+
+/* Right click. The look of `.menu` comes from each interface. */
+.context-menu.context-menu { position: fixed; inset: auto; display: grid; width: max-content; min-width: 200px; max-width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; border: 0; color: var(--p-ink); overflow: auto; }
+.context-menu:not(:popover-open) { display: none !important; }
+.context-menu:focus { outline: 0; }
+.context-menu__title { margin: 0; padding: 4px 12px 6px; color: var(--p-muted); font-size: var(--p-small); overflow-wrap: anywhere; }
+.context-menu button { display: flex !important; gap: 10px; align-items: center; min-height: 32px !important; padding-block: 4px !important; }
+.context-menu button > svg, .context-menu__gap { flex: none; width: 16px; color: var(--p-muted); }
+.context-menu button.danger > svg { color: inherit; }
+.context-menu button > span { min-width: 0; overflow-wrap: anywhere; }
+.context-menu button > kbd { flex: none; margin-inline-start: auto; padding: 0 0 0 16px; border: 0; background: none; color: var(--p-muted); font: inherit; font-size: var(--p-small); }
+.context-menu hr { width: auto; height: 1px; margin: 4px 12px; border: 0; background: var(--p-line); }
+@media (pointer: coarse) { .context-menu button { min-height: 44px !important; } }
+
+/* Questions with several answers */
+.ways { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ways__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ways > label { align-items: start; padding-block: 6px; }
+.ways__text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+
+/* One commit: title, description and facts are blocks of their own */
+.commit-head { display: flex; flex-wrap: wrap; gap: var(--p-gap) 16px; align-items: start; justify-content: space-between; }
+.commit-head h2 { flex: 1 1 16rem; min-width: 0; font-size: 1.125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.commit-head__actions { display: flex; flex: none; gap: 4px; align-items: center; }
+.commit-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.facts--lines { gap: 0; }
+.facts--lines > div { padding-block: 8px; border-top: 1px solid var(--p-line); }
+.facts--lines > div:first-child { padding-top: 0; border-top: 0; }
+.facts--lines > div:last-child { padding-bottom: 0; }
+.facts--lines dd { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.facts--lines dd > :is(details, .signature) { flex-basis: 100%; }
+.commit-id { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.commit-id > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.commit-link { min-height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--p-fill); color: var(--p-accent-ink); font-family: var(--p-mono); font-size: var(--p-small); }
+.commit-link:hover { text-decoration: underline; }
+@media (max-width: 480px) { .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+/* While something is held over the window */
+.drop-area { position: fixed; z-index: 90; inset: 0; display: none; place-items: center; padding: 16px; pointer-events: none; }
+.drop-area[data-on] { display: grid; background: var(--p-shade); }
+.drop-area__card { display: grid; gap: 4px; justify-items: center; max-width: 26rem; padding: 24px 32px; border: 2px dashed var(--p-accent); border-radius: 16px; background: var(--p-field); color: var(--p-ink); text-align: center; }
+.drop-area__card > svg { color: var(--p-accent-ink); }
+.drop-area__card > span { color: var(--p-muted); font-size: var(--p-small); }
+
+/* The lines of the history go on below, where names make a row higher */
+.graph { display: flex; flex: none; flex-direction: column; align-self: stretch; }
+.graph > svg { flex: none; }
+.graph > .graph__rest { flex: 1; height: 0; }
+
 @media (forced-colors: active) {
+  .labels > *, .context-menu.context-menu { border: 1px solid; }
   input.switch.switch::before { background: ButtonText; }
   input.switch.switch:checked::before { background: Highlight; }
   .logo-choice:has(:checked) { outline: 2px solid Highlight; }

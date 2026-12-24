@@ -20,12 +20,24 @@ export interface Question {
   confirm: string;
   /** For actions that take something away. */
   danger?: boolean;
+  /** Nothing can get lost, so Return agrees. Otherwise it cancels. */
+  easy?: boolean;
+  /** A text to enter. */
+  input?: { label: string; value: string; placeholder?: string; hint?: string; lines?: number; optional?: boolean };
+  /** One of several ways. The first is chosen at the start. */
+  options?: { id: string; label: string; hint?: string }[];
 }
 
-export const SECTIONS = ['general', 'models', 'signing', 'skills'] as const;
+/** What the user entered and chose. */
+export interface Answer {
+  text: string;
+  option: string;
+}
+
+export const SECTIONS = ['general', 'models', 'signing', 'skills', 'board'] as const;
 export type SettingsSection = (typeof SECTIONS)[number];
 
-interface Shell {
+export interface Shell {
   settings: Settings;
   saveSettings: (change: Partial<Settings>) => Promise<void>;
   notices: Notice[];
@@ -35,7 +47,9 @@ interface Shell {
   fail: (error: unknown, again?: () => void) => void;
   /** Asks in a dialog and resolves to true if the user agrees. */
   confirm: (question: Question) => Promise<boolean>;
-  question: (Question & { answer: (agreed: boolean) => void }) | null;
+  /** The same with something to enter or choose. `null` means cancelled. */
+  ask: (question: Question) => Promise<Answer | null>;
+  question: (Question & { answer: (answer: Answer | null) => void }) | null;
   /** Asks whether a cloud model may see the code of a project. */
   consent: { project: Project; provider: string; answer: (policy: AiPolicy | null) => void } | null;
   /** Runs an AI feature: asks for consent first when it is needed. */
@@ -140,19 +154,20 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
     [explain, notify, t],
   );
 
-  const confirm = useCallback(
+  const ask = useCallback(
     (next: Question) =>
-      new Promise<boolean>((resolve) => {
+      new Promise<Answer | null>((resolve) => {
         setQuestion({
           ...next,
-          answer: (agreed) => {
+          answer: (answer) => {
             setQuestion(null);
-            resolve(agreed);
+            resolve(answer);
           },
         });
       }),
     [],
   );
+  const confirm = useCallback(async (next: Question) => (await ask(next)) !== null, [ask]);
 
   const assist = useCallback<Shell['assist']>(
     async (project, feature, body, onText, signal) => {
@@ -201,13 +216,14 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       dismiss,
       fail,
       confirm,
+      ask,
       question,
       consent,
       assist,
       section,
       openSettings,
     }),
-    [settings, saveSettings, notices, notify, dismiss, fail, confirm, question, consent, assist, section],
+    [settings, saveSettings, notices, notify, dismiss, fail, confirm, ask, question, consent, assist, section],
   );
   return <Context value={value}>{children}</Context>;
 }

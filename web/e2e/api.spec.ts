@@ -1,83 +1,9 @@
-import addFormats from 'ajv-formats';
-import Ajv, { type ValidateFunction } from 'ajv/dist/2020.js';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
 import { talk } from './talks';
-import { diverged, expect, type World } from './world';
-
-const contract = JSON.parse(readFileSync(join(import.meta.dirname, '../../docs/api/openapi.json'), 'utf8'));
-const ajv = new Ajv({ strict: false });
-addFormats(ajv);
-ajv.addSchema(contract, 'api');
-
-type Method = 'get' | 'post' | 'put' | 'delete';
-
-const pointer = (...parts: string[]) =>
-  `api#/${parts.map((part) => encodeURIComponent(part.replaceAll('~', '~0').replaceAll('/', '~1'))).join('/')}`;
-
-function schemaFor(method: Method, path: string, status: number, kind: string): ValidateFunction | undefined {
-  const place = String(status) in contract.paths[path][method].responses;
-  return place
-    ? ajv.getSchema(pointer('paths', path, method, 'responses', String(status), 'content', kind, 'schema'))
-    : ajv.getSchema(pointer('components', 'schemas', 'Error'));
-}
-
-/** Calls the service directly and checks every answer against the contract. */
-class Client {
-  readonly used = new Set<string>();
-  private constructor(
-    private readonly base: string,
-    private readonly token: string,
-  ) {}
-
-  static async signIn(world: World) {
-    const link = new URL(await world.start());
-    const base = `${link.origin}/api/v1`;
-    const code = new URLSearchParams(link.hash.slice(1)).get('code');
-    const response = await fetch(`${base}/session`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ code }),
-    });
-    return new Client(base, (await response.json()).token);
-  }
-
-  /** `path` as in the contract; `values` fill its gaps, the rest is the query. */
-  async call(method: Method, path: string, values: Record<string, string> = {}, body?: unknown, headers = {}) {
-    this.used.add(`${method} ${path}`);
-    const query = new URLSearchParams();
-    let url = path;
-    for (const [name, value] of Object.entries(values)) {
-      if (path.includes(`{${name}}`)) url = url.replace(`{${name}}`, encodeURIComponent(value));
-      else query.set(name, value);
-    }
-    const response = await fetch(`${this.base}${url}${query.size ? `?${query}` : ''}`, {
-      method,
-      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const text = await response.text();
-    const kind = response.headers.get('content-type') ?? '';
-    if (kind === 'application/octet-stream') {
-      expect(contract.paths[path][method].responses[200].content).toHaveProperty([kind]);
-      return { status: response.status, data: text, headers: response.headers };
-    }
-    if (kind.startsWith('image/')) {
-      expect(contract.paths[path][method].responses[200].content).toHaveProperty(['image/*']);
-      return { status: response.status, data: null, headers: response.headers };
-    }
-    const parts = kind.includes('ndjson') ? text.trim().split('\n') : text ? [text] : [];
-    const validate = text ? schemaFor(method, path, response.status, kind) : undefined;
-    if (text) expect(validate, `${method} ${path} ${response.status} ${kind}`).toBeDefined();
-    for (const part of parts) {
-      const valid = validate!(JSON.parse(part));
-      expect(valid, `${method} ${path}: ${ajv.errorsText(validate!.errors)}\n${part.slice(0, 400)}`).toBe(true);
-    }
-    expect(response.headers.get('x-request-id')).toBeTruthy();
-    return { status: response.status, data: parts.length ? JSON.parse(parts.at(-1)!) : null, headers: response.headers };
-  }
-}
+import { diverged, expect } from './world';
 
 // The service is the same for both interfaces, so once is enough.
 test.skip(({ ui }) => ui !== 'classic', 'does not depend on the interface');
@@ -87,17 +13,24 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const repo = diverged(world);
   const spare = world.repo('spare');
   world.sublimeMerge([repo.path]);
+  world.env.SHELL = '/bin/sh';
+  world.env.OWO_GIT_AGENT_CLAUDE = '/bin/true';
   const api = await Client.signIn(world);
   await api.call('get', '/health');
   const added = await api.call('post', '/projects', {}, { paths: [repo.path, spare.path, '/nowhere'] });
   const id = added.data[0].repo.id;
-  const on = (method: Method, path: string, values = {}, body?: unknown) =>
-    api.call(method, `/projects/{id}${path}`, { id, ...values }, body);
+  const on = (method: Method, path: string, values = {}, body?: unknown, headers = {}) =>
+    api.call(method, `/projects/{id}${path}`, { id, ...values }, body, headers);
 
   await api.call('get', '/projects');
   await api.call('get', '/projects/summaries');
+  await api.call('get', '/projects/standings');
   await api.call('get', '/discover/sublime-merge');
   await api.call('post', '/discover/folder', {}, { folder: world.projects });
+  const dropped = await api.call('post', '/discover/dropped', {}, { name: 'spare', folder: true, children: [{ name: '.git', folder: true }] });
+  expect(dropped.data).toMatchObject([{ path: spare.path, repository: spare.path }]);
+  const folders = await api.call('get', '/folders');
+  expect(folders.data.data).toBe(join(world.folder, 'home'));
   await api.call('post', '/links', {}, {});
   const settings = await api.call('get', '/settings');
   await api.call('put', '/settings', {}, { ...settings.data, default_provider: 'custom', fetch_minutes: 0 });
@@ -117,6 +50,16 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/status');
   const diff = await on('get', '/diff', { path: 'greeting.txt' });
   await on('get', '/diff', { path: 'new.txt', untracked: 'true' });
+  copyFileSync(join(import.meta.dirname, '../../crates/engine/tests/archives/before-names.7z'), join(repo.path, 'pack.7z'));
+  const pack = { path: 'pack.7z', place: 'folder' };
+  expect((await on('get', '/archive', pack)).data).toMatchObject({ code: '30144_archive_password_needed' });
+  // Any letter can be in a password, but not in a header.
+  const wrong = { 'x-archive-password': encodeURIComponent('päss 密码') };
+  expect((await on('get', '/archive', pack, undefined, wrong)).data).toMatchObject({ code: '30145_archive_password_wrong' });
+  const right = { 'x-archive-password': 'one' };
+  expect((await on('get', '/archive', pack, undefined, right)).data).toMatchObject({ kind: '7z', locked: false });
+  expect((await on('get', '/archive/file', { ...pack, entry: 'src/main.rs' }, undefined, right)).data).toBe('fn main() {}\n');
+  rmSync(join(repo.path, 'pack.7z'));
   const old = await on('get', '/content', { path: 'greeting.txt', place: 'commit', commit: 'HEAD' });
   expect(old.data).toContain('hello');
   expect((await on('get', '/content', { path: 'new.txt', place: 'folder' })).data).toBe('1\n');
@@ -161,8 +104,20 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/conflicts/reopen', {}, { path: 'greeting.txt' });
   await on('post', '/conflicts/resolve', {}, { path: 'greeting.txt', whole: 'ours' });
   await on('post', '/operation', {}, { step: 'continue' });
-  await on('post', '/assist/chat', {}, { messages: [{ speaker: 'user', text: '?' }], language: 'en' });
+  const asked = await on('post', '/assist/chat', {}, { text: 'What is this?', language: 'en' });
+  const { chat } = asked.data.result;
+  expect(chat).toMatchObject({ title: 'What is this?', messages: 2, archived: false });
+  await on('post', '/assist/chat', {}, { chat: chat.id, text: 'And now?', language: 'en' });
+  // The model gets the whole conversation, not only the last question.
+  expect(model.requests.at(-1)).toContain('What is this?');
+  expect((await on('get', '/chats')).data).toMatchObject([{ id: chat.id, messages: 4 }]);
+  expect((await on('get', '/chats/{chat}', { chat: chat.id })).data.messages[1]).toEqual({ speaker: 'assistant', text: 'ok' });
+  await on('put', '/chats/{chat}', { chat: chat.id }, { title: 'Greeting', archived: true });
+  expect((await on('get', '/chats/{chat}', { chat: '..%2F..%2Fsettings' })).data.code).toBe('20453_unknown_chat');
+  await on('delete', '/chats/{chat}', { chat: chat.id });
+  expect((await on('get', '/chats')).data).toEqual([]);
 
+  await api.call('get', '/talk-sources');
   await on('get', '/board');
   talk(world, repo, 'a', { title: '[WIP] Greeting', request: 'Greet everybody', reply: 'Done.\n\nNot done yet:\n- Greet in German\n' });
   await on('post', '/board/scan', {}, {});
@@ -229,7 +184,54 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const published = await api.call('post', '/projects/{id}/github', { id: added.data[1].repo.id }, place);
   expect(published.data).toMatchObject({ pushed: false, url: 'https://github.com/ann/spare' });
   await api.call('get', '/github/owners');
+  outside.standings['ann/shop'] = { isPrivate: false, owner: { __typename: 'User', login: 'ann' } };
+  const standings = await api.call('get', '/projects/standings');
+  expect(standings.data).toEqual([{ id, owner: 'ann', name: 'shop', private: false, relation: 'own', fork_of: null }]);
   await api.call('delete', '/github/token');
+
+  repo.git('remote', 'set-url', 'origin', remote);
+  repo.git('push', '-q', 'origin', 'HEAD:refs/heads/main', '--force');
+  repo.git('fetch', '-q', 'origin');
+  await on('get', '/commits/{commit}/branches', { commit: 'HEAD' });
+  await on('get', '/blame', { path: 'kept.txt' });
+  await on('get', '/reflog');
+  await on('get', '/contributors');
+  await on('get', '/compare', { from: 'main', to: 'topic' });
+  await on('get', '/compare/diff', { from: 'main', to: 'topic', path: 'kept.txt' });
+  await on('post', '/branches', {}, { name: 'side', start: 'HEAD' });
+  await on('post', '/branches/switch', {}, { name: 'side' });
+  await on('post', '/branches/rename', {}, { name: 'side', new_name: 'lane' });
+  await on('post', '/branches/upstream', {}, { name: 'lane', upstream: 'origin/main' });
+  repo.write('lane.txt', '1\n');
+  repo.git('add', '--all');
+  // Without a key: the test itself has none.
+  repo.git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'feat: lane');
+  const pending = await on('get', '/tidy');
+  const steps = pending.data.commits.map((item: { id: string }) => ({ commit: item.id, action: 'keep', message: 'feat: one lane' }));
+  await on('post', '/tidy', {}, { head: pending.data.head, steps });
+  await on('post', '/revert', {}, { commit: 'HEAD' });
+  await on('post', '/reset', {}, { commit: 'HEAD~2', mode: 'hard' });
+  await on('post', '/pick', {}, { commit: 'lane@{1}~1' });
+  repo.write('secret.env', '1\n');
+  await on('post', '/ignore', {}, { path: 'secret.env' });
+  await on('post', '/remotes', {}, { name: 'spare', url: 'https://me:never-log-this-password@example.com/a.git' });
+  const remotes = await on('get', '/remotes');
+  expect(JSON.stringify(remotes.data)).not.toContain('never-log-this-password');
+  await on('post', '/remotes/change', {}, { name: 'spare', new_name: 'other', url: null });
+  await on('post', '/remotes/remove', {}, { name: 'other' });
+  await on('post', '/remotes/prune', {}, { name: 'origin' });
+  repo.git('push', '-q', 'origin', 'HEAD:refs/heads/gone');
+  await on('post', '/branches/delete-remote', {}, { name: 'origin/gone' });
+
+  const read = await on('get', '/board/talks/{agent}/{talk}', { agent: 'claude', talk: 'a' });
+  expect(read.data.messages[0]).toMatchObject({ role: 'user', text: 'Greet everybody' });
+  await on('post', '/board/talks/{agent}/{talk}/open', { agent: 'claude', talk: 'a' });
+  const terminal = (await on('post', '/terminals', {}, { columns: 80, rows: 24 })).data.id;
+  await on('get', '/terminals');
+  await on('post', '/terminals/{terminal}/size', { terminal }, { columns: 100, rows: 30 });
+  await on('post', '/terminals/{terminal}/input', { terminal }, { text: 'exit\n' });
+  await on('get', '/terminals/{terminal}/output', { terminal });
+  await on('delete', '/terminals/{terminal}', { terminal });
 
   const skill = join(world.folder, 'home/user/.claude/skills/notes');
   mkdirSync(skill, { recursive: true });
@@ -242,7 +244,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await api.call('post', '/skill-market/install', {}, { id: found.data.id, hash: found.data.hash, agents: ['claude'] });
   const logs = join(world.folder, 'home/logs');
   const written = readdirSync(logs).map((file) => readFileSync(join(logs, file), 'utf8')).join('');
-  expect(written).not.toContain('never-log-this-token');
+  expect(written).not.toMatch(/never-log-this/);
   await api.call('post', '/quit');
 
   // `/session` was used to sign in, and opening a folder would show a window.
@@ -250,7 +252,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
     Object.keys(methods as object).map((method) => `${method} ${path}`),
   );
   const untouched = all.filter((name) => !api.used.has(name));
-  expect(untouched).toEqual(['post /session', 'post /projects/{id}/folder']);
+  expect(untouched).toEqual(['post /session', 'post /folders/{name}/open', 'post /projects/{id}/folder']);
 });
 
 type On = (method: Method, path: string, values?: Record<string, string>, body?: unknown) => ReturnType<Client['call']>;
@@ -308,38 +310,3 @@ async function useGitHub(on: On, outside: Outside) {
   expect(old.data).toMatchObject({ code: '30126_github_outdated' });
   await on('post', '/github/pulls/{number}/merge', { number: '13' }, { method: 'merge', commit: 'c0ffee', delete_branch: true });
 }
-
-test('a repeated request commits only once', async ({ world }) => {
-  const repo = world.repo('shop');
-  repo.write('a.txt', '1\n');
-  repo.git('add', '--all');
-  const api = await Client.signIn(world);
-  const id = (await api.call('post', '/projects', {}, { paths: [repo.path] })).data[0].repo.id;
-  const commit = (message: string, key: string) =>
-    api.call('post', '/projects/{id}/commits', { id }, { message }, { 'idempotency-key': key });
-  // At the same time, as when an impatient connection asks again.
-  const [first, second] = await Promise.all([commit('feat: once', 'key-00001'), commit('feat: once', 'key-00001')]);
-  expect(first.data.id).toBe(second.data.id);
-  expect(repo.git('rev-list', '--count', 'HEAD')).toBe('1');
-  // A refusal is repeated as well, and a key cannot be used for anything else.
-  expect((await commit('feat: again', 'key-00002')).data.code).toBe('30111_git_nothing_to_commit');
-  expect((await commit('feat: other', 'key-00001')).data.code).toBe('20003_key_reused');
-});
-
-test('an error can be found in the log, and the log keeps secrets', async ({ world }) => {
-  const repo = world.repo('shop');
-  const api = await Client.signIn(world);
-  const id = (await api.call('post', '/projects', {}, { paths: [repo.path] })).data[0].repo.id;
-  await api.call('put', '/providers/{id}', { id: 'openai' }, { base_url: '', model: '', key: 'sk-never-log-this' });
-  const failed = await api.call('post', '/projects/{id}/commits', { id }, { message: 'a private message' }, { 'x-request-id': 'my-request-1' });
-  expect(failed.status).toBe(409);
-  expect(failed.data.trace_id).toBe('my-request-1');
-  expect(failed.headers.get('x-request-id')).toBe('my-request-1');
-  const folder = join(world.folder, 'home/logs');
-  const read = () => readdirSync(folder).map((name) => readFileSync(join(folder, name), 'utf8')).join('');
-  await expect.poll(read).toContain('my-request-1');
-  const lines = read().trim().split('\n').map((line) => JSON.parse(line));
-  expect(lines.find((line) => line.message === 'ready')).toMatchObject({ level: 'INFO', port: expect.any(Number) });
-  expect(lines.find((line) => line.code === 'git_nothing_to_commit')).toBeDefined();
-  expect(read()).not.toMatch(/never-log-this|private message/);
-});

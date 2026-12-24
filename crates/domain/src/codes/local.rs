@@ -44,6 +44,8 @@ pub(super) const CODES: &[Code] = &[
         "gh_not_found",
         "The GitHub command line tool is not installed",
     ),
+    code(105, "claude_not_found", "The program claude was not found"),
+    code(106, "terminal_failed", "The terminal could not be used"),
     // 1: access
     code(10_001, "signed_out", "The request carries no valid token"),
     code(
@@ -95,4 +97,7 @@ pub(super) const CODES: &[Code] = &[
     code(20_409, "unknown_skill", "The skill does not exist"),
     code(20_410, "file_missing", "The file does not exist there"),
     code(20_450, "unknown_card", "The card is not on the board"),
+    code(20_451, "unknown_talk", "The conversation no longer exists"),
+    code(20_452, "unknown_terminal", "The terminal was closed"),
+    code(20_453, "unknown_chat", "The conversation was deleted"),
 ];

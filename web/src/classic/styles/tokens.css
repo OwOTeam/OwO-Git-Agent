@@ -1,66 +1,68 @@
-/* OwO tokens with a blue-and-white theme. Names and steps follow the OwO design
-   system; components use only these names. Dark is a tinted navy, never black. */
+/* The OwO skin: blue and white, with a deep navy that is never black. Names,
+   values and steps come from the skill `ui-ux-design` (brand.css, tokens.css and
+   owo.css); scripts/check_classic.py compares them. Components use only these
+   names. */
 :root {
   /* Names used by src/parts/parts.css */
-  --p-radius: var(--radius-md); --p-radius-small: 4px; --p-radius-button: var(--radius-sm);
-  --p-gap: var(--space-sm); --p-small: var(--font-size-label); --p-mono: var(--font-mono);
-  --p-fill: var(--color-surface-raised); --p-field: var(--color-surface); --p-line: var(--color-border);
+  --p-radius: var(--radius-md); --p-radius-small: var(--radius-tag); --p-radius-button: var(--radius-sm);
+  --p-gap: var(--space-sm); --p-small: var(--font-size-label); --p-mono: var(--font-family-mono);
+  --p-fill: var(--color-surface-container-highest); --p-field: var(--color-field); --p-line: var(--color-border);
   --p-control: var(--color-border-strong); --p-control-height: var(--control); --p-muted: var(--color-text-secondary);
-  --p-accent: var(--color-primary); --p-on-accent: var(--color-on-primary); --p-accent-soft: var(--color-primary-soft);
-  --p-accent-ink: var(--color-on-primary-soft); --p-time: var(--duration-fast);
+  --p-accent: var(--color-primary); --p-on-accent: var(--color-on-primary); --p-accent-soft: var(--color-info-soft);
+  --p-accent-ink: var(--color-primary-ink); --p-time: var(--duration-fast);
+  --p-ink: var(--color-text-primary); --p-alarm: var(--color-warning-ink); --p-danger: var(--color-danger-ink);
+  --p-added: var(--color-success-ink); --p-removed: var(--color-danger-ink); --p-shade: var(--color-shade); --p-shadow: var(--shadow-lg);
+  --p-hover: var(--color-on-surface-a04); --p-pick: var(--color-selected);
 
   /* Brand */
-  --color-primary: #1d5fd1;
-  --color-primary-hover: #174fb0;
+  --color-primary: #1f5bd6;
+  --color-primary-hover: #1a4db8;
   --color-on-primary: #ffffff;
-  --color-primary-soft: #dce8fc;
-  --color-on-primary-soft: #1650b5;
+  --color-primary-ink: #1b52c4;
+  --color-focus-ring: #1f5bd6;
 
-  /* Surfaces */
-  --color-background: #eef3fa;
+  /* Surfaces: lists are white, what is looked at lies on the page as a card */
+  --color-background: #f4f6f9;
   --color-surface: #ffffff;
-  --color-surface-raised: #f5f8fd;
-  --color-nav: #e6edf8;
+  --color-surface-container-highest: #e9edf3;
+  --color-nav: #fbfcfd;
+  --color-field: #ffffff;
+  --color-knob: #ffffff;
 
   /* Text and lines */
-  --color-text-primary: #15233b;
-  --color-text-secondary: #4b5c76;
-  --color-border: #d3ddeb;
-  --color-border-strong: #74859e;
-  --color-focus-ring: var(--color-primary);
+  --color-text-primary: #17202e;
+  --color-text-secondary: #55617a;
+  --color-border: #e1e6ee;
+  --color-border-strong: #8492a6;
 
-  /* Status: a readable text colour and its pale background */
-  --color-success: #176f3c;
-  --color-success-soft: #ddf2e5;
-  --color-warning: #8a4b00;
-  --color-warning-soft: #fdefd9;
-  --color-danger: #b3202f;
-  --color-danger-hover: #96182a;
-  --color-on-danger: #ffffff;
-  --color-danger-soft: #fde5e7;
-  /* Everything a model wrote */
-  --color-ai: #6a3bb8;
-  --color-ai-soft: #efe7fb;
+  /* What is hovered or chosen is grey. Blue is for what can be done. */
+  --color-on-surface-a04: rgb(0 0 0 / 0.04);
+  --color-on-surface-a08: rgb(0 0 0 / 0.08);
+  --color-selected: var(--color-on-surface-a08);
 
-  /* Differences and the two sides of a conflict */
-  --color-added: #e0f5e6;
-  --color-removed: #fde6e8;
-  --color-side-a: #1650b5;
-  --color-side-a-soft: #e6effd;
-  --color-side-b: #8a4b00;
-  --color-side-b-soft: #fdf2e0;
+  /* Status. These are for dots and lines; text takes *-ink, areas take *-soft. */
+  --color-success: #00b894;
+  --color-warning: #ed6c02;
+  --color-danger: #e53935;
+  --ink-mix: 42%;
+  --danger-mix: 62%;
+  --soft-mix: 10%;
+
+  /* What a model concluded: to be checked first, like a highlighter */
+  --color-inference: #6b5500;
+  --color-inference-soft: #fdf7dc;
 
   /* Lines of the history graph */
-  --color-lane-0: #1d5fd1;
+  --color-lane-0: #1f5bd6;
   --color-lane-1: #b4560c;
   --color-lane-2: #17803f;
   --color-lane-3: #a6308f;
   --color-lane-4: #6a3bb8;
   --color-lane-5: #0d7a86;
 
-  --shadow-lg: 0 8px 32px rgb(21 35 59 / 0.18);
-  --shadow-chrome: 0 -2px 10px rgb(21 35 59 / 0.08);
-  --color-shade: rgb(21 35 59 / 0.42);
+  --shadow-sm: 0 1px 2px rgb(15 30 55 / 0.16);
+  --shadow-lg: 0 12px 32px rgb(15 30 55 / 0.16);
+  --color-shade: rgb(12 20 34 / 0.4);
 
   /* Spacing on the 8-point grid, with 4 for hair gaps */
   --space-xs: 4px;
@@ -68,7 +70,10 @@
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 32px;
+  /* From the edge of a page to what is on it */
+  --page: var(--space-lg);
 
+  --radius-tag: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -105,51 +110,79 @@
 }
 
 :root[data-theme='dark'] {
-  --color-primary: #8bb5ff;
-  --color-primary-hover: #a9c8ff;
-  --color-on-primary: #0a1830;
-  --color-primary-soft: #213b68;
-  --color-on-primary-soft: #b0ccff;
+  --color-primary: #2f66dd;
+  --color-primary-hover: #2a5cc9;
+  --color-primary-ink: #a3c2ff;
+  --color-focus-ring: #7aa7ff;
 
-  --color-background: #0f1829;
-  --color-surface: #16233a;
-  --color-surface-raised: #1b2a45;
-  --color-nav: #121d32;
+  --color-background: #101722;
+  --color-surface: #192230;
+  --color-surface-container-highest: #2b3749;
+  --color-nav: #141c29;
+  --color-field: #131b27;
+  --color-knob: #46566f;
 
-  --color-text-primary: #e4ebf7;
-  --color-text-secondary: #a9b8d0;
-  --color-border: #2b3d5c;
-  --color-border-strong: #7488a8;
+  --color-text-primary: #e8edf5;
+  --color-text-secondary: #adb9ca;
+  --color-border: #2c384a;
+  --color-border-strong: #75869f;
 
-  --color-success: #7ddba4;
-  --color-success-soft: #17402e;
-  --color-warning: #f5c27a;
-  --color-warning-soft: #43331a;
-  --color-danger: #ffa3ac;
-  --color-danger-hover: #ffbdc4;
-  --color-on-danger: #34070e;
-  --color-danger-soft: #4d222c;
-  --color-ai: #cdb5ff;
-  --color-ai-soft: #362a5a;
+  --color-on-surface-a04: rgb(255 255 255 / 0.04);
+  --color-on-surface-a08: rgb(255 255 255 / 0.08);
+  --ink-mix: 52%;
+  --danger-mix: 48%;
+  --soft-mix: 16%;
 
-  --color-added: #173a2c;
-  --color-removed: #47212b;
-  --color-side-a: #b0ccff;
-  --color-side-a-soft: #1c3156;
-  --color-side-b: #f5c27a;
-  --color-side-b-soft: #3b2f1b;
+  --color-inference: #efd27c;
+  --color-inference-soft: #3d3a33;
 
-  --color-lane-0: #8bb5ff;
+  --color-lane-0: #7aa7ff;
   --color-lane-1: #ffab6b;
   --color-lane-2: #7ddba4;
   --color-lane-3: #f59be0;
   --color-lane-4: #cdb5ff;
   --color-lane-5: #73d5df;
 
-  --shadow-lg: 0 8px 32px rgb(0 0 0 / 0.5);
-  --shadow-chrome: 0 -2px 10px rgb(0 0 0 / 0.35);
-  --color-shade: rgb(4 9 18 / 0.66);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
   color-scheme: dark;
+}
+
+/* Pairs that follow from the colours above */
+:root {
+  --color-success-soft: color-mix(in srgb, var(--color-success) var(--soft-mix), var(--color-surface));
+  --color-success-ink: color-mix(in srgb, var(--color-success) var(--ink-mix), var(--color-text-primary));
+  --color-warning-soft: color-mix(in srgb, var(--color-warning) var(--soft-mix), var(--color-surface));
+  --color-warning-ink: color-mix(in srgb, var(--color-warning) var(--ink-mix), var(--color-text-primary));
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) var(--soft-mix), var(--color-surface));
+  --color-danger-ink: color-mix(in srgb, var(--color-danger) var(--danger-mix), var(--color-text-primary));
+  --color-info-soft: color-mix(in srgb, var(--color-primary) var(--soft-mix), var(--color-surface));
+
+  --color-control-line: color-mix(in srgb, var(--color-border-strong) 55%, var(--color-surface));
+
+  /* Differences and the two sides of a conflict */
+  --color-added: var(--color-success-soft);
+  --color-removed: var(--color-danger-soft);
+  --color-side-a: var(--color-primary-ink);
+  --color-side-a-soft: var(--color-info-soft);
+  --color-side-b: var(--color-warning-ink);
+  --color-side-b-soft: var(--color-warning-soft);
+}
+
+/* The default can stay soft because this exists. */
+@media (prefers-contrast: more) {
+  :root:root {
+    --ink-mix: 25%;
+    --danger-mix: 40%;
+    --color-text-secondary: color-mix(in srgb, var(--color-text-primary) 85%, var(--color-surface));
+    --color-border: color-mix(in srgb, var(--color-text-primary) 45%, var(--color-surface));
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --page: var(--space-md);
+  }
 }
 
 @media (pointer: coarse) {

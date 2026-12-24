@@ -51,6 +51,30 @@ test('shows the files of the project with their pictures and marks', async ({ pa
   await expect(row(page, 'only-here.txt')).toBeVisible();
 });
 
+test('files and folders have a menu of their own', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  sources(repo);
+  await open(page, world, [repo]);
+  const item = (name: string | RegExp) => page.getByRole('menuitem', { name });
+  await row(page, 'src').click({ button: 'right' });
+  await expect(page.getByRole('menu')).toContainText('Copy path');
+  await expect(item('Open')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await row(page, 'Cargo.toml').click({ button: 'right' });
+  await item('Open').click();
+  await expect(page.getByRole('textbox', { name: 'Content of Cargo.toml' })).toBeVisible();
+  await row(page, 'Cargo.toml').click({ button: 'right' });
+  await item('History of this file').click();
+  await expect(page.locator('dialog[open]')).toContainText('first');
+  await page.keyboard.press('Escape');
+
+  // A file Git does not know yet has no history.
+  await row(page, 'src').click();
+  await row(page, 'new.rs').click({ button: 'right' });
+  await expect(item('History of this file')).toBeDisabled();
+});
+
 test('edits a file only when asked to, and saves it', async ({ page, world }) => {
   const errors: string[] = [];
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));

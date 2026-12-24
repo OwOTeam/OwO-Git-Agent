@@ -6,6 +6,7 @@ import type { Block } from '../../lib/blocks';
 import { buildBlock, type PageLink } from '../../lib/markdown';
 import { changedRanges, markRanges } from '../../lib/words';
 import { useKit } from '../../parts/kit';
+import { useHighlighter } from '../code';
 
 /** Finds a picture that a text mentions. Null if it is not to be had. */
 export type LoadPicture = (address: string) => Promise<Blob | null>;
@@ -95,9 +96,11 @@ export function BlockRows({ rows, both, pictures, link }: PageProps) {
 
 function Line({ row, both, pictures, link }: { row: Row<Block> } & Omit<PageProps, 'rows'>) {
   const { t } = useI18n();
+  const highlighter = useHighlighter([row.before, row.after].some((block) => block?.html.includes('<pre')));
   const built = useMemo(() => {
     const external = (alt: string) => t('preview.external', { name: alt || '…' });
     const [old, fresh] = [row.before, row.after].map((block) => block && buildBlock(block.html, { external, link }));
+    for (const part of [old, fresh]) if (part) highlighter?.colourBlocks(part, t('code.too_long'));
     if (row.type === 'changed' && old && fresh) {
       const ranges = changedRanges(old.textContent ?? '', fresh.textContent ?? '');
       if (ranges) {
@@ -106,7 +109,7 @@ function Line({ row, both, pictures, link }: { row: Row<Block> } & Omit<PageProp
       }
     }
     return { old, fresh };
-  }, [row, t, link]);
+  }, [row, t, link, highlighter]);
   const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} />;
   const after = built.fresh && <Part part={built.fresh} block={row.after!} load={pictures.after} />;
   if (!both) return after ?? before;

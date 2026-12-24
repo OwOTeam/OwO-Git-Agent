@@ -1,9 +1,9 @@
-import { GitMerge, GitPullRequestArrow, Sparkles, ThumbsUp } from 'lucide-react';
+import { GitMerge, GitPullRequestArrow, MessageCircleQuestion, ThumbsUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Preview, Project, Strategy } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { stopText, useIntegration } from '../../logic/integration';
-import { Badge, Button, Dialog, Loading, Problem } from './ui';
+import { Badge, Button, Claim, Dialog, Loading, Problem } from './ui';
 
 interface Props {
   project: Project;
@@ -101,11 +101,15 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                   </ul>
                 </details>
               )}
-              <div className="answer">
-                <Button icon={Sparkles} busy={busy === 'explain'} onClick={plan.explain}>
+              <div className="explain">
+                <Button icon={MessageCircleQuestion} busy={busy === 'explain'} onClick={plan.explain}>
                   {t('integrate.explain')}
                 </Button>
-                {plan.explanation && <p className="prose">{plan.explanation}</p>}
+                {plan.explanation && (
+                  <Claim>
+                    <p className="prose">{plan.explanation}</p>
+                  </Claim>
+                )}
               </div>
             </>
           )}

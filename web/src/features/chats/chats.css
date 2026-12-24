@@ -1,0 +1,16 @@
+/* Conversations with the model */
+.chats { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); align-content: start; }
+.chats__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.chats__list > li { display: flex; align-items: center; min-width: 0; border-radius: var(--p-radius); }
+.chats__list > li:hover { background: var(--p-hover); }
+.chats__list > li:has(> [aria-current]) { background: var(--p-pick); font-weight: 600; }
+.chats__list > li > button:first-child { display: grid; flex: 1; gap: 2px; min-width: 0; padding: 8px 12px; border: 0; border-radius: inherit; background: none; color: inherit; text-align: start; }
+.chats__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chats__list span { font-weight: inherit; }
+.chats__list .muted { font-weight: 400; }
+.answer { min-width: 0; }
+.answer > * { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.answer .md-text { padding-block: 0; }
+/* There is nothing behind them here */
+.answer img[data-file] { display: none; }
+.answer-plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { ChangeKind, FileChange } from '../../api/types';
 import { useI18n } from '../../i18n';
+import type { MenuEntry } from '../../lib/menu';
+import { useMenu } from '../../logic/menu';
 import { FileIcon } from '../../parts/FileIcon';
 
 const LETTERS: Record<ChangeKind, string> = {
@@ -18,17 +20,23 @@ interface Props {
   selected: string | null;
   onSelect: (file: FileChange) => void;
   actions?: (file: FileChange) => ReactNode;
+  menu?: (file: FileChange) => MenuEntry[];
   label: string;
 }
 
-export function FileList({ files, selected, onSelect, actions, label }: Props) {
+export function FileList({ files, selected, onSelect, actions, menu, label }: Props) {
   const { t } = useI18n();
+  const { open } = useMenu();
   return (
     <ul className="files" aria-label={label}>
       {files.map((file) => {
         const cut = file.path.lastIndexOf('/') + 1;
         return (
-          <li key={file.path} className={file.path === selected ? 'files__current' : ''}>
+          <li
+            key={file.path}
+            className={file.path === selected ? 'files__current' : ''}
+            onContextMenu={menu && ((event) => open(event, file.path, menu(file)))}
+          >
             <button
               type="button"
               aria-current={file.path === selected || undefined}

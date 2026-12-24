@@ -1,4 +1,4 @@
-import { Loader2, PlugZap, X, type LucideIcon } from 'lucide-react';
+import { EqualApproximately, Loader2, PlugZap, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../../api/client';
 import { useI18n } from '../../i18n';
@@ -127,6 +127,18 @@ export function Badge({ tone = 'plain', title, children }: { tone?: string; titl
     <span className={`badge badge--${tone}`} title={title}>
       {children}
     </span>
+  );
+}
+
+/** What a model concluded. It has to be found at once, because it is to be checked. */
+export function Claim({ label, busy, children }: { label?: string; busy?: boolean; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <section className="claim" aria-label={label} aria-busy={busy || undefined}>
+      <EqualApproximately aria-hidden />
+      <strong>{t('mark.inf')}</strong>
+      {children}
+    </section>
   );
 }
 

@@ -1,9 +1,10 @@
-import { Check, Minus, PartyPopper, Plus, Sparkles, Undo2 } from 'lucide-react';
+import { Check, Minus, PartyPopper, PenLine, Plus, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
+import { useFileMenu } from '../../logic/menus';
 import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { DiffView } from '../components/DiffView';
@@ -20,6 +21,8 @@ export function ChangesView({ project, status, refresh }: Props) {
   const { t } = useI18n();
   const changes = useChanges(project, status, refresh);
   const { selection, select, diff, busy, stage, unstage, discard } = changes;
+  const unstagedMenu = useFileMenu({ project, onStage: (file) => stage([file]), onDiscard: (file) => discard([file]) });
+  const stagedMenu = useFileMenu({ project, onUnstage: (file) => unstage([file]) });
   if (changes.clean) {
     return (
       <Empty icon={PartyPopper} title={t('changes.clean')}>
@@ -44,6 +47,7 @@ export function ChangesView({ project, status, refresh }: Props) {
             files={status.unstaged}
             selected={selection && !selection.staged ? selection.path : null}
             onSelect={(item) => select(item.path, false)}
+            menu={unstagedMenu.entries}
             actions={(item) => (
               <>
                 <IconButton
@@ -74,6 +78,7 @@ export function ChangesView({ project, status, refresh }: Props) {
             files={status.staged}
             selected={selection?.staged ? selection.path : null}
             onSelect={(item) => select(item.path, true)}
+            menu={stagedMenu.entries}
             actions={(item) => (
               <IconButton
                 icon={Minus}
@@ -163,7 +168,7 @@ function CommitBox({ project, status, refresh }: Props) {
       {form.amendsPublished && <p className="warning-text">{t('commit.amend_published')}</p>}
       <UnsignedHint project={project} />
       <div className="inline">
-        <Button icon={Sparkles} busy={form.busy === 'suggest'} disabled={!form.canSuggest} onClick={form.suggest}>
+        <Button icon={PenLine} busy={form.busy === 'suggest'} disabled={!form.canSuggest} onClick={form.suggest}>
           {t('commit.suggest')}
         </Button>
         <Button

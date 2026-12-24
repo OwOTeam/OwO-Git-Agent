@@ -13,15 +13,14 @@ import { EditActions, Editor, Refused } from './TextPane';
 interface Props {
   project: Project;
   path: string;
-  refresh: () => Promise<void>;
   onClose: () => void;
 }
 
 /** One file of the project: to read, and to change if it is text. */
-export function FileView({ project, path, refresh, onClose }: Props) {
+export function FileView({ project, path, onClose }: Props) {
   const { t, size } = useI18n();
   const { Button, Empty, Loading, Page, Problem, Tag, names } = useKit();
-  const state = useProjectFile(project, path, refresh);
+  const state = useProjectFile(project, path);
   const { data, error } = state.file;
   const cut = path.lastIndexOf('/') + 1;
   // Pictures, tables and so on are shown as what they are, not as bytes.

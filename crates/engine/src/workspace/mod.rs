@@ -3,13 +3,18 @@
 
 mod assistant;
 mod board;
+mod chats;
+mod dropped;
 mod fetching;
 mod github;
 mod hosting;
 mod logo;
+mod people;
 mod providers;
 mod signing;
 mod skills;
+mod talk;
+mod terminals;
 mod wiki;
 
 use std::collections::HashMap;
@@ -17,16 +22,21 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use owo_git_domain::model::{RepoEntry, Settings};
+use owo_git_domain::status::{ChangeKind, FileChange};
 use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 use tokio::sync::{OwnedMutexGuard, Semaphore};
 
 pub use board::BoardView;
-pub use github::{AccountSource, GitHubState};
+pub use chats::{Answered, Chat, ChatSummary};
+pub use dropped::Place;
+pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hosting::{NewRemote, Published};
 pub use logo::{Picture, ProjectLogo};
 pub use providers::{ProviderChange, ProviderView};
 pub use signing::{SigningChange, SigningState};
+pub use talk::TalkPage;
+pub use terminals::TerminalView;
 pub use wiki::{WikiPlace, WikiView};
 
 use crate::error::{EngineError, Result};
@@ -52,10 +62,15 @@ pub struct Workspace {
     remote_locks: Locks,
     fetches: Mutex<HashMap<String, FetchState>>,
     github: github::Access,
+    /// By project.
+    people: Mutex<HashMap<String, people::Counted>>,
     skill_places: skills::SkillPlaces,
     /// Settings files of agents are changed one at a time.
     skill_lock: tokio::sync::Mutex<()>,
     boards: board::Boards,
+    /// Program that opens conversations in the Claude app.
+    claude: std::path::PathBuf,
+    terminals: terminals::Terminals,
 }
 
 /// Locks by project id.
@@ -79,8 +94,15 @@ pub struct RepoSummary {
     pub upstream: Option<String>,
     pub ahead: u32,
     pub behind: u32,
+    /// Distinct files. A file can be staged and changed again, so the three
+    /// numbers below can add up to more.
     pub changed: usize,
+    pub staged: usize,
+    pub modified: usize,
+    pub untracked: usize,
     pub conflicts: usize,
+    /// The branch exists only here, although there is a remote.
+    pub unpublished: bool,
     pub operation: Option<OperationKind>,
     /// Time of the last successful fetch.
     pub fetched_at: Option<String>,
@@ -110,9 +132,12 @@ impl Workspace {
             remote_locks: Locks::default(),
             fetches: Mutex::default(),
             github: github::Access::new(&home),
+            people: Mutex::default(),
             skill_places: skills::SkillPlaces::new(&home),
             skill_lock: tokio::sync::Mutex::default(),
             boards: board::Boards::new(&home),
+            claude: talk::locate_claude(),
+            terminals: terminals::Terminals::default(),
             home,
         })
     }
@@ -183,6 +208,11 @@ impl Workspace {
         Ok((self.git(id)?, self.locks.wait(id).await))
     }
 
+    /// For contact with a remote that changes nothing in the folder.
+    pub async fn git_with_remote(&self, id: &str) -> Result<(Git, OwnedMutexGuard<()>)> {
+        Ok((self.git(id)?, self.remote_locks.wait(id).await))
+    }
+
     pub async fn pull(&self, id: &str) -> Result<()> {
         let _remote = self.remote_locks.wait(id).await;
         let (git, _guard) = self.git_exclusive(id).await?;
@@ -225,9 +255,18 @@ impl Workspace {
             return summary;
         }
         let git = Git::new(&repo.path);
-        match tokio::try_join!(git.quick_status(), git.operation()) {
-            Ok((status, operation)) => {
+        match tokio::try_join!(git.status(), git.operation(), git.remotes()) {
+            Ok((status, operation, remotes)) => {
+                let new = |change: &&FileChange| change.kind == ChangeKind::Untracked;
                 summary.changed = status.changed_files();
+                summary.staged = status.staged.len();
+                summary.untracked = status.unstaged.iter().filter(new).count();
+                summary.modified = status.unstaged.len() - summary.untracked;
+                let follows = status.upstream.is_some() && !status.upstream_gone;
+                summary.unpublished = !follows
+                    && !remotes.is_empty()
+                    && status.branch.is_some()
+                    && status.head.is_some();
                 summary.conflicts = status.conflicts.len();
                 summary.branch = status.branch;
                 summary.upstream = status.upstream;

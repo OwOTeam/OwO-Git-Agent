@@ -94,7 +94,15 @@ export class World {
 
   constructor(ui: InterfaceId) {
     mkdirSync(join(this.folder, 'home'), { recursive: true });
-    const settings = { schema_version: 1, content: { interface: ui } };
+    // The questions and the guide have tests of their own.
+    const content = {
+      interface: ui,
+      confirm_changes: false,
+      guide_done: true,
+      read_claude: true,
+      read_codex: true,
+    };
+    const settings = { schema_version: 1, content };
     writeFileSync(join(this.folder, 'home/settings.json'), JSON.stringify(settings));
     // The program can change settings for all repositories, and keys. It must
     // never reach those of whoever runs the tests.

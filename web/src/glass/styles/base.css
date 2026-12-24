@@ -54,7 +54,7 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 /* 标签：不能点，所以是小圆角，不是胶囊。颜色按轻重分四级，见 docs/color.md
    默认、ok 灰底；bad 灰底，只有图标是橙色；late 浅橙底；fail 浅红底。open 虚线框，还没确认；inf 是 AI 的建议；good 是绿色，只给签名的 Verified。图标都要配 */
 .tag{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--f1);font-weight:500;line-height:1rem;padding:2px var(--s2);border:1px solid transparent;border-radius:var(--rt);background:var(--fill);color:var(--ink);white-space:nowrap} .tag .i{width:.875rem;height:.875rem;stroke-width:2.25}
-.tag.ok .i{color:var(--muted)} .tag.open{background:none;border:1px dashed var(--strong)} .tag.good{background:var(--good-soft);color:var(--good-ink);font-weight:600} .tag.bad .i{color:var(--alarm-ink)} .tag.late{background:var(--alarm-soft);color:var(--alarm-ink);font-weight:600} .tag.fail{background:var(--danger-soft);color:var(--danger-ink);font-weight:600} .tag.inf{background:var(--inf-soft);color:var(--inf)}
+.tag.ok .i{color:var(--muted)} .tag.open{background:none;border:1px dashed var(--strong)} .tag.good{background:var(--good-soft);color:var(--good-ink);font-weight:600} .tag.bad .i{color:var(--alarm-ink)} .tag.late{background:var(--alarm-soft);color:var(--alarm-ink);font-weight:600} .tag.fail{background:var(--danger-soft);color:var(--danger-ink);font-weight:600} .tag.inf{background:var(--inf-soft);color:var(--inf)} .tag.label{border-color:var(--p-tag-line);background:var(--p-tag-soft);color:var(--p-tag);font-weight:600} /* label 是 Git 标签，黄色由所有者指定，和 Sublime Merge 一致 */
 /* 没有填写的内容 */
 .missing{color:var(--muted)} .missing::before{content:"";display:inline-block;width:.75em;height:.75em;border:1.5px dashed;border-radius:var(--r0);margin-right:var(--s2)}
 

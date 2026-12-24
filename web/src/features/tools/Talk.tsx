@@ -1,0 +1,62 @@
+import { ChevronUp, ExternalLink } from 'lucide-react';
+import type { CardSource, Project, TalkPage } from '../../api/types';
+import { useI18n } from '../../i18n';
+import { AGENTS } from '../../logic/board';
+import { useOpenTalk, useTalk } from '../../logic/talk';
+import { useKit } from '../../parts/kit';
+import { Answer } from '../chats/Answer';
+
+/** A conversation as it was. There is nothing to type into. */
+export function Talk({ project, source }: { project: Project; source: CardSource }) {
+  const { t, dateTime } = useI18n();
+  const { Button, Loading, Problem, names } = useKit();
+  const talk = useTalk(project, source);
+  const { open } = useOpenTalk(project);
+  const { latest, messages, before } = talk;
+  if (latest.error) return <Problem error={latest.error} onRetry={latest.reload} />;
+  if (!latest.data) return <Loading />;
+  return (
+    <>
+      <div className="talk-head">
+        <p className={names.muted}>
+          {AGENTS[source.agent]} · {t('talk.read_only')} · {t('talk.count', { count: latest.data.total })}
+        </p>
+        <Button icon={ExternalLink} onClick={() => void open(source)}>
+          {t('talk.go_on')}
+        </Button>
+      </div>
+      {before > 0 && (
+        <Button icon={ChevronUp} busy={talk.busy} onClick={() => void talk.loadEarlier()}>
+          {t('talk.earlier', { count: before })}
+        </Button>
+      )}
+      <ol className="talk" aria-label={source.title}>
+        {messages.map((message, at) => (
+          <li key={before + at} className={`talk__${message.role}`}>
+            <p className={names.muted}>
+              <strong>{message.role === 'user' ? t('talk.you') : AGENTS[source.agent]}</strong>{' '}
+              {message.at && dateTime(message.at)}
+            </p>
+            <Words message={message} />
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Words({ message }: { message: TalkPage['messages'][number] }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  return (
+    <div className="talk__words">
+      {message.role === 'user' ? <p className="talk__plain">{message.text}</p> : <Answer text={message.text} />}
+      {message.tools.length > 0 && (
+        <p className={names.muted}>
+          {t('talk.tools')}:{' '}
+          {message.tools.map((tool) => (tool.count > 1 ? `${tool.name} ×${tool.count}` : tool.name)).join(', ')}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -12,6 +12,8 @@ export class Outside {
   keyId = '';
   /** Repositories, issues and so on. */
   readonly hub = new Hub();
+  /** What GitHub knows about repositories, by `owner/name`. */
+  standings: Record<string, object> = {};
   private readonly server = createServer((request, response) => {
     let body = '';
     request.on('data', (part) => (body += part));
@@ -53,6 +55,16 @@ export class Outside {
     }
     if (call.startsWith('GET /user/gpg_keys')) {
       return this.keys.map((id) => ({ key_id: id, emails: [{ email: 'ann@example.com', verified: true }] }));
+    }
+    if (call === 'POST /graphql' && body.includes('viewerIsAMember')) {
+      const { variables } = JSON.parse(body) as { variables: Record<string, string> };
+      const found: Record<string, unknown> = { viewer: { login: 'ann' } };
+      for (let at = 0; variables[`o${at}`]; at++) {
+        const name = variables[`n${at}`]!;
+        const known = this.standings[`${variables[`o${at}`]}/${name}`];
+        found[`r${at}`] = known ? { name, parent: null, ...known } : null;
+      }
+      return { data: found, errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a Repository' }] };
     }
     if (call === 'POST /graphql' && /c\d+: object/.test(body)) {
       const count = [...body.matchAll(/c\d+: object/g)].length;

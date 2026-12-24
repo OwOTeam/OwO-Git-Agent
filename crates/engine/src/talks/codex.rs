@@ -191,7 +191,7 @@ fn text_of(content: &Value) -> String {
 }
 
 /// The editor puts open files and selections in front of the request.
-fn request(text: &str) -> Option<String> {
+pub(super) fn request(text: &str) -> Option<String> {
     let text = match text.rfind("## My request") {
         Some(at) => text[at..].split_once('\n').map_or("", |(_, own)| own),
         None if text.starts_with("# AGENTS.md instructions") => "",

@@ -4,6 +4,7 @@ import type { Board, Card, CardSource, Hit, Project, Stage } from '../api/types'
 import { useI18n, type Translate } from '../i18n';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
+import { useTalkSources } from './talkSources';
 
 /** The columns. `dropped` is not one of them: those cards are folded away. */
 export const STAGES = ['idea', 'planned', 'doing', 'done'] as const;
@@ -23,6 +24,10 @@ export function useBoard(project: Project) {
   /** Every change answers with the whole board. */
   const [latest, setLatest] = useState<Board | null>(null);
   const [typed, setTyped] = useState('');
+  /** Where the next card goes. */
+  const [target, setTarget] = useState<Stage>('idea');
+  const capture = useRef<HTMLInputElement>(null);
+  const sources = useTalkSources();
   const [hits, setHits] = useState<Hit[]>([]);
   const [opened, open] = useState<string | null>(null);
   const [all, setAll] = useState<Stage[]>([]);
@@ -34,9 +39,11 @@ export function useBoard(project: Project) {
   const change = (name: string, action: () => Promise<Board>) => run(name, async () => setLatest(await action()));
   const scan = (above?: boolean) => change('scan', () => api.post<Board>(`${base}/scan`, { above: above ?? null }));
   // Reading is cheap after the first time: only files that changed are read.
+  // Another answer about whose conversations may be read counts at once.
+  const allowed = sources.read.join();
   useEffect(() => {
     void scan();
-  }, []);
+  }, [allowed]);
 
   useEffect(() => {
     const text = typed.trim();
@@ -67,7 +74,7 @@ export function useBoard(project: Project) {
 
   const add = async () => {
     const title = typed.trim();
-    if (title && (await change('add', () => api.post(`${base}/cards`, { title, note: '', stage: 'idea' })))) {
+    if (title && (await change('add', () => api.post(`${base}/cards`, { title, note: '', stage: target })))) {
       setTyped('');
     }
   };
@@ -118,6 +125,15 @@ export function useBoard(project: Project) {
     scan,
     typed,
     setTyped,
+    target,
+    setTarget,
+    capture,
+    /** From the button of a column: the field is ready, with the right column. */
+    addTo: (stage: Stage) => {
+      setTarget(stage);
+      capture.current?.focus();
+    },
+    sources,
     hits,
     add,
     card: board?.cards.find((card) => card.id === opened),
@@ -140,8 +156,6 @@ export type BoardState = ReturnType<typeof useBoard>;
 
 /** One card in the dialog, with changes that are not saved yet. */
 export function useCard(card: Card, state: BoardState) {
-  const { t } = useI18n();
-  const { notify } = useShell();
   const [draft, setDraft] = useState<Words>({ title: card.title, note: card.note, stage: card.stage });
   const close = () => state.open(null);
   return {
@@ -155,10 +169,6 @@ export function useCard(card: Card, state: BoardState) {
       if (await state.save(card, { ...draft, stage: 'dropped' })) close();
     },
     remove: () => state.remove(card),
-    copyCommand: async (source: CardSource) => {
-      await navigator.clipboard.writeText(resumeCommand(source));
-      notify({ tone: 'ok', title: t('board.resume_copied') });
-    },
     close,
   };
 }

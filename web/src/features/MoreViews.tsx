@@ -53,6 +53,7 @@ export function MoreViews({ tabs, current, icons, other, onChoose }: Props) {
         ref={button}
         type="button"
         data-current={current ?? undefined}
+        data-tour={tabs.map((tab) => `view-${tab}`).join(' ')}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menu}

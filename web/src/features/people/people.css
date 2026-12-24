@@ -1,0 +1,26 @@
+/* Contributors. Bars are parts of the page, so they grow with the window and
+   follow the theme. */
+.people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.people__filters { display: flex; flex-wrap: wrap; gap: var(--p-gap) 16px; justify-content: space-between; }
+.people__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.people__list > li, .people__list > li > * { min-width: 0; height: 100%; }
+.person { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.person__face { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--p-fill); font-size: var(--p-small); font-weight: 600; }
+.person__name { display: grid; overflow-wrap: anywhere; }
+.person__numbers { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0; font-variant-numeric: tabular-nums; }
+.person__added { color: var(--p-added); }
+.person__removed { color: var(--p-removed); }
+
+.bars { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
+.bars--large { grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; }
+.bars__plot { position: relative; display: flex; gap: 2px; height: 64px; border-bottom: 1px solid var(--p-control); }
+.bars--large .bars__plot { height: 180px; background: linear-gradient(var(--p-line), var(--p-line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--p-line), var(--p-line)) 0 50% / 100% 1px no-repeat; }
+.bars__slot { display: flex; flex: 1; align-items: end; justify-content: center; min-width: 0; }
+.bars__slot > span { width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--p-accent); }
+.bars__slot[data-on] { background: var(--p-fill); }
+.bars__scale { display: flex; flex-direction: column; justify-content: space-between; margin-block: -0.6em; color: var(--p-muted); font-size: var(--p-small); font-variant-numeric: tabular-nums; line-height: 1.2; text-align: end; }
+.bars__days { display: flex; grid-column: -2; justify-content: space-between; gap: 8px; color: var(--p-muted); font-size: var(--p-small); }
+.bars__tip { position: absolute; z-index: 2; top: 4px; display: grid; width: max-content; max-width: 16rem; padding: 6px 10px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); box-shadow: 0 2px 12px rgb(0 0 0 / 0.16); color: var(--p-ink); font-size: var(--p-small); pointer-events: none; }
+.bars__tip[data-side='right'] { margin-inline-start: 14px; }
+.bars__tip[data-side='left'] { margin-inline-start: -14px; transform: translateX(-100%); }
+@media (forced-colors: active) { .bars__slot > span { background: Highlight; } .bars__slot[data-on] { outline: 1px solid; } }

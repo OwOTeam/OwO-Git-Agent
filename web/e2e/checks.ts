@@ -29,8 +29,29 @@ async function badlyPlaced(page: Page) {
         getComputedStyle(element).textOverflow !== 'ellipsis' &&
         getComputedStyle(element).overflowX !== 'visible',
     );
+    // The same for text anywhere: whoever cannot read on has to see that there
+    // is more. Text for screen readers is cut on purpose.
+    const words = [...document.querySelectorAll<HTMLElement>('body *')].filter((element) => {
+      const text = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+      if (!text || element.clientWidth < 8 || !element.checkVisibility({ visibilityProperty: true })) return false;
+      const style = getComputedStyle(element);
+      const hides = ['hidden', 'clip'].includes(style.overflowX);
+      return hides && element.scrollWidth > element.clientWidth + 1 && style.textOverflow !== 'ellipsis';
+    });
+    // "…" is fine as long as what is left can be recognized. Only the folder
+    // of a file gives way completely, so that the name of the file stays.
+    const squeezed = [...document.querySelectorAll<HTMLElement>('body *')].filter(
+      (element) =>
+        !element.matches('.place, .files__folder, .diff__hunk > span, .part-h > span') &&
+        element.scrollWidth > element.clientWidth + 1 &&
+        element.clientWidth < 48 &&
+        getComputedStyle(element).textOverflow === 'ellipsis' &&
+        getComputedStyle(element).display !== 'inline' &&
+        element.checkVisibility({ visibilityProperty: true }) &&
+        element.textContent!.trim() !== '',
+    );
     // Areas that scroll up and down must not also scroll sideways.
-    const sideways = [...document.querySelectorAll('.pane, .sheet-b, .split__list, .content, .dialog__body')].filter(
+    const sideways = [...document.querySelectorAll('.pane, .sheet-b, .window-b, .split__list, .content, .dialog__body')].filter(
       (element) => element.checkVisibility() && element.scrollWidth > element.clientWidth + 1,
     );
     // Buttons along the top have one line of text, however narrow it gets.
@@ -38,18 +59,30 @@ async function badlyPlaced(page: Page) {
       (element) => element.getClientRects().length > 1,
     );
     // Boxes with a colour of their own are as tall and as wide as what they contain.
-    const spilling = [...document.querySelectorAll('div, section, figure, ul, li, article')].filter((element) => {
+    const spills = (element: HTMLElement) =>
+      element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2;
+    const spilling = [...document.querySelectorAll<HTMLElement>('div, section, figure, ul, li, article')].filter((element) => {
       const style = getComputedStyle(element);
       const coloured = style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.borderTopWidth !== '0px';
-      return (
+      const suspicious =
         coloured &&
         style.overflowY === 'visible' &&
         element.checkVisibility({ visibilityProperty: true }) &&
         element.clientHeight > 1 &&
-        (element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2)
-      );
+        spills(element);
+      if (!suspicious) return false;
+      // Chrome can keep the size something had while it was moving in. A change
+      // makes it measure again.
+      const before = element.style.overflow;
+      element.style.overflow = 'hidden';
+      void element.scrollHeight;
+      element.style.overflow = before;
+      return spills(element);
     });
-    return [...outside, ...cut, ...sideways, ...wrapped, ...spilling].map((element) => element.outerHTML.slice(0, 140));
+    return [...outside, ...cut, ...words, ...squeezed, ...sideways, ...wrapped, ...spilling].map(
+      ({ clientWidth, scrollWidth, clientHeight, scrollHeight, outerHTML }) =>
+        `${clientWidth}/${scrollWidth} x ${clientHeight}/${scrollHeight} ${outerHTML.slice(0, 140)}`,
+    );
   });
 }
 
@@ -83,7 +116,25 @@ export async function check(page: Page, name: string) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
-  const found = violations.map((item) => `${item.id}: ${item.nodes.map((node) => node.target).join(' | ')}`);
+  // Something that is just moving under a bar that stays in place is small only
+  // until one scrolls on.
+  const underBar = (selector: string) =>
+    page.locator(selector).first().evaluate((element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return [...document.querySelectorAll('*')].some((bar) => {
+        if (getComputedStyle(bar).position !== 'sticky' || bar.contains(element)) return false;
+        const box = bar.getBoundingClientRect();
+        return box.height > 0 && box.top < bottom && box.bottom > top;
+      });
+    });
+  const found: string[] = [];
+  for (const { id, nodes } of violations) {
+    const targets: string[] = [];
+    for (const { target } of nodes) {
+      if (id !== 'target-size' || !(await underBar(String(target[0])))) targets.push(String(target));
+    }
+    if (targets.length) found.push(`${id}: ${targets.join(' | ')}`);
+  }
   expect(found, name).toEqual([]);
   if (SHOTS) {
     mkdirSync(SHOTS, { recursive: true });

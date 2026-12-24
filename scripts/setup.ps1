@@ -1,4 +1,4 @@
-# Builds OwO Git Agent and installs it for the current user, on Windows.
+# Builds OwO! Git Agent and installs it for the current user, on Windows.
 # Run it again to update.
 #   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Remove
@@ -8,7 +8,7 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 
 if ($Remove) {
     # Windows does not delete a running program, so a copy does it.
-    $program = Join-Path $env:LOCALAPPDATA 'Programs\OwO Git Agent\owo-git-agent.exe'
+    $program = Join-Path $env:LOCALAPPDATA 'Programs\OwO! Git Agent\owo-git-agent.exe'
     if (-not (Test-Path $program)) { Write-Output "Not installed: $program"; exit 0 }
     $helper = Join-Path $env:TEMP 'owo-git-agent-uninstall.exe'
     Copy-Item $program $helper -Force

@@ -1,8 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="15" fill="#1d5fd1"/>
-  <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
-    <path d="M21 22v20"/>
-    <path d="M43 27c0 9-22 5-22 15"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="OwO! Git Agent">
+  <title>OwO! Git Agent</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4a1a14"/>
+      <stop offset="1" stop-color="#1d0807"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ff9a7a"/>
+      <stop offset="0.6" stop-color="#f4623a"/>
+      <stop offset="1" stop-color="#c93c1c"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="128" height="128" rx="30" fill="url(#tile)"/>
+  <circle cx="64" cy="66" r="50" fill="#f4623a" fill-opacity=".16"/>
+
+  <!-- 耳羽 -->
+  <g fill="#f0562f" stroke="#f0562f" stroke-width="7" stroke-linejoin="round">
+    <path d="M35 30 53 42 36 55Z"/>
+    <path d="M93 30 75 42 92 55Z"/>
   </g>
-  <g fill="#fff"><circle cx="21" cy="17" r="6"/><circle cx="21" cy="47" r="6"/><circle cx="43" cy="21" r="6"/></g>
+
+  <!-- 翅膀 -->
+  <path d="M30 64c-7 18-2 33 12 41 1-15-1-29-5-41Z" fill="#9c2a12"/>
+  <path d="M98 64c7 18 2 33-12 41-1-15 1-29 5-41Z" fill="#9c2a12"/>
+
+  <!-- 身体与头 -->
+  <ellipse cx="64" cy="68" rx="36" ry="40" fill="url(#body)"/>
+
+  <!-- 肚子：一条分支 -->
+  <circle cx="64" cy="90.500" r="16.500" fill="#ffe9e0"/>
+  <g fill="none" stroke="#c93c1c" stroke-width="3.400" stroke-linecap="round">
+    <path d="M57.500 84v13"/>
+    <path d="M71 87.500c0 5.500-13.500 3.500-13.500 9.500"/>
+  </g>
+  <g fill="#c93c1c">
+    <circle cx="57.500" cy="82.500" r="3.800"/>
+    <circle cx="57.500" cy="99" r="3.800"/>
+    <circle cx="71" cy="85" r="3.800"/>
+  </g>
+
+  <!-- 站在树枝上 -->
+  <g fill="none" stroke="#c98a6b" stroke-width="5" stroke-linecap="round">
+    <path d="M22 113.500h84"/>
+    <path d="M88 113.500c9 0 13-4 15-10"/>
+  </g>
+  <circle cx="103.500" cy="100" r="4.500" fill="#a3e635"/>
+
+  <!-- 眼睛 -->
+  <circle cx="47.500" cy="56" r="14" fill="#fff"/>
+  <circle cx="80.500" cy="56" r="14" fill="#fff"/>
+  <circle cx="49.500" cy="57.500" r="7.200" fill="#2a0c0a"/>
+  <circle cx="78.500" cy="57.500" r="7.200" fill="#2a0c0a"/>
+  <circle cx="51.800" cy="55" r="2.600" fill="#fff"/>
+  <circle cx="80.800" cy="55" r="2.600" fill="#fff"/>
+
+  <!-- 喙 -->
+  <path d="M59.500 64.500h9L64 73Z" fill="#ffc83d" stroke="#2a0c0a" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- 脚 -->
+  <ellipse cx="53" cy="110" rx="7" ry="3.500" fill="#ffe9e0"/>
+  <ellipse cx="75" cy="110" rx="7" ry="3.500" fill="#ffe9e0"/>
 </svg>

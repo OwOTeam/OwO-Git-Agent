@@ -3,13 +3,14 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use owo_git_domain::model::RepoEntry;
 use serde::Serialize;
 use tokio::task::AbortHandle;
 
-use super::{Workspace, lock};
+use super::{PARALLEL_CHECKS, Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
-use crate::github::{API, Account, AccountKey, Gh, GitHub, LoginCode, Verdict};
+use crate::github::{API, Account, AccountKey, Gh, GitHub, LoginCode, Standing, Verdict};
 use crate::gpg::Gpg;
 use crate::store::Home;
 
@@ -63,6 +64,14 @@ pub struct GitHubState {
     pub login: Option<LoginCode>,
     pub login_error: Option<&'static str>,
     pub keys: Vec<AccountKey>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ProjectStanding {
+    /// Of the project.
+    pub id: String,
+    #[serde(flatten)]
+    pub standing: Standing,
 }
 
 impl Access {
@@ -233,8 +242,43 @@ impl Workspace {
             return Ok(known);
         }
         let public_key = gpg.public_key(fingerprint).await?;
-        client.add_key("OwO Git Agent", &public_key).await?;
+        client.add_key("OwO! Git Agent", &public_key).await?;
         client.keys().await
+    }
+
+    /// Public or private, and whose, for every project that is on GitHub.
+    /// Empty without a sign-in: GitHub does not tell a stranger whether a
+    /// repository is private or does not exist.
+    pub async fn standings(&self) -> Result<Vec<ProjectStanding>> {
+        let client = match self.github_client().await {
+            Ok(client) => client,
+            Err(error) if error.code == "github_signed_out" => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        // Asking Git where each project comes from is quick, but there are many.
+        let mut ids = Vec::new();
+        let mut places = Vec::new();
+        for part in self.repos().chunks(PARALLEL_CHECKS) {
+            let tasks: Vec<_> = part
+                .iter()
+                .cloned()
+                .map(|repo| tokio::spawn(origin(repo)))
+                .collect();
+            for task in tasks {
+                if let Ok(Some((id, place))) = task.await {
+                    ids.push(id);
+                    places.push(place);
+                }
+            }
+        }
+        if places.is_empty() {
+            return Ok(Vec::new());
+        }
+        let standings = client.standings(&places).await?;
+        let known = ids.into_iter().zip(standings);
+        Ok(known
+            .filter_map(|(id, standing)| standing.map(|standing| ProjectStanding { id, standing }))
+            .collect())
     }
 
     /// What GitHub shows next to these commits and tags. Objects GitHub does
@@ -278,4 +322,14 @@ impl Workspace {
         verdicts.extend(new);
         Ok(verdicts)
     }
+}
+
+/// Where a project is on GitHub, if it is there.
+async fn origin(repo: RepoEntry) -> Option<(String, (String, String))> {
+    let there = std::path::Path::new(&repo.path).is_dir();
+    let place = there
+        .then(|| Git::new(&repo.path))?
+        .github_repository()
+        .await?;
+    Some((repo.id, place))
 }

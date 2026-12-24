@@ -1,0 +1,49 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { CardSource, Project } from '../api/types';
+
+/** A window for something that is not needed all the time. */
+export type Tool =
+  | { kind: 'compare'; project: Project; from: string; to: string }
+  | { kind: 'file'; project: Project; path: string; commit?: string; view: 'history' | 'lines' }
+  | { kind: 'tidy'; project: Project }
+  | { kind: 'remotes'; project: Project }
+  | { kind: 'steps'; project: Project }
+  | { kind: 'talk'; project: Project; source: CardSource };
+
+interface Tools {
+  tool: Tool | null;
+  open: (tool: Tool) => void;
+  close: () => void;
+  /** Projects whose terminal is visible. */
+  terminals: ReadonlySet<string>;
+  showTerminal: (project: Project, visible: boolean) => void;
+}
+
+const Context = createContext<Tools | null>(null);
+
+export function useTools(): Tools {
+  const value = useContext(Context);
+  if (!value) throw new Error('ToolsProvider is missing');
+  return value;
+}
+
+export function ToolsProvider({ children }: { children: ReactNode }) {
+  const [tool, open] = useState<Tool | null>(null);
+  const [terminals, setTerminals] = useState<ReadonlySet<string>>(new Set());
+  const value = useMemo<Tools>(
+    () => ({
+      tool,
+      open,
+      close: () => open(null),
+      terminals,
+      showTerminal: (project, visible) => {
+        const next = new Set(terminals);
+        if (visible) next.add(project.id);
+        else next.delete(project.id);
+        setTerminals(next);
+      },
+    }),
+    [tool, terminals],
+  );
+  return <Context value={value}>{children}</Context>;
+}

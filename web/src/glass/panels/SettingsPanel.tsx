@@ -2,9 +2,12 @@ import { RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { InterfaceId, Language, Motion, Provider, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
+import { useGuide } from '../../logic/guide';
 import { useProviderForm, useProviders, useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { SigningSettings } from '../../features/SigningSettings';
+import { TalkSourceSettings } from '../../features/board/TalkSources';
+import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { Btn, Field, Loading, Problem, Seg } from '../kit';
 
@@ -25,6 +28,7 @@ export function SettingsPanel() {
         {section === 'models' && <Models />}
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
+        {section === 'board' && <TalkSourceSettings />}
       </div>
     </>
   );
@@ -43,7 +47,8 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 function General() {
   const { t, language } = useI18n();
-  const { settings, saveSettings } = useShell();
+  const { settings, saveSettings, openSettings } = useShell();
+  const guide = useGuide();
   const quit = useQuit();
   const languages = LANGUAGES.map((item) => (
     <option key={item.id} value={item.id} lang={item.id}>
@@ -124,8 +129,29 @@ function General() {
             ))}
           </select>
         </Row>
+        <Row label={t('settings.confirm_changes')} hint={t('settings.confirm_changes_hint')}>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            aria-label={t('settings.confirm_changes')}
+            checked={settings.confirm_changes}
+            onChange={(event) => saveSettings({ confirm_changes: event.target.checked })}
+          />
+        </Row>
       </div>
       <div className="card">
+        <Row label={t('settings.guide')} hint={t('settings.guide_hint')}>
+          <Btn
+            onClick={() => {
+              openSettings(null);
+              guide.go('welcome');
+            }}
+          >
+            {t('settings.guide_open')}
+          </Btn>
+        </Row>
+        <Folders />
         <Row label={t('settings.service')} hint={t('settings.quit_hint')}>
           <Btn onClick={quit}>{t('settings.quit')}</Btn>
         </Row>

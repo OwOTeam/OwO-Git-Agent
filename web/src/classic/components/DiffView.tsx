@@ -3,6 +3,7 @@ import type { DiffLine, FileDiff, Hunk } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { currentLines } from '../../lib/hunks';
 import type { Editing } from '../../logic/editing';
+import { CodeRows, Pieces, PlainNote, useDiffColours } from '../../features/code';
 import { LineEditor } from '../../features/LineEditor';
 import { Button, Empty } from './ui';
 
@@ -18,12 +19,14 @@ const SIGNS: Record<DiffLine['kind'], string> = { context: ' ', added: '+', remo
 
 export function DiffView({ diff, hunkAction, editing }: Props) {
   const { t } = useI18n();
+  const { colours, plain } = useDiffColours(diff);
   if (!diff.hunks.length) {
     const reason = diff.binary ? 'diff.binary' : diff.truncated ? 'diff.too_large' : 'diff.empty';
     return <Empty icon={FileQuestion} title={t(reason)} />;
   }
   return (
     <div className="diff" tabIndex={0} role="region" aria-label={t('diff.label', { path: diff.path })}>
+      {plain && <PlainNote />}
       {diff.hunks.map((hunk, at) => (
         <section key={hunk.fingerprint}>
           {(hunk.header || hunkAction || editing) && (
@@ -47,11 +50,12 @@ export function DiffView({ diff, hunkAction, editing }: Props) {
             </header>
           )}
           {editing?.part === at ? (
-            <LineEditor editing={editing} first={currentLines(hunk).first} />
+            <LineEditor editing={editing} first={currentLines(hunk).first} path={diff.path} />
           ) : (
             <table>
-              <tbody>
-                {hunk.lines.map((line, index) => (
+              <CodeRows
+                lines={hunk.lines}
+                row={(line, index, near) => (
                   <tr
                     key={index}
                     className={`line line--${line.kind}`}
@@ -61,11 +65,17 @@ export function DiffView({ diff, hunkAction, editing }: Props) {
                     <td className="line__no">{line.new_no}</td>
                     <td className="line__text">
                       <span className="line__sign">{SIGNS[line.kind]}</span>
-                      {line.kind === 'no_newline' ? <em>{t('diff.no_newline')}</em> : line.text}
+                      {line.kind === 'no_newline' ? (
+                        <em>{t('diff.no_newline')}</em>
+                      ) : near && colours?.[at]?.[index] ? (
+                        <Pieces pieces={colours[at][index]} />
+                      ) : (
+                        line.text
+                      )}
                     </td>
                   </tr>
-                ))}
-              </tbody>
+                )}
+              />
             </table>
           )}
         </section>

@@ -1,5 +1,7 @@
 import { Check, EqualApproximately, TriangleAlert } from 'lucide-react';
 import type { BlockSuggestion, ConflictBlock, ConflictKind, Side } from '../../api/types';
+import { Code, CodeLimit } from '../../features/code';
+import { CodeField } from '../../features/CodeField';
 import { useI18n } from '../../i18n';
 import {
   choicesFor,
@@ -173,14 +175,16 @@ function Resolver({ project, path, ours, theirs, refresh, list }: PaneProps & Si
               </div>
             </div>
           )}
+          <CodeLimit text={segments.map((segment) => (segment.type === 'common' ? segment.text : segment.ours + segment.theirs)).join('')} path={path} />
           {segments.map((segment, at) =>
             segment.type === 'common' ? (
               <pre key={at} className="context">
-                {nearbyLines(segment.text, at === 0, at === segments.length - 1)}
+                <Code text={nearbyLines(segment.text, at === 0, at === segments.length - 1)} path={path} />
               </pre>
             ) : (
               <Block
                 key={at}
+                path={path}
                 block={segment}
                 total={blocks.length}
                 ours={ours}
@@ -198,6 +202,7 @@ function Resolver({ project, path, ours, theirs, refresh, list }: PaneProps & Si
 }
 
 interface BlockProps extends Sides {
+  path: string;
   block: ConflictBlock;
   total: number;
   text: string | undefined;
@@ -205,7 +210,7 @@ interface BlockProps extends Sides {
   onText: (text: string | undefined) => void;
 }
 
-function Block({ block, total, ours, theirs, text, suggestion, onText }: BlockProps) {
+function Block({ path, block, total, ours, theirs, text, suggestion, onText }: BlockProps) {
   const { t } = useI18n();
   const decided = text !== undefined;
   const fromAi = suggestion !== undefined && text === suggestion.text;
@@ -226,12 +231,12 @@ function Block({ block, total, ours, theirs, text, suggestion, onText }: BlockPr
         )}
       </div>
       <div className="pair">
-        <Version letter="a" title={sideTitle(ours, t)} text={block.ours} />
-        <Version letter="b" title={sideTitle(theirs, t)} text={block.theirs} />
+        <Version letter="a" title={sideTitle(ours, t)} text={block.ours} path={path} />
+        <Version letter="b" title={sideTitle(theirs, t)} text={block.theirs} path={path} />
       </div>
       {block.base !== null && (
         <Disclose summary={t('conflict.before')}>
-          <pre className="raw">{block.base || t('conflict.nothing')}</pre>
+          <pre className="raw">{block.base ? <Code text={block.base} path={path} /> : t('conflict.nothing')}</pre>
         </Disclose>
       )}
       {suggestion?.reason && (
@@ -265,27 +270,27 @@ function Block({ block, total, ours, theirs, text, suggestion, onText }: BlockPr
         <span className="small">
           <strong>{t('conflict.result')}</strong>
         </span>
-        <textarea
-          className="code"
-          spellCheck={false}
-          rows={Math.min(16, Math.max(2, (text ?? '').split('\n').length))}
-          value={text ?? ''}
-          placeholder={t('conflict.result_hint')}
-          onChange={(event) => onText(keepEndings(event.target.value, block))}
-        />
+        <div className="code-field">
+          <CodeField
+            path={path}
+            value={text ?? ''}
+            placeholder={t('conflict.result_hint')}
+            onChange={(event) => onText(keepEndings(event.target.value, block))}
+          />
+        </div>
       </label>
     </section>
   );
 }
 
-function Version({ letter, title, text }: { letter: 'a' | 'b'; title: string; text: string }) {
+function Version({ letter, title, text, path }: { letter: 'a' | 'b'; title: string; text: string; path: string }) {
   const { t } = useI18n();
   return (
     <figure className={`version ${letter}`}>
       <figcaption>
         <span className={`letter ${letter}`}>{letter.toUpperCase()}</span> {title}
       </figcaption>
-      <pre>{text || <em>{t('conflict.nothing')}</em>}</pre>
+      <pre>{text ? <Code text={text} path={path} /> : <em>{t('conflict.nothing')}</em>}</pre>
     </figure>
   );
 }

@@ -1,6 +1,4 @@
 import {
-  ArrowDown,
-  ArrowUp,
   ChevronDown,
   ChevronRight,
   FolderPlus,
@@ -13,20 +11,25 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
-import type { Project, Summary } from '../../api/types';
+import { useState, type MouseEvent } from 'react';
+import type { Project, Standing, Summary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { filterProjects, groupProjects } from '../../lib/filter';
 import { shortcut } from '../../lib/platform';
 import { FileTree } from '../../features/files/FileTree';
 import { describeSummary, useClosedGroups, useTreeOpen } from '../../logic/projects';
 import { useShell } from '../../logic/shell';
+import { useSidebarMenus } from '../../logic/sidebarMenus';
+import { NAME } from '../../lib/version';
+import { ProjectStates } from '../../parts/ProjectStates';
+import { StandingMark } from '../../parts/Standing';
 import { ProjectLogo } from '../../features/pictures';
-import { Badge, IconButton } from './ui';
+import { IconButton } from './ui';
 
 interface Props {
   projects: Project[];
   summaries: Map<string, Summary>;
+  standings: Map<string, Standing>;
   selected: string | null;
   /** Only a narrow rail with initials. */
   folded: boolean;
@@ -38,9 +41,24 @@ interface Props {
   onSelect: (id: string) => void;
   onAdd: () => void;
   onEdit: (project: Project) => void;
+  onChanged: () => Promise<void>;
 }
 
-export function Sidebar({ projects, summaries, selected, folded, onFold, project, file, onOpenFile, onSelect, onAdd, onEdit }: Props) {
+export function Sidebar({
+  projects,
+  summaries,
+  standings,
+  selected,
+  folded,
+  onFold,
+  project,
+  file,
+  onOpenFile,
+  onSelect,
+  onAdd,
+  onEdit,
+  onChanged,
+}: Props) {
   const { t, language } = useI18n();
   const { openSettings } = useShell();
   const [query, setQuery] = useState('');
@@ -48,20 +66,23 @@ export function Sidebar({ projects, summaries, selected, folded, onFold, project
   const tree = useTreeOpen();
   const hits = folded ? projects : filterProjects(projects, query);
   const { pinned, groups } = groupProjects(hits, language);
+  const menus = useSidebarMenus({ folded: groupsClosed, groups, onSelect, onEdit, onChanged });
 
   const row = (project: Project) => (
     <Row
       key={project.id}
       project={project}
       summary={summaries.get(project.id)}
+      standing={standings.get(project.id)}
       current={project.id === selected}
       folded={folded}
       onSelect={() => onSelect(project.id)}
       onEdit={() => onEdit(project)}
+      onMenu={(event) => menus.project(event, project)}
     />
   );
   const settings = (
-    <IconButton icon={Settings2} label={t('settings.title')} onClick={() => openSettings('general')} />
+    <IconButton icon={Settings2} label={t('settings.title')} data-tour="settings" onClick={() => openSettings('general')} />
   );
 
   return (
@@ -70,7 +91,7 @@ export function Sidebar({ projects, summaries, selected, folded, onFold, project
         {!folded && (
           <>
             <img src="/icon.svg" alt="" width={32} height={32} />
-            <strong>OwO Git Agent</strong>
+            <strong>{NAME}</strong>
             <IconButton icon={FolderPlus} label={t('sidebar.add')} onClick={onAdd} />
             {settings}
           </>
@@ -90,7 +111,7 @@ export function Sidebar({ projects, summaries, selected, folded, onFold, project
         )}
       </header>
       {!folded && (
-        <div className="search">
+        <div className="search" data-tour="find">
           <Search size={16} aria-hidden />
           <input
             type="search"
@@ -110,7 +131,7 @@ export function Sidebar({ projects, summaries, selected, folded, onFold, project
           )}
         </div>
       )}
-      <div className="sidebar__list">
+      <div className="sidebar__list" data-tour="projects">
         {pinned.length > 0 && (
           <section>
             <h2 className="group group--static">
@@ -125,7 +146,7 @@ export function Sidebar({ projects, summaries, selected, folded, onFold, project
           return (
             <section key={group.name}>
               {!folded && (
-                <h2>
+                <h2 onContextMenu={(event) => menus.group(event, group)}>
                   <button
                     type="button"
                     className="group"
@@ -145,7 +166,7 @@ export function Sidebar({ projects, summaries, selected, folded, onFold, project
         {projects.length > 0 && hits.length === 0 && <p className="hint">{t('sidebar.no_hits', { query })}</p>}
       </div>
       {project && !folded && (
-        <section className="sidebar__files" data-open={tree.open || undefined}>
+        <section className="sidebar__files" data-tour="files" data-open={tree.open || undefined}>
           <h2>
             <button type="button" className="group" aria-expanded={tree.open} onClick={tree.toggle}>
               {tree.open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
@@ -162,13 +183,15 @@ export function Sidebar({ projects, summaries, selected, folded, onFold, project
 interface RowProps {
   project: Project;
   summary: Summary | undefined;
+  standing: Standing | undefined;
   current: boolean;
   folded: boolean;
   onSelect: () => void;
   onEdit: () => void;
+  onMenu: (event: MouseEvent) => void;
 }
 
-function Row({ project, summary, current, folded, onSelect, onEdit }: RowProps) {
+function Row({ project, summary, standing, current, folded, onSelect, onEdit, onMenu }: RowProps) {
   const { t } = useI18n();
   const state = summary && describeSummary(summary, t);
   const main = {
@@ -179,7 +202,11 @@ function Row({ project, summary, current, folded, onSelect, onEdit }: RowProps) 
   if (folded) {
     const attention = Boolean(summary && (summary.error || summary.conflicts));
     return (
-      <li className={`row ${current ? 'row--current' : ''}`}>
+      <li
+        className={`row ${current ? 'row--current' : ''}`}
+        data-tour={current ? 'project' : undefined}
+        onContextMenu={onMenu}
+      >
         <button {...main} className="row__initials" title={`${project.name}\n${state ?? ''}`} aria-label={project.name}>
           <ProjectLogo project={project} />
           {attention && <TriangleAlert size={12} aria-hidden />}
@@ -188,35 +215,19 @@ function Row({ project, summary, current, folded, onSelect, onEdit }: RowProps) 
     );
   }
   return (
-    <li className={`row ${current ? 'row--current' : ''}`}>
+    <li
+      className={`row ${current ? 'row--current' : ''}`}
+      data-tour={current ? 'project' : undefined}
+      onContextMenu={onMenu}
+    >
       <button {...main} className="row__main" title={project.path}>
         <ProjectLogo project={project} />
-        <span className="row__name">{project.name}</span>
+        <span className="row__title">
+          <span className="row__name">{project.name}</span>
+          {standing && <StandingMark standing={standing} />}
+        </span>
         <span className="row__branch">{state}</span>
-        {summary && !summary.error && (
-          <span className="row__badges">
-            {summary.conflicts > 0 && (
-              <Badge tone="danger" title={t('sidebar.conflicts', { count: summary.conflicts })}>
-                <TriangleAlert size={12} aria-hidden /> {summary.conflicts}
-              </Badge>
-            )}
-            {summary.behind > 0 && (
-              <Badge tone="primary" title={t('sidebar.behind', { count: summary.behind })}>
-                <ArrowDown size={12} aria-hidden />
-                {summary.behind}
-              </Badge>
-            )}
-            {summary.ahead > 0 && (
-              <Badge tone="primary" title={t('sidebar.ahead', { count: summary.ahead })}>
-                <ArrowUp size={12} aria-hidden />
-                {summary.ahead}
-              </Badge>
-            )}
-            {summary.changed > 0 && (
-              <Badge title={t('sidebar.changed', { count: summary.changed })}>{summary.changed}</Badge>
-            )}
-          </span>
-        )}
+        {summary && <ProjectStates summary={summary} />}
       </button>
       <IconButton
         icon={SlidersHorizontal}

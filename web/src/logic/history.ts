@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, toApiError } from '../api/client';
-import type { CommitDetail, CommitPage, FileDiff, Project, Status } from '../api/types';
+import type { CommitDetail, CommitPage, FileDiff, Project, Remote, Status } from '../api/types';
 import { layoutGraph } from '../lib/graph';
+import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { changedFile } from './content';
 import { useAction } from './shell';
@@ -13,7 +14,8 @@ export function useHistory(project: Project, status: Status) {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [more, setMore] = useState<CommitPage | null>(null);
-  const [selected, select] = useState<string | null>(null);
+  /** A commit from the list, or one that a link led to and that may be far down. */
+  const [selected, setSelected] = useState<{ id: string; linked: boolean } | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(typed.trim()), 250);
@@ -26,6 +28,12 @@ export function useHistory(project: Project, status: Status) {
   const key = `${project.id}:${all}:${search}:${status.head}`;
   const first = useResource(key, () => load());
   useEffect(() => setMore(null), [key]);
+  useEffect(() => setSelected((old) => (old?.linked ? null : old)), [search, all]);
+  // Tells `origin/main` from a branch whose name has a slash in it.
+  const remotes = useResource(`remotes:${project.id}`, () => api.get<Remote[]>(`/projects/${project.id}/remotes`));
+  const names = useMemo(() => new Set((remotes.data ?? []).map((remote) => remote.name)), [remotes.data]);
+  // A branch or tag may have moved although the head stayed.
+  useChanged(project.id, first.reload);
 
   const commits = useMemo(() => [...(first.data?.commits ?? []), ...(more?.commits ?? [])], [first.data, more]);
   // A search leaves out parents, so lines between its hits would be wrong.
@@ -55,8 +63,13 @@ export function useHistory(project: Project, status: Status) {
     hasMore: Boolean(cursor),
     loadMore,
     busy,
-    current: selected && commits.some((commit) => commit.id === selected) ? selected : commits[0]?.id,
-    select,
+    remotes: names,
+    current:
+      selected && (selected.linked || commits.some((commit) => commit.id === selected.id))
+        ? selected.id
+        : commits[0]?.id,
+    select: (id: string) => setSelected({ id, linked: false }),
+    follow: (id: string) => setSelected({ id, linked: true }),
   };
 }
 

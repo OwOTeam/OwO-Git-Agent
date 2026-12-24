@@ -13,7 +13,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-预览功能使用下列组件，随界面一起分发：
+预览、编辑和终端使用下列组件，随界面一起分发：
 
 | 组件 | 版本 | 许可 |
 | --- | --- | --- |
@@ -21,7 +21,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | [DOMPurify](https://github.com/cure53/DOMPurify) | 3.5.2 | Apache-2.0 或 MPL-2.0，此处按 Apache-2.0 使用 |
 | [maxGraph](https://github.com/maxGraph/maxGraph) | 0.25.3 | Apache-2.0 |
 | [PDF.js](https://github.com/mozilla/pdf.js) | 6.5.438 | Apache-2.0；附带的字体和图片解码器各有许可，文件在程序的 `pdf/` 目录里 |
+| [lowlight](https://github.com/wooorm/lowlight) | 3.3.0 | MIT，Copyright (c) Titus Wormer，条款同上 |
+| [highlight.js](https://github.com/highlightjs/highlight.js) | 11.11.2 | BSD-3-Clause，Copyright (c) 2006 Ivan Sagalaev |
+| [xterm.js](https://github.com/xtermjs/xterm.js) 和 addon-fit | 6.0.0、0.11.0 | MIT，Copyright (c) 2017-2022 The xterm.js authors、2014-2016 SourceLair、2012-2013 Christopher Jeffrey，条款同上 |
 
 代码编辑器使用 [CodeMirror](https://codemirror.net) 6（`@codemirror/*`）及其语法解析器 Lezer（`@lezer/*`）、`style-mod`、`w3c-keyname`、`crelt`，都是 MIT 许可，Copyright (c) 2018-2021 Marijn Haverbeke 等，条款同上。各包的版本见 `web/package-lock.json`。
+
+读取压缩包使用 `zip`（MIT，Copyright (c) 2014 Mathijs van de Nes）、`sevenz-rust2` 和 `lzma-rust2`（Apache-2.0）、`tar`、`flate2`、`bzip2`（MIT 或 Apache-2.0）、`encoding_rs`（Apache-2.0 或 MIT，数据部分 BSD-3-Clause）。各包的版本见 `Cargo.lock`。
 
 Apache-2.0 全文：<https://www.apache.org/licenses/LICENSE-2.0>

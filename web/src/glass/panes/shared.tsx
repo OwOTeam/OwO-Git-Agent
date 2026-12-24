@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import type { ChangeKind, DiffLine, FileChange, FileDiff, Hunk, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { currentLines } from '../../lib/hunks';
+import type { MenuEntry } from '../../lib/menu';
 import type { Editing } from '../../logic/editing';
+import { useMenu } from '../../logic/menu';
+import { CodeRows, Pieces, PlainNote, useDiffColours } from '../../features/code';
 import { LineEditor } from '../../features/LineEditor';
 import { FileIcon } from '../../parts/FileIcon';
 import { Btn, Empty } from '../kit';
@@ -29,18 +32,20 @@ interface FilesProps {
   selected: string | null;
   onSelect: (file: FileChange) => void;
   actions?: (file: FileChange) => ReactNode;
+  menu?: (file: FileChange) => MenuEntry[];
   label: string;
 }
 
 /** The whole row can be clicked; buttons for one file are at its end. */
-export function Files({ files, selected, onSelect, actions, label }: FilesProps) {
+export function Files({ files, selected, onSelect, actions, menu, label }: FilesProps) {
   const { t } = useI18n();
+  const { open } = useMenu();
   return (
     <ul className="rows" aria-label={label}>
       {files.map((file) => {
         const cut = file.path.lastIndexOf('/') + 1;
         return (
-          <li key={file.path}>
+          <li key={file.path} onContextMenu={menu && ((event) => open(event, file.path, menu(file)))}>
             <button
               type="button"
               className="pickrow"
@@ -75,12 +80,14 @@ interface DiffProps {
 
 export function Diff({ diff, part, editing }: DiffProps) {
   const { t } = useI18n();
+  const { colours, plain } = useDiffColours(diff);
   if (!diff.hunks.length) {
     const reason = diff.binary ? 'diff.binary' : diff.truncated ? 'diff.too_large' : 'diff.empty';
     return <Empty icon={FileQuestion} title={t(reason)} />;
   }
   return (
     <div className="card diff" tabIndex={0} role="region" aria-label={t('diff.label', { path: diff.path })}>
+      {plain && <PlainNote />}
       {diff.hunks.map((hunk, at) => (
         <section key={hunk.fingerprint} className="part">
           {(hunk.header || part || editing) && (
@@ -104,11 +111,12 @@ export function Diff({ diff, part, editing }: DiffProps) {
             </div>
           )}
           {editing?.part === at ? (
-            <LineEditor editing={editing} first={currentLines(hunk).first} />
+            <LineEditor editing={editing} first={currentLines(hunk).first} path={diff.path} />
           ) : (
             <table>
-              <tbody>
-                {hunk.lines.map((line, index) => (
+              <CodeRows
+                lines={hunk.lines}
+                row={(line, index, near) => (
                   <tr
                     key={index}
                     className={line.kind}
@@ -118,11 +126,17 @@ export function Diff({ diff, part, editing }: DiffProps) {
                     <td className="n">{line.new_no}</td>
                     <td className="t">
                       <span className="sign">{SIGNS[line.kind]}</span>
-                      {line.kind === 'no_newline' ? <em>{t('diff.no_newline')}</em> : line.text}
+                      {line.kind === 'no_newline' ? (
+                        <em>{t('diff.no_newline')}</em>
+                      ) : near && colours?.[at]?.[index] ? (
+                        <Pieces pieces={colours[at][index]} />
+                      ) : (
+                        line.text
+                      )}
                     </td>
                   </tr>
-                ))}
-              </tbody>
+                )}
+              />
             </table>
           )}
         </section>

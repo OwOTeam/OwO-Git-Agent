@@ -1,7 +1,12 @@
 /** What a file can be shown as, besides its text. */
-export type Format = 'markdown' | 'diagram' | 'svg' | 'image' | 'audio' | 'video' | 'pdf' | 'word' | 'slides' | 'sheets';
+export type Format = 'markdown' | 'diagram' | 'svg' | 'image' | 'audio' | 'video' | 'pdf' | 'word' | 'slides' | 'sheets' | 'archive';
+
+/** Many programs give their ZIP files a name of their own. */
+const ARCHIVES =
+  'zip 7z tar gz tgz bz2 tbz2 xz txz zst tzst jar war ear aar apk ipa whl nupkg vsix xpi crx epub cbz crate gem';
 
 const TYPES: Record<string, [Format, string]> = {
+  ...Object.fromEntries(ARCHIVES.split(' ').map((ending) => [ending, ['archive', 'application/octet-stream']])),
   md: ['markdown', 'text/plain'],
   markdown: ['markdown', 'text/plain'],
   mdx: ['markdown', 'text/plain'],

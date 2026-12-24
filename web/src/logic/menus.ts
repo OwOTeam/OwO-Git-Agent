@@ -1,0 +1,247 @@
+import {
+  ArchiveRestore,
+  Cherry,
+  CloudOff,
+  Copy,
+  EyeOff,
+  FileClock,
+  FileText,
+  GitBranchPlus,
+  GitCompare,
+  GitMerge,
+  ListOrdered,
+  ListTree,
+  Milestone,
+  Minus,
+  Pencil,
+  PenLine,
+  Plus,
+  Trash2,
+  Undo2,
+  Unplug,
+  Upload,
+  Waypoints,
+} from 'lucide-react';
+import type { Branch, ChangeKind, Commit, FileChange, Project, Stash, Status, Tag } from '../api/types';
+import { useI18n } from '../i18n';
+import type { MenuEntry } from '../lib/menu';
+import { canIntegrate, type useStashes } from './branches';
+import { useGit } from './git';
+import type { Tags } from './tags';
+import { useTools } from './tools';
+
+/** Everything that can be done with a commit, for its menu and its page. */
+export function useCommitMenu(project: Project, status: Status) {
+  const { t } = useI18n();
+  const git = useGit(project);
+  const tools = useTools();
+  const ready = !status.operation;
+  const entries = (commit: Commit): MenuEntry[] => {
+    const here = commit.id === status.head;
+    return [
+      {
+        label: t('git.copy_id'),
+        icon: Copy,
+        hint: commit.id.slice(0, 8),
+        run: () => void git.copy(commit.id),
+      },
+      { label: t('git.copy_message'), icon: Copy, run: () => void git.copy(commit.subject) },
+      null,
+      {
+        label: t('git.branch_here'),
+        icon: GitBranchPlus,
+        disabled: !ready,
+        run: () => void git.branchFrom(commit.id, commit.id.slice(0, 8)),
+      },
+      {
+        label: t('git.compare_head'),
+        icon: GitCompare,
+        disabled: here || !status.head,
+        run: () => tools.open({ kind: 'compare', project, from: status.branch ?? 'HEAD', to: commit.id }),
+      },
+      null,
+      { label: t('git.pick'), icon: Cherry, disabled: !ready || here, run: () => void git.pick(commit) },
+      { label: t('git.revert'), icon: Undo2, disabled: !ready, run: () => void git.revert(commit) },
+      { label: t('git.tidy'), icon: ListOrdered, disabled: !ready, run: () => tools.open({ kind: 'tidy', project }) },
+      null,
+      {
+        label: t('git.reset_here', { branch: status.branch ?? 'HEAD' }),
+        icon: Milestone,
+        danger: true,
+        disabled: !ready || here,
+        run: () => void git.reset(commit),
+      },
+    ];
+  };
+  return { entries, git };
+}
+
+interface BranchMenuProps {
+  project: Project;
+  status: Status;
+  /** All branches, to choose what to follow. */
+  branches: Branch[];
+  onSwitch: (branch: Branch) => void;
+  onDelete: (branch: Branch) => void;
+  /** Shows the merge-or-rebase preview. */
+  onIntegrate: (branch: Branch) => void;
+}
+
+export function useBranchMenu({ project, status, branches, onSwitch, onDelete, onIntegrate }: BranchMenuProps) {
+  const { t } = useI18n();
+  const git = useGit(project);
+  const tools = useTools();
+  const ready = !status.operation;
+  const entries = (branch: Branch): MenuEntry[] => [
+    {
+      label: t('branch.switch_to'),
+      icon: Waypoints,
+      disabled: branch.current || !ready,
+      run: () => onSwitch(branch),
+    },
+    {
+      label: t('git.branch_from'),
+      icon: GitBranchPlus,
+      disabled: !ready,
+      run: () => void git.branchFrom(branch.name, branch.name),
+    },
+    null,
+    ...(canIntegrate(branch, status)
+      ? [
+          {
+            label: t('git.integrate', { branch: status.branch ?? 'HEAD' }),
+            icon: GitMerge,
+            run: () => onIntegrate(branch),
+          },
+        ]
+      : []),
+    ...(branch.current
+      ? []
+      : [
+          {
+            label: t('git.compare_branch', { branch: status.branch ?? 'HEAD' }),
+            icon: GitCompare,
+            disabled: branch.head === status.head,
+            run: () => tools.open({ kind: 'compare', project, from: status.branch ?? 'HEAD', to: branch.name }),
+          },
+        ]),
+    null,
+    ...(branch.remote
+      ? []
+      : [
+          { label: t('git.rename'), icon: Pencil, run: () => void git.rename(branch) },
+          {
+            label: t('git.upstream'),
+            icon: Unplug,
+            disabled: !branches.some((item) => item.remote),
+            run: () =>
+              void git.follow(
+                branch,
+                branches.filter((item) => item.remote),
+              ),
+          },
+        ]),
+    { label: t('git.copy_name'), icon: Copy, run: () => void git.copy(branch.name) },
+    null,
+    branch.remote
+      ? {
+          label: t('git.delete_remote'),
+          icon: CloudOff,
+          danger: true,
+          run: () => void git.removeRemoteBranch(branch),
+        }
+      : {
+          label: t('branch.delete'),
+          icon: Trash2,
+          danger: true,
+          disabled: branch.current,
+          run: () => onDelete(branch),
+        },
+  ];
+  return { entries, git };
+}
+
+interface FileMenuProps {
+  project: Project;
+  /** Set where the file is a change that is not committed yet. */
+  onStage?: (file: FileChange) => void;
+  onUnstage?: (file: FileChange) => void;
+  onDiscard?: (file: FileChange) => void;
+  /** Where the file is looked at, if not in the folder. */
+  commit?: string;
+}
+
+export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: FileMenuProps) {
+  const { t } = useI18n();
+  const git = useGit(project);
+  const tools = useTools();
+  const entries = (file: FileChange): MenuEntry[] => {
+    const known = file.kind !== 'untracked' && file.kind !== 'added';
+    const show = (view: 'history' | 'lines') => tools.open({ kind: 'file', project, path: file.path, commit, view });
+    return [
+      ...(onStage ? [{ label: t('changes.stage'), icon: Plus, run: () => onStage(file) }] : []),
+      ...(onUnstage ? [{ label: t('changes.unstage'), icon: Minus, run: () => onUnstage(file) }] : []),
+      null,
+      { label: t('file.history'), icon: FileClock, disabled: !known && !commit, run: () => show('history') },
+      {
+        label: t('file.lines'),
+        icon: ListTree,
+        disabled: file.kind === 'untracked' || file.kind === 'deleted',
+        run: () => show('lines'),
+      },
+      null,
+      { label: t('file.copy_path'), icon: Copy, run: () => void git.copy(file.path) },
+      ...(file.kind === 'untracked' && onStage
+        ? [{ label: t('git.ignore'), icon: EyeOff, run: () => void git.ignore(file.path) }]
+        : []),
+      null,
+      ...(onDiscard ? [{ label: t('changes.discard'), icon: Trash2, danger: true, run: () => onDiscard(file) }] : []),
+    ];
+  };
+  return { entries, git };
+}
+
+/** For the files and folders next to the project. */
+export function useTreeMenu(project: Project, onOpen: (path: string) => void) {
+  const { t } = useI18n();
+  const { entries, git } = useFileMenu({ project });
+  return (path: string, folder: boolean, kind: ChangeKind = 'modified'): MenuEntry[] =>
+    folder
+      ? [{ label: t('file.copy_path'), icon: Copy, run: () => void git.copy(path) }]
+      : [
+          { label: t('tree.open'), icon: FileText, disabled: kind === 'deleted', run: () => onOpen(path) },
+          ...entries({ path, old_path: null, kind }),
+        ];
+}
+
+/** `state` is what the list of tags works with. */
+export function useTagMenu(project: Project, status: Status, state: Tags) {
+  const { t } = useI18n();
+  const git = useGit(project);
+  return (tag: Tag): MenuEntry[] => [
+    { label: t('git.copy_name'), icon: Copy, run: () => void git.copy(tag.name) },
+    {
+      label: t('git.branch_from'),
+      icon: GitBranchPlus,
+      disabled: Boolean(status.operation),
+      run: () => void git.branchFrom(tag.name, tag.name),
+    },
+    null,
+    ...(state.canSign(tag) ? [{ label: t('tag.sign_now'), icon: PenLine, run: () => void state.signTag(tag) }] : []),
+    ...(state.canPush && state.place(tag) !== 'published'
+      ? [{ label: t('tag.push'), icon: Upload, run: () => void state.push(tag) }]
+      : []),
+    null,
+    { label: t('tag.delete'), icon: Trash2, danger: true, run: () => void state.remove(tag) },
+  ];
+}
+
+/** `state` is what the list of put-away changes works with. */
+export function useStashMenu(state: ReturnType<typeof useStashes>) {
+  const { t } = useI18n();
+  return (stash: Stash): MenuEntry[] => [
+    { label: t('stash.pop'), icon: ArchiveRestore, run: () => void state.pop(stash) },
+    null,
+    { label: t('stash.drop'), icon: Trash2, danger: true, run: () => void state.drop(stash) },
+  ];
+}

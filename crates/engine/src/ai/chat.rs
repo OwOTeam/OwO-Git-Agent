@@ -43,12 +43,8 @@ impl ChatCompletions {
                 body["response_format"] = json!({ "type": "json_object" });
             }
         }
-        // Only DeepSeek documents these values; others may refuse the field.
-        if self.connection.spec.id == "deepseek" {
-            body["reasoning_effort"] = json!(match request.effort {
-                Effort::Low => "low",
-                Effort::Medium | Effort::High => "high",
-            });
+        if let Some(effort) = effort(self.connection.spec.id, request.effort) {
+            body["reasoning_effort"] = json!(effort);
         }
         let mut messages = vec![json!({ "role": "system", "content": system })];
         messages.extend(request.messages.iter().map(|message| {
@@ -60,6 +56,19 @@ impl ChatCompletions {
         }));
         body["messages"] = messages.into();
         body
+    }
+}
+
+/// Only for providers that document the field; others may refuse it.
+fn effort(provider: &str, effort: Effort) -> Option<&'static str> {
+    match (provider, effort) {
+        ("deepseek", Effort::Low) => Some("low"),
+        ("deepseek", Effort::Medium | Effort::High) => Some("high"),
+        // A model on this computer writes a few words per second, so thinking
+        // takes minutes. Only a conflict is worth some of it.
+        ("owo-ai-studio", Effort::Low | Effort::Medium) => Some("none"),
+        ("owo-ai-studio", Effort::High) => Some("minimal"),
+        _ => None,
     }
 }
 

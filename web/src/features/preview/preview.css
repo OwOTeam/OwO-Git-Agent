@@ -120,12 +120,34 @@
 .grid td[data-type='changed'] { box-shadow: inset 0 0 0 2px var(--v-add); }
 .grid__gap td { color: var(--v-muted); font-size: var(--v-small); text-align: center; }
 
+/* Colours of code: four kinds are enough to find the way */
+:root { --hl-word: #8a2f86; --hl-string: #1c6b41; --hl-number: #8a4b00; --hl-name: #1a56c4; }
+:root[data-theme='dark'] { --hl-word: #dba6e0; --hl-string: #8fd9ae; --hl-number: #f0c674; --hl-name: #8cc4ff; }
+:is(.code-keyword, .code-built_in, .code-selector-tag, .code-meta, .code-operator) { color: var(--hl-word); }
+:is(.code-string, .code-regexp, .code-char, .code-addition, .code-symbol, .code-link) { color: var(--hl-string); }
+:is(.code-number, .code-literal, .code-attribute, .code-attr, .code-deletion, .code-bullet) { color: var(--hl-number); }
+:is(.code-title, .code-type, .code-name, .code-tag, .code-section, .code-selector-class, .code-selector-id) { color: var(--hl-name); }
+:is(.code-comment, .code-doctag, .code-quote) { color: var(--v-muted); font-style: italic; }
+
+.code-note { margin: 0; padding: 8px 12px; color: var(--v-muted); font: 400 var(--v-small)/1.5 var(--v-sans); }
+
+/* A field for code, where there are no numbers beside it */
+.code-field { max-height: 24rem; overflow: auto; border: 1px solid var(--v-control); border-radius: var(--v-radius-small); background: var(--v-field); font: 400 0.8125rem/1.6 var(--v-mono); }
+.code-field .editor__colors { min-height: calc(3.2em + 12px); }
+.code-field:has(textarea:focus-visible) { outline: 2px solid var(--v-accent); outline-offset: 1px; }
+
 /* Lines being edited, in the place where they were shown */
 .editor { display: grid; border-block: 2px solid var(--v-accent); background: var(--v-ground); }
 .editor__field { display: grid; grid-template-columns: auto minmax(0, 1fr); max-height: 70vh; overflow-y: auto; }
-.editor__numbers, .editor textarea { margin: 0; padding: 6px 8px; border: 0; font: inherit; line-height: inherit; tab-size: 4; }
+.editor__numbers { margin: 0; padding: 6px 8px; border: 0; font: inherit; line-height: inherit; tab-size: 4; }
 .editor__numbers { min-width: 44px; border-inline-end: 1px solid var(--v-line); color: var(--v-muted); text-align: end; user-select: none; }
-.editor textarea { display: block; width: 100%; background: none; color: inherit; outline: 0; resize: none; overflow: auto hidden; white-space: pre; }
+.editor__text { min-width: 0; overflow: auto hidden; }
+.editor__layers { position: relative; width: max-content; min-width: 100%; }
+/* Both layers hold the same text in the same place. The field is as wide as
+   its longest line, so only the frame around them scrolls. */
+.editor__colors { margin: 0; padding: 6px 8px; font: inherit; line-height: inherit; tab-size: 4; white-space: pre; pointer-events: none; }
+.editor__text .editor__layers textarea { position: absolute; inset: 0; display: block; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 6px 8px; border: 0; border-radius: 0; box-shadow: none; background: none; font: inherit; line-height: inherit; tab-size: 4; color: transparent; caret-color: var(--v-ink); outline: 0; resize: none; overflow: hidden; white-space: pre; }
+.editor__layers textarea::selection { background: var(--v-select); color: transparent; }
 .editor:has(textarea:focus-visible) { outline: 2px solid var(--v-accent); outline-offset: -2px; }
 .editor__actions { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; padding: var(--v-gap-small); border-top: 1px solid var(--v-line); font-family: var(--v-sans); }
 .editor__hint { color: var(--v-muted); font-size: var(--v-small); }

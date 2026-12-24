@@ -11,7 +11,7 @@ const ENDINGS: Record<string, string> = {
   graphql: 'graphql gql', proto: 'proto', terraform: 'tf tfvars', nix: 'nix', tex: 'tex', shader: 'glsl wgsl hlsl',
   groovy: 'groovy', crystal: 'cr', prisma: 'prisma', settings: 'ini cfg conf env properties', 'objective-c': 'm',
   'objective-cpp': 'mm', cuda: 'cu', vim: 'vim', webassembly: 'wasm wat', image: 'png jpg jpeg gif webp ico avif',
-  svg: 'svg', font: 'woff woff2 ttf otf', pdf: 'pdf', zip: 'zip gz tar 7z xz', video: 'mp4 webm mov',
+  svg: 'svg', font: 'woff woff2 ttf otf', pdf: 'pdf', zip: 'zip gz tar 7z xz tgz bz2 tbz2 txz zst tzst jar war apk whl nupkg vsix', video: 'mp4 webm mov',
   audio: 'mp3 wav ogg flac', table: 'csv tsv xlsx xlsm xls', log: 'log', diff: 'diff patch', certificate: 'pem crt cer',
   document: 'txt', word: 'docx docm doc', powerpoint: 'pptx pptm ppt', drawio: 'drawio dio', lock: 'lock',
 };

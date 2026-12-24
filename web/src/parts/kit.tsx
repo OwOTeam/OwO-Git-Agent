@@ -1,6 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
-import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import { createContext, useContext, type ComponentType, type MouseEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
+import type { FileChange, FileDiff } from '../api/types';
+import type { MenuEntry } from '../lib/menu';
 
 export interface ButtonProps {
   icon?: LucideIcon;
@@ -14,7 +16,8 @@ export interface ButtonProps {
   children: ReactNode;
 }
 
-export type Tone = 'good' | 'active' | 'plain' | 'warning' | 'problem';
+/** `tag` is the yellow of tags, the same in both interfaces. */
+export type Tone = 'good' | 'active' | 'plain' | 'warning' | 'problem' | 'open' | 'tag';
 
 /**
  * What both interfaces build in their own way. Larger parts, such as the
@@ -22,7 +25,33 @@ export type Tone = 'good' | 'active' | 'plain' | 'warning' | 'problem';
  */
 export interface Kit {
   Button: ComponentType<ButtonProps>;
-  IconButton: ComponentType<{ icon: LucideIcon; label: string; onClick: () => void }>;
+  /** Only a picture. The label is read aloud and shown on hover. */
+  IconButton: ComponentType<{
+    icon: LucideIcon;
+    label: string;
+    busy?: boolean;
+    disabled?: boolean;
+    onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  }>;
+  /** In the middle of the window, on top of everything else. */
+  Window: ComponentType<{
+    title: string;
+    /** For something to read, such as a file. */
+    wide?: boolean;
+    onClose: () => void;
+    footer?: ReactNode;
+    children: ReactNode;
+  }>;
+  Empty: ComponentType<{ icon: LucideIcon; title: string; children?: ReactNode }>;
+  Files: ComponentType<{
+    label: string;
+    files: FileChange[];
+    selected: string | null;
+    onSelect: (file: FileChange) => void;
+    /** For a right click on a file. */
+    menu?: (file: FileChange) => MenuEntry[];
+  }>;
+  Diff: ComponentType<{ diff: FileDiff }>;
   Field: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;
   /** A name on the left and a control on the right. */
   Choice: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;
@@ -39,7 +68,6 @@ export interface Kit {
     options: { id: string; label: string }[];
     onChange: (id: string) => void;
   }>;
-  Empty: ComponentType<{ icon: LucideIcon; title: string; children?: ReactNode }>;
   /** A list or form on the left and what is chosen on the right. */
   Panes: ComponentType<{ left: ReactNode; right: ReactNode; rightKey?: string; rightLabel?: string }>;
   /** One thing that needs the whole width. */
@@ -49,7 +77,16 @@ export interface Kit {
   Rows: ComponentType<{ label: string; children: ReactNode }>;
   Row: ComponentType<{ current: boolean; onOpen: () => void; title: string; marks?: ReactNode; note?: ReactNode }>;
   /** Class names. */
-  names: { input: string; check: string; muted: string; mono: string; raw: string; row: string; stack: string };
+  names: {
+    input: string;
+    check: string;
+    muted: string;
+    mono: string;
+    raw: string;
+    row: string;
+    stack: string;
+    menu: string;
+  };
 }
 
 const Context = createContext<Kit | null>(null);

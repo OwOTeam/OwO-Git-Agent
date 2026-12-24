@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds OwO Git Agent and installs it for the current user, on Linux and macOS.
+# Builds OwO! Git Agent and installs it for the current user, on Linux and macOS.
 # Run it again to update.
 #   scripts/setup.sh           build and install
 #   scripts/setup.sh --remove  take the program away; settings and projects stay
@@ -12,7 +12,7 @@ case "${1:-}" in
   "") ;;
   --remove)
     if [[ "$(uname)" == Darwin ]]; then
-      program="$HOME/Applications/OwO Git Agent.app/Contents/MacOS/owo-git-agent"
+      program="$HOME/Applications/OwO! Git Agent.app/Contents/MacOS/owo-git-agent"
     else
       program="$HOME/.local/bin/owo-git-agent"
     fi

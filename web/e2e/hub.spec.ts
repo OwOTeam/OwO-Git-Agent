@@ -104,7 +104,7 @@ test('writes an issue, answers and closes it', async ({ page, world, outside }) 
   await section(page, 'Issues');
   // Text from strangers is shown, but nothing in it runs.
   await expect(page.locator('strong').getByText('Bold')).toBeVisible();
-  await expect(page).toHaveTitle('shop');
+  await expect(page).toHaveTitle(/^shop - OwO!/);
   await page.getByRole('button', { name: 'New issue' }).click();
   await page.getByLabel('Title').fill('Prices are missing');
   await page.getByLabel('Description').fill('They used to be **there**.');
