@@ -4,6 +4,7 @@ import { LANGUAGES, useI18n } from '../../i18n';
 import { useGuide } from '../../logic/guide';
 import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
+import { About } from '../../features/about/About';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
@@ -33,6 +34,7 @@ export function SettingsPanel() {
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
         {section === 'board' && <TalkSourceSettings />}
+        {section === 'about' && <About />}
       </div>
     </>
   );

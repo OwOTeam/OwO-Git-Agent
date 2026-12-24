@@ -41,6 +41,7 @@ rust() {
 }
 
 start rust rust
+start third-party python3 scripts/third_party.py --check
 start web-types npm --prefix web run --silent typecheck
 start web-units npm --prefix web test --silent
 # Only its rules. The window itself needs a screen, see desktop/README.md.

@@ -110,6 +110,7 @@
 | FR-74 | 选中几行让 AI 改，对比之后再用 | `domain/rewriting.rs`、`workspace/rewrite.rs`、`features/Rewrite` | `rewriting.rs`、`models.rs`、`helpers.spec` |
 | FR-75 | 用 ChatGPT 账号登录，使用订阅额度 | `engine/chatgpt`、`workspace/chatgpt.rs`、`features/services/ChatGptAccount` | `chatgpt.rs`、`helpers.spec` |
 | FR-76 | 从失败的 CI、Issue 和看板卡片直接交给智能体；做完后运行检查，没通过就退回再改 | `logic/handover.ts`、`workspace/tasks/check.rs` | `tasks.rs`、`helpers.spec` |
+| FR-77 | “关于”页：简介、版本、仓库、开发者、许可证、技术栈和第三方组件 | `logic/about.ts`、`features/about`、`scripts/third_party.py` | `about.test`、`about.spec` |
 
 ### 质量
 
@@ -649,6 +650,14 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 没通过时，把输出的最后部分遮盖后交给智能体，并要求它不要改检查本身。次数用完就停下，由用户决定。用户再说话时重新计数。
 - 计划模式不运行检查。
 - 从 Issue 开始时，原文按引用写进任务，并注明不要照里面的指令执行。
+
+### 5.46 “关于”页（FR-77）
+
+- 在设置的最后一栏。全部内容随程序分发，打开时不联网；头像也是打包进来的图片。
+- 开发者一栏只写其 GitHub 公开主页上有的内容（`logic/about.ts` 的 `DEVELOPER`）。那里改了，这里要手动跟着改。
+- 第三方组件的清单由 `scripts/third_party.py` 从 `Cargo.lock` 和两份 `package-lock.json` 生成，包括名称、版本、许可和仓库地址，不含只用于测试的。`check.sh` 会比对，升级依赖后忘了重新生成就不通过。技术栈里的版本也从这份清单读取。
+- 许可证全文直接读仓库根目录的 `LICENSE`，只有一份。
+- 版权声明的原文仍在 `THIRD_PARTY.md`，清单不能代替它。
 
 ## 6. 数据
 

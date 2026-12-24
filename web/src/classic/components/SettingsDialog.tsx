@@ -5,6 +5,7 @@ import { onTabKeys } from '../../lib/tabKeys';
 import { useGuide } from '../../logic/guide';
 import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
+import { About } from '../../features/about/About';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
@@ -46,6 +47,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
         {section === 'board' && <TalkSourceSettings />}
+        {section === 'about' && <About />}
       </div>
     </Dialog>
   );

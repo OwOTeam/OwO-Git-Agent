@@ -1,5 +1,7 @@
 # 第三方内容
 
+全部组件的名称、版本、许可和仓库地址在程序的“设置 → 关于”里，由 `scripts/third_party.py` 生成。这里是版权声明和需要另外说明的内容。
+
 随程序分发的文件图标来自 [material-icon-theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.41.0，许可如下：
 
 ```

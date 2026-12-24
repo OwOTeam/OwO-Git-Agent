@@ -42,6 +42,8 @@ export default defineConfig({
   server: {
     port: 5421,
     strictPort: true,
+    // The licence lies above this folder.
+    fs: { allow: ['..'] },
     proxy: {
       // The service only answers requests that come from its own address.
       '/api': { target: service, changeOrigin: true, headers: { origin: service } },
