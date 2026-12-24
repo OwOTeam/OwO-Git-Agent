@@ -88,15 +88,14 @@ pub(super) const SETTING_LOOKS: [&str; 8] = [
     "--get-regexp",
     "--get-urlmatch",
 ];
-pub(super) const SETTING_CHANGES: [&str; 8] = [
-    "-e",
-    "--edit",
-    "--add",
-    "--replace-all",
-    "--unset",
-    "--unset-all",
-    "--rename-section",
-    "--remove-section",
+pub(super) const SETTING_CHANGES: [&str; 7] = [
+    "add",
+    "edit",
+    "remove-section",
+    "rename-section",
+    "replace-all",
+    "unset",
+    "unset-all",
 ];
 /// Rare commands that change the project, its settings or its storage. `gc` can
 /// throw away commits that no branch leads to any more.

@@ -2,16 +2,15 @@
 //! Only the words of the command are read.
 
 mod lists;
+mod options;
 mod shell;
 
 use serde::{Deserialize, Serialize};
 
 use crate::trial;
 
-use lists::{
-    ALONE, APPLY_LOOKS, BRANCH_CHANGES, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, SETTING_CHANGES,
-    SETTING_LOOKS, TAG_CHANGES, TAG_LISTS, WITH_VALUE,
-};
+use lists::{ALONE, APPLY_LOOKS, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, TAG_LISTS, WITH_VALUE};
+use options::{changes_branches, changes_settings, changes_tags, does_more, shows_one_name};
 pub use shell::only_git;
 
 /// Whoever decides has to see all of it. This only keeps a file of a million
@@ -197,68 +196,6 @@ fn changes(name: &str, rest: &[String]) -> Option<Operation> {
     })
 }
 
-/// Whether an option is there, in full or as one of several letters.
-fn has_option(rest: &[String], letters: &str, long: &[&str]) -> bool {
-    rest.iter().any(|word| match word.strip_prefix("--") {
-        Some(option) => long.contains(&option.split('=').next().unwrap_or_default()),
-        None => word
-            .strip_prefix('-')
-            .is_some_and(|word| word.chars().any(|letter| letters.contains(letter))),
-    })
-}
-
-/// Creates, renames or deletes one.
-fn changes_branches(rest: &[String]) -> bool {
-    has_option(rest, "dDmMcCfu", &BRANCH_CHANGES)
-}
-
-fn changes_tags(rest: &[String]) -> bool {
-    has_option(rest, "dmFasuf", &TAG_CHANGES)
-}
-
-/// `symbolic-ref HEAD` only says where it points.
-fn shows_one_name(rest: &[String]) -> bool {
-    let named = rest.iter().filter(|word| !word.starts_with('-')).count();
-    named == 1 && !has_option(rest, "dm", &["delete"])
-}
-
-/// `config name` shows a setting, `config name value` writes it. Behind the
-/// name, everything is a value, whatever it looks like.
-fn changes_settings(rest: &[String]) -> bool {
-    let at = rest.iter().position(|word| !word.starts_with('-'));
-    let (options, words) = rest.split_at(at.unwrap_or(rest.len()));
-    let has = |list: &[&str]| options.iter().any(|word| list.contains(&word.as_str()));
-    let first = words.first().map(String::as_str);
-    if has(&SETTING_CHANGES) {
-        return true;
-    }
-    if has(&SETTING_LOOKS) || matches!(first, Some("get" | "list")) {
-        return false;
-    }
-    let verbs = ["set", "unset", "edit", "rename-section", "remove-section"];
-    first.is_some_and(|word| verbs.contains(&word)) || words.len() > 1
-}
-
-/// Whether a command that looks is told to write a file or to start a program.
-/// Git understands options that are cut short.
-fn does_more(name: &str, rest: &[String]) -> bool {
-    let options = rest.iter().take_while(|word| *word != "--");
-    options.map(String::as_str).any(|word| {
-        let short =
-            |letter| !word.starts_with("--") && word.starts_with('-') && word.contains(letter);
-        let long = |start: &str| word.starts_with(start);
-        let output = word == "--output" || long("--output=");
-        output
-            || match name {
-                "archive" => short('o') || long("--ou") || long("--ex"),
-                "grep" => short('O') || long("--op"),
-                "ls-remote" => long("--up") || long("--exe"),
-                _ => false,
-            }
-    }) || (name == "format-patch" && !rest.iter().any(|word| word == "--stdout"))
-        || name == "difftool"
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -354,6 +291,10 @@ mod tests {
             ("bundle create a.bundle HEAD", Other),
             ("apply --stat --apply a.patch", Other),
             // These words are the values of others, or taken back.
+            ("branch --edit", Branch),
+            ("branch --del -r origin/x", Branch),
+            ("config --uns user.name", Other),
+            ("symbolic-ref --del refs/x", Other),
             ("tag -m -l v1", Tag),
             ("apply --exclude --check a.patch", Other),
             ("config user.name --list", Other),

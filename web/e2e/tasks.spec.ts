@@ -67,7 +67,8 @@ test('Claude Code asks, is allowed, takes a remark and is accepted', async ({ pa
   // The files stay on screen while they are looked at again.
   await page.route('**/changes', async (route) => {
     await new Promise((done) => setTimeout(done, 2500));
-    await route.continue();
+    // It may have been let through meanwhile, because this ends below.
+    await route.continue().catch(() => undefined);
   });
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('alert').getByRole('button', { name: 'Allow' })).toBeVisible();
