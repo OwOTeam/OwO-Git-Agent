@@ -1,4 +1,4 @@
-//! Work that is handed to an agent on this computer (ADR-0022).
+//! Work that is handed to an agent on this computer (ADR-0023).
 
 use serde::{Deserialize, Serialize};
 

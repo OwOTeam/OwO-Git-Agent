@@ -1,5 +1,5 @@
 //! Claude Code through `claude -p`: one JSON message for each line. It asks
-//! for permission through a tool of this program, not here (ADR-0023).
+//! for permission through a tool of this program, not here (ADR-0024).
 
 mod turn;
 

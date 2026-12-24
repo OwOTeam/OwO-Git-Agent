@@ -1,6 +1,6 @@
 # 方案：把任务交给智能体
 
-状态：所有者已同意三批全做（2026-12-24）。分支 `feature/agent-tasks`。取舍见 [ADR-0022](../adr/0022-hand-tasks-to-installed-agents.md) 和 [ADR-0023](../adr/0023-tools-over-mcp.md)。
+状态：所有者已同意三批全做（2026-12-24）。分支 `feature/agent-tasks`。取舍见 [ADR-0023](../adr/0023-hand-tasks-to-installed-agents.md) 和 [ADR-0024](../adr/0024-tools-over-mcp.md)。
 
 ## 要解决什么
 
@@ -39,7 +39,7 @@
 - [x] 1.10 两套界面：任务列表、过程、批准、验收
 - [x] 1.11 设置页：“AI 模型”改成“AI 服务”，分“订阅账号”和“API 密钥”；用量页加订阅的额度、提醒和用量；原有内容都保留
 - [x] 1.12 设置里能把本程序的工具接到用户自己开的 Claude Code 和 Codex
-- [x] 1.14 Git 操作先预演：动画对比前后，18 种操作各有开关，另有总开关（[ADR-0024](../adr/0024-rehearse-git-of-agents.md)）
+- [x] 1.14 Git 操作先预演：动画对比前后，18 种操作各有开关，另有总开关（[ADR-0025](../adr/0025-rehearse-git-of-agents.md)）
 - [x] 1.13 三种语言、测试、文档、真实试跑
 
 ## 第二批：“问 AI”更有用
@@ -59,12 +59,12 @@
 ## 需要所有者做的
 
 - [ ] 在浏览器里用自己的账号登录 ChatGPT（2.5 的真实试跑）
-- [x] 给仓库选一个许可证：CC BY-NC-SA 4.0（[ADR-0027](../adr/0027-license.md)）
+- [x] 给仓库选一个许可证：CC BY-NC-SA 4.0（[ADR-0028](../adr/0028-license.md)）
 - [ ] Claude Code 登录订阅账号，才能验证它的额度和自动模式。现在它指向一个本机网关，网关没有运行
 
 ## 做到哪了
 
-三批的代码、测试和文档都在分支 `feature/agent-tasks` 上。已经并入 2026-12-24 的主分支（e97b321）。第二批和第三批的取舍见 [ADR-0025](../adr/0025-ask-ai-looks-things-up.md) 和 [ADR-0026](../adr/0026-sign-in-with-chatgpt.md)。
+三批的代码、测试和文档都在分支 `feature/agent-tasks` 上。已经并入 2026-12-24 的主分支（e97b321）。第二批和第三批的取舍见 [ADR-0026](../adr/0026-ask-ai-looks-things-up.md) 和 [ADR-0027](../adr/0027-sign-in-with-chatgpt.md)。
 
 剩下的只有上面“需要所有者做的”两项，以及用真实的模型和 MCP 服务器试一遍。
 

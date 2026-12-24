@@ -1,4 +1,4 @@
-//! MCP servers the user has added, for "Ask AI" (ADR-0025).
+//! MCP servers the user has added, for "Ask AI" (ADR-0026).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};

@@ -146,8 +146,8 @@ Git 和服务：
 | 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
 | 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、`README.md` 的额度表 |
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
-| 智能体的接入 | 先核对 Claude Code 和 Codex 的现行文档；`crates/engine/tests/agents` 的替身；`docs/DESIGN.md` 5.37 到 5.41；`README.md` 的状态表和版本 |
-| 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.42 到 5.44、ADR-0025、ADR-0026；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
+| 智能体的接入 | 先核对 Claude Code 和 Codex 的现行文档；`crates/engine/tests/agents` 的替身；`docs/DESIGN.md` 5.39 到 5.43；`README.md` 的状态表和版本 |
+| 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.44 到 5.46、ADR-0026、ADR-0027；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
@@ -161,7 +161,7 @@ Git 和服务：
 | 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
 | 任何依赖的增减和升级 | 运行 `scripts/third_party.py`，更新“关于”页的清单 |
-| 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进不可商用的程序，不能是 GPL 或 AGPL（ADR-0027） |
+| 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进不可商用的程序，不能是 GPL 或 AGPL（ADR-0028） |
 | 重大取舍 | 新增 `docs/adr/` |
 | 新的待办、做完的待办 | `docs/TODO.md`；需要方案的写进 `docs/plans/`。看板会读取这两处，不要另外再记一份 |
 | 目录、命令、约定 | 本文件 |

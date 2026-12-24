@@ -1,4 +1,4 @@
-//! Uses tools of other programs over the Model Context Protocol (ADR-0025).
+//! Uses tools of other programs over the Model Context Protocol (ADR-0026).
 //!
 //! There are two generations. Since 2026-07-28 every request stands for itself.
 //! Before that, both sides first introduced themselves. Many servers still only

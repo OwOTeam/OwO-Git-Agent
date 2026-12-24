@@ -1,5 +1,5 @@
 //! The tools of this program for agents, over the Model Context Protocol
-//! (ADR-0023): one JSON-RPC message in, one out.
+//! (ADR-0024): one JSON-RPC message in, one out.
 //!
 //! An agent that works on a task has a token of its own, which opens nothing
 //! else. Programs of the user come through `owo-git-agent mcp`.

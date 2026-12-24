@@ -1,4 +1,4 @@
-//! The ChatGPT account of the user, whose plan pays for questions (ADR-0026).
+//! The ChatGPT account of the user, whose plan pays for questions (ADR-0027).
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

@@ -1,5 +1,5 @@
 //! Signs in with ChatGPT, so that questions can use the plan of the user
-//! (ADR-0026). This is the way OpenAI describes for open-source programs: the
+//! (ADR-0027). This is the way OpenAI describes for open-source programs: the
 //! browser asks the user, and the answer comes to a small server that only
 //! listens on this computer.
 

@@ -1,5 +1,5 @@
 //! Hands work to Claude Code or Codex, follows it, and takes the result over
-//! or back (ADR-0022).
+//! or back (ADR-0023).
 
 mod check;
 mod live;

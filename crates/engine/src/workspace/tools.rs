@@ -1,4 +1,4 @@
-//! What agents may use of this program (ADR-0023). Everything only reads,
+//! What agents may use of this program (ADR-0024). Everything only reads,
 //! except for `approve`, which asks the user.
 
 use std::path::Path;

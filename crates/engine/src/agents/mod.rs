@@ -1,4 +1,4 @@
-//! Claude Code and Codex, started as the user installed them (ADR-0022).
+//! Claude Code and Codex, started as the user installed them (ADR-0023).
 //!
 //! Both programs talk in their own way. The two modules below translate it to
 //! the same orders and events, so nothing else has to know which one it is.
@@ -37,7 +37,7 @@ pub struct Start {
     pub guard: Option<PathBuf>,
 }
 
-/// Where the agent finds the tools of this program (ADR-0023).
+/// Where the agent finds the tools of this program (ADR-0024).
 #[derive(Debug, Clone)]
 pub struct Tools {
     pub url: String,
