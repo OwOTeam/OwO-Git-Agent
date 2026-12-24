@@ -127,6 +127,13 @@
    "part": "service"
   },
   {
+   "name": "fs4",
+   "version": "1.1.1",
+   "license": "MIT OR Apache-2.0",
+   "url": "https://github.com/al8n/fs4",
+   "part": "service"
+  },
+  {
    "name": "getrandom",
    "version": "0.4.4",
    "license": "MIT OR Apache-2.0",
@@ -201,6 +208,13 @@
    "version": "2.0.5",
    "license": "MIT",
    "url": "https://github.com/abonander/mime_guess",
+   "part": "service"
+  },
+  {
+   "name": "minisign-verify",
+   "version": "0.3.2",
+   "license": "MIT",
+   "url": "https://github.com/jedisct1/rust-minisign-verify",
    "part": "service"
   },
   {
