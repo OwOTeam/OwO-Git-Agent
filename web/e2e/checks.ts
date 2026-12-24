@@ -127,6 +127,19 @@ export async function check(page: Page, name: string) {
   expect(tooTall, name).toBeLessThanOrEqual(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow, name).toBeLessThanOrEqual(0);
+  // Something that is fading in or out is hard to read for a moment, too.
+  await expect(async () => {
+    await settled(page);
+    expect(await barriers(page), name).toEqual([]);
+  }).toPass({ timeout: 10_000 });
+  if (SHOTS) {
+    mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  }
+}
+
+/** What keeps people from reading or using the page. */
+async function barriers(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -149,11 +162,7 @@ export async function check(page: Page, name: string) {
     }
     if (targets.length) found.push(`${id}: ${targets.join(' | ')}`);
   }
-  expect(found, name).toEqual([]);
-  if (SHOTS) {
-    mkdirSync(SHOTS, { recursive: true });
-    await page.screenshot({ path: `${SHOTS}/${name}.png` });
-  }
+  return found;
 }
 
 /**

@@ -7,6 +7,10 @@ import { call, expect, open, test, useModel, type World } from './world';
 const dialog = (page: Page) => page.getByRole('dialog').last();
 const DAY = 24 * 60 * 60;
 
+/** A day as the calendar names it. Days begin at midnight here, not in London:
+ * shortly after midnight, that is not the same day. */
+const dayAgo = (back: number) => new Date(Date.now() - back * DAY * 1000).toLocaleDateString('sv');
+
 /** What an earlier month could look like, written as the program writes it. */
 function earlier(world: World, project: string) {
   const now = Math.floor(Date.now() / 1000);
@@ -55,7 +59,7 @@ function earlier(world: World, project: string) {
 function credit(world: World) {
   const folder = join(world.folder, 'home/credit');
   mkdirSync(folder, { recursive: true });
-  const midnight = Math.floor(Date.now() / 1000 / DAY - 2) * DAY;
+  const midnight = new Date(`${dayAgo(2)}T00:00`).getTime() / 1000;
   const seen = (at: number, amount: number) => ({
     at: midnight + at,
     provider: 'deepseek',
@@ -134,10 +138,9 @@ test('a day of the calendar shows its usage and credit', async ({ page, world, u
   await page.reload();
   await openUsage(page);
   const calendar = page.getByRole('application', { name: /^Cost per day/ });
-  const day = (back: number) => new Date(Date.now() - back * DAY * 1000).toISOString().slice(0, 10);
-  const cell = (back: number) => calendar.locator(`[data-day="${day(back)}"]`);
+  const cell = (back: number) => calendar.locator(`[data-day="${dayAgo(back)}"]`);
   const title = (back: number) =>
-    new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(day(back)));
+    new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(dayAgo(back)));
 
   await cell(2).hover();
   await expect(page.locator('.heat__tip')).toContainText('$0.032');
@@ -156,6 +159,9 @@ test('a day of the calendar shows its usage and credit', async ({ page, world, u
   await page.getByRole('button', { name: 'Day before' }).click();
   await expect(page.getByRole('heading', { name: title(3) })).toBeVisible();
   await expect(page.getByRole('list', { name: 'By model' })).toContainText('qwen3:8b');
+  await expect(left).toContainText('¥50.00 left');
+  await page.getByRole('button', { name: 'Day before' }).click();
+  await expect(page.getByRole('heading', { name: title(4) })).toBeVisible();
   await expect(page.getByText('Nothing is known about the credit on this day')).toBeVisible();
 
   // The same with the keyboard: to today, a week back, and look.
@@ -184,8 +190,7 @@ test('the calendar shows agents without a price', async ({ page, world, ui }) =>
   const total = page.locator('.usage-total');
   await expect(total).toContainText('Requests2');
   await expect(total).not.toContainText('Cost');
-  const day = new Date(Date.now() - 2 * DAY * 1000).toISOString().slice(0, 10);
-  await calendar.locator(`[data-day="${day}"]`).click();
+  await calendar.locator(`[data-day="${dayAgo(2)}"]`).click();
   const agents = page.getByRole('list', { name: 'By agent' });
   await expect(agents.getByRole('listitem')).toHaveCount(2);
   await expect(agents.getByRole('listitem').first()).toContainText('Claude Code');
