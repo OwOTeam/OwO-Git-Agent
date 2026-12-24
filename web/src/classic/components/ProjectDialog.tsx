@@ -3,6 +3,7 @@ import type { AiPolicy, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useLogo } from '../../logic/logo';
 import { useProjectSettings } from '../../logic/projects';
+import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
 import { Button, Dialog, Field } from './ui';
 
@@ -34,7 +35,7 @@ export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
       }
     >
       <div className="path-line">
-        <span className="mono">{project.path}</span>
+        <Address text={project.path} label={t('project.copy_path')} />
         <Button icon={FolderOpen} onClick={openFolder}>
           {t('project.open_folder')}
         </Button>

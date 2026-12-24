@@ -6,6 +6,7 @@ import type { Resource } from '../../lib/useResource';
 import type { HubProps } from '../../logic/hosting';
 import { isOver, useRun, useRuns, type RunsState } from '../../logic/runs';
 import { useKit } from '../../parts/kit';
+import { GitHubLink } from '../../parts/OutLink';
 import type { SectionProps } from './GitHubView';
 import { PagedList, StateTag, useDuration } from './parts';
 
@@ -138,9 +139,7 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
               {t('run.cancel')}
             </Button>
           )}
-          <a href={run.url} target="_blank" rel="noreferrer">
-            {t('hub.open_page')}
-          </a>
+          <GitHubLink href={run.url} label={t('hub.open_page')} />
         </div>
         {hub.repository.private && <p className={names.muted}>{t('run.minutes_hint')}</p>}
       </div>

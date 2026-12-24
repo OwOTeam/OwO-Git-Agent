@@ -83,6 +83,24 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .context-menu hr { width: auto; height: 1px; margin: 4px 12px; border: 0; background: var(--p-line); }
 @media (pointer: coarse) { .context-menu button { min-height: 44px !important; } }
 
+/* More about a link, while the mouse is on it. Each interface gives it a ground. */
+.hover-card__area { display: inline-flex; flex: none; }
+.hover-card { position: fixed; inset: auto; width: max-content; min-width: 260px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; border: 0; color: var(--p-ink); overflow: auto; animation: hover-card var(--p-time); }
+@keyframes hover-card { from { opacity: 0; transform: translateY(-4px); } }
+
+/* An address or a folder with a button to copy it (features/Address.tsx) */
+.address { display: flex; flex: 1; gap: var(--p-gap); align-items: center; min-width: 0; padding: 2px 2px 2px 12px; border-radius: var(--p-radius); background: color-mix(in srgb, var(--p-ink) 7%, transparent); font: 400 var(--p-small)/1.45 var(--p-mono); }
+.address > span { flex: 1; min-width: 0; padding-block: 4px; overflow-wrap: anywhere; }
+
+/* Links that leave the program: next to buttons the sign of GitHub, in texts a small arrow */
+a.github-link.github-link { background: color-mix(in srgb, var(--p-ink) 7%, transparent); color: var(--p-ink); }
+a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13%, transparent); }
+.out-link { display: inline-flex; gap: 3px; align-items: center; min-width: 0; max-width: 100%; min-height: 24px; color: var(--p-ink); font-weight: 500; text-decoration: none; vertical-align: middle; }
+.out-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.out-link > svg { flex: none; color: var(--p-muted); }
+.out-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.out-link:hover > svg { color: inherit; }
+
 /* Questions with several answers */
 .ways { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .ways__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

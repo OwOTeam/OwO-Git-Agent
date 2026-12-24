@@ -3,6 +3,7 @@ import type { AiPolicy, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useLogo } from '../../logic/logo';
 import { useProjectSettings } from '../../logic/projects';
+import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
 import { Btn, Field } from '../kit';
 
@@ -26,7 +27,7 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
       }}
     >
       <div className="card stack">
-        <p className="mono prose">{project.path}</p>
+        <Address text={project.path} label={t('project.copy_path')} />
         <div className="row">
           <Btn icon={FolderOpen} onClick={openFolder}>
             {t('project.open_folder')}

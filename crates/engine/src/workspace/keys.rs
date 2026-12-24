@@ -1,0 +1,227 @@
+//! Several keys for one provider, for example of two accounts, each with a name
+//! of the user's choice. One of them is used for requests.
+
+use owo_git_domain::usage::MAIN_KEY;
+use serde::{Deserialize, Serialize};
+
+use super::Workspace;
+use super::providers::{ProviderView, known};
+use super::terminals::random_id;
+use crate::ai::ProviderSpec;
+use crate::error::{EngineError, Result};
+use crate::store::KeyPlace;
+
+/// The key in the environment. It belongs to the system, so it can be used but
+/// not changed.
+const ENVIRONMENT: &str = "environment";
+const MOST: usize = 20;
+const LONGEST_ALIAS: usize = 40;
+
+/// What the settings know about a key. The key itself is in the keyring.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct KeyEntry {
+    id: String,
+    #[serde(default)]
+    alias: String,
+}
+
+/// A key with its secret. It has no `Debug`, so that it cannot get into a log.
+pub(super) struct FoundKey {
+    pub id: String,
+    pub alias: String,
+    pub place: KeyPlace,
+    pub used: bool,
+    pub secret: String,
+}
+
+/// A key as the interface sees it: its name, never the key.
+#[derive(Debug, Clone, Serialize)]
+pub struct KeyView {
+    pub id: String,
+    /// Empty if the user gave it no name.
+    pub alias: String,
+    pub place: KeyPlace,
+    pub used: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewKey {
+    pub alias: String,
+    pub key: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeyChange {
+    pub alias: String,
+    /// `None` keeps the key.
+    pub key: Option<String>,
+    /// Uses this key from now on. `false` changes nothing.
+    pub used: bool,
+}
+
+/// The first key has the name it had when there was only one.
+fn secret_name(provider: &str, key: &str) -> String {
+    if key == MAIN_KEY {
+        provider.to_owned()
+    } else {
+        format!("{provider}/{key}")
+    }
+}
+
+fn short_alias(alias: &str) -> Result<String> {
+    let alias = alias.split_whitespace().collect::<Vec<_>>().join(" ");
+    if alias.chars().count() > LONGEST_ALIAS {
+        return Err(EngineError::new("bad_request", "alias"));
+    }
+    Ok(alias)
+}
+
+impl Workspace {
+    /// All keys of a provider that exist, the one in the environment last.
+    pub(super) async fn keys(&self, spec: &ProviderSpec) -> Vec<FoundKey> {
+        let choice = self.choice(spec.id);
+        let mut entries = choice.keys;
+        if !entries.iter().any(|entry| entry.id == MAIN_KEY) {
+            let main = KeyEntry {
+                id: MAIN_KEY.to_owned(),
+                alias: String::new(),
+            };
+            entries.insert(0, main);
+        }
+        let mut found = Vec::new();
+        for KeyEntry { id, alias } in entries {
+            // Somebody may have tidied up the keyring.
+            if let Some((secret, place)) = self.secrets.get(&secret_name(spec.id, &id), None).await
+            {
+                found.push(FoundKey {
+                    id,
+                    alias,
+                    place,
+                    secret,
+                    used: false,
+                });
+            }
+        }
+        let outside = spec.variable.and_then(|name| std::env::var(name).ok());
+        if let Some(secret) = outside.filter(|secret| !secret.is_empty()) {
+            found.push(FoundKey {
+                id: ENVIRONMENT.to_owned(),
+                alias: spec.variable.unwrap_or_default().to_owned(),
+                place: KeyPlace::Environment,
+                secret,
+                used: false,
+            });
+        }
+        let chosen = found
+            .iter()
+            .position(|key| Some(&key.id) == choice.key.as_ref());
+        if let Some(key) = found.get_mut(chosen.unwrap_or(0)) {
+            key.used = true;
+        }
+        found
+    }
+
+    pub async fn add_key(&self, provider: &str, new: NewKey) -> Result<ProviderView> {
+        let spec = known(provider)?;
+        let alias = short_alias(&new.alias)?;
+        let secret = new.key.trim();
+        let keys = self.keys(spec).await;
+        if secret.is_empty() || keys.len() >= MOST {
+            return Err(EngineError::new("bad_request", "key"));
+        }
+        let id = if keys.iter().any(|key| key.id == MAIN_KEY) {
+            random_id()?[..8].to_owned()
+        } else {
+            MAIN_KEY.to_owned()
+        };
+        self.secrets
+            .set(&secret_name(provider, &id), secret)
+            .await?;
+        self.name_key(provider, &id, alias)?;
+        self.forget_balance(provider, &id)?;
+        Ok(self.view(spec).await)
+    }
+
+    pub async fn change_key(
+        &self,
+        provider: &str,
+        id: &str,
+        change: KeyChange,
+    ) -> Result<ProviderView> {
+        let spec = known(provider)?;
+        let alias = short_alias(&change.alias)?;
+        self.has_key(spec, id).await?;
+        if id != ENVIRONMENT {
+            self.name_key(provider, id, alias)?;
+            if let Some(secret) = change.key.as_deref().map(str::trim)
+                && !secret.is_empty()
+            {
+                self.secrets.set(&secret_name(provider, id), secret).await?;
+                self.forget_balance(provider, id)?;
+            }
+        }
+        if change.used {
+            self.choose(provider, |choice| choice.key = Some(id.to_owned()))?;
+        }
+        Ok(self.view(spec).await)
+    }
+
+    /// Takes a key away. The next one is used if it was in use.
+    pub async fn remove_key(&self, provider: &str, id: &str) -> Result<ProviderView> {
+        let spec = known(provider)?;
+        self.has_key(spec, id).await?;
+        if id == ENVIRONMENT {
+            return Err(EngineError::new("bad_request", "key"));
+        }
+        self.secrets.remove(&secret_name(provider, id)).await?;
+        self.choose(provider, |choice| {
+            choice.keys.retain(|entry| entry.id != id);
+            choice.key = choice.key.take().filter(|used| used != id);
+        })?;
+        self.forget_quota(provider, id)?;
+        Ok(self.view(spec).await)
+    }
+
+    /// Stores the key of the form that knows only one.
+    pub(super) async fn set_key(&self, spec: &ProviderSpec, secret: &str) -> Result<()> {
+        let keys = self.keys(spec).await;
+        let used = keys.iter().find(|key| key.used && key.id != ENVIRONMENT);
+        let id = used.map_or(MAIN_KEY, |key| &key.id);
+        self.secrets.set(&secret_name(spec.id, id), secret).await?;
+        self.forget_balance(spec.id, id)
+    }
+
+    async fn has_key(&self, spec: &ProviderSpec, id: &str) -> Result<()> {
+        let known = self.keys(spec).await.iter().any(|key| key.id == id);
+        let missing = || EngineError::new("ai_key_missing", id);
+        known.then_some(()).ok_or_else(missing)
+    }
+
+    fn name_key(&self, provider: &str, id: &str, alias: String) -> Result<()> {
+        self.choose(provider, |choice| {
+            match choice.keys.iter_mut().find(|entry| entry.id == id) {
+                Some(entry) => entry.alias = alias,
+                None if id == MAIN_KEY && alias.is_empty() => {}
+                None => {
+                    let id = id.to_owned();
+                    let at = if id == MAIN_KEY { 0 } else { choice.keys.len() };
+                    choice.keys.insert(at, KeyEntry { id, alias });
+                }
+            }
+        })
+    }
+}
+
+impl From<FoundKey> for KeyView {
+    fn from(key: FoundKey) -> Self {
+        KeyView {
+            id: key.id,
+            alias: key.alias,
+            place: key.place,
+            used: key.used,
+        }
+    }
+}

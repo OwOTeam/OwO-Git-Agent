@@ -93,12 +93,12 @@ impl Ledger {
         last.get(provider).copied().unwrap_or(0)
     }
 
-    /// What requests to a provider cost since then, and how many of them have
-    /// no known cost.
-    pub fn spent(&self, provider: &str, since: i64) -> Result<(u64, u64)> {
+    /// What requests with one key of a provider cost since then, and how many of
+    /// them have no known cost.
+    pub fn spent(&self, provider: &str, key: &str, since: i64) -> Result<(u64, u64)> {
         let (mut cost, mut unknown) = (0, 0);
         for record in self.records(since, i64::from(u32::MAX))? {
-            if record.provider != provider || record.local {
+            if record.provider != provider || record.key != key || record.local {
                 continue;
             }
             let later = || {
@@ -169,6 +169,7 @@ impl Entry<'_> {
     pub fn record(&self) -> Record {
         let Connected {
             provider,
+            key_id,
             name,
             local,
             official,
@@ -193,6 +194,7 @@ impl Entry<'_> {
             at,
             project: self.project.to_owned(),
             provider: (*provider).to_owned(),
+            key: key_id.clone(),
             model: model.clone(),
             local: *local,
             feature: self.feature,

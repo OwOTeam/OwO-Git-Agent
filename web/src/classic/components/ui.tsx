@@ -60,6 +60,8 @@ export function Dialog({ title, onClose, size = 'medium', footer, children }: Di
       aria-labelledby={heading}
       onCancel={(event) => {
         event.preventDefault();
+        // Another dialog in this one closes only itself.
+        if (event.target !== event.currentTarget) return;
         onClose();
       }}
     >

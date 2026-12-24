@@ -70,7 +70,8 @@ impl Fixture {
     }
 
     async fn scan(&self) -> BoardView {
-        self.workspace.scan_board(&self.id, None).await.unwrap()
+        let board = self.workspace.scan_board(&self.id, None, None);
+        board.await.unwrap()
     }
 }
 
@@ -245,16 +246,11 @@ async fn looking_at_one_project_loses_nothing_of_another() {
     // Codex keeps all projects in one place, so each scan meets both files.
     codex(it.home.path(), &it.repo.path, "c1", "Sort users by login");
     codex(it.home.path(), &second.path, "c2", "Print shipping labels");
-    assert_eq!(
-        overview(&it.scan().await),
-        [("Sort users by login", Stage::Done)]
-    );
-    let other = it.workspace.scan_board(&id, None).await.unwrap();
+    let own = [("Sort users by login", Stage::Done)];
+    assert_eq!(overview(&it.scan().await), own);
+    let other = it.workspace.scan_board(&id, None, None).await.unwrap();
     assert_eq!(overview(&other), [("Print shipping labels", Stage::Done)]);
-    assert_eq!(
-        overview(&it.scan().await),
-        [("Sort users by login", Stage::Done)]
-    );
+    assert_eq!(overview(&it.scan().await), own);
 }
 
 #[tokio::test]
@@ -280,8 +276,8 @@ async fn other_projects_stay_out_and_the_folder_above_is_a_choice() {
 
     it.claude(&path, "a", &talk(&path, "Own work"));
     assert_eq!(overview(&it.scan().await), [("Own work", Stage::Done)]);
-    let both = it.workspace.scan_board(&it.id, Some(true)).await.unwrap();
-    assert_eq!(both.cards.len(), 2);
+    let both = it.workspace.scan_board(&it.id, Some(true), None);
+    assert_eq!(both.await.unwrap().cards.len(), 2);
     // The decision is remembered.
     assert_eq!(it.scan().await.cards.len(), 2);
 }

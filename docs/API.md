@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，150 个路径、173 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，152 个路径、176 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -228,18 +228,19 @@
 
 ## 看板（前缀 `/projects/{id}/board`）
 
-`GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话。
+`GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above }`，卡片按时间从新到旧。
+除 `/lookup` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files }`，卡片按时间从新到旧。
 
 | 方法与路径 | 内容 |
 | --- | --- |
 | `GET` | 保存的看板，不读取对话 |
-| `POST /scan` | `{ above? }`，读取对话并更新。`above` 决定以后是否包括上级文件夹，不写或为 `null` 时沿用上次的选择 |
+| `POST /scan` | `{ above?, files? }`，读取对话和计划文件并更新。`files` 是 `{ 路径: 是否读取 }`，只改写到的那几个。`above` 决定以后是否包括上级文件夹，不写或为 `null` 时沿用上次的选择 |
 | `GET /lookup?text` | 相似的卡片和以前的提问，最多 5 条，最像的在前 |
 | `POST /cards` | `{ title, note, stage }`，自己记一张 |
 | `PUT /cards/{card}` | 同上，修改或移动。`stage` 为 `dropped` 表示放弃 |
 | `DELETE /cards/{card}` | 只能删除自己记的；其他卡片返回 `bad_request`，请改为放弃 |
+| `PUT /cards/{card}/tick` | `{ ticked }`，勾上或取消文件里对应的方框，只改那一个字符。方框已经不在时返回 `file_changed`，文件不变 |
 | `DELETE /summary` | 撤销模型的归纳 |
 | `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话 |
 | `POST /talks/{agent}/{talk}/open` | 在 Claude 应用里打开，仅限 `claude` |
@@ -249,12 +250,14 @@
 | 方法与路径 | 内容 |
 | --- | --- |
 | `GET /providers` | 列表；只返回密钥存放位置，不返回密钥 |
-| `PUT /providers/{id}` | `{ base_url, model, key }`；`key` 为 `null` 时保留原密钥 |
-| `DELETE /providers/{id}/key` | 删除密钥 |
+| `PUT /providers/{id}` | `{ base_url, model, key }`；`key` 替换正在使用的密钥，为 `null` 时不变 |
+| `POST /providers/{id}/keys` | `{ alias, key }`，再存一个密钥；别名最多 40 个字符，可以为空 |
+| `PUT /providers/{id}/keys/{key}` | `{ alias, key, used }`；`key` 为 `null` 时不换密钥，`used` 为 `true` 时改用它。`environment` 是环境变量里的，只能选用 |
+| `DELETE /providers/{id}/keys/{key}` | 删除密钥，正在使用时改用下一个 |
 | `GET /providers/{id}/models` | 账号可用的模型名 |
 | `POST /providers/{id}/test` | 发一次很短的真实请求 → `{ answer }` |
 | `GET /quotas?refresh` | 每个云端服务商的剩余额度。`reported` 为 `true` 表示来自服务商，否则按本机用量估算。金额是该币种的十亿分之一；`refresh=true` 时立即重新查询 |
-| `PUT /providers/{id}/quota` | `{ watched, start, threshold, restart }`；`start`、`threshold` 为 `null` 时用默认值，`restart` 表示从现在重新计算 |
+| `PUT /providers/{id}/quota` | `{ key, currency, watched, start, threshold, restart }`；`key` 和 `currency` 指明是哪一份，`start`、`threshold` 为 `null` 时用默认值，`restart` 表示从现在重新计算 |
 | `GET /usage?days&offset` | 最近 `days` 天（含今天，1 到 400）的用量，按天、模型、项目和功能汇总。`offset` 是用户的时钟比 UTC 快多少分钟。金额是十亿分之一美元；`unpriced` 是没算进金额的请求数 |
 | `PUT /usage/price` | `{ provider, model, price }`：自己的价格，每个 token 十亿分之一美元；`price` 为 `null` 时恢复官方价格 |
 

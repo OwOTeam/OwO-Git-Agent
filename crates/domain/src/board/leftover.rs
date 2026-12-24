@@ -2,13 +2,16 @@
 //! of an answer, and sentences in which the user puts something off.
 
 use super::likeness::parts;
-use super::shorten;
+use super::{Reason, Stage, shorten, title};
 
 /// Something that was mentioned but not done.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Leftover {
     /// The heading above it, such as "Not done yet".
     pub lead: String,
+    /// An idea, unless a mark such as `[todo]` says something else.
+    pub stage: Stage,
+    pub labels: Vec<String>,
     pub title: String,
     /// The whole sentence or list item.
     pub quote: String,
@@ -100,9 +103,11 @@ fn has_any(text: &str, words: &[&str]) -> bool {
 }
 
 /// Open points in an answer. Only lists count whose heading or lead says so,
-/// because the same words in running text are mostly explanations.
+/// because the same words in running text are mostly explanations. A line that
+/// begins with a mark such as `[todo]` needs no heading, in any language.
 pub fn in_reply(reply: &str) -> Vec<Leftover> {
     let mut found = Vec::new();
+    let mut marked = Vec::new();
     let mut open: Option<String> = None;
     let mut in_code = false;
     for line in reply.lines() {
@@ -113,6 +118,20 @@ pub fn in_reply(reply: &str) -> Vec<Leftover> {
         let text = line.trim();
         if in_code || text.is_empty() || text.starts_with('|') || text.starts_with('>') {
             continue;
+        }
+        let own = title::read(list_item(text).unwrap_or(text));
+        match own.state {
+            Some((stage @ (Stage::Planned | Stage::Idea), Reason::Marked)) => {
+                marked.push(Leftover {
+                    stage,
+                    labels: own.labels,
+                    ..leftover("", own.name)
+                });
+                continue;
+            }
+            Some((Stage::Done | Stage::Dropped, _)) => continue,
+            // `[WIP] Search` is mostly the title of a conversation.
+            _ => {}
         }
         let indent = line.len() - line.trim_start().len();
         let Some(item) = list_item(text) else {
@@ -143,6 +162,7 @@ pub fn in_reply(reply: &str) -> Vec<Leftover> {
     if found.len() > MAX_ITEMS {
         found.clear();
     }
+    found.extend(marked);
     found
 }
 
@@ -249,6 +269,8 @@ fn leftover(lead: &str, text: &str) -> Leftover {
     });
     Leftover {
         lead: shorten(&plain(lead), TITLE_CHARS),
+        stage: Stage::Idea,
+        labels: Vec::new(),
         title: shorten(title.trim_end_matches([':', '：', '.', ' ']), TITLE_CHARS),
         quote: shorten(&quote, QUOTE_CHARS),
     }
@@ -321,6 +343,18 @@ mod tests {
     fn takes_a_label_with_its_own_text() {
         let reply = "- **Tests:** green\n- **Not done yet:** the import of [old files](a.md).\n";
         assert_eq!(titles(in_reply(reply)), ["the import of old files"]);
+    }
+
+    #[test]
+    fn takes_lines_with_a_mark_in_any_language() {
+        let reply = "都好了。\n\n- [todo-UI] 登录页布局\n- [idea] 换个图标\n[next] Zertifikat\n\
+            [WIP] 看板 那个会话来问版本\n\
+            - [done] 导出\n- `[todo]` 是标记的写法\n- [docs](a.md)\n- [api] 说明\n";
+        let found = in_reply(reply);
+        assert_eq!(found[0].labels, ["UI"]);
+        let stages: Vec<_> = found.iter().map(|item| item.stage).collect();
+        assert_eq!(stages, [Stage::Planned, Stage::Idea, Stage::Planned]);
+        assert_eq!(titles(found), ["登录页布局", "换个图标", "Zertifikat"]);
     }
 
     #[test]

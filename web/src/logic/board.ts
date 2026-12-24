@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import type { Board, Card, CardSource, Hit, Project, Stage } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { useResource } from '../lib/useResource';
-import { useTalksChanged } from '../lib/changed';
+import { announce, useTalksChanged } from '../lib/changed';
 import { AGENTS } from './agents';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
@@ -23,7 +23,7 @@ type Words = Pick<Card, 'title' | 'note' | 'stage'>;
 /** What was started, what is left and what was only mentioned in a project. */
 export function useBoard(project: Project) {
   const { t, language } = useI18n();
-  const { assist, fail, notify } = useShell();
+  const { ask, assist, fail, notify } = useShell();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/board`;
   const saved = useResource(project.id, () => api.get<Board>(base));
@@ -43,7 +43,7 @@ export function useBoard(project: Project) {
 
   const board = latest ?? saved.data;
   const change = (name: string, action: () => Promise<Board>) => run(name, async () => setLatest(await action()));
-  const scan = (above?: boolean) => change('scan', () => api.post<Board>(`${base}/scan`, { above: above ?? null }));
+  const scan = (above?: boolean) => change('scan', () => api.post<Board>(`${base}/scan`, { above: above ?? null, files: null }));
   const { unknown, undecided } = sources;
   const { page } = useGuide();
   /** The user has just agreed or refused, and the board follows. */
@@ -64,7 +64,7 @@ export function useBoard(project: Project) {
   useTalksChanged(async (fromQuestion) => {
     setFollowing(fromQuestion);
     let found: Board | null = null;
-    await change('scan', async () => (found = await api.post<Board>(`${base}/scan`, { above: null })));
+    await change('scan', async () => (found = await api.post<Board>(`${base}/scan`, { above: null, files: null })));
     setFollowing(false);
     if (!found || !fromQuestion) return;
     const { talks, cards }: Board = found;
@@ -105,7 +105,37 @@ export function useBoard(project: Project) {
       setTyped('');
     }
   };
+  /** Changes one box in a file of the project. The card follows the file. */
+  const tick = async (card: Card, ticked: boolean) => {
+    const send = (value: boolean) => api.put<Board>(`${base}/cards/${card.id}/tick`, { ticked: value });
+    const finish = (found: Board) => {
+      // The file is changed now, which the other views show.
+      announce(project.id);
+      return found;
+    };
+    if (!(await change('tick', () => send(ticked).then(finish)))) return false;
+    notify({
+      tone: 'ok',
+      title: t('board.ticked', { file: card.file!.path }),
+      action: undo(() => send(!ticked).then(finish)),
+    });
+    return true;
+  };
   const save = async (card: Card, words: Words) => {
+    if (words.stage === 'done' && card.stage !== 'done' && hasOpenBox(card)) {
+      const { path: file, line } = card.file!;
+      const answer = await ask({
+        title: t('board.tick_title'),
+        lines: [t('board.tick_text', { file, line: line! })],
+        options: ['tick', 'move'].map((id) => ({ id, label: t(`board.tick_${id}`) })),
+        confirm: t('board.tick_confirm'),
+      });
+      if (!answer) return false;
+      if (answer.option === 'tick') {
+        const same = words.title === card.title && words.note === card.note;
+        return (same || (await change('save', () => put(card, words)))) && tick(card, true);
+      }
+    }
     const done = await change('save', () => put(card, words));
     if (done && words.stage === 'dropped' && card.stage !== 'dropped') {
       notify({ tone: 'ok', title: t('board.dropped', { title: card.title }), action: undo(() => put(card, card)) });
@@ -139,10 +169,11 @@ export function useBoard(project: Project) {
   };
 
   const column = (stage: Stage) => {
-    const cards = board?.cards.filter((card) => card.stage === stage) ?? [];
+    const cards = board?.cards.filter((card) => card.stage === stage && !card.unsorted) ?? [];
     const visible = all.includes(stage) ? cards : cards.slice(0, FIRST_CARDS);
     return { stage, cards: visible, count: cards.length, showAll: () => setAll([...all, stage]) };
   };
+  const waiting = board?.cards.filter((card) => card.unsorted) ?? [];
   return {
     saved,
     board,
@@ -150,10 +181,16 @@ export function useBoard(project: Project) {
     /** What stands in place of the columns until the user has decided. */
     gate: unknown ? ('loading' as const) : undecided ? ('ask' as const) : following ? ('reading' as const) : null,
     dropped: column('dropped'),
+    /** Plans that say nothing about how far they are. */
+    unsorted: { stage: 'idea' as const, cards: waiting, count: waiting.length, showAll: () => {} },
+    useFile: (path: string, used: boolean) =>
+      change('scan', () => api.post<Board>(`${base}/scan`, { above: null, files: { [path]: used } })),
+    tick,
     busy,
     scan,
     /** From the button: asks first if nothing may be read. */
-    read: () => (sources.read.length ? void scan() : sources.ask()),
+    read: () => (sources.read.length || board?.files.length ? void scan() : sources.ask()),
+    canRead: sources.found.length > 0 || Boolean(board?.files.length),
     typed,
     setTyped,
     target,
@@ -173,7 +210,7 @@ export function useBoard(project: Project) {
     /** For drag and drop. */
     move: (id: string, stage: Stage) => {
       const card = board?.cards.find((item) => item.id === id);
-      if (card && card.stage !== stage) void save(card, { ...card, stage });
+      if (card && (card.stage !== stage || card.unsorted)) void save(card, { ...card, stage });
     },
     remove,
     summarizing,
@@ -211,12 +248,21 @@ export function resumeCommand({ agent, talk }: CardSource): string {
 
 /** The quiet line below a title: where the card comes from and what is left. */
 export function describeCard(card: Card, t: Translate): string {
+  if (card.file) {
+    const { path, done, all } = card.file;
+    const steps = card.open_steps.length;
+    const rest = all ? t('board.file_progress', { done, all }) : steps ? t('board.steps_left', { count: steps }) : '';
+    return [rest, path.slice(path.lastIndexOf('/') + 1)].filter(Boolean).join(' · ');
+  }
   if (card.open_steps.length) return t('board.steps_left', { count: card.open_steps.length });
   if (card.origin === 'manual') return t('board.by_manual');
   // Conversations explain themselves; leftovers say who left them.
   if (card.origin === 'leftover' && card.reason) return t(`board.reason_${card.reason}`);
   return [...new Set(card.sources.map((source) => AGENTS[source.agent]))].join(', ');
 }
+
+/** Stands for a box in a file that is not ticked yet. */
+export const hasOpenBox = (card: Card) => typeof card.file?.line === 'number' && card.reason !== 'ticked';
 
 /** What the user marked as resting or waiting. */
 export function cardMark(card: Card): 'waiting' | 'paused' | null {

@@ -100,5 +100,6 @@ export const kit: Kit = {
     row: 'row',
     stack: 'stack',
     menu: 'menu',
+    iconLink: 'icon-btn',
   },
 };

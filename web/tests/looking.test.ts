@@ -5,6 +5,7 @@ import type { Contributors, Summary } from '../src/api/types';
 import { MARKS } from '../src/lib/boardMarks';
 import { arrange, roundUp } from '../src/lib/contributions';
 import { reflow, splitTrailers } from '../src/lib/message';
+import { gitHubPage } from '../src/lib/remoteUrl';
 import { moveItem } from '../src/lib/order';
 import { projectStates } from '../src/lib/projectState';
 import { windowTitle } from '../src/lib/version';
@@ -114,11 +115,22 @@ it('names the window after the project and the program', () => {
 it('explains only marks that the program understands', () => {
   const rules = readFileSync(join(import.meta.dirname, '../../crates/domain/src/board/title.rs'), 'utf8');
   for (const { stage, marks } of MARKS) {
-    for (const mark of marks.flat()) {
+    for (const mark of marks) {
+      const word = `"${mark.toLowerCase().replace('-', '')}"`;
       // The group that knows the word ends with the column it leads to.
-      const group = rules.slice(rules.indexOf(`"${mark.toLowerCase()}"`));
-      expect(rules, mark).toContain(`"${mark.toLowerCase()}"`);
+      const group = rules.slice(rules.indexOf(word));
+      expect(rules, mark).toContain(word);
       expect(group.match(/Stage::(\w+)/)![1]!.toLowerCase(), mark).toBe(stage);
     }
+  }
+});
+
+it('knows the page of a remote on GitHub, and of nothing else', () => {
+  const page = 'https://github.com/ann/my.shop';
+  for (const remote of ['git@github.com:ann/my.shop.git', 'https://github.com/ann/my.shop', 'https://me:secret@github.com/ann/my.shop.git', 'ssh://git@github.com/ann/my.shop.git']) {
+    expect(gitHubPage(remote), remote).toBe(page);
+  }
+  for (const remote of ['git@example.com:ann/shop.git', 'https://github.com.evil.org/ann/shop', '/home/ann/shop.git', 'https://github.com/ann', '']) {
+    expect(gitHubPage(remote), remote).toBeNull();
   }
 });

@@ -49,6 +49,8 @@ export class Model {
   reply = 'ok';
   /** What is left on the account, as DeepSeek reports it. */
   balance = '50.00';
+  /** The same account in dollars. `null` for one that has only yuan. */
+  dollars: string | null = null;
   readonly requests: string[] = [];
   private constructor(private readonly server: Server) {}
 
@@ -65,9 +67,10 @@ export class Model {
           return;
         }
         if (request.url === '/user/balance') {
-          const info = { currency: 'CNY', total_balance: model.balance, granted_balance: '0.00', topped_up_balance: model.balance };
+          const info = (currency: string, amount: string) => ({ currency, total_balance: amount, granted_balance: '0.00', topped_up_balance: amount });
+          const infos = [info('CNY', model.balance), ...(model.dollars === null ? [] : [info('USD', model.dollars)])];
           response.setHeader('content-type', 'application/json');
-          response.end(JSON.stringify({ is_available: Number(model.balance) > 0, balance_infos: [info] }));
+          response.end(JSON.stringify({ is_available: Number(model.balance) > 0, balance_infos: infos }));
           return;
         }
         model.requests.push(body);
@@ -204,7 +207,8 @@ export async function call(page: Page, method: string, path: string, body?: unkn
 export async function open(page: Page, world: World, repos: Repo[]) {
   await page.goto(await world.start());
   // The project list is a drawer on narrow screens, so wait for the frame.
-  await expect(page.locator('main')).toBeVisible();
+  // Starting the program takes a while on a busy computer.
+  await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
   if (repos.length) {
     await call(page, 'POST', '/projects', { paths: repos.map((repo) => repo.path) });
     await page.reload();

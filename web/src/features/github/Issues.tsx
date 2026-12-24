@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import type { HubProps } from '../../logic/hosting';
 import { useIssue, useIssues, type IssuesState } from '../../logic/issues';
 import { useKit } from '../../parts/kit';
+import { GitHubLink } from '../../parts/OutLink';
 import type { SectionProps } from './GitHubView';
 import { ListHead, PagedList, Talk } from './parts';
 
@@ -150,9 +151,7 @@ function IssueView({ hub, number, onChanged }: { hub: HubProps; number: number; 
               {t('issue.reopen')}
             </Button>
           )}
-          <a href={issue.url} target="_blank" rel="noreferrer">
-            {t('hub.open_page')}
-          </a>
+          <GitHubLink href={issue.url} label={t('hub.open_page')} />
         </div>
       </div>
       <Talk body={issue.body} talk={issue.talk} earlier={issue.earlier} url={issue.url} comment={state.comment} />

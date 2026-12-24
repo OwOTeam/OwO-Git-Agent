@@ -8,7 +8,7 @@ use common::server::{FakeServer, chat_reply};
 use owo_git_domain::advice::Strategy;
 use owo_git_domain::model::{AiPolicy, Language, Settings};
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{ProviderChange, Workspace};
+use owo_git_engine::workspace::{KeyChange, NewKey, ProviderChange, ProviderView, Workspace};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -262,6 +262,79 @@ async fn keys_stay_private_and_unsafe_addresses_are_refused() {
             code
         );
     }
-    let view = fixture.workspace.forget_key("deepseek").await.unwrap();
-    assert!(view.key_place != Some(owo_git_engine::store::KeyPlace::File));
+    let removed = fixture.workspace.remove_key("deepseek", "main").await;
+    assert!(removed.unwrap().keys.is_empty());
+}
+
+#[tokio::test]
+async fn a_provider_can_have_several_keys_with_names() {
+    let server = FakeServer::start(200, "application/json", r#"{"data":[]}"#.to_owned()).await;
+    let fixture = fixture(TestRepo::new(), "deepseek", &server.url).await;
+    let workspace = &fixture.workspace;
+    let sent = async || {
+        let _ = workspace.provider_models("deepseek").await;
+        let (head, _) = server.last_request();
+        let key = head.split("bearer ").nth(1).unwrap();
+        key.split_whitespace().next().unwrap().to_owned()
+    };
+    let names = |view: &ProviderView| -> Vec<(String, bool)> {
+        let keys = view.keys.iter();
+        keys.map(|key| (key.alias.clone(), key.used)).collect()
+    };
+    let named = |name: &str, used| (name.to_owned(), used);
+    let change = |alias: &str, key: Option<&str>, used| KeyChange {
+        alias: alias.to_owned(),
+        key: key.map(str::to_owned),
+        used,
+    };
+
+    let new = NewKey {
+        alias: "Work".to_owned(),
+        key: "work-key".to_owned(),
+    };
+    let view = workspace.add_key("deepseek", new).await.unwrap();
+    assert_eq!(names(&view), [named("", true), named("Work", false)]);
+    assert_eq!(sent().await, "test-key");
+    let work = view.keys[1].id.clone();
+
+    // The first one gets a name, the second one is used, also after a restart.
+    let first = change("Private", None, false);
+    workspace
+        .change_key("deepseek", "main", first)
+        .await
+        .unwrap();
+    let second = change("Work", None, true);
+    workspace
+        .change_key("deepseek", &work, second)
+        .await
+        .unwrap();
+    assert_eq!(sent().await, "work-key");
+    let again = Workspace::open(workspace.home().clone()).unwrap();
+    let mut view = again.providers().await.into_iter();
+    let view = view.find(|view| view.spec.id == "deepseek").unwrap();
+    assert_eq!(names(&view), [named("Private", false), named("Work", true)]);
+    let shown = serde_json::to_string(&view).unwrap();
+    assert!(!shown.contains("work-key") && !shown.contains("test-key"));
+
+    // The form with one field replaces the key in use, and no other.
+    let form = ProviderChange {
+        base_url: server.url.clone(),
+        model: String::new(),
+        key: Some("newer-key".to_owned()),
+    };
+    workspace.save_provider("deepseek", form).await.unwrap();
+    assert_eq!(sent().await, "newer-key");
+
+    // Without the key in use, the next one takes over.
+    let view = workspace.remove_key("deepseek", &work).await.unwrap();
+    assert_eq!(names(&view), [named("Private", true)]);
+    assert_eq!(sent().await, "test-key");
+    let saved = std::fs::read_to_string(workspace.home().config.join("keys.json")).unwrap();
+    assert!(!saved.contains("newer-key"));
+
+    let gone = workspace.remove_key("deepseek", &work).await.unwrap_err();
+    assert_eq!(gone.code, "ai_key_missing");
+    let long = change(&"x".repeat(41), None, false);
+    let long = workspace.change_key("deepseek", "main", long).await;
+    assert_eq!(long.unwrap_err().code, "bad_request");
 }

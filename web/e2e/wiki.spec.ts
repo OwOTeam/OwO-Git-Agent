@@ -4,7 +4,8 @@ import { hosted } from './hub';
 import { call, expect, open, openView, test, type World } from './world';
 
 const editor = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
-const pages = (page: Page) => page.getByRole('list', { name: 'Pages' });
+const contents = (page: Page) => page.getByRole('tree', { name: 'Contents of the wiki' });
+const line = (page: Page, name: string | RegExp) => contents(page).getByRole('treeitem', { name });
 
 /** Types a new text, as a person would, into the editor of code. */
 async function write(page: Page, name: string, text: string) {
@@ -36,8 +37,8 @@ test('writes a wiki in the project and commits nothing else', async ({ page, wor
   await page.getByRole('link', { name: 'Set up' }).click();
   await expect(page.getByLabel('Name of the page')).toHaveValue('Set up');
   await page.getByRole('button', { name: 'Create page' }).click();
-  await expect(pages(page).getByRole('button', { name: /Set up/ })).toBeVisible();
-  await pages(page).getByRole('button', { name: /Home/ }).click();
+  await expect(line(page, /Set up/)).toBeVisible();
+  await line(page, /Home/).click();
   await page.getByRole('link', { name: 'Set up' }).click();
   await expect(page.getByRole('button', { name: 'Rename' })).toBeVisible();
 
@@ -52,7 +53,7 @@ test('writes a wiki in the project and commits nothing else', async ({ page, wor
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('“Set up” is deleted')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).last().click();
-  await expect(pages(page).getByRole('button', { name: /Set up/ })).toBeVisible();
+  await expect(line(page, /Set up/)).toBeVisible();
   expect(repo.git('status', '--porcelain', 'wiki')).toBe('');
 });
 
@@ -86,7 +87,10 @@ async function onGitHub(page: Page, world: World) {
   web.write('Home.md', '# Shop\n\nStart with [the installation](Linux-Setup#step-two).\n\n| Port | Use |\n| --- | --- |\n| 80 | Web |\n');
   web.write('Linux-Setup.md', '# Linux\n\n## Step one\n\nText.\n\n## Step two\n\nMore text.\n');
   web.write('notes.html', '<html><head><style>body{display:none}</style></head><body><h1>Notes</h1><script>document.title="x"</script><p style="color:red">Plain</p></body></html>');
-  web.write('_Sidebar.md', '**Start**\n\n- [Home](Home)\n- [Linux](Linux-Setup)\n');
+  web.write(
+    '_Sidebar.md',
+    '**[Home](Home)**\n\n**Start**\n\n- [Linux](Linux-Setup)\n- [Moving everything to another computer without losing a thing](Moving)\n\n**Use**\n\n- [The web](https://example.com)\n- [Start again](Home)\n',
+  );
   web.write('_Footer.md', 'Written by [Ann](Home)\n');
   web.commit('first');
   web.git('push', '-q', bare.path, 'main');
@@ -103,23 +107,70 @@ async function onGitHub(page: Page, world: World) {
 test('reads and publishes the wiki of GitHub', async ({ page, world }) => {
   const bare = await onGitHub(page, world);
   await page.getByRole('button', { name: 'Get the wiki' }).click();
-  const contents = page.getByRole('navigation', { name: 'Contents of the wiki' });
-  await contents.getByRole('link', { name: 'Linux' }).click();
+  await line(page, 'Linux').click();
+  await expect(line(page, 'Linux')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'Step two' })).toBeVisible();
   await expect(page.getByText('Written by')).toBeVisible();
   // HTML is cleaned: no styles, no scripts.
-  await page.getByText('All 3 pages').click();
-  await pages(page).getByRole('button', { name: /notes/ }).click();
+  await expect(line(page, 'notes')).toHaveCount(0);
+  await line(page, 'Other pages').click();
+  await line(page, 'notes').click();
   await expect(page.getByText('Plain')).toBeVisible();
   await expect(page).toHaveTitle(/^shop - OwO!/);
 
-  await contents.getByRole('link', { name: 'Linux' }).click();
+  await line(page, 'Linux').click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await write(page, 'Edit Linux-Setup.md', '# Linux\n\nShorter.\n');
   await page.keyboard.press('Control+s');
   await page.getByRole('button', { name: 'Commit and publish' }).click();
   await expect(page.getByText('The wiki on GitHub is up to date')).toBeVisible();
   expect(bare.git('show', 'main:Linux-Setup.md')).toBe('# Linux\n\nShorter.');
+});
+
+test('folds the contents and remembers it', async ({ page, world, ui }) => {
+  await onGitHub(page, world);
+  await page.getByRole('button', { name: 'Get the wiki' }).click();
+  // The names of the authors are the groups, not a text with links.
+  await expect(contents(page).getByRole('treeitem')).toHaveText(['Home', 'Start', 'Linux', /^Moving everything/, 'Use', 'The web', 'Start again', 'Other pages']);
+  await line(page, 'Linux').click();
+  await line(page, 'Start').first().click();
+  await expect(line(page, 'Linux')).toHaveCount(0);
+  await expect(line(page, 'Start').first()).toHaveAttribute('aria-expanded', 'false');
+  // What is open can still be found.
+  await expect(line(page, 'Start').first().getByRole('img', { name: 'Holds the open page or one that changed' })).toBeVisible();
+  await check(page, `${ui}-wiki-folded`);
+  await page.reload();
+  await openView(page, 'Wiki');
+  await expect(line(page, 'Home')).toHaveAttribute('aria-selected', 'true');
+  // Listed twice, but one is only in one place.
+  await expect(contents(page).locator('[aria-selected=true]')).toHaveCount(1);
+  await line(page, 'Start again').click();
+  await expect(contents(page).locator('[aria-selected=true]')).toHaveText('Start again');
+  await expect(line(page, 'Linux')).toHaveCount(0);
+
+  // A link in a text leads there, and the contents follow.
+  await page.getByRole('link', { name: 'the installation' }).click();
+  await expect(line(page, 'Linux')).toHaveAttribute('aria-current', 'page');
+
+  // Everything works with the keyboard.
+  await line(page, 'Linux').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(line(page, 'Start').first()).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(line(page, 'Linux')).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Name of the page')).toHaveValue('Moving');
+
+  // The buttons stay beside the choice, however narrow it gets.
+  for (const width of [1360, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 860 });
+    if (width < 1024) await page.getByRole('button', { name: 'Back' }).click({ timeout: 1000 }).catch(() => undefined);
+    const tops = await page.locator('.wiki-bar button, .wiki-bar a').evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map((box) => Math.round(box.top + box.height / 2)));
+    expect(new Set(tops).size, `${width}: ${tops}`).toBe(1);
+  }
 });
 
 const LOOKS = [
@@ -141,10 +192,10 @@ for (const { language, scheme, width } of LOOKS) {
     await page.setViewportSize({ width, height: 860 });
     await page.reload();
     await openView(page, 'Wiki');
-    await expect(page.locator('.wiki-contents')).toBeVisible();
+    await expect(page.locator('.toc')).toBeVisible();
     const name = `${ui}-wiki-${language}-${scheme}-${width}`;
     await check(page, `${name}-1`);
-    await page.locator('.wiki-contents a').last().click();
+    await page.locator('.toc__row[aria-level="2"]').last().click();
     await expect(page.locator('.wiki-page__text')).toBeVisible();
     await check(page, `${name}-2-page`);
     await page.locator('.file-page__do button').first().click();

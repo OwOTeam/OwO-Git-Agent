@@ -12,9 +12,9 @@ use crate::error::{EngineError, Result};
 
 const TIMEOUT: Duration = Duration::from_secs(15);
 
-/// `None` if the answer has no amount in it. See
-/// <https://api-docs.deepseek.com/api/get-user-balance>.
-pub async fn balance(connection: &Connection, path: &str) -> Result<Option<Balance>> {
+/// One amount for each currency of the account, none if the answer has no
+/// amount in it. See <https://api-docs.deepseek.com/api/get-user-balance>.
+pub async fn balances(connection: &Connection, path: &str) -> Result<Vec<Balance>> {
     // The models can be below `/v1` or `/beta`, this is not.
     let mut url = Url::parse(&connection.base_url)
         .map_err(|_| EngineError::new("ai_bad_url", &connection.base_url))?;
@@ -22,17 +22,18 @@ pub async fn balance(connection: &Connection, path: &str) -> Result<Option<Balan
     let http = Http::new(url.as_str(), connection.key.clone())?;
     let answer = tokio::time::timeout(TIMEOUT, http.read(path)).await;
     let answer = answer.map_err(|_| EngineError::code("ai_timeout"))??;
-    Ok(largest(&answer))
+    Ok(read(&answer))
 }
 
-/// An account can hold two currencies. The larger one is the one in use.
-fn largest(answer: &Value) -> Option<Balance> {
-    let all = answer["balance_infos"].as_array()?;
-    let read = all.iter().filter_map(|item| {
-        Some(Balance {
+fn read(answer: &Value) -> Vec<Balance> {
+    let all = answer["balance_infos"].as_array();
+    let read = all.into_iter().flatten().filter_map(|item| {
+        let currency = item["currency"].as_str()?;
+        let is_code = currency.len() == 3 && currency.bytes().all(|b| b.is_ascii_uppercase());
+        is_code.then_some(Balance {
             amount: read_amount(item["total_balance"].as_str()?)?,
-            currency: item["currency"].as_str()?.to_owned(),
+            currency: currency.to_owned(),
         })
     });
-    read.max_by_key(|balance| balance.amount)
+    read.collect()
 }

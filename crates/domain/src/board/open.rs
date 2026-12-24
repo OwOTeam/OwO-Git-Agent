@@ -58,12 +58,15 @@ pub(super) fn leftovers(talks: &[Talk], context: &Context) -> Findings {
             id: candidate.id(),
             title: candidate.found.title,
             note: String::new(),
-            stage: Stage::Idea,
+            stage: candidate.found.stage,
             origin: Origin::Leftover,
             reason: Some(candidate.reason),
+            labels: candidate.found.labels,
             open_steps: Vec::new(),
             at: candidate.source.at.clone(),
             sources: vec![candidate.source],
+            file: None,
+            unsorted: false,
         })
         .collect();
     Findings { open, settled }
@@ -94,6 +97,8 @@ fn candidates(talk: &Talk) -> Vec<Candidate> {
     for offer in &talk.offers {
         let found = Leftover {
             lead: String::new(),
+            stage: Stage::Idea,
+            labels: Vec::new(),
             title: shorten(&offer.title, TITLE_CHARS),
             quote: shorten(&format!("{}\n{}", offer.title, offer.note), QUOTE_CHARS),
         };
@@ -124,7 +129,7 @@ impl Evidence {
             for (index, ask) in talk.requests.iter().enumerate() {
                 if index == 0 {
                     // The title of a later conversation says what it is about.
-                    texts.push((ask.at.clone(), parts(title::read(&talk.title).1)));
+                    texts.push((ask.at.clone(), parts(title::read(&talk.title).name)));
                 }
                 for line in ask
                     .text

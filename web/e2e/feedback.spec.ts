@@ -100,10 +100,10 @@ test('the first start leads through everything and is over afterwards', async ({
   // The tour shows the real window, and nothing below it can be clicked.
   const tour = page.getByRole('dialog', { name: 'Tour' });
   await expect(tour).toContainText('Your projects');
-  await expect(tour).toContainText('1 of 13');
+  await expect(tour).toContainText('1 of 15');
   await check(page, `${ui}-guide-3`);
-  for (let at = 0; at < 12; at++) await tour.getByRole('button', { name: 'Next' }).click();
-  await expect(tour).toContainText('13 of 13');
+  for (let at = 0; at < 14; at++) await tour.getByRole('button', { name: 'Next' }).click();
+  await expect(tour).toContainText('15 of 15');
   await tour.getByRole('button', { name: 'Done' }).click();
   await expect(dialog(page)).toContainText('Almost ready');
   await expect(dialog(page)).toContainText('Ann <ann@example.com>');

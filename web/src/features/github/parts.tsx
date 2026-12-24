@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import type { Resource } from '../../lib/useResource';
 import type { ListState, useComment } from '../../logic/issues';
 import { useKit, type Tone } from '../../parts/kit';
+import { OutLink } from '../../parts/OutLink';
 import { Prose } from '../preview/Prose';
 
 /** Only a failure needs somebody, so only a failure has a colour. */
@@ -119,9 +120,7 @@ export function Talk({
       {earlier > 0 && (
         <p className={names.muted}>
           {t('hub.earlier', { count: earlier })}{' '}
-          <a href={url} target="_blank" rel="noreferrer">
-            {t('hub.open_page')}
-          </a>
+          <OutLink href={url}>{t('hub.open_page')}</OutLink>
         </p>
       )}
       {talk.map((item, at) => (

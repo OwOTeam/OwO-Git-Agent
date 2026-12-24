@@ -242,10 +242,15 @@ export interface ArchiveListing {
   locked: boolean;
 }
 
-/** The credit with a provider. Amounts are billionths of the currency. */
+/** The credit of one key in one currency. Amounts are billionths of the currency. */
 export interface Quota {
   provider: string;
   name: string;
+  /** Id and name of the key. The name is empty if it has none. */
+  key: string;
+  alias: string;
+  /** The key is the one that requests are made with. */
+  used: boolean;
   /** Asked from the provider. Otherwise worked out from what was used here. */
   reported: boolean;
   watched: boolean;
@@ -256,6 +261,7 @@ export interface Quota {
   own_threshold: boolean;
   /** Null before the first answer, or without a start. */
   left: number | null;
+  /** Null also for a currency that was never paid in, next to one that was. */
   level: 'ok' | 'low' | 'empty' | null;
   since: string | null;
   /** Requests whose cost is not known. */
@@ -265,6 +271,8 @@ export interface Quota {
 }
 
 export interface QuotaChange {
+  key: string;
+  currency: string;
   watched: boolean;
   start: number | null;
   threshold: number | null;

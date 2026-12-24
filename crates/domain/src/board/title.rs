@@ -1,12 +1,20 @@
-//! Reads marks such as `[done]` or `[等待部署]` that people put in front of the
-//! title of a conversation. They are the most reliable sign there is, because
-//! the user wrote them.
+//! Reads marks such as `[done]` or `[WIP-backend]` that people put in front of
+//! the title of a conversation. They are the most reliable sign there is,
+//! because the user wrote them.
+//!
+//! A mark is `[state-area-detail]`. The words for the state are English in
+//! every language of the interface, so there is only one way to write them.
+//! Everything else in the brackets is a label.
 
-use super::{Reason, Stage};
+use super::{Reason, Stage, shorten};
 
-/// The first group with a fitting word wins. `paused-undone` rests, and
-/// `done-deprecated` was given up.
-const MARKS: &[(&[&str], Stage, Reason)] = &[
+/// Longer brackets are part of a sentence.
+const MAX_MARK: usize = 60;
+const MAX_LABELS: usize = 4;
+const LABEL_CHARS: usize = 24;
+
+// MATCHED: one word each, in small letters and without signs. Never translate these.
+const STATES: &[(&[&str], Stage, Reason)] = &[
     (
         &[
             "deprecated",
@@ -14,73 +22,160 @@ const MARKS: &[(&[&str], Stage, Reason)] = &[
             "abandoned",
             "cancelled",
             "canceled",
+            "rejected",
+            "obsolete",
+            "superseded",
+            "duplicate",
             "wontfix",
-            "废弃",
-            "放弃",
-            "取消",
-            "verworfen",
-            "abgebrochen",
         ],
         Stage::Dropped,
         Reason::Marked,
     ),
     (
-        &["paused", "undone", "onhold", "暂停", "搁置", "pausiert"],
+        &[
+            "paused",
+            "undone",
+            "onhold",
+            "postponed",
+            "deferred",
+            "parked",
+            "later",
+        ],
         Stage::Planned,
         Reason::Paused,
     ),
     (
-        &["waiting", "blocked", "等待", "待部署", "阻塞", "wartet"],
+        &["waiting", "blocked", "pending", "review"],
         Stage::Doing,
         Reason::Waiting,
     ),
     (
-        &["wip", "doing", "进行中", "开发中", "arbeit"],
+        &["wip", "doing", "inprogress", "started", "active", "testing"],
         Stage::Doing,
         Reason::Marked,
     ),
     (
-        &["todo", "planned", "plan", "计划", "待办", "geplant"],
+        &["todo", "planned", "plan", "next", "backlog", "queued"],
         Stage::Planned,
         Reason::Marked,
     ),
     (
-        &["idea", "想法", "灵感", "idee"],
+        &["idea", "maybe", "someday", "proposal"],
         Stage::Idea,
         Reason::Marked,
     ),
     (
-        &["done", "finished", "完成", "fertig", "erledigt"],
+        &[
+            "done",
+            "finished",
+            "completed",
+            "shipped",
+            "released",
+            "merged",
+            "deployed",
+            "fixed",
+            "resolved",
+            "closed",
+        ],
         Stage::Done,
         Reason::Marked,
     ),
 ];
 
+/// A title without its marks, and what they say.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Title<'a> {
+    /// `None` without a mark, or if it names no state, as in `[backend]`.
+    pub state: Option<(Stage, Reason)>,
+    pub labels: Vec<String>,
+    pub name: &'a str,
+}
+
 /// Splits `[done-backend] Choose a stack` into its meaning and the rest.
-/// Brackets with other words belong to the title.
-pub fn read(title: &str) -> (Option<(Stage, Reason)>, &str) {
-    let title = title.trim();
-    let inner = title
-        .strip_prefix('[')
-        .and_then(|rest| rest.split_once(']'))
-        .or_else(|| {
-            title
-                .strip_prefix('【')
-                .and_then(|rest| rest.split_once('】'))
-        });
-    let Some((mark, rest)) = inner else {
-        return (None, title);
+pub fn read(title: &str) -> Title<'_> {
+    let mut found = Title {
+        name: title.trim(),
+        ..Title::default()
     };
-    let mark = mark.to_lowercase();
-    let words: Vec<&str> = mark.split(|c: char| !c.is_alphanumeric()).collect();
-    let fits = |name: &&str| {
-        // Chinese has no spaces between words.
-        words.contains(name) || (!name.is_ascii() && mark.contains(*name))
-    };
-    match MARKS.iter().find(|(names, _, _)| names.iter().any(&fits)) {
-        Some((_, stage, reason)) => (Some((*stage, *reason)), rest.trim()),
-        None => (None, title),
+    // `[WIP][backend] Search` works, too.
+    while let Some((mark, rest)) = bracket(found.name) {
+        found.add(mark);
+        found.name = rest;
     }
+    found
+}
+
+impl Title<'_> {
+    fn add(&mut self, mark: &str) {
+        let mut parts = mark
+            .split(['-', '/', ',', '|', '+', ':'])
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .peekable();
+        while let Some(part) = parts.next() {
+            // `on-hold` and `in-progress` are one word in two parts.
+            let pair = parts.peek().and_then(|next| state(&[part, next].concat()));
+            if let Some(state) = pair {
+                parts.next();
+                self.decide(state);
+            } else if let Some(state) = state(part) {
+                self.decide(state);
+            } else if let Some((first, rest)) = part.split_once(' ')
+                && let Some(state) = state(first)
+            {
+                self.decide(state);
+                self.label(rest);
+            } else {
+                self.label(part);
+            }
+        }
+    }
+
+    /// The first state counts, as in `[paused-undone]`. Only giving up is
+    /// stronger: `[done-deprecated]` was given up.
+    fn decide(&mut self, state: (Stage, Reason)) {
+        if self.state.is_none() || state.0 == Stage::Dropped {
+            self.state = Some(state);
+        }
+    }
+
+    fn label(&mut self, text: &str) {
+        let label = shorten(text.trim(), LABEL_CHARS);
+        let known = self
+            .labels
+            .iter()
+            .any(|other| other.to_lowercase() == label.to_lowercase());
+        if !known && self.labels.len() < MAX_LABELS {
+            self.labels.push(label);
+        }
+    }
+}
+
+/// The meaning of one word, however it is written: `WIP`, `on hold`, `won't fix`.
+fn state(word: &str) -> Option<(Stage, Reason)> {
+    let word: String = word
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    let fits = |(words, _, _): &&(&[&str], Stage, Reason)| words.contains(&word.as_str());
+    let (_, stage, reason) = STATES.iter().find(fits)?;
+    Some((*stage, *reason))
+}
+
+/// The brackets at the beginning and what follows. Chinese keyboards also
+/// write `【】`.
+fn bracket(text: &str) -> Option<(&str, &str)> {
+    let (mark, rest) = match text.strip_prefix('[') {
+        Some(inner) => inner.split_once(']')?,
+        None => text.strip_prefix('【')?.split_once('】')?,
+    };
+    let is_mark = mark.contains(char::is_alphanumeric)
+        && mark.chars().count() <= MAX_MARK
+        // A link in Markdown, or a title that is nothing but brackets.
+        && !rest.starts_with('(')
+        && !rest.trim().is_empty();
+    is_mark.then(|| (mark, rest.trim()))
 }
 
 #[cfg(test)]
@@ -88,40 +183,68 @@ mod tests {
     use super::*;
 
     #[test]
-    fn knows_the_marks_people_use() {
-        for (title, stage, reason, rest) in [
-            ("[done] Logo", Stage::Done, Reason::Marked, "Logo"),
+    fn the_state_decides_and_the_rest_are_labels() {
+        use Reason::{Marked, Paused, Waiting};
+        use Stage::{Doing, Done, Dropped, Idea, Planned};
+        for (title, state, labels, name) in [
+            ("[done] Logo", Some((Done, Marked)), "", "Logo"),
             (
-                "[done-DESIGN-Users]用户系统",
-                Stage::Done,
-                Reason::Marked,
+                "[done-DESIGN-UserSystem]用户系统",
+                Some((Done, Marked)),
+                "DESIGN UserSystem",
                 "用户系统",
             ),
-            ("[WIP] 看板", Stage::Doing, Reason::Marked, "看板"),
-            ("[等待部署] 网关", Stage::Doing, Reason::Waiting, "网关"),
             (
-                "[paused-undone] Mail",
-                Stage::Planned,
-                Reason::Paused,
-                "Mail",
+                "[WIP-backend] 看板",
+                Some((Doing, Marked)),
+                "backend",
+                "看板",
             ),
+            (
+                "[waiting-deploy] 网关",
+                Some((Doing, Waiting)),
+                "deploy",
+                "网关",
+            ),
+            ("[paused-undone] Mail", Some((Planned, Paused)), "", "Mail"),
             (
                 "[done-deprecated] Port",
-                Stage::Dropped,
-                Reason::Marked,
+                Some((Dropped, Marked)),
+                "",
                 "Port",
             ),
-            ("【已完成】导入", Stage::Done, Reason::Marked, "导入"),
-            ("[in Arbeit] Suche", Stage::Doing, Reason::Marked, "Suche"),
+            ("【Done】导入", Some((Done, Marked)), "", "导入"),
+            ("[on-hold/API] a", Some((Planned, Paused)), "API", "a"),
+            ("[In Progress] a", Some((Doing, Marked)), "", "a"),
+            ("[won't fix] a", Some((Dropped, Marked)), "", "a"),
+            ("[WIP P1] a", Some((Doing, Marked)), "P1", "a"),
+            ("[idea][ui][UI] a", Some((Idea, Marked)), "ui", "a"),
+            // A mark without a state is still a mark.
+            ("[backend] Paging", None, "backend", "Paging"),
+            ("[等待部署] 网关", None, "等待部署", "网关"),
         ] {
-            assert_eq!(read(title), (Some((stage, reason)), rest), "{title}");
+            let found = read(title);
+            assert_eq!(
+                (found.state, found.labels.join(" ").as_str(), found.name),
+                (state, labels, name),
+                "{title}"
+            );
         }
     }
 
     #[test]
     fn leaves_other_brackets_alone() {
-        for title in ["[api] Add paging", "Abandoned carts", "[unfinished", ""] {
-            assert_eq!(read(title), (None, title));
+        for title in [
+            "Abandoned carts",
+            "[unfinished",
+            "[] a",
+            "[docs](a.md) are old",
+            "[done]",
+            "",
+        ] {
+            let found = read(title);
+            assert_eq!((found.state, found.name), (None, title));
+            assert!(found.labels.is_empty(), "{title}");
         }
     }
 }

@@ -8,6 +8,7 @@ import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
+import { ProviderKeys } from '../../features/ProviderKeys';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { UsageSettings } from '../../features/usage/UsageSettings';
@@ -187,6 +188,9 @@ function Models() {
         </Field>
       </div>
       <ProviderForm key={provider.id} provider={provider} onSaved={providers.reload} />
+      {provider.keys.some((key) => key.place !== 'environment') && (
+        <ProviderKeys provider={provider} onSaved={providers.reload} />
+      )}
     </>
   );
 }
@@ -208,21 +212,15 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
         {inUse && <span className="tag ok">{t('models.in_use')}</span>}
         {!provider.primary && <span className="tag open">{t('models.untested')}</span>}
       </div>
-      <Field label={t('models.key')} hint={form.keyHint}>
-        <input
-          type="password"
-          autoComplete="off"
-          value={form.key}
-          placeholder={provider.key_place ? '••••••••' : ''}
-          onChange={(event) => form.setKey(event.target.value)}
-        />
-      </Field>
-      {form.canForget && (
-        <div className="row">
-          <Btn small busy={busy === 'forget'} onClick={form.forget}>
-            {t('models.forget')}
-          </Btn>
-        </div>
+      {!form.hasKeys && (
+        <Field label={t('models.key')} hint={form.keyHint}>
+          <input
+            type="password"
+            autoComplete="off"
+            value={form.key}
+            onChange={(event) => form.setKey(event.target.value)}
+          />
+        </Field>
       )}
       <Field label={t('models.model')} hint={t('models.model_hint')}>
         <span className="inline">

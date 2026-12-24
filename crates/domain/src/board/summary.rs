@@ -73,6 +73,7 @@ impl Board {
     ) {
         let mut sources: Vec<Source> = Vec::new();
         let mut open_steps = Vec::new();
+        let mut labels: Vec<String> = Vec::new();
         let mut marked: Option<(&str, Stage, Option<Reason>)> = None;
         let mut at = "";
         for card in self
@@ -82,6 +83,11 @@ impl Board {
         {
             sources.extend(card.sources.iter().cloned());
             open_steps.extend(card.open_steps.iter().cloned());
+            for label in &card.labels {
+                if !labels.contains(label) {
+                    labels.push(label.clone());
+                }
+            }
             at = at.max(&card.updated_at);
             let by_user = matches!(
                 card.reason,
@@ -119,8 +125,11 @@ impl Board {
                 stage,
                 origin: Origin::Model,
                 reason,
+                labels,
                 open_steps,
                 sources,
+                file: None,
+                unsorted: false,
                 at,
             }));
         }
@@ -174,8 +183,11 @@ mod tests {
             stage,
             origin: Origin::Talk,
             reason: Some(reason),
+            labels: Vec::new(),
             open_steps: Vec::new(),
             sources: Vec::new(),
+            file: None,
+            unsorted: false,
             at: "2026-12-10".to_owned(),
         }
     }
@@ -187,7 +199,7 @@ mod tests {
             finding("b", Stage::Idea, Reason::Mentioned),
         ];
         let settled = Vec::new();
-        board.merge(Findings { open, settled }, 2, "2026-12-24");
+        board.merge(Findings { open, settled }, Some(2), "2026-12-24");
         let talks = [
             talk("t1", "2026-12-01", "old"),
             talk("t2", "2026-12-09", "new"),
@@ -271,7 +283,7 @@ mod tests {
             open,
             settled: vec!["b".to_owned()],
         };
-        board.merge(findings, 2, "2026-12-24");
+        board.merge(findings, Some(2), "2026-12-24");
         assert_eq!(shown(&board), [("X".to_owned(), Stage::Done)]);
     }
 }

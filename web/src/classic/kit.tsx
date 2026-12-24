@@ -113,5 +113,6 @@ export const kit: Kit = {
     row: 'inline',
     stack: 'stack',
     menu: 'menu',
+    iconLink: 'button button--quiet button--icon',
   },
 };

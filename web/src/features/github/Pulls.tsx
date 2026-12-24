@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import type { HubProps } from '../../logic/hosting';
 import { usePull, usePulls, type PullsState } from '../../logic/pulls';
 import { useKit } from '../../parts/kit';
+import { GitHubLink, OutLink } from '../../parts/OutLink';
 import type { SectionProps } from './GitHubView';
 import { ListHead, PagedList, StateTag, Talk } from './parts';
 
@@ -163,9 +164,7 @@ function PullView({ hub, number, onChanged }: { hub: HubProps; number: number; o
               {t('pull.reopen')}
             </Button>
           )}
-          <a href={pull.url} target="_blank" rel="noreferrer">
-            {t('hub.open_page')}
-          </a>
+          <GitHubLink href={pull.url} label={t('hub.open_page')} />
         </div>
       </div>
       {pull.check_list.length > 0 && (
@@ -174,9 +173,7 @@ function PullView({ hub, number, onChanged }: { hub: HubProps; number: number; o
             {pull.check_list.map((check, at) => (
               <li key={at}>
                 {check.url ? (
-                  <a href={check.url} target="_blank" rel="noreferrer">
-                    {check.name}
-                  </a>
+                  <OutLink href={check.url}>{check.name}</OutLink>
                 ) : (
                   <span>{check.name}</span>
                 )}

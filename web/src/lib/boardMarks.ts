@@ -1,25 +1,14 @@
 import type { Stage } from '../api/types';
 
 /**
- * Marks to explain to the user. The program knows more words, all of them in
- * `crates/domain/src/board/title.rs`; a test makes sure that these are among them.
+ * Marks to explain to the user, the same in every language. The program knows
+ * more words, all of them in `crates/domain/src/board/title.rs`; a test makes
+ * sure that these are among them.
  */
-export const MARKS: { stage: Stage; marks: [string, string][] }[] = [
-  { stage: 'idea', marks: [['idea', '想法']] },
-  {
-    stage: 'planned',
-    marks: [
-      ['todo', '计划'],
-      ['paused', '暂停'],
-    ],
-  },
-  {
-    stage: 'doing',
-    marks: [
-      ['WIP', '进行中'],
-      ['waiting', '等待'],
-    ],
-  },
-  { stage: 'done', marks: [['done', '完成']] },
-  { stage: 'dropped', marks: [['deprecated', '废弃']] },
+export const MARKS: { stage: Stage; marks: string[] }[] = [
+  { stage: 'idea', marks: ['idea', 'maybe', 'someday'] },
+  { stage: 'planned', marks: ['todo', 'next', 'paused', 'on-hold'] },
+  { stage: 'doing', marks: ['WIP', 'testing', 'review', 'waiting', 'blocked'] },
+  { stage: 'done', marks: ['done', 'fixed', 'merged', 'shipped'] },
+  { stage: 'dropped', marks: ['deprecated', 'cancelled', 'duplicate'] },
 ];

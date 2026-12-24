@@ -219,6 +219,7 @@ async fn costs_follow_the_price_of_the_moment_and_the_one_of_the_user() {
             base_url: url.unwrap_or(spec.base_url).to_owned(),
             model: model.to_owned(),
             key: Some("key".to_owned()),
+            key_id: "main".to_owned(),
             spec,
         });
         let model = model.unwrap();

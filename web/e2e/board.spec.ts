@@ -22,7 +22,7 @@ function talks(world: World, repo: Repo) {
     reply: 'Sorted.\n\n## Not done yet\n- **Export the user list as a spreadsheet**: needs a decision about the columns\n- Remember the chosen order\n',
   });
   talk(world, repo, 'b', {
-    title: '[WIP] Single sign-on for customers',
+    title: '[WIP-backend-SSO-security] Single sign-on for customers',
     request: 'Let customers sign in with their own accounts',
     steps: { 'Write the endpoint': true, 'Build the form': false, 'Test it with two providers': false },
     day: '2026-12-12',
@@ -67,7 +67,7 @@ test('conversations become a board that remembers what the user decides', async 
 
   // Reading again keeps the decision, and new work moves the rest.
   talk(world, repo, 'd', { title: '[done] Order', request: 'Remember the chosen order of the list', reply: 'Done.', day: '2026-12-20' });
-  await page.getByRole('button', { name: 'Read conversations' }).click();
+  await page.getByRole('button', { name: 'Read again' }).click();
   await expect(card(page, 'Done', 'Order')).toBeVisible();
   await page.reload();
   await openBoard(page);
@@ -125,7 +125,7 @@ test('a model tidies up and can be undone', async ({ page, world, model }) => {
 test('without conversations it explains itself', async ({ page, world, ui }) => {
   await open(page, world, [shop(world)]);
   await openBoard(page);
-  await expect(page.getByText('No conversations about this project yet')).toBeVisible();
+  await expect(page.getByText('The board is empty')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tidy up with AI' })).toBeDisabled();
   await check(page, `${ui}-board-empty`);
 });
@@ -233,7 +233,7 @@ test('without permission the board has only what the user noted, and can ask aga
   await expect(question).toHaveCount(0);
 
   // What needs the permission asks for it.
-  await page.getByRole('button', { name: 'Read conversations' }).click();
+  await page.getByRole('button', { name: 'Read again' }).click();
   await question.getByRole('button', { name: 'Allow', exact: true }).click();
   await expect(card(page, 'Done', 'User list')).toBeVisible();
   await expect(card(page, 'Ideas', 'Write the manual')).toBeVisible();

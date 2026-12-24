@@ -1,5 +1,7 @@
 //! The board of a project. Rules: `docs/DESIGN.md`, section 5.9.
 
+use std::collections::BTreeMap;
+
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::{delete, get, post, put};
@@ -24,6 +26,7 @@ pub fn routes() -> Router<App> {
             "/projects/{id}/board/cards/{card}",
             put(change).delete(remove),
         )
+        .route("/projects/{id}/board/cards/{card}/tick", put(tick))
         .route("/projects/{id}/board/summary", delete(forget))
         .route("/projects/{id}/assist/board", post(summarize))
 }
@@ -37,6 +40,8 @@ async fn show(State(app): State<App>, Path(id): Path<String>) -> Reply<BoardView
 struct Scan {
     /// Whether to include the folder above. `None` keeps the last decision.
     above: Option<bool>,
+    /// Whether to read single files. The others stay as they are.
+    files: Option<BTreeMap<String, bool>>,
 }
 
 async fn scan(
@@ -44,7 +49,8 @@ async fn scan(
     Path(id): Path<String>,
     Json(body): Json<Scan>,
 ) -> Reply<BoardView> {
-    reply(app.workspace.scan_board(&id, body.above).await?)
+    let board = app.workspace.scan_board(&id, body.above, body.files);
+    reply(board.await?)
 }
 
 #[derive(Deserialize)]
@@ -93,6 +99,21 @@ async fn remove(
     Path((id, card)): Path<(String, String)>,
 ) -> Reply<BoardView> {
     reply(app.workspace.remove_card(&id, &card)?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tick {
+    ticked: bool,
+}
+
+/// Changes one box in a file of the project.
+async fn tick(
+    State(app): State<App>,
+    Path((id, card)): Path<(String, String)>,
+    Json(body): Json<Tick>,
+) -> Reply<BoardView> {
+    reply(app.workspace.tick_card(&id, &card, body.ticked).await?)
 }
 
 async fn forget(State(app): State<App>, Path(id): Path<String>) -> Reply<BoardView> {

@@ -1,9 +1,10 @@
-import { Archive, BookOpen, MessageSquare, SquareArrowRight, Trash2 } from 'lucide-react';
+import { Archive, BookOpen, FileText, MessageSquare, SquareArrowRight, SquareCheck, Trash2 } from 'lucide-react';
 import type { Card, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MenuEntry } from '../lib/menu';
 import { AGENTS } from './agents';
-import { STAGES, type BoardState } from './board';
+import { hasOpenBox, STAGES, type BoardState } from './board';
+import { useOpenFile } from './openFile';
 import { useOpenTalk } from './talk';
 
 /** A card can come from many conversations. The latest are the useful ones. */
@@ -12,6 +13,7 @@ const TALKS = 3;
 export function useCardMenu(project: Project, state: BoardState) {
   const { t } = useI18n();
   const talk = useOpenTalk(project);
+  const show = useOpenFile();
   return (card: Card): MenuEntry[] => {
     const talks = [...new Map(card.sources.map((source) => [source.talk, source])).values()].slice(0, TALKS);
     return [
@@ -24,7 +26,10 @@ export function useCardMenu(project: Project, state: BoardState) {
         run: () => void talk.open(source),
       })),
       null,
-      ...STAGES.filter((stage) => stage !== card.stage).map((stage) => ({
+      ...(card.file ? [{ label: t('board.open_file'), icon: FileText, run: () => show(card.file!.path) }] : []),
+      ...(hasOpenBox(card) ? [{ label: t('board.tick'), icon: SquareCheck, run: () => void state.tick(card, true) }] : []),
+      null,
+      ...STAGES.filter((stage) => stage !== card.stage || card.unsorted).map((stage) => ({
         label: t('board.move_to', { stage: t(`board.stage_${stage}`) }),
         icon: SquareArrowRight,
         run: () => state.move(card.id, stage),

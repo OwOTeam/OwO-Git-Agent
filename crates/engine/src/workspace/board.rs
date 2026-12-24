@@ -2,6 +2,7 @@
 //! result. Only `summarize_board` sends anything away, under the same
 //! conditions as every other AI feature.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -10,7 +11,7 @@ use owo_git_domain::board::find::{Context, find};
 use owo_git_domain::board::lookup::{Hit, Shown, lookup};
 use owo_git_domain::board::question::question;
 use owo_git_domain::board::summary::SummaryReply;
-use owo_git_domain::board::{Above, Agent, Board, Card, Origin, Overview, Stage, Talk};
+use owo_git_domain::board::{Board, Card, Listed, Origin, Overview, Stage};
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
 use owo_git_domain::redact::Masked;
@@ -19,12 +20,13 @@ use owo_git_domain::usage::Feature;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use super::papers::read_papers;
 use super::{Workspace, lock};
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, LogQuery};
+use crate::git::LogQuery;
 use crate::store::{Home, read_json, write_json};
-use crate::talks::{Library, Place, Source};
+use crate::talks::Library;
 
 /// Open work without news for this long is resting.
 const RESTING_AFTER: i64 = 3 * 86_400;
@@ -32,8 +34,6 @@ const RESTING_AFTER: i64 = 3 * 86_400;
 const COMMITS: u32 = 1_000;
 /// Roughly 20,000 tokens: small enough for a model on this computer.
 const SUMMARY_CHARS: usize = 60_000;
-/// A folder with more repositories is a collection and not one product.
-const PRODUCT_REPOSITORIES: usize = 4;
 const MAX_TITLE: usize = 200;
 const MAX_NOTE: usize = 4_000;
 
@@ -61,6 +61,8 @@ pub struct BoardView {
     pub talks: usize,
     pub overview: Option<Overview>,
     pub above: Option<AboveView>,
+    /// Plans and to-do lists in the project.
+    pub files: Vec<Listed>,
 }
 
 /// The folder above, if conversations were held there.
@@ -84,6 +86,7 @@ impl BoardView {
             scanned_at: board.scanned_at.clone(),
             talks: board.talks,
             overview: board.overview.clone(),
+            files: board.shelf.clone(),
         }
     }
 }
@@ -94,23 +97,39 @@ impl Workspace {
         Ok(BoardView::new(&self.load_board(id)?, &project))
     }
 
-    /// Reads the conversations about a project and brings the board up to date.
-    /// `above` decides about the folder above from now on.
-    pub async fn scan_board(&self, id: &str, above: Option<bool>) -> Result<BoardView> {
-        let settings = self.settings();
-        if settings.read_claude.is_none() && settings.read_codex.is_none() {
-            // Nobody has agreed or refused yet. What is there stays.
-            return self.board(id);
-        }
-        let mut folder = self.load_board(id)?.above;
+    /// Reads the conversations about a project and its plans, and brings the
+    /// board up to date. `above` decides about the folder above from now on, and
+    /// `files` about single files.
+    pub async fn scan_board(
+        &self,
+        id: &str,
+        above: Option<bool>,
+        files: Option<BTreeMap<String, bool>>,
+    ) -> Result<BoardView> {
+        let board = self.load_board(id)?;
+        let (mut folder, mut choices) = (board.above, board.files);
+        let known = choices.clone();
+        choices.extend(files.unwrap_or_default());
         folder.wanted = above.or(folder.wanted);
-        let talks = self.talks(id, &mut folder).await?;
+        // Until somebody agrees or refuses, conversations stay out of it.
+        let settings = self.settings();
+        let decided = settings.read_claude.is_some() || settings.read_codex.is_some();
+        let talks = match decided {
+            true => self.talks(id, &mut folder).await?,
+            false => Vec::new(),
+        };
         let query = LogQuery {
             limit: COMMITS,
             all: true,
             ..LogQuery::default()
         };
-        let commits = self.git(id)?.log(&query).await?.into_iter();
+        let git = self.git(id)?;
+        let (shelf, papers) = read_papers(&git, &choices).await?;
+        // Another branch can have other files, and the choice about them stays.
+        choices.retain(|path, _| {
+            known.contains_key(path) || shelf.iter().any(|file| file.path == *path)
+        });
+        let commits = git.log(&query).await?.into_iter();
         let seconds = now_seconds();
         let context = Context {
             resting_before: rfc3339(seconds - RESTING_AFTER),
@@ -118,16 +137,20 @@ impl Workspace {
                 .map(|commit| (commit.date, commit.subject))
                 .collect(),
         };
-        let findings = find(&talks, &context);
+        let mut findings = find(&talks, &context);
         tracing::info!(
             talks = talks.len(),
             open = findings.open.len(),
             settled = findings.settled.len(),
+            files = papers.len(),
             "board"
         );
+        findings.open.extend(papers);
         self.change_board(id, |board| {
             board.above = folder;
-            board.merge(findings, talks.len(), &rfc3339(seconds));
+            board.files = choices;
+            board.shelf = shelf;
+            board.merge(findings, decided.then_some(talks.len()), &rfc3339(seconds));
             Ok(())
         })
     }
@@ -189,7 +212,7 @@ impl Workspace {
         let repo = self.repo(id)?;
         // Before the work, so that a missing permission is asked for at once.
         let model = self.model_for(&repo).await?;
-        self.scan_board(id, None).await?;
+        self.scan_board(id, None, None).await?;
         let mut board = self.load_board(id)?;
         let talks = self.talks(id, &mut board.above).await?;
         let mut asked = question(language, &repo.name, &talks, &board, SUMMARY_CHARS);
@@ -224,67 +247,13 @@ impl Workspace {
         })
     }
 
-    /// Agents whose conversations the user lets this program read.
-    fn allowed_agents(&self) -> Vec<Agent> {
-        let settings = self.settings();
-        let answers = [
-            (Agent::Claude, settings.read_claude),
-            (Agent::Codex, settings.read_codex),
-        ];
-        let allowed = answers
-            .into_iter()
-            .filter(|(_, answer)| *answer == Some(true));
-        allowed.map(|(agent, _)| agent).collect()
-    }
-
-    /// Where conversations could be read. The answers are in the settings.
-    pub async fn talk_sources(&self) -> Result<Vec<Source>> {
-        self.boards.library.sources().await
-    }
-
-    pub(super) async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
-        let repo = self.repo(id)?;
-        let project = PathBuf::from(&repo.path);
-        // Agents often work in further checkouts of the same repository.
-        let mut folders = Git::new(&repo.path).worktrees().await?;
-        folders.push(project.clone());
-        let places = folders.into_iter().map(|folder| Place {
-            folder,
-            below: true,
-        });
-        let places: Vec<Place> = places.collect();
-        let others = self.repos().into_iter().filter(|other| other.id != repo.id);
-        let others: Vec<PathBuf> = others.map(|other| PathBuf::from(other.path)).collect();
-        let library = &self.boards.library;
-        let allowed = self.allowed_agents();
-        let mut talks = library.talks(&places, &others, &allowed).await?;
-        let parent = project.parent().map(Path::to_path_buf);
-        // A folder that is a project itself has its own board.
-        let Some(folder) = parent.filter(|parent| !others.contains(parent)) else {
-            *above = Above::default();
-            return Ok(talks);
-        };
-        let product = count_repositories(&folder) <= PRODUCT_REPOSITORIES;
-        let place = Place {
-            folder,
-            below: false,
-        };
-        let more = library.talks(&[place], &others, &allowed).await?;
-        above.talks = more.len();
-        above.used = above.wanted.unwrap_or(talks.is_empty() && product);
-        if above.used {
-            talks.extend(more);
-        }
-        Ok(talks)
-    }
-
     fn board_file(&self, id: &str) -> Result<PathBuf> {
         // Also makes sure that the id is one of ours and not a path.
         let id = self.repo(id)?.id;
         Ok(self.home.data.join("boards").join(format!("{id}.json")))
     }
 
-    fn load_board(&self, id: &str) -> Result<Board> {
+    pub(super) fn load_board(&self, id: &str) -> Result<Board> {
         Ok(read_json(&self.board_file(id)?)?.unwrap_or_default())
     }
 
@@ -304,16 +273,6 @@ impl Workspace {
         }
         Ok(BoardView::new(&board, &project))
     }
-}
-
-fn count_repositories(folder: &Path) -> usize {
-    let Ok(items) = std::fs::read_dir(folder) else {
-        return 0;
-    };
-    let repositories = items
-        .flatten()
-        .filter(|item| item.path().join(".git").exists());
-    repositories.count()
 }
 
 fn find_card<'a>(board: &'a mut Board, id: &str) -> Result<&'a mut Card> {

@@ -25,6 +25,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | [highlight.js](https://github.com/highlightjs/highlight.js) | 11.11.2 | BSD-3-Clause，Copyright (c) 2006 Ivan Sagalaev |
 | [xterm.js](https://github.com/xtermjs/xterm.js) 和 addon-fit | 6.0.0、0.11.0 | MIT，Copyright (c) 2017-2022 The xterm.js authors、2014-2016 SourceLair、2012-2013 Christopher Jeffrey，条款同上 |
 
+GitHub 标志的形状来自 [Octicons](https://github.com/primer/octicons)（MIT，Copyright (c) GitHub Inc.，条款同上），只用来指向 GitHub。标志本身是 GitHub 的商标。
+
 代码编辑器使用 [CodeMirror](https://codemirror.net) 6（`@codemirror/*`）及其语法解析器 Lezer（`@lezer/*`）、`style-mod`、`w3c-keyname`、`crelt`，都是 MIT 许可，Copyright (c) 2018-2021 Marijn Haverbeke 等，条款同上。各包的版本见 `web/package-lock.json`。
 
 MD5 由 `md-5`（MIT 或 Apache-2.0，RustCrypto）计算，GitHub 返回的 README 由 `base64`（MIT 或 Apache-2.0）解码。

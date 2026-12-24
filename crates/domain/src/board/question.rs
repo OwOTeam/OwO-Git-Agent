@@ -78,7 +78,8 @@ pub fn question(
     let kept: Vec<String> = board
         .cards
         .iter()
-        .filter(|card| card.edited)
+        // Files of the project are not part of what the user agreed to send.
+        .filter(|card| card.edited && card.origin != Origin::File)
         .map(|card| format!("[{}] {}", stage_name(card.stage), card.title))
         .collect();
     if !kept.is_empty() {

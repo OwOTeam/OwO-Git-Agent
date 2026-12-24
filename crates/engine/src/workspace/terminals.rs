@@ -98,7 +98,7 @@ impl Workspace {
 }
 
 /// Not to be guessed, although the sign-in protects it anyway.
-fn random_id() -> Result<String> {
+pub(super) fn random_id() -> Result<String> {
     let mut bytes = [0; 8];
     getrandom::fill(&mut bytes).map_err(|_| EngineError::code("no_random"))?;
     Ok(format!("{:016x}", u64::from_be_bytes(bytes)))

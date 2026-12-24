@@ -69,14 +69,10 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
         const { answer } = await api.post<{ answer: string }>(`${path}/test`).finally(announceUsage);
         notify({ tone: 'ok', title: t('models.works', { provider: provider.name, answer: answer.slice(0, 80) }) });
       }),
-    canForget: provider.key_place !== null && provider.key_place !== 'environment',
-    forget: () =>
-      run('forget', async () => {
-        await api.remove(`${path}/key`);
-        await onSaved();
-      }),
+    /** With a stored key, there is a list instead of one field. */
+    hasKeys: provider.keys.some((key) => key.place !== 'environment'),
     keyHint: provider.key_place
-      ? t(`models.key_${provider.key_place}`, { variable: provider.variable ?? '' })
+      ? t('models.key_from', { variable: provider.variable ?? '' })
       : t(provider.needs_key ? 'models.key_missing' : 'models.key_optional'),
   };
 }

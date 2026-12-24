@@ -12,6 +12,7 @@ import { windowTitle } from '../lib/version';
 import { Crash } from './Crash';
 import { DesktopLink } from './desktop';
 import { GuideProvider } from './guide';
+import { OpenFileProvider } from './openFile';
 import { QuotaProvider } from './quota';
 import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
@@ -159,7 +160,9 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
             <Shortcuts project={project} onSwitch={() => setDialog('switch')}>
               <QuotaProvider>
                 {desktop && <DesktopLink workspace={workspace} />}
-                <Main workspace={workspace} />
+                <OpenFileProvider value={workspace.openFile}>
+                  <Main workspace={workspace} />
+                </OpenFileProvider>
               </QuotaProvider>
             </Shortcuts>
           </GuideProvider>

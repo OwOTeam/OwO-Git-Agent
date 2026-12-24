@@ -89,11 +89,74 @@ test('begins with the README, if there is one', async ({ page, world, outside, u
   await expect(page.getByRole('button', { name: 'Home', exact: true })).toHaveCount(0);
 });
 
+test('leads to the repository and says more about it on request', async ({ page, world, outside, ui }) => {
+  const name = 'a-shop-with-a-name-that-does-not-fit-into-a-narrow-column';
+  const description = 'Everything about the shop: the menu, the prices, the opening hours and the people who work there.';
+  outside.hub.details = { name, description, private: true };
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await shop(page, world);
+  const sign = page.getByRole('link', { name: `Open ann/${name} on GitHub` });
+  const card = page.getByRole('group', { name: `ann/${name}` });
+  await expect(sign).toHaveAttribute('href', 'https://github.com/ann/shop');
+  await expect(card).toHaveCount(0);
+
+  // The mouse opens it, can go into it, and closes it by leaving.
+  await sign.hover();
+  await expect(card.getByText(description)).toBeVisible();
+  await expect(card).toContainText('Private');
+  await check(page, `${ui}-hub-card`);
+  const copy = card.getByRole('button', { name: 'Copy the address' });
+  await copy.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://github.com/ann/shop');
+  await expect(card).toBeVisible();
+  await page.mouse.move(700, 700);
+  await expect(card).toHaveCount(0);
+
+  // The keyboard reaches everything in it. Escape closes only the card.
+  await page.getByRole('group', { name: 'Parts of GitHub' }).getByRole('button').first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(sign).toBeFocused();
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(copy).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(sign).toBeFocused();
+
+  // Without a mouse, a click leads to GitHub at once, and a tap opens the card first.
+  const opened: string[] = [];
+  await page.context().route('https://github.com/**', (route) => {
+    opened.push(route.request().url());
+    return route.fulfill({ body: 'GitHub' });
+  });
+  const tap = () => sign.evaluate((link) => link.dispatchEvent(new PointerEvent('click', { pointerType: 'touch', bubbles: true, cancelable: true })));
+  expect(await tap()).toBe(false);
+  await expect(card).toBeVisible();
+  expect(opened).toEqual([]);
+  const [other] = await Promise.all([page.waitForEvent('popup'), card.getByRole('link', { name }).click()]);
+  await other.waitForLoadState();
+  expect(opened).toEqual(['https://github.com/ann/shop']);
+  await other.close();
+  await page.setViewportSize({ width: 320, height: 860 });
+  await sign.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(card).toBeVisible();
+  await check(page, `${ui}-hub-card-phone`);
+});
+
 test('shows why CI failed and runs it again', async ({ page, world, outside }) => {
   await shop(page, world);
   await expect(page.getByRole('list', { name: 'CI' }).getByRole('button')).toHaveCount(2);
   const log = page.getByRole('region', { name: 'Log' });
-  await expect(log.getByText('Process completed with exit code 1.')).toBeInViewport();
+  // The log shows the error, not its beginning. How much of the log fits into the window depends on the font.
+  const inSight = () =>
+    log.getByText('Process completed with exit code 1.').evaluate((line) => {
+      const [row, frame] = [line, line.closest('[aria-label="Log"]')!].map((element) => element.getBoundingClientRect());
+      return row!.top >= frame!.top && row!.bottom <= frame!.bottom + 1;
+    });
+  await expect.poll(inSight).toBe(true);
   await expect(log).toContainText('expected 1, received 2');
   await expect(log).not.toContainText('[31m');
   await page.getByRole('button', { name: 'Run failed jobs again' }).click();
@@ -194,7 +257,7 @@ for (const { language, scheme, width } of LOOKS) {
     await call(page, 'PUT', '/settings', { ...settings, language });
     await page.reload();
     await openView(page, 'GitHub');
-    const sections = page.locator('.hub-name + *').getByRole('button');
+    const sections = page.locator('.hub-head > :last-child').getByRole('button');
     for (const [at, name] of ['runs', 'pulls', 'issues', 'releases'].entries()) {
       await sections.nth(at).click();
       await page.waitForLoadState('networkidle');

@@ -2573,13 +2573,146 @@
     }
    }
   },
-  "/providers/{id}/key": {
-   "delete": {
-    "summary": "Forget the key",
-    "operationId": "deleteProvidersIdKey",
+  "/providers/{id}/keys": {
+   "post": {
+    "summary": "Store another key",
+    "operationId": "postProvidersIdKeys",
     "parameters": [
      {
       "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "alias",
+         "key"
+        ],
+        "properties": {
+         "alias": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "key": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Provider"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/providers/{id}/keys/{key}": {
+   "put": {
+    "summary": "Name, replace or use a key",
+    "operationId": "putProvidersIdKeysKey",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "alias",
+         "key",
+         "used"
+        ],
+        "properties": {
+         "alias": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "key": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Null keeps the key"
+         },
+         "used": {
+          "type": "boolean",
+          "description": "Use it from now on. `false` changes nothing"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Provider"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Forget a key",
+    "operationId": "deleteProvidersIdKeysKey",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
       "in": "path",
       "required": true,
       "schema": {
@@ -4667,7 +4800,7 @@
   },
   "/projects/{id}/board/scan": {
    "post": {
-    "summary": "Read the conversations about the project and update the board",
+    "summary": "Read the conversations about the project and its plans, and update the board",
     "operationId": "postProjectsIdBoardScan",
     "parameters": [
      {
@@ -4693,6 +4826,16 @@
            "null"
           ],
           "description": "Include the folder above from now on; null keeps the last decision"
+         },
+         "files": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "additionalProperties": {
+           "type": "boolean"
+          },
+          "description": "Whether to read single files from now on; the others stay as they are"
          }
         }
        }
@@ -4953,6 +5096,64 @@
       }
      }
     ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/cards/{card}/tick": {
+   "put": {
+    "summary": "Tick or clear the box of a card in its file",
+    "operationId": "putProjectsIdBoardCardsCardTick",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ticked"
+        ],
+        "properties": {
+         "ticked": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Done",
@@ -9872,6 +10073,7 @@
      "current_url",
      "current_model",
      "key_place",
+     "keys",
      "local",
      "ready"
     ],
@@ -9924,6 +10126,12 @@
         "type": "null"
        }
       ]
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ProviderKey"
+      }
      },
      "local": {
       "type": "boolean"
@@ -10941,8 +11149,11 @@
      "stage",
      "origin",
      "reason",
+     "labels",
      "open_steps",
      "sources",
+     "file",
+     "unsorted",
      "edited",
      "found_stage",
      "merged_into",
@@ -10968,7 +11179,8 @@
        "manual",
        "talk",
        "leftover",
-       "model"
+       "model",
+       "file"
       ]
      },
      "reason": {
@@ -10988,9 +11200,20 @@
        "offered",
        "postponed",
        "taken_up",
+       "listed",
+       "ticked",
+       "begun",
+       "unsorted",
        null
       ],
       "description": "Why it is in its column; null for cards of the user or a model"
+     },
+     "labels": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "What the mark in front of the title says besides the state"
      },
      "open_steps": {
       "type": "array",
@@ -11003,6 +11226,48 @@
       "items": {
        "$ref": "#/components/schemas/CardSource"
       }
+     },
+     "file": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "line",
+         "done",
+         "all"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "line": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Of the box, counted from one; null if the card stands for the file"
+         },
+         "done": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "all": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Where the card stands in a file of the project"
+     },
+     "unsorted": {
+      "type": "boolean",
+      "description": "Waits above the columns until the user moves it"
      },
      "edited": {
       "type": "boolean"
@@ -11066,7 +11331,8 @@
      "scanned_at",
      "talks",
      "overview",
-     "above"
+     "above",
+     "files"
     ],
     "properties": {
      "cards": {
@@ -11142,6 +11408,26 @@
         "type": "null"
        }
       ]
+     },
+     "files": {
+      "type": "array",
+      "description": "Plans and lists in the project",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "used"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "used": {
+         "type": "boolean"
+        }
+       }
+      }
      }
     }
    },
@@ -13238,6 +13524,9 @@
     "required": [
      "provider",
      "name",
+     "key",
+     "alias",
+     "used",
      "reported",
      "watched",
      "currency",
@@ -13257,6 +13546,17 @@
      },
      "name": {
       "type": "string"
+     },
+     "key": {
+      "type": "string",
+      "description": "Id of the key"
+     },
+     "alias": {
+      "type": "string"
+     },
+     "used": {
+      "type": "boolean",
+      "description": "Requests are made with this key"
      },
      "reported": {
       "type": "boolean",
@@ -13305,7 +13605,8 @@
        "low",
        "empty",
        null
-      ]
+      ],
+      "description": "Null also for a currency that was never paid in, next to one that was"
      },
      "since": {
       "type": [
@@ -13330,12 +13631,20 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
+     "key",
+     "currency",
      "watched",
      "start",
      "threshold",
      "restart"
     ],
     "properties": {
+     "key": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
      "watched": {
       "type": "boolean"
      },
@@ -13358,6 +13667,39 @@
       "description": "Counts from now on, for example after paying in"
      }
     }
+   },
+   "ProviderKey": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "alias",
+     "place",
+     "used"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "`main` for the first one, `environment` for the one the system gives"
+     },
+     "alias": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "place": {
+      "type": "string",
+      "enum": [
+       "keyring",
+       "file",
+       "environment"
+      ]
+     },
+     "used": {
+      "type": "boolean",
+      "description": "Requests are made with it"
+     }
+    },
+    "description": "Says where the key is stored, never what it is."
    }
   }
  }

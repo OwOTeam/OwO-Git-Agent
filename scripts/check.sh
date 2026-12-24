@@ -49,7 +49,8 @@ start translations python3 scripts/check_i18n.py web/src/i18n --baseline en
 start versions python3 scripts/check_versions.py
 start layers python3 scripts/check_layers.py
 # The rules for the glass interface: contrast, amount of colour, variables only.
-start glass-styles python3 scripts/check_ui.py web/src/glass/styles
+# The card with details floats above everything, as menus do.
+start glass-styles python3 scripts/check_ui.py web/src/glass/styles --glass-ok .hover-card
 # The classic interface against the skill it follows, where that is installed.
 start classic-styles python3 scripts/check_classic.py
 # The exported conversation belongs to the owner and stays where it was put.

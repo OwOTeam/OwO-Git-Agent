@@ -26,6 +26,7 @@
 .board__alike svg { flex: none; margin-top: 2px; color: var(--color-warning-ink); }
 .board__dropped { display: grid; gap: var(--space-sm); }
 .board__dropped .board__cards { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); margin-top: var(--space-sm); }
+.board__waiting .board__cards { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
 .board__part { gap: var(--space-sm); }
 .board__steps { display: grid; gap: var(--space-xs); padding-inline-start: var(--space-md); list-style: disc; overflow-wrap: anywhere; }
 .board__sources { display: grid; gap: var(--space-sm); }

@@ -25,6 +25,8 @@ export class Hub {
   uploaded = '';
   /** The first page. Without it, the view begins with the runs. */
   readme: string | null = null;
+  /** What is different about the repository. */
+  details: Record<string, unknown> = {};
 
   answer(call: string, body: string, url: string): Reply | undefined {
     this.calls.push(`${call} ${body.length < 2000 ? body : ''}`);
@@ -58,6 +60,7 @@ export class Hub {
       owner: { login: 'ann' }, name, html_url: `https://github.com/ann/${name}`, description: 'A shop', private: false,
       default_branch: 'main', permissions: { push: true }, has_issues: true, has_wiki: true,
       clone_url: `https://github.com/ann/${name}.git`, ssh_url: `git@github.com:ann/${name}.git`,
+      ...this.details,
     };
   }
 

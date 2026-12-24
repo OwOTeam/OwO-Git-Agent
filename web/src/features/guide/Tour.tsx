@@ -7,6 +7,8 @@ interface Stop {
   id: string;
   /** Value of `data-tour`. The first one that is visible is lit up. */
   target: string;
+  /** A place inside of the view. Until something is there, `target` is lit up. */
+  inside?: string;
   /** View that has to be open. */
   view?: string;
 }
@@ -18,6 +20,8 @@ const STOPS: Stop[] = [
   { id: 'history', target: 'view-history', view: 'history' },
   { id: 'branches', target: 'view-branches', view: 'branches' },
   { id: 'board', target: 'view-board', view: 'board' },
+  { id: 'lanes', target: 'view-board', inside: 'board-lanes', view: 'board' },
+  { id: 'marks', target: 'view-board', inside: 'board-help', view: 'board' },
   { id: 'github', target: 'view-github', view: 'github' },
   { id: 'files', target: 'files' },
   { id: 'sync', target: 'sync' },
@@ -66,7 +70,8 @@ export function Tour({ onDone, onSkip }: { onDone: () => void; onSkip: () => voi
       const tab = visible(`view-${stop.view}`);
       if (tab?.getAttribute('aria-selected') === 'false') tab.click();
     }
-    const measure = () => setLight(visible(stop.target)?.getBoundingClientRect() ?? null);
+    const place = () => (stop.inside && visible(stop.inside)) || visible(stop.target);
+    const measure = () => setLight(place()?.getBoundingClientRect() ?? null);
     measure();
     next.current?.querySelector<HTMLElement>('button:last-child')?.focus();
     // The view that was opened may move things.

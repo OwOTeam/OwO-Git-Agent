@@ -288,6 +288,16 @@ export interface Settings {
   notify_done: boolean;
 }
 
+/** One of the keys for a provider. It says where the key is, never what it is. */
+export interface ProviderKey {
+  /** `main` for the first one, `environment` for the one the system gives. */
+  id: string;
+  /** Empty if it has no name. For the environment, the name of the variable. */
+  alias: string;
+  place: 'keyring' | 'file' | 'environment';
+  used: boolean;
+}
+
 export interface Provider {
   id: string;
   name: string;
@@ -298,7 +308,9 @@ export interface Provider {
   primary: boolean;
   current_url: string;
   current_model: string;
-  key_place: 'keyring' | 'file' | 'environment' | null;
+  /** Of the key in use. */
+  key_place: ProviderKey['place'] | null;
+  keys: ProviderKey[];
   local: boolean;
   ready: boolean;
 }
@@ -321,11 +333,17 @@ export interface Card {
   title: string;
   note: string;
   stage: Stage;
-  origin: 'manual' | 'talk' | 'leftover' | 'model';
+  origin: 'manual' | 'talk' | 'leftover' | 'model' | 'file';
   /** Why it is in its column. `null` for cards of the user. */
   reason: string | null;
+  /** What the mark in front of the title says besides the state. */
+  labels: string[];
   open_steps: string[];
   sources: CardSource[];
+  /** The box in a file of the project, or the whole file if there is no line. */
+  file: { path: string; line: number | null; done: number; all: number } | null;
+  /** Waits above the columns until the user moves it. */
+  unsorted: boolean;
   edited: boolean;
   updated_at: string;
   /** Another card that may be about the same thing. */
@@ -340,6 +358,8 @@ export interface Board {
   overview: { text: string; at: string; left_out: number } | null;
   /** The folder above the project, if conversations were held there. */
   above: { folder: string; talks: number; used: boolean } | null;
+  /** Plans and lists in the project, and whether they are read. */
+  files: { path: string; used: boolean }[];
 }
 
 /** An earlier card, or an earlier request if `card` is `null`. */

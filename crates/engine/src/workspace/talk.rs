@@ -1,7 +1,7 @@
-//! One conversation from the board: reading it again, and going on with it in
-//! the program it was held in.
+//! Conversations for the board: finding them, reading one again, and going on
+//! with it in the program it was held in.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -12,6 +12,8 @@ use tokio::process::Command;
 
 use super::Workspace;
 use crate::error::{EngineError, Result};
+use crate::git::Git;
+use crate::talks::{Place, Source};
 
 /// The app may have to start first.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -28,7 +30,64 @@ pub struct TalkPage {
     pub total: usize,
 }
 
+/// A folder with more repositories is a collection and not one product.
+const PRODUCT_REPOSITORIES: usize = 4;
+
 impl Workspace {
+    /// Agents whose conversations the user lets this program read.
+    fn allowed_agents(&self) -> Vec<Agent> {
+        let settings = self.settings();
+        let answers = [
+            (Agent::Claude, settings.read_claude),
+            (Agent::Codex, settings.read_codex),
+        ];
+        let allowed = answers
+            .into_iter()
+            .filter(|(_, answer)| *answer == Some(true));
+        allowed.map(|(agent, _)| agent).collect()
+    }
+
+    /// Where conversations could be read. The answers are in the settings.
+    pub async fn talk_sources(&self) -> Result<Vec<Source>> {
+        self.boards.library.sources().await
+    }
+
+    pub(super) async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
+        let repo = self.repo(id)?;
+        let project = PathBuf::from(&repo.path);
+        // Agents often work in further checkouts of the same repository.
+        let mut folders = Git::new(&repo.path).worktrees().await?;
+        folders.push(project.clone());
+        let places = folders.into_iter().map(|folder| Place {
+            folder,
+            below: true,
+        });
+        let places: Vec<Place> = places.collect();
+        let others = self.repos().into_iter().filter(|other| other.id != repo.id);
+        let others: Vec<PathBuf> = others.map(|other| PathBuf::from(other.path)).collect();
+        let library = &self.boards.library;
+        let allowed = self.allowed_agents();
+        let mut talks = library.talks(&places, &others, &allowed).await?;
+        let parent = project.parent().map(Path::to_path_buf);
+        // A folder that is a project itself has its own board.
+        let Some(folder) = parent.filter(|parent| !others.contains(parent)) else {
+            *above = Above::default();
+            return Ok(talks);
+        };
+        let product = count_repositories(&folder) <= PRODUCT_REPOSITORIES;
+        let place = Place {
+            folder,
+            below: false,
+        };
+        let more = library.talks(&[place], &others, &allowed).await?;
+        above.talks = more.len();
+        above.used = above.wanted.unwrap_or(talks.is_empty() && product);
+        if above.used {
+            talks.extend(more);
+        }
+        Ok(talks)
+    }
+
     /// Messages up to `before`, or the latest ones.
     pub async fn read_talk(
         &self,
@@ -126,4 +185,14 @@ pub(super) fn locate_claude() -> PathBuf {
         .map(|folder| folder.join(name))
         .find(|program| program.is_file())
         .unwrap_or_else(|| PathBuf::from(name))
+}
+
+fn count_repositories(folder: &Path) -> usize {
+    let Ok(items) = std::fs::read_dir(folder) else {
+        return 0;
+    };
+    let repositories = items
+        .flatten()
+        .filter(|item| item.path().join(".git").exists());
+    repositories.count()
 }

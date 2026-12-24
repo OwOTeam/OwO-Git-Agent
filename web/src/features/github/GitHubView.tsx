@@ -1,4 +1,4 @@
-import { GitFork, Lock } from 'lucide-react';
+import { GitFork } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project, Readme, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -9,10 +9,11 @@ import { Home } from './Home';
 import { Issues } from './Issues';
 import { Pulls } from './Pulls';
 import { Releases } from './Releases';
+import { RepositoryLink } from './RepositoryLink';
 import { Runs } from './Runs';
 
 export interface SectionProps extends HubProps {
-  /** Name of the repository and the choice between the sections. */
+  /** The way to the repository and the choice between the sections. */
   head: ReactNode;
   readme: Readme | null;
 }
@@ -28,7 +29,7 @@ const SECTIONS: Record<HubSection, (props: SectionProps) => ReactNode> = {
 /** What a project has on GitHub besides its commits. */
 export function GitHubView({ project, status, refresh }: { project: Project; status: Status; refresh: () => Promise<void> }) {
   const { t } = useI18n();
-  const { Empty, Loading, Panes, Problem, Tag, Views, names } = useKit();
+  const { Empty, Loading, Panes, Problem, Views, names } = useKit();
   const state = useHosting(project);
   const { repository, section } = state;
   if (!repository.data || state.waiting) {
@@ -52,13 +53,8 @@ export function GitHubView({ project, status, refresh }: { project: Project; sta
   const { data } = repository;
   const Shown = SECTIONS[section];
   const head = (
-    <div className={names.stack}>
-      <div className="hub-name">
-        <a href={data.url} target="_blank" rel="noreferrer">
-          {data.owner}/{data.name}
-        </a>
-        {data.private && <Tag icon={Lock}>{t('hub.private')}</Tag>}
-      </div>
+    <div className="hub-head">
+      <RepositoryLink repository={data} />
       <Views
         label={t('hub.sections')}
         value={section}

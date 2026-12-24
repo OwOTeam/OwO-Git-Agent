@@ -9,6 +9,8 @@ import { useMenu } from '../../logic/menu';
 import { useOpenTalk } from '../../logic/talk';
 import { Packed } from '../../parts/Packed';
 import { BoardHelp } from '../../features/board/BoardHelp';
+import { CardLabels } from '../../features/board/CardLabels';
+import { CardFile, CardProgress, PaperChoice } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
 import { Badge, Button, Claim, Dialog, Empty, Field, IconButton, Loading, Problem } from '../components/ui';
@@ -20,7 +22,7 @@ export function BoardView({ project }: { project: Project }) {
   const menu = useMenu();
   const entries = useCardMenu(project, state);
   const onMenu = (event: MouseEvent, card: Card) => menu.open(event, card.title, entries(card));
-  const { saved, board, columns, dropped, busy } = state;
+  const { saved, board, columns, dropped, unsorted, busy } = state;
   if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
   if (!board) return <Loading />;
   const reading = busy === 'scan';
@@ -33,11 +35,12 @@ export function BoardView({ project }: { project: Project }) {
           <p className="muted" role="status">
             {reading
               ? t('board.scanning')
-              : board.scanned_at && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
+              : board.scanned_at && state.sources.read.length > 0 && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
           </p>
           <ReadFrom state={state.sources} />
+          <PaperChoice state={state} />
           <BoardHelp />
-          <Button icon={RefreshCw} busy={reading} disabled={!state.sources.found.length} onClick={state.read}>
+          <Button icon={RefreshCw} busy={reading} disabled={!state.canRead} onClick={state.read}>
             {t('board.scan')}
           </Button>
           {state.summarizing ? (
@@ -84,11 +87,22 @@ export function BoardView({ project }: { project: Project }) {
           </Empty>
         )}
       </div>
-      <Packed className="board__columns">
-        {columns.map((column) => (
-          <Column key={column.stage} column={column} state={state} onMenu={onMenu} />
-        ))}
-      </Packed>
+      {unsorted.count > 0 && (
+        <section className="board__column board__waiting" aria-label={t('board.unsorted')}>
+          <h2>
+            {t('board.unsorted')} <span className="muted">{unsorted.count}</span>
+          </h2>
+          <p className="muted board__empty">{t('board.unsorted_text')}</p>
+          <Cards column={unsorted} state={state} onMenu={onMenu} />
+        </section>
+      )}
+      <div data-tour="board-lanes">
+        <Packed className="board__columns">
+          {columns.map((column) => (
+            <Column key={column.stage} column={column} state={state} onMenu={onMenu} />
+          ))}
+        </Packed>
+      </div>
       {dropped.count > 0 && (
         <details className="more board__dropped">
           <summary>
@@ -230,6 +244,8 @@ function CardItem({ card, onOpen, onMenu }: CardProps) {
     >
       <button type="button" className="board__card" onClick={onOpen}>
         <span className="board__title">{card.title}</span>
+        <CardLabels card={card} most={2} />
+        <CardProgress card={card} />
         {card.note && <span className="board__note">{card.note}</span>}
         <span className="muted">
           {describeCard(card, t)} ·{' '}
@@ -305,6 +321,12 @@ function CardDialog({ project, card, state }: { project: Project; card: Card; st
           ))}
         </select>
       </Field>
+      {card.file && (
+        <section className="stack board__part">
+          <h3>{t('board.from_file')}</h3>
+          <CardFile card={card} onLeave={close} />
+        </section>
+      )}
       {card.open_steps.length > 0 && (
         <section className="stack board__part">
           <h3>{t('board.open_steps')}</h3>

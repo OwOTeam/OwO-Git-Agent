@@ -13,9 +13,11 @@ export function BoardHelp() {
   const { Button, Window } = useKit();
   return (
     <>
-      <Button kind="quiet" icon={CircleHelp} onClick={() => setOpen(true)}>
-        {t('board_help.button')}
-      </Button>
+      <span data-tour="board-help">
+        <Button kind="quiet" icon={CircleHelp} onClick={() => setOpen(true)}>
+          {t('board_help.button')}
+        </Button>
+      </span>
       {open && (
         <Window title={t('board_help.title')} wide onClose={() => setOpen(false)}>
           <Content />
@@ -26,17 +28,25 @@ export function BoardHelp() {
 }
 
 function Content() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const { notify } = useShell();
   const { Button, Card, names } = useKit();
-  const word = language === 'zh-CN' ? 1 : 0;
   const rule = t('board_help.rule');
   const copy = async () => {
     await navigator.clipboard.writeText(rule);
     notify({ tone: 'ok', title: t('menu.copied') });
   };
+  const list = (names: string[]) => (
+    <ul className="board-rules">
+      {names.map((name) => (
+        <li key={name}>{t(`board_help.${name}`)}</li>
+      ))}
+    </ul>
+  );
   return (
     <>
+      <Card title={t('board_help.from')}>{list(['from_talks', 'from_files', 'from_own'])}</Card>
+      <Card title={t('board_help.move')}>{list(['move_drag', 'move_open', 'move_unsorted'])}</Card>
       <Card title={t('board_help.marks')}>
         <p>{t('board_help.marks_text')}</p>
         <table className="board-marks">
@@ -50,8 +60,8 @@ function Content() {
             {MARKS.map(({ stage, marks }) => (
               <tr key={stage}>
                 <td>
-                  {marks.map((pair) => (
-                    <code key={pair[0]}>[{pair[word]}]</code>
+                  {marks.map((mark) => (
+                    <code key={mark}>[{mark}]</code>
                   ))}
                 </td>
                 <td>{t(`board.stage_${stage}`)}</td>
@@ -59,14 +69,16 @@ function Content() {
             ))}
           </tbody>
         </table>
+        <p>{t('board_help.marks_free')}</p>
         <p className={names.muted}>{t('board_help.rename')}</p>
       </Card>
+      <Card title={t('board_help.files')}>
+        <p>{t('board_help.files_text')}</p>
+        <pre className={names.raw}>{t('board_help.files_example')}</pre>
+        {list(['files_plan', 'files_tick'])}
+      </Card>
       <Card title={t('board_help.without')}>
-        <ul className="board-rules">
-          {['answered', 'steps', 'resting', 'left'].map((name) => (
-            <li key={name}>{t(`board_help.without_${name}`)}</li>
-          ))}
-        </ul>
+        {list(['without_answered', 'without_steps', 'without_resting', 'without_left'])}
       </Card>
       <Card title={t('board_help.agent')}>
         <p>{t('board_help.agent_text')}</p>
@@ -76,9 +88,6 @@ function Content() {
             {t('menu.copy')}
           </Button>
         </div>
-      </Card>
-      <Card title={t('board_help.own')}>
-        <p>{t('board_help.own_text')}</p>
       </Card>
     </>
   );

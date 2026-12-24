@@ -3,9 +3,10 @@
 use std::collections::BTreeMap;
 
 use owo_git_domain::model::{AiPolicy, ModelChoice, RepoEntry};
-use owo_git_domain::usage::Feature;
+use owo_git_domain::usage::{Feature, MAIN_KEY};
 use serde::{Deserialize, Serialize};
 
+use super::keys::{FoundKey, KeyEntry, KeyView};
 use super::{Workspace, lock};
 use crate::ai::{
     Connected, Connection, Effort, Message, PROVIDERS, ProviderSpec, Request, Speaker, connect,
@@ -23,11 +24,17 @@ pub struct ProviderSettings {
 /// What the user changed. Empty fields use the values of the catalog.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Choice {
+pub(super) struct Choice {
     #[serde(default)]
     base_url: String,
     #[serde(default)]
     model: String,
+    /// Names of the keys, in the order they were added.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<KeyEntry>,
+    /// Id of the key in use. Without it, that is the first one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 /// A provider as the interface sees it. It says where the key is, never what
@@ -38,7 +45,9 @@ pub struct ProviderView {
     pub spec: ProviderSpec,
     pub current_url: String,
     pub current_model: String,
+    /// Of the key in use.
     pub key_place: Option<KeyPlace>,
+    pub keys: Vec<KeyView>,
     /// Runs on this computer or in a private network.
     pub local: bool,
     /// Has everything it needs for a request.
@@ -50,7 +59,7 @@ pub struct ProviderView {
 pub struct ProviderChange {
     pub base_url: String,
     pub model: String,
-    /// `None` keeps the stored key.
+    /// Replaces the key in use. `None` keeps it.
     pub key: Option<String>,
 }
 
@@ -63,9 +72,28 @@ impl Workspace {
         views
     }
 
+    pub(super) fn choice(&self, id: &str) -> Choice {
+        let all = lock(&self.providers);
+        all.providers.get(id).cloned().unwrap_or_default()
+    }
+
+    /// Changes what is saved about a provider.
+    pub(super) fn choose(&self, id: &str, change: impl FnOnce(&mut Choice)) -> Result<()> {
+        let mut current = lock(&self.providers);
+        let mut next = current.clone();
+        change(next.providers.entry(id.to_owned()).or_default());
+        write_json(&self.home.config.join("providers.json"), &next)?;
+        *current = next;
+        Ok(())
+    }
+
     pub(super) async fn view(&self, spec: &ProviderSpec) -> ProviderView {
-        let choice = lock(&self.providers).providers.get(spec.id).cloned();
-        let choice = choice.unwrap_or_default();
+        let keys = self.keys(spec).await;
+        self.view_with(spec, keys)
+    }
+
+    fn view_with(&self, spec: &ProviderSpec, keys: Vec<FoundKey>) -> ProviderView {
+        let choice = self.choice(spec.id);
         let or = |value: String, default: &str| {
             if value.is_empty() {
                 default.to_owned()
@@ -75,11 +103,7 @@ impl Workspace {
         };
         let current_url = or(choice.base_url, spec.base_url);
         let current_model = or(choice.model, spec.model);
-        let key_place = self
-            .secrets
-            .get(spec.id, spec.variable)
-            .await
-            .map(|(_, place)| place);
+        let key_place = keys.iter().find(|key| key.used).map(|key| key.place);
         ProviderView {
             spec: *spec,
             local: is_local_url(&current_url),
@@ -89,6 +113,7 @@ impl Workspace {
             current_url,
             current_model,
             key_place,
+            keys: keys.into_iter().map(KeyView::from).collect(),
         }
     }
 
@@ -99,41 +124,43 @@ impl Workspace {
             crate::ai::check_url(&base_url)?;
         }
         let model = change.model.trim().to_owned();
-        {
-            let mut current = lock(&self.providers);
-            let mut next = current.clone();
-            next.providers
-                .insert(id.to_owned(), Choice { base_url, model });
-            write_json(&self.home.config.join("providers.json"), &next)?;
-            *current = next;
-        }
+        self.choose(id, |choice| {
+            choice.base_url = base_url;
+            choice.model = model;
+        })?;
         if let Some(key) = change.key.as_deref().map(str::trim)
             && !key.is_empty()
         {
-            self.secrets.set(id, key).await?;
-            self.forget_balance(id)?;
+            self.set_key(spec, key).await?;
         }
-        Ok(self.view(spec).await)
-    }
-
-    pub async fn forget_key(&self, id: &str) -> Result<ProviderView> {
-        let spec = known(id)?;
-        self.secrets.remove(id).await?;
-        self.forget_balance(id)?;
         Ok(self.view(spec).await)
     }
 
     pub(super) async fn connection(&self, id: &str) -> Result<Connection> {
         let spec = known(id)?;
-        let view = self.view(spec).await;
+        let mut keys = self.keys(spec).await;
+        let used = keys.iter().position(|key| key.used);
+        let key = used.map(|at| keys.swap_remove(at));
+        self.connection_with(spec, key)
+    }
+
+    pub(super) fn connection_with(
+        &self,
+        spec: &'static ProviderSpec,
+        key: Option<FoundKey>,
+    ) -> Result<Connection> {
+        let view = self.view_with(spec, Vec::new());
         if view.current_url.is_empty() {
             return Err(EngineError::code("ai_not_configured"));
         }
-        let key = self.secrets.get(id, spec.variable).await;
+        let (key_id, key) = key.map_or((MAIN_KEY.to_owned(), None), |key| {
+            (key.id, Some(key.secret))
+        });
         Ok(Connection {
             base_url: view.current_url,
             model: view.current_model,
-            key: key.map(|(key, _)| key),
+            key,
+            key_id,
             spec,
         })
     }
@@ -203,6 +230,6 @@ impl Workspace {
     }
 }
 
-fn known(id: &str) -> Result<&'static ProviderSpec> {
+pub(super) fn known(id: &str) -> Result<&'static ProviderSpec> {
     find_provider(id).ok_or_else(|| EngineError::new("unknown_provider", id))
 }

@@ -1,4 +1,4 @@
-import { CheckCircle2, Compass, KeyRound, Power, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Compass, Power, RefreshCw } from 'lucide-react';
 import type { InterfaceId, Language, Provider, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
@@ -8,6 +8,7 @@ import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
+import { ProviderKeys } from '../../features/ProviderKeys';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { UsageSettings } from '../../features/usage/UsageSettings';
@@ -177,6 +178,9 @@ function Models() {
         </select>
       </Field>
       <ProviderForm key={provider.id} provider={provider} onSaved={providers.reload} />
+      {provider.keys.some((key) => key.place !== 'environment') && (
+        <ProviderKeys provider={provider} onSaved={providers.reload} />
+      )}
     </>
   );
 }
@@ -202,23 +206,17 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
         )}
         {!provider.primary && <span className="muted">{t('models.untested')}</span>}
       </p>
-      <Field label={t('models.key')} hint={form.keyHint}>
-        <span className="inline">
+      {!form.hasKeys && (
+        <Field label={t('models.key')} hint={form.keyHint}>
           <input
             className="input mono"
             type="password"
             autoComplete="off"
             value={form.key}
-            placeholder={provider.key_place ? '••••••••' : ''}
             onChange={(event) => form.setKey(event.target.value)}
           />
-          {form.canForget && (
-            <Button icon={KeyRound} busy={busy === 'forget'} onClick={form.forget}>
-              {t('models.forget')}
-            </Button>
-          )}
-        </span>
-      </Field>
+        </Field>
+      )}
       <Field label={t('models.model')} hint={t('models.model_hint')}>
         <span className="inline">
           <input

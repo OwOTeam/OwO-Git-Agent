@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Quota } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { share } from '../../lib/quota';
-import { useQuotaForm, useQuotas, useRefreshQuotas } from '../../logic/quota';
+import { useQuotaForm, useQuotaName, useQuotas, useRefreshQuotas } from '../../logic/quota';
 import { useKit } from '../../parts/kit';
 
 /** What is left with every provider that costs something. */
@@ -12,40 +12,59 @@ export function Quotas() {
   const { Button, Card, Problem, names } = useKit();
   const quotas = useQuotas();
   const { refresh, busy } = useRefreshQuotas();
+  const nameOf = useQuotaName();
   const [editing, edit] = useState<Quota | null>(null);
   if (quotas.error && !quotas.data) return <Problem error={quotas.error} onRetry={quotas.reload} />;
-  if (!quotas.data?.length) return null;
+  const all = quotas.data ?? [];
+  if (!all.length) return null;
   return (
     <Card title={t('quota.title')}>
       <p className={names.muted}>{t('quota.text')}</p>
       <ul className="usage-list" aria-label={t('quota.title')}>
-        {quotas.data.map((quota) => (
-          <Row key={quota.provider} quota={quota} onEdit={() => edit(quota)} />
+        {all.map((quota) => (
+          <Row
+            key={[quota.provider, quota.key, quota.currency].join(' ')}
+            quota={quota}
+            name={nameOf(all, quota)}
+            // Two amounts of one account look alike without it.
+            showCurrency={all.some((other) => other !== quota && other.provider === quota.provider && other.key === quota.key)}
+            onEdit={() => edit(quota)}
+          />
         ))}
       </ul>
-      {quotas.data.some((quota) => quota.reported || quota.error) && (
+      {all.some((quota) => quota.reported || quota.error) && (
         <div className={names.row}>
           <Button icon={RefreshCw} busy={busy} onClick={() => void refresh()}>
             {t('quota.refresh')}
           </Button>
         </div>
       )}
-      {editing && <QuotaWindow quota={editing} onClose={() => edit(null)} />}
+      {editing && <QuotaWindow quota={editing} name={nameOf(all, editing)} onClose={() => edit(null)} />}
     </Card>
   );
 }
 
-function Row({ quota, onEdit }: { quota: Quota; onEdit: () => void }) {
+interface RowProps {
+  quota: Quota;
+  name: string;
+  showCurrency: boolean;
+  onEdit: () => void;
+}
+
+function Row({ quota, name, showCurrency, onEdit }: RowProps) {
   const { t, money, dateTime } = useI18n();
   const { Button, IconButton, Tag, names } = useKit();
-  const { name, reported, watched, currency, start, threshold, left, level, since, unpriced, error } = quota;
+  const { reported, watched, currency, start, threshold, left, level, since, unpriced, error } = quota;
   const amount = (value: number | null) => money(Math.max(value ?? 0, 0), currency);
   const bad = watched && (level === 'low' || level === 'empty');
+  const unused = left === 0 && level === null;
+  const label = showCurrency ? `${name} ${currency}` : name;
   return (
     <li>
       <span className="usage-list__text">
         <span className="usage-list__name">
           <strong>{name}</strong>
+          {showCurrency && <Tag>{currency}</Tag>}
           {bad && (
             <Tag tone={level === 'empty' ? 'problem' : 'warning'} icon={CircleAlert}>
               {t(`quota.${level}`)}
@@ -53,13 +72,14 @@ function Row({ quota, onEdit }: { quota: Quota; onEdit: () => void }) {
           )}
           {!watched && <Tag tone="open">{t('quota.off')}</Tag>}
         </span>
-        {left !== null && (
+        {unused && <span className={names.muted}>{t('quota.unused')}</span>}
+        {left !== null && !unused && (
           <>
             <span
               className="quota-bar"
               data-level={bad ? level : undefined}
               role="meter"
-              aria-label={t('quota.left_of', { name })}
+              aria-label={t('quota.left_of', { name: label })}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(share(left, start))}
@@ -88,14 +108,14 @@ function Row({ quota, onEdit }: { quota: Quota; onEdit: () => void }) {
       ) : (
         <>
           <strong className="usage-list__cost">{amount(left)}</strong>
-          <IconButton icon={Pencil} label={t('quota.change', { name })} onClick={onEdit} />
+          <IconButton icon={Pencil} label={t('quota.change', { name: label })} onClick={onEdit} />
         </>
       )}
     </li>
   );
 }
 
-function QuotaWindow({ quota, onClose }: { quota: Quota; onClose: () => void }) {
+function QuotaWindow({ quota, name, onClose }: { quota: Quota; name: string; onClose: () => void }) {
   const { t } = useI18n();
   const { Button, Field, Window, names } = useKit();
   const form = useQuotaForm(quota, onClose);
@@ -116,7 +136,7 @@ function QuotaWindow({ quota, onClose }: { quota: Quota; onClose: () => void }) 
   );
   return (
     <Window
-      title={t('quota.window', { name: quota.name })}
+      title={t('quota.window', { name })}
       onClose={onClose}
       footer={
         <>

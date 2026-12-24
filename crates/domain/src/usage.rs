@@ -40,6 +40,18 @@ pub enum Feature {
     Test,
 }
 
+/// The only key of most providers. Records without a key are from the time
+/// when there could be only one.
+pub const MAIN_KEY: &str = "main";
+
+fn main_key() -> String {
+    MAIN_KEY.to_owned()
+}
+
+fn is_main_key(key: &String) -> bool {
+    key == MAIN_KEY
+}
+
 /// One request that reached a model. Nothing of its content.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
@@ -48,6 +60,9 @@ pub struct Record {
     /// Empty where it was not about a project.
     pub project: String,
     pub provider: String,
+    /// Which of the keys paid for it. Its id, never the key.
+    #[serde(default = "main_key", skip_serializing_if = "is_main_key")]
+    pub key: String,
     pub model: String,
     /// Runs on this computer or in the own network, and costs nothing.
     pub local: bool,
@@ -134,6 +149,7 @@ mod tests {
         let record = |at, project: &str, model: &str, cost| Record {
             at,
             project: project.to_owned(),
+            key: main_key(),
             provider: "custom".to_owned(),
             model: model.to_owned(),
             local: false,

@@ -40,6 +40,9 @@ const wiki = new Marked({
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
+/** The parts of a page of a wiki, for whoever needs its structure and not its looks. */
+export const readTokens = (text: string): Token[] => wiki.lexer(text.replace(FRONT_MATTER, ''));
+
 export function readBlocks(text: string, kind: 'file' | 'wiki' = 'file'): Block[] {
   const parser = kind === 'wiki' ? wiki : marked;
   const front = text.match(FRONT_MATTER);

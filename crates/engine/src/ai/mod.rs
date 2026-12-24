@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-pub use balance::balance;
+pub use balance::balances;
 pub use catalog::{JsonSupport, PROVIDERS, Protocol, ProviderSpec, find_provider, is_local_url};
 pub use http::check_url;
 
@@ -76,6 +76,8 @@ pub struct Connection {
     pub base_url: String,
     pub model: String,
     pub key: Option<String>,
+    /// Which of the keys it is, for the records.
+    pub key_id: String,
     pub spec: &'static ProviderSpec,
 }
 
@@ -110,6 +112,7 @@ pub trait LanguageModel: Send + Sync {
 pub struct Connected {
     model: Box<dyn LanguageModel>,
     pub provider: &'static str,
+    pub key_id: String,
     pub name: String,
     /// Runs on this computer or in the own network.
     pub local: bool,
@@ -130,6 +133,7 @@ pub fn connect(connection: Connection) -> Result<Connected> {
     }
     let provider = connection.spec.id;
     let name = connection.model.clone();
+    let key_id = connection.key_id.clone();
     let local = is_local_url(&connection.base_url);
     let official = same_host(&connection.base_url, connection.spec.base_url);
     let model: Box<dyn LanguageModel> = match connection.spec.protocol {
@@ -140,6 +144,7 @@ pub fn connect(connection: Connection) -> Result<Connected> {
     Ok(Connected {
         model,
         provider,
+        key_id,
         name,
         local,
         official,

@@ -3,9 +3,12 @@ import { api } from '../../api/client';
 import type { Project, Remote } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useChanged } from '../../lib/changed';
+import { gitHubPage } from '../../lib/remoteUrl';
 import { useResource } from '../../lib/useResource';
 import { useGit } from '../../logic/git';
 import { useKit } from '../../parts/kit';
+import { GitHubLink } from '../../parts/OutLink';
+import { Address } from '../Address';
 
 /** Where a project is pushed to and pulled from. */
 export function Remotes({ project }: { project: Project }) {
@@ -37,7 +40,7 @@ export function Remotes({ project }: { project: Project }) {
     <>
       {remotes.data.map((remote) => (
         <Card key={remote.name} title={remote.name}>
-          <p className={`${names.mono} break-anywhere`}>{remote.url}</p>
+          <Address text={remote.url} label={t('hub.copy_address')} />
           {remote.push_url && (
             <p className={`${names.muted} break-anywhere`}>{t('remote.push_url', { url: remote.push_url })}</p>
           )}
@@ -54,6 +57,7 @@ export function Remotes({ project }: { project: Project }) {
             <Button icon={Trash2} kind="quiet" onClick={() => void git.removeRemote(remote)}>
               {t('remote.remove')}
             </Button>
+            {gitHubPage(remote.url) && <GitHubLink href={gitHubPage(remote.url)!} label={t('hub.open_page')} />}
           </div>
         </Card>
       ))}

@@ -172,6 +172,61 @@ test('a project can have a model of its own for questions', async ({ page, world
   await expect(button).toContainText('large');
 });
 
+test('keeps several keys apart, with a name and credit for each', async ({ page, world, model, ui }) => {
+  await start(page, world);
+  model.dollars = '0.00';
+  await call(page, 'PUT', '/providers/deepseek', { base_url: model.url, model: 'large', key: 'first-test-key' });
+  await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), default_provider: 'deepseek' });
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'AI models' }).click();
+  const keys = page.getByRole('list', { name: 'Keys' });
+  // With only one there is nothing to choose, and the form asks for no other.
+  await expect(keys.getByText('Default key')).toBeVisible();
+  await expect(keys.getByRole('radio')).toHaveCount(0);
+  await expect(page.getByLabel('API key')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Add key' }).click();
+  const top = dialog(page);
+  await expect(top.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await top.getByLabel('Name').fill('Work');
+  await top.getByLabel('API key').fill('second-test-key');
+  await check(page, `${ui}-key-window`);
+  await top.getByRole('button', { name: 'Save' }).click();
+  await expect(keys.getByRole('radio', { name: /Default key/ })).toBeChecked();
+  await keys.getByRole('radio', { name: /Work/ }).check();
+  await expect(page.getByText('Now using “Work”')).toBeVisible();
+  await expect(keys.getByRole('radio', { name: /Work/ })).toBeChecked();
+  await keys.getByRole('button', { name: 'Change “Default key”' }).click();
+  await dialog(page).getByLabel('Name').fill('A private account with a rather long name');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(keys).toContainText('A private account with a rather long nam');
+  await check(page, `${ui}-keys`);
+  await page.setViewportSize({ width: 320, height: 860 });
+  await check(page, `${ui}-keys-phone`);
+  await page.setViewportSize({ width: 1360, height: 860 });
+  expect(await page.content()).not.toContain('second-test-key');
+
+  // Every key has its own credit, and every currency.
+  await page.getByRole('tab', { name: 'Usage' }).click();
+  const list = page.getByRole('list', { name: 'Credit' });
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  const dollars = list.getByRole('listitem').filter({ hasText: 'Work' }).filter({ hasText: 'USD' });
+  await expect(dollars).toContainText('Nothing was ever paid in with this currency.');
+  await expect(dollars).not.toContainText('Used up');
+  await dollars.getByRole('button', { name: 'Change the credit of DeepSeek · Work USD' }).click();
+  await expect(dialog(page).getByLabel('Start (USD)')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await check(page, `${ui}-quota-keys`);
+
+  // Deleting asks first, and the next key takes over.
+  await page.getByRole('tab', { name: 'AI models' }).click();
+  await keys.getByRole('button', { name: 'Delete “Work”' }).click();
+  await page.getByRole('button', { name: 'Forget key' }).last().click();
+  await expect(keys.getByRole('listitem')).toHaveCount(1);
+  await expect(keys.getByRole('radio')).toHaveCount(0);
+});
+
 test('warns before the credit is gone', async ({ page, world, model, ui }) => {
   await start(page, world);
   // Two providers: one tells what is left, the other does not.

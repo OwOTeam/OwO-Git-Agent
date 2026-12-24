@@ -86,6 +86,8 @@ export interface Kit {
     row: string;
     stack: string;
     menu: string;
+    /** A link that looks like an `IconButton`. */
+    iconLink: string;
   };
 }
 

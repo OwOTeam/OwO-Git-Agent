@@ -45,7 +45,13 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const price = { input: 2000, cached: 200, cache_write: 2000, output: 10_000 };
   await api.call('put', '/usage/price', {}, { provider: 'custom', model: 'large', price });
   await api.call('put', '/usage/price', {}, { provider: 'custom', model: 'large', price: null });
-  await api.call('delete', '/providers/{id}/key', { id: 'custom' });
+  const provider = (await api.call('post', '/providers/{id}/keys', { id: 'custom' }, { alias: 'Work', key: 'another-test-key' })).data;
+  expect(provider.keys).toEqual([
+    { id: 'main', alias: '', place: 'file', used: true },
+    { id: expect.any(String), alias: 'Work', place: 'file', used: false },
+  ]);
+  await api.call('put', '/providers/{id}/keys/{key}', { id: 'custom', key: provider.keys[1].id }, { alias: 'Work', key: null, used: true });
+  await api.call('delete', '/providers/{id}/keys/{key}', { id: 'custom', key: 'main' });
 
   await useWiki(on);
   repo.write('greeting.txt', 'title\nchanged\nend\n');
@@ -116,7 +122,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await api.call('put', '/providers/{id}', { id: 'deepseek' }, { base_url: model.url, model: 'large', key: 'test-only' });
   const quotas = await api.call('get', '/quotas', { refresh: 'false' });
   expect(quotas.data).toMatchObject([{ provider: 'deepseek', reported: true, left: 50e9, level: 'ok' }]);
-  const low = { watched: true, start: null, threshold: 60e9, restart: false };
+  const low = { key: 'main', currency: 'CNY', watched: true, start: null, threshold: 60e9, restart: false };
   expect((await api.call('put', '/providers/{id}/quota', { id: 'deepseek' }, low)).data.level).toBe('low');
   const usage = await api.call('get', '/usage', { days: '7', offset: '60' });
   expect(usage.data.total).toMatchObject({ cost: 0, unpriced: 0 });
@@ -146,6 +152,16 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/assist/board', {}, { language: 'en' });
   model.reply = 'ok';
   await on('delete', '/board/summary');
+  repo.write('TODO.md', '- [ ] Write the manual\n');
+  const planned = (await on('post', '/board/scan', {}, { files: { 'TODO.md': true } })).data;
+  expect(planned.files).toContainEqual({ path: 'TODO.md', used: true });
+  const box = planned.cards.find((item: { origin: string }) => item.origin === 'file');
+  expect(box).toMatchObject({ title: 'Write the manual', file: { path: 'TODO.md', line: 1 }, stage: 'planned' });
+  await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: true });
+  expect(repo.read('TODO.md')).toBe('- [x] Write the manual\n');
+  rmSync(join(repo.path, 'TODO.md'));
+  const gone = await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: false });
+  expect(gone.status).toBeGreaterThanOrEqual(400);
   await on('delete', '/board/cards/{card}', { card });
   await on('post', '/fetch');
   await on('post', '/pull');

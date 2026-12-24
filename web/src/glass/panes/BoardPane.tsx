@@ -1,19 +1,20 @@
-import { MessageSquare, NotebookPen, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
-import type { Card, Project, Stage } from '../../api/types';
+import { NotebookPen, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
+import { useState, type MouseEvent } from 'react';
+import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENTS } from '../../logic/agents';
-import { STAGES, cardMark, describeCard, useBoard, useCard, type BoardState } from '../../logic/board';
+import { cardMark, describeCard, useBoard, type BoardState } from '../../logic/board';
 import { useCardMenu } from '../../logic/cardMenu';
 import { useMenu } from '../../logic/menu';
-import { useOpenTalk } from '../../logic/talk';
 import { Packed } from '../../parts/Packed';
 import { BoardHelp } from '../../features/board/BoardHelp';
+import { CardLabels } from '../../features/board/CardLabels';
+import { CardProgress, PaperChoice } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
-import { Btn, Disclose, Empty, Field, Icon, IconBtn, Loading, Problem, Statement } from '../kit';
+import { CardPanel } from './CardPanel';
+import { Btn, Disclose, Empty, Icon, IconBtn, Loading, Problem, Statement } from '../kit';
 
 /** What was started, what is left and what was only mentioned. */
 export function BoardPane({ project }: { project: Project }) {
@@ -23,14 +24,25 @@ export function BoardPane({ project }: { project: Project }) {
   const menu = useMenu();
   const entries = useCardMenu(project, state);
   const onMenu = (event: MouseEvent, card: Card) => menu.open(event, card.title, entries(card));
-  const { saved, board, dropped } = state;
+  const { saved, board, dropped, unsorted } = state;
   const stages = board && !state.gate && (
     <div className="board">
-      <Packed className="lanes">
-        {state.columns.map((column) => (
-          <Lane key={column.stage} column={column} state={state} onMenu={onMenu} />
-        ))}
-      </Packed>
+      {unsorted.count > 0 && (
+        <section className="lane-box waiting" aria-label={t('board.unsorted')}>
+          <h2>
+            {t('board.unsorted')} <span className="muted">{unsorted.count}</span>
+          </h2>
+          <p className="small muted">{t('board.unsorted_text')}</p>
+          <Cards column={unsorted} state={state} onMenu={onMenu} />
+        </section>
+      )}
+      <div data-tour="board-lanes">
+        <Packed className="lanes">
+          {state.columns.map((column) => (
+            <Lane key={column.stage} column={column} state={state} onMenu={onMenu} />
+          ))}
+        </Packed>
+      </div>
       {dropped.count > 0 && (
         <Disclose summary={`${t('board.stage_dropped')} ${dropped.count}`}>
           <Cards column={dropped} state={state} onMenu={onMenu} />
@@ -66,7 +78,7 @@ function Head({ state }: { state: BoardState }) {
     <div className="board-head">
       <Capture state={state} />
       <div className="row">
-        <Btn icon={RefreshCw} busy={reading} disabled={!state.sources.found.length} onClick={state.read}>
+        <Btn icon={RefreshCw} busy={reading} disabled={!state.canRead} onClick={state.read}>
           {t('board.scan')}
         </Btn>
         {state.summarizing ? (
@@ -79,9 +91,10 @@ function Head({ state }: { state: BoardState }) {
         <span className="small muted" role="status">
           {reading
             ? t('board.scanning')
-            : board.scanned_at && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
+            : board.scanned_at && state.sources.read.length > 0 && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
         </span>
         <ReadFrom state={state.sources} />
+        <PaperChoice state={state} />
         <BoardHelp />
       </div>
       {board.above && (
@@ -247,6 +260,8 @@ function Ticket({ card, onOpen, onMenu }: CardProps) {
     <li draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)} onContextMenu={onMenu}>
       <button type="button" className="ticket" onClick={onOpen}>
         <strong>{card.title}</strong>
+        <CardLabels card={card} most={2} />
+        <CardProgress card={card} />
         {card.note && <span className="ticket-note">{card.note}</span>}
         <span className="small muted">
           {describeCard(card, t)} ·{' '}
@@ -264,117 +279,5 @@ function Ticket({ card, onOpen, onMenu }: CardProps) {
         )}
       </button>
     </li>
-  );
-}
-
-function CardPanel({ project, card, state }: { project: Project; card: Card; state: BoardState }) {
-  const talk = useOpenTalk(project);
-  const { t, dateTime } = useI18n();
-  const { draft, change, valid, save, drop, remove, close } = useCard(card, state);
-  const element = useRef<HTMLDialogElement>(null);
-  const heading = useId();
-  useEffect(() => {
-    const dialog = element.current!;
-    const before = document.activeElement;
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector<HTMLElement>('h2')?.focus();
-    return () => {
-      dialog.close();
-      if (before instanceof HTMLElement) before.focus();
-    };
-  }, []);
-  return (
-    <dialog
-      ref={element}
-      className="alert card-panel glass thick raised"
-      aria-labelledby={heading}
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <h2 id={heading} tabIndex={-1}>
-          {t('board.card')}
-        </h2>
-        <div className="card stack">
-          <Field label={t('board.card_title')}>
-            <input value={draft.title} maxLength={200} onChange={(event) => change({ title: event.target.value })} />
-          </Field>
-          <Field label={t('board.card_note')}>
-            <textarea
-              rows={3}
-              value={draft.note}
-              maxLength={4000}
-              onChange={(event) => change({ note: event.target.value })}
-            />
-          </Field>
-          <Field label={t('board.card_stage')} hint={card.reason && t(`board.reason_${card.reason}`)}>
-            <select value={draft.stage} onChange={(event) => change({ stage: event.target.value as Stage })}>
-              {[...STAGES, 'dropped' as const].map((stage) => (
-                <option key={stage} value={stage}>
-                  {t(`board.stage_${stage}`)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        {card.open_steps.length > 0 && (
-          <section className="card">
-            <h3>{t('board.open_steps')}</h3>
-            <ul className="bullets">
-              {card.open_steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {card.sources.length > 0 && (
-          <section className="card">
-            <h3>{t('board.sources')}</h3>
-            <ul className="list origins">
-              {card.sources.map((source) => (
-                <li key={source.talk + source.quote}>
-                  <div>
-                    <strong>{source.title || t('board.untitled')}</strong>
-                    <span className="small muted">
-                      {AGENTS[source.agent]} · {dateTime(source.at)}
-                    </span>
-                    <p className="prose">{source.quote}</p>
-                  </div>
-                  <Btn small icon={MessageSquare} onClick={() => void talk.open(source)}>
-                    {t('talk.go_on')}
-                  </Btn>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <div className="line">
-          {card.origin === 'manual' ? (
-            <Btn kind="quiet" className="alarm-ink" busy={state.busy === 'remove'} onClick={remove}>
-              {t('board.remove')}
-            </Btn>
-          ) : card.stage === 'dropped' ? (
-            <span />
-          ) : (
-            <Btn kind="quiet" onClick={drop}>
-              {t('board.drop')}
-            </Btn>
-          )}
-          <span className="row">
-            <Btn onClick={close}>{t('common.cancel')}</Btn>
-            <Btn type="submit" kind="primary" busy={state.busy === 'save'} disabled={!valid}>
-              {t('common.save')}
-            </Btn>
-          </span>
-        </div>
-      </form>
-    </dialog>
   );
 }

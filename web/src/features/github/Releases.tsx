@@ -1,9 +1,10 @@
-import { ListPlus, Package, Paperclip, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Download, ListPlus, Package, Paperclip, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import type { Release } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { HubProps } from '../../logic/hosting';
 import { useReleases, type ReleasesState } from '../../logic/releases';
 import { useKit } from '../../parts/kit';
+import { GitHubLink, OutLink } from '../../parts/OutLink';
 import { Prose } from '../preview/Prose';
 import type { SectionProps } from './GitHubView';
 import { PagedList } from './parts';
@@ -162,9 +163,7 @@ function ReleaseView({ hub, state, release }: { hub: HubProps; state: ReleasesSt
               )}
             </>
           )}
-          <a href={release.url} target="_blank" rel="noreferrer">
-            {t('hub.open_page')}
-          </a>
+          <GitHubLink href={release.url} label={t('hub.open_page')} />
         </div>
       </div>
       <Card>
@@ -176,9 +175,9 @@ function ReleaseView({ hub, state, release }: { hub: HubProps; state: ReleasesSt
           <ul className="steps">
             {release.assets.map((asset) => (
               <li key={asset.name}>
-                <a href={asset.url} target="_blank" rel="noreferrer">
+                <OutLink href={asset.url} icon={Download}>
                   {asset.name}
-                </a>
+                </OutLink>
                 <span className={names.muted}>
                   {size(asset.size)} · {t('release.downloads', { count: asset.downloads })}
                 </span>

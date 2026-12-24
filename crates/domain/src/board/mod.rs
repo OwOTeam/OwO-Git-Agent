@@ -11,10 +11,14 @@ pub mod likeness;
 pub mod lookup;
 pub mod merge;
 mod open;
+pub mod paper;
 pub mod question;
+pub mod shelf;
 pub mod summary;
 pub mod title;
 pub mod transcript;
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -87,6 +91,8 @@ pub enum Origin {
     Leftover,
     /// Written by a model.
     Model,
+    /// Read from a plan or a to-do list in the project.
+    File,
 }
 
 /// Why a card is where it is. The interface has a sentence for each.
@@ -115,6 +121,26 @@ pub enum Reason {
     Postponed,
     /// It was open, and a later request or commit deals with it.
     TakenUp,
+    /// Its box in the file is not ticked.
+    Listed,
+    /// Its box, or every box of the plan, is ticked.
+    Ticked,
+    /// Some boxes of the plan are ticked.
+    Begun,
+    /// The file has no boxes, so the user has to say where it belongs.
+    Unsorted,
+}
+
+/// The place of a card in a file of the project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Paper {
+    pub path: String,
+    /// Of the box, counted from one. `None` if the card stands for the file.
+    pub line: Option<usize>,
+    /// How many boxes of the file are ticked, and how many there are.
+    pub done: usize,
+    pub all: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,8 +163,11 @@ pub struct Finding {
     pub stage: Stage,
     pub origin: Origin,
     pub reason: Option<Reason>,
+    pub labels: Vec<String>,
     pub open_steps: Vec<String>,
     pub sources: Vec<Source>,
+    pub file: Option<Paper>,
+    pub unsorted: bool,
     pub at: String,
 }
 
@@ -162,10 +191,18 @@ pub struct Card {
     pub origin: Origin,
     #[serde(default)]
     pub reason: Option<Reason>,
+    /// What the mark in front of the title says besides the state.
+    #[serde(default)]
+    pub labels: Vec<String>,
     #[serde(default)]
     pub open_steps: Vec<String>,
     #[serde(default)]
     pub sources: Vec<Source>,
+    #[serde(default)]
+    pub file: Option<Paper>,
+    /// Waits above the columns until the user moves it into one.
+    #[serde(default)]
+    pub unsorted: bool,
     /// The user changed it, so only news from the conversation may move it.
     #[serde(default)]
     pub edited: bool,
@@ -199,6 +236,18 @@ pub struct Board {
     pub overview: Option<Overview>,
     /// Conversations held in the folder above the project.
     pub above: Above,
+    /// Files the user decided about: whether they are read.
+    pub files: BTreeMap<String, bool>,
+    /// The plans and lists that the last scan found.
+    pub shelf: Vec<Listed>,
+}
+
+/// A file the board can read, and whether it does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Listed {
+    pub path: String,
+    pub used: bool,
 }
 
 /// People often keep several repositories of one product in a folder and talk

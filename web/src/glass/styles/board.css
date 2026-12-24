@@ -1,10 +1,11 @@
 /* 项目看板。没有左右之分，所以占满整宽；栏数由区域宽度决定，不看窗口宽度 */
 .app .body:has(>.left .board){grid-template-columns:minmax(0,1fr)} .left .pane.stack:has(.board){grid-template-columns:minmax(0,1fr)}
 .board{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr);container:board/inline-size}
-.board-head{display:grid;gap:var(--s3);grid-template-columns:minmax(0,var(--measure))} .board-head>.stack{gap:var(--s2)} .board-head .btn.small{margin-top:var(--s2)}
+.board-head{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)} .board-head>:not(.row){max-width:var(--measure)} .board-head>.stack{gap:var(--s2)} .board-head .btn.small{margin-top:var(--s2)}
 /* 栏是浅灰的区域，卡片是白的，和右栏里的卡片一致 */
 .lanes{display:grid;gap:var(--s3);align-items:start;grid-template-columns:repeat(4,minmax(0,1fr))}
 .lane-box{display:grid;gap:var(--s2);justify-items:start;min-width:0;padding:var(--s3);border-radius:var(--r2);background:var(--group)} .lane-box[data-over]{background:var(--act-soft)} .lane-box>:is(h2,p){padding-inline:var(--s1)} .lane-box h2{font-size:var(--f3)}
+/* 判断不出进度的计划，横着排在各栏上方 */ .waiting .tickets{grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr))}
 .tickets{display:grid;gap:var(--s2);width:100%} .disclose .tickets{grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));padding-top:var(--s2)} .disclose .ticket{background:var(--group)}
 .ticket{display:grid;gap:var(--s1);justify-items:start;width:100%;padding:var(--s3);border:0;border-radius:var(--r1);background:var(--card);box-shadow:var(--edge);text-align:left;overflow-wrap:anywhere} .ticket:hover{background:linear-gradient(var(--hover),var(--hover)) var(--card)} .ticket:active{background:linear-gradient(var(--press),var(--press)) var(--card)}
 .ticket-note{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}

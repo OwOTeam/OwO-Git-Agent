@@ -37,7 +37,7 @@ fn topics(talks: &[Talk]) -> Vec<Vec<&Talk>> {
         let Some(first) = talk.requests.first() else {
             continue;
         };
-        let (_, name) = title::read(&talk.title);
+        let name = title::read(&talk.title).name;
         let key = if name.is_empty() {
             format!("{} {}", first.at, first.text)
         } else {
@@ -53,8 +53,12 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
     talks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     let latest = talks[0];
     // A mark in an older copy still says more than a guess about the newest.
-    let marked = talks.iter().find_map(|talk| title::read(&talk.title).0);
-    let (stage, reason) = marked.unwrap_or_else(|| guess(latest, context));
+    let titles: Vec<_> = talks.iter().map(|talk| title::read(&talk.title)).collect();
+    let marked = titles.iter().find(|title| title.state.is_some());
+    let (stage, reason) = marked
+        .and_then(|title| title.state)
+        .unwrap_or_else(|| guess(latest, context));
+    let labels = marked.unwrap_or(&titles[0]).labels.clone();
     let open_steps = if matches!(stage, Stage::Done | Stage::Dropped) {
         Vec::new()
     } else {
@@ -63,11 +67,9 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
     let requests = || talks.iter().flat_map(|talk| &talk.requests);
     let first = requests().min_by(|a, b| a.at.cmp(&b.at));
     let first = first.cloned().unwrap_or_default();
-    let (_, name) = title::read(&latest.title);
-    let name = if name.is_empty() {
-        first_sentence(&first.text)
-    } else {
-        name.to_owned()
+    let name = match titles[0].name {
+        "" => first_sentence(&first.text),
+        name => name.to_owned(),
     };
     Finding {
         // From the first request, so that renaming keeps the card.
@@ -77,11 +79,14 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
         stage,
         origin: Origin::Talk,
         reason: Some(reason),
+        labels,
         open_steps,
         sources: talks
             .iter()
             .map(|talk| source(talk, &talk.updated_at, &talk.requests[0].text))
             .collect(),
+        file: None,
+        unsorted: false,
         at: latest.updated_at.clone(),
     }
 }

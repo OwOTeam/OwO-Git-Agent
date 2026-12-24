@@ -1,19 +1,24 @@
 //! Brings findings into the saved board. What the user wrote or moved stays.
 
-use super::{Board, Card, Finding, Findings, Origin, Reason, Stage};
+use super::{Board, Card, Finding, Findings, Origin, Reason, Stage, title};
 
 impl Card {
-    /// A card the user writes down.
+    /// A card the user writes down. Marks work here as they do in the titles
+    /// of conversations.
     pub fn manual(id: String, title: &str, note: &str, stage: Stage, now: &str) -> Self {
+        let title = title::read(title);
         Card {
             id,
-            title: title.trim().to_owned(),
+            title: title.name.to_owned(),
             note: note.trim().to_owned(),
-            stage,
+            stage: title.state.map_or(stage, |(stage, _)| stage),
             origin: Origin::Manual,
             reason: None,
+            labels: title.labels,
             open_steps: Vec::new(),
             sources: Vec::new(),
+            file: None,
+            unsorted: false,
             edited: true,
             found_stage: None,
             merged_into: None,
@@ -29,8 +34,11 @@ impl Card {
             stage: finding.stage,
             origin: finding.origin,
             reason: finding.reason,
+            labels: finding.labels,
             open_steps: finding.open_steps,
             sources: finding.sources,
+            file: finding.file,
+            unsorted: finding.unsorted,
             edited: false,
             found_stage: None,
             merged_into: None,
@@ -45,9 +53,14 @@ impl Card {
             self.edited = true;
             self.found_stage = Some(self.stage);
         }
-        self.title = title.trim().to_owned();
+        let title = title::read(title);
+        self.title = title.name.to_owned();
         self.note = note.trim().to_owned();
-        self.stage = stage;
+        self.stage = title.state.map_or(stage, |(stage, _)| stage);
+        self.unsorted = false;
+        if !title.labels.is_empty() {
+            self.labels = title.labels;
+        }
         self.updated_at = now.to_owned();
     }
 
@@ -70,14 +83,20 @@ impl Board {
         target.is_some_and(|target| self.card(target).is_some())
     }
 
-    /// Takes over the result of a scan.
-    pub fn merge(&mut self, findings: Findings, talks: usize, now: &str) {
-        self.talks = talks;
-        self.scanned_at = Some(now.to_owned());
+    /// Takes over the result of a scan. Without `talks`, no conversations were
+    /// read, and what is known about them stays.
+    pub fn merge(&mut self, findings: Findings, talks: Option<usize>, now: &str) {
+        if let Some(talks) = talks {
+            self.talks = talks;
+            self.scanned_at = Some(now.to_owned());
+        }
         let found = |card: &Card| findings.open.iter().any(|finding| finding.id == card.id);
         // Untouched cards without a finding are out of date.
-        self.cards.retain(|card| {
-            card.edited || matches!(card.origin, Origin::Manual | Origin::Model) || found(card)
+        self.cards.retain(|card| match card.origin {
+            Origin::Manual | Origin::Model => true,
+            // What is no longer in the file is gone, wherever it was put.
+            Origin::File => found(card),
+            Origin::Talk | Origin::Leftover => talks.is_none() || card.edited || found(card),
         });
         for card in &mut self.cards {
             let open = !matches!(card.stage, Stage::Done | Stage::Dropped);
@@ -101,8 +120,10 @@ impl Board {
                 if before != finding.stage {
                     card.follow(finding.stage, finding.reason);
                 }
+                card.labels = finding.labels;
                 card.open_steps = finding.open_steps;
                 card.sources = finding.sources;
+                card.file = finding.file;
             } else {
                 let merged_into = card.merged_into.take();
                 *card = Card {
@@ -132,15 +153,18 @@ mod tests {
             stage,
             origin: Origin::Talk,
             reason: Some(Reason::Marked),
+            labels: Vec::new(),
             open_steps: Vec::new(),
             sources: Vec::new(),
+            file: None,
+            unsorted: false,
             at: "2026-12-01".to_owned(),
         }
     }
 
     fn scan(board: &mut Board, open: Vec<Finding>, settled: &[&str]) {
         let settled = settled.iter().map(|id| (*id).to_owned()).collect();
-        board.merge(Findings { open, settled }, 1, "2026-12-24");
+        board.merge(Findings { open, settled }, Some(1), "2026-12-24");
     }
 
     fn stages(board: &Board) -> Vec<(&str, Stage)> {

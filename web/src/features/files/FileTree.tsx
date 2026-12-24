@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import type { ChangeKind, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { TreeRow } from '../../lib/tree';
+import { treeKey } from '../../lib/treeKeys';
 import { useFiles } from '../../logic/files';
 import { useMenu } from '../../logic/menu';
 import { useTreeMenu } from '../../logic/menus';
@@ -52,23 +53,7 @@ export function FileTree({ project, opened, onOpen }: Props) {
     else onOpen(row.path);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (!active) return;
-    const index = rows.indexOf(active);
-    const parent = () => rows.slice(0, index).findLast((row) => row.depth < active.depth);
-    const actions: Record<string, () => void> = {
-      ArrowDown: () => go(rows[index + 1]),
-      ArrowUp: () => go(rows[index - 1]),
-      Home: () => go(rows[0]),
-      End: () => go(rows.at(-1)),
-      ArrowRight: () => (active.folder && !active.open ? state.toggle(active.path) : active.folder && go(rows[index + 1])),
-      ArrowLeft: () => (active.folder && active.open ? state.toggle(active.path) : go(parent())),
-      Enter: () => press(active),
-      ' ': () => press(active),
-    };
-    const action = actions[event.key];
-    if (!action) return;
-    event.preventDefault();
-    action();
+    if (active && treeKey(event.key, rows, active, { go, toggle: (row) => state.toggle(row.path), press })) event.preventDefault();
   };
   return (
     <div className="files-tree">

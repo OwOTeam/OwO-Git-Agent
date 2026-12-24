@@ -2,11 +2,13 @@
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::routing::{delete, get, post, put};
+use axum::routing::{get, post, put};
 use owo_git_domain::model::Settings;
 use owo_git_engine::EngineError;
 use owo_git_engine::ai::find_provider;
-use owo_git_engine::workspace::{ProviderChange, ProviderView, QuotaChange, QuotaView};
+use owo_git_engine::workspace::{
+    KeyChange, NewKey, ProviderChange, ProviderView, QuotaChange, QuotaView,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -19,7 +21,11 @@ pub fn routes() -> Router<App> {
         .route("/folders/{name}/open", post(open_folder))
         .route("/providers", get(providers))
         .route("/providers/{id}", put(save_provider))
-        .route("/providers/{id}/key", delete(forget_key))
+        .route("/providers/{id}/keys", post(add_key))
+        .route(
+            "/providers/{id}/keys/{key}",
+            put(change_key).delete(remove_key),
+        )
         .route("/providers/{id}/models", get(models))
         .route("/providers/{id}/test", post(test))
         .route("/providers/{id}/quota", put(change_quota))
@@ -91,8 +97,27 @@ async fn change_quota(
     reply(app.workspace.change_quota(&id, change).await?)
 }
 
-async fn forget_key(State(app): State<App>, Path(id): Path<String>) -> Reply<ProviderView> {
-    reply(app.workspace.forget_key(&id).await?)
+async fn add_key(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(new): Json<NewKey>,
+) -> Reply<ProviderView> {
+    reply(app.workspace.add_key(&id, new).await?)
+}
+
+async fn change_key(
+    State(app): State<App>,
+    Path((id, key)): Path<(String, String)>,
+    Json(change): Json<KeyChange>,
+) -> Reply<ProviderView> {
+    reply(app.workspace.change_key(&id, &key, change).await?)
+}
+
+async fn remove_key(
+    State(app): State<App>,
+    Path((id, key)): Path<(String, String)>,
+) -> Reply<ProviderView> {
+    reply(app.workspace.remove_key(&id, &key).await?)
 }
 
 async fn models(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<String>> {

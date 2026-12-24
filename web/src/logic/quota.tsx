@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { useUsageChanged } from '../lib/changed';
 import { inUnits, readUnits, remainder } from '../lib/quota';
 import { sameContent, useResource, type Resource } from '../lib/useResource';
+import { useKeyName } from './keys';
 import { useAction, useShell } from './shell';
 
 const EVERY = 300_000;
@@ -28,18 +29,37 @@ export function QuotaProvider({ children }: { children: ReactNode }) {
   return <Context value={value}>{children}</Context>;
 }
 
-/** Once a day for each provider, and at once when it gets worse. */
+/** `DeepSeek`, or `DeepSeek · Work` where there are several keys. */
+export function useQuotaName() {
+  const keyName = useKeyName();
+  return useCallback(
+    (quotas: Quota[], { provider, name, key }: Quota) => {
+      const keys = quotas
+        .filter((other) => other.provider === provider)
+        .map((other) => ({ id: other.key, alias: other.alias }))
+        .filter((other, at, all) => all.findIndex((same) => same.id === other.id) === at);
+      return keys.length > 1 ? `${name} · ${keyName(keys, key)}` : name;
+    },
+    [keyName],
+  );
+}
+
+/** Once a day for each key and currency, and at once when it gets worse. */
 function useWarnings(quotas: Quota[] | undefined) {
   const { t, money } = useI18n();
   const { notify, openSettings } = useShell();
+  const nameOf = useQuotaName();
   useEffect(() => {
     if (!quotas) return;
     const before = JSON.parse(localStorage.getItem(WARNED) ?? '{}') as Record<string, string>;
     const now: Record<string, string> = {};
-    for (const { provider, name, level, watched, left, currency } of quotas) {
+    for (const quota of quotas) {
+      const { provider, key, level, watched, left, currency } = quota;
       if (!watched || (level !== 'low' && level !== 'empty')) continue;
-      now[provider] = `${level} ${new Date().toDateString()}`;
-      if (before[provider] === now[provider]) continue;
+      const purse = [provider, key, currency].join(' ');
+      now[purse] = `${level} ${new Date().toDateString()}`;
+      if (before[purse] === now[purse]) continue;
+      const name = nameOf(quotas, quota);
       notify({
         tone: 'problem',
         title: t(`quota.warn_${level}`, { name, left: money(Math.max(left ?? 0, 0), currency) }),
@@ -47,15 +67,14 @@ function useWarnings(quotas: Quota[] | undefined) {
       });
     }
     localStorage.setItem(WARNED, JSON.stringify(now));
-  }, [quotas, notify, openSettings, t, money]);
+  }, [quotas, notify, openSettings, t, money, nameOf]);
 }
 
-/** The credit with one provider, if there is little left. */
+/** The credit of the key in use, if there is little left in every currency. */
 export function useLowQuota(provider: string | null | undefined): Quota | undefined {
   const { data } = useQuotas();
-  return data?.find(
-    (item) => item.provider === provider && item.watched && (item.level === 'low' || item.level === 'empty'),
-  );
+  const own = data?.filter((item) => item.provider === provider && item.used && item.watched && item.level);
+  return own?.some((item) => item.level === 'ok') ? undefined : (own?.find((item) => item.level === 'low') ?? own?.[0]);
 }
 
 /** Asks the providers again right now. */
@@ -87,7 +106,8 @@ export function useQuotaForm(quota: Quota, onDone: () => void) {
   const valid = first !== undefined && second !== undefined && (quota.reported || !watched || first !== null);
   const store = (restart: boolean) =>
     run(restart ? 'restart' : 'save', async () => {
-      const change: QuotaChange = { watched, start: first ?? null, threshold: second ?? null, restart };
+      const { key, currency } = quota;
+      const change: QuotaChange = { key, currency, watched, start: first ?? null, threshold: second ?? null, restart };
       await api.put(`/providers/${quota.provider}/quota`, change);
       await reload();
       notify({ tone: 'ok', title: t('quota.saved', { name: quota.name }) });
