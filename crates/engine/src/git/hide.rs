@@ -8,8 +8,7 @@ impl Git {
     /// are in `info/exclude`: they are never committed, and they also count in
     /// every worktree of the project.
     pub async fn hide(&self, paths: &[String], hidden: bool) -> Result<()> {
-        let args = ["rev-parse", "--git-path", "info/exclude"];
-        let file = self.path().join(self.line(&args).await?);
+        let file = self.exclude_file().await?;
         let old = match tokio::fs::read(&file).await {
             Ok(old) => old,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
