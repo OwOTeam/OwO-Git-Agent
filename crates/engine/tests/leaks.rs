@@ -5,6 +5,8 @@
 mod common;
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 
 use common::TestRepo;
 use common::hub::{FakeHub, answer, open};
@@ -337,4 +339,15 @@ async fn the_system_tells_it_if_no_window_does() {
     let said = std::fs::read_to_string(at.folder.join("speaker.log")).unwrap();
     assert_eq!(said.lines().count(), 1, "{said}");
     assert!(said.starts_with("repo") && said.contains("|GitHub"));
+}
+
+/// Otherwise it goes on writing while the program waits for its last answers.
+#[tokio::test]
+async fn it_stops_as_soon_as_the_program_ends() {
+    let at = setup(TestRepo::new()).await;
+    let workspace = Arc::new(at.workspace);
+    let looking = tokio::spawn(Arc::clone(&workspace).look_back_regularly());
+    workspace.stop_looking_back();
+    let ended = tokio::time::timeout(Duration::from_secs(5), looking).await;
+    assert!(ended.is_ok_and(|ended| ended.is_ok()));
 }

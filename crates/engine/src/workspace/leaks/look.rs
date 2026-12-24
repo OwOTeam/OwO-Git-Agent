@@ -27,6 +27,18 @@ const PART: usize = 2_000;
 impl Workspace {
     /// Runs until the program ends.
     pub async fn look_back_regularly(self: Arc<Self>) {
+        tokio::select! {
+            () = self.leaks.ended.notified() => {}
+            () = self.look_back_forever() => {}
+        }
+    }
+
+    /// The program ends. Nothing is lost: it goes on there the next time.
+    pub fn stop_looking_back(&self) {
+        self.leaks.ended.notify_one();
+    }
+
+    async fn look_back_forever(&self) {
         self.forget_removed();
         self.wait_for_work(REST).await;
         loop {

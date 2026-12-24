@@ -206,8 +206,15 @@ export class World {
     this.service?.kill();
     // Ends the helper of GnuPG that belongs to this folder.
     spawnSync('gpgconf', ['--homedir', join(this.folder, 'gnupg'), '--kill', 'all']);
-    // What the service has started may still write something down.
-    rmSync(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    // What the service has started may still write something down. A retry of
+    // `rmSync` does not look for new files, so it begins again.
+    for (let tries = 1; ; tries++) {
+      try {
+        return rmSync(this.folder, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
+      } catch (error) {
+        if (tries === 5) throw error;
+      }
+    }
   }
 }
 

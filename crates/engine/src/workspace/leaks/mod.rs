@@ -32,6 +32,8 @@ pub(super) struct Leaks {
     queue: Mutex<Queue>,
     /// Somebody put a project into the queue.
     wake: Notify,
+    /// The program is about to end.
+    ended: Notify,
     /// By project, in milliseconds. Not written down: it would mean a new file
     /// every few minutes only to say that nothing has happened.
     looked_at: Mutex<HashMap<String, u64>>,
@@ -56,6 +58,7 @@ impl Leaks {
             records: Mutex::default(),
             queue: Mutex::default(),
             wake: Notify::new(),
+            ended: Notify::new(),
             looked_at: Mutex::default(),
             waiting_since: Mutex::default(),
             language: Mutex::default(),

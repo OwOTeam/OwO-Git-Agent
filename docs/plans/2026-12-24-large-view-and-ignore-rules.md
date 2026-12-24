@@ -207,7 +207,7 @@
 
 ## 每批都要检查
 
-- [ ] 两套界面、三种语言都有，浏览器测试各跑一遍。
-- [ ] 只用键盘能完成；深色主题、手机宽度和放大字号都正常。
-- [ ] 更新 `README.md`、`docs/CHANGELOG.md`、`docs/DESIGN.md`、`docs/API.md`、`docs/api/openapi.json`。
-- [ ] `scripts/check.sh` 全部通过。
+- [x] 两套界面、三种语言都有，浏览器测试各跑一遍。
+- [x] 只用键盘能完成；深色主题、手机宽度和放大字号都正常。只用键盘完整走过的是历史里的密钥和带密码的提交（`windows.spec`），其他窗口用同样的控件，没有逐个走。
+- [x] 更新 `README.md`、`docs/CHANGELOG.md`、`docs/DESIGN.md`、`docs/API.md`、`docs/api/openapi.json`。
+- [x] `scripts/check.sh` 全部通过（2026-12-24，接到最新的 `main` 之后）。
