@@ -1,6 +1,7 @@
 //! An agent wants to change something with Git. The user sees beforehand what
 //! will happen, and decides.
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use owo_git_domain::diff::fingerprint;
@@ -32,6 +33,7 @@ impl Workspace {
     pub async fn git_wish(&self, token: &str, wish: Wish) -> Result<Verdict> {
         let live = self.tasks.of_token(token);
         let live = live.ok_or_else(|| EngineError::code("signed_out"))?;
+        live.is_guarded.store(true, Ordering::Relaxed);
         let Effect::Does(operation) = effect(&wish.args) else {
             return Ok(Verdict::Go);
         };
@@ -94,8 +96,12 @@ impl Workspace {
     }
 
     /// The question about a rehearsal says more than the one about a command,
-    /// so there is only that one.
-    pub fn is_asked_later(&self, line: &str) -> bool {
+    /// so there is only that one. But a shell can find another `git` before
+    /// ours. Until ours has been heard of, nothing is taken for granted.
+    pub fn is_asked_later(&self, live: &Live, line: &str) -> bool {
+        if !live.is_guarded.load(Ordering::Relaxed) {
+            return false;
+        }
         let words = line
             .split_whitespace()
             .skip_while(|word| !word.ends_with("git"));

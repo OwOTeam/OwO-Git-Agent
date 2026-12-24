@@ -39,6 +39,7 @@ pub mod storage;
 pub mod task;
 pub mod tidy;
 pub mod time;
+pub mod trial;
 pub mod usage;
 pub mod wiki;
 pub mod words;

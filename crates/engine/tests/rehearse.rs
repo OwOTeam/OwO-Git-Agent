@@ -174,6 +174,20 @@ async fn starts_no_program_that_an_agent_brings_along() {
         &["-c", &editor, "commit", "--amend"],
         &["-c", &alias, "commit", "-m", "x"],
         &["rebase", "-i", "HEAD~1"],
+        // Together with its value, and shortened, as Git allows both.
+        &["rebase", &format!("-x{touch}"), "main"],
+        &["rebase", &format!("--exe={touch}"), "main"],
+        &[
+            "fetch",
+            &format!("--upload-pack={touch}; git-upload-pack"),
+            ".",
+        ],
+        &["fetch", "--upload-p", &touch, "."],
+        &[
+            "push",
+            &format!("--receive-pack={touch}; git-receive-pack"),
+            ".",
+        ],
     ] {
         let shown = rehearse(&repo, args).await;
         assert_eq!(
@@ -182,6 +196,14 @@ async fn starts_no_program_that_an_agent_brings_along() {
             "{args:?}"
         );
     }
+    // Neither is one that an unfinished rebase has kept.
+    let list = repo.path.join(".git/rebase-merge");
+    std::fs::create_dir(&list).unwrap();
+    std::fs::write(list.join("git-rebase-todo"), format!("exec {touch}\n")).unwrap();
+    let shown = rehearse(&repo, &["rebase", "--continue"]).await;
+    assert_eq!(shown.unknown.as_deref(), Some("starts_programs"));
+    std::fs::remove_dir_all(&list).unwrap();
+    assert!(!trap.exists(), "a program was started");
     // Settings of the project that start something are left out of the copy.
     for name in ["filter.trap.smudge", "core.fsmonitor", "merge.trap.driver"] {
         repo.git(&["config", name, &touch]);
@@ -193,6 +215,57 @@ async fn starts_no_program_that_an_agent_brings_along() {
     wish.editor = true;
     let shown = repo.engine().rehearse_wish(&wish).await.unwrap().unwrap();
     assert!(shown.unknown.is_some());
+}
+
+#[tokio::test]
+async fn a_rehearsal_of_a_push_never_pushes() {
+    let repo = TestRepo::new();
+    let remote = repo.with_remote();
+    repo.write("mine.txt", "x\n");
+    repo.commit("mine");
+    let trap = repo.path.with_file_name("trap");
+    let hooks = repo.path.with_file_name("hooks");
+    std::fs::create_dir(&hooks).unwrap();
+    let hook = hooks.join("pre-push");
+    std::fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", trap.display())).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    repo.git(&["config", "core.hooksPath", hooks.to_str().unwrap()]);
+    let there = || repo.git(&["ls-remote", remote.to_str().unwrap(), "main"]);
+    let before = there();
+    let elsewhere = remote.to_str().unwrap();
+    for (args, unknown) in [
+        (&["push", "origin", "main"] as &[&str], None),
+        (&["push", "--", "origin", "main"], None),
+        // This takes back what the rehearsal says.
+        (
+            &["push", "--no-dry-run", "origin", "main"],
+            Some("unfamiliar"),
+        ),
+        (&["fetch", "--no-dry-run"], Some("unfamiliar")),
+        // An address could be anywhere.
+        (&["push", elsewhere, "main"], Some("unfamiliar")),
+        (&["fetch", elsewhere], Some("unfamiliar")),
+        (&["pull", "--", elsewhere], Some("unfamiliar")),
+    ] {
+        let shown = rehearse(&repo, args).await;
+        assert_eq!(shown.unknown.as_deref(), unknown, "{args:?}");
+        assert_eq!(there(), before, "{args:?}");
+    }
+    assert!(!trap.exists());
+}
+
+#[tokio::test]
+async fn a_pull_shows_the_branch_it_names() {
+    let repo = TestRepo::new();
+    let remote = repo.with_remote();
+    repo.colleague_pushes(&remote, "theirs.txt", "x\n", "theirs");
+    repo.git(&["switch", "-q", "-c", "topic"]);
+    let shown = rehearse(&repo, &["pull", "origin", "main"]).await;
+    assert_eq!(place(&shown.after, "heads/topic"), Some("theirs"));
 }
 
 #[tokio::test]

@@ -122,6 +122,21 @@ test('each operation has a switch, and one is for all of them', async ({ page, w
   expect(repo.git('branch', '--list', 'another')).toContain('another');
 });
 
+test('a short name for a line of the shell does not get around the question', async ({ page, world }) => {
+  const repo = await start(page, world);
+  repo.git('config', 'alias.boom', '!git branch extra');
+  await wish(page, 'git boom');
+  // The service does not know the name, so it is asked about as it is.
+  await page.getByRole('alert').filter({ hasText: 'git boom' }).getByRole('button', { name: 'Allow' }).click();
+  // Then comes what it stands for, before any of it runs.
+  const inner = page.getByRole('alert').filter({ hasText: 'git branch extra' });
+  await expect(inner).toBeVisible();
+  await expect(inner).toContainText('starts other programs');
+  expect(repo.git('branch', '--list', 'extra')).toBe('');
+  await inner.getByRole('button', { name: 'Go ahead' }).click();
+  await expect.poll(() => repo.git('branch', '--list', 'extra')).toContain('extra');
+});
+
 test('without movement, before and after stand next to each other', async ({ page, world, ui }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const repo = await start(page, world);

@@ -44,7 +44,9 @@ for line in sys.stdin:
             send(type="system", subtype="api_retry", attempt=attempt, error_status=None)
         continue
     if text.startswith("git "):
-        # Through whatever stands for `git` in the path, as a shell would.
+        # Through whatever stands for `git` in the path, as a shell would. The
+        # real one looks around, too, before it changes anything.
+        subprocess.run(["git", "status"], capture_output=True)
         for number, line in enumerate(text.splitlines()):
             block = {"type": "tool_use", "id": f"g{number}", "name": "Bash", "input": {"command": line}}
             say(block)

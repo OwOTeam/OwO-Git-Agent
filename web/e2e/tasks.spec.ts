@@ -111,6 +111,29 @@ test('works in a worktree, asks for consent first, and leaves a branch', async (
   expect(repo.git('worktree', 'list').split('\n')).toHaveLength(1);
 });
 
+test('the task on screen stays there when another one has news', async ({ page, world }) => {
+  await start(page, world);
+  const { projects } = await call(page, 'GET', '/projects');
+  const tasks = `/projects/${projects[0].id}/tasks`;
+  const begin = { agent: 'claude', permission: 'manual', tree: true, push: false, model: null, check: null };
+  const first = await call(page, 'POST', tasks, { ...begin, text: 'Please greet people' });
+  const second = await call(page, 'POST', tasks, { ...begin, text: 'Please say goodbye' });
+  const asked = async (id: string) => (await call(page, 'GET', `${tasks}/${id}`)).steps.find((step: { kind: string }) => step.kind === 'request');
+  await expect.poll(async () => (await asked(first.id)) && (await asked(second.id))).toBeTruthy();
+  await page.reload();
+  await openView(page, 'Tasks');
+  const list = page.getByRole('list', { name: 'Tasks' }).getByRole('button');
+  await expect(list).toHaveCount(2);
+  const shown = page.getByRole('heading', { level: 2, name: /^Please/ });
+  const before = await shown.textContent();
+  const other = before === 'Please greet people' ? second.id : first.id;
+  await call(page, 'POST', `${tasks}/${other}/answer`, { request: (await asked(other)).id, allow: true });
+  // The other one comes first in the list now. "Allow" still belongs to this one.
+  await expect(list.first()).not.toContainText(before!);
+  await expect(shown).toHaveText(before!);
+  await expect(page.getByRole('alert').getByRole('button', { name: 'Allow' })).toBeVisible();
+});
+
 test('says at once when Claude Code cannot reach its model', async ({ page, world }) => {
   await start(page, world);
   await begin(page, 'offline', 'Claude Code', 'Automatic');
@@ -146,9 +169,9 @@ test('shows subscriptions, warns, and counts what agents used', async ({ page, w
   await expect(limits.getByRole('listitem')).toHaveCount(3);
   await expect(limits.getByRole('listitem').filter({ hasText: 'Codex' })).not.toContainText('Running low');
   await expect(limits.getByRole('listitem').filter({ hasText: 'Week' }).last()).toContainText('12% left');
+  const bars = limits.getByRole('meter').locator('> span');
+  expect([await colourOf(bars.nth(0)), await colourOf(bars.nth(1)), await colourOf(bars.nth(2))]).toEqual(['red', 'green', 'red']);
   await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Agents' }).click();
   await expect(page.getByText('No AI was used in this period')).toBeVisible();
   await check(page, `${ui}-plans`);
 });
-  const bars = limits.getByRole('meter').locator('> span');
-  expect([await colourOf(bars.nth(0)), await colourOf(bars.nth(1)), await colourOf(bars.nth(2))]).toEqual(['red', 'green', 'red']);

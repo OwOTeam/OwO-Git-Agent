@@ -65,6 +65,15 @@ export function useTasks(project: Project) {
     });
   const all = list.data ?? [];
   const current = all.find((task) => task.id === chosen) ?? all[0];
+  // The list begins with what has changed last. What is shown must not follow
+  // that: somebody may be writing, or about to allow something.
+  const newest = all[0]?.id;
+  const isThere = all.some((task) => task.id === chosen);
+  const wasThere = useRef(false);
+  useEffect(() => {
+    if (newest && (chosen === null || (wasThere.current && !isThere))) choose(newest);
+    wasThere.current = isThere;
+  }, [newest, chosen, isThere]);
   return {
     project,
     list,
@@ -119,6 +128,13 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
     announceUsage();
   }, [project.id, state, active]);
 
+  // The list asks less often. Without this it says "working" for some seconds next to a task that is ready.
+  const seen = useRef(state);
+  useEffect(() => {
+    if (seen.current !== undefined && state !== undefined && seen.current !== state) void onChanged();
+    seen.current = state;
+  }, [state, onChanged]);
+
   const { reload } = task;
   const after = useCallback(async () => {
     await Promise.all([reload(), onChanged()]);
@@ -128,13 +144,6 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   const accept = async () => {
     const tree = task.data?.tree;
     let message = '';
-  // The list asks less often. Without this it says "working" for some seconds next to a task that is ready.
-  const seen = useRef(state);
-  useEffect(() => {
-    if (seen.current !== undefined && state !== undefined && seen.current !== state) void onChanged();
-    seen.current = state;
-  }, [state, onChanged]);
-
     if (tree) {
       const answer = await ask({
         title: t('task.accept_title'),

@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::assistant::facts;
 use super::tasks::Task;
 use super::{Workspace, lock};
-use crate::agents::about;
+use crate::agents::subject;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 
@@ -255,10 +255,10 @@ impl Workspace {
             return Ok(refuse("The user reads the plan first. Stop here."));
         }
         let command = input["input"]["command"].as_str().unwrap_or_default();
-        if name == "Bash" && self.is_asked_later(command) {
+        if name == "Bash" && self.is_asked_later(live, command) {
             return Ok(json!({ "behavior": "allow" }).to_string());
         }
-        if live.ask(id, name, &about(&input["input"])).await? {
+        if live.ask(id, name, subject(&input["input"])).await? {
             Ok(json!({ "behavior": "allow" }).to_string())
         } else {
             Ok(refuse("The user said no."))

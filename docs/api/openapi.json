@@ -16619,6 +16619,7 @@
       "enum": [
        "starts_programs",
        "too_large",
+       "unfamiliar",
        null
       ],
       "description": "Why there is no preview"

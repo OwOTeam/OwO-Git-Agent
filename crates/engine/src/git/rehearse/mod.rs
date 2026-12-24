@@ -2,8 +2,9 @@
 //! it does. The copy borrows the commits and has files of its own.
 //!
 //! The command comes from an agent and nobody has agreed to it yet. So nothing
-//! in it may start another program: such commands are not rehearsed, and the
-//! copy only takes over settings that are known to be harmless.
+//! in it may start another program. `trial` lists what is known to be harmless;
+//! everything else is not rehearsed, before anything else happens with it. The
+//! copy only takes over settings that are known to be harmless, too.
 
 mod contact;
 mod copy;
@@ -14,6 +15,7 @@ use owo_git_domain::git_command::{Effect, Operation, Parts, effect, parts};
 use owo_git_domain::history::{Commit, LOG_FORMAT, parse_log};
 use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal, Touched, draw, moved};
 use owo_git_domain::status::{ChangeKind, FileChange};
+use owo_git_domain::trial;
 
 use super::Git;
 use super::run::{Network, base_command, success};
@@ -22,16 +24,18 @@ use crate::error::Result;
 /// Writing more files than this takes longer than anybody wants to wait.
 const MOST_FILES: usize = 30_000;
 const LISTED_FILES: usize = 200;
-/// Options that start a program, or need a person at an editor.
-const STARTS_PROGRAMS: [&str; 8] = [
+/// Beginnings of options that start a program, or need a person at an editor.
+/// Only for the words of the explanation: `trial` decides.
+const STARTS_PROGRAMS: [&str; 9] = [
     "-x",
-    "--exec",
+    "--exe",
     "-i",
     "--interactive",
     "-p",
     "--patch",
     "-e",
     "--edit",
+    "--upload",
 ];
 /// A command as an agent gave it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,6 +72,33 @@ impl Git {
                 ..Rehearsal::default()
             }
         };
+        let own_settings = options.iter().any(|word| {
+            matches!(word.as_str(), "-c" | "--config-env") || word.starts_with("--config-env=")
+        });
+        let programs = name.starts_with('!')
+            || matches!(name, "filter-branch" | "bisect" | "submodule" | "worktree");
+        let starts = |word: &String| {
+            word.starts_with("--receive")
+                || STARTS_PROGRAMS
+                    .iter()
+                    .any(|option| word.starts_with(option))
+        };
+        let Some(others) = trial::words(name, rest).filter(|_| !wish.editor && !own_settings)
+        else {
+            let named = wish.editor || own_settings || programs || rest.iter().any(starts);
+            return Ok(Some(still(if named {
+                "starts_programs"
+            } else {
+                "unfamiliar"
+            })));
+        };
+        let contacts = [Operation::Push, Operation::Fetch, Operation::Pull].map(Effect::Does);
+        if contacts.contains(&operation) && !self.is_known_place(&others).await? {
+            return Ok(Some(still("unfamiliar")));
+        }
+        if !self.goes_on_quietly().await? {
+            return Ok(Some(still("starts_programs")));
+        }
         match operation {
             Effect::Does(Operation::Push) => {
                 return Ok(Some(self.rehearse_push(rest, before).await?));
@@ -92,17 +123,6 @@ impl Git {
             }
             start.pointers = now.pointers;
         }
-        let starts = |word: &String| {
-            let word = word.as_str();
-            STARTS_PROGRAMS.contains(&word) || word.starts_with("--exec=")
-        };
-        let own_settings = options.iter().any(|word| {
-            matches!(word.as_str(), "-c" | "--config-env") || word.starts_with("--config-env=")
-        });
-        let programs = matches!(name, "filter-branch" | "bisect" | "submodule" | "worktree");
-        if wish.editor || own_settings || programs || rest.iter().any(starts) {
-            return Ok(Some(still("starts_programs")));
-        }
         let files = self.snapshot().await?;
         let listed = self
             .run(&["ls-tree", "-r", "-z", "--name-only", &files])
@@ -114,7 +134,7 @@ impl Git {
         let copy = self
             .copy_to(&folder.path().join("copy"), &files, &start)
             .await?;
-        let (name, rest) = without_contact(name, rest);
+        let (name, rest) = without_contact(name, rest, &others);
         let here = self.path().to_string_lossy();
         let there = copy.path().to_string_lossy().into_owned();
         let translate = |word: &String| word.replace(here.as_ref(), &there);
@@ -156,6 +176,27 @@ impl Git {
             fails,
             unknown: None,
         }))
+    }
+
+    /// Whether a command talks to a remote of the project, or to the project
+    /// itself. Another address could lead anywhere.
+    async fn is_known_place(&self, others: &[&str]) -> Result<bool> {
+        let Some(place) = others.first() else {
+            return Ok(true);
+        };
+        let remotes = self.line(&["remote"]).await?;
+        Ok(*place == "." || remotes.lines().any(|remote| remote == *place))
+    }
+
+    /// An unfinished rebase can have programs in its list of steps.
+    async fn goes_on_quietly(&self) -> Result<bool> {
+        let mut found = Vec::new();
+        for name in ["rebase-merge/git-rebase-todo", "rebase-merge/strategy"] {
+            let path = self.line(&["rev-parse", "--git-path", name]).await?;
+            let text = tokio::fs::read(self.path().join(path)).await;
+            found.push(String::from_utf8_lossy(&text.unwrap_or_default()).into_owned());
+        }
+        Ok(trial::goes_on_quietly(&found[0], &found[1]))
     }
 
     /// The folder inside of the project in which the command works.
@@ -271,18 +312,26 @@ fn touch(file: FileChange) -> Touched {
 }
 
 /// The copy cannot reach the remote. What came before is already in it.
-fn without_contact<'a>(name: &'a str, rest: &'a [String]) -> (&'a str, Vec<String>) {
+fn without_contact<'a>(
+    name: &'a str,
+    rest: &'a [String],
+    others: &[&str],
+) -> (&'a str, Vec<String>) {
     if name != "pull" {
         return (name, rest.to_vec());
     }
+    let from = match others {
+        [remote, branch] => format!("refs/remotes/{remote}/{branch}"),
+        _ => "@{upstream}".to_owned(),
+    };
     let has = |word: &str| rest.iter().any(|other| other == word);
     if has("--rebase") || has("-r") {
-        return ("rebase", vec!["@{upstream}".to_owned()]);
+        return ("rebase", vec![from]);
     }
     let options = rest
         .iter()
         .filter(|word| word.starts_with("--ff") || *word == "--no-ff");
     let mut args: Vec<String> = options.cloned().collect();
-    args.push("@{upstream}".to_owned());
+    args.push(from);
     ("merge", args)
 }

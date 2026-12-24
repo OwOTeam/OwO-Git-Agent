@@ -20,6 +20,7 @@ const TOKEN: &str = "OWO_GIT_AGENT_TASK_TOKEN";
 const INSIDE: &str = "OWO_GIT_AGENT_INSIDE";
 /// Longer than the service waits for the user.
 const TIMEOUT: Duration = Duration::from_secs(150);
+const GREETING: Duration = Duration::from_millis(300);
 const REFUSED: u8 = 1;
 /// Conventional for "try again later".
 const LATER: u8 = 75;
@@ -61,12 +62,13 @@ pub async fn run() -> ExitCode {
         .collect();
     let words = without_short_names(&git, words);
     let Effect::Does(operation) = effect(&words) else {
-        return start(&git, &args, None);
+        greet();
+        return start(&git, &args, None, false);
     };
     // Agents keep lists of files of their own, which are not the user's.
     let own_index = std::env::var_os("GIT_INDEX_FILE").is_some();
     if std::env::var_os(INSIDE).is_some() || (own_index && operation == Operation::Stage) {
-        return start(&git, &args, None);
+        return start(&git, &args, None, false);
     }
     let input = reads_input(&words).then(|| {
         let mut input = Vec::new();
@@ -74,10 +76,10 @@ pub async fn run() -> ExitCode {
         input
     });
     match ask(&words, input.as_deref().unwrap_or_default()).await {
-        Answer::Go => start(&git, &args, input),
+        Answer::Go => start(&git, &args, input, true),
         // Nothing in `.git` can be changed from in there, and the agent has to
         // ask to get out. Then this program is called again.
-        Answer::Sandbox if operation != Operation::Clean => start(&git, &args, input),
+        Answer::Sandbox if operation != Operation::Clean => start(&git, &args, input, true),
         Answer::Sandbox => {
             eprintln!("fatal: Operation not permitted. This has to run outside of the sandbox.");
             ExitCode::from(REFUSED)
@@ -103,19 +105,41 @@ enum Answer {
     Sandbox,
 }
 
+/// Where the service listens, the address of its interface, and the token.
+fn service() -> Option<(SocketAddr, String, String)> {
+    let (url, token) = (std::env::var(URL).ok()?, std::env::var(TOKEN).ok()?);
+    let url = url.strip_suffix("/mcp")?;
+    let host = url.strip_prefix("http://")?.split('/').next()?;
+    Some((host.parse().ok()?, url.to_owned(), token))
+}
+
+/// Tells the service that the shell of the agent finds this program and not
+/// the real `git`. Without that, the service would ask about each command.
+/// Nothing depends on the answer, so a sandbox without network does no harm.
+fn greet() {
+    let Some((address, url, token)) = service() else {
+        return;
+    };
+    let path = url.trim_start_matches("http://");
+    let path = path.find('/').map_or("", |at| &path[at..]);
+    let body = r#"{"args":["status"],"folder":".","input":"","editor":false}"#;
+    let request = format!(
+        "POST {path}/git-wishes HTTP/1.1\r\nHost: {address}\r\nAuthorization: Bearer {token}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let Ok(mut stream) = TcpStream::connect_timeout(&address, GREETING) else {
+        return;
+    };
+    let _ = stream.set_read_timeout(Some(GREETING));
+    if stream.write_all(request.as_bytes()).is_ok() {
+        let _ = stream.read(&mut [0; 16]);
+    }
+}
+
 async fn ask(args: &[String], input: &[u8]) -> Answer {
     let missing = || Answer::No("OwO! Git Agent does not answer, so nothing was changed.".into());
-    let (Ok(url), Ok(token)) = (std::env::var(URL), std::env::var(TOKEN)) else {
-        return missing();
-    };
-    let Some(url) = url.strip_suffix("/mcp") else {
-        return missing();
-    };
-    let address = url.strip_prefix("http://").and_then(|rest| {
-        let host = rest.split('/').next()?;
-        host.parse::<SocketAddr>().ok()
-    });
-    let Some(address) = address else {
+    let Some((address, url, token)) = service() else {
         return missing();
     };
     // A sandbox without network refuses this in its own way.
@@ -158,8 +182,9 @@ fn starts_something(editor: String) -> bool {
     !matches!(editor.trim(), "" | "true" | ":" | "cat")
 }
 
-/// Replaces a name the user has defined by what it stands for. Those that
-/// start a shell come back here with the commands in them.
+/// Replaces a name somebody has defined by what it stands for. That can be a
+/// line for the shell, which begins with `!`. Git puts its own folder first
+/// for it, so the commands in it never come here, and the line is asked about.
 fn without_short_names(git: &Path, words: Vec<String>) -> Vec<String> {
     if effect(&words) != Effect::Unknown {
         return words;
@@ -171,11 +196,16 @@ fn without_short_names(git: &Path, words: Vec<String>) -> Vec<String> {
     let output = Command::new(git).args(["config", "--get", &name]).output();
     let meaning = output.map(|output| String::from_utf8_lossy(&output.stdout).into_owned());
     let meaning = meaning.unwrap_or_default();
-    if meaning.trim().is_empty() || meaning.starts_with('!') {
+    let meaning = meaning.trim();
+    if meaning.is_empty() {
         return words;
     }
     let mut all = found.options.to_vec();
-    all.extend(meaning.split_whitespace().map(str::to_owned));
+    if meaning.starts_with('!') {
+        all.push(meaning.to_owned());
+    } else {
+        all.extend(meaning.split_whitespace().map(str::to_owned));
+    }
     all.extend_from_slice(found.rest);
     all
 }
@@ -213,9 +243,13 @@ fn real_git() -> Option<PathBuf> {
         })
 }
 
-fn start(git: &Path, args: &[OsString], input: Option<Vec<u8>>) -> ExitCode {
+/// `agreed`: what this command starts itself belongs to it, such as hooks.
+fn start(git: &Path, args: &[OsString], input: Option<Vec<u8>>, agreed: bool) -> ExitCode {
     let mut command = Command::new(git);
-    command.args(args).env(INSIDE, "1");
+    command.args(args);
+    if agreed {
+        command.env(INSIDE, "1");
+    }
     let Some(input) = input else {
         return end(command.status());
     };

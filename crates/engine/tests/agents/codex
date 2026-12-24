@@ -23,6 +23,7 @@ if sys.argv[1:2] == ["mcp"]:
 
 waiting = None
 sandbox = None
+token = None
 for line in sys.stdin:
     message = json.loads(line)
     method, params = message.get("method"), message.get("params") or {}
@@ -33,6 +34,7 @@ for line in sys.stdin:
         send(id=message["id"], result={"rateLimits": {"primary": window, "secondary": None}})
     elif method in ("thread/start", "thread/resume"):
         sandbox = params["sandbox"]
+        token = params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"].split()[1]
         send(id=message["id"], result={"thread": {"id": params.get("threadId", "thread")}, "model": "test"})
     elif method == "turn/start":
         send(id=message["id"], result={})
@@ -41,6 +43,11 @@ for line in sys.stdin:
         if text.startswith("write"):
             waiting = item(id="f", type="fileChange", changes=[{"path": "hello.txt"}])
             send(id=99, method="item/fileChange/requestApproval", params={"itemId": "f"})
+        elif text.startswith("run "):
+            # Asks for a line of the shell, and tells the test its token.
+            say(token)
+            waiting = item(id="r", type="commandExecution", command=text[4:])
+            send(id=99, method="item/commandExecution/requestApproval", params={"itemId": "r", "command": text[4:]})
         elif text.startswith("wait"):
             item(id="c", type="commandExecution", command="sleep 100")
         elif text.startswith("push"):

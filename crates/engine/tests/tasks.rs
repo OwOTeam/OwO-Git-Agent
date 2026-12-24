@@ -63,7 +63,7 @@ impl Fixture {
     }
 
     async fn until(&self, task: &str, state: State) -> Task {
-        for _ in 0..500 {
+        for _ in 0..1500 {
             let now = self.workspace.task(&self.id, task).unwrap();
             if now.state == state {
                 return now;

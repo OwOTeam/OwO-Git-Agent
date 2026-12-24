@@ -1,7 +1,16 @@
 //! What a `git` command of an agent does: look, change something, or push.
 //! Only the words of the command are read.
 
+mod lists;
+mod shell;
+
 use serde::{Deserialize, Serialize};
+
+use lists::{
+    APPLY_LOOKS, BRANCH_CHANGES, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, SETTING_CHANGES,
+    SETTING_LOOKS, TAG_LISTS,
+};
+pub use shell::is_only_git;
 
 /// Options in front of the command that take the next word with them.
 const WITH_VALUE: [&str; 7] = [
@@ -145,8 +154,9 @@ pub fn effect(args: &[String]) -> Effect {
         // Without a file it goes to another branch.
         "checkout" if has(&["--", ".", "--ours", "--theirs"]) => Operation::Restore,
         "checkout" | "switch" => Operation::Switch,
-        "branch" if named && !has(&BRANCH_LISTS) => Operation::Branch,
-        "tag" if named && !has(&TAG_LISTS) => Operation::Tag,
+        // `-d -r` deletes, although `-r` alone only lists.
+        "branch" if changes_branches(rest) || (named && !has(&BRANCH_LISTS)) => Operation::Branch,
+        "tag" if has(&["-d", "--delete"]) || (named && !has(&TAG_LISTS)) => Operation::Tag,
         "stash" if matches!(first, Some("list" | "show" | "create")) => return Effect::Looks,
         "stash" => Operation::Stash,
         "fetch" => Operation::Fetch,
@@ -158,120 +168,48 @@ pub fn effect(args: &[String]) -> Effect {
         {
             Operation::Other
         }
-        "apply" if !has(&["--check", "--stat", "--numstat", "--summary"]) => Operation::Other,
-        "filter-branch" | "replace" | "symbolic-ref" | "update-ref" => Operation::Other,
+        "apply" if has(&["--apply"]) || !has(&APPLY_LOOKS) => Operation::Other,
+        "config" if changes_settings(rest) => Operation::Other,
+        "bundle" if !matches!(first, None | Some("list-heads" | "verify")) => Operation::Other,
+        "merge-file" if !has(&["-p", "--stdout"]) => Operation::Other,
+        _ if CHANGES.contains(&name) => Operation::Other,
+        // What a short name stands for: a line for the shell.
+        _ if name.starts_with('!') => Operation::Other,
         _ if LOOKS.contains(&name) => return Effect::Looks,
         _ => return Effect::Unknown,
     })
 }
 
+/// Whether any of the letters is one that creates, renames or deletes.
+fn changes_branches(rest: &[String]) -> bool {
+    rest.iter().any(|word| match word.strip_prefix("--") {
+        Some(long) => {
+            let long = long.split('=').next().unwrap_or_default();
+            BRANCH_CHANGES.contains(&long)
+        }
+        None => word.strip_prefix('-').is_some_and(|letters| {
+            let mut letters = letters.chars();
+            letters.any(|letter| "dDmMcCfu".contains(letter))
+        }),
+    })
+}
+
+/// `config name` shows a setting, `config name value` writes it.
+fn changes_settings(rest: &[String]) -> bool {
+    let words: Vec<&str> = rest.iter().map(String::as_str).collect();
+    let has = |list: &[&str]| words.iter().any(|word| list.contains(word));
+    let mut named = words.iter().filter(|word| !word.starts_with('-'));
+    let first = named.next().copied();
+    if has(&SETTING_LOOKS) || matches!(first, Some("get" | "list")) {
+        return false;
+    }
+    let verbs = ["set", "unset", "edit", "rename-section", "remove-section"];
+    has(&SETTING_CHANGES) || first.is_some_and(|word| verbs.contains(&word)) || named.count() > 0
+}
+
 /// For others, `-n` means something else, such as "without hooks".
 fn takes_dry_run(name: &str) -> bool {
     matches!(name, "add" | "clean" | "fetch" | "mv" | "push" | "rm")
-}
-
-const BRANCH_LISTS: [&str; 12] = [
-    "-l",
-    "--list",
-    "-a",
-    "--all",
-    "-r",
-    "--remotes",
-    "--contains",
-    "--no-contains",
-    "--merged",
-    "--no-merged",
-    "--points-at",
-    "--show-current",
-];
-const TAG_LISTS: [&str; 6] = [
-    "-l",
-    "--list",
-    "-v",
-    "--verify",
-    "--contains",
-    "--points-at",
-];
-/// Words after commands such as `worktree` that change nothing.
-const LOOKING: [&str; 8] = [
-    "exists", "get-url", "list", "log", "show", "status", "summary", "view",
-];
-const LOOKS: [&str; 52] = [
-    "apply",
-    "archive",
-    "bisect",
-    "blame",
-    "branch",
-    "bundle",
-    "cat-file",
-    "check-attr",
-    "check-ignore",
-    "check-ref-format",
-    "checkout-index",
-    "commit-tree",
-    "config",
-    "count-objects",
-    "describe",
-    "diff",
-    "diff-files",
-    "diff-index",
-    "diff-tree",
-    "difftool",
-    "for-each-ref",
-    "format-patch",
-    "fsck",
-    "gc",
-    "grep",
-    "hash-object",
-    "help",
-    "log",
-    "ls-files",
-    "ls-remote",
-    "ls-tree",
-    "maintenance",
-    "merge-base",
-    "merge-file",
-    "merge-tree",
-    "name-rev",
-    "notes",
-    "range-diff",
-    "read-tree",
-    "reflog",
-    "remote",
-    "rev-list",
-    "rev-parse",
-    "shortlog",
-    "show",
-    "show-ref",
-    "status",
-    "submodule",
-    "tag",
-    "version",
-    "worktree",
-    "write-tree",
-];
-
-/// Whether a line for the shell is one single command of Git. Then the
-/// question about the rehearsal is enough, and there is no second one.
-pub fn is_only_git(line: &str) -> bool {
-    let line = line.trim();
-    // Codex says how it calls the shell.
-    let inner = ["/bin/bash -lc ", "bash -lc ", "/bin/sh -c ", "sh -c "]
-        .iter()
-        .find_map(|shell| line.strip_prefix(shell))
-        .map_or(line, |rest| rest.trim().trim_matches(['\'', '"']));
-    let mut quote = None;
-    for letter in inner.chars() {
-        match (quote, letter) {
-            (None, '\'' | '"') => quote = Some(letter),
-            (Some(open), _) if letter == open => quote = None,
-            // Also inside of double quotes, these begin another command.
-            (None | Some('"'), '$' | '`' | '\\') => return false,
-            (None, ';' | '|' | '&' | '<' | '>' | '(' | ')' | '\n') => return false,
-            _ => {}
-        }
-    }
-    quote.is_none() && inner.starts_with("git ")
 }
 
 #[cfg(test)]
@@ -301,10 +239,17 @@ mod tests {
             "apply --check a.patch",
             "--version",
             "merge --help",
+            "config user.name",
+            "config --global --get user.name",
+            "config list",
+            "bundle verify a.bundle",
+            "branch -r --contains abc",
         ] {
             assert_eq!(effect(&words(line)), Effect::Looks, "{line}");
         }
         assert_eq!(effect(&words("ci -m x")), Effect::Unknown);
+        let line = ["!git push; rm x".to_owned()];
+        assert_eq!(effect(&line), Effect::Does(Operation::Other));
     }
 
     #[test]
@@ -335,6 +280,19 @@ mod tests {
             ("update-ref refs/heads/main abc", Other),
             ("worktree remove x", Other),
             ("remote set-url origin x", Other),
+            ("branch -d -r origin/x", Branch),
+            ("branch -dr origin/x", Branch),
+            ("branch --unset-upstream", Branch),
+            ("tag -d v1", Tag),
+            ("config user.name x", Other),
+            ("config --unset user.name", Other),
+            ("config set user.name x", Other),
+            ("gc --prune=now", Other),
+            ("maintenance run", Other),
+            ("read-tree -u main", Other),
+            ("checkout-index -a -f", Other),
+            ("bundle create a.bundle HEAD", Other),
+            ("apply --stat --apply a.patch", Other),
         ] {
             assert_eq!(effect(&words(line)), Effect::Does(operation), "{line}");
         }
@@ -356,28 +314,5 @@ mod tests {
         let found = parts(&args).unwrap();
         assert_eq!((found.name, found.options.len()), ("merge", 5));
         assert_eq!(found.rest, ["topic", "--no-ff"]);
-    }
-
-    #[test]
-    fn a_line_with_a_second_command_is_not_only_git() {
-        for line in [
-            "git commit -m 'fix; done & dusted'",
-            "/bin/bash -lc 'git rebase main'",
-            " git push ",
-        ] {
-            assert!(is_only_git(line), "{line}");
-        }
-        for line in [
-            "git add . && rm -rf x",
-            "git log | sh",
-            "git commit -m \"$(rm x)\"",
-            "git commit -m `rm x`",
-            "gitk",
-            "rm x; git status",
-            "git show > a",
-            "git commit -m 'open",
-        ] {
-            assert!(!is_only_git(line), "{line}");
-        }
     }
 }

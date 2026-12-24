@@ -227,7 +227,8 @@ impl Run {
             method: method.to_owned(),
         };
         self.waiting.insert(key.clone(), waiting);
-        let about = brief(&about);
+        // Not shortened: whoever decides has to see all of it.
+        let about = about.trim().to_owned();
         (
             vec![Event::Asks {
                 id: key,

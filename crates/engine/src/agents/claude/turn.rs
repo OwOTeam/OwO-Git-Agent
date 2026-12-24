@@ -214,6 +214,11 @@ fn returned(block: &Value) -> Option<Event> {
 /// What a tool is used for: the command, the path, or what it looks for. Each
 /// tool has names of its own, so the most telling one that is there is taken.
 pub fn about(input: &Value) -> String {
+    brief(subject(input))
+}
+
+/// The same without cutting anything off, for whoever has to decide about it.
+pub fn subject(input: &Value) -> &str {
     const NAMES: [&str; 9] = [
         "command",
         "file_path",
@@ -226,7 +231,7 @@ pub fn about(input: &Value) -> String {
         "plan",
     ];
     let found = NAMES.iter().find_map(|name| input[name].as_str());
-    brief(found.unwrap_or_default())
+    found.unwrap_or_default().trim()
 }
 
 #[cfg(test)]

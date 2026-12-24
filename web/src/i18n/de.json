@@ -1914,6 +1914,7 @@
   "rehearse.fails": "Das wird fehlschlagen:",
   "rehearse.unknown_starts_programs": "Keine Vorschau: Dieser Befehl startet andere Programme oder einen Editor. Sieh ihn dir genau an.",
   "rehearse.unknown_too_large": "Keine Vorschau: Das Projekt hat zu viele Dateien für einen Probelauf.",
+  "rehearse.unknown_unfamiliar": "Keine Vorschau: Dieser Befehl enthält Optionen, die dieses Programm nicht kennt, oder er wendet sich an eine andere Adresse. Sieh ihn dir genau an.",
   "looked.title_one": "{{count}} Stelle nachgesehen",
   "looked.title": "{{count}} Stellen nachgesehen",
   "looked.ai": "Die KI",

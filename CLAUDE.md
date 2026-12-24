@@ -122,6 +122,9 @@ Git 和服务：
 - 页面和窗口外壳之间的操作写在 `desktop/src/bridge.ts`、`desktop/src/preload.ts` 和 `web/src/lib/desktop.ts` 三处，由 `bridge.test` 比对。不要给页面加能读文件或启动程序的操作，也不要用 `--no-sandbox`。
 - 页面顶部的 36px 在桌面窗口里属于标题栏。要占满窗口的元素放在 `#root` 里，不要用 `100vh`。
 - Chromium 会自己联网（下载词典等）。`desktop/src/main.ts` 的 `host-resolver-rules` 只放行 `127.0.0.1`，不要去掉；升级 Electron 后用 `--log-net-log` 查一次它还想连哪里。
+- 用户同意之前会执行的东西只能用允许清单（`domain/trial.rs`、`domain/proposal.rs`），不要改成禁止清单：Git 的长选项能缩写，`--no-dry-run` 能推翻 `--dry-run`。
+- 会删掉东西的按钮用 `kind="remove"`（经典界面自己的 `Button` 是 `tone="remove"`），不要用 `quiet` 或自己加颜色。
+- 表示结果的标签（通过、失败、取消……）用 `parts/results.ts` 的 `RESULTS`，不要自己配颜色；测试用 `e2e/checks.ts` 的 `colourOf`。
 - 指向外部网站的链接用 `parts/OutLink.tsx` 的 `GitHubLink` 或 `OutLink`，不要直接写 `<a>`。
 - 改动项目文件的地方只有编辑器、就地编辑、wiki 和看板的勾选。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。

@@ -17,7 +17,7 @@ use owo_git_domain::task::{Outcome, Permission};
 use owo_git_domain::usage::Tokens;
 use tokio::sync::mpsc;
 
-pub use claude::about;
+pub use claude::subject;
 pub use process::{Pushing, Talking, command, locate};
 
 use crate::error::Result;

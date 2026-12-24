@@ -120,7 +120,7 @@ impl Workspace {
             }
             if let Event::Asks { id, name, about } = &event
                 && name == "command"
-                && self.is_asked_later(about)
+                && self.is_asked_later(live, about)
             {
                 let id = id.clone();
                 let _ = live.order(Order::Answer { id, allow: true }).await;

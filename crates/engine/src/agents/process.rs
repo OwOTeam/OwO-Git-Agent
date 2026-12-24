@@ -2,9 +2,12 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
+use tokio::task::JoinHandle;
 
 use super::Start;
 use crate::error::{EngineError, Result};
@@ -24,14 +27,51 @@ const MARKS: [&str; 8] = [
 
 /// There is no such thing, so Git gives up before it contacts anybody.
 const NOWHERE: &str = "url.push-is-off://";
-const MOST_ERROR_BYTES: u64 = 8 * 1024;
+const MOST_ERROR_BYTES: usize = 8 * 1024;
+/// A program it has started can keep the pipe open after the end.
+const LAST_WORDS: Duration = Duration::from_secs(2);
 
 /// A process that is spoken to in lines of JSON.
 pub struct Talking {
     child: Child,
     input: ChildStdin,
     output: Lines<BufReader<ChildStdout>>,
-    errors: Option<ChildStderr>,
+    errors: Errors,
+}
+
+/// What a process says about its problems. It is read all the time: a pipe that
+/// nobody empties is full at some point, and then the process stands still.
+struct Errors {
+    /// Only the end, which says why it stopped.
+    text: Arc<Mutex<Vec<u8>>>,
+    reading: Option<JoinHandle<()>>,
+}
+
+impl Errors {
+    fn of(pipe: Option<ChildStderr>) -> Self {
+        let text = Arc::<Mutex<Vec<u8>>>::default();
+        let kept = Arc::clone(&text);
+        let reading = pipe.map(|mut pipe| {
+            tokio::spawn(async move {
+                let mut part = [0; 4096];
+                while let Ok(count @ 1..) = pipe.read(&mut part).await {
+                    let mut text = kept.lock().unwrap_or_else(PoisonError::into_inner);
+                    text.extend_from_slice(&part[..count]);
+                    let old = text.len().saturating_sub(MOST_ERROR_BYTES);
+                    text.drain(..old);
+                }
+            })
+        });
+        Errors { text, reading }
+    }
+
+    async fn last(&mut self) -> String {
+        if let Some(reading) = self.reading.take() {
+            let _ = tokio::time::timeout(LAST_WORDS, reading).await;
+        }
+        let text = self.text.lock().unwrap_or_else(PoisonError::into_inner);
+        String::from_utf8_lossy(&text).trim().to_owned()
+    }
 }
 
 impl Talking {
@@ -56,7 +96,7 @@ impl Talking {
         Ok(Talking {
             input,
             output: BufReader::new(output).lines(),
-            errors: child.stderr.take(),
+            errors: Errors::of(child.stderr.take()),
             child,
         })
     }
@@ -80,12 +120,27 @@ impl Talking {
 
     /// Why it ended, in its own words.
     pub async fn last_words(&mut self) -> String {
-        let mut text = Vec::new();
-        if let Some(errors) = self.errors.take() {
-            let _ = errors.take(MOST_ERROR_BYTES).read_to_end(&mut text).await;
-        }
+        let words = self.errors.last().await;
         let _ = self.child.wait().await;
-        String::from_utf8_lossy(&text).trim().to_owned()
+        words
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_process_that_complains_a_lot_does_not_stand_still() {
+        let mut command = Command::new("sh");
+        // Far more than a pipe holds, before it says anything of interest.
+        let script = "yes complaint | head -c 1000000 >&2; echo '{\"ready\":true}'; echo end >&2";
+        command.args(["-c", script]);
+        let mut process = Talking::start(command).unwrap();
+        let limit = Duration::from_secs(20);
+        let message = tokio::time::timeout(limit, process.next()).await.unwrap();
+        assert_eq!(message.unwrap()["ready"], true);
+        assert!(process.last_words().await.ends_with("end"));
     }
 }
 

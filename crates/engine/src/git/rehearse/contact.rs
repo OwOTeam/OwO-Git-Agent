@@ -9,8 +9,16 @@ use crate::git::run::{Network, failure};
 impl Git {
     /// Asks the remote what it would do, without sending anything.
     pub(super) async fn rehearse_push(&self, rest: &[String], before: Moment) -> Result<Rehearsal> {
-        let mut args = vec!["push", "--dry-run", "--porcelain"];
-        args.extend(rest.iter().map(String::as_str));
+        // The last word counts, so ours come after those of the agent. Hooks of
+        // the project are programs, too.
+        let mut args = vec!["push", "--porcelain"];
+        let end = rest
+            .iter()
+            .position(|word| word == "--")
+            .unwrap_or(rest.len());
+        args.extend(rest[..end].iter().map(String::as_str));
+        args.extend(["--dry-run", "--no-verify"]);
+        args.extend(rest[end..].iter().map(String::as_str));
         let output = self.execute(&args, None, &[], Network::Foreground).await?;
         let fails = (!output.status.success()).then(|| failure(&output).detail);
         let after = self.pushed(&before, &String::from_utf8_lossy(&output.stdout));
@@ -46,8 +54,14 @@ impl Git {
         rest: &[String],
         before: &Moment,
     ) -> Result<(Moment, Option<String>)> {
-        let mut args = vec!["fetch", "--dry-run", "--porcelain"];
-        args.extend(rest.iter().map(String::as_str));
+        let mut args = vec!["fetch", "--porcelain"];
+        let end = rest
+            .iter()
+            .position(|word| word == "--")
+            .unwrap_or(rest.len());
+        args.extend(rest[..end].iter().map(String::as_str));
+        args.push("--dry-run");
+        args.extend(rest[end..].iter().map(String::as_str));
         let output = self.execute(&args, None, &[], Network::Foreground).await?;
         let mut after = before.clone();
         if !output.status.success() {

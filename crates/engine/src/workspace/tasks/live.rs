@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -73,6 +74,8 @@ pub struct Live {
     decided: Mutex<HashMap<String, bool>>,
     /// Where the agent works. Left out of what it reports.
     place: Mutex<String>,
+    /// Our stand-in for `git` has spoken, so the shell of the agent finds it.
+    pub(super) is_guarded: AtomicBool,
     /// Set while the check runs. Ends it.
     checking: Mutex<Option<Arc<Notify>>>,
 }
@@ -87,6 +90,7 @@ impl Live {
             saved: Mutex::new(Instant::now()),
             decided: Mutex::default(),
             place: Mutex::default(),
+            is_guarded: AtomicBool::default(),
             checking: Mutex::default(),
         };
         live.change(|_| ())?;
@@ -110,6 +114,7 @@ impl Live {
             saved: Mutex::new(Instant::now()),
             decided: Mutex::default(),
             place: Mutex::default(),
+            is_guarded: AtomicBool::default(),
             checking: Mutex::default(),
         }))
     }

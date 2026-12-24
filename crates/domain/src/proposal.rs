@@ -141,6 +141,8 @@ pub fn check(args: &[String], remotes: &[String]) -> Result<Operation, String> {
     let mut words = rest.iter().map(String::as_str);
     while let Some(word) = words.next() {
         if word == "--" {
+            // No options any more, but still names of remotes and branches.
+            others.extend(words);
             break;
         }
         if !word.starts_with('-') {
@@ -236,6 +238,9 @@ mod tests {
             "push --receive-pack=evil origin",
             "push https://evil.example main",
             "push origin +main",
+            "push -- https://evil.example main",
+            "fetch -- /tmp/evil",
+            "push origin -- +main",
             "push --force origin main",
             "config core.pager evil",
             "bisect run evil",
