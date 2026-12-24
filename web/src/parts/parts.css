@@ -111,6 +111,13 @@ a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13
 .ways > label { align-items: start; padding-block: 6px; }
 .ways__text { display: grid; min-width: 0; overflow-wrap: anywhere; }
 
+/* What an action would do, before it is done */
+.effects { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-block: 8px; }
+.effects > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.effects h3 { margin: 0; font-size: inherit; font-weight: 600; }
+.effects ul { max-height: 24vh; margin: 0; padding: 8px 12px; overflow: auto; border: 1px solid var(--p-line); border-radius: var(--p-radius); list-style: none; }
+.effects li { overflow-wrap: anywhere; }
+
 /* One commit: title, description and facts are blocks of their own */
 .commit-head { display: flex; flex-wrap: wrap; gap: var(--p-gap) 16px; align-items: start; justify-content: space-between; }
 .commit-head h2 { flex: 1 1 16rem; min-width: 0; font-size: var(--p-title); line-height: 1.4; overflow-wrap: anywhere; }
@@ -176,3 +183,6 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
   .logo-choice:has(:checked) { outline: 2px solid Highlight; }
 }
 @media (prefers-reduced-motion: reduce) { input.switch.switch, input.switch.switch::before { transition: none; } }
+
+/* Above every window. The browser gives such boxes a look of their own. */
+:where(.on-top) { inset: auto; margin: 0; padding: 0; overflow: visible; border: 0; background: none; color: inherit; }

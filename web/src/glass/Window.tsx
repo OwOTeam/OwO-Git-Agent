@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
+import { showWindow } from '../lib/windows';
 import { IconBtn } from './kit';
 
 interface Props {
@@ -19,10 +20,10 @@ export function Window({ title, wide, onClose, footer, children }: Props) {
   useEffect(() => {
     const dialog = element.current!;
     const before = document.activeElement;
-    if (!dialog.open) dialog.showModal();
+    const close = showWindow(dialog);
     (dialog.querySelector<HTMLElement>('[data-focus]') ?? dialog.querySelector<HTMLElement>('h2'))?.focus();
     return () => {
-      dialog.close();
+      close();
       if (before instanceof HTMLElement) before.focus();
     };
   }, []);

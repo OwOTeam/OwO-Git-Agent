@@ -1,6 +1,7 @@
 import { Maximize, Minus, Plus, Scan, X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../../i18n';
+import { showWindow } from '../../lib/windows';
 import { useAddress } from '../../logic/content';
 import { useLargeView, type LargeFilm, type LargePicture, type Shot } from '../../logic/largeView';
 import { useZoom } from '../../logic/zoom';
@@ -31,10 +32,10 @@ function Frame({ name, facts, head, onClose, onKeyDown, children }: FrameProps) 
   useEffect(() => {
     const element = dialog.current!;
     const before = document.activeElement;
-    if (!element.open) element.showModal();
+    const close = showWindow(element);
     element.querySelector('h2')!.focus();
     return () => {
-      element.close();
+      close();
       // What was clicked, so that the keyboard goes on from there.
       if (before instanceof HTMLElement) before.focus();
     };

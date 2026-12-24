@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { filterProjects } from '../lib/filter';
+import { showWindow } from '../lib/windows';
 import { Icon } from './kit';
 
 interface Props {
@@ -22,10 +23,10 @@ export function Spot({ projects, onSelect, onClose }: Props) {
   useEffect(() => {
     const dialog = element.current!;
     const before = document.activeElement;
-    if (!dialog.open) dialog.showModal();
+    const close = showWindow(dialog);
     dialog.querySelector('input')?.focus();
     return () => {
-      dialog.close();
+      close();
       if (before instanceof HTMLElement) before.focus();
     };
   }, []);

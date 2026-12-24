@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
+import { showWindow } from '../lib/windows';
 import { useShell } from '../logic/shell';
 import { QuestionBody } from '../features/QuestionBody';
 import { useQuestion } from '../logic/question';
@@ -85,11 +86,11 @@ export function Alert({ title, onCancel, children }: { title: string; onCancel: 
   useEffect(() => {
     const dialog = element.current!;
     const before = document.activeElement;
-    if (!dialog.open) dialog.showModal();
+    const close = showWindow(dialog);
     // The safe answer has the focus, so that Return cannot do harm.
     dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
     return () => {
-      dialog.close();
+      close();
       if (before instanceof HTMLElement) before.focus();
     };
   }, []);

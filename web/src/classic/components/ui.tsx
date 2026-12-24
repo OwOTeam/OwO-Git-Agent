@@ -2,6 +2,7 @@ import { EqualApproximately, Loader2, PlugZap, X, type LucideIcon } from 'lucide
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../../api/client';
 import { useI18n } from '../../i18n';
+import { showWindow } from '../../lib/windows';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
@@ -44,13 +45,13 @@ export function Dialog({ title, onClose, size = 'medium', footer, children }: Di
   const element = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useEffect(() => {
-    const dialog = element.current;
+    const dialog = element.current!;
     const before = document.activeElement;
-    if (dialog && !dialog.open) dialog.showModal();
+    const close = showWindow(dialog);
     // React's `autoFocus` runs before the dialog is open and has no effect.
-    dialog?.querySelector<HTMLElement>('[data-focus]')?.focus();
+    dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
     return () => {
-      dialog?.close();
+      close();
       if (before instanceof HTMLElement) before.focus();
     };
   }, []);

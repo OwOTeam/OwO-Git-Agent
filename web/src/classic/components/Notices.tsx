@@ -3,6 +3,7 @@ import { QuestionBody } from '../../features/QuestionBody';
 import { useQuestion } from '../../logic/question';
 import { useShell, type Shell } from '../../logic/shell';
 import { useI18n } from '../../i18n';
+import { OnTop } from '../../parts/OnTop';
 import { Button, Dialog, IconButton } from './ui';
 
 /** Messages, confirmations and the question before code goes to the cloud. */
@@ -11,7 +12,7 @@ export function Notices() {
   const { notices, dismiss, question, consent } = useShell();
   return (
     <>
-      <div className="toasts">
+      <OnTop className="toasts">
         {notices.map((toast) => (
           <div key={toast.id} className={`toast toast--${toast.tone}`} role={toast.tone === 'problem' ? 'alert' : 'status'}>
             {toast.tone === 'ok' ? <CheckCircle2 size={18} aria-hidden /> : <TriangleAlert size={18} aria-hidden />}
@@ -37,7 +38,7 @@ export function Notices() {
             <IconButton icon={X} label={t('common.dismiss')} onClick={() => dismiss(toast.id)} />
           </div>
         ))}
-      </div>
+      </OnTop>
       {question && (
         // A question that follows another one starts afresh.
         <Asked key={question.id} question={question} />

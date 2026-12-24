@@ -1,6 +1,7 @@
 import { Check, CircleAlert, TriangleAlert, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useShell } from '../logic/shell';
+import { OnTop } from '../parts/OnTop';
 import { Btn, Icon, IconBtn, RawText } from './kit';
 
 /** Red is for what failed, orange for what waits for a decision. */
@@ -14,7 +15,7 @@ export function Notices() {
   const { t } = useI18n();
   const { notices, dismiss } = useShell();
   return (
-    <div className="notices">
+    <OnTop className="notices">
       {notices.map((notice) => {
         const { icon, look } = LOOKS[notice.tone];
         return (
@@ -40,6 +41,6 @@ export function Notices() {
           </div>
         );
       })}
-    </div>
+    </OnTop>
   );
 }
