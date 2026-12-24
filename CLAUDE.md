@@ -1,6 +1,7 @@
 # CLAUDE.md — OwO! Git Agent 开发约定
 
 权威设计见 [docs/DESIGN.md](docs/DESIGN.md)。本文件只写项目差异和高频注意事项。
+从接到任务到发布的流程、颜色和部件怎么选、多个对话怎么配合，见项目技能 [owo-git-agent](.claude/skills/owo-git-agent/SKILL.md)，**每次开工先读它**。
 
 ## 动手之前
 
@@ -55,6 +56,7 @@ desktop/        自己的窗口（Electron），可选；只管窗口，没有�
 scripts/setup.sh            # 构建并安装到当前用户（Windows 用 scripts/setup.ps1）
 scripts/check.sh            # 全部检查，约 3 分钟
 scripts/check.sh --quick    # 不含浏览器测试，约 20 到 50 秒
+python3 scripts/caches.py   # 各个工作树的编译缓存占多少；--trim 清旧结果，--clean 全清
 cargo test -p owo-git-engine --test integrate   # 只跑一组测试
 cargo run -- serve          # 运行服务
 npm --prefix web run dev    # 界面热更新（5421），代理到 7421 的服务
@@ -154,8 +156,10 @@ Git 和服务：
 
 ## 发布
 
-1. 把变更记录的 `[Unreleased]` 改成 `[版本号] - 日期`，各处版本号一致。
+推送和远程 CI 要省着用：所有对话都合并、本机检查通过后，再统一推送一次。细节见技能的 [release.md](.claude/skills/owo-git-agent/docs/release.md)。
+
+1. 把变更记录的 `[Unreleased]` 改成 `[版本号] - 日期`，各处版本号一致。版本号只有三个数字，不带后缀。
 2. `scripts/check.sh` 全部通过。
-3. 用户同意后打标签 `v版本号` 并推送。`release.yml` 会在三个系统上构建，生成带校验和的草稿。
+3. 用户同意后推送 `main`，等这个提交的 CI 通过，再在同一个提交上打标签 `v版本号` 并推送。`release.yml` 不重复检查，直接在三个系统上构建，生成带校验和的草稿。
 4. 用户在自己的电脑上运行 `scripts/sign_release.sh v版本号`，给草稿里的压缩包签名。没有签名的版本只会提醒，不能自动安装。私钥和口令只属于用户，不读取、不要求发到对话里。
 5. 由人检查草稿后发布。
