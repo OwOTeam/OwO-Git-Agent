@@ -20,7 +20,7 @@
 .bars__slot[data-on] { background: var(--p-fill); }
 .bars__scale { display: flex; flex-direction: column; justify-content: space-between; margin-block: -0.6em; color: var(--p-muted); font-size: var(--p-small); font-variant-numeric: tabular-nums; line-height: 1.2; text-align: end; }
 .bars__days { display: flex; grid-column: -2; justify-content: space-between; gap: 8px; color: var(--p-muted); font-size: var(--p-small); }
-.bars__tip { position: absolute; z-index: 2; top: 4px; display: grid; width: max-content; max-width: 16rem; padding: 6px 10px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); box-shadow: 0 2px 12px rgb(0 0 0 / 0.16); color: var(--p-ink); font-size: var(--p-small); pointer-events: none; }
+.bars__tip { position: absolute; z-index: 2; top: 4px; display: grid; width: max-content; max-width: 16rem; padding: 6px 10px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); box-shadow: var(--p-shadow); color: var(--p-ink); font-size: var(--p-small); pointer-events: none; }
 .bars__tip[data-side='right'] { margin-inline-start: 14px; }
 .bars__tip[data-side='left'] { margin-inline-start: -14px; transform: translateX(-100%); }
 @media (forced-colors: active) { .bars__slot > span { background: Highlight; } .bars__slot[data-on] { outline: 1px solid; } }

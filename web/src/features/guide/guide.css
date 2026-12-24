@@ -13,8 +13,8 @@
 .tour::backdrop { background: none; }
 /* The shadow darkens everything except the place itself. */
 .tour__light { position: fixed; border-radius: var(--p-radius); box-shadow: 0 0 0 3px var(--p-accent), 0 0 0 200vmax var(--p-shade); transition: left var(--p-time), top var(--p-time), width var(--p-time), height var(--p-time); }
-.tour__card { position: fixed; display: grid; gap: var(--p-gap); width: min(400px, calc(100vw - 24px)); padding: 20px; border-radius: 16px; background: var(--p-field); box-shadow: var(--p-shadow); }
-.tour__card h2 { margin: 0; font-size: 1.0625rem; line-height: 1.35; }
+.tour__card { position: fixed; display: grid; gap: var(--p-gap); width: min(400px, calc(100vw - 24px)); padding: 20px; border-radius: var(--p-radius-float); background: var(--p-field); box-shadow: var(--p-shadow); }
+.tour__card h2 { margin: 0; font-size: var(--p-title); line-height: 1.35; }
 .tour__card p { margin: 0; }
 .tour__foot { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: flex-end; padding-top: 4px; }
 .tour__foot > span { margin-inline-end: auto; }

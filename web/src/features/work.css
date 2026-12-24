@@ -135,7 +135,7 @@
 .steps > li:first-child { border-top: 0; }
 .steps > li > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .log { position: relative; max-height: 28rem; padding: var(--v-gap-small) var(--v-gap); overflow: auto; border: 1px solid var(--v-line); border-radius: var(--v-radius-small); background: var(--v-soft); color: var(--v-ink); font: 400 var(--v-small)/1.6 var(--v-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.log [data-kind-of='group'] { font-weight: 700; }
+.log [data-kind-of='group'] { font-weight: 600; }
 .log [data-kind-of='command'] { color: var(--v-muted); }
 .log [data-kind-of='warning'] { font-weight: 600; }
 .log [data-kind-of='error'] { background: var(--v-del-soft); color: var(--v-del); }

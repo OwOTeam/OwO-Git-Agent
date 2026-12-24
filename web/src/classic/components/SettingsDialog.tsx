@@ -6,6 +6,7 @@ import { useGuide } from '../../logic/guide';
 import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { About } from '../../features/about/About';
+import { useChosenInView } from '../../parts/useChosenInView';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
@@ -24,9 +25,10 @@ interface Props {
 
 export function SettingsDialog({ section, onSection, onClose }: Props) {
   const { t } = useI18n();
+  const row = useChosenInView(section);
   return (
     <Dialog title={t('settings.title')} size="large" onClose={onClose}>
-      <div className="tabs" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys}>
+      <div ref={row} className="tabs" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys}>
         {SECTIONS.map((name) => (
           <button
             key={name}

@@ -11,13 +11,13 @@
 /* Large text or a low window must not squeeze either of the two lists. */
 .sidebar__files[data-open] { flex: 1.4 1 0; min-height: min(13rem, 45%); }
 .sidebar__files .input { min-height: var(--row); }
-@media (pointer: coarse) { .sidebar__files { --v-tree-row: 44px; } }
+@media (pointer: coarse) { .sidebar__files { --v-tree-row: var(--row); } }
 
 /* One file over the whole width */
-.whole { height: 100%; padding: 20px var(--page) var(--page); }
+.whole { height: 100%; padding: var(--space-md) var(--page) var(--page); }
 /* Wiki and GitHub */
 @media (min-width: 761px) { .split--hub { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); } }
-.hub-detail { gap: var(--space-md); padding-top: 20px; }
+.hub-detail { gap: var(--space-md); padding-top: var(--space-md); }
 .hub-detail .panel { padding: var(--space-md); }
 .hub-rows button { height: auto; min-height: 3rem; padding-block: var(--space-xs); }
 /* A long title gives way. How it ended stays readable, in a column of its own at the end. */

@@ -14,7 +14,7 @@
 .alike{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s1)} .alike .i{width:1rem;height:1rem;margin-top:1px;color:var(--alarm-ink)}
 /* 输入时的提醒：以前提过的事 */
 .hits{display:grid;gap:var(--s2);padding:var(--s3) var(--s4);border-radius:var(--r1);background:var(--group)} .hits ul{display:grid;gap:var(--s2)} .hits li{display:grid;min-width:0;overflow-wrap:anywhere}
-.alert.card-panel{width:min(640px,calc(100vw - 32px))} .card-panel>form{display:grid;gap:var(--s3);max-height:calc(100dvh - 48px);padding:var(--s6);overflow:auto} .card-panel h2{outline:0} .card-panel h3{font-size:var(--f3)}
+.alert.window:has(.card-form){width:min(640px,calc(100vw - 32px))} .card-form{gap:var(--s3)}
 .origins>li{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:start;justify-content:space-between} .origins .btn{flex:none;white-space:nowrap} /* 窄的时候按钮换到下一行，文字才有宽度 */ .origins>li>div{flex:1 1 14rem;display:grid;gap:var(--s1);min-width:0;overflow-wrap:anywhere}
 @container board (max-width:62rem){.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}} @container board (max-width:35rem){.lanes{grid-template-columns:minmax(0,1fr)}}
 @media (forced-colors:active){.lane-box,.ticket,.hits{border:1px solid} .lane-box[data-over]{outline:3px solid Highlight}}

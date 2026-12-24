@@ -1,5 +1,5 @@
 import { MessageSquare, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
@@ -7,43 +7,48 @@ import { placeName, placesFor, useCard, type BoardState, type Place } from '../.
 import { useOpenTalk } from '../../logic/talk';
 import { CardFile } from '../../features/board/Papers';
 import { Btn, Field } from '../kit';
+import { Window } from '../Window';
 
 /** One card with its words, where it comes from and what is left. */
 export function CardPanel({ project, card, state }: { project: Project; card: Card; state: BoardState }) {
   const talk = useOpenTalk(project);
   const { t, dateTime } = useI18n();
   const { draft, change, valid, save, drop, remove, close } = useCard(card, state);
-  const element = useRef<HTMLDialogElement>(null);
-  const heading = useId();
-  useEffect(() => {
-    const dialog = element.current!;
-    const before = document.activeElement;
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector<HTMLElement>('h2')?.focus();
-    return () => {
-      dialog.close();
-      if (before instanceof HTMLElement) before.focus();
-    };
-  }, []);
+  const form = useId();
   return (
-    <dialog
-      ref={element}
-      className="alert card-panel glass thick raised"
-      aria-labelledby={heading}
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
+    <Window
+      title={t('board.card')}
+      onClose={close}
+      footer={
+        <>
+          <span className="window-aside">
+            {card.origin === 'manual' ? (
+              <Btn kind="remove" icon={Trash2} busy={state.busy === 'remove'} onClick={remove}>
+                {t('board.remove')}
+              </Btn>
+            ) : card.stage === 'dropped' ? (
+              <span />
+            ) : (
+              <Btn kind="quiet" onClick={drop}>
+                {t('board.drop')}
+              </Btn>
+            )}
+          </span>
+          <Btn onClick={close}>{t('common.cancel')}</Btn>
+          <Btn type="submit" form={form} kind="primary" busy={state.busy === 'save'} disabled={!valid}>
+            {t('common.save')}
+          </Btn>
+        </>
+      }
     >
       <form
+        id={form}
+        className="stack card-form"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <h2 id={heading} tabIndex={-1}>
-          {t('board.card')}
-        </h2>
         <div className="card stack">
           <Field label={t('board.card_title')}>
             <input value={draft.title} maxLength={200} onChange={(event) => change({ title: event.target.value })} />
@@ -103,26 +108,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
             </ul>
           </section>
         )}
-        <div className="line">
-          {card.origin === 'manual' ? (
-            <Btn kind="remove" icon={Trash2} busy={state.busy === 'remove'} onClick={remove}>
-              {t('board.remove')}
-            </Btn>
-          ) : card.stage === 'dropped' ? (
-            <span />
-          ) : (
-            <Btn kind="quiet" onClick={drop}>
-              {t('board.drop')}
-            </Btn>
-          )}
-          <span className="row">
-            <Btn onClick={close}>{t('common.cancel')}</Btn>
-            <Btn type="submit" kind="primary" busy={state.busy === 'save'} disabled={!valid}>
-              {t('common.save')}
-            </Btn>
-          </span>
-        </div>
       </form>
-    </dialog>
+    </Window>
   );
 }

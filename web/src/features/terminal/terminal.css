@@ -12,8 +12,8 @@
 .terminal__tabs button[aria-selected='true'] { background: var(--p-pick); color: var(--p-ink); font-weight: 600; }
 .terminal__space { flex: 1; }
 .terminal__end { color: var(--p-accent-ink); }
-.terminal__screen { min-width: 0; min-height: 0; padding: 4px 0 4px var(--p-gap); background: var(--p-field); color: var(--p-ink); font: 400 0.8125rem/1.4 var(--p-mono); }
-@media (pointer: coarse) { .terminal__tabs button, .terminal__end { min-height: 44px; } }
+.terminal__screen { min-width: 0; min-height: 0; padding: 4px 0 4px var(--p-gap); background: var(--p-field); color: var(--p-ink); font: 400 var(--p-code)/1.4 var(--p-mono); }
+@media (pointer: coarse) { .terminal__tabs button, .terminal__end { min-height: var(--p-control-height); } }
 @media (forced-colors: active) { .terminal__tabs button[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* The library would write this into a style element, which is not allowed here */
 .terminal__screen .scrollbar > .slider { border-radius: 4px; background: var(--p-control); }

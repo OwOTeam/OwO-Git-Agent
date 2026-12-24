@@ -36,11 +36,14 @@ export function Guide({ projects, sublimeMerge, onAdded }: Props) {
 function Page({
   title,
   next,
+  quietNext,
   onNext,
   children,
 }: {
   title: string;
   next: string;
+  /** Something on the page comes first. */
+  quietNext?: boolean;
   onNext: () => void;
   children: ReactNode;
 }) {
@@ -58,7 +61,7 @@ function Page({
           <Button kind="quiet" onClick={finish}>
             {t('guide.skip')}
           </Button>
-          <Button kind="primary" onClick={onNext}>
+          <Button kind={quietNext ? undefined : 'primary'} onClick={onNext}>
             {next}
           </Button>
         </>
@@ -126,7 +129,7 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
   // Without a project there is nothing to show around.
   const next = () => go(projects.length ? 'tour' : 'ready');
   return (
-    <Page title={t('guide.projects')} next={t('common.next')} onNext={next}>
+    <Page title={t('guide.projects')} next={t('common.next')} quietNext={left.length > 0} onNext={next}>
       <p>{projects.length ? t('guide.projects_have', { count: projects.length }) : t('guide.projects_text')}</p>
       {sublimeMerge && (
         <div className={names.row}>

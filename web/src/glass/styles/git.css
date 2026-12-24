@@ -79,7 +79,7 @@
 /* 居中的窗口：标题和按钮不动，中间滚动 */
 .alert.window{width:min(560px,calc(100vw - 32px))} .alert.wide-window{width:min(960px,calc(100vw - 32px))} .window[open]{display:flex;flex-direction:column;max-height:calc(100dvh - 48px)}
 .window-h{display:flex;flex:none;gap:var(--s2);align-items:center;padding:var(--s4) var(--s4) var(--s2) var(--s6)} .window-h h2{flex:1;min-width:0;outline:0} .window h2{font-size:var(--f4);line-height:1.35} .window h3{font-size:var(--f3)}
-.alert>.window-b{display:grid;flex:1;gap:var(--s4);min-height:0;max-height:none;padding:var(--s2) calc(var(--s6) - var(--bar)) var(--s6) var(--s6);overflow-y:auto} .window-f{display:flex;flex:none;flex-wrap:wrap;gap:var(--s2);align-items:center;justify-content:flex-end;padding:var(--s3) var(--s6) var(--s4);border-top:1px solid var(--line)}
+.alert>.window-b{display:grid;flex:1;gap:var(--s4);min-height:0;max-height:none;padding:var(--s2) calc(var(--s6) - var(--bar)) var(--s6) var(--s6);overflow-y:auto} .window-f{display:flex;flex:none;flex-wrap:wrap;gap:var(--s2);align-items:center;justify-content:flex-end;padding:var(--s3) var(--s6) var(--s4);border-top:1px solid var(--line)} .window-aside{margin-inline-end:auto}
 .window-b{container:sheet/inline-size} .window .choice+.choice{margin-top:0} .alert .raw{margin-top:var(--s2)} .alert .field{min-width:0}
 /* 贡献者：图要宽，所以占满，和看板一样 */
 .app .body:has(>.left .people){grid-template-columns:minmax(0,1fr)} .left .pane.stack:has(.people){grid-template-columns:minmax(0,1200px)} .left .pane:has(.people)>.seg{justify-self:start} .left.on-white .people .card{padding:var(--s4) var(--s5);border-radius:var(--r2);background:var(--group)}

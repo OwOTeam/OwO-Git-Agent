@@ -208,12 +208,14 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
                   aria-selected={option.id === tab}
                   data-tour={`view-${option.id}`}
                   aria-controls="main"
+                  // The whole name does not fit under the icon.
+                  aria-label={option.id === 'branches' ? option.label : undefined}
                   tabIndex={option.id === tab || (option.id === first[0] && more.includes(tab)) ? 0 : -1}
                   onClick={() => go(option.id)}
                 >
                   <Icon of={ICONS[option.id]} />
                   <span>
-                    {option.label}
+                    {option.id === 'branches' ? t('branch.title') : option.label}
                     {option.count ? ` ${option.count}` : ''}
                   </span>
                 </button>

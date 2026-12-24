@@ -85,20 +85,24 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
           <h2>{title}</h2>
           {more}
         </div>
-        <ul className="rows" aria-label={title}>
-          {rows.map((branch) => (
-            <BranchRow
-              key={branch.name}
-              branch={branch}
-              current={branch === chosen}
-              onSelect={() => {
-                onSource(branch.name);
-                showRight();
-              }}
-              onMenu={(event) => openMenu(event, branch)}
-            />
-          ))}
-        </ul>
+        {rows.length > 0 ? (
+          <ul className="rows" aria-label={title}>
+            {rows.map((branch) => (
+              <BranchRow
+                key={branch.name}
+                branch={branch}
+                current={branch === chosen}
+                onSelect={() => {
+                  onSource(branch.name);
+                  showRight();
+                }}
+                onMenu={(event) => openMenu(event, branch)}
+              />
+            ))}
+          </ul>
+        ) : (
+          branches.data && <p className="missing">{t(state.filter ? 'branch.no_hits' : 'branch.no_remote')}</p>
+        )}
       </section>
     );
   return (

@@ -43,6 +43,8 @@ ol {
   list-style: none;
 }
 
+legend { padding: 0; }
+
 button,
 input,
 select,
@@ -65,7 +67,8 @@ button:disabled {
 }
 
 /* Reached by script only: the page itself needs no frame. */
-main:focus-visible {
+main:focus-visible,
+.sidebar:focus-visible {
   outline: 0;
 }
 
@@ -227,7 +230,7 @@ option { background: var(--color-field); color: var(--color-text-primary); }
 }
 
 .search:has(> kbd) { padding-inline-end: var(--space-sm); }
-.search:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.search:focus-within { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
 .search svg { flex: none; color: var(--color-text-secondary); }
 .search input { flex: 1; min-width: 0; height: calc(var(--control) - 2px); border: 0; outline: 0; background: transparent; }
 .search input::placeholder { color: var(--color-text-secondary); opacity: 1; }
@@ -286,9 +289,6 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
 .state--problem .button { align-self: center; }
 .state__title { color: var(--color-text-primary); font-size: var(--font-size-body-lg); font-weight: var(--font-weight-semibold); }
 
-.more summary { cursor: pointer; font-weight: var(--font-weight-semibold); }
-.more > :not(summary) { margin-top: var(--space-sm); }
-
 /* A long name wraps, so its frame is no longer a pill */
 .labels > .badge { flex: 0 1 auto; padding-block: 1px; border-radius: 6px; line-height: 1.5; }
 .badge > svg { flex: none; }
@@ -340,11 +340,12 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
 .toast__text { display: grid; flex: 1; gap: var(--space-sm); justify-items: start; min-width: 0; padding-top: 5px; overflow-wrap: anywhere; }
 .toast__text details { width: 100%; }
 .toast summary { cursor: pointer; color: var(--color-text-secondary); }
+@media (pointer: coarse) { .toast summary { min-height: var(--row); align-content: center; } }
 
 @media (max-width: 640px) {
   .dialog__body { padding-inline: var(--space-md); }
-  .dialog__header { display: flex; gap: var(--space-sm); align-items: center; padding: var(--space-md) var(--space-md) var(--space-sm) var(--space-lg); }
-  .dialog__footer { display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; padding: var(--space-sm) var(--space-lg) var(--space-lg); }
+  .dialog__header { padding-inline-start: var(--space-md); }
+  .dialog__footer { padding-inline: var(--space-md); }
 }
 
 /* Also set when the user turned motion off. The spinner keeps turning slowly:
@@ -354,8 +355,11 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
 [data-motion='off'] *::after {
   scroll-behavior: auto !important;
   transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
 }
 
 [data-motion='off'] .spin {
-  animation-duration: 3s;
+  animation-duration: 3s !important;
+  animation-iteration-count: infinite !important;
 }

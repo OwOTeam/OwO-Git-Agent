@@ -1,6 +1,7 @@
 import { FolderGit2, FolderPlus, Menu } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import { useMedia } from '../lib/useMedia';
 import type { Workspace } from '../logic/Root';
 import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
@@ -20,6 +21,7 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar } from './components/Sidebar';
 import { Button, Empty, IconButton, Loading, Problem } from './components/ui';
 import { LogoDialog } from './components/LogoDialog';
+import { useCover } from './cover';
 import { kit } from './kit';
 import { ProjectView } from './views/ProjectView';
 
@@ -31,6 +33,8 @@ export function Main({ workspace }: { workspace: Workspace }) {
   const guide = useGuide();
   /** The project list as a drawer on narrow screens. */
   const [drawer, setDrawer] = useState(false);
+  const covered = useMedia('(max-width: 860px)') && drawer;
+  useCover(covered, '.shell--drawer .sidebar', '.only-narrow', () => setDrawer(false));
   const [folded, setFolded] = useState(localStorage.getItem(FOLDED_KEY) === 'yes');
   const { projects, project, summaries, dialog, setDialog, edited, edit } = workspace;
   const fold = (next: boolean) => {
@@ -42,7 +46,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
   const logoQuestion = useLogoQuestion(project, workspace.refresh);
   return (
     <KitProvider value={kit}>
-      <a className="skip-link" href="#main-content">
+      <a className="skip-link" href="#main-content" inert={covered}>
         {t('common.skip')}
       </a>
       <div className={`shell ${drawer ? 'shell--drawer' : ''} ${folded ? 'shell--folded' : ''}`}>
@@ -80,9 +84,10 @@ export function Main({ workspace }: { workspace: Workspace }) {
             file={workspace.file}
             onCloseFile={() => workspace.openFile(null)}
             onMenu={() => setDrawer(true)}
+            covered={covered}
           />
         ) : (
-          <main className="center" id="main-content" tabIndex={-1}>
+          <main className="center" id="main-content" tabIndex={-1} inert={covered}>
             <IconButton icon={Menu} className="only-narrow" label={t('sidebar.open')} onClick={() => setDrawer(true)} />
             {workspace.error && <Problem error={workspace.error} onRetry={workspace.reload} />}
             {!workspace.loaded && !workspace.error && <Loading />}

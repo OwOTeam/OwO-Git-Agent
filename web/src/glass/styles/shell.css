@@ -31,6 +31,8 @@
 .sheet[hidden]{transform:translateY(calc(-100% - 64px));transition:transform var(--slow) var(--in),display var(--slow) allow-discrete;pointer-events:none} @starting-style{.sheet{transform:translateY(calc(-100% - 64px))}}
 .sheet-h{display:flex;align-items:center;gap:var(--s2);min-height:var(--top);padding:var(--s1) var(--s6);flex:none} .sheet-h h2{flex:1;min-width:0;font-size:var(--f4);outline:0} .sheet-h .icon-btn{background:var(--fill)}
 .sheet-b{flex:0 1 auto;min-height:0;padding:var(--s3) calc(var(--s6) - var(--bar)) var(--s6) var(--s6)}
+/* 标题下面的一行标签，放不下时横着滚动 */ .sheet>.tabline{flex:none;margin-inline:var(--s6)}
+.tabline{display:flex;gap:var(--s1);overflow:auto hidden;scrollbar-width:none;box-shadow:inset 0 -1px 0 var(--line)} .tabline::-webkit-scrollbar{display:none} .tabline [role=tab]{position:relative;display:inline-flex;align-items:center;gap:var(--s2);flex:none;min-height:calc(var(--ctl) + 4px);padding:0 var(--s3);border:0;border-radius:var(--rt) var(--rt) 0 0;background:none;color:var(--muted);font-weight:500;text-decoration:none;white-space:nowrap} .tabline [role=tab]:hover{color:var(--ink);background:var(--hover)} .tabline [aria-selected=true]{color:var(--ink);font-weight:600} .tabline [aria-selected=true]::after{content:"";position:absolute;inset:auto var(--s3) 0;height:2px;border-radius:var(--pill);background:var(--focus)} .tabline :focus-visible{outline-offset:-3px} @media (forced-colors:active){.tabline [aria-selected=true]{outline:2px solid Highlight;outline-offset:-3px}}
 .tabs{display:none}
 
 /* 1024 以下只显示一边，.work 上的 data-see=left|right 决定是哪边；边栏从左侧滑出 */
@@ -43,7 +45,7 @@
 @media (min-width:1024px){.scrim{display:none}}
 /* 手机：主要入口放到底部标签栏；实际高度由脚本写入 --tab */
 @media (max-width:649px){
-  .sheet{width:100%;max-height:calc(100% - var(--s6))} .sheet-h,.sheet-b{padding-inline:var(--s5)}
+  .sheet{width:100%;max-height:calc(100% - var(--s6))} .sheet-h,.sheet-b{padding-inline:var(--s5)} .sheet>.tabline{margin-inline:var(--s5)}
   .tabs[inert]{visibility:hidden} /* 面板打开时标签栏不能点，也不显示 */
   .top{flex-wrap:nowrap;padding-inline:var(--s3)} .top>div{flex-basis:0} .top>div:first-child{flex-basis:7rem} .top>:is(.views,:empty){display:none}
   .tabs{position:absolute;z-index:30;inset:auto var(--s3) max(var(--s2),env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:2px;padding:var(--s1);border-radius:var(--r3)} .tab-set{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px} .more-views>button{min-width:64px}

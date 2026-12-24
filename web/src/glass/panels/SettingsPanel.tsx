@@ -3,8 +3,10 @@ import type { InterfaceId, Language, Motion, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { useGuide } from '../../logic/guide';
 import { useQuit } from '../../logic/models';
-import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
+import { SECTIONS, useShell } from '../../logic/shell';
+import { onTabKeys } from '../../lib/tabKeys';
 import { About } from '../../features/about/About';
+import { useChosenInView } from '../../parts/useChosenInView';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
@@ -15,28 +17,44 @@ import { UsageSettings } from '../../features/usage/UsageSettings';
 import { UpdateSettings } from '../../features/UpdateSettings';
 import { Btn, Seg } from '../kit';
 
-export function SettingsPanel() {
+/** More sections than fit side by side on a phone, so they are one row that scrolls. */
+export function SettingsTabs() {
   const { t } = useI18n();
   const { section, openSettings } = useShell();
+  const chosen = section ?? 'general';
+  const row = useChosenInView(chosen);
   return (
-    <>
-      <Seg<SettingsSection>
-        tabs="settings-panel"
-        label={t('settings.title')}
-        value={section ?? 'general'}
-        options={SECTIONS.map((id) => ({ id, label: t(`settings.${id}`) }))}
-        onChange={openSettings}
-      />
-      <div id="settings-panel" role="tabpanel" aria-label={t(`settings.${section ?? 'general'}`)} className="stack">
-        {(section ?? 'general') === 'general' && <General />}
-        {section === 'models' && <AiServices />}
-        {section === 'usage' && <UsageSettings />}
-        {section === 'signing' && <SigningSettings />}
-        {section === 'skills' && <SkillsSettings />}
-        {section === 'board' && <TalkSourceSettings />}
-        {section === 'about' && <About />}
-      </div>
-    </>
+    <div ref={row} className="tabline" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys}>
+      {SECTIONS.map((id) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={id === chosen}
+          aria-controls="settings-panel"
+          tabIndex={id === chosen ? 0 : -1}
+          onClick={() => openSettings(id)}
+        >
+          {t(`settings.${id}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsPanel() {
+  const { t } = useI18n();
+  const section = useShell().section ?? 'general';
+  return (
+    <div id="settings-panel" role="tabpanel" aria-label={t(`settings.${section}`)} className="stack">
+      {section === 'general' && <General />}
+      {section === 'models' && <AiServices />}
+      {section === 'usage' && <UsageSettings />}
+      {section === 'signing' && <SigningSettings />}
+      {section === 'skills' && <SkillsSettings />}
+      {section === 'board' && <TalkSourceSettings />}
+      {section === 'about' && <About />}
+    </div>
   );
 }
 

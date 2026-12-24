@@ -119,23 +119,22 @@ function Progress({ progress, version }: { progress: UpdateProgress; version: st
 
 function StartsAlone() {
   const { t } = useI18n();
-  const { names } = useKit();
+  const { Choice } = useKit();
   const { busy, run } = useAction();
   const { data, reload } = useResource('autostart', () => api.get<Autostart>('/autostart'));
   if (!data?.available) return null;
   return (
-    <div>
-      <label className={names.check}>
-        <input
-          type="checkbox"
-          checked={data.on}
-          disabled={busy !== null}
-          onChange={({ target }) => void run('autostart', () => api.put('/autostart', { on: target.checked })).finally(reload)}
-        />
-        {t('update.autostart')}
-      </label>
-      <p className={names.muted}>{t('update.autostart_hint')}</p>
-    </div>
+    <Choice label={t('update.autostart')} hint={t('update.autostart_hint')}>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        aria-label={t('update.autostart')}
+        checked={data.on}
+        disabled={busy !== null}
+        onChange={({ target }) => void run('autostart', () => api.put('/autostart', { on: target.checked })).finally(reload)}
+      />
+    </Choice>
   );
 }
 

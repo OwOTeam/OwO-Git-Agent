@@ -101,7 +101,12 @@ function Row({ quota, name, showCurrency, onEdit }: RowProps) {
         {left === null && !error && (
           <span className={names.muted}>{t(watched ? 'quota.unknown' : 'quota.not_watched')}</span>
         )}
-        {error && <span className={names.muted}>{t('quota.failed', { reason: t(`error.${error}`) })}</span>}
+        {error && (
+          <span className="quota-failed">
+            <CircleAlert size={16} aria-hidden />
+            <span>{t('quota.failed', { reason: t(`error.${error}`) })}</span>
+          </span>
+        )}
       </span>
       {left === null ? (
         <Button onClick={onEdit}>{t('quota.set')}</Button>

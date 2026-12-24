@@ -31,14 +31,16 @@ export function DesktopSettings() {
       </Choice>
       <p className={names.muted}>{t('desktop.news')}</p>
       {NEWS.map((name) => (
-        <label key={name} className={names.check}>
+        <Choice key={name} label={t(`desktop.${name}`)}>
           <input
             type="checkbox"
+            role="switch"
+            className="switch"
+            aria-label={t(`desktop.${name}`)}
             checked={settings[name]}
             onChange={(event) => void saveSettings({ [name]: event.target.checked })}
           />
-          {t(`desktop.${name}`)}
-        </label>
+        </Choice>
       ))}
     </Card>
   );

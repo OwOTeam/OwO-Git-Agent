@@ -29,12 +29,14 @@ import { MoreViews } from '../../features/MoreViews';
 import { TasksView } from '../../features/tasks/TasksView';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
+import { useChosenInView } from '../../parts/useChosenInView';
 import { ProjectLogo } from '../../features/pictures';
 import { TerminalDock } from '../../features/terminal/Dock';
 import { StandingTags } from '../../parts/Standing';
 import { Assistant } from '../components/Assistant';
 import { IntegrateDialog } from '../components/IntegrateDialog';
 import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
+import { useCover } from '../cover';
 import { BoardView } from './BoardView';
 import { BranchesView } from './BranchesView';
 import { ChangesView } from './ChangesView';
@@ -59,11 +61,13 @@ interface Props {
   standing: Standing | undefined;
   onChanged: () => Promise<void>;
   onMenu: () => void;
+  /** The project list lies over it. */
+  covered: boolean;
   file: OpenedFile | null;
   onCloseFile: () => void;
 }
 
-export function ProjectView({ project, summary, standing, onChanged, onMenu, file, onCloseFile }: Props) {
+export function ProjectView({ project, summary, standing, onChanged, onMenu, covered, file, onCloseFile }: Props) {
   const { t } = useI18n();
   const [assistant, setAssistant] = useState(false);
   const state = useProject(project, summary, onChanged, file);
@@ -72,9 +76,13 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, fil
   const { status, data, refresh, tab, setTab, busy } = state;
   const { terminals, showTerminal } = useTools();
   const typing = terminals.has(project.id);
+  const row = useChosenInView(tab);
+  const over = useMedia('(max-width: 1180px)') && assistant && !covered;
+  useCover(over, '.assistant', '[data-tour=ask]', () => setAssistant(false));
   return (
-    <div className={`project ${assistant ? 'project--assistant' : ''}`}>
-      <div className="project__main">
+    <div className={`project ${assistant ? 'project--assistant' : ''}`} inert={covered}>
+      {/* On a phone the assistant covers all of it. Elsewhere a part stays in sight, and in use. */}
+      <div className="project__main" inert={assistant && phone}>
         <header className="topbar">
           <IconButton icon={Menu} className="only-narrow" label={t('sidebar.open')} onClick={onMenu} />
           <ProjectLogo project={project} size={28} />
@@ -114,7 +122,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, fil
         </header>
         {data?.operation && <OperationBar project={project} status={data} refresh={refresh} />}
         {/* Along the top on wide screens, along the bottom on phones. */}
-        <div className="tabs tabs--main">
+        <div ref={row} className="tabs tabs--main">
           <div className="tab-set" role="tablist" aria-label={project.name} onKeyDown={onTabKeys}>
           {first.map((name) => {
             const Icon = ICONS[name];
@@ -129,10 +137,12 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, fil
                 tabIndex={name === tab || (name === first[0] && !first.includes(tab)) ? 0 : -1}
                 aria-selected={name === tab}
                 aria-controls="main-content"
+                // The whole name does not fit under the icon.
+                aria-label={phone && name === 'branches' ? t('tab.branches') : undefined}
                 onClick={() => setTab(name)}
               >
                 <Icon size={20} aria-hidden />
-                <span>{t(`tab.${name}`)}</span>
+                <span>{t(phone && name === 'branches' ? 'branch.title' : `tab.${name}`)}</span>
                 {count > 0 && <Badge tone={name === 'conflicts' ? 'warning' : 'plain'}>{count}</Badge>}
               </button>
             );

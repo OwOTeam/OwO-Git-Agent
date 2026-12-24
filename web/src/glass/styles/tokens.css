@@ -53,6 +53,8 @@
   --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"JetBrains Mono","Ubuntu Sans Mono","Noto Sans Mono CJK SC",monospace;
   /* src/parts/parts.css 使用的名字 */
   --p-radius:var(--r1); --p-radius-small:var(--r0); --p-radius-button:var(--pill); --p-gap:var(--s2); --p-small:var(--f2); --p-mono:var(--mono);
+  /* 浮层的圆角；字号：标签、代码、小标题、并排的数字、单独的大数字 */
+  --p-radius-float:var(--r3); --p-tiny:var(--f1); --p-code:var(--f2); --p-title:var(--f4); --p-large:var(--f5); --p-big:var(--f6);
   --p-fill:var(--fill); --p-hover:var(--hover); --p-pick:var(--pick); --p-field:var(--field); --p-line:var(--line); --p-control:var(--strong); --p-control-height:var(--ctl); --p-muted:var(--muted);
   --p-accent:var(--act); --p-on-accent:var(--on-act); --p-accent-soft:var(--act-soft); --p-accent-ink:var(--act-ink); --p-time:var(--fast);
   --p-ground:var(--card); --p-inf:var(--inf);

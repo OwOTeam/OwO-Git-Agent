@@ -71,6 +71,11 @@ export function FileTree({ project, opened, onOpen }: Props) {
               go(rows[0]);
             }
             if (event.key === 'Enter' && searching && rows[0]) press(rows[0]);
+            // First the search, then the list on a narrow screen.
+            if (event.key === 'Escape' && state.query) {
+              event.stopPropagation();
+              state.setQuery('');
+            }
           }}
         />
         <IconButton icon={ChevronsDownUp} label={t('tree.fold_all')} onClick={state.foldAll} />

@@ -104,7 +104,11 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
               {t('remote.manage')}
             </Button>
           </div>
-          {state.remote.length > 0 && <ul className="branches">{state.remote.map(row)}</ul>}
+          {state.remote.length > 0 ? (
+            <ul className="branches">{state.remote.map(row)}</ul>
+          ) : (
+            branches.data && <p className="hint">{t(state.filter ? 'branch.no_hits' : 'branch.no_remote')}</p>
+          )}
         </div>
       </section>
       <div className="stack">

@@ -313,7 +313,7 @@ test('compares two branches', async ({ page, world }) => {
   await open(page, world, [repo]);
   await tab(page, 'Branches and backups');
   await choose(page, page.getByRole('listitem').filter({ hasText: /^main/ }), 'Compare with topic');
-  await expect(dialog(page)).toContainText('main has 2 commits that topic does not have. The other way round it is 1.');
+  await expect(dialog(page)).toContainText('Only in main: 2 · only in topic: 1');
   await expect(dialog(page).getByText('feat: three')).toBeVisible();
   await expect(dialog(page).getByText('three.txt').first()).toBeVisible();
 });

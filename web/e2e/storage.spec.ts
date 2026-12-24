@@ -49,7 +49,7 @@ test('shows what takes up the space, and looks into folders', async ({ page, wor
   await expect(window.getByRole('list', { name: 'Largest files' }).getByRole('listitem').first()).toContainText(
     'target/debug/shop',
   );
-  await expect(window.getByRole('list', { name: 'Other work trees' })).toContainText('beside');
+  await expect(window.getByRole('list', { name: 'Other worktrees' })).toContainText('beside');
   await check(page, `${ui}-storage`);
 
   // The chart answers to the pointer, and the list to the keyboard.

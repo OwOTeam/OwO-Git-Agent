@@ -39,7 +39,7 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .facts > div { display: grid; grid-template-columns: minmax(80px, 130px) minmax(0, 1fr); gap: var(--p-gap); }
 .facts dt { color: var(--p-muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
-.login-code { font-family: var(--p-mono); font-size: 1.75rem; font-weight: 600; letter-spacing: 0.08em; user-select: all; }
+.login-code { font-family: var(--p-mono); font-size: var(--p-big); font-weight: 600; letter-spacing: 0.08em; user-select: all; }
 .link-button { display: inline-flex; gap: var(--p-gap); align-items: center; min-height: var(--p-control-height); padding-inline: 16px; border-radius: var(--p-radius-button); background: var(--p-accent); color: var(--p-on-accent); font-weight: 600; text-decoration: none; }
 
 .break-anywhere { overflow-wrap: anywhere; }
@@ -63,10 +63,10 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 /* Who can see a repository, and whose it is */
 .standing { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .standing-mark { display: inline-flex; flex: none; gap: 4px; align-items: center; color: var(--p-muted); font-size: var(--p-small); font-weight: 400; }
-.standing-words { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; color: var(--p-muted); font-size: 0.75rem; line-height: 1.35; white-space: nowrap; }
+.standing-words { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; color: var(--p-muted); font-size: var(--p-tiny); line-height: 1.35; white-space: nowrap; }
 .standing-words > span { display: inline-flex; gap: 3px; align-items: center; }
 :is(.standing-mark, .standing-words) svg { flex: none; }
-.standing-mark__external { padding: 0 5px; border: 1px dashed var(--p-control); border-radius: 5px; font-size: 0.6875rem; line-height: 1.35; }
+.standing-mark__external { padding: 0 5px; border: 1px dashed var(--p-control); border-radius: 5px; font-size: var(--p-tiny); line-height: 1.35; }
 
 /* Parts of a board fill the gaps above them (parts/Packed.tsx) */
 .packed.packed { grid-auto-rows: 4px; grid-auto-flow: row dense; row-gap: 0; align-items: start; }
@@ -85,7 +85,7 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .context-menu button > span { min-width: 0; overflow-wrap: anywhere; }
 .context-menu button > kbd { flex: none; margin-inline-start: auto; padding: 0 0 0 16px; border: 0; background: none; color: var(--p-muted); font: inherit; font-size: var(--p-small); }
 .context-menu hr { width: auto; height: 1px; margin: 4px 12px; border: 0; background: var(--p-line); }
-@media (pointer: coarse) { .context-menu button { min-height: 44px !important; } }
+@media (pointer: coarse) { .context-menu button { min-height: var(--p-control-height) !important; } }
 
 /* More about a link, while the mouse is on it. Each interface gives it a ground. */
 .hover-card__area { display: inline-flex; flex: none; }
@@ -113,7 +113,7 @@ a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13
 
 /* One commit: title, description and facts are blocks of their own */
 .commit-head { display: flex; flex-wrap: wrap; gap: var(--p-gap) 16px; align-items: start; justify-content: space-between; }
-.commit-head h2 { flex: 1 1 16rem; min-width: 0; font-size: 1.125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.commit-head h2 { flex: 1 1 16rem; min-width: 0; font-size: var(--p-title); line-height: 1.4; overflow-wrap: anywhere; }
 .commit-head__actions { display: flex; flex: none; gap: 4px; align-items: center; }
 .commit-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .facts--lines { gap: 0; }
@@ -131,7 +131,7 @@ a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13
 /* While something is held over the window */
 .drop-area { position: fixed; z-index: 90; inset: 0; display: none; place-items: center; padding: 16px; pointer-events: none; }
 .drop-area[data-on] { display: grid; background: var(--p-shade); }
-.drop-area__card { display: grid; gap: 4px; justify-items: center; max-width: 26rem; padding: 24px 32px; border: 2px dashed var(--p-accent); border-radius: 16px; background: var(--p-field); color: var(--p-ink); text-align: center; }
+.drop-area__card { display: grid; gap: 4px; justify-items: center; max-width: 26rem; padding: 24px 32px; border: 2px dashed var(--p-accent); border-radius: var(--p-radius-float); background: var(--p-field); color: var(--p-ink); text-align: center; }
 .drop-area__card > svg { color: var(--p-accent-ink); }
 .drop-area__card > span { color: var(--p-muted); font-size: var(--p-small); }
 
@@ -146,7 +146,7 @@ a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13
 .update-bar::-webkit-progress-value { border-radius: 4px; background: var(--p-accent); }
 .update-bar::-moz-progress-bar { border-radius: 4px; background: var(--p-accent); }
 .update-reasons { display: grid; gap: 4px; list-style: disc; padding-inline-start: 20px; color: var(--p-muted); }
-.restart { max-width: 26rem; margin: auto; padding: 24px 32px; border: 1px solid var(--p-line); border-radius: 16px; background: var(--p-field); color: var(--p-ink); box-shadow: var(--p-shadow); text-align: center; }
+.restart { max-width: min(26rem, calc(100% - 32px)); margin: auto; padding: 24px 32px; border: 1px solid var(--p-line); border-radius: var(--p-radius-float); background: var(--p-field); color: var(--p-ink); box-shadow: var(--p-shadow); text-align: center; }
 .restart[open] { display: grid; gap: 8px; justify-items: center; }
 .restart::backdrop { background: var(--p-shade); }
 .restart > svg { color: var(--p-accent-ink); }
@@ -165,7 +165,7 @@ html[data-desktop] #root { position: fixed; inset: var(--titlebar) 0 0; height: 
 html[data-desktop] :is(.app, .shell) { height: 100%; }
 html[data-desktop] .full { min-height: 100%; }
 html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-block-start: var(--titlebar); }
-.winbar { position: fixed; inset: 0 0 auto; display: flex; gap: 8px; align-items: center; height: var(--titlebar); padding-inline: calc(env(titlebar-area-x, 0px) + 12px) calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); font-size: 0.8125rem; user-select: none; app-region: drag; -webkit-app-region: drag; }
+.winbar { position: fixed; inset: 0 0 auto; display: flex; gap: 8px; align-items: center; height: var(--titlebar); padding-inline: calc(env(titlebar-area-x, 0px) + 12px) calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); font-size: var(--p-code); user-select: none; app-region: drag; -webkit-app-region: drag; }
 .winbar > img { flex: none; }
 .winbar__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

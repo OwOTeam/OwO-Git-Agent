@@ -161,6 +161,26 @@ test('says that an update did not work, and keeps what is typed', async ({ page,
   expect(loads).toBe(0);
 });
 
+/** Settings whose words lie on, or run into, what they belong to. */
+const crowded = (page: Page) =>
+  page.locator('.choice, .choice-row').evaluateAll((rows) =>
+    rows.filter((row) => {
+      const control = row.querySelector('select, input, button, .seg')?.getBoundingClientRect();
+      if (!control) return false;
+      const words = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (words.nextNode()) {
+        if (words.currentNode.parentElement!.closest('select, button, .seg')) continue;
+        range.selectNodeContents(words.currentNode);
+        for (const word of range.getClientRects()) {
+          const apart = word.right <= control.left || word.left >= control.right || word.bottom <= control.top || word.top >= control.bottom;
+          if (!apart) return true;
+        }
+      }
+      return false;
+    }).map((row) => row.textContent),
+  );
+
 const LOOKS = [
   { language: 'en', scheme: 'light', width: 1360 },
   { language: 'zh-CN', scheme: 'dark', width: 1360 },
@@ -184,6 +204,8 @@ for (const look of LOOKS) {
     await page.getByRole('progressbar').or(page.locator('.update-found')).first().scrollIntoViewIfNeeded();
     await page.locator('.update-found summary').click();
     await check(page, `${ui}-updates-${name}-2-found`);
+    await expect(page.getByRole('switch', { name: /^(Start when I sign in|开机后|Beim Anmelden)/ })).toBeVisible();
+    expect(await crowded(page)).toEqual([]);
     installed.now.progress = { stage: 'downloading', received: 41_300_000, total: 98_000_000 };
     await page.reload();
     await showSide(page);

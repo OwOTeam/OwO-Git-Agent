@@ -73,7 +73,7 @@
 .diagram-changes ul { display: grid; gap: var(--v-gap-small); margin: 0; padding: 0; list-style: none; }
 .diagram-changes li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--v-gap-small); align-items: start; overflow-wrap: anywhere; }
 .change-what { color: var(--v-muted); }
-.change-sign { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--v-soft); font-weight: 700; line-height: 1; }
+.change-sign { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--v-soft); font-weight: 600; line-height: 1; }
 .change-sign[data-type='added'] { background: var(--v-add-soft); color: var(--v-add); }
 .change-sign[data-type='removed'] { background: var(--v-del-soft); color: var(--v-del); }
 
@@ -91,7 +91,7 @@
   .md-heads { padding: 0 12px var(--v-gap-small); font-size: var(--v-small); }
   .md__page[data-both] .md-cell { display: block; }
 }
-.md mark { border-radius: 3px; background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.md mark { border-radius: 3px; background: none; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .md-cell--before mark { text-decoration-line: line-through; }
 
 .md-text { padding-block: 6px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -164,7 +164,7 @@
 .code-note { margin: 0; padding: 8px 12px; color: var(--v-muted); font: 400 var(--v-small)/1.5 var(--v-sans); }
 
 /* A field for code, where there are no numbers beside it */
-.code-field { max-height: 24rem; overflow: auto; border: 1px solid var(--v-control); border-radius: var(--v-radius-small); background: var(--v-field); font: 400 0.8125rem/1.6 var(--v-mono); }
+.code-field { max-height: 24rem; overflow: auto; border: 1px solid var(--v-control); border-radius: var(--v-radius-small); background: var(--v-field); font: 400 var(--p-code)/1.6 var(--v-mono); }
 .code-field .editor__colors { min-height: calc(3.2em + 12px); }
 .code-field:has(textarea:focus-visible) { outline: 2px solid var(--v-accent); outline-offset: 1px; }
 

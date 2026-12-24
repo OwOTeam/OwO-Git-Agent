@@ -8,6 +8,7 @@ import { useCardDrop } from '../../logic/cardDrag';
 import { useCardMenu } from '../../logic/cardMenu';
 import { useMenu } from '../../logic/menu';
 import { useOpenTalk } from '../../logic/talk';
+import { useKit } from '../../parts/kit';
 import { Packed } from '../../parts/Packed';
 import { BoardHelp } from '../../features/board/BoardHelp';
 import { CardLabels } from '../../features/board/CardLabels';
@@ -19,6 +20,7 @@ import { Badge, Button, Claim, Dialog, Empty, Field, IconButton, Loading, Proble
 /** What was started, what is left and what was only mentioned. */
 export function BoardView({ project }: { project: Project }) {
   const { t, ago } = useI18n();
+  const { Disclose } = useKit();
   const state = useBoard(project);
   const menu = useMenu();
   const entries = useCardMenu(project, state);
@@ -97,12 +99,11 @@ export function BoardView({ project }: { project: Project }) {
         </Packed>
       </div>
       {dropped.count > 0 && (
-        <details className="more board__dropped">
-          <summary>
-            {t('board.stage_dropped')} {dropped.count}
-          </summary>
-          <Cards column={dropped} state={state} onMenu={onMenu} />
-        </details>
+        <div className="board__dropped">
+          <Disclose summary={`${t('board.stage_dropped')} ${dropped.count}`}>
+            <Cards column={dropped} state={state} onMenu={onMenu} />
+          </Disclose>
+        </div>
       )}
       {state.card && <CardDialog key={state.card.id} project={project} card={state.card} state={state} />}
     </div>

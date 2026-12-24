@@ -13,6 +13,7 @@ import {
   useResolver,
   type WholeChoice,
 } from '../../logic/conflicts';
+import { useKit } from '../../parts/kit';
 import { Badge, Button, Claim, Loading, Problem } from '../components/ui';
 
 interface Props {
@@ -182,6 +183,7 @@ interface BlockProps extends Sides {
 
 function Block({ path, block, total, ours, theirs, text, suggestion, onText }: BlockProps) {
   const { t } = useI18n();
+  const { Disclose } = useKit();
   const decided = text !== undefined;
   const fromAi = suggestion !== undefined && text === suggestion.text;
   const name = t('conflict.number', { number: block.index + 1, total });
@@ -204,10 +206,9 @@ function Block({ path, block, total, ours, theirs, text, suggestion, onText }: B
         <Version letter="b" title={sideTitle(theirs, t)} text={block.theirs} path={path} />
       </div>
       {block.base !== null && (
-        <details className="more">
-          <summary>{t('conflict.before')}</summary>
+        <Disclose summary={t('conflict.before')}>
           <pre className="code">{block.base ? <Code text={block.base} path={path} /> : t('conflict.nothing')}</pre>
-        </details>
+        </Disclose>
       )}
       {suggestion?.reason && (
         <Claim>

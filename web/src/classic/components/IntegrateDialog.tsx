@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Preview, Project, Strategy } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { stopText, useIntegration } from '../../logic/integration';
+import { useKit } from '../../parts/kit';
 import { Badge, Button, Claim, Dialog, Loading, Problem } from './ui';
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 /** Shows what a merge and a rebase would do before either of them runs. */
 export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
   const { t } = useI18n();
+  const { Disclose } = useKit();
   const plan = useIntegration(project, source, onDone);
   const { preview, data, target, blocked, busy } = plan;
   const start = async (strategy: Strategy) => {
@@ -91,15 +93,14 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                 </Option>
               </div>
               {data.changed_on_both.length > 0 && (
-                <details className="more">
-                  <summary>{t('integrate.both', { count: data.changed_on_both.length })}</summary>
+                <Disclose summary={t('integrate.both', { count: data.changed_on_both.length })}>
                   <p className="muted">{t('integrate.both_hint')}</p>
                   <ul className="bullets mono">
                     {data.changed_on_both.map((path) => (
                       <li key={path}>{path}</li>
                     ))}
                   </ul>
-                </details>
+                </Disclose>
               )}
               <div className="explain">
                 <Button icon={MessageCircleQuestion} busy={busy === 'explain'} onClick={plan.explain}>
@@ -114,8 +115,7 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
             </>
           )}
           {data.incoming.length > 0 && (
-            <details className="more">
-              <summary>{t('integrate.incoming', { count: data.behind, source })}</summary>
+            <Disclose summary={t('integrate.incoming', { count: data.behind, source })}>
               <ul className="bullets">
                 {data.incoming.map((commit) => (
                   <li key={commit.id}>
@@ -124,7 +124,7 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclose>
           )}
           <p className="hint">{t('integrate.safe')}</p>
         </>

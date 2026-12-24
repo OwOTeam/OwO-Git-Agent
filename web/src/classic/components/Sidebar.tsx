@@ -94,7 +94,7 @@ export function Sidebar({
   );
 
   return (
-    <nav className="sidebar" aria-label={t('sidebar.label')}>
+    <nav className="sidebar" aria-label={t('sidebar.label')} tabIndex={-1}>
       <header className="sidebar__header">
         {!folded && (
           <>
@@ -129,7 +129,11 @@ export function Sidebar({
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && hits[0]) onSelect(hits[0].id);
-              if (event.key === 'Escape') setQuery('');
+              // First the search, then the list on a narrow screen.
+              if (event.key === 'Escape' && query) {
+                event.stopPropagation();
+                setQuery('');
+              }
             }}
           />
           {query ? (

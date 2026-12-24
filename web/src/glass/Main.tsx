@@ -20,7 +20,7 @@ import { Notices } from './Notices';
 import { kit } from './partsKit';
 import { AddPanel } from './panels/AddPanel';
 import { ProjectPanel } from './panels/ProjectPanel';
-import { SettingsPanel } from './panels/SettingsPanel';
+import { SettingsPanel, SettingsTabs } from './panels/SettingsPanel';
 import { ProjectFrame } from './ProjectFrame';
 import { Sheet } from './Sheet';
 import { Side } from './Side';
@@ -152,6 +152,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
             add: t('add.title'),
             project: edited?.name ?? '',
           }}
+          bar={panel === 'settings' && <SettingsTabs />}
           onClose={closePanel}
           fallback={toggle}
         >

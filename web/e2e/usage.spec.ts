@@ -146,7 +146,7 @@ test('a day of the calendar shows its usage and credit', async ({ page, world, u
   await expect(page.getByRole('heading', { name: title(2) })).toBeInViewport();
   const total = page.locator('.usage-total');
   await expect(total).toContainText('Requests2');
-  await expect(total).toContainText('Of it from the cache27.6K');
+  await expect(total).toContainText('From the cache27.6K');
   await expect(page.getByRole('list', { name: 'By model' }).getByRole('listitem')).toHaveCount(2);
   const left = page.getByRole('list', { name: 'Credit on that day' });
   await expect(left).toContainText('¥50.00 at the start · ¥3.50 used · ¥20.00 paid in');
