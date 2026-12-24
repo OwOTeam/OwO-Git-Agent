@@ -65,7 +65,7 @@
 | FR-32 | Word、PowerPoint、Excel 按内容对比：改了哪个词、哪一页、哪个单元格 | `lib/office`、`features/preview/Office`、`features/preview/Sheets` | `office.test`、`office.spec` |
 | FR-33 | 侧边栏显示当前项目的文件树，带图标和改动标记；打开文件查看，需要时修改 | `git/files.rs`、`lib/tree.ts`、`logic/files.ts`、`features/files` | `work.test`、`tree.spec` |
 | FR-34 | 把项目里的文件夹或 GitHub 的 wiki 当作 wiki 阅读、编辑、提交、推送 | `domain/wiki.rs`、`workspace/wiki.rs`、`lib/wiki.ts`、`logic/wiki.ts`、`features/wiki` | `wiki.rs`、`work.test`、`wiki.spec` |
-| FR-35 | 在 GitHub 上新建仓库，可选择是否推送 | `github/repos.rs`、`workspace/hosting.rs`、`logic/hosting.ts` | `hosting.rs`（模拟 GitHub）、`hub.spec` |
+| FR-35 | 在 GitHub 上新建仓库，可选择是否推送 | `github/repos.rs`、`workspace/hosting.rs`、`logic/hosting.ts` | `publishing.rs`（模拟 GitHub）、`hub.spec` |
 | FR-36 | 查看 CI 的运行和日志，重跑、停止、手动启动 | `domain/workflow.rs`、`github/actions.rs`、`logic/runs.ts` | `hosting.rs`、`hub.spec` |
 | FR-37 | 用标签发布版本：说明、草稿、附件 | `github/releases.rs`、`logic/releases.ts` | `hosting.rs`、`hub.spec` |
 | FR-38 | Issue 和 PR：列出、新建、评论、关闭、合并 | `github/issues.rs`、`github/pulls.rs`、`logic/issues.ts`、`logic/pulls.ts` | `hosting.rs`、`hub.spec` |
@@ -336,6 +336,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - `gh` 给出的令牌在内存里保留 60 秒，否则每次刷新列表都要启动一次 `gh`。登录、登出、换令牌时立即失效。
 - 令牌只发给接口地址。上传附件前核对地址是 `uploads.github.com`；CI 日志在别处，请求时不带令牌。
+- 空闲 4 秒的连接不再使用。服务器会关闭空闲的连接，如果正好在这时发出请求，就不知道对方收到没有，也不能随便重发，于是会显示“无法连接 GitHub”。
 - 还在运行时每 8 秒刷新，否则每分钟一次，窗口不可见时停止。接口额度是每小时 5000 次。
 - 状态归成六种：等待、运行、通过、失败、取消、跳过。只有失败用红色，因为只有它需要处理。
 - 新建仓库前先确认没有 `origin`，免得在 GitHub 上留下空仓库。新建成功而推送失败时，两件事分开说明。

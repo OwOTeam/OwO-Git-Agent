@@ -141,7 +141,7 @@ Git 和服务：
 | 窗口外壳 `desktop/` | `shell.spec`；在屏幕上跑 `electron.spec`，方法见 `desktop/README.md` |
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
 | 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
-| GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
+| GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md` |
 | 重大取舍 | 新增 `docs/adr/` |
 | 目录、命令、约定 | 本文件 |

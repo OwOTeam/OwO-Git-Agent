@@ -38,6 +38,9 @@ use crate::error::{EngineError, Result};
 pub const API: &str = "https://api.github.com";
 const VERSION: &str = "2026-03-10";
 const TIMEOUT: Duration = Duration::from_secs(20);
+/// Shorter than servers usually wait. A connection that rested for longer may
+/// be closed just when it is used again, or belong to a network that is gone.
+const IDLE: Duration = Duration::from_secs(4);
 /// Entries on one page of a list.
 const PAGE: u32 = 20;
 
@@ -55,6 +58,7 @@ impl GitHub {
     pub fn new(base_url: &str, token: String) -> Result<Self> {
         let client = Client::builder()
             .timeout(TIMEOUT)
+            .pool_idle_timeout(IDLE)
             .user_agent("owo-git-agent")
             // A redirect could carry the token to another host.
             .redirect(reqwest::redirect::Policy::none())

@@ -5,151 +5,19 @@
 mod common;
 
 use common::TestRepo;
-use common::hub::{Answer, FakeHub, answer};
+use common::hub::{Answer, FakeHub, answer, not_found, open};
 use owo_git_domain::workflow::LogKind;
-use owo_git_engine::git::PushMode;
 use owo_git_engine::github::{
-    Body, IssueState, ListState, Merge, MergeMethod, MergeState, NewPull, NewRepository, PullState,
+    Body, GitHub, IssueState, ListState, Merge, MergeMethod, MergeState, NewPull, PullState,
     ReleaseText, Review, RunState, Verb,
 };
-use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{NewRemote, Workspace};
 use serde_json::{Value, json};
-use tempfile::TempDir;
-
-async fn open(hub: &FakeHub, repo: &TestRepo) -> (TempDir, Workspace, String) {
-    let folder = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(Home::isolated_in(folder.path()))
-        .unwrap()
-        .with_github(&hub.url, None);
-    workspace.save_github_token("good").await.unwrap();
-    let id = workspace.add(&repo.path).await.unwrap().id;
-    (folder, workspace, id)
-}
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 fn on_github() -> TestRepo {
     let repo = TestRepo::new();
     repo.git(&["remote", "add", "origin", "git@github.com:ann/demo.git"]);
     repo
-}
-
-fn not_found() -> Answer {
-    answer(404, json!({ "message": "Not Found" }))
-}
-
-fn new_remote(owner: &str, name: &str) -> NewRemote {
-    NewRemote {
-        repository: NewRepository {
-            owner: owner.to_owned(),
-            name: name.to_owned(),
-            description: "Demo".to_owned(),
-            private: true,
-        },
-        ssh: false,
-        push: true,
-    }
-}
-
-#[tokio::test]
-async fn a_new_repository_gets_the_commits() {
-    let repo = TestRepo::new();
-    let bare = repo.path.with_file_name("hosted.git");
-    repo.git(&["init", "-q", "--bare", bare.to_str().unwrap()]);
-    let address = bare.to_str().unwrap().to_owned();
-    let hub = FakeHub::start(move |line, body, _| match line {
-        "GET /user" => answer(200, json!({ "login": "ann" })),
-        "GET /user/orgs?per_page=100" => answer(200, json!([{ "login": "club" }])),
-        "POST /orgs/club/repos" if body.contains("taken") => answer(
-            422,
-            json!({
-                "message": "Repository creation failed.",
-                "errors": [{ "message": "name already exists on this account" }],
-            }),
-        ),
-        "POST /orgs/club/repos" => answer(
-            201,
-            json!({ "html_url": "https://github.com/club/demo", "clone_url": address }),
-        ),
-        _ => not_found(),
-    })
-    .await;
-    let (_folder, workspace, id) = open(&hub, &repo).await;
-    let owners = workspace.github_client().await.unwrap().owners().await;
-    let owners: Vec<_> = owners.unwrap().into_iter().map(|one| one.login).collect();
-    assert_eq!(owners, ["ann", "club"]);
-
-    let error = workspace.publish(&id, &new_remote("club", "taken")).await;
-    assert_eq!(error.unwrap_err().code, "github_name_taken");
-    let error = workspace.publish(&id, &new_remote("club", "a b")).await;
-    assert_eq!(
-        error.unwrap_err().code,
-        "github_invalid",
-        "not renamed silently"
-    );
-    let done = workspace.publish(&id, &new_remote("club", "demo")).await;
-    let done = done.unwrap();
-    assert!(done.pushed && done.error.is_none(), "{done:?}");
-    assert_eq!(done.url, "https://github.com/club/demo");
-    assert_eq!(repo.git(&["rev-parse", "origin/main"]), repo.head());
-    let sent = &hub.asked("POST /orgs/club/repos")[1];
-    assert!(sent.contains("\"private\":true"), "{sent}");
-
-    let other = "https://ann:secret@gitlab.com/ann/demo.git";
-    repo.git(&["remote", "set-url", "origin", other]);
-    let error = workspace.on_github(&id).await.err().unwrap();
-    assert_eq!(error.code, "not_on_github");
-    assert_eq!(error.detail, "gitlab.com", "without the password");
-
-    // Refused before GitHub is asked, so nothing empty is left there.
-    let again = workspace.publish(&id, &new_remote("club", "more")).await;
-    assert_eq!(again.unwrap_err().code, "git_remote_exists");
-    assert_eq!(hub.asked("POST /orgs/club/repos").len(), 2);
-}
-
-#[tokio::test]
-async fn a_failed_push_does_not_hide_the_new_repository() {
-    let repo = TestRepo::new();
-    let hub = FakeHub::start(|line, _, _| match line {
-        "GET /user" => answer(200, json!({ "login": "ann" })),
-        "POST /user/repos" => answer(
-            201,
-            json!({ "html_url": "https://github.com/ann/demo", "clone_url": "/nowhere/demo.git" }),
-        ),
-        _ => not_found(),
-    })
-    .await;
-    let (_folder, workspace, id) = open(&hub, &repo).await;
-    let done = workspace.publish(&id, &new_remote("Ann", "demo")).await;
-    let done = done.unwrap();
-    assert!(!done.pushed);
-    assert_eq!(done.error, Some("git_remote_missing"));
-}
-
-#[tokio::test]
-async fn a_new_repository_can_stay_empty() {
-    let repo = TestRepo::new();
-    let bare = repo.path.with_file_name("hosted.git");
-    repo.git(&["init", "-q", "--bare", bare.to_str().unwrap()]);
-    let address = bare.to_str().unwrap().to_owned();
-    let hub = FakeHub::start(move |line, _, _| match line {
-        "GET /user" => answer(200, json!({ "login": "ann" })),
-        "POST /user/repos" => answer(
-            201,
-            json!({ "html_url": "https://github.com/ann/demo", "clone_url": address }),
-        ),
-        _ => not_found(),
-    })
-    .await;
-    let (_folder, workspace, id) = open(&hub, &repo).await;
-    let mut new = new_remote("ann", "demo");
-    new.push = false;
-    let done = workspace.publish(&id, &new).await.unwrap();
-    assert!(!done.pushed && done.error.is_none(), "{done:?}");
-    let on_github = || repo.git(&["ls-remote", "--heads", "origin"]);
-    assert_eq!(on_github(), "", "connected, but nothing was sent");
-    // Pushing later needs nothing else.
-    workspace.push(&id, PushMode::Normal).await.unwrap();
-    assert!(on_github().contains(&repo.head()));
 }
 
 fn run(status: &str, conclusion: Value) -> Value {
@@ -416,4 +284,29 @@ async fn talks_about_issues_and_merges_what_was_seen() {
     let error = workspace.create_pull(&id, &new("main")).await.unwrap_err();
     assert_eq!(error.code, "branch_not_pushed");
     assert_eq!(workspace.create_pull(&id, &new("other")).await.unwrap(), 4);
+}
+
+/// Servers close connections that rest. If that happens just when the next
+/// request is sent, nobody knows whether it arrived, so it is not repeated.
+#[tokio::test]
+async fn a_connection_that_rested_is_not_used_again() {
+    const ONE_ANSWER: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
+    let place = ("ann".to_owned(), "demo".to_owned());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut request = [0; 4096];
+                let _ = socket.read(&mut request).await;
+                let _ = socket.write_all(ONE_ANSWER.as_bytes()).await;
+                // Whoever comes back over this connection finds it closed.
+                let _ = socket.read(&mut request).await;
+            });
+        }
+    });
+    let github = GitHub::new(&url, "token".to_owned()).unwrap();
+    assert!(github.workflows(&place).await.is_ok());
+    tokio::time::sleep(std::time::Duration::from_millis(4500)).await;
+    assert!(github.workflows(&place).await.is_ok());
 }

@@ -2,9 +2,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use serde_json::Value;
+use owo_git_engine::store::Home;
+use owo_git_engine::workspace::Workspace;
+use serde_json::{Value, json};
+use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+
+use super::TestRepo;
 
 pub struct Answer {
     pub status: u16,
@@ -83,4 +88,19 @@ fn is_complete(data: &[u8]) -> bool {
         line.strip_prefix("content-length:")?.trim().parse().ok()
     });
     body.len() >= length.unwrap_or(0)
+}
+
+/// A project in a program that is signed in to `hub`.
+pub async fn open(hub: &FakeHub, repo: &TestRepo) -> (TempDir, Workspace, String) {
+    let folder = tempfile::tempdir().unwrap();
+    let workspace = Workspace::open(Home::isolated_in(folder.path()))
+        .unwrap()
+        .with_github(&hub.url, None);
+    workspace.save_github_token("good").await.unwrap();
+    let id = workspace.add(&repo.path).await.unwrap().id;
+    (folder, workspace, id)
+}
+
+pub fn not_found() -> Answer {
+    answer(404, json!({ "message": "Not Found" }))
 }
