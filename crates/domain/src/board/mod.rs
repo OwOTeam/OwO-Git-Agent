@@ -12,6 +12,7 @@ pub mod lookup;
 pub mod merge;
 mod open;
 pub mod paper;
+mod plain;
 pub mod question;
 pub mod shelf;
 pub mod summary;

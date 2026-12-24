@@ -1,7 +1,7 @@
 //! Reads plans and to-do lists that a project keeps as files. A list becomes
 //! one card for each box, a plan becomes one card with its steps.
 
-use super::leftover::plain;
+use super::plain::{plain, unbracketed};
 use super::shelf::{Candidate, Kind};
 use super::{Finding, Origin, Paper, Reason, Stage, shorten, title};
 use crate::diff::fingerprint;
@@ -117,7 +117,7 @@ fn listed(
             Some(state) => state,
             None => (Stage::Planned, Reason::Listed),
         };
-        let seed = format!("file {}\n{}", file.path, plain(&item.text));
+        let seed = format!("file {}\n{}", file.path, unbracketed(&item.text));
         let same = |id: &String| findings.iter().any(|other| other.id == *id);
         // The same words can be there twice.
         let ids = (0..).map(|again| fingerprint(format!("{seed}\n{again}").as_bytes()));
@@ -239,6 +239,12 @@ mod tests {
         assert_eq!(cards[0].open_steps, ["choose columns"]);
         assert_eq!(cards[0].at, "line Some(5)");
         assert_eq!(cards[2].labels, ["api"]);
+        let marks = found(
+            "TODO.md",
+            "- [ ] Explain `[review]`\n  - [ ] write [done] in [docs](a.md)\n",
+        );
+        assert_eq!(marks[0].title, "Explain [review]");
+        assert_eq!(marks[0].open_steps, ["write [done] in docs"]);
         // Another place or a tick changes nothing about which card it is.
         let moved = found("TODO.md", "- [x] **Export**: as a spreadsheet\n");
         assert_eq!((&moved[0].id, moved[0].stage), (&cards[0].id, Stage::Done));

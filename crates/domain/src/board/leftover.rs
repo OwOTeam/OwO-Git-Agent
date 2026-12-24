@@ -2,6 +2,7 @@
 //! of an answer, and sentences in which the user puts something off.
 
 use super::likeness::parts;
+use super::plain::{plain, room};
 use super::{Reason, Stage, shorten, title};
 
 /// Something that was mentioned but not done.
@@ -272,7 +273,7 @@ fn leftover(lead: &str, text: &str) -> Leftover {
         stage: Stage::Idea,
         labels: Vec::new(),
         title: shorten(title.trim_end_matches([':', '：', '.', ' ']), TITLE_CHARS),
-        quote: shorten(&quote, QUOTE_CHARS),
+        quote: shorten(&quote, room(&quote, QUOTE_CHARS)),
     }
 }
 
@@ -302,22 +303,6 @@ fn labelled(text: &str) -> Option<(&str, &str)> {
         return Some((label, rest.trim_start_matches([':', '：', ' '])));
     }
     None
-}
-
-/// Removes the signs of Markdown: bold, code, headings and link targets.
-pub fn plain(text: &str) -> String {
-    let text = text.trim().trim_start_matches(['#', '-', '*', ' ']);
-    let mut result = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = rest.find("](") {
-        let Some(end) = rest[at..].find(')') else {
-            break;
-        };
-        result.push_str(&rest[..at]);
-        rest = &rest[at + end + 1..];
-    }
-    result.push_str(rest);
-    result.replace(['*', '`', '['], "").trim().to_owned()
 }
 
 #[cfg(test)]

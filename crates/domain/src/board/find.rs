@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use super::leftover;
 use super::open::leftovers;
+use super::plain::plain;
 use super::{Finding, Findings, Origin, Reason, Source, Stage, Talk, shorten, title};
 use crate::diff::fingerprint;
 
@@ -130,7 +130,7 @@ fn first_sentence(text: &str) -> String {
         .find(|line| !line.is_empty() && !line.starts_with('>'))
         .unwrap_or_default();
     let end = line.find(['。', '！', '？', '；']).unwrap_or(line.len());
-    leftover::plain(&line[..end])
+    plain(&line[..end])
 }
 
 pub(super) fn source(talk: &Talk, at: &str, quote: &str) -> Source {
