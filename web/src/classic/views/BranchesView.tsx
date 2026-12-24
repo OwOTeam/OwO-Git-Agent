@@ -136,7 +136,7 @@ function BranchRow({ branch, current, busy, canIntegrate, isSame, onSwitch, onIn
       <div className="branches__text">
         <span className="branches__name mono">
           {branch.name}
-          {branch.current && <Badge tone="primary">{t('branch.current')}</Badge>}
+          {branch.current && <Badge tone="current">{t('branch.current')}</Badge>}
           {branch.upstream_gone && <Badge tone="warning">{t('branch.gone')}</Badge>}
           {branch.behind > 0 && (
             <Badge title={t('sidebar.behind', { count: branch.behind })}>

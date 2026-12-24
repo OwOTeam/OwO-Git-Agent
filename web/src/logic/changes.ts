@@ -36,6 +36,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     selection && `${project.id}:${selection.staged}:${selection.path}`,
     () => api.get<FileDiff>(`${base}/diff`, { path: selection!.path, staged: selection!.staged, untracked }),
     4000,
+    (old, fresh) => old.version === fresh.version,
   );
 
   const act = (name: string, action: () => Promise<unknown>) =>

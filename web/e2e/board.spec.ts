@@ -171,33 +171,118 @@ for (const look of LOOKS) {
   });
 }
 
-test('asks before it reads conversations, and says whose they are', async ({ page, world, ui }) => {
-  const repo = shop(world);
-  talks(world, repo);
-  await open(page, world, [repo]);
+/** As after the installation: nobody has been asked yet. */
+async function notAsked(page: Page) {
   const settings = await call(page, 'GET', '/settings');
   await call(page, 'PUT', '/settings', { ...settings, read_claude: null, read_codex: null });
   await page.reload();
-  await openBoard(page);
-  await expect(page.getByText('Sort your conversations onto the board?')).toBeVisible();
-  await expect(page.locator('.talk-sources')).toContainText('3 conversations');
-  await expect(page.locator('.talk-sources')).toContainText('agents/claude/projects');
-  await expect(card(page, 'Done', 'User list')).toHaveCount(0);
+}
+const QUESTION = 'May this program read the AI conversations on this computer?';
+
+test('asks once for all projects before it reads conversations', async ({ page, world, ui }) => {
+  const repo = shop(world);
+  talks(world, repo);
+  const other = world.repo('other');
+  await open(page, world, [repo, other]);
+  await notAsked(page);
+  await openView(page, 'Board');
+  const question = page.getByRole('dialog', { name: QUESTION });
+  await expect(question).toContainText('Holds for all projects');
+  await expect(question.locator('.talk-sources')).toContainText('3 conversations');
+  await expect(question.locator('.talk-sources')).toContainText('agents/claude/projects');
   await check(page, `${ui}-board-question`);
-  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  // Closing it is no permission: nothing is read, and there are no columns.
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(page.getByText('The board needs your permission first')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Done/ })).toHaveCount(0);
+  expect((await call(page, 'GET', '/settings')).read_claude).toBeNull();
+  await check(page, `${ui}-board-gate`);
+
+  await page.getByRole('button', { name: 'Decide…' }).click();
+  await question.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByText(/^3 conversations read · \d+ cards? on the board$/)).toBeVisible();
   await expect(card(page, 'Done', 'User list')).toBeVisible();
   await expect(page.getByText('from Claude', { exact: true })).toBeVisible();
 
-  // The answer can be changed at any time.
+  // The answer holds everywhere.
+  await page.getByRole('button', { name: /^other/ }).first().click();
+  await openBoard(page);
+  await expect(page.getByRole('heading', { name: /^Done/ })).toBeVisible();
+  await expect(question).toHaveCount(0);
+});
+
+test('without permission the board has only what the user noted, and can ask again', async ({ page, world, ui }) => {
+  const repo = shop(world);
+  talks(world, repo);
+  await open(page, world, [repo]);
+  await notAsked(page);
+  await openView(page, 'Board');
+  const question = page.getByRole('dialog', { name: QUESTION });
+  await question.getByRole('button', { name: 'Do not allow' }).click();
+  await expect(page.getByText('No conversations will be read')).toBeVisible();
+  await expect(card(page, 'Done', 'User list')).toHaveCount(0);
+  await page.getByLabel('Note an idea').fill('Write the manual');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(card(page, 'Ideas', 'Write the manual')).toBeVisible();
+  // It does not come back by itself.
+  await page.reload();
+  await openBoard(page);
+  await expect(card(page, 'Ideas', 'Write the manual')).toBeVisible();
+  await expect(question).toHaveCount(0);
+
+  // What needs the permission asks for it.
+  await page.getByRole('button', { name: 'Read conversations' }).click();
+  await question.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(card(page, 'Done', 'User list')).toBeVisible();
+  await expect(card(page, 'Ideas', 'Write the manual')).toBeVisible();
+
+  // And it can be taken back at any time.
   await page.getByRole('button', { name: 'Change', exact: true }).click();
   const choice = page.getByRole('dialog').getByRole('switch', { name: /Claude/ });
   await expect(choice).toBeChecked();
   await expect(page.getByRole('dialog').getByRole('switch', { name: /Codex/ })).toBeDisabled();
   await check(page, `${ui}-board-sources`);
   await choice.uncheck();
+  await expect(page.getByText('Conversations with Claude are no longer read')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(card(page, 'Done', 'User list')).toHaveCount(0);
   await expect(page.getByText('No conversations are read')).toBeVisible();
+});
+
+test('the question waits for the introduction, and comes back for a card that stayed', async ({ page, world }) => {
+  const repo = shop(world);
+  talks(world, repo);
+  await open(page, world, [repo]);
+  await notAsked(page);
+  const settings = await call(page, 'GET', '/settings');
+  await call(page, 'PUT', '/settings', { ...settings, guide_done: false });
+  await page.reload();
+  const question = page.getByRole('dialog', { name: QUESTION });
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await next.click();
+  await next.click();
+  const tour = page.getByRole('dialog', { name: 'Tour' });
+  while (!(await tour.getByRole('heading', { name: 'Board' }).isVisible())) await next.click();
+  await expect(page.getByText('The board needs your permission first')).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await tour.getByRole('button', { name: 'Skip the tour' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await question.getByRole('button', { name: 'Allow', exact: true }).click();
+
+  // What the user changed stays, but its conversation is closed again.
+  await card(page, 'Done', 'User list').click();
+  await page.getByRole('dialog').getByRole('textbox').first().fill('My user list');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await call(page, 'PUT', '/settings', { ...settings, read_claude: false, read_codex: false });
+  await page.reload();
+  await openBoard(page);
+  await card(page, 'Done', 'My user list').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Conversation|User list/ }).first().click();
+  await page.getByText('Read it here').click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(question).toBeVisible();
 });
 
 test('explains the marks, and cards go straight into a column', async ({ page, world, ui }) => {

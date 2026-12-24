@@ -23,6 +23,8 @@ tempfile = "3.27.0"
 # Changes settings of agents without losing comments.
 toml_edit = "0.25.22"
 portable-pty = "0.9.0"
+# Tells large files apart that cannot be shown. Not used for anything secret.
+md-5 = "0.11.0"
 # Archives are only read, in memory. All of these are written in Rust, so no C
 # compiler is needed on any system.
 bzip2 = "0.6.1"

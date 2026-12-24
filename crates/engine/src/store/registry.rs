@@ -98,6 +98,7 @@ pub fn new_entry(root: &Path) -> RepoEntry {
         ai_policy: AiPolicy::Ask,
         logo: LogoChoice::Auto,
         wiki: None,
+        chat_model: None,
         path,
     }
 }

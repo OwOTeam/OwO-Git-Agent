@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
 import { useFileMenu } from '../../logic/menus';
+import { TooLarge } from '../../features/files/TooLarge';
 import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { Columns } from '../Columns';
@@ -123,6 +124,7 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
             <FileContent project={project} file={changes.file}>
               <Diff
                 diff={diff.data}
+                large={<TooLarge project={project} file={changes.file} />}
                 editing={changes.editing}
                 part={
                   changes.canSplit

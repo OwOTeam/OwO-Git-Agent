@@ -11,6 +11,7 @@ import { useContents, useFrom, type ChangedFile } from '../../logic/content';
 import { FileIcon, FolderIcon } from '../../parts/FileIcon';
 import { useKit, type Tone } from '../../parts/kit';
 import { FileContent } from './FileContent';
+import { FileProblem } from '../files/TooLarge';
 import './archive.css';
 
 const TONES: Record<ArchiveRow['type'], Tone> = {
@@ -30,7 +31,7 @@ interface Props {
 /** What is in an archive, what changed in there, and each file of it. */
 export default function Archive({ project, file }: Props) {
   const { t } = useI18n();
-  const { Button, Empty, Loading, Problem, Views, names } = useKit();
+  const { Button, Empty, Loading, Views, names } = useKit();
   const archive = useArchive(project, file);
   const [everything, setEverything] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export default function Archive({ project, file }: Props) {
     }));
   }, [data, both]);
   if (error?.detail === 'git-lfs') return <p className="preview-note">{t('preview.lfs')}</p>;
-  if (error && !data) return <Problem error={error} onRetry={archive.sides.reload} />;
+  if (error && !data) return <FileProblem {...{ project, file, error }} onRetry={archive.sides.reload} />;
   if (!data) return <Loading />;
 
   const row = rows.find((item) => item.path === chosen);
@@ -205,7 +206,7 @@ function Inside({ project, file, row, attempt, both }: InsideProps) {
 /** Git knows nothing about these files, so they are compared here. */
 function Text({ project, file, type }: Props & { type: ArchiveRow['type'] }) {
   const { t, size } = useI18n();
-  const { Diff, Empty, Loading, Problem, names } = useKit();
+  const { Diff, Empty, Loading, names } = useKit();
   const contents = useContents(project, file);
   const { before = null, after = null } = contents.data ?? {};
   const read = useFrom([before, after], async () => {
@@ -219,7 +220,7 @@ function Text({ project, file, type }: Props & { type: ArchiveRow['type'] }) {
     }
     return plainText(file.path, one, type === 'added' || type === 'removed' ? type : 'context');
   });
-  if (contents.error) return <Problem error={contents.error} onRetry={contents.reload} />;
+  if (contents.error) return <FileProblem {...{ project, file }} error={contents.error} onRetry={contents.reload} />;
   if (!contents.data || read.loading) return <Loading />;
   if (read.data) return <Diff diff={read.data} />;
   const sizes = [before, after].flatMap((blob) => (blob ? [size(blob.size)] : []));

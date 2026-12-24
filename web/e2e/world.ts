@@ -67,7 +67,9 @@ export class Model {
         for (const part of model.reply.match(/[\s\S]{1,12}/g) ?? []) {
           response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`);
         }
-        response.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+        const usage = { prompt_tokens: 1200, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 200 } };
+        const last = { choices: [{ delta: {}, finish_reason: 'stop' }], usage };
+        response.end(`data: ${JSON.stringify(last)}\n\ndata: [DONE]\n\n`);
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

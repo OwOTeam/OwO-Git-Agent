@@ -1,5 +1,6 @@
-import { Cloud, GitBranch, Tag, type LucideIcon } from 'lucide-react';
+import { Check, Cloud, GitBranch, Tag, type LucideIcon } from 'lucide-react';
 import type { Label } from '../api/types';
+import { useI18n } from '../i18n';
 import { useKit, type Tone } from './kit';
 
 const LOOKS: Record<Label['kind'], { icon: LucideIcon; tone: Tone }> = {
@@ -21,21 +22,24 @@ export function readLabel(text: string, remotes: ReadonlySet<string>): Label {
   return { kind: remote ? 'remote' : 'branch', name: text, current: text === 'HEAD' };
 }
 
-/** Names are always complete. Only their number is limited. */
+/** Names are always complete. Only their number is limited. The branch that is checked out comes first and says so. */
 export function Labels({ labels, most = Infinity }: { labels: Label[]; most?: number }) {
   const { Tag, names } = useKit();
+  const { t } = useI18n();
+  const sorted = [...labels].sort((a, b) => Number(b.current) - Number(a.current));
   // One more takes as much room as saying that there is one more.
-  const shown = labels.length <= most + 1 ? labels : labels.slice(0, most);
-  const rest = labels.slice(shown.length);
+  const shown = sorted.length <= most + 1 ? sorted : sorted.slice(0, most);
+  const rest = sorted.slice(shown.length);
   return (
     <span className="labels">
       {shown.map((label) => (
         <Tag
           key={label.kind + label.name}
-          icon={LOOKS[label.kind].icon}
-          tone={label.current ? 'active' : LOOKS[label.kind].tone}
+          icon={label.current ? Check : LOOKS[label.kind].icon}
+          tone={label.current ? 'current' : LOOKS[label.kind].tone}
         >
-          {label.name}
+          <span>{label.name}</span>
+          {label.current && <span className="labels__here">{t('branch.current')}</span>}
         </Tag>
       ))}
       {rest.length > 0 && (

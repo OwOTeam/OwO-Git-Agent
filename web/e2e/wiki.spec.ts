@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { check } from './checks';
+import { check, movedMeanwhile } from './checks';
 import { hosted } from './hub';
 import { call, expect, open, openView, test, type World } from './world';
 
@@ -153,3 +153,18 @@ for (const { language, scheme, width } of LOOKS) {
     await check(page, `${name}-3-edit`);
   });
 }
+
+test('looking again at a page draws nothing twice', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('wiki/Home.md', '# Welcome\n\nSee [[Setup]].\n\n![Plan](plan.svg)\n\n```js\nconst a = 1;\n```\n');
+  repo.write('wiki/Setup.md', '# Setup\n');
+  repo.write('wiki/_Footer.md', 'Back to [[Home]]\n');
+  repo.write('wiki/plan.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40"/></svg>\n');
+  repo.commit('docs: wiki');
+  await open(page, world, [repo]);
+  await openView(page, 'Wiki');
+  await expect(page.getByRole('img', { name: 'Plan' })).toBeVisible();
+  await expect(page.locator('.prose-text .code-keyword')).toBeVisible();
+  await expect(page.getByText('Back to')).toBeVisible();
+  expect(await movedMeanwhile(page, page.locator('.prose-text').first(), '/wiki?')).toBe(0);
+});

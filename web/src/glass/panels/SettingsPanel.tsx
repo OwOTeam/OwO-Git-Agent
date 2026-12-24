@@ -9,6 +9,7 @@ import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
+import { UsageSettings } from '../../features/usage/UsageSettings';
 import { Btn, Field, Loading, Problem, Seg } from '../kit';
 
 export function SettingsPanel() {
@@ -26,6 +27,7 @@ export function SettingsPanel() {
       <div id="settings-panel" role="tabpanel" aria-label={t(`settings.${section ?? 'general'}`)} className="stack">
         {(section ?? 'general') === 'general' && <General />}
         {section === 'models' && <Models />}
+        {section === 'usage' && <UsageSettings />}
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
         {section === 'board' && <TalkSourceSettings />}

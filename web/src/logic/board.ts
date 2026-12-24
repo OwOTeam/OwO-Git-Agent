@@ -3,6 +3,9 @@ import { api } from '../api/client';
 import type { Board, Card, CardSource, Hit, Project, Stage } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { useResource } from '../lib/useResource';
+import { useTalksChanged } from '../lib/changed';
+import { AGENTS } from './agents';
+import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
 import { useTalkSources } from './talkSources';
 
@@ -11,6 +14,9 @@ export const STAGES = ['idea', 'planned', 'doing', 'done'] as const;
 
 /** Finished work piles up. More than this is shown on request. */
 const FIRST_CARDS = 12;
+
+/** The question comes by itself once. Whoever closes it finds a button on the board. */
+let asked = false;
 
 type Words = Pick<Card, 'title' | 'note' | 'stage'>;
 
@@ -38,12 +44,33 @@ export function useBoard(project: Project) {
   const board = latest ?? saved.data;
   const change = (name: string, action: () => Promise<Board>) => run(name, async () => setLatest(await action()));
   const scan = (above?: boolean) => change('scan', () => api.post<Board>(`${base}/scan`, { above: above ?? null }));
+  const { unknown, undecided } = sources;
+  const { page } = useGuide();
+  /** The user has just agreed or refused, and the board follows. */
+  const [following, setFollowing] = useState(false);
+  const started = useRef(false);
   // Reading is cheap after the first time: only files that changed are read.
-  // Another answer about whose conversations may be read counts at once.
-  const allowed = sources.read.join();
   useEffect(() => {
-    void scan();
-  }, [allowed]);
+    if (unknown || started.current) return;
+    started.current = true;
+    if (!undecided) void scan();
+  }, [unknown, undecided]);
+  // The introduction shows the board, too, and must not be interrupted.
+  useEffect(() => {
+    if (!undecided || asked || page !== null) return;
+    asked = true;
+    sources.ask();
+  }, [undecided, page]);
+  useTalksChanged(async (fromQuestion) => {
+    setFollowing(fromQuestion);
+    let found: Board | null = null;
+    await change('scan', async () => (found = await api.post<Board>(`${base}/scan`, { above: null })));
+    setFollowing(false);
+    if (!found || !fromQuestion) return;
+    const { talks, cards }: Board = found;
+    const done = `${t('sources.done', { count: talks })} · ${t('sources.done_cards', { count: cards.length })}`;
+    notify({ tone: 'ok', title: sources.read.length ? done : t('sources.refused') });
+  });
 
   useEffect(() => {
     const text = typed.trim();
@@ -120,9 +147,13 @@ export function useBoard(project: Project) {
     saved,
     board,
     columns: STAGES.map(column),
+    /** What stands in place of the columns until the user has decided. */
+    gate: unknown ? ('loading' as const) : undecided ? ('ask' as const) : following ? ('reading' as const) : null,
     dropped: column('dropped'),
     busy,
     scan,
+    /** From the button: asks first if nothing may be read. */
+    read: () => (sources.read.length ? void scan() : sources.ask()),
     typed,
     setTyped,
     target,
@@ -177,8 +208,6 @@ export function useCard(card: Card, state: BoardState) {
 export function resumeCommand({ agent, talk }: CardSource): string {
   return agent === 'claude' ? `claude --resume ${talk}` : `codex resume ${talk}`;
 }
-
-export const AGENTS = { claude: 'Claude', codex: 'Codex' } as const;
 
 /** The quiet line below a title: where the card comes from and what is left. */
 export function describeCard(card: Card, t: Translate): string {

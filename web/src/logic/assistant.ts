@@ -40,7 +40,7 @@ export function useAssistant(project: Project) {
       const body = { chat: current?.id ?? null, text: text.trim(), language };
       const reply = await assist<Answered>(project, 'chat', body, setAnswer, controller.signal);
       if (reply) {
-        setMessages([...next, { speaker: 'assistant', text: reply.text }]);
+        setMessages([...next, { speaker: 'assistant', text: reply.text, source: reply.source }]);
         setCurrent(reply.chat);
         void chats.reload();
       } else giveBack();
@@ -109,6 +109,7 @@ export function useAssistant(project: Project) {
     });
   };
   return {
+    project,
     messages,
     question,
     setQuestion,

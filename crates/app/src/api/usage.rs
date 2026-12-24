@@ -1,0 +1,44 @@
+//! What the models used and cost.
+
+use axum::Router;
+use axum::extract::{Query, State};
+use axum::routing::{get, put};
+use owo_git_domain::prices::Price;
+use owo_git_engine::workspace::UsageView;
+use serde::Deserialize;
+
+use super::{App, DONE, Done, Json, Reply, reply};
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/usage", get(usage))
+        .route("/usage/price", put(set_price))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UsageQuery {
+    /// Up to and including today.
+    days: i64,
+    /// Minutes the clock of the user is ahead of UTC.
+    offset: i64,
+}
+
+async fn usage(State(app): State<App>, Query(query): Query<UsageQuery>) -> Reply<UsageView> {
+    reply(app.workspace.usage(query.days, query.offset)?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PriceRequest {
+    provider: String,
+    model: String,
+    /// Without it, the published price counts again.
+    price: Option<Price>,
+}
+
+async fn set_price(State(app): State<App>, Json(body): Json<PriceRequest>) -> Done {
+    app.workspace
+        .set_price(&body.provider, &body.model, body.price)?;
+    DONE
+}

@@ -2,7 +2,8 @@ import { Archive, BookOpen, MessageSquare, SquareArrowRight, Trash2 } from 'luci
 import type { Card, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MenuEntry } from '../lib/menu';
-import { AGENTS, STAGES, type BoardState } from './board';
+import { AGENTS } from './agents';
+import { STAGES, type BoardState } from './board';
 import { useOpenTalk } from './talk';
 
 /** A card can come from many conversations. The latest are the useful ones. */

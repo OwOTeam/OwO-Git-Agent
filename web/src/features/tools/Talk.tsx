@@ -1,7 +1,7 @@
 import { ChevronUp, ExternalLink } from 'lucide-react';
 import type { CardSource, Project, TalkPage } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENTS } from '../../logic/board';
+import { AGENTS } from '../../logic/agents';
 import { useOpenTalk, useTalk } from '../../logic/talk';
 import { useKit } from '../../parts/kit';
 import { Answer } from '../chats/Answer';

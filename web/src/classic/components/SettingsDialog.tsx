@@ -9,6 +9,7 @@ import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
+import { UsageSettings } from '../../features/usage/UsageSettings';
 import { Badge, Button, Dialog, Field, Loading, Problem } from './ui';
 
 interface Props {
@@ -38,6 +39,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
       <div role="tabpanel" aria-label={t(`settings.${section}`)} className="settings">
         {section === 'general' && <General />}
         {section === 'models' && <Models />}
+        {section === 'usage' && <UsageSettings />}
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
         {section === 'board' && <TalkSourceSettings />}

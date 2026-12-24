@@ -1,11 +1,12 @@
 //! OpenAI through its Responses API, which OpenAI recommends for new projects.
 
 use async_trait::async_trait;
+use owo_git_domain::usage::Tokens;
 use serde_json::{Value, json};
 
 use super::http::{Http, status_error};
 use super::{
-    Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
+    Bill, Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
     report,
 };
 use crate::error::{EngineError, Result};
@@ -59,6 +60,19 @@ impl OpenAi {
     }
 }
 
+/// `input_tokens` includes what was read from the cache or written to it.
+fn tokens(usage: &Value) -> Option<Tokens> {
+    let all = usage["input_tokens"].as_u64()?;
+    let part = |name: &str| usage["input_tokens_details"][name].as_u64().unwrap_or(0);
+    let (cached, cache_write) = (part("cached_tokens"), part("cache_write_tokens"));
+    Some(Tokens {
+        input: all.saturating_sub(cached + cache_write),
+        cached,
+        cache_write,
+        output: usage["output_tokens"].as_u64().unwrap_or(0),
+    })
+}
+
 /// Older models refuse the `reasoning` field.
 fn thinks(model: &str) -> bool {
     !(model.starts_with("gpt-4") || model.starts_with("gpt-3") || model.starts_with("chatgpt"))
@@ -66,12 +80,22 @@ fn thinks(model: &str) -> bool {
 
 #[async_trait]
 impl LanguageModel for OpenAi {
-    async fn ask(&self, request: &Request, progress: &ProgressSender) -> Result<String> {
+    async fn ask(
+        &self,
+        request: &Request,
+        progress: &ProgressSender,
+        bill: &mut Bill,
+    ) -> Result<String> {
         let mut stream = self.http.stream("/responses", &self.body(request)).await?;
         let mut reply = String::new();
         let mut refused = false;
+        bill.reached = true;
         report(progress, Progress::Thinking).await?;
         while let Some(event) = stream.next().await? {
+            // Only the last event has it, whether the answer is complete or not.
+            if let Some(tokens) = tokens(&event["response"]["usage"]) {
+                bill.tokens = Some(tokens);
+            }
             match event["type"].as_str().unwrap_or_default() {
                 "response.output_text.delta" => {
                     let text = event["delta"].as_str().unwrap_or_default().to_owned();

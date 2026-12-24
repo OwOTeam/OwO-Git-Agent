@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { formatOf, hasSource, type Format } from '../../lib/formats';
 import { useContents, type ChangedFile, type Contents } from '../../logic/content';
 import { useKit } from '../../parts/kit';
+import { FileProblem } from '../files/TooLarge';
 
 export interface PreviewProps extends Contents {
   project: Project;
@@ -83,9 +84,9 @@ function Preview({
   format: Exclude<Format, 'archive'>;
 }) {
   const { t } = useI18n();
-  const { Loading, Problem } = useKit();
+  const { Loading } = useKit();
   const contents = useContents(project, file);
-  if (contents.error) return <Problem error={contents.error} onRetry={contents.reload} />;
+  if (contents.error) return <FileProblem {...{ project, file }} error={contents.error} onRetry={contents.reload} />;
   if (!contents.data) return <Loading />;
   if (contents.data.elsewhere) return <p className="preview-note">{t('preview.lfs')}</p>;
   const Shown = PREVIEWS[format];

@@ -10,6 +10,7 @@ use owo_git_domain::status::Status;
 use owo_git_engine::EngineError;
 use owo_git_engine::archive::Listing;
 use owo_git_engine::git::{Operation, Place};
+use owo_git_engine::measure::Facts;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -20,6 +21,7 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/status", get(status))
         .route("/projects/{id}/diff", get(diff))
         .route("/projects/{id}/content", get(content))
+        .route("/projects/{id}/facts", get(facts))
         .route("/projects/{id}/archive", get(archive))
         .route("/projects/{id}/archive/file", get(archive_file))
         .route("/projects/{id}/edit", post(edit))
@@ -91,6 +93,37 @@ async fn content(
     let place = place_of(query.place, query.commit)?;
     let git = app.workspace.git(&id)?;
     Ok(raw(git.content(&query.path, &place).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FactsQuery {
+    path: String,
+    place: PlaceName,
+    commit: Option<String>,
+    /// Path inside of the file, if that is an archive.
+    entry: Option<String>,
+    /// Takes a while for a large file, so it is asked for separately.
+    md5: bool,
+}
+
+/// Size and checksum, also of files that are too large to be sent.
+async fn facts(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<FactsQuery>,
+    headers: HeaderMap,
+) -> Reply<Facts> {
+    let place = place_of(query.place, query.commit)?;
+    let git = app.workspace.git(&id)?;
+    reply(match query.entry {
+        None => git.facts(&query.path, &place, query.md5).await?,
+        Some(entry) => {
+            let password = password(&headers)?;
+            git.archive_facts(&query.path, &place, password, entry, query.md5)
+                .await?
+        }
+    })
 }
 
 fn place_of(name: PlaceName, commit: Option<String>) -> Result<Place, EngineError> {

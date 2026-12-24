@@ -154,7 +154,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
           <>
             <div className="heading">
               <h2>{chosen.name}</h2>
-              {chosen.current && <span className="tag ok">{t('branch.current')}</span>}
+              {chosen.current && <span className="tag current">{t('branch.current')}</span>}
               {chosen.upstream_gone && <span className="tag open">{t('branch.gone')}</span>}
               <IconBtn icon={Ellipsis} label={t('git.more')} onClick={(event) => openMenu(event, chosen)} />
             </div>
@@ -206,7 +206,7 @@ function BranchRow({ branch, current, onSelect, onMenu }: RowProps) {
         <span className="two">
           <span className="top-line">
             <span className="name unclipped">{branch.name}</span>
-            {branch.current && <span className="tag ok">{t('branch.current')}</span>}
+            {branch.current && <span className="tag current">{t('branch.current')}</span>}
           </span>
           <span className="small muted">
             {branch.subject} · {ago(branch.date)}

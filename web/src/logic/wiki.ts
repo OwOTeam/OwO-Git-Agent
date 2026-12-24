@@ -4,7 +4,8 @@ import type { Project, Status, Wiki, WikiPage, WikiPlace } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import { mimeOf } from '../lib/formats';
-import { useResource } from '../lib/useResource';
+import type { PageLink } from '../lib/markdown';
+import { sameContent, useResource } from '../lib/useResource';
 import { findPage } from '../lib/wiki';
 import { hasDraft, useText } from './files';
 import { useAction, useShell } from './shell';
@@ -22,12 +23,19 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
   const [place, setPlace] = useState<WikiPlace>(() =>
     localStorage.getItem(PLACE_KEY + project.id) === 'github' ? 'github' : 'project',
   );
-  const wiki = useResource(`${project.id}:${place}:${project.wiki}`, () => api.get<Wiki>(base, { place }), 10_000);
+  const wiki = useResource(
+    `${project.id}:${place}:${project.wiki}`,
+    () => api.get<Wiki>(base, { place }),
+    10_000,
+    sameContent,
+  );
   const [chosen, choose] = useState<string | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const { data } = wiki;
   const pages = data?.pages ?? [];
+  // The same function for the same page, or the page would be drawn again and its pictures with it.
+  const links = useMemo(() => new Map<string, (address: string) => PageLink | null>(), [data]);
   const special = (kind: WikiPage['kind']) => pages.find((page) => page.kind === kind);
   const page = pages.find((item) => item.path === chosen) ?? special('home') ?? pages.find((item) => item.kind === 'page');
   const reload = async () => {
@@ -79,7 +87,11 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     busy,
     reload,
     isChanged: (path: string) => data?.changed.includes(path) || hasDraft(wikiKey(project, place, path)),
-    link: (from: string) => (address: string) => findPage(address, from, pages, data?.url ?? null),
+    link: (from: string) => {
+      const known = links.get(from) ?? ((address: string) => findPage(address, from, pages, data?.url ?? null));
+      links.set(from, known);
+      return known;
+    },
     chooseFolder: (folder: string) =>
       run('folder', async () => {
         await api.put(`/projects/${project.id}`, { ...project, wiki: folder });

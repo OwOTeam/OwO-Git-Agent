@@ -7,8 +7,8 @@ use zip::ZipArchive;
 use zip::result::ZipError;
 
 use super::{
-    Entry, LARGEST, Listing, MOST_BYTES, MOST_ENTRIES, broken, check_size, checksum, checksum_of,
-    clean, endless, missing, password_needed, password_wrong, read_all,
+    Entry, LARGEST, Listing, MOST_BYTES, MOST_ENTRIES, Unpacked, broken, check_size, checksum,
+    checksum_of, clean, endless, missing, password_needed, password_wrong, read_all,
 };
 use crate::error::{EngineError, Result};
 
@@ -54,7 +54,7 @@ pub fn list(bytes: &[u8], password: Option<&str>) -> Result<Listing> {
     })
 }
 
-pub fn read(bytes: &[u8], password: Option<&str>, path: &str) -> Result<Vec<u8>> {
+pub fn read<T: Unpacked>(bytes: &[u8], password: Option<&str>, path: &str) -> Result<T> {
     let mut zip: Zip = ZipArchive::new(Cursor::new(bytes)).map_err(broken)?;
     let index = (0..zip.len()).rev().find(|index| {
         zip.by_index_data(*index).is_ok_and(|entry| {
@@ -65,9 +65,9 @@ pub fn read(bytes: &[u8], password: Option<&str>, path: &str) -> Result<Vec<u8>>
     content(&mut zip, index.ok_or_else(|| missing(path))?, password)
 }
 
-fn content(zip: &mut Zip, index: usize, password: Option<&str>) -> Result<Vec<u8>> {
+fn content<T: Unpacked>(zip: &mut Zip, index: usize, password: Option<&str>) -> Result<T> {
     let entry = zip.by_index_data(index).map_err(broken)?;
-    check_size(entry.size())?;
+    check_size(entry.size(), T::LIMIT)?;
     let locked = entry.encrypted();
     let refused = |error: ZipError| match error {
         ZipError::InvalidPassword => password_wrong(),
@@ -101,7 +101,7 @@ fn check_password(
         .filter(|(entry, _)| entry.locked && entry.size > 0)
         .min_by_key(|(entry, _)| entry.size);
     if let Some((_, index)) = smallest {
-        content(zip, *index, Some(password))?;
+        content::<Vec<u8>>(zip, *index, Some(password))?;
     }
     Ok(())
 }
@@ -122,7 +122,7 @@ fn add_checksums(
             return Err(endless());
         }
         // Files can have passwords of their own. Those stay unknown.
-        match content(zip, *index, Some(password)) {
+        match content::<Vec<u8>>(zip, *index, Some(password)) {
             Ok(content) => entry.checksum = Some(checksum_of(&content)),
             Err(EngineError {
                 code: "archive_password_wrong",

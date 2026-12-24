@@ -12,6 +12,7 @@ const TONES = {
   problem: 'danger',
   open: 'plain',
   tag: 'tag',
+  current: 'current',
 } as const;
 
 /** The shared parts in OwO style. */

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { Project } from '../../api/types';
 import { Answer } from '../../features/chats/Answer';
 import { ChatList } from '../../features/chats/ChatList';
+import { ModelButton, SourceLine } from '../../features/chats/ModelPicker';
 import { useI18n } from '../../i18n';
 import { useAssistant } from '../../logic/assistant';
 import { Button, Claim, IconButton, Loading } from './ui';
@@ -55,6 +56,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
           ) : (
             <Claim key={index}>
               <Answer text={message.text} />
+              <SourceLine source={message.source} />
             </Claim>
           ),
         )}
@@ -96,6 +98,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
             {t('assistant.stop')}
           </Button>
         )}
+        <ModelButton project={project} disabled={answer !== null} />
       </form>
     </aside>
   );

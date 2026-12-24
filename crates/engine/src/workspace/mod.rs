@@ -15,6 +15,7 @@ mod signing;
 mod skills;
 mod talk;
 mod terminals;
+mod usage;
 mod wiki;
 
 use std::collections::HashMap;
@@ -37,10 +38,12 @@ pub use providers::{ProviderChange, ProviderView};
 pub use signing::{SigningChange, SigningState};
 pub use talk::TalkPage;
 pub use terminals::TerminalView;
+pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};
 
 use crate::error::{EngineError, Result};
 use crate::git::{Git, OperationKind, PushMode};
+use crate::ledger::Ledger;
 use crate::store::{Home, Registry, SecretStore, new_entry, read_json, write_json};
 use fetching::FetchState;
 use providers::ProviderSettings;
@@ -71,6 +74,7 @@ pub struct Workspace {
     /// Program that opens conversations in the Claude app.
     claude: std::path::PathBuf,
     terminals: terminals::Terminals,
+    ledger: Ledger,
 }
 
 /// Locks by project id.
@@ -138,6 +142,7 @@ impl Workspace {
             boards: board::Boards::new(&home),
             claude: talk::locate_claude(),
             terminals: terminals::Terminals::default(),
+            ledger: Ledger::open(&home)?,
             home,
         })
     }

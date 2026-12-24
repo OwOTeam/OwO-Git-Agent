@@ -34,7 +34,7 @@ export interface Answer {
   option: string;
 }
 
-export const SECTIONS = ['general', 'models', 'signing', 'skills', 'board'] as const;
+export const SECTIONS = ['general', 'models', 'usage', 'signing', 'skills', 'board'] as const;
 export type SettingsSection = (typeof SECTIONS)[number];
 
 export interface Shell {
@@ -50,6 +50,8 @@ export interface Shell {
   /** The same with something to enter or choose. `null` means cancelled. */
   ask: (question: Question) => Promise<Answer | null>;
   question: (Question & { answer: (answer: Answer | null) => void }) | null;
+  /** Saves something about a project, and shows it everywhere. */
+  changeProject: (project: Project, change: Partial<Project>) => Promise<void>;
   /** Asks whether a cloud model may see the code of a project. */
   consent: { project: Project; provider: string; answer: (policy: AiPolicy | null) => void } | null;
   /** Runs an AI feature: asks for consent first when it is needed. */
@@ -169,6 +171,14 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   );
   const confirm = useCallback(async (next: Question) => (await ask(next)) !== null, [ask]);
 
+  const changeProject = useCallback<Shell['changeProject']>(
+    async (project, change) => {
+      await api.put(`/projects/${project.id}`, { ...project, ...change });
+      await onProjectChanged();
+    },
+    [onProjectChanged],
+  );
+
   const assist = useCallback<Shell['assist']>(
     async (project, feature, body, onText, signal) => {
       const run = () => follow<never>(`/projects/${project.id}/assist/${feature}`, body, onText, signal);
@@ -182,12 +192,11 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
         );
         setConsent(null);
         if (!policy) return null;
-        await api.put(`/projects/${project.id}`, { ...project, ai_policy: policy });
-        await onProjectChanged();
+        await changeProject(project, { ai_policy: policy });
         return policy === 'allow' ? run() : null;
       }
     },
-    [onProjectChanged],
+    [changeProject],
   );
 
   const saveSettings = useCallback(
@@ -219,11 +228,26 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       ask,
       question,
       consent,
+      changeProject,
       assist,
       section,
       openSettings,
     }),
-    [settings, saveSettings, notices, notify, dismiss, fail, confirm, ask, question, consent, assist, section],
+    [
+      settings,
+      saveSettings,
+      notices,
+      notify,
+      dismiss,
+      fail,
+      confirm,
+      ask,
+      question,
+      consent,
+      changeProject,
+      assist,
+      section,
+    ],
   );
   return <Context value={value}>{children}</Context>;
 }

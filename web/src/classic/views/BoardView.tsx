@@ -2,14 +2,15 @@ import { Info, MessageSquare, NotebookPen, NotebookText, Plus, RefreshCw, Square
 import { useState, type MouseEvent } from 'react';
 import type { Card, Project, Stage } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENTS, STAGES, cardMark, describeCard, useBoard, useCard, type BoardState } from '../../logic/board';
+import { AGENTS } from '../../logic/agents';
+import { STAGES, cardMark, describeCard, useBoard, useCard, type BoardState } from '../../logic/board';
 import { useCardMenu } from '../../logic/cardMenu';
 import { useMenu } from '../../logic/menu';
 import { useOpenTalk } from '../../logic/talk';
 import { Packed } from '../../parts/Packed';
 import { BoardHelp } from '../../features/board/BoardHelp';
 import { StagePick } from '../../features/board/StagePick';
-import { ReadFrom, TalkQuestion } from '../../features/board/TalkSources';
+import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
 import { Badge, Button, Claim, Dialog, Empty, Field, IconButton, Loading, Problem } from '../components/ui';
 
 /** What was started, what is left and what was only mentioned. */
@@ -23,6 +24,7 @@ export function BoardView({ project }: { project: Project }) {
   if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
   if (!board) return <Loading />;
   const reading = busy === 'scan';
+  if (state.gate) return <TalkGate state={state} />;
   return (
     <div className="board">
       <div className="board__top">
@@ -33,9 +35,9 @@ export function BoardView({ project }: { project: Project }) {
               ? t('board.scanning')
               : board.scanned_at && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
           </p>
-          {!state.sources.undecided && <ReadFrom state={state.sources} />}
+          <ReadFrom state={state.sources} />
           <BoardHelp />
-          <Button icon={RefreshCw} busy={reading} disabled={!state.sources.read.length} onClick={() => state.scan()}>
+          <Button icon={RefreshCw} busy={reading} disabled={!state.sources.found.length} onClick={state.read}>
             {t('board.scan')}
           </Button>
           {state.summarizing ? (
@@ -50,7 +52,6 @@ export function BoardView({ project }: { project: Project }) {
         </div>
       </div>
       <div className="board__notes">
-        {state.sources.undecided && <TalkQuestion state={state.sources} />}
         {board.above && (
           <label className="check">
             <input
@@ -77,7 +78,7 @@ export function BoardView({ project }: { project: Project }) {
             </Button>
           </Claim>
         )}
-        {board.cards.length === 0 && !reading && !state.sources.undecided && (
+        {board.cards.length === 0 && !reading && (
           <Empty icon={NotebookPen} title={t('board.none')}>
             <p>{t('board.none_text')}</p>
           </Empty>

@@ -21,6 +21,16 @@ pub struct RepoEntry {
     /// Folder with the wiki. `None` means it is looked for.
     #[serde(default)]
     pub wiki: Option<String>,
+    /// Answers questions about this project. `None` means the usual model.
+    #[serde(default)]
+    pub chat_model: Option<ModelChoice>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelChoice {
+    pub provider: String,
+    pub model: String,
 }
 
 /// Which picture stands for a project.

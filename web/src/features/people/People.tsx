@@ -32,6 +32,7 @@ function Charts({ data, branch }: { data: Contributors; branch: string | null })
   const highest = (bars: Share['bars']) => Math.max(...bars.map((bar) => bar[measure]));
   const highestOfOne = Math.max(1, ...shares.map((share) => highest(share.bars)));
   const title = t(`people.${measure}`);
+  const charted = useCharted(measure);
   return (
     <div className="people">
       <div className="people__filters">
@@ -52,7 +53,7 @@ function Charts({ data, branch }: { data: Contributors; branch: string | null })
         <p className={names.muted}>
           {t('people.period', { from: day(all[0]!.from), to: day(all.at(-1)!.to), branch: branch ?? 'HEAD' })}
         </p>
-        <Bars large bars={all} measure={measure} highest={highest(all)} label={t('people.chart', { measure: title })} />
+        <Bars large {...charted(all)} highest={highest(all)} label={t('people.chart', { measure: title })} />
       </Card>
       {sorted.length === 0 && <p className={names.muted}>{t('people.none_in_range')}</p>}
       <ol className="people__list" aria-label={t('people.title')}>
@@ -79,6 +80,7 @@ function PersonCard({ share, place, measure, highest }: CardProps) {
   const { t, number } = useI18n();
   const { Card, names } = useKit();
   const { person } = share;
+  const charted = useCharted(measure);
   return (
     <Card>
       <div className="person">
@@ -101,13 +103,21 @@ function PersonCard({ share, place, measure, highest }: CardProps) {
         <span className="person__removed">−{number(share.removed)}</span>
       </p>
       <Bars
-        bars={share.bars}
-        measure={measure}
+        {...charted(share.bars)}
         highest={highest}
         label={t('people.chart_of', { name: person.name, measure: t(`people.${measure}`) })}
       />
     </Card>
   );
+}
+
+/** The bars of one measure, and how to say it. */
+function useCharted(measure: Measure) {
+  const { t, number } = useI18n();
+  return (bars: Share['bars']) => ({
+    bars: bars.map((bar) => ({ from: bar.from, to: bar.to, value: bar[measure] })),
+    tell: (value: number) => t(`people.${measure}_count`, { count: value, number: number(value) }),
+  });
 }
 
 /** Two letters of a name in letters, one sign of a name in Chinese. */

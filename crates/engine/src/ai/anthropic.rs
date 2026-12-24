@@ -2,15 +2,17 @@
 
 use anthropic::types::beta::messages::{
     BetaEffortLevel, BetaFallbacksParam, BetaJsonOutputFormat, BetaMessageParam, BetaOutputConfig,
-    BetaStopReason, MessageCreateParams,
+    BetaStopReason, BetaUsage, MessageCreateParams,
 };
 use anthropic::types::models::ModelListParams;
 use anthropic::{ApiErrorKind, CallError, Client, StreamError};
 use async_trait::async_trait;
+use owo_git_domain::prices::is_model;
+use owo_git_domain::usage::Tokens;
 
 use super::http::status_error;
 use super::{
-    Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
+    Bill, Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
     report,
 };
 use crate::error::{EngineError, Result};
@@ -102,10 +104,16 @@ fn has_fallback(model: &str) -> bool {
 
 #[async_trait]
 impl LanguageModel for Anthropic {
-    async fn ask(&self, request: &Request, progress: &ProgressSender) -> Result<String> {
+    async fn ask(
+        &self,
+        request: &Request,
+        progress: &ProgressSender,
+        bill: &mut Bill,
+    ) -> Result<String> {
         let messages = self.client.beta().messages();
         let call = messages.create_stream(self.params(request)).accumulate();
         let mut stream = call.await.map_err(call_error)?;
+        bill.reached = true;
         report(progress, Progress::Thinking).await?;
         while let Some(event) = stream.try_next().await.map_err(stream_error)? {
             if let Some(text) = event.text_delta() {
@@ -114,6 +122,12 @@ impl LanguageModel for Anthropic {
             }
         }
         let message = stream.final_message().await.map_err(stream_error)?;
+        bill.tokens = Some(tokens(&message.usage));
+        // The one that was asked may have declined, see `has_fallback`.
+        let answered: &str = message.model.as_ref();
+        if !is_model(answered, &self.model) {
+            bill.model = Some(answered.to_owned());
+        }
         match message.stop_reason {
             Some(BetaStopReason::Refusal) => Err(EngineError::code("ai_refused")),
             Some(BetaStopReason::MaxTokens) => Err(EngineError::code("ai_reply_cut")),
@@ -135,6 +149,17 @@ impl LanguageModel for Anthropic {
             names.push(model.id);
         }
         Ok(names)
+    }
+}
+
+/// `input_tokens` is only what did not come from the cache.
+fn tokens(usage: &BetaUsage) -> Tokens {
+    let count = |number: Option<i64>| u64::try_from(number.unwrap_or(0)).unwrap_or(0);
+    Tokens {
+        input: count(Some(usage.input_tokens)),
+        cached: count(usage.cache_read_input_tokens),
+        cache_write: count(usage.cache_creation_input_tokens),
+        output: count(Some(usage.output_tokens)),
     }
 }
 

@@ -27,6 +27,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 代码编辑器使用 [CodeMirror](https://codemirror.net) 6（`@codemirror/*`）及其语法解析器 Lezer（`@lezer/*`）、`style-mod`、`w3c-keyname`、`crelt`，都是 MIT 许可，Copyright (c) 2018-2021 Marijn Haverbeke 等，条款同上。各包的版本见 `web/package-lock.json`。
 
+MD5 由 `md-5`（MIT 或 Apache-2.0，RustCrypto）计算。
+
 读取压缩包使用 `zip`（MIT，Copyright (c) 2014 Mathijs van de Nes）、`sevenz-rust2` 和 `lzma-rust2`（Apache-2.0）、`tar`、`flate2`、`bzip2`（MIT 或 Apache-2.0）、`encoding_rs`（Apache-2.0 或 MIT，数据部分 BSD-3-Clause）。各包的版本见 `Cargo.lock`。
 
 Apache-2.0 全文：<https://www.apache.org/licenses/LICENSE-2.0>

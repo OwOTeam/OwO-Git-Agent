@@ -1,6 +1,8 @@
 import { useI18n } from '../../i18n';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
+import { TalkConsent } from '../board/TalkSources';
+import { ModelWindow } from '../chats/ModelPicker';
 import { Compare } from './Compare';
 import { FileStory } from './FileStory';
 import { Remotes } from './Remotes';
@@ -15,6 +17,7 @@ export function Tools() {
   const { tool, close } = useTools();
   const { Window } = useKit();
   if (!tool) return null;
+  if (tool.kind === 'consent') return <TalkConsent onClose={close} />;
   const { project } = tool;
   switch (tool.kind) {
     case 'compare':
@@ -29,6 +32,8 @@ export function Tools() {
           <FileStory project={project} path={tool.path} commit={tool.commit} view={tool.view} />
         </Window>
       );
+    case 'model':
+      return <ModelWindow project={project} onClose={close} />;
     case 'tidy':
       return <Tidy project={project} onClose={close} />;
     case 'remotes':

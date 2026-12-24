@@ -7,8 +7,8 @@ use lzma_rust2::XzReader;
 use ruzstd::decoding::StreamingDecoder;
 
 use super::{
-    Entry, Listing, MOST_BYTES, MOST_ENTRIES, broken, checksum, checksum_of, clean, endless,
-    missing, read_all,
+    Entry, Listing, MOST_BYTES, MOST_ENTRIES, Unpacked, broken, checksum, checksum_of, clean,
+    endless, missing, read_all,
 };
 use crate::error::{EngineError, Result};
 
@@ -62,7 +62,7 @@ pub fn list(name: &str, bytes: &[u8]) -> Result<Listing> {
     Ok(listing(kind, entries, false))
 }
 
-pub fn read(name: &str, bytes: &[u8], path: &str) -> Result<Vec<u8>> {
+pub fn read<T: Unpacked>(name: &str, bytes: &[u8], path: &str) -> Result<T> {
     let (_, reader) = unpack(bytes)?;
     let (is_tar, reader) = look(name, reader)?;
     if !is_tar {
@@ -74,7 +74,7 @@ pub fn read(name: &str, bytes: &[u8], path: &str) -> Result<Vec<u8>> {
         // The last one counts: files are replaced by adding them again.
         if shown(&item).as_deref() == Some(path) {
             found = Some(match item.link_name_bytes() {
-                Some(target) => target.into_owned(),
+                Some(target) => read_all(&target[..]).map_err(refused)??,
                 None => read_all(item).map_err(refused)??,
             });
         }

@@ -26,3 +26,16 @@ export function useHostingChanged(run: () => void) {
     return () => removeEventListener(HOSTING, run);
   }, [run]);
 }
+
+const TALKS = 'owo-talks';
+
+/** Tells the board that another answer about conversations has been saved, and whether it was asked for in the question. */
+export const announceTalks = (asked: boolean) => dispatchEvent(new CustomEvent(TALKS, { detail: asked }));
+
+export function useTalksChanged(run: (asked: boolean) => void) {
+  useEffect(() => {
+    const listen = (event: Event) => run((event as CustomEvent<boolean>).detail);
+    addEventListener(TALKS, listen);
+    return () => removeEventListener(TALKS, listen);
+  }, [run]);
+}

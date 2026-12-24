@@ -42,6 +42,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await api.call('put', '/providers/{id}', { id: 'custom' }, { base_url: model.url, model: 'large', key: 'test-only' });
   await api.call('get', '/providers/{id}/models', { id: 'custom' });
   await api.call('post', '/providers/{id}/test', { id: 'custom' });
+  const price = { input: 2000, cached: 200, cache_write: 2000, output: 10_000 };
+  await api.call('put', '/usage/price', {}, { provider: 'custom', model: 'large', price });
+  await api.call('put', '/usage/price', {}, { provider: 'custom', model: 'large', price: null });
   await api.call('delete', '/providers/{id}/key', { id: 'custom' });
 
   await useWiki(on);
@@ -59,6 +62,8 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const right = { 'x-archive-password': 'one' };
   expect((await on('get', '/archive', pack, undefined, right)).data).toMatchObject({ kind: '7z', locked: false });
   expect((await on('get', '/archive/file', { ...pack, entry: 'src/main.rs' }, undefined, right)).data).toBe('fn main() {}\n');
+  const entry = { ...pack, entry: 'src/main.rs', md5: 'true' };
+  expect((await on('get', '/facts', entry, undefined, right)).data).toEqual({ size: 13, md5: '639e04c270fef8589636e0416761a67b' });
   rmSync(join(repo.path, 'pack.7z'));
   const old = await on('get', '/content', { path: 'greeting.txt', place: 'commit', commit: 'HEAD' });
   expect(old.data).toContain('hello');
@@ -108,10 +113,17 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const { chat } = asked.data.result;
   expect(chat).toMatchObject({ title: 'What is this?', messages: 2, archived: false });
   await on('post', '/assist/chat', {}, { chat: chat.id, text: 'And now?', language: 'en' });
+  const usage = await api.call('get', '/usage', { days: '7', offset: '60' });
+  expect(usage.data.total).toMatchObject({ cost: 0, unpriced: 0 });
+  expect(usage.data.projects).toContainEqual(expect.objectContaining({ id, requests: 5, output: 50 }));
   // The model gets the whole conversation, not only the last question.
   expect(model.requests.at(-1)).toContain('What is this?');
   expect((await on('get', '/chats')).data).toMatchObject([{ id: chat.id, messages: 4 }]);
-  expect((await on('get', '/chats/{chat}', { chat: chat.id })).data.messages[1]).toEqual({ speaker: 'assistant', text: 'ok' });
+  expect((await on('get', '/chats/{chat}', { chat: chat.id })).data.messages[1]).toMatchObject({
+    speaker: 'assistant',
+    text: 'ok',
+    source: { model: 'large', cost: 0 },
+  });
   await on('put', '/chats/{chat}', { chat: chat.id }, { title: 'Greeting', archived: true });
   expect((await on('get', '/chats/{chat}', { chat: '..%2F..%2Fsettings' })).data.code).toBe('20453_unknown_chat');
   await on('delete', '/chats/{chat}', { chat: chat.id });

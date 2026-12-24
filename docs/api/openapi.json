@@ -859,6 +859,92 @@
     }
    }
   },
+  "/projects/{id}/facts": {
+   "get": {
+    "summary": "Size and checksum of a file that is too large to be shown",
+    "operationId": "getProjectsIdFacts",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "folder",
+        "staged",
+        "commit"
+       ]
+      }
+     },
+     {
+      "name": "commit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "entry",
+      "in": "query",
+      "required": false,
+      "description": "Path inside of the archive",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "md5",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "name": "x-archive-password",
+      "in": "header",
+      "required": false,
+      "description": "Percent-encoded UTF-8. Never part of the address, because addresses are logged.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileFacts"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/archive": {
    "get": {
     "summary": "Files in an archive",
@@ -2595,6 +2681,95 @@
     }
    }
   },
+  "/usage": {
+   "get": {
+    "summary": "What the models used and cost",
+    "operationId": "getUsage",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Up to and including today, 1 to 400"
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Minutes the clock of the user is ahead of UTC"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Usage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/usage/price": {
+   "put": {
+    "summary": "Enter a price for a model, or go back to the published one",
+    "operationId": "putUsagePrice",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "provider",
+         "model",
+         "price"
+        ],
+        "properties": {
+         "provider": {
+          "type": "string"
+         },
+         "model": {
+          "type": "string"
+         },
+         "price": {
+          "anyOf": [
+           {
+            "$ref": "#/components/schemas/Price"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/assist/commit-message": {
    "post": {
     "summary": "Write a commit message",
@@ -3076,7 +3251,8 @@
              "additionalProperties": false,
              "required": [
               "chat",
-              "text"
+              "text",
+              "source"
              ],
              "properties": {
               "chat": {
@@ -3084,6 +3260,9 @@
               },
               "text": {
                "type": "string"
+              },
+              "source": {
+               "$ref": "#/components/schemas/AnswerSource"
               }
              }
             }
@@ -8255,6 +8434,17 @@
         "type": "null"
        }
       ]
+     },
+     "chat_model": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ModelChoice"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Answers questions about the project. Null means the usual model"
      }
     }
    },
@@ -11278,6 +11468,16 @@
         },
         "text": {
          "type": "string"
+        },
+        "source": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/AnswerSource"
+          },
+          {
+           "type": "null"
+          }
+         ]
         }
        }
       }
@@ -12371,6 +12571,26 @@
      }
     }
    },
+   "FileFacts": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "size",
+     "md5"
+    ],
+    "properties": {
+     "size": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "md5": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
    "ArchiveListing": {
     "type": "object",
     "additionalProperties": false,
@@ -12405,6 +12625,422 @@
      "locked": {
       "type": "boolean",
       "description": "Some content cannot be read without the password"
+     }
+    }
+   },
+   "ModelChoice": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "provider",
+     "model"
+    ],
+    "properties": {
+     "provider": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     }
+    }
+   },
+   "Tokens": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "input",
+     "cached",
+     "cache_write",
+     "output"
+    ],
+    "properties": {
+     "input": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Without the two below"
+     },
+     "cached": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "cache_write": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "output": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "Price": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "input",
+     "cached",
+     "cache_write",
+     "output"
+    ],
+    "properties": {
+     "input": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "cached": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "cache_write": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "output": {
+      "type": "integer",
+      "minimum": 0
+     }
+    },
+    "description": "Billionths of a dollar for one token: 2000 are $2 for a million"
+   },
+   "AnswerSource": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "provider",
+     "model",
+     "local",
+     "tokens",
+     "cost"
+    ],
+    "properties": {
+     "provider": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "local": {
+      "type": "boolean"
+     },
+     "tokens": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Tokens"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "cost": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Billionths of a dollar. Null if the price is not known"
+     }
+    }
+   },
+   "UsageSum": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "requests",
+     "input",
+     "cached",
+     "output",
+     "cost",
+     "unpriced"
+    ],
+    "properties": {
+     "requests": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "input": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Includes `cached`"
+     },
+     "cached": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "output": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Billionths of a dollar"
+     },
+     "unpriced": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Requests that are missing in `cost`"
+     }
+    }
+   },
+   "Usage": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to",
+     "total",
+     "days",
+     "models",
+     "projects",
+     "features",
+     "prices_checked"
+    ],
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "total": {
+      "$ref": "#/components/schemas/UsageSum"
+     },
+     "days": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "day",
+        "requests",
+        "input",
+        "cached",
+        "output",
+        "cost",
+        "unpriced"
+       ],
+       "properties": {
+        "day": {
+         "type": "string"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "input": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Includes `cached`"
+        },
+        "cached": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cost": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `cost`"
+        }
+       }
+      },
+      "description": "Only days with a request"
+     },
+     "models": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "provider",
+        "model",
+        "local",
+        "price",
+        "own_price",
+        "requests",
+        "input",
+        "cached",
+        "output",
+        "cost",
+        "unpriced"
+       ],
+       "properties": {
+        "provider": {
+         "type": "string"
+        },
+        "model": {
+         "type": "string"
+        },
+        "local": {
+         "type": "boolean"
+        },
+        "price": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Price"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "own_price": {
+         "type": "boolean"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "input": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Includes `cached`"
+        },
+        "cached": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cost": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `cost`"
+        }
+       }
+      }
+     },
+     "projects": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "name",
+        "requests",
+        "input",
+        "cached",
+        "output",
+        "cost",
+        "unpriced"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "Empty where it was not about a project"
+        },
+        "name": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Null if the project is no longer in the list"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "input": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Includes `cached`"
+        },
+        "cached": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cost": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `cost`"
+        }
+       }
+      }
+     },
+     "features": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "feature",
+        "requests",
+        "input",
+        "cached",
+        "output",
+        "cost",
+        "unpriced"
+       ],
+       "properties": {
+        "feature": {
+         "type": "string",
+         "enum": [
+          "commit_message",
+          "conflict",
+          "integration",
+          "chat",
+          "board",
+          "test"
+         ]
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "input": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Includes `cached`"
+        },
+        "cached": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cost": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `cost`"
+        }
+       }
+      }
+     },
+     "prices_checked": {
+      "type": "string"
      }
     }
    }

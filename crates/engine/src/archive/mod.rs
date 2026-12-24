@@ -8,11 +8,12 @@ mod seven;
 mod stream;
 mod zip;
 
-use std::io::Read;
+use std::io::{Read, Write};
 
 use serde::Serialize;
 
 use crate::error::{EngineError, Result};
+use crate::measure::{Facts, Measure};
 
 /// More would only slow the window down.
 const MOST_ENTRIES: usize = 20_000;
@@ -71,6 +72,23 @@ impl Archive {
             bytes => stream::read(&self.name, bytes, path),
         }
     }
+
+    /// Size and checksum of an entry, also of one that is too large to be read.
+    pub fn facts(&self, path: &str, md5: bool) -> Result<Facts> {
+        if !md5 {
+            let entries = self.list()?.entries;
+            let entry = entries.into_iter().find(|entry| entry.path == path);
+            let size = entry.ok_or_else(|| missing(path))?.size;
+            return Ok(Facts { size, md5: None });
+        }
+        let password = self.password.as_deref();
+        let measure: Measure = match &self.bytes[..] {
+            bytes if zip::fits(bytes) => zip::read(bytes, password, path)?,
+            bytes if seven::fits(bytes) => seven::measure(bytes, password, path)?,
+            bytes => stream::read(&self.name, bytes, path)?,
+        };
+        Ok(measure.facts())
+    }
 }
 
 fn broken(reason: impl ToString) -> EngineError {
@@ -93,8 +111,8 @@ fn endless() -> EngineError {
     EngineError::code("archive_too_large")
 }
 
-fn check_size(size: u64) -> Result<()> {
-    if size > LARGEST {
+fn check_size(size: u64, limit: u64) -> Result<()> {
+    if size > limit {
         return Err(EngineError::new(
             "too_large",
             format!("{} MB", size / 1_000_000),
@@ -103,11 +121,24 @@ fn check_size(size: u64) -> Result<()> {
     Ok(())
 }
 
+/// What becomes of a file while it is unpacked: it is kept, or only measured.
+trait Unpacked: Default + Write {
+    const LIMIT: u64;
+}
+
+impl Unpacked for Vec<u8> {
+    const LIMIT: u64 = LARGEST;
+}
+
+impl Unpacked for Measure {
+    const LIMIT: u64 = MOST_BYTES;
+}
+
 /// Never trusts the size an archive claims for a file.
-fn read_all(reader: impl Read) -> std::result::Result<Result<Vec<u8>>, std::io::Error> {
-    let mut content = Vec::new();
-    reader.take(LARGEST + 1).read_to_end(&mut content)?;
-    Ok(check_size(content.len() as u64).map(|()| content))
+fn read_all<T: Unpacked>(reader: impl Read) -> std::result::Result<Result<T>, std::io::Error> {
+    let mut content = T::default();
+    let size = std::io::copy(&mut reader.take(T::LIMIT + 1), &mut content)?;
+    Ok(check_size(size, T::LIMIT).map(|()| content))
 }
 
 /// One way to write names, whatever system the archive comes from. `None` for

@@ -8,7 +8,11 @@ export type Tool =
   | { kind: 'tidy'; project: Project }
   | { kind: 'remotes'; project: Project }
   | { kind: 'steps'; project: Project }
-  | { kind: 'talk'; project: Project; source: CardSource };
+  | { kind: 'talk'; project: Project; source: CardSource }
+  /** Which model answers questions about it. */
+  | { kind: 'model'; project: Project }
+  /** Whether conversations may be read. For all projects, so it names none. */
+  | { kind: 'consent' };
 
 interface Tools {
   tool: Tool | null;

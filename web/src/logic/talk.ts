@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
 import { resumeCommand } from './board';
 import { useAction, useShell } from './shell';
+import { mayRead } from './talkSources';
 import { useTools } from './tools';
 
 const place = (project: Project, source: CardSource) =>
@@ -13,10 +14,18 @@ const place = (project: Project, source: CardSource) =>
 /** Going on with a conversation where it was held: this program only reads. */
 export function useOpenTalk(project: Project) {
   const { t } = useI18n();
-  const { ask, notify } = useShell();
+  const { ask, notify, settings } = useShell();
   const { busy, run } = useAction();
   const tools = useTools();
-  const read = (source: CardSource) => tools.open({ kind: 'talk', project, source });
+  // A card can stay after the user took the permission back.
+  const allowed = (source: CardSource) => {
+    const may = mayRead(settings, source.agent);
+    if (!may) tools.open({ kind: 'consent' });
+    return may;
+  };
+  const read = (source: CardSource) => {
+    if (allowed(source)) tools.open({ kind: 'talk', project, source });
+  };
   const copy = async (source: CardSource) => {
     await navigator.clipboard.writeText(resumeCommand(source));
     notify({ tone: 'ok', title: t('board.resume_copied') });
@@ -37,7 +46,7 @@ export function useOpenTalk(project: Project) {
     if (!answer) return;
     if (answer.option === 'read') read(source);
     else if (answer.option === 'copy') await copy(source);
-    else {
+    else if (allowed(source)) {
       await run('open', async () => {
         await api.post(`${place(project, source)}/open`);
         notify({ tone: 'ok', title: t('talk.opened') });

@@ -1,4 +1,5 @@
 import { FileQuestion, Pencil } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { DiffLine, FileDiff, Hunk } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { currentLines } from '../../lib/hunks';
@@ -13,14 +14,17 @@ interface Props {
   hunkAction?: { label: string; busy: string | null; run: (hunk: Hunk) => void };
   /** Set where the lines can be changed right here. */
   editing?: Editing;
+  /** Stands for a file that is too large. */
+  large?: ReactNode;
 }
 
 const SIGNS: Record<DiffLine['kind'], string> = { context: ' ', added: '+', removed: '-', no_newline: ' ' };
 
-export function DiffView({ diff, hunkAction, editing }: Props) {
+export function DiffView({ diff, hunkAction, editing, large }: Props) {
   const { t } = useI18n();
   const { colours, plain } = useDiffColours(diff);
   if (!diff.hunks.length) {
+    if (diff.truncated && large) return large;
     const reason = diff.binary ? 'diff.binary' : diff.truncated ? 'diff.too_large' : 'diff.empty';
     return <Empty icon={FileQuestion} title={t(reason)} />;
   }

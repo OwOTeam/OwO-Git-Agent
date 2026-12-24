@@ -17,7 +17,7 @@ export interface ButtonProps {
 }
 
 /** `tag` is the yellow of tags, the same in both interfaces. */
-export type Tone = 'good' | 'active' | 'plain' | 'warning' | 'problem' | 'open' | 'tag';
+export type Tone = 'good' | 'active' | 'plain' | 'warning' | 'problem' | 'open' | 'tag' | 'current';
 
 /**
  * What both interfaces build in their own way. Larger parts, such as the

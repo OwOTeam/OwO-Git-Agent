@@ -14,6 +14,7 @@ mod sse;
 use std::time::Instant;
 
 use async_trait::async_trait;
+use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -76,12 +77,28 @@ pub struct Connection {
     pub spec: &'static ProviderSpec,
 }
 
+/// What a request took.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Bill {
+    /// The model began to work.
+    pub reached: bool,
+    /// Set if another model answered than the one that was asked.
+    pub model: Option<String>,
+    pub tokens: Option<Tokens>,
+}
+
 /// A model that answers. For Go readers: a trait is an interface that a type
 /// implements explicitly.
 #[async_trait]
 pub trait LanguageModel: Send + Sync {
-    /// Sends the request, reports progress, and returns the whole reply.
-    async fn ask(&self, request: &Request, progress: &ProgressSender) -> Result<String>;
+    /// Sends the request, reports progress, and returns the whole reply. The
+    /// bill is filled in as soon as something is known, also if it fails later.
+    async fn ask(
+        &self,
+        request: &Request,
+        progress: &ProgressSender,
+        bill: &mut Bill,
+    ) -> Result<String>;
 
     /// Names of the models this account can use.
     async fn models(&self) -> Result<Vec<String>>;
@@ -90,8 +107,12 @@ pub trait LanguageModel: Send + Sync {
 /// A model that is ready to answer.
 pub struct Connected {
     model: Box<dyn LanguageModel>,
-    provider: &'static str,
-    name: String,
+    pub provider: &'static str,
+    pub name: String,
+    /// Runs on this computer or in the own network.
+    pub local: bool,
+    /// The provider itself, and not another service that speaks its language.
+    pub official: bool,
 }
 
 impl Connected {
@@ -107,6 +128,8 @@ pub fn connect(connection: Connection) -> Result<Connected> {
     }
     let provider = connection.spec.id;
     let name = connection.model.clone();
+    let local = is_local_url(&connection.base_url);
+    let official = same_host(&connection.base_url, connection.spec.base_url);
     let model: Box<dyn LanguageModel> = match connection.spec.protocol {
         Protocol::Anthropic => Box::new(anthropic::Anthropic::new(connection)?),
         Protocol::OpenAiResponses => Box::new(openai::OpenAi::new(connection)?),
@@ -116,17 +139,25 @@ pub fn connect(connection: Connection) -> Result<Connected> {
         model,
         provider,
         name,
+        local,
+        official,
     })
 }
 
-/// Asks a model and records how it went, without the content.
+fn same_host(one: &str, other: &str) -> bool {
+    let host = |url: &str| reqwest::Url::parse(url).ok()?.host_str().map(str::to_owned);
+    host(one).is_some() && host(one) == host(other)
+}
+
+/// Asks a model and logs how it went, without the content.
 pub async fn ask(
     model: &Connected,
     request: &Request,
     progress: &ProgressSender,
+    bill: &mut Bill,
 ) -> Result<String> {
     let started = Instant::now();
-    let result = model.model.ask(request, progress).await;
+    let result = model.model.ask(request, progress, bill).await;
     tracing::info!(
         provider = model.provider,
         model = %model.name,

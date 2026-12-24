@@ -25,6 +25,12 @@
 .tree-row[data-kind-of='deleted'] .tree-row__mark { color: var(--v-del); }
 .tree-row__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--v-control); }
 
+/* What is known of a file that is too large to be shown */
+.file-facts { display: grid; gap: 4px; max-width: 100%; text-align: start; }
+.file-facts > dl { display: grid; grid-template-columns: max-content minmax(0, max-content); gap: 0 12px; margin: 0; }
+.file-facts dt { display: flex; align-items: center; min-height: var(--v-tree-row); height: max-content; color: var(--v-muted); }
+.file-facts dd { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; min-width: 0; min-height: var(--v-tree-row); margin: 0; overflow-wrap: anywhere; }
+
 /* A file, or a page of the wiki */
 .file-page { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-auto-rows: auto; gap: var(--v-gap-small); align-content: start; height: 100%; min-height: 0; }
 .file-page:has(> .file-page__body) { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }

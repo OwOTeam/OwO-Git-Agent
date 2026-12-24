@@ -1,15 +1,18 @@
 //! Chat Completions: DeepSeek, Ollama and most other providers.
 
 use async_trait::async_trait;
+use owo_git_domain::usage::Tokens;
 use serde_json::{Value, json};
 
 use super::catalog::JsonSupport;
 use super::http::{Http, status_error};
 use super::{
-    Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
+    Bill, Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
     report,
 };
 use crate::error::{EngineError, Result};
+
+const PATH: &str = "/chat/completions";
 
 pub struct ChatCompletions {
     http: Http,
@@ -26,7 +29,11 @@ impl ChatCompletions {
 
     fn body(&self, request: &Request) -> Value {
         let mut system = request.system.clone();
-        let mut body = json!({ "model": self.connection.model, "stream": true });
+        let mut body = json!({
+            "model": self.connection.model,
+            "stream": true,
+            "stream_options": { "include_usage": true },
+        });
         if let Some(schema) = &request.schema {
             let support = self.connection.spec.json;
             if support == JsonSupport::Schema {
@@ -59,6 +66,21 @@ impl ChatCompletions {
     }
 }
 
+/// `prompt_tokens` includes what came from the cache.
+fn tokens(usage: &Value) -> Option<Tokens> {
+    let all = usage["prompt_tokens"].as_u64()?;
+    let cached = usage["prompt_cache_hit_tokens"]
+        .as_u64()
+        .or_else(|| usage["prompt_tokens_details"]["cached_tokens"].as_u64())
+        .unwrap_or(0);
+    Some(Tokens {
+        input: all.saturating_sub(cached),
+        cached,
+        cache_write: 0,
+        output: usage["completion_tokens"].as_u64().unwrap_or(0),
+    })
+}
+
 /// Only for providers that document the field; others may refuse it.
 fn effort(provider: &str, effort: Effort) -> Option<&'static str> {
     match (provider, effort) {
@@ -74,15 +96,33 @@ fn effort(provider: &str, effort: Effort) -> Option<&'static str> {
 
 #[async_trait]
 impl LanguageModel for ChatCompletions {
-    async fn ask(&self, request: &Request, progress: &ProgressSender) -> Result<String> {
-        let body = self.body(request);
-        let mut stream = self.http.stream("/chat/completions", &body).await?;
+    async fn ask(
+        &self,
+        request: &Request,
+        progress: &ProgressSender,
+        bill: &mut Bill,
+    ) -> Result<String> {
+        let mut body = self.body(request);
+        let mut stream = match self.http.stream(PATH, &body).await {
+            // Some services do not know the wish for the usage and refuse it.
+            Err(error) if error.code == "ai_bad_request" => {
+                body.as_object_mut()
+                    .map(|body| body.remove("stream_options"));
+                self.http.stream(PATH, &body).await?
+            }
+            answer => answer?,
+        };
+        bill.reached = true;
         let mut reply = String::new();
         let mut finish = String::new();
         let mut thinking = false;
         while let Some(event) = stream.next().await? {
             if let Some(message) = event["error"]["message"].as_str() {
                 return Err(status_error(500, message));
+            }
+            // Some send it with the last piece, others in one of its own.
+            if let Some(tokens) = tokens(&event["usage"]) {
+                bill.tokens = Some(tokens);
             }
             let choice = &event["choices"][0];
             if let Some(reason) = choice["finish_reason"].as_str() {

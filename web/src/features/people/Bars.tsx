@@ -1,20 +1,31 @@
 import { useState, type KeyboardEvent } from 'react';
 import { useI18n } from '../../i18n';
-import { roundUp, type Bar, type Measure } from '../../lib/contributions';
+import { roundUp } from '../../lib/contributions';
+
+interface Bar {
+  /** First and last day, such as `2026-12-21`. */
+  from: string;
+  to: string;
+  value: number;
+}
 
 interface Props {
   bars: Bar[];
-  measure: Measure;
   /** The highest bar of all charts next to each other, so they can be compared. */
   highest: number;
   label: string;
+  /** The value of a bar in words. */
+  tell: (value: number) => string;
+  /** Numbers next to the chart. */
+  scale?: (value: number) => string;
   /** With a scale, dates and the arrow keys. */
   large?: boolean;
 }
 
 /** How much was done, over time. One colour, because it is one thing. */
-export function Bars({ bars, measure, highest, label, large }: Props) {
-  const { t, number, day } = useI18n();
+export function Bars({ bars, highest, label, tell, scale, large }: Props) {
+  const { number, day } = useI18n();
+  const mark = scale ?? number;
   const [at, setAt] = useState<number | null>(null);
   const top = roundUp(highest);
   const bar = at === null ? undefined : bars[at];
@@ -31,9 +42,9 @@ export function Bars({ bars, measure, highest, label, large }: Props) {
     <figure className={`bars ${large ? 'bars--large' : ''}`} onPointerLeave={() => setAt(null)}>
       {large && (
         <div className="bars__scale" aria-hidden>
-          <span>{number(top)}</span>
-          <span>{top > 1 && number(top / 2)}</span>
-          <span>0</span>
+          <span>{mark(top)}</span>
+          <span>{top > 1 && mark(top / 2)}</span>
+          <span>{mark(0)}</span>
         </div>
       )}
       <div
@@ -52,7 +63,7 @@ export function Bars({ bars, measure, highest, label, large }: Props) {
             data-on={index === at || undefined}
             onPointerEnter={() => setAt(index)}
           >
-            {item[measure] > 0 && <span style={{ height: `${(item[measure] / top) * 100}%` }} />}
+            {item.value > 0 && <span style={{ height: `${(item.value / top) * 100}%` }} />}
           </span>
         ))}
         {bar && (
@@ -62,9 +73,10 @@ export function Bars({ bars, measure, highest, label, large }: Props) {
             style={{ left: `${((at! + 0.5) / bars.length) * 100}%` }}
             role="status"
           >
-            <strong>{t(`people.${measure}_count`, { count: bar[measure], number: number(bar[measure]) })}</strong>
+            <strong>{tell(bar.value)}</strong>
             <span>
-              {day(bar.from)} – {day(bar.to)}
+              {day(bar.from)}
+              {bar.to !== bar.from && ` – ${day(bar.to)}`}
             </span>
           </span>
         )}

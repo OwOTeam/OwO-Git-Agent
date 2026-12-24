@@ -1,0 +1,189 @@
+//! What the models used and cost, and the questions to them that are counted.
+
+use owo_git_domain::prices::{PRICES_CHECKED, Price, official_price};
+use owo_git_domain::time::rfc3339;
+use owo_git_domain::usage::{Feature, Sum, Tokens, report};
+use serde::{Deserialize, Serialize};
+
+use super::Workspace;
+use crate::ai::{Connected, ProgressSender, Request, ask, find_provider};
+use crate::error::{EngineError, Result};
+use crate::ledger::now;
+
+const DAY: i64 = 24 * 3600;
+const MOST_DAYS: i64 = 400;
+/// $1000 for a thousand tokens. More is a slip of the finger.
+const HIGHEST_PRICE: u64 = 1_000_000_000;
+
+/// Which model said something, and what that took.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Source {
+    pub provider: String,
+    pub model: String,
+    pub local: bool,
+    pub tokens: Option<Tokens>,
+    /// Billionths of a dollar. `None` if the price is not known.
+    pub cost: Option<u64>,
+}
+
+pub(super) struct Answer {
+    pub text: String,
+    pub source: Source,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UsageView {
+    /// First and last day.
+    pub from: String,
+    pub to: String,
+    pub total: Sum,
+    /// Only days on which a model was used.
+    pub days: Vec<DayUsage>,
+    /// Most expensive first, like the lists below.
+    pub models: Vec<ModelUsage>,
+    pub projects: Vec<ProjectUsage>,
+    pub features: Vec<FeatureUsage>,
+    pub prices_checked: &'static str,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DayUsage {
+    pub day: String,
+    #[serde(flatten)]
+    pub sum: Sum,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ModelUsage {
+    pub provider: String,
+    pub model: String,
+    pub local: bool,
+    /// The price of a short request now.
+    pub price: Option<Price>,
+    /// The user entered this price.
+    pub own_price: bool,
+    #[serde(flatten)]
+    pub sum: Sum,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProjectUsage {
+    /// Empty where it was not about a project.
+    pub id: String,
+    /// `None` if the project is no longer in the list.
+    pub name: Option<String>,
+    #[serde(flatten)]
+    pub sum: Sum,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FeatureUsage {
+    pub feature: Feature,
+    #[serde(flatten)]
+    pub sum: Sum,
+}
+
+impl Workspace {
+    /// Asks a model and writes down what it took.
+    pub(super) async fn ask(
+        &self,
+        model: &Connected,
+        request: &Request,
+        progress: &ProgressSender,
+        project: &str,
+        feature: Feature,
+    ) -> Result<Answer> {
+        let mut entry = self.ledger.begin(model, project, feature);
+        let text = ask(model, request, progress, &mut entry.bill).await?;
+        let record = entry.record();
+        let source = Source {
+            provider: record.provider,
+            model: record.model,
+            local: record.local,
+            tokens: record.tokens,
+            cost: record.cost,
+        };
+        Ok(Answer { text, source })
+    }
+
+    /// The last days up to today. `offset` is the distance of the clock of the
+    /// user from UTC, in minutes.
+    pub fn usage(&self, days: i64, offset: i64) -> Result<UsageView> {
+        if !(1..=MOST_DAYS).contains(&days) || !(-24 * 60..=24 * 60).contains(&offset) {
+            return Err(EngineError::new("bad_request", "days"));
+        }
+        let now = now();
+        let shift = offset * 60;
+        let today = (now + shift).div_euclid(DAY) * DAY;
+        let first = today - (days - 1) * DAY;
+        let records = self.ledger.records(first - shift, now + 1)?;
+        let own = |provider: &str, model: &str| self.ledger.own_price(provider, model);
+        let sums = report(records, offset, own);
+        let models = sums
+            .models
+            .into_iter()
+            .map(|((provider, model, local), sum)| {
+                let entered = own(&provider, &model);
+                let known = || official_price(&provider, &model, &Tokens::default(), now);
+                ModelUsage {
+                    price: if local { None } else { entered.or_else(known) },
+                    own_price: entered.is_some(),
+                    provider,
+                    model,
+                    local,
+                    sum,
+                }
+            });
+        let projects = sums.projects.into_iter().map(|(id, sum)| ProjectUsage {
+            name: self.repo(&id).ok().map(|repo| repo.name),
+            id,
+            sum,
+        });
+        let features = sums.features.into_iter();
+        let mut view = UsageView {
+            from: day(first),
+            to: day(today),
+            total: sums.total,
+            days: sums
+                .days
+                .into_iter()
+                .map(|(day, sum)| DayUsage { day, sum })
+                .collect(),
+            models: models.collect(),
+            projects: projects.collect(),
+            features: features
+                .map(|(feature, sum)| FeatureUsage { feature, sum })
+                .collect(),
+            prices_checked: PRICES_CHECKED,
+        };
+        view.models.sort_by_key(|item| most_first(&item.sum));
+        view.projects.sort_by_key(|item| most_first(&item.sum));
+        view.features.sort_by_key(|item| most_first(&item.sum));
+        Ok(view)
+    }
+
+    /// `None` goes back to the published price.
+    pub fn set_price(&self, provider: &str, model: &str, price: Option<Price>) -> Result<()> {
+        if find_provider(provider).is_none() {
+            return Err(EngineError::new("unknown_provider", provider));
+        }
+        let fits = |price: &Price| {
+            [price.input, price.cached, price.cache_write, price.output]
+                .iter()
+                .all(|part| *part <= HIGHEST_PRICE)
+        };
+        if model.trim().is_empty() || !price.as_ref().is_none_or(fits) {
+            return Err(EngineError::new("bad_request", "price"));
+        }
+        self.ledger.set_price(provider, model, price)
+    }
+}
+
+fn day(at: i64) -> String {
+    rfc3339(at)[..10].to_owned()
+}
+
+fn most_first(sum: &Sum) -> std::cmp::Reverse<(u64, u64, u64)> {
+    std::cmp::Reverse((sum.cost, sum.input + sum.output, sum.requests))
+}

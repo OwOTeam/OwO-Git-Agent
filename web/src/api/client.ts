@@ -66,16 +66,22 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
   return response;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, headers?: Headers): Promise<T> {
-  const response = await send(method, path, body, undefined, headers);
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers?: Headers,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await send(method, path, body, signal, headers);
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 export const api = {
-  get: <T>(path: string, query?: Query, headers?: Headers) =>
-    request<T>('GET', withQuery(path, query), undefined, headers),
+  get: <T>(path: string, query?: Query, headers?: Headers, signal?: AbortSignal) =>
+    request<T>('GET', withQuery(path, query), undefined, headers, signal),
   post: <T = void>(path: string, body: unknown = {}) => request<T>('POST', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   remove: <T = void>(path: string) => request<T>('DELETE', path),

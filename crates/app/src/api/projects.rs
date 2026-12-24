@@ -7,6 +7,7 @@ use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
 use owo_git_domain::model::RepoEntry;
 use owo_git_engine::EngineError;
+use owo_git_engine::ai::find_provider;
 use owo_git_engine::store::{
     Dropped, scan_for_repositories, sublime_merge_projects, sublime_session_exists,
 };
@@ -58,7 +59,7 @@ async fn restore(State(app): State<App>, Json(entry): Json<RepoEntry>) -> Reply<
     reply(app.workspace.restore(entry)?)
 }
 
-/// Name, group, pin and AI permission. The path is fixed.
+/// Name, group, pin, AI permission and model. The path is fixed.
 async fn update(
     State(app): State<App>,
     Path(id): Path<String>,
@@ -67,6 +68,11 @@ async fn update(
     let known = app.workspace.repo(&id)?;
     if entry.id != known.id || entry.path != known.path || entry.name.trim().is_empty() {
         return Err(EngineError::code("bad_request").into());
+    }
+    if let Some(choice) = &entry.chat_model
+        && find_provider(&choice.provider).is_none()
+    {
+        return Err(EngineError::new("unknown_provider", &choice.provider).into());
     }
     reply(app.workspace.update(entry)?)
 }

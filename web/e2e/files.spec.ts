@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
+import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { diagram, pdf, png, pngWithDiagram, wav } from './samples';
+import { check } from './checks';
 import { expect, open, test, type Repo } from './world';
 
 const put = (repo: Repo, file: string, content: Buffer | string) => writeFileSync(join(repo.path, file), content);
@@ -17,6 +18,36 @@ function complaints(page: Page) {
   page.on('pageerror', (error) => found.push(String(error)));
   return found;
 }
+
+test('a file that is too large says how large, and gives its MD5', async ({ page, world, ui }) => {
+  const repo = world.repo('code');
+  put(repo, 'film.mp4', '');
+  truncateSync(join(repo.path, 'film.mp4'), 120_000_000);
+  repo.commit('feat: film');
+  truncateSync(join(repo.path, 'film.mp4'), 130_000_000);
+  put(repo, 'server.log', 'line\n'.repeat(500_000));
+  await open(page, world, [repo]);
+
+  // Too long for the list of changes, but only one version.
+  await choose(page, 'server.log');
+  const facts = page.locator('.file-facts');
+  await expect(facts).toHaveText(/Size2\.5 MB2,500,000 bytesMD5[0-9a-f]{32}$/);
+  await check(page, `${ui}-too-large-one`);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await facts.getByRole('button', { name: 'Copy MD5' }).click();
+  await expect(page.getByText('Copied')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^[0-9a-f]{32}$/);
+
+  // Too large for the preview, before and after.
+  await choose(page, 'film.mp4');
+  await expect(facts).toHaveCount(2);
+  await expect(facts.first()).toContainText(/Before.*120 MB120,000,000 bytesMD5[0-9a-f]{32}/);
+  await expect(facts.last()).toContainText(/After.*130 MB130,000,000 bytesMD5[0-9a-f]{32}/);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await check(page, `${ui}-too-large-two`);
+  await page.setViewportSize({ width: 390, height: 860 });
+  await check(page, `${ui}-too-large-phone`);
+});
 
 test('changes a line where the difference is shown, and takes it back', async ({ page, world }) => {
   const repo = world.repo('code');

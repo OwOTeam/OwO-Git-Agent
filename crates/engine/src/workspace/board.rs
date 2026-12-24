@@ -15,11 +15,12 @@ use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
 use owo_git_domain::redact::Masked;
 use owo_git_domain::time::rfc3339;
+use owo_git_domain::usage::Feature;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Workspace, lock};
-use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, ask, reply::json_part};
+use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, LogQuery};
 use crate::store::{Home, read_json, write_json};
@@ -205,7 +206,8 @@ impl Workspace {
             schema: Some(schema()),
             effort: Effort::Medium,
         };
-        let reply = ask(&model, &request, progress).await?;
+        let reply = self.ask(&model, &request, progress, id, Feature::Board);
+        let reply = reply.await?.text;
         let reply: SummaryReply = serde_json::from_str(json_part(&reply))
             .map_err(|error| EngineError::new("ai_bad_reply", error.to_string()))?;
         self.change_board(id, |board| {

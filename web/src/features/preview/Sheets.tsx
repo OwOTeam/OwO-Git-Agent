@@ -12,6 +12,7 @@ import { columnName } from '../../lib/office/formula';
 import { readWorkbook, type Value, type Workbook } from '../../lib/office/workbook';
 import { useFrom } from '../../logic/content';
 import { useKit } from '../../parts/kit';
+import { FileProblem } from '../files/TooLarge';
 import { ChangeBar } from './Blocks';
 import type { PreviewProps } from './FileContent';
 
@@ -23,15 +24,15 @@ const MOST_ROWS = 300;
 const MOST_LISTED = 40;
 
 /** Workbooks cell by cell. Rows and columns that were put in shift nothing. */
-export default function Sheets({ before, after }: PreviewProps) {
+export default function Sheets({ project, file, before, after }: PreviewProps) {
   const { t } = useI18n();
-  const { Loading, Problem } = useKit();
+  const { Loading } = useKit();
   const area = useRef<HTMLDivElement>(null);
   const read = useFrom([before, after], async () => {
     const [one, two] = await Promise.all([before, after].map((blob) => (blob ? readWorkbook(blob) : NOTHING)));
     return { pairs: compareWorkbooks(one!, two!), others: one!.others !== two!.others };
   });
-  if (read.error) return <Problem error={read.error} />;
+  if (read.error) return <FileProblem {...{ project, file }} error={read.error} />;
   if (!read.data) return <Loading />;
   const both = Boolean(before && after);
   const { pairs, others } = read.data;

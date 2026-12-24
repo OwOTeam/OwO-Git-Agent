@@ -24,6 +24,7 @@ mod tags;
 mod talk;
 mod talks;
 mod terminals;
+mod usage;
 mod wiki;
 
 use std::sync::Arc;
@@ -87,6 +88,7 @@ pub fn router(app: App) -> Router {
         .merge(remotes::routes())
         .merge(talks::routes())
         .merge(terminals::routes())
+        .merge(usage::routes())
         .merge(branches::routes())
         .merge(integration::routes())
         .merge(assist::routes())

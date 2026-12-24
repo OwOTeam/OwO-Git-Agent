@@ -33,11 +33,11 @@ B 档。与规范的差异：
 ## 结构与依赖方向
 
 ```
-crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词、错误码、脱敏。没有 IO，也不碰 JSON
+crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词、错误码、脱敏、模型价格。没有 IO，也不碰 JSON
 crates/engine   运行 git、读写文件、连接模型；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、AI 对话、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、AI 对话、AI 用量、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -84,6 +84,7 @@ Git 和服务：
 - Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
 - 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch.rs`）。
 - 终端的输入输出、和模型的对话都不写日志。
+- 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
 - 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`，否则别的视图还显示旧内容。
 - 测试里两个父提交、内容和时间都相同的提交，编号也相同。要比较两个提交时，先让分支有差别。
 
@@ -98,6 +99,7 @@ Git 和服务：
 - 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。
 - 压缩包只在内存里读，不解压到硬盘。它声明的大小和文件名都不可信；新格式要沿用 `archive/mod.rs` 的上限。密码只走请求头 `x-archive-password`，不进地址和日志。
 - 测试用的压缩包在 `crates/engine/tests/archives`，由 7-Zip 和 Info-ZIP 生成，不要用自己的代码重新生成。
+- 定时刷新的数据每次都是新对象，由它算出的内容会跟着重画，表现为闪烁。内容可能很长或要在后台计算时，给 `useResource` 传 `same`；测试用 `e2e/checks.ts` 的 `movedMeanwhile`。
 - 显示代码一律用 `features/code.tsx`，不要直接写文字；它负责语言、后台上色和“太长”的说明。
 - 经典界面的颜色只写在 `classic/styles/tokens.css`，数值以 `ui-ux-design` 为准，由 `scripts/check_classic.py` 比对。
 - 代码编辑器在 shadow root 里，外面的样式进不去，颜色用 `--code-*` 变量传入（ADR-0015）。
@@ -120,6 +122,7 @@ Git 和服务：
 | 模块、数据结构、界面规则 | `docs/DESIGN.md` |
 | 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/types.ts`、三份译文 |
 | 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
+| 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式 | `docs/DESIGN.md` 5.14、ADR-0011、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |

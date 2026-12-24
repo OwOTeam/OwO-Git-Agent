@@ -14,6 +14,7 @@ const TONES = {
   problem: 'fail',
   open: 'open',
   tag: 'label',
+  current: 'current',
 } as const;
 
 /** The shared parts in Apple style. */

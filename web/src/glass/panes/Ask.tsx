@@ -2,6 +2,7 @@ import { ArrowUp, History, SquarePen, Square } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Answer } from '../../features/chats/Answer';
 import { ChatList } from '../../features/chats/ChatList';
+import { ModelButton, SourceLine } from '../../features/chats/ModelPicker';
 import { useI18n } from '../../i18n';
 import { Bar } from '../Bar';
 import { useFrame } from '../frame';
@@ -56,6 +57,7 @@ export function Ask() {
           ) : (
             <Statement key={index} from="inf">
               <Answer text={message.text} />
+              <SourceLine source={message.source} />
             </Statement>
           ),
         )}
@@ -104,6 +106,7 @@ export function Ask() {
               <IconBtn icon={Square} label={t('assistant.stop')} onClick={stop} />
             )}
           </div>
+          <ModelButton project={assistant.project} disabled={answer !== null} />
         </form>
         <p className="hint">{t('assistant.caution')}</p>
       </Bar>

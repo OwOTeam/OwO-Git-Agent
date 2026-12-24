@@ -114,7 +114,10 @@ export function useDiffColours(diff: FileDiff) {
   const highlighter = useHighlighter();
   const { now, job } = useMemo(() => {
     if (!highlighter?.languageOf(diff.path)) return {};
-    return highlighter.diffText(diff).length < SHORT ? { now: highlighter.colourDiff(diff) } : { job: { diff } };
+    const text = highlighter.diffText(diff);
+    // Known at once. Waiting for it would show the note a moment too late.
+    if (highlighter.tooLong(text)) return { now: 'too_long' as const };
+    return text.length < SHORT ? { now: highlighter.colourDiff(diff) } : { job: { diff } };
   }, [highlighter, diff]);
   const result = useResult<DiffColours | 'too_long' | null>(now, job);
   return result === 'too_long' ? { colours: undefined, plain: true } : { colours: result ?? undefined, plain: false };

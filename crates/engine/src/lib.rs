@@ -11,6 +11,8 @@ pub mod error;
 pub mod git;
 pub mod github;
 pub mod gpg;
+pub mod ledger;
+pub mod measure;
 pub mod skills;
 pub mod store;
 pub mod talks;

@@ -8,13 +8,14 @@ import { pairSections, pairSlides, readSlides, type SectionPair } from '../../li
 import { readWord } from '../../lib/office/word';
 import { useFrom } from '../../logic/content';
 import { useKit } from '../../parts/kit';
+import { FileProblem } from '../files/TooLarge';
 import { BlockRows, ChangeBar, type Pictures } from './Blocks';
 import type { PreviewProps } from './FileContent';
 
 /** What Word and PowerPoint files say, without the look they have in print. */
-export default function Office({ file, before, after }: PreviewProps) {
+export default function Office({ project, file, before, after }: PreviewProps) {
   const { t } = useI18n();
-  const { Loading, Problem } = useKit();
+  const { Loading } = useKit();
   const area = useRef<HTMLDivElement>(null);
   const slides = formatOf(file.path) === 'slides';
   const read = useFrom([before, after], async () => {
@@ -31,7 +32,7 @@ export default function Office({ file, before, after }: PreviewProps) {
     };
     return { before: from(read.data?.one), after: from(read.data?.two) };
   }, [read.data]);
-  if (read.error) return <Problem error={read.error} />;
+  if (read.error) return <FileProblem {...{ project, file }} error={read.error} />;
   if (!read.data) return <Loading />;
 
   const both = Boolean(before && after);

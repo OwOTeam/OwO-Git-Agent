@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
 import { useFileMenu } from '../../logic/menus';
+import { TooLarge } from '../../features/files/TooLarge';
 import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { DiffView } from '../components/DiffView';
@@ -98,6 +99,7 @@ export function ChangesView({ project, status, refresh }: Props) {
           <FileContent project={project} file={changes.file}>
             <DiffView
               diff={diff.data}
+              large={<TooLarge project={project} file={changes.file} />}
               editing={changes.editing}
               hunkAction={
                 changes.canSplit

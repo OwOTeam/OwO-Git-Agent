@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { expect } from './world';
 
@@ -140,4 +140,25 @@ export async function check(page: Page, name: string) {
     mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({ path: `${SHOTS}/${name}.png` });
   }
+}
+
+/**
+ * How much of an area was drawn again although nothing changed. The program
+ * looks again every few seconds, and also when its window is back in front.
+ */
+export async function movedMeanwhile(page: Page, area: Locator, address: string) {
+  await area.evaluate((element) => {
+    const seen = window as unknown as { moved: number };
+    seen.moved = 0;
+    const count = (changes: MutationRecord[]) => (seen.moved += changes.length);
+    new MutationObserver(count).observe(element.parentElement!, { childList: true, subtree: true });
+  });
+  for (let time = 0; time < 3; time++) {
+    const answer = page.waitForResponse((response) => response.url().includes(address));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await (await answer).finished();
+    // Colours from the background and pictures need a moment.
+    await page.waitForTimeout(400);
+  }
+  return page.evaluate(() => (window as unknown as { moved: number }).moved);
 }

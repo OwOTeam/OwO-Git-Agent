@@ -1,0 +1,121 @@
+import { Bot, Settings2 } from 'lucide-react';
+import type { AnswerSource, ModelChoice, Project } from '../../api/types';
+import { useI18n } from '../../i18n';
+import { allTokens } from '../../lib/usage';
+import { useChatModel, useModelPicker } from '../../logic/chatModel';
+import { useShell } from '../../logic/shell';
+import { useTools } from '../../logic/tools';
+import { useKit } from '../../parts/kit';
+
+/** Says who will answer, and lets the user choose somebody else. */
+export function ModelButton({ project, disabled }: { project: Project; disabled: boolean }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  const { open } = useTools();
+  const { loading, current } = useChatModel(project);
+  if (loading) return null;
+  const text = current ?? t('model.none');
+  return (
+    <span className="model-button">
+      <Button
+        kind="quiet"
+        icon={Bot}
+        disabled={disabled}
+        label={t('model.button', { model: text })}
+        onClick={() => open({ kind: 'model', project })}
+      >
+        {text}
+      </Button>
+    </span>
+  );
+}
+
+/** Which model answers questions about this project. Everything else keeps the usual one. */
+export function ModelWindow({ project, onClose }: { project: Project; onClose: () => void }) {
+  const { t, explain } = useI18n();
+  const { openSettings } = useShell();
+  const { Button, Card, Loading, Problem, Tag, Window, names } = useKit();
+  const { usual } = useChatModel(project);
+  const picker = useModelPicker(project, onClose);
+  const { offers, shown } = picker;
+  const option = (choice: ModelChoice | null, name: string, hint?: string | null, disabled = false) => (
+    <label key={name} className={names.check}>
+      <input
+        type="radio"
+        name="chat-model"
+        checked={picker.isChosen(choice)}
+        disabled={disabled}
+        onChange={() => picker.choose(choice)}
+      />
+      <span className="model-list__name">
+        {name}
+        {hint && <span className={names.muted}>{hint}</span>}
+      </span>
+    </label>
+  );
+  return (
+    <Window
+      title={t('model.title', { project: project.name })}
+      onClose={onClose}
+      footer={
+        <>
+          <Button
+            icon={Settings2}
+            onClick={() => {
+              onClose();
+              openSettings('models');
+            }}
+          >
+            {t('model.more')}
+          </Button>
+          <Button kind="primary" busy={picker.busy} onClick={() => void picker.save()}>
+            {t('model.use')}
+          </Button>
+        </>
+      }
+    >
+      <p className={names.muted}>{t('model.text')}</p>
+      <div className="model-list">{option(null, t('model.usual'), usual ?? t('model.none'))}</div>
+      {picker.searchable && (
+        <input
+          type="search"
+          className={names.input}
+          value={picker.search}
+          placeholder={t('model.search')}
+          aria-label={t('model.search')}
+          onChange={(event) => picker.setSearch(event.target.value)}
+        />
+      )}
+      {offers.error && <Problem error={offers.error} onRetry={offers.reload} />}
+      {offers.loading && <Loading label={t('model.loading')} />}
+      {shown.map(({ provider, models, error, refused }) => (
+        <Card key={provider.id} title={provider.name}>
+          <p className="model-list__about">
+            <Tag>{t(provider.local ? 'models.local' : 'models.cloud')}</Tag>
+            {refused && <span className={names.muted}>{t('model.refused')}</span>}
+            {error && <span className={names.muted}>{t('model.no_list', { reason: explain(error) })}</span>}
+          </p>
+          <div className="model-list" role="radiogroup" aria-label={provider.name}>
+            {models.map((model) => option({ provider: provider.id, model }, model, null, refused))}
+            {!models.length && <span className={names.muted}>{t('model.not_found')}</span>}
+          </div>
+        </Card>
+      ))}
+    </Window>
+  );
+}
+
+/** Under an answer: who gave it, and what it took. */
+export function SourceLine({ source }: { source: AnswerSource | null | undefined }) {
+  const { t, number, money } = useI18n();
+  const { names } = useKit();
+  // Answers of older versions do not say it.
+  if (!source) return null;
+  const { model, local, tokens, cost } = source;
+  const parts = [
+    model,
+    tokens && t('usage.tokens', { count: allTokens(tokens), number: number(allTokens(tokens)) }),
+    local ? t('usage.free') : cost === null ? t('usage.unknown') : t('usage.about', { cost: money(cost) }),
+  ];
+  return <p className={`source-line ${names.muted}`}>{parts.filter(Boolean).join(' · ')}</p>;
+}

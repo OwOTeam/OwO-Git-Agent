@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，143 个路径、166 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，146 个路径、169 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -82,6 +82,7 @@
 | `GET /files` | `{ files, truncated }`：Git 跟踪的和没被忽略的文件，最多 50,000 个 |
 | `GET /diff?path&staged&untracked` | 一个文件的差异 |
 | `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |
+| `GET /facts?path&place&commit&entry&md5` | `{ size, md5 }`：给太大、无法显示的文件用，没有大小上限。`md5=false` 时只取大小，立刻返回；`md5=true` 要读完整个文件，断开连接就停止。`entry` 是压缩包里的路径，密码同下 |
 | `GET /archive?path&place&commit`、`GET /archive/file?…&entry` | 压缩包里的文件列表，和其中一个文件的原始字节。密码放在请求头 `x-archive-password`（UTF-8，百分号编码），不放在地址里，因为地址会进日志。需要密码时返回 `archive_password_needed`，不对时返回 `archive_password_wrong`。最多列出 2 万个文件，解开后超过 2 GB 返回 `archive_too_large` |
 | `POST /edit` | `{ path, first, old, new }`：把从第 `first` 行起的 `old` 换成 `new`，行内不含换行符。文件里不是 `old` 时返回 `file_changed` |
 | `POST /stage`、`POST /unstage` | `{ paths }` |
@@ -250,13 +251,15 @@
 | `DELETE /providers/{id}/key` | 删除密钥 |
 | `GET /providers/{id}/models` | 账号可用的模型名 |
 | `POST /providers/{id}/test` | 发一次很短的真实请求 → `{ answer }` |
+| `GET /usage?days&offset` | 最近 `days` 天（含今天，1 到 400）的用量，按天、模型、项目和功能汇总。`offset` 是用户的时钟比 UTC 快多少分钟。金额是十亿分之一美元；`unpriced` 是没算进金额的请求数 |
+| `PUT /usage/price` | `{ provider, model, price }`：自己的价格，每个 token 十亿分之一美元；`price` 为 `null` 时恢复官方价格 |
 
 ## 和模型的对话（前缀 `/projects/{id}/chats`）
 
 | 方法与路径 | 内容 |
 | --- | --- |
 | `GET` | `[{ id, title, updated_at, archived, messages }]`，最近的在前 |
-| `GET /{chat}` | 一个对话和全部消息 |
+| `GET /{chat}` | 一个对话和全部消息；旧版本保存的回答没有 `source` |
 | `PUT /{chat}` | `{ title, archived }` |
 | `DELETE /{chat}` | 永久删除 |
 
@@ -267,7 +270,7 @@
 | `/commit-message` | `{ language }` | 字符串 |
 | `/integration` | `{ source, language }` | 字符串 |
 | `/conflict` | `{ path, language }` | `{ summary, checks, blocks }`，不写文件 |
-| `/chat` | `{ chat?, text, language }` | `{ chat, text }`。不写 `chat` 时开始新对话；有回答后才保存 |
+| `/chat` | `{ chat?, text, language }` | `{ chat, text, source }`。不写 `chat` 时开始新对话；有回答后才保存。`source` 是回答的模型、用量和费用。用哪个模型由项目的 `chat_model` 决定，为 `null` 时用默认模型 |
 | `/board` | `{ language }` | 整个看板。先重新读取对话；没有对话时返回 `no_conversations` |
 
 回答是 `application/x-ndjson`，每行一个 JSON：

@@ -10,6 +10,8 @@ fn lines(text: &[&str]) -> Vec<String> {
     text.iter().map(|line| (*line).to_owned()).collect()
 }
 
+const ZEROS: &str = "3908eb2e8d0de362b4d2583fc6a03489";
+
 #[tokio::test]
 async fn reads_a_file_at_every_point() {
     let repo = TestRepo::new();
@@ -55,6 +57,33 @@ async fn says_why_a_file_cannot_be_read() {
     let file = std::fs::File::create(repo.path.join("big.mp4")).unwrap();
     file.set_len(200_000_000).unwrap();
     assert_eq!(code("big.mp4", Place::Folder).await, "too_large");
+}
+
+#[tokio::test]
+async fn measures_files_that_are_too_large_to_be_shown() {
+    let repo = TestRepo::new();
+    let git = repo.engine();
+    let file = std::fs::File::create(repo.path.join("big.bin")).unwrap();
+    file.set_len(120_000_000).unwrap();
+    let quick = git.facts("big.bin", &Place::Folder, false).await.unwrap();
+    assert_eq!((quick.size, quick.md5), (120_000_000, None));
+    let whole = git.facts("big.bin", &Place::Folder, true).await.unwrap();
+    assert_eq!(whole.size, 120_000_000);
+    // From `head -c 120000000 /dev/zero | md5sum`.
+    assert_eq!(whole.md5.as_deref(), Some(ZEROS));
+    // Git gives the same bytes back.
+    repo.commit("big");
+    let head = Place::Commit("HEAD".to_owned());
+    assert_eq!(git.facts("big.bin", &head, true).await.unwrap(), whole);
+    assert_eq!(
+        git.content("big.bin", &head).await.unwrap_err().code,
+        "too_large"
+    );
+
+    let error = git.facts("nowhere", &head, true).await.unwrap_err();
+    assert_eq!(error.code, "file_missing");
+    let error = git.facts("../x", &Place::Folder, true).await.unwrap_err();
+    assert_eq!(error.code, "bad_path");
 }
 
 #[tokio::test]

@@ -2,13 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use owo_git_domain::model::{AiPolicy, RepoEntry};
+use owo_git_domain::model::{AiPolicy, ModelChoice, RepoEntry};
+use owo_git_domain::usage::Feature;
 use serde::{Deserialize, Serialize};
 
 use super::{Workspace, lock};
 use crate::ai::{
-    Connected, Connection, Effort, Message, PROVIDERS, ProviderSpec, Request, Speaker, ask,
-    connect, find_provider, is_local_url,
+    Connected, Connection, Effort, Message, PROVIDERS, ProviderSpec, Request, Speaker, connect,
+    find_provider, is_local_url,
 };
 use crate::error::{EngineError, Result};
 use crate::store::{KeyPlace, write_json};
@@ -158,17 +159,32 @@ impl Workspace {
         let model = connect(connection)?;
         // The progress is of no interest, but somebody has to receive it.
         let listen = async { while events.recv().await.is_some() {} };
-        let answer = async move { ask(&model, &request, &progress).await };
+        let answer = async move {
+            let (project, feature) = ("", Feature::Test);
+            let answer = self.ask(&model, &request, &progress, project, feature);
+            answer.await.map(|answer| answer.text)
+        };
         tokio::join!(answer, listen).0
     }
 
-    /// The model for a project, if the project may use it.
+    /// The usual model, if the project may use it.
     pub(super) async fn model_for(&self, repo: &RepoEntry) -> Result<Connected> {
-        let id = self
-            .settings()
-            .default_provider
-            .ok_or_else(|| EngineError::code("ai_not_configured"))?;
-        let connection = self.connection(&id).await?;
+        self.model_of(repo, None).await
+    }
+
+    /// The model for questions about a project, which can be another one.
+    pub(super) async fn chat_model_for(&self, repo: &RepoEntry) -> Result<Connected> {
+        self.model_of(repo, repo.chat_model.as_ref()).await
+    }
+
+    async fn model_of(&self, repo: &RepoEntry, choice: Option<&ModelChoice>) -> Result<Connected> {
+        let usual = || self.settings().default_provider;
+        let id = choice.map(|choice| choice.provider.clone()).or_else(usual);
+        let id = id.ok_or_else(|| EngineError::code("ai_not_configured"))?;
+        let mut connection = self.connection(&id).await?;
+        if let Some(choice) = choice {
+            connection.model = choice.model.clone();
+        }
         if connection.model.is_empty() {
             return Err(EngineError::code("ai_no_model"));
         }

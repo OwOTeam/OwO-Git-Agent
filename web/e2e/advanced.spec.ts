@@ -315,3 +315,26 @@ test('compares two branches', async ({ page, world }) => {
   await expect(dialog(page).getByText('feat: three')).toBeVisible();
   await expect(dialog(page).getByText('three.txt').first()).toBeVisible();
 });
+
+test('the current branch stands out among the others of its commit', async ({ page, world, ui }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', 'one\n');
+  repo.commit('feat: start');
+  for (const name of ['develop', 'feature/login', 'release/2.0']) repo.git('branch', name);
+  repo.git('tag', 'v1.0');
+  await open(page, world, [repo]);
+  await tab(page, 'History');
+  const labels = commit(page, 'feat: start').locator('.labels > *');
+  await expect(labels.first()).toHaveText('maincurrent');
+  await expect(page.locator('.labels__here:visible')).not.toHaveCount(0);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await check(page, `${ui}-current-branch-${scheme}`);
+  }
+  // Another branch at the same commit: only the mark moves.
+  repo.git('switch', '-q', 'develop');
+  await page.reload();
+  await tab(page, 'History');
+  await expect(labels.first()).toHaveText('developcurrent');
+  await expect(labels.filter({ hasText: 'release/2.0' })).toHaveText('release/2.0');
+});

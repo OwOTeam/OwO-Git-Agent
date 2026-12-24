@@ -10,10 +10,11 @@ use owo_git_domain::prompt::{
 };
 use owo_git_domain::redact::{Masked, is_sensitive_path};
 use owo_git_domain::status::{ChangeKind, Status};
+use owo_git_domain::usage::Feature;
 use serde_json::json;
 
 use super::Workspace;
-use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, ask, reply};
+use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, LogQuery, OperationKind, Side, SideRole};
 
@@ -44,8 +45,9 @@ impl Workspace {
             .await?;
         let subjects: Vec<String> = recent.into_iter().map(|commit| commit.subject).collect();
         let prompt = prompt::commit_message(language, &diff, &subjects);
-        let reply = ask(&model, &request(prompt, Effort::Low), progress).await?;
-        Ok(without_fence(&reply))
+        let request = request(prompt, Effort::Low);
+        let reply = self.ask(&model, &request, progress, id, Feature::CommitMessage);
+        Ok(without_fence(&reply.await?.text))
     }
 
     /// Proposes a text for every conflict of a file. Nothing is written.
@@ -89,9 +91,10 @@ impl Workspace {
             file: &text,
         };
         let prompt = prompt::conflict(language, &context, &safe);
-        let reply = ask(&model, &request(prompt, Effort::High), progress).await?;
+        let request = request(prompt, Effort::High);
+        let reply = self.ask(&model, &request, progress, id, Feature::Conflict);
         // Checked against the original blocks, so side texts keep their secrets.
-        let reply = reply::read_conflicts(&reply)?;
+        let reply = reply::read_conflicts(&reply.await?.text)?;
         Ok(conflict_suggestion(reply, &original, &masked))
     }
 
@@ -123,7 +126,9 @@ impl Workspace {
         let incoming = lines(&preview.incoming);
         let local = lines(&preview.local);
         let prompt = prompt::explain_strategy(language, &masked.mask(&facts), &incoming, &local);
-        ask(&model, &request(prompt, Effort::Low), progress).await
+        let request = request(prompt, Effort::Low);
+        let reply = self.ask(&model, &request, progress, id, Feature::Integration);
+        Ok(reply.await?.text)
     }
 }
 

@@ -73,7 +73,7 @@ fn lists_and_reads_every_kind() {
         ("tar", archive("a.tar", &tar(&texts), None)),
         ("gz", archive("a.tar.gz", &gzip(&tar(&texts)), None)),
     ];
-    let mut sums = Vec::new();
+    let (mut sums, mut measured) = (Vec::new(), Vec::new());
     for (kind, archive) in samples {
         let listing = archive.list().unwrap();
         assert_eq!((listing.kind, listing.locked), (kind, false));
@@ -85,9 +85,14 @@ fn lists_and_reads_every_kind() {
         assert!(files(&listing).contains(&"文档/说明.txt"), "{kind}");
         assert_eq!(archive.read("src/main.rs").unwrap(), MAIN.as_bytes());
         assert_eq!(code(archive.read("nothing")), "file_missing");
+        let facts = archive.facts("src/main.rs", true).unwrap();
+        assert_eq!(facts.size, MAIN.len() as u64);
+        measured.push(facts.md5.unwrap());
+        assert_eq!(code(archive.facts("nothing", true)), "file_missing");
     }
     // The same content has the same sum, whatever it is packed in.
     assert!(sums.iter().all(|sum| *sum == sums[0]), "{sums:?}");
+    assert!(measured.iter().all(|sum| *sum == measured[0]));
 }
 
 #[test]
@@ -168,6 +173,8 @@ fn damaged_and_endless_archives_have_clear_codes() {
     // A single file must not fill the memory: 100 MB of nothing are 100 KB.
     let large = archive("a.gz", &gzip(&vec![0; 100_000_001]), None);
     assert_eq!(code(large.read("a")), "too_large");
+    // What is not kept can still be measured.
+    assert_eq!(large.facts("a", true).unwrap().size, 100_000_001);
 }
 
 #[tokio::test]

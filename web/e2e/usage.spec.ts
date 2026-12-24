@@ -1,0 +1,173 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { check } from './checks';
+import { call, expect, open, test, useModel, type World } from './world';
+
+const dialog = (page: Page) => page.getByRole('dialog').last();
+const DAY = 24 * 60 * 60;
+
+/** What an earlier month could look like, written as the program writes it. */
+function earlier(world: World, project: string) {
+  const now = Math.floor(Date.now() / 1000);
+  const line = (
+    days: number,
+    provider: string,
+    model: string,
+    feature: string,
+    input: number,
+    cost: number | null,
+  ) => ({
+    at: now - days * DAY,
+    project: feature === 'test' ? '' : project,
+    provider,
+    model,
+    local: provider === 'ollama',
+    feature,
+    tokens: { input, cached: input * 2, cache_write: 0, output: 900 },
+    cost,
+  });
+  const lines = [
+    ...Array.from({ length: 24 }, (_, at) =>
+      line(at, 'anthropic', 'claude-sonnet-5-6', 'chat', 9000 + at * 400, 28_000_000 + at * 900_000),
+    ),
+    ...Array.from({ length: 12 }, (_, at) =>
+      line(at * 2, 'deepseek', 'deepseek-flash', 'commit_message', 4000, 2_160_000),
+    ),
+    line(3, 'ollama', 'qwen3:8b', 'board', 12_000, 0),
+    line(5, 'custom', 'house-model', 'conflict', 5000, null),
+    line(6, 'custom', 'house-model', 'test', 20, null),
+  ];
+  const folder = join(world.folder, 'home/usage');
+  mkdirSync(folder, { recursive: true });
+  const months = new Map<string, string>();
+  for (const item of lines) {
+    const month = new Date(item.at * 1000).toISOString().slice(0, 7);
+    months.set(month, `${months.get(month) ?? ''}${JSON.stringify(item)}\n`);
+  }
+  for (const [month, text] of months) writeFileSync(join(folder, `${month}.jsonl`), text);
+}
+
+async function start(page: Page, world: World) {
+  const repo = world.repo('shop');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: start');
+  await open(page, world, [repo]);
+  const { projects } = await call(page, 'GET', '/projects');
+  return projects[0].id as string;
+}
+
+async function openUsage(page: Page) {
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'Usage' }).click();
+}
+
+test('shows what the models used and cost, and takes a price of one’s own', async ({ page, world, ui }) => {
+  const id = await start(page, world);
+  await openUsage(page);
+  await expect(page.getByText('No AI was used in this period')).toBeVisible();
+  earlier(world, id);
+  await page.reload();
+  await openUsage(page);
+
+  const total = page.locator('.usage-total');
+  await expect(total).toContainText('at least $0.95');
+  await expect(total).toContainText('Requests39');
+  const models = page.getByRole('list', { name: 'By model' });
+  await expect(models.getByRole('listitem')).toHaveCount(4);
+  await expect(models.getByRole('listitem').first()).toContainText('claude-sonnet-5-6');
+  await expect(models.getByRole('listitem').first()).toContainText('$2 sent, $0.10 cached, $10 received');
+  await expect(models.getByRole('listitem').filter({ hasText: 'qwen3:8b' })).toContainText('Free');
+  await expect(page.getByRole('list', { name: 'By project' })).toContainText('Not about a project');
+  await check(page, `${ui}-usage`);
+
+  // A price that is entered later counts for what had none.
+  const house = models.getByRole('listitem').filter({ hasText: 'house-model' });
+  await expect(house).toContainText('Cost unknown');
+  await house.getByRole('button', { name: 'Change the price of house-model' }).click();
+  const save = dialog(page).getByRole('button', { name: 'Save' });
+  await expect(save).toBeDisabled();
+  await dialog(page).getByLabel('Sent', { exact: true }).fill('1,5');
+  await dialog(page).getByLabel('Received').fill('6');
+  await check(page, `${ui}-usage-price`);
+  await save.click();
+  await expect(house).toContainText('Your price');
+  await expect(house).not.toContainText('Cost unknown');
+  await expect(total).not.toContainText('at least');
+
+  const chart = page.getByRole('application', { name: 'Cost over time' });
+  await chart.press('End');
+  await expect(chart.getByRole('status')).toContainText('$');
+  await page
+    .getByRole('button', { name: '7 days' })
+    .or(page.getByRole('radio', { name: '7 days' }))
+    .first()
+    .click();
+  await expect(total).toContainText('Requests14');
+});
+
+test('the usage fits everywhere', async ({ page, world, ui }) => {
+  const id = await start(page, world);
+  earlier(world, id);
+  const looks = [
+    { language: 'zh-CN', scheme: 'dark', width: 1360, settings: '设置', usage: '用量' },
+    { language: 'de', scheme: 'light', width: 390, settings: 'Einstellungen', usage: 'Nutzung' },
+    { language: 'zh-CN', scheme: 'light', width: 320, settings: '设置', usage: '用量' },
+  ] as const;
+  for (const look of looks) {
+    await page.emulateMedia({ colorScheme: look.scheme });
+    await page.setViewportSize({ width: look.width, height: 860 });
+    const settings = await call(page, 'GET', '/settings');
+    await call(page, 'PUT', '/settings', { ...settings, language: look.language });
+    await page.reload();
+    if (look.width < 1000) await page.locator('header button:visible, .top .icon-btn:visible').first().click();
+    await page.getByRole('button', { name: look.settings }).first().click();
+    await page.getByRole('tab', { name: look.usage }).click();
+    await expect(page.locator('.usage-total')).toBeVisible();
+    await check(page, `${ui}-usage-${look.language}-${look.width}`);
+  }
+});
+
+test('a project can have a model of its own for questions', async ({ page, world, model, ui }) => {
+  await start(page, world);
+  await useModel(page, model);
+  await call(page, 'PUT', '/providers/ollama', { base_url: model.url, model: 'small', key: null });
+  model.reply = 'First answer';
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByLabel('Your question').fill('Why?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  const line = page.locator('.source-line');
+  await expect(line).toHaveText('large · 1,210 tokens · Free');
+
+  const button = page.getByRole('button', { name: /^Model that answers/ });
+  await expect(button).toContainText('large');
+  await button.click();
+  await expect(dialog(page).getByRole('radio', { name: /The usual model/ })).toBeChecked();
+  const ollama = dialog(page).getByRole('radiogroup', { name: 'Ollama' });
+  await ollama.getByRole('radio', { name: 'small' }).check();
+  await check(page, `${ui}-model-window`);
+  await dialog(page).getByRole('button', { name: 'Use this model' }).click();
+  await expect(button).toContainText('Ollama · small');
+
+  model.reply = 'Second answer';
+  await page.getByLabel('Your question').fill('And now?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(line.last()).toHaveText('small · 1,210 tokens · Free');
+  expect(JSON.parse(model.requests.at(-1)!).model).toBe('small');
+  await check(page, `${ui}-model-chat`);
+
+  // Kept for the project, and the answers still say who gave them.
+  await page.reload();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await expect(button).toContainText('Ollama · small');
+  await page.getByRole('button', { name: 'Earlier conversations' }).click();
+  await page.getByRole('list', { name: 'Earlier conversations' }).getByRole('button', { name: /^Why/ }).click();
+  await expect(line).toHaveText([/^large/, /^small/]);
+
+  await button.click();
+  await dialog(page)
+    .getByRole('radio', { name: /The usual model/ })
+    .check();
+  await dialog(page).getByRole('button', { name: 'Use this model' }).click();
+  await expect(button).toContainText('large');
+});

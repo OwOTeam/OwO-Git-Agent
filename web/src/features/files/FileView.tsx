@@ -9,6 +9,7 @@ import { FileIcon } from '../../parts/FileIcon';
 import { useKit } from '../../parts/kit';
 import { FileContent } from '../preview/FileContent';
 import { EditActions, Editor, Refused } from './TextPane';
+import { FileProblem, TooLarge } from './TooLarge';
 
 interface Props {
   project: Project;
@@ -19,7 +20,7 @@ interface Props {
 /** One file of the project: to read, and to change if it is text. */
 export function FileView({ project, path, onClose }: Props) {
   const { t, size } = useI18n();
-  const { Button, Empty, Loading, Page, Problem, Tag, names } = useKit();
+  const { Button, Empty, Loading, Page, Tag, names } = useKit();
   const state = useProjectFile(project, path);
   const { data, error } = state.file;
   const cut = path.lastIndexOf('/') + 1;
@@ -51,7 +52,7 @@ export function FileView({ project, path, onClose }: Props) {
           </div>
         </header>
         <Refused state={state} />
-        {error && !data && <Problem error={error} onRetry={state.file.reload} />}
+        {error && !data && <FileProblem {...{ project, error }} file={shown} onRetry={state.file.reload} />}
         {state.file.loading && <Loading />}
         {data && (
           <div className="file-page__body">
@@ -61,8 +62,10 @@ export function FileView({ project, path, onClose }: Props) {
               </FileContent>
             ) : text ? (
               editor
+            ) : data.tooLarge ? (
+              <TooLarge project={project} file={shown} />
             ) : (
-              <Empty icon={FileQuestion} title={t(data.tooLarge ? 'file.too_large' : 'file.binary')}>
+              <Empty icon={FileQuestion} title={t('file.binary')}>
                 <p className={names.muted}>{size(data.size)}</p>
               </Empty>
             )}

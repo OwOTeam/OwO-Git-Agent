@@ -1,4 +1,4 @@
-import { check } from './checks';
+import { check, movedMeanwhile } from './checks';
 import { expect, open, test } from './world';
 
 const OLD = 'export const one = 1;\n// the end\n';
@@ -76,4 +76,27 @@ test('both sides of a conflict and the result have colours', async ({ page, worl
     });
   expect(await style('textarea')).toEqual(await style('pre'));
   await check(page, `${ui}-code-conflict`);
+});
+
+test('looking again at a long file changes nothing on the screen', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: start');
+  // One is too long for colours, the other only long enough to be coloured in the background.
+  repo.write('huge.js', `const text = '${'x'.repeat(60_000)}';\n`);
+  repo.write('long.js', 'const value = 1; // a line with colours\n'.repeat(1500));
+  await open(page, world, [repo]);
+  const diff = page.getByRole('region', { name: /^Changes in/ });
+  await page.getByRole('button', { name: 'huge.js' }).first().click();
+  await expect(diff).toContainText('Too long for colours');
+  expect(await movedMeanwhile(page, diff, '/diff?')).toBe(0);
+
+  await page.getByRole('button', { name: 'long.js' }).first().click();
+  await expect(diff.locator('.code-keyword').first()).toBeVisible();
+  expect(await movedMeanwhile(page, diff, '/diff?')).toBe(0);
+
+  // A real change is still shown.
+  repo.write('huge.js', `const text = '${'y'.repeat(60_000)}';\n`);
+  await page.getByRole('button', { name: 'huge.js' }).first().click();
+  await expect(diff).toContainText('yyyy');
 });

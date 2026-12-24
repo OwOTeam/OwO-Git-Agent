@@ -146,6 +146,64 @@ export interface Chat extends Omit<ChatSummary, 'messages'> {
 export interface Answered {
   chat: ChatSummary;
   text: string;
+  source: AnswerSource;
+}
+
+/** What went to a model and came back. The first three do not overlap. */
+export interface Tokens {
+  input: number;
+  cached: number;
+  cache_write: number;
+  output: number;
+}
+
+/** Costs and prices are billionths of a dollar; prices are for one token. */
+export type Price = Tokens;
+
+export interface AnswerSource {
+  provider: string;
+  model: string;
+  /** On this computer or in the own network, so it costs nothing. */
+  local: boolean;
+  tokens: Tokens | null;
+  /** Null if the price is not known. */
+  cost: number | null;
+}
+
+export interface UsageSum {
+  requests: number;
+  /** Includes `cached`. */
+  input: number;
+  cached: number;
+  output: number;
+  cost: number;
+  /** Requests that are missing in `cost`. */
+  unpriced: number;
+}
+
+export interface ModelUsage extends UsageSum {
+  provider: string;
+  model: string;
+  local: boolean;
+  price: Price | null;
+  own_price: boolean;
+}
+
+export type AiFeature = 'commit_message' | 'conflict' | 'integration' | 'chat' | 'board' | 'test';
+
+export interface Usage {
+  /** First and last day, such as `2026-12-24`. */
+  from: string;
+  to: string;
+  total: UsageSum;
+  /** Only days with a request. */
+  days: (UsageSum & { day: string })[];
+  /** Most expensive first, like the lists below. */
+  models: ModelUsage[];
+  /** The id is empty where it was not about a project, the name null if the project is gone. */
+  projects: (UsageSum & { id: string; name: string | null })[];
+  features: (UsageSum & { feature: AiFeature })[];
+  prices_checked: string;
 }
 
 /** Conversations of an agent on this computer. Counted, not read. */
@@ -155,6 +213,14 @@ export interface TalkSource {
   /** The agent was used here. */
   found: boolean;
   talks: number;
+}
+
+/** For files whose content is not shown. */
+export interface FileFacts {
+  /** In bytes. */
+  size: number;
+  /** Null where it was not asked for. */
+  md5: string | null;
 }
 
 /** A file or folder in an archive. */

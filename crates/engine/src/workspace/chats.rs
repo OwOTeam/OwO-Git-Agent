@@ -6,12 +6,14 @@ use std::path::PathBuf;
 
 use owo_git_domain::model::Language;
 use owo_git_domain::prompt;
+use owo_git_domain::usage::Feature;
 use serde::{Deserialize, Serialize};
 
 use super::Workspace;
 use super::assistant::snapshot;
 use super::board::{fingerprint_now, now};
-use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, ask};
+use super::usage::{Answer, Source};
+use crate::ai::{Effort, Message, ProgressSender, Request, Speaker};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::store::{read_json, write_json};
@@ -28,7 +30,17 @@ pub struct Chat {
     pub created_at: String,
     pub updated_at: String,
     pub archived: bool,
-    pub messages: Vec<Message>,
+    pub messages: Vec<Said>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Said {
+    pub speaker: Speaker,
+    pub text: String,
+    /// Who answered. `None` for the user, and for answers of older versions.
+    #[serde(default)]
+    pub source: Option<Source>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -45,6 +57,7 @@ pub struct ChatSummary {
 pub struct Answered {
     pub chat: ChatSummary,
     pub text: String,
+    pub source: Source,
 }
 
 impl Chat {
@@ -127,11 +140,16 @@ impl Workspace {
             text: text.to_owned(),
         };
         let earlier = match chat {
-            Some(chat) => self.chat(id, chat)?.messages,
+            Some(chat) => self
+                .chat(id, chat)?
+                .messages
+                .into_iter()
+                .map(sent)
+                .collect(),
             None => Vec::new(),
         };
         let repo = self.repo(id)?;
-        let model = self.model_for(&repo).await?;
+        let model = self.chat_model_for(&repo).await?;
         let snapshot = snapshot(&Git::new(&repo.path)).await?;
         let request = Request {
             system: prompt::assistant(language, &repo.name, &snapshot),
@@ -139,7 +157,8 @@ impl Workspace {
             schema: None,
             effort: Effort::Medium,
         };
-        let text = ask(&model, &request, progress).await?;
+        let answer = self.ask(&model, &request, progress, id, Feature::Chat);
+        let Answer { text, source } = answer.await?;
         // Read again: another window may have gone on with it meanwhile.
         let mut chat = match chat {
             Some(chat) => self.chat(id, chat)?,
@@ -150,10 +169,15 @@ impl Workspace {
                 ..Chat::default()
             },
         };
-        chat.messages.push(question);
-        chat.messages.push(Message {
+        chat.messages.push(Said {
+            speaker: Speaker::User,
+            text: question.text,
+            source: None,
+        });
+        chat.messages.push(Said {
             speaker: Speaker::Assistant,
             text: text.clone(),
+            source: Some(source.clone()),
         });
         chat.updated_at = now();
         // Whoever goes on with it wants to see it again.
@@ -162,6 +186,7 @@ impl Workspace {
         Ok(Answered {
             chat: chat.summary(),
             text,
+            source,
         })
     }
 
@@ -176,6 +201,14 @@ impl Workspace {
             return Err(EngineError::new("unknown_chat", chat));
         }
         Ok(self.chat_folder(id)?.join(format!("{chat}.json")))
+    }
+}
+
+/// Only what was said goes to the model.
+fn sent(said: Said) -> Message {
+    Message {
+        speaker: said.speaker,
+        text: said.text,
     }
 }
 
@@ -210,6 +243,14 @@ fn recent(earlier: Vec<Message>, question: Message) -> Vec<Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_conversations_of_older_versions() {
+        let old = r#"{ "id": "1f", "title": "Why?", "created_at": "", "updated_at": "",
+            "archived": false, "messages": [{ "speaker": "assistant", "text": "So" }] }"#;
+        let chat: Chat = serde_json::from_str(old).unwrap();
+        assert_eq!(chat.messages[0].source, None);
+    }
 
     fn said(speaker: Speaker, text: &str) -> Message {
         Message {

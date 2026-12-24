@@ -1,7 +1,7 @@
 // Mirrors `docs/api/openapi.json`. The browser tests check real answers
 // against that file.
 
-import type { Label } from './moreTypes';
+import type { AnswerSource, Label } from './moreTypes';
 
 export interface ErrorBody {
   code: string;
@@ -27,6 +27,13 @@ export interface Project {
   logo: LogoChoice;
   /** Folder with the wiki. Null: it is looked for. */
   wiki: string | null;
+  /** Answers questions about this project. Null: the usual model. */
+  chat_model: ModelChoice | null;
+}
+
+export interface ModelChoice {
+  provider: string;
+  model: string;
 }
 
 export type OperationKind = 'merge' | 'rebase' | 'cherry_pick' | 'revert';
@@ -342,6 +349,8 @@ export interface Hit {
 export interface ChatMessage {
   speaker: 'user' | 'assistant';
   text: string;
+  /** Null for the user, and for answers of older versions. */
+  source?: AnswerSource | null;
 }
 
 /** Which picture stands for a project. */

@@ -1,15 +1,17 @@
 //! Starts `git` with a predictable environment.
 
+use std::io::Write;
 use std::path::Path;
 use std::process::{Output, Stdio};
 use std::time::{Duration, Instant};
 
 use owo_git_domain::failure::classify;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
 use super::Git;
 use crate::error::{EngineError, Result};
+use crate::measure::Measure;
 
 /// Long enough for a large history over a slow line.
 const TIMEOUT: Duration = Duration::from_secs(600);
@@ -46,6 +48,26 @@ impl Git {
 
     pub(super) async fn run_network(&self, args: &[&str], network: Network) -> Result<Vec<u8>> {
         success(self.execute(args, None, &[], network).await?)
+    }
+
+    /// Reads the output piece by piece, because it may not fit into the memory.
+    pub(super) async fn stream(&self, args: &[&str], measure: &mut Measure) -> Result<()> {
+        let mut command = base_command(Some(&self.path));
+        command.args(args).stderr(Stdio::null());
+        let mut child = command.spawn().map_err(spawn_error)?;
+        let work = async {
+            if let Some(mut output) = child.stdout.take() {
+                pour(&mut output, measure).await?;
+            }
+            child.wait().await
+        };
+        let name = args.first().copied().unwrap_or_default();
+        let ended = tokio::time::timeout(TIMEOUT, work).await;
+        let status = ended.map_err(|_| EngineError::new("git_timeout", name))??;
+        if !status.success() {
+            return Err(EngineError::new(classify(""), name));
+        }
+        Ok(())
     }
 
     /// Returns the raw output: for commands where a non-zero exit is an answer.
@@ -121,6 +143,20 @@ impl Git {
             command.env("GIT_ASKPASS", "true");
             command.env("SSH_ASKPASS_REQUIRE", "never");
         }
+    }
+}
+
+pub(super) async fn pour(
+    source: &mut (impl AsyncRead + Unpin),
+    measure: &mut Measure,
+) -> std::io::Result<()> {
+    let mut piece = vec![0; 256 * 1024];
+    loop {
+        let count = source.read(&mut piece).await?;
+        if count == 0 {
+            return Ok(());
+        }
+        measure.write_all(&piece[..count])?;
     }
 }
 

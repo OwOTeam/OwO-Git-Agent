@@ -2,6 +2,7 @@ import { api } from '../api/client';
 import type { Branch, Commit, Outcome, Project, Remote } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
+import { useCopy } from './copy';
 import { useAction, useShell } from './shell';
 
 const short = (id: string) => id.slice(0, 8);
@@ -26,10 +27,7 @@ export function useGit(project: Project) {
         announce(project.id);
       }
     });
-  const copy = async (text: string, title = t('menu.copied')) => {
-    await navigator.clipboard.writeText(text);
-    notify({ tone: 'ok', title });
-  };
+  const copy = useCopy();
 
   const pick = async (commit: Commit) => {
     const agreed = await confirm({

@@ -2,14 +2,15 @@ import { MessageSquare, NotebookPen, Plus, RefreshCw, TriangleAlert } from 'luci
 import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import type { Card, Project, Stage } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENTS, STAGES, cardMark, describeCard, useBoard, useCard, type BoardState } from '../../logic/board';
+import { AGENTS } from '../../logic/agents';
+import { STAGES, cardMark, describeCard, useBoard, useCard, type BoardState } from '../../logic/board';
 import { useCardMenu } from '../../logic/cardMenu';
 import { useMenu } from '../../logic/menu';
 import { useOpenTalk } from '../../logic/talk';
 import { Packed } from '../../parts/Packed';
 import { BoardHelp } from '../../features/board/BoardHelp';
 import { StagePick } from '../../features/board/StagePick';
-import { ReadFrom, TalkQuestion } from '../../features/board/TalkSources';
+import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Disclose, Empty, Field, Icon, IconBtn, Loading, Problem, Statement } from '../kit';
@@ -23,7 +24,7 @@ export function BoardPane({ project }: { project: Project }) {
   const entries = useCardMenu(project, state);
   const onMenu = (event: MouseEvent, card: Card) => menu.open(event, card.title, entries(card));
   const { saved, board, dropped } = state;
-  const stages = board && (
+  const stages = board && !state.gate && (
     <div className="board">
       <Packed className="lanes">
         {state.columns.map((column) => (
@@ -44,7 +45,7 @@ export function BoardPane({ project }: { project: Project }) {
           <>
             {saved.error && !board && <Problem error={saved.error} onRetry={saved.reload} />}
             {saved.loading && !board && <Loading />}
-            {board && <Head state={state} />}
+            {board && (state.gate ? <TalkGate state={state} /> : <Head state={state} />)}
             {stages}
           </>
         }
@@ -64,9 +65,8 @@ function Head({ state }: { state: BoardState }) {
   return (
     <div className="board-head">
       <Capture state={state} />
-      {state.sources.undecided && <TalkQuestion state={state.sources} />}
       <div className="row">
-        <Btn icon={RefreshCw} busy={reading} disabled={!state.sources.read.length} onClick={() => state.scan()}>
+        <Btn icon={RefreshCw} busy={reading} disabled={!state.sources.found.length} onClick={state.read}>
           {t('board.scan')}
         </Btn>
         {state.summarizing ? (
@@ -81,7 +81,7 @@ function Head({ state }: { state: BoardState }) {
             ? t('board.scanning')
             : board.scanned_at && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
         </span>
-        {!state.sources.undecided && <ReadFrom state={state.sources} />}
+        <ReadFrom state={state.sources} />
         <BoardHelp />
       </div>
       {board.above && (
@@ -110,7 +110,7 @@ function Head({ state }: { state: BoardState }) {
           </Btn>
         </Statement>
       )}
-      {board.cards.length === 0 && !reading && !state.sources.undecided && (
+      {board.cards.length === 0 && !reading && (
         <Empty icon={NotebookPen} title={t('board.none')}>
           <p className="muted">{t('board.none_text')}</p>
         </Empty>

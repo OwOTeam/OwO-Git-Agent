@@ -47,6 +47,8 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 /* Names of branches and tags: never cut, whatever the width */
 .labels { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; white-space: normal; }
 .labels.labels > * { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+/* The branch that is checked out says so in words, not only by its colour */
+.labels__here { flex: none; margin-inline-start: 2px; padding-inline-start: 6px; border-inline-start: 1px solid; }
 
 /* What waits in a project: the number is what counts, the word explains it */
 .states { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--p-muted); font-size: var(--p-small); font-weight: 400; line-height: 1.45; white-space: normal; }
