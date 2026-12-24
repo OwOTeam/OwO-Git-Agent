@@ -9,7 +9,9 @@ use owo_git_domain::contributors::Contributors;
 use owo_git_domain::diff::FileDiff;
 use owo_git_domain::labels::Label;
 use owo_git_domain::reflog::Step;
+use owo_git_domain::storage::Level;
 use owo_git_engine::git::Comparison;
+use owo_git_engine::workspace::StorageView;
 use serde::Deserialize;
 
 use super::{App, Reply, reply};
@@ -20,6 +22,8 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/blame", get(blame))
         .route("/projects/{id}/reflog", get(reflog))
         .route("/projects/{id}/contributors", get(contributors))
+        .route("/projects/{id}/storage", get(storage))
+        .route("/projects/{id}/storage/folder", get(storage_folder))
         .route("/projects/{id}/compare", get(compare))
         .route("/projects/{id}/compare/diff", get(compare_file))
 }
@@ -49,6 +53,24 @@ async fn blame(
 
 async fn contributors(State(app): State<App>, Path(id): Path<String>) -> Reply<Contributors> {
     reply(app.workspace.contributors(&id).await?)
+}
+
+async fn storage(State(app): State<App>, Path(id): Path<String>) -> Reply<StorageView> {
+    reply(app.workspace.storage(&id).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Inside {
+    path: String,
+}
+
+async fn storage_folder(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<Inside>,
+) -> Reply<Level> {
+    reply(app.workspace.storage_folder(&id, &query.path).await?)
 }
 
 async fn reflog(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Step>> {

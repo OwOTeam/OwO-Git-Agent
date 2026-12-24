@@ -15,6 +15,8 @@ tokio.workspace = true
 tracing.workspace = true
 async-trait = "0.1.92"
 directories = "6.0.0"
+# Size of the disk. The standard library cannot tell it.
+fs4 = { version = "1.1.1", default-features = false }
 getrandom = "0.4.4"
 keyring = "4.2.0"
 # Conversations of Codex are packed. Written in Rust, so no C compiler is needed.

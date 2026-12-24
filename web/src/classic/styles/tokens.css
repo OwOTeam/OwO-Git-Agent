@@ -59,6 +59,8 @@
   --color-lane-3: #a6308f;
   --color-lane-4: #6a3bb8;
   --color-lane-5: #0d7a86;
+  /* What takes up space: two blues for the project, a warm colour for what can be made again, grey for new files */
+  --p-kind-tracked: #2f6fe0; --p-kind-history: #17336b; --p-kind-ignored: #b4600c; --p-kind-new: #828a99;
 
   --shadow-sm: 0 1px 2px rgb(15 30 55 / 0.16);
   --shadow-lg: 0 12px 32px rgb(15 30 55 / 0.16);
@@ -142,6 +144,7 @@
   --color-lane-3: #f59be0;
   --color-lane-4: #cdb5ff;
   --color-lane-5: #73d5df;
+  --p-kind-tracked: #7aa7ff; --p-kind-history: #4a74c9; --p-kind-ignored: #f0a25c; --p-kind-new: #c3cad6;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);

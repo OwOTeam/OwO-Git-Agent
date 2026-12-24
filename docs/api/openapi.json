@@ -5484,6 +5484,77 @@
     }
    }
   },
+  "/projects/{id}/storage": {
+   "get": {
+    "summary": "Counts what the project takes up on the disk. Takes seconds for a large one",
+    "operationId": "getProjectsStorage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Storage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/storage/folder": {
+   "get": {
+    "summary": "What is directly in one folder, as of the last count",
+    "operationId": "getProjectsStorageFolder",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "description": "Relative to the project, with `/`",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StorageLevel"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/compare": {
    "get": {
     "summary": "What one branch has that another does not",
@@ -11990,6 +12061,234 @@
       "description": "How many people are not listed"
      },
      "commits": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "Storage": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "counted_at",
+     "size",
+     "files",
+     "space",
+     "disk",
+     "largest",
+     "worktrees",
+     "history_elsewhere",
+     "skipped",
+     "top"
+    ],
+    "properties": {
+     "counted_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "In bytes, as it is stored on the disk"
+     },
+     "files": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "space": {
+      "$ref": "#/components/schemas/StorageSpace"
+     },
+     "disk": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "size",
+         "free"
+        ],
+        "properties": {
+         "size": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "free": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The disk that the project is on. `null` if the system does not tell"
+     },
+     "largest": {
+      "type": "array",
+      "description": "In the whole project, at most 50",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "size",
+        "kind"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "size": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "kind": {
+         "enum": [
+          "tracked",
+          "history",
+          "ignored",
+          "new"
+         ]
+        }
+       }
+      }
+     },
+     "worktrees": {
+      "type": "array",
+      "description": "Further folders of the same repository, not included in `size`",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "size",
+        "ignored"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "size": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "ignored": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      }
+     },
+     "history_elsewhere": {
+      "type": "boolean",
+      "description": "This folder is such a further one, so its history is in another"
+     },
+     "skipped": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Folders that could not be read"
+     },
+     "top": {
+      "$ref": "#/components/schemas/StorageLevel"
+     }
+    }
+   },
+   "StorageSpace": {
+    "type": "object",
+    "description": "Bytes by what they are to Git",
+    "additionalProperties": false,
+    "required": [
+     "tracked",
+     "history",
+     "ignored",
+     "new"
+    ],
+    "properties": {
+     "tracked": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "history": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "`.git`"
+     },
+     "ignored": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Named in `.gitignore`"
+     },
+     "new": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Not known to Git yet"
+     }
+    }
+   },
+   "StorageLevel": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "size",
+     "files",
+     "entries",
+     "rest",
+     "rest_files"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "files": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "entries": {
+      "type": "array",
+      "description": "Largest first, at most 40",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "name",
+        "folder",
+        "size",
+        "files",
+        "space"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "folder": {
+         "type": "boolean"
+        },
+        "size": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "files": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "space": {
+         "$ref": "#/components/schemas/StorageSpace"
+        }
+       }
+      }
+     },
+     "rest": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "What is not in `entries`"
+     },
+     "rest_files": {
       "type": "integer",
       "minimum": 0
      }

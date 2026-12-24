@@ -14,6 +14,7 @@ pub mod gpg;
 pub mod ledger;
 pub mod measure;
 pub mod skills;
+pub mod space;
 pub mod store;
 pub mod talks;
 mod terminal;

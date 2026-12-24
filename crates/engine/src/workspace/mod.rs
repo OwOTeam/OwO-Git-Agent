@@ -16,6 +16,7 @@ mod providers;
 mod quota;
 mod signing;
 mod skills;
+mod storage;
 mod talk;
 mod terminals;
 mod updates;
@@ -42,6 +43,7 @@ pub use logo::{Picture, ProjectLogo};
 pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
 pub use signing::{SigningChange, SigningState};
+pub use storage::{StorageView, Worktree};
 pub use talk::TalkPage;
 pub use terminals::TerminalView;
 pub use updates::{Outcome, UpdateNews};
@@ -74,6 +76,7 @@ pub struct Workspace {
     github: github::Access,
     /// By project.
     people: Mutex<HashMap<String, people::Counted>>,
+    storage: storage::LastCount,
     skill_places: skills::SkillPlaces,
     /// Settings files of agents are changed one at a time.
     skill_lock: tokio::sync::Mutex<()>,
@@ -146,6 +149,7 @@ impl Workspace {
             fetches: Mutex::default(),
             github: github::Access::new(&home),
             people: Mutex::default(),
+            storage: storage::LastCount::default(),
             skill_places: skills::SkillPlaces::new(&home),
             skill_lock: tokio::sync::Mutex::default(),
             boards: board::Boards::new(&home),

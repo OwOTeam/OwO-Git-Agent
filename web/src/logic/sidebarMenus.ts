@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  ChartPie,
   Copy,
   FolderOpen,
   ListTree,
@@ -116,6 +117,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
       run: () => void save(project, { pinned: !project.pinned }),
     },
     { label: t('project.move'), icon: ListTree, run: () => void move(project) },
+    { label: t('storage.title'), icon: ChartPie, run: () => tools.open({ kind: 'storage', project }) },
     { label: t('project.settings'), icon: Settings2, run: () => onEdit(project) },
     null,
     { label: t('project.remove'), icon: Trash2, danger: true, run: () => void remove(project) },

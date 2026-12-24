@@ -1,8 +1,9 @@
-import { FolderOpen, Trash2 } from 'lucide-react';
+import { ChartPie, FolderOpen, Trash2 } from 'lucide-react';
 import type { AiPolicy, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useLogo } from '../../logic/logo';
 import { useProjectSettings } from '../../logic/projects';
+import { useTools } from '../../logic/tools';
 import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
 import { Button, Dialog, Field } from './ui';
@@ -18,6 +19,7 @@ export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
   const { t } = useI18n();
   const { draft, change, valid, save, remove, openFolder, busy } = useProjectSettings(project, onChanged, onClose);
   const logo = useLogo(project);
+  const tools = useTools();
   return (
     <Dialog
       title={project.name}
@@ -38,6 +40,9 @@ export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
         <Address text={project.path} label={t('project.copy_path')} />
         <Button icon={FolderOpen} onClick={openFolder}>
           {t('project.open_folder')}
+        </Button>
+        <Button icon={ChartPie} onClick={() => tools.open({ kind: 'storage', project })}>
+          {t('storage.title')}
         </Button>
       </div>
       <Field label={t('project.name')}>

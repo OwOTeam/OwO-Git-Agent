@@ -1,8 +1,9 @@
-import { FolderOpen, Trash2 } from 'lucide-react';
+import { ChartPie, FolderOpen, Trash2 } from 'lucide-react';
 import type { AiPolicy, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useLogo } from '../../logic/logo';
 import { useProjectSettings } from '../../logic/projects';
+import { useTools } from '../../logic/tools';
 import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
 import { Btn, Field } from '../kit';
@@ -18,6 +19,7 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
   const { t } = useI18n();
   const { draft, change, valid, save, remove, openFolder, busy } = useProjectSettings(project, onChanged, onClose);
   const logo = useLogo(project);
+  const tools = useTools();
   return (
     <form
       className="stack"
@@ -31,6 +33,9 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
         <div className="row">
           <Btn icon={FolderOpen} onClick={openFolder}>
             {t('project.open_folder')}
+          </Btn>
+          <Btn icon={ChartPie} onClick={() => tools.open({ kind: 'storage', project })}>
+            {t('storage.title')}
           </Btn>
         </div>
       </div>

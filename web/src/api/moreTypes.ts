@@ -323,3 +323,40 @@ export interface Autostart {
   available: boolean;
   on: boolean;
 }
+
+/** What a file is to Git: part of it, its history, named in `.gitignore`, or not known yet. */
+export type StorageKind = 'tracked' | 'history' | 'ignored' | 'new';
+
+export interface StorageEntry {
+  name: string;
+  folder: boolean;
+  size: number;
+  files: number;
+  space: Record<StorageKind, number>;
+}
+
+export interface StorageLevel {
+  path: string;
+  size: number;
+  files: number;
+  /** Largest first. */
+  entries: StorageEntry[];
+  /** What is not in the list. */
+  rest: number;
+  rest_files: number;
+}
+
+export interface Storage {
+  counted_at: string;
+  size: number;
+  files: number;
+  space: Record<StorageKind, number>;
+  disk: { size: number; free: number } | null;
+  largest: { path: string; size: number; kind: StorageKind }[];
+  /** Further folders of the same repository, not included in `size`. */
+  worktrees: { path: string; size: number; ignored: number }[];
+  /** This folder is such a further one. */
+  history_elsewhere: boolean;
+  skipped: number;
+  top: StorageLevel;
+}

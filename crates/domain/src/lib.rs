@@ -28,6 +28,7 @@ pub mod signature;
 pub mod signing_key;
 pub mod skill;
 pub mod status;
+pub mod storage;
 pub mod tidy;
 pub mod time;
 pub mod usage;

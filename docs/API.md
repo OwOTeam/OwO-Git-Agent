@@ -130,6 +130,8 @@
 | `GET /blame?path&commit` | 逐行作者 `{ blocks, cut }`；不写 `commit` 时是文件夹里的内容 |
 | `GET /reflog` | 这台电脑上的操作记录，最多 200 条 |
 | `GET /contributors` | `{ people, others, commits }`，每个人带每周的数字，最多 100 人 |
+| `GET /storage` | 重新统计占用的空间：总量、按 Git 的四种身份、所在磁盘、最大的 50 个文件、同一仓库的其他工作树、第一层文件夹 |
+| `GET /storage/folder?path=` | 上次统计时某个文件夹里的内容，最多 40 项，其余合计 |
 | `GET /compare?from&to` | `{ ahead, behind, commits, files }`，从 `from` 的角度看 `to` 多了什么 |
 | `GET /compare/diff?from&to&path&old_path` | 其中一个文件的差异 |
 | `POST /pick`、`POST /revert` | `{ commit }` → `{ result }` |

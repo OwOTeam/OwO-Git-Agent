@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use owo_git_domain::storage::Kinds;
 use tokio::io::AsyncWriteExt;
 
 use super::Git;
@@ -40,6 +41,21 @@ impl Git {
         }
         names.sort_by_key(|name| name.to_lowercase());
         Ok((names, false))
+    }
+
+    /// Which files are ignored and which are new. Everything else is tracked.
+    pub async fn kinds(&self) -> Result<Kinds> {
+        let list = [
+            "ls-files",
+            "-z",
+            "--others",
+            "--exclude-standard",
+            "--directory",
+        ];
+        let new = self.run(&list).await?;
+        let ignored = self.run(&[&list[..], &["--ignored"]].concat()).await?;
+        let text = |output: Vec<u8>| String::from_utf8_lossy(&output).into_owned();
+        Ok(Kinds::parse(&text(ignored), &text(new)))
     }
 
     /// Never replaces a file that is already there.

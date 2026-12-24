@@ -98,6 +98,7 @@
 | FR-65 | 一个服务商可以存多个密钥，起别名，切换使用哪个 | `workspace/keys.rs`、`logic/keys.ts`、`features/ProviderKeys` | `models.rs`、`quota.rs`、`usage.spec` |
 | FR-67 | 检查新版本，一键更新或自动更新，装不好就换回来 | `domain/release.rs`、`engine/update`、`workspace/updates.rs`、`app/update.rs`、`app/replace.rs`、`logic/update.tsx`、`features/UpdateSettings` | `updates.rs`、`app/tests/update.rs`、`updates.spec` |
 | FR-68 | 登录电脑后自动在后台启动 | `app/install/autostart.rs`、`linux.rs`、`macos.rs`、`windows.rs` | `linux.rs`、`macos.rs`、`app/tests/update.rs`、`updates.spec`、`electron.spec` |
+| FR-69 | 分析一个项目占用多少磁盘空间，是什么占的 | `domain/storage.rs`、`engine/space.rs`、`workspace/storage.rs`、`lib/storage.ts`、`logic/storage.ts`、`features/storage` | `domain/storage.rs`、`tests/storage.rs`、`storage.test`、`storage.spec` |
 
 ### 质量
 
@@ -514,6 +515,16 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **页面**：服务重启时盖住页面，免得点了没反应。新版本先试一次、再正式启动，所以页面等它连续答应几秒后才重新加载。有没保存的内容时不自动加载，只提醒。
 - **不能改的命令**：旧版本会用新版本的 `install --shell`、`serve --port`、`open --wait --in-tray`，它们的意思不能变。
 - **开机启动**：运行 `open --in-tray`，只出现托盘，不弹窗口；没有装窗口时只启动服务。用户在系统设置里关掉时，这里也显示为关闭。卸载时一起删除。
+
+### 5.38 占用空间（FR-69）
+
+- **只看不动**：只读文件名和大小，不读内容，也不提供删除。
+- **四种**：项目文件、Git 历史、忽略的文件、新文件，由 `git ls-files` 判断。用户真正想知道的是“删了还能不能找回来”，这四种正好回答它。
+- **算的是实际占用的空间**，和 `du` 一致：硬链接只算一次（Rust 的 `target` 里有很多），有空洞的文件按实际算，不进入符号链接和挂载在里面的其他磁盘。Windows 不逐个打开文件就查不到实际占用，用文件大小代替。
+- **每次打开都重新统计**，两万到四万个文件约 2 秒。最近一次的结果留在内存里，进入文件夹时不用再等；只留一个项目的。关掉窗口时统计随之停止（`Stop`）。
+- **同一仓库的其他工作树**单独列出，不算进总数：它们常常比项目本身大得多，而且容易忘。
+- **图**：方块的面积就是大小（squarified treemap），小于 0.4% 的合在一起。图只给鼠标用，下面的列表有同样的内容和操作，键盘和读屏软件用列表。
+- **颜色**：两种蓝是项目自己的，暖色多数能重新生成，灰色是新文件。三种色弱下任意两种的距离（OKLab）不小于 7.6，对底色不低于 3:1。
 
 ## 6. 数据
 

@@ -8,6 +8,8 @@ export type Tool =
   | { kind: 'tidy'; project: Project }
   | { kind: 'remotes'; project: Project }
   | { kind: 'steps'; project: Project }
+  /** What takes up space on the disk. */
+  | { kind: 'storage'; project: Project }
   | { kind: 'talk'; project: Project; source: CardSource }
   /** Which model answers questions about it. */
   | { kind: 'model'; project: Project }

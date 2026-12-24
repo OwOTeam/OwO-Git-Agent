@@ -3,6 +3,7 @@ import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { TalkConsent } from '../board/TalkSources';
 import { ModelWindow } from '../chats/ModelPicker';
+import { Storage } from '../storage/Storage';
 import { Compare } from './Compare';
 import { FileStory } from './FileStory';
 import { Remotes } from './Remotes';
@@ -46,6 +47,12 @@ export function Tools() {
       return (
         <Window title={t('steps.title')} wide onClose={close}>
           <Steps project={project} />
+        </Window>
+      );
+    case 'storage':
+      return (
+        <Window title={`${t('storage.title')} · ${project.name}`} wide onClose={close}>
+          <Storage project={project} />
         </Window>
       );
     case 'talk':

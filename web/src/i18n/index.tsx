@@ -49,6 +49,8 @@ interface Localization {
   number: (value: number) => string;
   /** `12.4 kB` */
   size: (bytes: number) => string;
+  /** `12 %`, or `<0.1 %` for what is hardly anything. */
+  percent: (part: number, all: number) => string;
   /** `1.2M`, where the exact number says no more. */
   compact: (value: number) => string;
   /** An amount in billionths of a dollar, or of another currency. */
@@ -103,6 +105,12 @@ export function LanguageProvider({ language, children }: { language: Language; c
       day: (day) => dayOnly.format(new Date(day)),
       number: (value) => plain.format(value),
       compact: (value) => short.format(value),
+      percent: (part, all) => {
+        const share = all ? part / all : 0;
+        const format = (value: number) =>
+          new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: value < 0.1 ? 1 : 0 }).format(value);
+        return share > 0 && share < 0.001 ? `<${format(0.001)}` : format(share);
+      },
       dollars: (value) =>
         inDollars(value, { maximumFractionDigits: 3, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 }),
       money: (amount, currency) => {

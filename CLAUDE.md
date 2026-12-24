@@ -37,7 +37,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、AI 对话、AI 用量、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、AI 对话、AI 用量、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -98,6 +98,7 @@ Git 和服务：
 - 截图测试一律用 `e2e/checks.ts` 的 `check`，它同时查溢出、裁切和无障碍。自己写截图函数会漏掉这些检查。
 - `parts`、`features` 的类名在两套界面里都生效。取名前先在两套样式里搜一遍，撞名时布局会悄悄变坏（`.keys` 就撞过）。
 - 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。
+- `data-kind` 和 `.km` 在玻璃界面里属于“来源标记”，会改变位置和内边距。共用的部件用别的属性名（`features/storage` 用 `data-of`）。
 - 压缩包只在内存里读，不解压到硬盘。它声明的大小和文件名都不可信；新格式要沿用 `archive/mod.rs` 的上限。密码只走请求头 `x-archive-password`，不进地址和日志。
 - 测试用的压缩包在 `crates/engine/tests/archives`，由 7-Zip 和 Info-ZIP 生成，不要用自己的代码重新生成。
 - 定时刷新的数据每次都是新对象，由它算出的内容会跟着重画，表现为闪烁。内容可能很长或要在后台计算时，给 `useResource` 传 `same`；测试用 `e2e/checks.ts` 的 `movedMeanwhile`。
