@@ -7,6 +7,7 @@ import { useUsage, type UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
 import { Bars } from '../people/Bars';
 import { PriceWindow } from './PriceWindow';
+import { Quotas } from './Quotas';
 import './usage.css';
 
 /** In the settings: what the models used, and what that cost. */
@@ -18,6 +19,7 @@ export function UsageSettings() {
   const { data } = usage;
   return (
     <>
+      <Quotas />
       <Views
         label={t('usage.period')}
         value={String(period)}

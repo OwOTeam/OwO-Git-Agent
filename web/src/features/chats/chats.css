@@ -17,9 +17,9 @@
 
 /* Who answers, and what an answer took */
 .source-line { margin: 6px 0 0; font-size: var(--p-small); overflow-wrap: anywhere; }
-.model-button { display: flex; min-width: 0; max-width: 100%; }
+.model-button { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; max-width: 100%; }
 .model-button > * { min-width: 0; max-width: 100%; }
-.model-button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-button button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-list { display: grid; grid-template-columns: minmax(0, 1fr); }
 .model-list__name { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .model-list__about { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 0; }

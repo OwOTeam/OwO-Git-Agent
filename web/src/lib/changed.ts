@@ -39,3 +39,15 @@ export function useTalksChanged(run: (asked: boolean) => void) {
     return () => removeEventListener(TALKS, listen);
   }, [run]);
 }
+
+const USAGE = 'owo-usage';
+
+/** Tells that a model was used, so that less credit is left. */
+export const announceUsage = () => dispatchEvent(new Event(USAGE));
+
+export function useUsageChanged(run: () => void) {
+  useEffect(() => {
+    addEventListener(USAGE, run);
+    return () => removeEventListener(USAGE, run);
+  }, [run]);
+}

@@ -4,22 +4,26 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, header};
+use axum::response::Response;
 use axum::routing::{get, post, put};
 use owo_git_engine::EngineError;
 use owo_git_engine::github::{
-    Asset, Body as Upload, JobLog, Owner, Release, ReleaseNotes, ReleasePage, ReleaseText,
+    Asset, Body as Upload, JobLog, Owner, Readme, Release, ReleaseNotes, ReleasePage, ReleaseText,
     Repository, RunDetail, RunPage, Workflow,
 };
 use owo_git_engine::workspace::{NewRemote, Published};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{App, DONE, Done, Json, Reply, reply};
+use super::changes::raw;
+use super::{ApiError, App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/github/owners", get(owners))
         .route("/projects/{id}/github", get(read).post(publish))
+        .route("/projects/{id}/github/readme", get(readme))
+        .route("/projects/{id}/github/file", get(file))
         .route("/projects/{id}/github/runs", get(runs))
         .route("/projects/{id}/github/runs/{run}", get(run))
         .route("/projects/{id}/github/runs/{run}/rerun", post(rerun))
@@ -52,6 +56,28 @@ async fn owners(State(app): State<App>) -> Reply<Vec<Owner>> {
 async fn read(State(app): State<App>, Path(id): Path<String>) -> Reply<Repository> {
     let (github, place) = app.workspace.on_github(&id).await?;
     reply(github.repository(&place).await?)
+}
+
+/// `null` if there is none.
+async fn readme(State(app): State<App>, Path(id): Path<String>) -> Reply<Option<Readme>> {
+    let (github, place) = app.workspace.on_github(&id).await?;
+    reply(github.readme(&place).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileQuery {
+    path: String,
+}
+
+/// A picture of the page above. Like `/content`, it does not say what it is.
+async fn file(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<FileQuery>,
+) -> Result<Response, ApiError> {
+    let (github, place) = app.workspace.on_github(&id).await?;
+    Ok(raw(github.file(&place, &query.path).await?))
 }
 
 async fn publish(

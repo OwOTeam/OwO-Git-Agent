@@ -10,6 +10,7 @@ import { useResource } from '../lib/useResource';
 import { windowTitle } from '../lib/version';
 import { Crash } from './Crash';
 import { GuideProvider } from './guide';
+import { QuotaProvider } from './quota';
 import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
 import { ShellProvider, useShell } from './shell';
@@ -151,7 +152,9 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
         <ToolsProvider>
           <GuideProvider>
             <Shortcuts project={project} onSwitch={() => setDialog('switch')}>
-              <Main workspace={workspace} />
+              <QuotaProvider>
+                <Main workspace={workspace} />
+              </QuotaProvider>
             </Shortcuts>
           </GuideProvider>
         </ToolsProvider>

@@ -6,6 +6,7 @@ mod issues;
 mod keys;
 mod login;
 mod pulls;
+mod readme;
 mod releases;
 mod repos;
 mod standing;
@@ -25,6 +26,7 @@ pub use pulls::{
     Check, Merge, MergeMethod, MergeState, NewPull, PullDetail, PullEntry, PullPage, PullState,
     Review,
 };
+pub use readme::Readme;
 pub use releases::{Asset, Release, ReleaseNotes, ReleasePage, ReleaseText};
 pub use repos::{NewRepository, Owner, Repository};
 /// What an uploaded file is passed on as.

@@ -76,6 +76,8 @@ interface Options {
   external: (alt: string) => string;
   /** Finds pages. Without it, or if it returns null, a link leads nowhere. */
   link?: (address: string) => PageLink | null;
+  /** The full address of what lies next to the text, if it can be seen somewhere else. */
+  outside?: (address: string) => string | null;
 }
 
 /**
@@ -83,7 +85,7 @@ interface Options {
  * be anybody's: no scripts, no styles, no forms, no names that this interface
  * uses itself, and nothing is fetched from the internet.
  */
-export function buildBlock(html: string, { external, link: find }: Options): DocumentFragment {
+export function buildBlock(html: string, { external, link: find, outside }: Options): DocumentFragment {
   const part = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: { html: true },
@@ -103,8 +105,10 @@ export function buildBlock(html: string, { external, link: find }: Options): Doc
     heading.replaceWith(lower);
   }
   for (const link of part.querySelectorAll('a')) {
-    const address = link.getAttribute('href') ?? '';
-    const target = find?.(address);
+    const written = link.getAttribute('href') ?? '';
+    const whole = /^[a-z][a-z\d+.-]*:|^\/\//i.test(written) || !written;
+    const target = find?.(written);
+    const address = (!whole && !target && outside?.(written)) || written;
     if (target) {
       // Followed by the interface, which knows how to show the page.
       link.href = '#';
@@ -113,6 +117,7 @@ export function buildBlock(html: string, { external, link: find }: Options): Doc
       if (target.page === null) link.dataset.missing = '';
       else link.dataset.page = target.page;
     } else if (/^(https?:|mailto:)/i.test(address)) {
+      link.href = address;
       link.target = '_blank';
       link.rel = 'noreferrer noopener';
     } else {

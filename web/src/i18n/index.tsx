@@ -51,8 +51,8 @@ interface Localization {
   size: (bytes: number) => string;
   /** `1.2M`, where the exact number says no more. */
   compact: (value: number) => string;
-  /** An amount in billionths of a dollar. */
-  money: (amount: number) => string;
+  /** An amount in billionths of a dollar, or of another currency. */
+  money: (amount: number, currency?: string) => string;
   /** A price in dollars, with all of its digits. */
   dollars: (value: number) => string;
 }
@@ -69,10 +69,10 @@ export function LanguageProvider({ language, children }: { language: Language; c
     const dayOnly = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' });
     const plain = new Intl.NumberFormat(language);
     const short = new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 });
-    const inDollars = (value: number, digits: Intl.NumberFormatOptions) =>
+    const inDollars = (value: number, digits: Intl.NumberFormatOptions, currency = 'USD') =>
       new Intl.NumberFormat(language, {
         style: 'currency',
-        currency: 'USD',
+        currency,
         currencyDisplay: 'narrowSymbol',
         ...digits,
       }).format(value);
@@ -105,11 +105,11 @@ export function LanguageProvider({ language, children }: { language: Language; c
       compact: (value) => short.format(value),
       dollars: (value) =>
         inDollars(value, { maximumFractionDigits: 3, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 }),
-      money: (amount) => {
+      money: (amount, currency) => {
         const value = amount / 1e9;
         // A single question costs a fraction of a cent. That is not nothing.
         const small = value > 0 && value < 0.1;
-        return inDollars(value, small ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 });
+        return inDollars(value, small ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 }, currency);
       },
       size: (bytes) => {
         const steps = ['byte', 'kilobyte', 'megabyte', 'gigabyte'];

@@ -70,6 +70,11 @@ impl Http {
         Ok(names)
     }
 
+    pub async fn read(&self, path: &str) -> Result<Value> {
+        let response = self.send(self.client.get(self.url(path))).await?;
+        response.json().await.map_err(connection_error)
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base_url)
     }

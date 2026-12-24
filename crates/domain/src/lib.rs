@@ -19,6 +19,7 @@ pub mod logo;
 pub mod model;
 pub mod prices;
 pub mod prompt;
+pub mod quota;
 pub mod redact;
 pub mod reflog;
 pub mod remote;

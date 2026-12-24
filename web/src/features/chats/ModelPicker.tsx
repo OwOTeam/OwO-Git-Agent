@@ -1,18 +1,20 @@
-import { Bot, Settings2 } from 'lucide-react';
+import { Bot, CircleAlert, Settings2 } from 'lucide-react';
 import type { AnswerSource, ModelChoice, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { allTokens } from '../../lib/usage';
 import { useChatModel, useModelPicker } from '../../logic/chatModel';
+import { useLowQuota } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 
 /** Says who will answer, and lets the user choose somebody else. */
 export function ModelButton({ project, disabled }: { project: Project; disabled: boolean }) {
-  const { t } = useI18n();
-  const { Button } = useKit();
+  const { t, money } = useI18n();
+  const { Button, Tag } = useKit();
   const { open } = useTools();
-  const { loading, current } = useChatModel(project);
+  const { loading, current, provider } = useChatModel(project);
+  const low = useLowQuota(provider);
   if (loading) return null;
   const text = current ?? t('model.none');
   return (
@@ -26,6 +28,11 @@ export function ModelButton({ project, disabled }: { project: Project; disabled:
       >
         {text}
       </Button>
+      {low && (
+        <Tag tone={low.level === 'empty' ? 'problem' : 'warning'} icon={CircleAlert}>
+          {t('quota.only_left', { left: money(Math.max(low.left ?? 0, 0), low.currency) })}
+        </Tag>
+      )}
     </span>
   );
 }

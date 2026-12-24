@@ -1,10 +1,11 @@
 import { GitFork, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Project, Status } from '../../api/types';
+import type { Project, Readme, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { HUB_SECTIONS, useHosting, usePublish, useSignIn, type HubProps, type HubSection } from '../../logic/hosting';
+import { useHosting, usePublish, useSignIn, type HubProps, type HubSection } from '../../logic/hosting';
 import { useKit } from '../../parts/kit';
 import { Account } from '../SigningSettings';
+import { Home } from './Home';
 import { Issues } from './Issues';
 import { Pulls } from './Pulls';
 import { Releases } from './Releases';
@@ -13,9 +14,11 @@ import { Runs } from './Runs';
 export interface SectionProps extends HubProps {
   /** Name of the repository and the choice between the sections. */
   head: ReactNode;
+  readme: Readme | null;
 }
 
 const SECTIONS: Record<HubSection, (props: SectionProps) => ReactNode> = {
+  home: Home,
   runs: Runs,
   pulls: Pulls,
   issues: Issues,
@@ -28,7 +31,7 @@ export function GitHubView({ project, status, refresh }: { project: Project; sta
   const { Empty, Loading, Panes, Problem, Tag, Views, names } = useKit();
   const state = useHosting(project);
   const { repository, section } = state;
-  if (!repository.data) {
+  if (!repository.data || state.waiting) {
     if (state.signedOut) return <SignIn onDone={repository.reload} />;
     if (state.missing) return <Publish project={project} onDone={() => Promise.all([repository.reload(), refresh()]).then(() => {})} />;
     if (state.elsewhere) {
@@ -59,12 +62,12 @@ export function GitHubView({ project, status, refresh }: { project: Project; sta
       <Views
         label={t('hub.sections')}
         value={section}
-        options={HUB_SECTIONS.map((id) => ({ id, label: t(`hub.${id}`) }))}
+        options={state.sections.map((id) => ({ id, label: t(`hub.${id}`) }))}
         onChange={(id) => state.setSection(id as HubSection)}
       />
     </div>
   );
-  return <Shown key={section} project={project} repository={data} status={status} refresh={refresh} head={head} />;
+  return <Shown key={section} {...{ project, status, refresh, head }} repository={data} readme={state.readme} />;
 }
 
 function SignIn({ onDone }: { onDone: () => Promise<void> }) {

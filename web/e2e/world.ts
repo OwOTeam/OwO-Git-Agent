@@ -47,6 +47,8 @@ export class Repo {
 /** Pretends to be an OpenAI-compatible model on this computer. */
 export class Model {
   reply = 'ok';
+  /** What is left on the account, as DeepSeek reports it. */
+  balance = '50.00';
   readonly requests: string[] = [];
   private constructor(private readonly server: Server) {}
 
@@ -60,6 +62,12 @@ export class Model {
         if (request.url?.endsWith('/models')) {
           response.setHeader('content-type', 'application/json');
           response.end(JSON.stringify({ data: [{ id: 'small' }, { id: 'large' }] }));
+          return;
+        }
+        if (request.url === '/user/balance') {
+          const info = { currency: 'CNY', total_balance: model.balance, granted_balance: '0.00', topped_up_balance: model.balance };
+          response.setHeader('content-type', 'application/json');
+          response.end(JSON.stringify({ is_available: Number(model.balance) > 0, balance_infos: [info] }));
           return;
         }
         model.requests.push(body);

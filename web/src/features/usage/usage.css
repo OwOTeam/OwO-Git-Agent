@@ -10,3 +10,11 @@
 .usage-list__text { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .usage-list__name { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .usage-list__cost { flex: none; max-width: 40%; font-variant-numeric: tabular-nums; text-align: end; }
+
+/* The credit that is left. The line marks where the warning begins */
+.quota-bar { position: relative; display: block; height: 8px; margin-block: 4px; border-radius: 4px; background: var(--p-fill); }
+.quota-bar > span { display: block; height: 100%; min-width: 4px; border-radius: inherit; background: var(--p-accent); }
+.quota-bar[data-level] > span { background: var(--p-alarm); }
+.quota-bar[data-level='empty'] > span { background: var(--p-danger); }
+.quota-bar > i { position: absolute; inset-block: -3px; width: 2px; background: var(--p-control); }
+@media (forced-colors: active) { .quota-bar { border: 1px solid; } .quota-bar > span { background: Highlight; } .quota-bar > i { background: CanvasText; } }

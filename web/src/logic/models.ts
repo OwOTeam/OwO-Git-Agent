@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Provider } from '../api/types';
 import { useI18n } from '../i18n';
+import { announceUsage } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -65,7 +66,7 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
     test: () =>
       run('test', async () => {
         await store();
-        const { answer } = await api.post<{ answer: string }>(`${path}/test`);
+        const { answer } = await api.post<{ answer: string }>(`${path}/test`).finally(announceUsage);
         notify({ tone: 'ok', title: t('models.works', { provider: provider.name, answer: answer.slice(0, 80) }) });
       }),
     canForget: provider.key_place !== null && provider.key_place !== 'environment',

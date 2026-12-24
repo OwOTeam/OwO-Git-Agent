@@ -34,6 +34,7 @@ lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", 
 sevenz-rust2 = { version = "0.30.0", default-features = false, features = ["aes256", "bzip2", "deflate", "ppmd"] }
 tar = { version = "0.4.47", default-features = false }
 zip = { version = "9.10.1", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2", "deflate64", "lzma", "ppmd", "xz"] }
+base64 = "0.23.1"
 
 # Windows and macOS bring their own TLS, which also knows the certificates of
 # company networks and needs no C compiler. On Linux there is no such standard.

@@ -11,6 +11,7 @@ mod hosting;
 mod logo;
 mod people;
 mod providers;
+mod quota;
 mod signing;
 mod skills;
 mod talk;
@@ -35,6 +36,7 @@ pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hosting::{NewRemote, Published};
 pub use logo::{Picture, ProjectLogo};
 pub use providers::{ProviderChange, ProviderView};
+pub use quota::{QuotaChange, QuotaView};
 pub use signing::{SigningChange, SigningState};
 pub use talk::TalkPage;
 pub use terminals::TerminalView;
@@ -75,6 +77,7 @@ pub struct Workspace {
     claude: std::path::PathBuf,
     terminals: terminals::Terminals,
     ledger: Ledger,
+    quotas: quota::Quotas,
 }
 
 /// Locks by project id.
@@ -143,6 +146,7 @@ impl Workspace {
             claude: talk::locate_claude(),
             terminals: terminals::Terminals::default(),
             ledger: Ledger::open(&home)?,
+            quotas: quota::Quotas::open(&home)?,
             home,
         })
     }

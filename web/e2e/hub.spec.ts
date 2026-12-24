@@ -58,6 +58,37 @@ test('signs in, creates a repository and pushes', async ({ page, world, outside 
   expect(outside.hub.calls.find((line) => line.startsWith('POST /user/repos'))).toContain('"private":true');
 });
 
+test('begins with the README, if there is one', async ({ page, world, outside, ui }) => {
+  outside.hub.readme =
+    '# Shop\n\nRead [the plan](docs/plan.md), [the end](#the-end) or [the web](https://example.com).\n\n' +
+    '![Plan](docs/plan.svg) ![Badge](https://img.example.com/b.svg)\n\n```sh\nnpm test\n```\n\n' +
+    `${'A paragraph that needs some room.\n\n'.repeat(30)}## The end\n\nThanks.\n<script>document.title='x'</script>\n`;
+  await shop(page, world);
+  const home = page.getByRole('region', { name: 'README.md' });
+  await expect(home.getByRole('heading', { name: 'Shop' })).toBeVisible();
+  // Pictures come from the repository, never from elsewhere.
+  await expect(home.getByRole('img', { name: 'Plan' })).toHaveJSProperty('naturalWidth', 120);
+  await expect(home.locator('[data-external]')).toHaveCount(1);
+  await expect(home.getByRole('link', { name: 'the plan' })).toHaveAttribute('href', 'https://github.com/ann/shop/blob/main/docs/plan.md');
+  await check(page, `${ui}-hub-home`);
+  await home.getByRole('link', { name: 'the end' }).click();
+  await expect(home.getByRole('heading', { name: 'The end' })).toBeInViewport();
+  await expect(page).toHaveTitle(/^shop/);
+
+  await section(page, 'CI');
+  await expect(page.getByText('Fix the menu').or(page.locator('.hub-rows, .hub .rows')).first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 860 });
+  await section(page, 'Home');
+  await check(page, `${ui}-hub-home-phone`);
+
+  // Without a README, there is no such choice.
+  outside.hub.readme = null;
+  await page.reload();
+  await openView(page, 'GitHub');
+  await expect(page.getByRole('group', { name: 'Parts of GitHub' }).getByRole('button', { name: 'CI' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Home', exact: true })).toHaveCount(0);
+});
+
 test('shows why CI failed and runs it again', async ({ page, world, outside }) => {
   await shop(page, world);
   await expect(page.getByRole('list', { name: 'CI' }).getByRole('button')).toHaveCount(2);

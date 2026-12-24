@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { api, follow, toApiError, type ApiError } from '../api/client';
 import type { AiPolicy, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
+import { announceUsage } from '../lib/changed';
 
 export interface Notice {
   id: number;
@@ -181,7 +182,9 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
 
   const assist = useCallback<Shell['assist']>(
     async (project, feature, body, onText, signal) => {
-      const run = () => follow<never>(`/projects/${project.id}/assist/${feature}`, body, onText, signal);
+      // Also what fails or is stopped can cost something.
+      const run = () =>
+        follow<never>(`/projects/${project.id}/assist/${feature}`, body, onText, signal).finally(announceUsage);
       try {
         return await run();
       } catch (reason) {

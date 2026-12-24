@@ -63,7 +63,7 @@ impl Workspace {
         views
     }
 
-    async fn view(&self, spec: &ProviderSpec) -> ProviderView {
+    pub(super) async fn view(&self, spec: &ProviderSpec) -> ProviderView {
         let choice = lock(&self.providers).providers.get(spec.id).cloned();
         let choice = choice.unwrap_or_default();
         let or = |value: String, default: &str| {
@@ -111,6 +111,7 @@ impl Workspace {
             && !key.is_empty()
         {
             self.secrets.set(id, key).await?;
+            self.forget_balance(id)?;
         }
         Ok(self.view(spec).await)
     }
@@ -118,10 +119,11 @@ impl Workspace {
     pub async fn forget_key(&self, id: &str) -> Result<ProviderView> {
         let spec = known(id)?;
         self.secrets.remove(id).await?;
+        self.forget_balance(id)?;
         Ok(self.view(spec).await)
     }
 
-    async fn connection(&self, id: &str) -> Result<Connection> {
+    pub(super) async fn connection(&self, id: &str) -> Result<Connection> {
         let spec = known(id)?;
         let view = self.view(spec).await;
         if view.current_url.is_empty() {

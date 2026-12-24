@@ -4,6 +4,7 @@
 //! Responses, and Chat Completions for everybody else (ADR-0003).
 
 mod anthropic;
+mod balance;
 mod catalog;
 mod chat;
 mod http;
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
+pub use balance::balance;
 pub use catalog::{JsonSupport, PROVIDERS, Protocol, ProviderSpec, find_provider, is_local_url};
 pub use http::check_url;
 

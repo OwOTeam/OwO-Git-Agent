@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { Owner, Project, Published, Repository, Status } from '../api/types';
+import type { Owner, Project, Published, Readme, Repository, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, announceHosting } from '../lib/changed';
-import { useResource } from '../lib/useResource';
+import { mimeOf } from '../lib/formats';
+import { sameContent, useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 import { useSigning } from './signing';
 
-export const HUB_SECTIONS = ['runs', 'pulls', 'issues', 'releases'] as const;
+export const HUB_SECTIONS = ['home', 'runs', 'pulls', 'issues', 'releases'] as const;
 export type HubSection = (typeof HUB_SECTIONS)[number];
 
 const SECTION_KEY = 'owo-hub';
@@ -23,9 +24,19 @@ export interface HubProps {
 /** The repository on GitHub, or what is missing to have one. */
 export function useHosting(project: Project) {
   const repository = useResource(project.id, () => api.get<Repository>(`/projects/${project.id}/github`), 300_000);
-  const [section, setSection] = useState<HubSection>(
-    () => HUB_SECTIONS.find((name) => name === localStorage.getItem(SECTION_KEY)) ?? 'runs',
+  const readme = useResource(
+    repository.data ? project.id : null,
+    // In an object: "there is none" is an answer, too, and not the same as none yet.
+    async () => ({ found: await api.get<Readme | null>(`/projects/${project.id}/github/readme`) }),
+    300_000,
+    sameContent,
   );
+  const first = readme.data?.found ?? null;
+  const [chosen, choose] = useState<HubSection | null>(null);
+  // Without a README there is no first page.
+  const sections = HUB_SECTIONS.filter((name) => name !== 'home' || first);
+  const last = sections.find((name) => name === localStorage.getItem(SECTION_KEY)) ?? 'runs';
+  const wanted = chosen ?? (first ? 'home' : last);
   const { error } = repository;
   return {
     repository,
@@ -33,12 +44,25 @@ export function useHosting(project: Project) {
     /** The remote is with another provider. */
     elsewhere: !repository.data && error?.code === 'not_on_github' ? error.detail : '',
     signedOut: !repository.data && ['github_signed_out', 'github_token_rejected'].includes(error?.code ?? ''),
-    section,
+    readme: first,
+    /** Whether there is a first page is not known yet. */
+    waiting: readme.loading,
+    sections,
+    section: sections.includes(wanted) ? wanted : last,
     setSection: (next: HubSection) => {
-      localStorage.setItem(SECTION_KEY, next);
-      setSection(next);
+      if (next !== 'home') localStorage.setItem(SECTION_KEY, next);
+      choose(next);
     },
   };
+}
+
+/** A picture of the README. Null if there is none at this place. */
+export async function readHosted(project: Project, path: string): Promise<Blob | null> {
+  try {
+    return new Blob([await api.bytes(`/projects/${project.id}/github/file`, { path })], { type: mimeOf(path) });
+  } catch {
+    return null;
+  }
 }
 
 /** Signing in right where it is needed. */

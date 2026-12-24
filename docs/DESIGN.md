@@ -70,7 +70,7 @@
 | FR-37 | 用标签发布版本：说明、草稿、附件 | `github/releases.rs`、`logic/releases.ts` | `hosting.rs`、`hub.spec` |
 | FR-38 | Issue 和 PR：列出、新建、评论、关闭、合并 | `github/issues.rs`、`github/pulls.rs`、`logic/issues.ts`、`logic/pulls.ts` | `hosting.rs`、`hub.spec` |
 | FR-40 | 侧边栏用文字区分冲突、已暂存、已修改、未跟踪、待推送、待拉取、分支未推送 | `Workspace::summaries`、`lib/projectState.ts`、`parts/ProjectStates` | `advanced.rs`、`looking.test`、`advanced.spec` |
-| FR-41 | 提交详情分块显示，并列出指向它的全部分支和标签；名称从不截断 | `git/past.rs`、`features/commit`、`parts/Labels` | `advanced.rs`、`advanced.spec` |
+| FR-41 | 提交详情分块显示，并列出指向它的全部分支和标签；经典界面里名称从不截断 | `git/past.rs`、`features/commit`、`parts/Labels` | `advanced.rs`、`advanced.spec` |
 | FR-42 | 摘取、撤销、移回、整理未推送的提交；比较、文件历史、逐行作者、操作记录 | `git/rewrite.rs`、`git/past.rs`、`domain/tidy.rs`、`features/tools` | `advanced.rs`、`advanced.spec` |
 | FR-43 | 管理远程仓库和远程分支 | `git/remote.rs`、`domain/remote.rs`、`features/tools/Remotes` | `advanced.rs`、`advanced.spec` |
 | FR-44 | 项目、分组、分支、提交、文件、标签、储藏和卡片各有右键菜单 | `logic/menu.tsx`、`logic/menus.ts`、`features/ContextMenu` | `advanced.spec` |
@@ -90,6 +90,8 @@
 | FR-58 | 统计模型的用量，估算费用；可以自己填写价格 | `domain/prices.rs`、`domain/usage.rs`、`engine/ledger.rs`、`workspace/usage.rs`、`features/usage` | `prices.rs`、`usage.rs`、`usage.test`、`usage.spec` |
 | FR-59 | 每个项目的“问 AI”可以单独选模型 | `RepoEntry.chat_model`、`logic/chatModel.ts`、`features/chats/ModelPicker` | `usage.rs`、`usage.spec` |
 | FR-60 | 文件太大时写出大小、字节数和 MD5 | `engine/measure.rs`、`git/content.rs`、`features/files/TooLarge` | `files.rs`、`archives.rs`、`files.spec` |
+| FR-61 | 额度监控：显示每个云端服务商还剩多少，低于临界值时提醒 | `domain/quota.rs`、`ai/balance.rs`、`workspace/quota.rs`、`logic/quota.tsx`、`features/usage/Quotas` | `quota.rs`、`quota.test`、`usage.spec` |
+| FR-62 | GitHub 页面的首页显示 README | `github/readme.rs`、`features/github/Home` | `hosting.rs`、`hub.spec` |
 
 ### 质量
 
@@ -429,6 +431,23 @@ Linux 的任务栏靠窗口标识找到对应的菜单条目。Chrome 在 Waylan
 - 提交里的文件从 `git cat-file` 读，压缩包里的边解压边算，上限同样是 2 GB。
 - MD5 只用来核对是不是同一个文件，不作安全用途。
 
+### 5.34 额度监控（FR-61）
+
+- 有两种来源。DeepSeek 允许普通密钥查询余额（`GET /user/balance`，目录里的 `balance`）；其他服务商没有这样的接口，用“起始额度减去设定之后本机记录的费用”代替。界面分别写明是查询的还是估算的。
+- 起始额度默认是第一次查到的余额。余额变多说明充值了，默认值随之更新；用户自己填的不变。临界值默认是起始额度的五分之一。
+- 什么时候查：距上次超过 10 分钟，或之后用过这个服务商。界面每 5 分钟问一次服务，用过 AI 后马上问（`announceUsage`）。
+- 查询失败时保留上次的数字并写明原因。从来没查到过就不显示数字：起始额度可能是人民币，费用是美元，不能相减。
+- 换了密钥就忘掉以前查到的余额，因为可能是另一个账号。
+- 提醒每天每个服务商最多一次，变严重时立即再提醒。它不会自动消失。没有替用户停用 AI。
+- 金额是整数，单位是十亿分之一，币种以服务商返回的为准。账号里有两个币种时取余额大的那个。
+
+### 5.35 GitHub 的首页（FR-62）
+
+- 内容来自 GitHub 的 `/readme`，和 github.com 上显示的是同一份，不是本机的文件。
+- 每次进入 GitHub 页面都从首页开始。没有 README 时没有这一项，从上次看的部分开始。
+- 图片通过服务从默认分支读取，因为私有仓库需要令牌。图片地址是别人写的，所以含有 `..` 的路径一律拒绝，否则会带着令牌访问别的接口。网络图片不加载，和其他预览一致。
+- 指向仓库里其他文件的链接在浏览器里打开 github.com；指向本页标题的就地滚动。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -439,6 +458,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、改动是否先确认、引导是否看过、允许读取谁的对话 |
 | `providers.json` | 每个提供商的地址和模型 |
 | `prices.json` | 自己填的模型价格 |
+| `quotas.json` | 每个服务商的起始额度、临界值和上次查到的余额 |
 | `keys.json` | 仅在没有系统密钥环时使用，只有本人可读；包括 GitHub 令牌 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。从列表移除项目后保留 |
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
@@ -463,7 +483,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 看板的每张卡片都说明来源和理由，点开能看到原话。可能重复时只提醒，不自动合并。没有左右之分，所以占满整宽，按区域宽度排成四栏、两栏或一栏。拖动之外，在卡片里也能改状态。
 - 每个视图都有加载、空、错误三种状态。错误显示能看懂的一句话，Git 原文放在“详细信息”里。
 - 历史的标题和作者占 3rem，历史线和文字一起放大。分支和标签写在下面，行会因此变高，历史线用直线接上。
-- 分支名称从不截断，放不下就换行；列表里超过 3 个时显示“+n”，详情里列出全部。其他放不下的文字以“…”结尾，鼠标停上去时循环滚动，关闭动效时改为提示框（`lib/marquee.ts`）。
+- 分支名称在经典界面里从不截断，放不下就换行；玻璃界面里只占一行，放不下时以“…”结尾并滚动显示，全名写在右侧的标题里（两者都是所有者指定）。列表里超过 3 个时显示“+n”，详情里列出全部。其他放不下的文字以“…”结尾，鼠标停上去时循环滚动，关闭动效时改为提示框（`lib/marquee.ts`）。
 - Git 标签是黄色加标签图标，两套界面、深浅主题都一样（所有者指定，和 Sublime Merge 一致）；分支是中性色。对比度浅色 7.5:1、深色 6.7:1。
 - 当前分支是例外：浅蓝底、蓝框、对勾，并写“当前”，排在最前面（所有者指定）。历史、提交详情和分支列表用同一个样式（`Tone` 的 `current`），不只靠颜色区分。
 - 看板的各栏紧凑排列：下一栏补到最靠上的空位（`parts/Packed.tsx`），页面里的顺序不变。
@@ -477,6 +497,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - **玻璃**只给边栏、工具栏、浮条、菜单和面板。内容不透明。
 - **颜色按预算花**：选中用中性色；蓝色实底只有一个主按钮；橙色是要处理的事；红色是出错和删除；浅黄只给 AI 推断；绿色只有一处，就是签名的 Verified（所有者指定，和 GitHub 一致）。鲜艳颜色在截图里最多占 3.7%，上限 5%。
 - **标签**是小圆角，不能点；胶囊才能点。边栏里的状态是普通文字，只有数字加粗，冲突用红色。
+- **标题栏**的项目名、分支、“公开/私有”和归属始终写出来。宽度不到 19rem 时后两项移到第三行的小字，不能只剩图标。整个工具栏放不下一行时，视图切换移到第二行。
 - **冲突两侧**不用颜色区分：A 是实心圆，B 是空心圆。
 - **差异**的红绿底色压得很淡，同时有 `+`、`-`。
 - **来源**：程序算出来的标“=”，用很淡的蓝灰底；AI 写的标“≈”，用浅黄底，像荧光笔划过，并写明要核对。不用星芒图标和紫色。

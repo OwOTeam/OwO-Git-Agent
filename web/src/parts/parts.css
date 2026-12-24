@@ -59,7 +59,9 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 /* Who can see a repository, and whose it is */
 .standing { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .standing-mark { display: inline-flex; flex: none; gap: 4px; align-items: center; color: var(--p-muted); font-size: var(--p-small); font-weight: 400; }
-.standing-mark svg { flex: none; }
+.standing-words { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; color: var(--p-muted); font-size: 0.75rem; line-height: 1.35; white-space: nowrap; }
+.standing-words > span { display: inline-flex; gap: 3px; align-items: center; }
+:is(.standing-mark, .standing-words) svg { flex: none; }
 .standing-mark__external { padding: 0 5px; border: 1px dashed var(--p-control); border-radius: 5px; font-size: 0.6875rem; line-height: 1.35; }
 
 /* Parts of a board fill the gaps above them (parts/Packed.tsx) */

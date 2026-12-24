@@ -107,7 +107,7 @@ Git 和服务：
 - 仓库里的内容不可信。显示它时要么用 `<img>`，要么先经过 `lib/markdown.ts` 的 `buildBlock`；不要直接写 `innerHTML`。
 - Office 文件的元素前缀不固定，用 `lib/office/package.ts` 的 `kid`、`all`、`attribute` 按名称查找，不要写死 `w:p` 这样的名字。
 - `xterm.js` 的版本固定。它要写样式，`features/terminal/styles.ts` 替它改写，其中一处用到库的内部结构；升级后先跑终端的测试。
-- 分支和标签的名称用 `parts/Labels.tsx` 显示，不要自己写，否则会被截断。其他可能放不下的文字要有 `text-overflow: ellipsis`，滚动显示是自动的。
+- 分支和标签的名称用 `parts/Labels.tsx` 显示，不要自己写。经典界面换行显示全名，玻璃界面只占一行并滚动，由 `e2e/names.spec.ts` 检查。其他可能放不下的文字要有 `text-overflow: ellipsis`，滚动显示是自动的。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
@@ -122,6 +122,7 @@ Git 和服务：
 | 模块、数据结构、界面规则 | `docs/DESIGN.md` |
 | 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/types.ts`、三份译文 |
 | 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
+| 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、`README.md` 的额度表 |
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式 | `docs/DESIGN.md` 5.14、ADR-0011、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |

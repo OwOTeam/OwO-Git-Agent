@@ -205,7 +205,7 @@ function BranchRow({ branch, current, onSelect, onMenu }: RowProps) {
       <button type="button" className="pickrow" aria-current={current || undefined} onClick={onSelect}>
         <span className="two">
           <span className="top-line">
-            <span className="name unclipped">{branch.name}</span>
+            <span className="name">{branch.name}</span>
             {branch.current && <span className="tag current">{t('branch.current')}</span>}
           </span>
           <span className="small muted">

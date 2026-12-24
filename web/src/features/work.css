@@ -68,6 +68,13 @@
 :is(.hub-name, .hub-line, .hub-by, .steps, .hub-links) a, p > a[target], div > a[target='_blank']:not([class]) { color: var(--v-link); }
 .hub-name { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .hub-name a { min-width: 0; color: inherit; font-weight: 600; }
+/* The first page: the choice stays above, the text scrolls */
+.hub-home { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--v-gap); height: 100%; min-height: 0; }
+.hub-home__head > * { justify-items: start; }
+.hub-home__text { display: grid; gap: var(--v-gap-small); align-content: start; min-height: 0; padding: 2px; overflow: auto; }
+.hub-home__text > * { width: 100%; max-width: 62rem; margin-inline: auto; }
+.hub-home__file { display: flex; gap: 6px; align-items: center; margin: 0 0 var(--v-gap-small); font-size: var(--v-small); }
+.hub-home__plain { margin: 0; font: 400 var(--v-small)/1.6 var(--v-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .hub-line { display: flex; flex-wrap: wrap; gap: var(--v-gap-small) var(--v-gap); align-items: center; justify-content: space-between; min-width: 0; }
 .hub-line h2 { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .hub-by { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: baseline; margin: 0; }

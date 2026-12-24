@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，146 个路径、169 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，150 个路径、173 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -183,6 +183,8 @@
 | --- | --- |
 | `GET /github/owners`（无前缀） | 账号和它的组织 `[{ login, organization }]` |
 | `GET`、`POST` | 仓库信息；新建 `{ owner, name, description?, private, ssh? }` → `{ url, pushed, error, detail }`。推送失败不影响仓库已建好 |
+| `GET /readme` | `{ path, text }`，没有 README 时是 `null` |
+| `GET /file?path` | 默认分支上一个文件的原始字节，给 README 里的图片用；上限 20 MB，含有 `..` 的路径返回 `bad_path` |
 | `GET /runs?branch&cursor`、`GET /runs/{run}` | 运行；一次运行的任务和步骤 |
 | `POST /runs/{run}/rerun`、`/cancel` | `{ only_failed }`；停止 |
 | `GET /jobs/{job}/log` | `{ lines: [{ kind, text }], truncated }`，去掉时间和颜色，最多最后 5000 行 |
@@ -251,6 +253,8 @@
 | `DELETE /providers/{id}/key` | 删除密钥 |
 | `GET /providers/{id}/models` | 账号可用的模型名 |
 | `POST /providers/{id}/test` | 发一次很短的真实请求 → `{ answer }` |
+| `GET /quotas?refresh` | 每个云端服务商的剩余额度。`reported` 为 `true` 表示来自服务商，否则按本机用量估算。金额是该币种的十亿分之一；`refresh=true` 时立即重新查询 |
+| `PUT /providers/{id}/quota` | `{ watched, start, threshold, restart }`；`start`、`threshold` 为 `null` 时用默认值，`restart` 表示从现在重新计算 |
 | `GET /usage?days&offset` | 最近 `days` 天（含今天，1 到 400）的用量，按天、模型、项目和功能汇总。`offset` 是用户的时钟比 UTC 快多少分钟。金额是十亿分之一美元；`unpriced` 是没算进金额的请求数 |
 | `PUT /usage/price` | `{ provider, model, price }`：自己的价格，每个 token 十亿分之一美元；`price` 为 `null` 时恢复官方价格 |
 

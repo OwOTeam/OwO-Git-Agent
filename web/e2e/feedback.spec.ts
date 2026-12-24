@@ -273,7 +273,7 @@ outsideTest('says whose a repository is and who can see it', async ({ page, worl
   await row('theirs').getByRole('button').first().click();
   await expect(title).toHaveText(/Public\s*External/);
   // As words, or as a small sign where the window has no room for them.
-  await expect(page.locator(':is(.title-line, .topbar) [title*="Copied from cid/theirs"]:visible').first()).toBeVisible();
+  await expect(page.locator(':is(.title, .topbar) [title*="Copied from cid/theirs"]:visible').first()).toBeVisible();
   await check(page, `${ui}-standing`);
 });
 

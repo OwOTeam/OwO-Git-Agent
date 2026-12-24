@@ -1,12 +1,13 @@
 //! Preferences and model providers.
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::routing::{delete, get, post, put};
 use owo_git_domain::model::Settings;
 use owo_git_engine::EngineError;
 use owo_git_engine::ai::find_provider;
-use owo_git_engine::workspace::{ProviderChange, ProviderView};
+use owo_git_engine::workspace::{ProviderChange, ProviderView, QuotaChange, QuotaView};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{App, DONE, Done, Json, Reply, reply};
@@ -21,6 +22,8 @@ pub fn routes() -> Router<App> {
         .route("/providers/{id}/key", delete(forget_key))
         .route("/providers/{id}/models", get(models))
         .route("/providers/{id}/test", post(test))
+        .route("/providers/{id}/quota", put(change_quota))
+        .route("/quotas", get(quotas))
 }
 
 async fn read(State(app): State<App>) -> Reply<Settings> {
@@ -67,6 +70,25 @@ async fn save_provider(
     Json(change): Json<ProviderChange>,
 ) -> Reply<ProviderView> {
     reply(app.workspace.save_provider(&id, change).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QuotaQuery {
+    /// Asks the providers again, even if the last answer is new.
+    refresh: bool,
+}
+
+async fn quotas(State(app): State<App>, Query(query): Query<QuotaQuery>) -> Reply<Vec<QuotaView>> {
+    reply(app.workspace.quotas(query.refresh).await?)
+}
+
+async fn change_quota(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(change): Json<QuotaChange>,
+) -> Reply<QuotaView> {
+    reply(app.workspace.change_quota(&id, change).await?)
 }
 
 async fn forget_key(State(app): State<App>, Path(id): Path<String>) -> Reply<ProviderView> {

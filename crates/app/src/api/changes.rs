@@ -135,7 +135,7 @@ fn place_of(name: PlaceName, commit: Option<String>) -> Result<Place, EngineErro
     }
 }
 
-fn raw(bytes: Vec<u8>) -> Response {
+pub(super) fn raw(bytes: Vec<u8>) -> Response {
     let headers = [
         (header::CONTENT_TYPE, "application/octet-stream"),
         (header::CACHE_CONTROL, "no-store"),

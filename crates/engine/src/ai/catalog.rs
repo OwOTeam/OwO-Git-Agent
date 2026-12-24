@@ -43,6 +43,9 @@ pub struct ProviderSpec {
     pub json: JsonSupport,
     /// The owner of this project has an account and can test it.
     pub primary: bool,
+    /// Where an ordinary key can ask for the credit that is left.
+    #[serde(skip)]
+    pub balance: Option<&'static str>,
 }
 
 const COMPATIBLE: ProviderSpec = ProviderSpec {
@@ -55,6 +58,7 @@ const COMPATIBLE: ProviderSpec = ProviderSpec {
     variable: None,
     json: JsonSupport::Prompt,
     primary: false,
+    balance: None,
 };
 
 pub const PROVIDERS: &[ProviderSpec] = &[
@@ -86,6 +90,7 @@ pub const PROVIDERS: &[ProviderSpec] = &[
         variable: Some("DEEPSEEK_API_KEY"),
         json: JsonSupport::Object,
         primary: true,
+        balance: Some("/user/balance"),
         ..COMPATIBLE
     },
     // Our own gateway to models on this computer. It asks for a key only if that

@@ -181,7 +181,7 @@ function Row({ project, summary, standing, current, onSelect, onEdit, onMenu }: 
             <span>{project.name}</span>
             {standing && <StandingMark standing={standing} />}
           </span>
-          <small>{summary && describeSummary(summary, t)}</small>
+          <small className={summary?.error ? '' : 'cut'}>{summary && describeSummary(summary, t)}</small>
           {summary && <ProjectStates summary={summary} />}
         </span>
         {summary?.error && (

@@ -2681,6 +2681,85 @@
     }
    }
   },
+  "/providers/{id}/quota": {
+   "put": {
+    "summary": "Set what counts as full and as low",
+    "operationId": "putProvidersIdQuota",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuotaChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Quota"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/quotas": {
+   "get": {
+    "summary": "The credit that is left with the providers in use",
+    "operationId": "getQuotas",
+    "parameters": [
+     {
+      "name": "refresh",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Asks again, even if the last answer is new"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Quota"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/usage": {
    "get": {
     "summary": "What the models used and cost",
@@ -7061,6 +7140,79 @@
          "$ref": "#/components/schemas/Published"
         }
        }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/readme": {
+   "get": {
+    "summary": "The README that GitHub shows, or null",
+    "operationId": "getProjectsIdGithubReadme",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Readme"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/file": {
+   "get": {
+    "summary": "Bytes of a file on the default branch on GitHub",
+    "operationId": "getProjectsIdGithubFile",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {}
       }
      },
      "default": {
@@ -13041,6 +13193,149 @@
      },
      "prices_checked": {
       "type": "string"
+     }
+    }
+   },
+   "Readme": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "text"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     }
+    }
+   },
+   "Quota": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "provider",
+     "name",
+     "reported",
+     "watched",
+     "currency",
+     "start",
+     "own_start",
+     "threshold",
+     "own_threshold",
+     "left",
+     "level",
+     "since",
+     "unpriced",
+     "error"
+    ],
+    "properties": {
+     "provider": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "reported": {
+      "type": "boolean",
+      "description": "Asked from the provider. Otherwise the start without what was used here since"
+     },
+     "watched": {
+      "type": "boolean"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "start": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Billionths of the currency, like the other amounts"
+     },
+     "own_start": {
+      "type": "boolean"
+     },
+     "threshold": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Warns when this or less is left"
+     },
+     "own_threshold": {
+      "type": "boolean"
+     },
+     "left": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Null before the first answer, or without a start"
+     },
+     "level": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "ok",
+       "low",
+       "empty",
+       null
+      ]
+     },
+     "since": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "unpriced": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the error, if the provider could not be asked"
+     }
+    }
+   },
+   "QuotaChange": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "watched",
+     "start",
+     "threshold",
+     "restart"
+    ],
+    "properties": {
+     "watched": {
+      "type": "boolean"
+     },
+     "start": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Null goes back to the first amount that was seen"
+     },
+     "threshold": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Null goes back to a fifth of the start"
+     },
+     "restart": {
+      "type": "boolean",
+      "description": "Counts from now on, for example after paying in"
      }
     }
    }

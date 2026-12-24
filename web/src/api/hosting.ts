@@ -179,3 +179,9 @@ export type PullDetail = Pull &
     removed: number;
     check_list: Check[];
   };
+
+/** The first page of a repository. */
+export interface Readme {
+  path: string;
+  text: string;
+}

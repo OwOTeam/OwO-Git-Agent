@@ -171,3 +171,58 @@ test('a project can have a model of its own for questions', async ({ page, world
   await dialog(page).getByRole('button', { name: 'Use this model' }).click();
   await expect(button).toContainText('large');
 });
+
+test('warns before the credit is gone', async ({ page, world, model, ui }) => {
+  await start(page, world);
+  // Two providers: one tells what is left, the other does not.
+  await call(page, 'PUT', '/providers/deepseek', { base_url: model.url, model: 'large', key: 'test-only' });
+  await call(page, 'PUT', '/providers/anthropic', { base_url: '', model: '', key: 'test-only' });
+  const settings = await call(page, 'GET', '/settings');
+  await call(page, 'PUT', '/settings', { ...settings, default_provider: 'deepseek' });
+  await page.reload();
+  await openUsage(page);
+  const list = page.getByRole('list', { name: 'Credit' });
+  const row = (name: string) => list.getByRole('listitem').filter({ hasText: name });
+  await expect(row('DeepSeek')).toContainText('of ¥50.00 · warns at ¥10.00');
+  await expect(row('DeepSeek').getByRole('meter')).toHaveAttribute('aria-valuenow', '100');
+  await expect(row('Claude')).toContainText('This provider does not tell what is left');
+
+  await row('Claude').getByRole('button', { name: 'Set credit' }).click();
+  const save = dialog(page).getByRole('button', { name: 'Save' });
+  await expect(save).toBeDisabled();
+  await dialog(page).getByLabel('Start (USD)').fill('20');
+  await expect(dialog(page).getByLabel('Warn at (USD)')).toHaveAttribute('placeholder', '4');
+  await dialog(page).getByLabel('Warn at (USD)').fill('2,5');
+  await check(page, `${ui}-quota-window`);
+  await save.click();
+  await expect(row('Claude')).toContainText('of $20.00 · warns at $2.50');
+  await check(page, `${ui}-quota`);
+  await page.keyboard.press('Escape');
+
+  // An answer costs something, and now little is left.
+  model.balance = '8.40';
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByLabel('Your question').fill('Why?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Your credit with DeepSeek is almost used up: ¥8.40 left.')).toBeVisible();
+  await expect(page.locator('.model-button')).toContainText('only ¥8.40 left');
+  await check(page, `${ui}-quota-low`);
+  await page.getByRole('button', { name: 'Show credit' }).click();
+  await expect(row('DeepSeek')).toContainText('Almost used up');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await check(page, `${ui}-quota-low-settings`);
+
+  // Said once a day, not every time the window opens.
+  await page.keyboard.press('Escape');
+  const asked = page.waitForResponse((response) => response.url().includes('/quotas'));
+  await page.reload();
+  await asked;
+  await page.waitForTimeout(300);
+  await expect(page.getByText('is almost used up')).toHaveCount(0);
+
+  // Paying in is a new beginning.
+  model.balance = '100.00';
+  await openUsage(page);
+  await page.getByRole('button', { name: 'Ask again' }).click();
+  await expect(row('DeepSeek')).toContainText('of ¥100.00 · warns at ¥20.00');
+});

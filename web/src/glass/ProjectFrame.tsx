@@ -24,7 +24,7 @@ import { GitHubView } from '../features/github/GitHubView';
 import { WikiView } from '../features/wiki/WikiView';
 import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/project';
 import { useTools } from '../logic/tools';
-import { StandingMark, StandingTags } from '../parts/Standing';
+import { StandingTags, StandingWords } from '../parts/Standing';
 import { Bar } from './Bar';
 import { Columns } from './Columns';
 import { FrameProvider } from './frame';
@@ -118,9 +118,9 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
                       <span>{state.branchName}</span>
                     </button>
                   )}
-                  {/* Where there is no room for the words above. */}
-                  {standing && <StandingMark standing={standing} />}
                 </div>
+                {/* Where there is no room for the words next to the name. */}
+                {standing && <StandingWords standing={standing} />}
               </div>
             </>
           }

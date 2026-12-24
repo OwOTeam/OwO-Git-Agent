@@ -42,6 +42,27 @@ export function StandingTags({ standing }: { standing: Standing }) {
   );
 }
 
+/** The same in one small line, where there is little room. */
+export function StandingWords({ standing }: { standing: Standing }) {
+  const { place, whose, details } = useWords(standing);
+  const Place = standing.private ? Lock : Globe;
+  const Whose = standing.relation && RELATIONS[standing.relation].icon;
+  return (
+    <span className="standing-words" title={details}>
+      <span>
+        <Place size={12} aria-hidden />
+        {place}
+      </span>
+      {Whose && (
+        <span>
+          <Whose size={12} aria-hidden />
+          {whose}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * In the list, where most projects are one's own: a small sign for who can see
  * it, and a word only for those that belong to somebody else.

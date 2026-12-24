@@ -23,6 +23,8 @@ export class Hub {
   readonly releases = [release(1, 'v0.9.0', false, '## First\n\n- Everything is new')];
   pull = { number: 12, title: 'Bring in the new menu', state: 'OPEN', merge: 'CLEAN' };
   uploaded = '';
+  /** The first page. Without it, the view begins with the runs. */
+  readme: string | null = null;
 
   answer(call: string, body: string, url: string): Reply | undefined {
     this.calls.push(`${call} ${body.length < 2000 ? body : ''}`);
@@ -41,6 +43,12 @@ export class Hub {
     const path = address.replace(/^\/repos\/ann\/[\w-]+/, '');
     if (path === address) return undefined;
     if (method === 'GET' && path === '') return { body: this.repository() };
+    if (path === '/readme' && this.readme !== null) {
+      return { body: { path: 'README.md', encoding: 'base64', content: Buffer.from(this.readme).toString('base64') } };
+    }
+    if (path === '/contents/docs/plan.svg') {
+      return { body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="teal"/></svg>' };
+    }
     return this.actions(method!, path, url) ?? this.publishing(method!, path, body, url) ?? this.changes(method!, path, body);
   }
 

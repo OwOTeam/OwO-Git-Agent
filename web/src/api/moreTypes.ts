@@ -241,3 +241,33 @@ export interface ArchiveListing {
   /** Some content cannot be read without the password. */
   locked: boolean;
 }
+
+/** The credit with a provider. Amounts are billionths of the currency. */
+export interface Quota {
+  provider: string;
+  name: string;
+  /** Asked from the provider. Otherwise worked out from what was used here. */
+  reported: boolean;
+  watched: boolean;
+  currency: string;
+  start: number | null;
+  own_start: boolean;
+  threshold: number | null;
+  own_threshold: boolean;
+  /** Null before the first answer, or without a start. */
+  left: number | null;
+  level: 'ok' | 'low' | 'empty' | null;
+  since: string | null;
+  /** Requests whose cost is not known. */
+  unpriced: number;
+  /** Why the provider could not be asked. `left` is then an older answer. */
+  error: string | null;
+}
+
+export interface QuotaChange {
+  watched: boolean;
+  start: number | null;
+  threshold: number | null;
+  /** Counts from now on, for example after paying in. */
+  restart: boolean;
+}

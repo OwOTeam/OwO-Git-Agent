@@ -22,8 +22,8 @@ pub struct Ledger {
     folder: PathBuf,
     prices_file: PathBuf,
     prices: Mutex<OwnPrices>,
-    /// Two lines must not be mixed.
-    writing: Mutex<()>,
+    /// Two lines must not be mixed. Remembers when a provider was last used.
+    writing: Mutex<BTreeMap<String, i64>>,
 }
 
 impl Ledger {
@@ -82,8 +82,35 @@ impl Ledger {
         options.create(true).append(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let _guard = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        last.insert(record.provider.clone(), record.at);
         Ok(options.open(file)?.write_all(&line)?)
+    }
+
+    /// When a provider was last used since the program started, or zero.
+    pub fn last_use(&self, provider: &str) -> i64 {
+        let last = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        last.get(provider).copied().unwrap_or(0)
+    }
+
+    /// What requests to a provider cost since then, and how many of them have
+    /// no known cost.
+    pub fn spent(&self, provider: &str, since: i64) -> Result<(u64, u64)> {
+        let (mut cost, mut unknown) = (0, 0);
+        for record in self.records(since, i64::from(u32::MAX))? {
+            if record.provider != provider || record.local {
+                continue;
+            }
+            let later = || {
+                let price = self.own_price(provider, &record.model)?;
+                Some(price.cost(&record.tokens?))
+            };
+            match record.cost.or_else(later) {
+                Some(more) => cost += more,
+                None => unknown += 1,
+            }
+        }
+        Ok((cost, unknown))
     }
 
     /// Everything from one moment to another, oldest first.

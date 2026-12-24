@@ -1,0 +1,154 @@
+import { CircleAlert, Pencil, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import type { Quota } from '../../api/types';
+import { useI18n } from '../../i18n';
+import { share } from '../../lib/quota';
+import { useQuotaForm, useQuotas, useRefreshQuotas } from '../../logic/quota';
+import { useKit } from '../../parts/kit';
+
+/** What is left with every provider that costs something. */
+export function Quotas() {
+  const { t } = useI18n();
+  const { Button, Card, Problem, names } = useKit();
+  const quotas = useQuotas();
+  const { refresh, busy } = useRefreshQuotas();
+  const [editing, edit] = useState<Quota | null>(null);
+  if (quotas.error && !quotas.data) return <Problem error={quotas.error} onRetry={quotas.reload} />;
+  if (!quotas.data?.length) return null;
+  return (
+    <Card title={t('quota.title')}>
+      <p className={names.muted}>{t('quota.text')}</p>
+      <ul className="usage-list" aria-label={t('quota.title')}>
+        {quotas.data.map((quota) => (
+          <Row key={quota.provider} quota={quota} onEdit={() => edit(quota)} />
+        ))}
+      </ul>
+      {quotas.data.some((quota) => quota.reported || quota.error) && (
+        <div className={names.row}>
+          <Button icon={RefreshCw} busy={busy} onClick={() => void refresh()}>
+            {t('quota.refresh')}
+          </Button>
+        </div>
+      )}
+      {editing && <QuotaWindow quota={editing} onClose={() => edit(null)} />}
+    </Card>
+  );
+}
+
+function Row({ quota, onEdit }: { quota: Quota; onEdit: () => void }) {
+  const { t, money, dateTime } = useI18n();
+  const { Button, IconButton, Tag, names } = useKit();
+  const { name, reported, watched, currency, start, threshold, left, level, since, unpriced, error } = quota;
+  const amount = (value: number | null) => money(Math.max(value ?? 0, 0), currency);
+  const bad = watched && (level === 'low' || level === 'empty');
+  return (
+    <li>
+      <span className="usage-list__text">
+        <span className="usage-list__name">
+          <strong>{name}</strong>
+          {bad && (
+            <Tag tone={level === 'empty' ? 'problem' : 'warning'} icon={CircleAlert}>
+              {t(`quota.${level}`)}
+            </Tag>
+          )}
+          {!watched && <Tag tone="open">{t('quota.off')}</Tag>}
+        </span>
+        {left !== null && (
+          <>
+            <span
+              className="quota-bar"
+              data-level={bad ? level : undefined}
+              role="meter"
+              aria-label={t('quota.left_of', { name })}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(share(left, start))}
+              aria-valuetext={amount(left)}
+            >
+              <span style={{ width: `${share(left, start)}%` }} />
+              {threshold !== null && <i style={{ insetInlineStart: `${share(threshold, start)}%` }} />}
+            </span>
+            <span className={names.muted}>
+              {t('quota.of', { start: amount(start) })}
+              {watched && threshold !== null && ` · ${t('quota.warns_at', { threshold: amount(threshold) })}`}
+            </span>
+            <span className={names.muted}>
+              {since && t(reported ? 'quota.checked' : 'quota.counted', { time: dateTime(since) })}
+              {unpriced > 0 && ` · ${t('quota.unpriced', { count: unpriced })}`}
+            </span>
+          </>
+        )}
+        {left === null && !error && (
+          <span className={names.muted}>{t(watched ? 'quota.unknown' : 'quota.not_watched')}</span>
+        )}
+        {error && <span className={names.muted}>{t('quota.failed', { reason: t(`error.${error}`) })}</span>}
+      </span>
+      {left === null ? (
+        <Button onClick={onEdit}>{t('quota.set')}</Button>
+      ) : (
+        <>
+          <strong className="usage-list__cost">{amount(left)}</strong>
+          <IconButton icon={Pencil} label={t('quota.change', { name })} onClick={onEdit} />
+        </>
+      )}
+    </li>
+  );
+}
+
+function QuotaWindow({ quota, onClose }: { quota: Quota; onClose: () => void }) {
+  const { t } = useI18n();
+  const { Button, Field, Window, names } = useKit();
+  const form = useQuotaForm(quota, onClose);
+  const field = (name: 'start' | 'threshold', value: string, set: (text: string) => void, usual: string) => (
+    <Field
+      label={t(`quota.field_${name}`, { currency: quota.currency })}
+      hint={t(`quota.hint_${name}${quota.reported || name === 'threshold' ? '' : '_own'}`)}
+    >
+      <input
+        className={names.input}
+        inputMode="decimal"
+        value={value}
+        placeholder={usual}
+        data-focus={name === 'start' || undefined}
+        onChange={(event) => set(event.target.value)}
+      />
+    </Field>
+  );
+  return (
+    <Window
+      title={t('quota.window', { name: quota.name })}
+      onClose={onClose}
+      footer={
+        <>
+          {quota.left !== null && (
+            <Button
+              busy={form.busy === 'restart'}
+              disabled={!form.valid || form.busy !== null}
+              onClick={() => void form.restart()}
+            >
+              {t('quota.restart')}
+            </Button>
+          )}
+          <Button
+            kind="primary"
+            busy={form.busy === 'save'}
+            disabled={!form.valid || form.busy !== null}
+            onClick={() => void form.save()}
+          >
+            {t('common.save')}
+          </Button>
+        </>
+      }
+    >
+      <p className={names.muted}>
+        {t(quota.reported ? 'quota.how_reported' : 'quota.how_counted', { name: quota.name })}
+      </p>
+      {field('start', form.start, form.setStart, form.usualStart)}
+      {field('threshold', form.threshold, form.setThreshold, form.usualThreshold)}
+      <label className={names.check}>
+        <input type="checkbox" checked={form.watched} onChange={(event) => form.setWatched(event.target.checked)} />
+        {t('quota.watch')}
+      </label>
+    </Window>
+  );
+}

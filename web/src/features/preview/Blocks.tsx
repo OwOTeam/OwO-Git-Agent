@@ -50,6 +50,8 @@ interface PageProps {
   pictures: Pictures;
   /** Finds the page a link leads to. */
   link?: (address: string) => PageLink | null;
+  /** Where links to other files lead, if they can be seen somewhere. */
+  outside?: (address: string) => string | null;
 }
 
 /** A text of one piece with its changes. */
@@ -77,7 +79,7 @@ export function BlockPage({ rows, both, pictures }: PageProps) {
   );
 }
 
-export function BlockRows({ rows, both, pictures, link }: PageProps) {
+export function BlockRows({ rows, both, pictures, link, outside }: PageProps) {
   const { t } = useI18n();
   return (
     <>
@@ -88,18 +90,20 @@ export function BlockRows({ rows, both, pictures, link }: PageProps) {
         </div>
       )}
       {rows.map((row, at) => (
-        <Line key={at} row={row} both={both} pictures={pictures} link={link} />
+        <Line key={at} {...{ row, both, pictures, link, outside }} />
       ))}
     </>
   );
 }
 
-function Line({ row, both, pictures, link }: { row: Row<Block> } & Omit<PageProps, 'rows'>) {
+function Line({ row, both, pictures, link, outside }: { row: Row<Block> } & Omit<PageProps, 'rows'>) {
   const { t } = useI18n();
   const highlighter = useHighlighter([row.before, row.after].some((block) => block?.html.includes('<pre')));
   const built = useMemo(() => {
     const external = (alt: string) => t('preview.external', { name: alt || '…' });
-    const [old, fresh] = [row.before, row.after].map((block) => block && buildBlock(block.html, { external, link }));
+    const [old, fresh] = [row.before, row.after].map(
+      (block) => block && buildBlock(block.html, { external, link, outside }),
+    );
     for (const part of [old, fresh]) if (part) highlighter?.colourBlocks(part, t('code.too_long'));
     if (row.type === 'changed' && old && fresh) {
       const ranges = changedRanges(old.textContent ?? '', fresh.textContent ?? '');
@@ -109,7 +113,7 @@ function Line({ row, both, pictures, link }: { row: Row<Block> } & Omit<PageProp
       }
     }
     return { old, fresh };
-  }, [row, t, link, highlighter]);
+  }, [row, t, link, outside, highlighter]);
   const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} />;
   const after = built.fresh && <Part part={built.fresh} block={row.after!} load={pictures.after} />;
   if (!both) return after ?? before;

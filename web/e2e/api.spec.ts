@@ -113,6 +113,11 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const { chat } = asked.data.result;
   expect(chat).toMatchObject({ title: 'What is this?', messages: 2, archived: false });
   await on('post', '/assist/chat', {}, { chat: chat.id, text: 'And now?', language: 'en' });
+  await api.call('put', '/providers/{id}', { id: 'deepseek' }, { base_url: model.url, model: 'large', key: 'test-only' });
+  const quotas = await api.call('get', '/quotas', { refresh: 'false' });
+  expect(quotas.data).toMatchObject([{ provider: 'deepseek', reported: true, left: 50e9, level: 'ok' }]);
+  const low = { watched: true, start: null, threshold: 60e9, restart: false };
+  expect((await api.call('put', '/providers/{id}/quota', { id: 'deepseek' }, low)).data.level).toBe('low');
   const usage = await api.call('get', '/usage', { days: '7', offset: '60' });
   expect(usage.data.total).toMatchObject({ cost: 0, unpriced: 0 });
   expect(usage.data.projects).toContainEqual(expect.objectContaining({ id, requests: 5, output: 50 }));
@@ -289,6 +294,11 @@ async function useGitHub(on: On, outside: Outside) {
   expect((await on('post', '/wiki/sync')).data).toMatchObject({ code: '30601_wiki_missing' });
   expect((await on('get', '/wiki', { place: 'github' })).data).toMatchObject({ here: false, on_github: true });
   await on('get', '/github');
+  expect((await on('get', '/github/readme')).data).toBeNull();
+  outside.hub.readme = '# Shop\n';
+  expect((await on('get', '/github/readme')).data).toEqual({ path: 'README.md', text: '# Shop\n' });
+  expect((await on('get', '/github/file', { path: 'docs/plan.svg' })).data).toContain('<svg');
+  expect((await on('get', '/github/file', { path: '../../user' })).data.code).toMatch(/_bad_path$/);
   await on('get', '/github/runs', { branch: 'main' });
   await on('get', '/github/runs/{run}', { run: '100' });
   await on('get', '/github/jobs/{job}/log', { job: '1' });

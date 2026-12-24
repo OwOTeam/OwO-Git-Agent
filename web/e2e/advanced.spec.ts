@@ -113,7 +113,8 @@ test('a commit shows every branch and tag, and its facts one by one', async ({ p
     return { count: found.length, cut: found.filter(cut).map((item) => item.outerHTML) };
   }, long);
   expect(whole.count).toBeGreaterThan(1);
-  expect(whole.cut).toEqual([]);
+  // The glass interface keeps names on one line, see `names.spec.ts`.
+  if (test.info().project.name !== 'glass') expect(whole.cut).toEqual([]);
   await check(page, `${test.info().project.name}-long-branch`);
 });
 

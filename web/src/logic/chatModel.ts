@@ -28,6 +28,8 @@ export function useChatModel(project: Project) {
   const text = (name: string | undefined, model: string) => (name ? `${name} · ${model}` : model);
   return {
     loading: providers.loading,
+    /** Who answers now. */
+    provider: choice?.provider ?? settings.default_provider,
     choice,
     /** The one that answers now. Null if none is set up. */
     current: choice
