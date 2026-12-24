@@ -1,0 +1,180 @@
+//! Rules for ignored files, checked against real Git.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::TestRepo;
+use owo_git_engine::git::RulePlace;
+
+fn shop() -> TestRepo {
+    let repo = TestRepo::new();
+    repo.write("own-rules", "*.swp\n");
+    let own = repo.path.join("own-rules");
+    repo.git(&["config", "core.excludesFile", own.to_str().unwrap()]);
+    repo.write("known.log", "1\n");
+    repo.git(&["add", "known.log"]);
+    repo.write(".gitignore", "build/\n*.log\n.env\n");
+    repo.write("sub/.gitignore", "!keep/*.log\n");
+    repo.commit("rules");
+    repo.write(".env", "x\n");
+    repo.write("build/deep/a.o", "x\n");
+    repo.write("build/.gitignore", "nothing\n");
+    repo.write("cache/.gitignore", "*\n");
+    repo.write("cache/deep/b", "x\n");
+    repo.write("sub/logs/1.log", "x\n");
+    repo.write("sub/logs/deep/2.log", "x\n");
+    repo.write("sub/keep/3.log", "x\n");
+    repo.write("sub/mixed/4.log", "x\n");
+    repo.write("sub/mixed/new.txt", "x\n");
+    repo
+}
+
+#[tokio::test]
+async fn finds_all_files_with_rules() {
+    let repo = shop();
+    let rules = repo.engine().ignore_rules(10).await.unwrap();
+    let paths: Vec<_> = rules
+        .files
+        .iter()
+        .filter(|file| file.place == RulePlace::Project)
+        .map(|file| file.path.as_str())
+        .collect();
+    // The one in `cache` ignores itself. The one in `build` has no effect.
+    assert_eq!(paths, [".gitignore", "cache/.gitignore", "sub/.gitignore"]);
+    assert_eq!(rules.files[0].text, "build/\n*.log\n.env\n");
+    let of = |place| rules.files.iter().find(|file| file.place == place).unwrap();
+    assert!(of(RulePlace::Copy).path.ends_with("exclude"));
+    assert_eq!(of(RulePlace::User).text, "*.swp\n");
+    assert_eq!(rules.without_effect, ["known.log"]);
+    assert!(!rules.more);
+}
+
+#[tokio::test]
+async fn lists_what_is_ignored_folder_by_folder() {
+    let repo = shop();
+    let git = repo.engine();
+    let all = git.ignored(100).await.unwrap();
+    assert_eq!(
+        all.paths,
+        [".env", "build/", "cache/", "sub/logs/", "sub/mixed/4.log"]
+    );
+    assert!(git.ignored(2).await.unwrap().more);
+    let inside = async |folder: &str| git.ignored_in(folder, 100).await.unwrap().paths;
+    assert_eq!(
+        inside("build").await,
+        ["build/deep/", "build/.gitignore"].map(str::to_owned)
+    );
+    assert_eq!(inside("build/deep/").await, ["build/deep/a.o"]);
+    // No rule names this folder, but everything in it is ignored.
+    assert_eq!(
+        inside("sub/logs").await,
+        ["sub/logs/deep/", "sub/logs/1.log"]
+    );
+    assert_eq!(inside("sub/mixed").await, ["sub/mixed/4.log"]);
+    assert!(git.ignored_in("../repo/build", 100).await.is_err());
+    assert!(git.ignored_in(".git", 100).await.is_err());
+}
+
+#[tokio::test]
+async fn names_the_rule_behind_it() {
+    let repo = shop();
+    let git = repo.engine();
+    let reason = git.ignore_reason("build/deep/a.o").await.unwrap().unwrap();
+    assert_eq!((reason.source.as_str(), reason.line), (".gitignore", 1));
+    assert_eq!(reason.rule, "build/");
+    let reason = git.ignore_reason("cache/deep/b").await.unwrap().unwrap();
+    assert_eq!(reason.source, "cache/.gitignore");
+    // Taken back in, not ignored at all, known already, and only its files.
+    for path in ["sub/keep/3.log", "file.txt", "known.log", "sub/logs/"] {
+        assert_eq!(git.ignore_reason(path).await.unwrap(), None, "{path}");
+    }
+    repo.write("a b\n c.swp", "x\n");
+    let reason = git.ignore_reason("a b\n c.swp").await.unwrap().unwrap();
+    assert!(reason.source.ends_with("own-rules"));
+}
+
+/// The trial says the same as Git after the rules were really written.
+#[tokio::test]
+async fn a_trial_foretells_what_new_rules_do() {
+    let repo = shop();
+    // Tracked files, a repository inside and rules inside of an ignored folder.
+    repo.write("inner/.git/HEAD", "ref: refs/heads/main\n");
+    repo.git(&["init", "-q", "inner"]);
+    repo.write("build/.gitignore", "*.o\n");
+    let git = repo.engine();
+    let ignored = || {
+        let list = repo.git(&["ls-files", "--others", "--ignored", "--exclude-standard"]);
+        let names = list.lines().map(str::to_owned);
+        names.collect::<std::collections::BTreeSet<_>>()
+    };
+    let before = ignored();
+    let status = repo.git(&["status", "--porcelain"]);
+    let old = repo.read(".gitignore");
+    let new = "*.log\n*.txt\ninner/\n";
+    let trial = git.try_rules(RulePlace::Project, ".gitignore", new, 100);
+    let trial = trial.await.unwrap();
+    // Nothing has happened yet.
+    assert_eq!(repo.read(".gitignore"), old);
+    assert_eq!(repo.git(&["status", "--porcelain"]), status);
+
+    let save = git.save_rules(RulePlace::Project, ".gitignore", &old, new);
+    save.await.unwrap();
+    let after = ignored();
+    let difference = |a: &std::collections::BTreeSet<String>, b| -> Vec<String> {
+        a.difference(b).cloned().collect()
+    };
+    assert_eq!(trial.more.paths, difference(&after, &before));
+    assert_eq!(trial.less.paths, difference(&before, &after));
+    assert_eq!(trial.more.paths, ["inner/", "sub/mixed/new.txt"]);
+    // `build/deep/a.o` stays ignored because of the rules in `build`.
+    assert_eq!(trial.less.paths, [".env", "build/.gitignore"]);
+    assert_eq!(trial.less.count, 2);
+
+    // An old view must not overwrite it. Exchanged, the change is taken back.
+    let again = git.save_rules(RulePlace::Project, ".gitignore", &old, "");
+    assert_eq!(again.await.unwrap_err().code, "file_changed");
+    let back = git.save_rules(RulePlace::Project, ".gitignore", new, &old);
+    back.await.unwrap();
+    assert_eq!(ignored(), before);
+}
+
+#[tokio::test]
+async fn rules_for_this_copy_stay_out_of_the_project() {
+    let repo = shop();
+    let git = repo.engine();
+    let trial = git.try_rules(RulePlace::Copy, "", "/sub/mixed/\n", 100);
+    assert_eq!(trial.await.unwrap().more.paths, ["sub/mixed/new.txt"]);
+    let old = repo.read(".git/info/exclude");
+    let save = git.save_rules(RulePlace::Copy, "", &old, "/sub/mixed/\n");
+    save.await.unwrap();
+    // Only what the rules take back in is still new.
+    assert_eq!(repo.git(&["status", "--porcelain"]).trim(), "?? sub/keep/");
+
+    for (place, path) in [
+        (RulePlace::User, ""),
+        (RulePlace::Project, "file.txt"),
+        (RulePlace::Project, "../.gitignore"),
+        (RulePlace::Project, ".git/.gitignore"),
+    ] {
+        let error = git.save_rules(place, path, "", "x\n").await.unwrap_err();
+        assert_eq!(error.code, "bad_path", "{path}");
+        assert!(git.try_rules(place, path, "x\n", 1).await.is_err());
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn does_not_look_through_links() {
+    use std::os::unix::fs::symlink;
+    let repo = shop();
+    let outside = repo.path.with_file_name("outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("secret.log"), "x").unwrap();
+    symlink(&outside, repo.path.join("away")).unwrap();
+    symlink(&outside, repo.path.join("build/away")).unwrap();
+    let git = repo.engine();
+    for folder in ["away", "build/away"] {
+        let error = git.ignored_in(folder, 100).await.unwrap_err();
+        assert_eq!(error.code, "bad_path", "{folder}");
+    }
+}

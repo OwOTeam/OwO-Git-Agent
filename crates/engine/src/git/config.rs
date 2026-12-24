@@ -28,6 +28,12 @@ impl Git {
         Ok(value.as_deref() == Some("true"))
     }
 
+    /// A setting that names a file. Git replaces `~` in it.
+    pub(super) async fn config_path(&self, name: &str) -> Result<Option<String>> {
+        self.read_config(&["config", "--type=path", "--get", name])
+            .await
+    }
+
     /// Whether the project itself has a value, which wins over the user's.
     pub async fn has_own_config(&self, name: &str) -> Result<bool> {
         let value = self
