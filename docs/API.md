@@ -285,7 +285,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥 |
+| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥。不是人人都能用到的提供商，保存过设置才列出 |
 | `PUT /providers/{id}` | `{ base_url, model, key }`；`key` 替换正在使用的密钥，为 `null` 时不变 |
 | `POST /providers/{id}/keys` | `{ alias, key }`，再存一个密钥；别名最多 40 个字符，可以为空 |
 | `PUT /providers/{id}/keys/{key}` | `{ alias, key, used }`；`key` 为 `null` 时不换密钥，`used` 为 `true` 时改用它。`environment` 是环境变量里的，只能选用 |

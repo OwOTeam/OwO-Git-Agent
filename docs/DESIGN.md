@@ -152,7 +152,7 @@
 - `features` 是只写一次的面板，使用 `logic` 和 `parts`，不引用任何一套界面；外观来自各界面实现的 `Kit`。界面也可以直接使用 `logic`。
 - `parts` 是没有行为的小部件，不引用 `logic`。
 - 支持一个新的 agent = 在 `skills/agents.rs` 加一行。
-- 加一套界面 = 加一个文件夹，再在 `interfaces.ts` 加一行。加一家模型 = 在 `ai/catalog.rs` 加一行。
+- 加一套界面 = 加一个文件夹，再在 `interfaces.ts` 加一行。加一家模型 = 在 `ai/catalog.rs` 加一行。不是人人都能用到的那种标上 `private`：保存过它的设置才会列出来，已经在用的人不受影响。
 
 ## 5. 关键机制
 

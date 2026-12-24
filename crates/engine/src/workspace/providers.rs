@@ -67,9 +67,16 @@ impl Workspace {
     pub async fn providers(&self) -> Vec<ProviderView> {
         let mut views = Vec::new();
         for spec in PROVIDERS {
-            views.push(self.view(spec).await);
+            if !spec.private || self.is_set_up(spec.id) {
+                views.push(self.view(spec).await);
+            }
         }
         views
+    }
+
+    /// The user has saved something about this provider.
+    fn is_set_up(&self, id: &str) -> bool {
+        lock(&self.providers).providers.contains_key(id)
     }
 
     pub(super) fn choice(&self, id: &str) -> Choice {

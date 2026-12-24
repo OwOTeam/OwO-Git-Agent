@@ -48,6 +48,9 @@ pub struct ProviderSpec {
     /// Where an ordinary key can ask for the credit that is left.
     #[serde(skip)]
     pub balance: Option<&'static str>,
+    /// Not everybody can get it, so only those who have set it up see it.
+    #[serde(skip)]
+    pub private: bool,
 }
 
 const COMPATIBLE: ProviderSpec = ProviderSpec {
@@ -62,6 +65,7 @@ const COMPATIBLE: ProviderSpec = ProviderSpec {
     primary: false,
     plan: false,
     balance: None,
+    private: false,
 };
 
 pub const PROVIDERS: &[ProviderSpec] = &[
@@ -113,6 +117,7 @@ pub const PROVIDERS: &[ProviderSpec] = &[
         needs_key: false,
         json: JsonSupport::Schema,
         primary: true,
+        private: true,
         ..COMPATIBLE
     },
     ProviderSpec {

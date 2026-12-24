@@ -233,6 +233,17 @@ async fn a_project_decides_what_leaves_the_computer() {
 }
 
 #[tokio::test]
+async fn a_private_provider_is_only_listed_once_it_is_set_up() {
+    let listed = async |provider| {
+        let it = fixture(TestRepo::new(), provider, "http://127.0.0.1:9/v1").await;
+        let all = it.workspace.providers().await;
+        all.iter().any(|view| view.spec.id == "owo-ai-studio")
+    };
+    assert!(!listed("ollama").await);
+    assert!(listed("owo-ai-studio").await);
+}
+
+#[tokio::test]
 async fn keys_stay_private_and_unsafe_addresses_are_refused() {
     let fixture = fixture(TestRepo::new(), "deepseek", "https://api.deepseek.com").await;
     let views = serde_json::to_string(&fixture.workspace.providers().await).unwrap();
