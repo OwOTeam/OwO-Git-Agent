@@ -1,4 +1,5 @@
 import { _electron, type ElectronApplication } from '@playwright/test';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type World } from './world';
 
@@ -61,6 +62,29 @@ test('the window shows only the service and gives the page nothing else', async 
   expect(await permission('notifications')).toBe('granted');
   expect(await permission('geolocation')).toBe('denied');
   expect(await permission('camera')).toBe('denied');
+  await app.evaluate(({ app: shell }) => shell.exit());
+});
+
+test('the window reaches this computer only and loads nothing by itself', async ({ world }) => {
+  const link = await world.start();
+  const app = await launch(world, link);
+  await expect((await app.firstWindow()).locator('.winbar')).toBeVisible();
+  // `localhost` needs no network, so nothing is asked for if this fails.
+  const found = (host: string) =>
+    app.evaluate(
+      ({ session }, name) =>
+        session.defaultSession.resolveHost(name).then(
+          () => 'found',
+          (error: Error) => error.message,
+        ),
+      host,
+    );
+  expect(await found('127.0.0.1')).toBe('found');
+  expect(await found('localhost')).toContain('ERR_NAME_NOT_RESOLVED');
+  expect(await app.evaluate(({ session }) => session.defaultSession.isSpellCheckerEnabled())).toBe(false);
+  // The folder itself is always there.
+  const dictionaries = join(world.folder, 'window/Dictionaries');
+  expect(existsSync(dictionaries) ? readdirSync(dictionaries) : []).toEqual([]);
   await app.evaluate(({ app: shell }) => shell.exit());
 });
 

@@ -9,7 +9,7 @@ import type { Asked, Closing, TrayWords } from './bridge';
 import { CHANNELS } from './bridge';
 import { recall, remember } from './memory';
 import { setMenu } from './menu';
-import { argument, isColour, isOurs, oneLine, originOf, projectOf } from './rules';
+import { argument, HOST, isColour, isOurs, oneLine, originOf, projectOf } from './rules';
 import { TrayIcon } from './tray';
 import { BAR, createWindow } from './window';
 
@@ -19,6 +19,9 @@ const folder = argument('data', process.argv);
 // Before anything else: it decides which other window counts as the same one.
 if (folder) app.setPath('userData', folder);
 if (process.platform === 'win32') app.setAppUserModelId('team.owo.git-agent');
+// Chromium loads things by itself, dictionaries for example. The window needs
+// nothing but the service, so it cannot find any other computer.
+app.commandLine.appendSwitch('host-resolver-rules', `MAP * ~NOTFOUND, EXCLUDE ${HOST}`);
 
 const WAYLAND = process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY);
 

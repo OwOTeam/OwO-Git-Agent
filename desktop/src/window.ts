@@ -14,6 +14,9 @@ export function createWindow(origin: string): BrowserWindow {
   // Wayland does not tell a window where it is, and does not let it choose.
   const { x, y, ...size } = placeOf(before, screen.getAllDisplays().map((display) => display.workArea));
   const mac = process.platform === 'darwin';
+  // `spellcheck: false` below only hides the marks. Without this, Chromium
+  // still downloads a dictionary as soon as there is a window.
+  session.defaultSession.setSpellCheckerEnabled(false);
   const window = new BrowserWindow({
     ...size,
     ...(wayland || x === undefined || y === undefined ? {} : { x, y }),

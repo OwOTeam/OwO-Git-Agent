@@ -111,6 +111,7 @@ Git 和服务：
 - 分支和标签的名称用 `parts/Labels.tsx` 显示，不要自己写。经典界面换行显示全名，玻璃界面只占一行并滚动，由 `e2e/names.spec.ts` 检查。其他可能放不下的文字要有 `text-overflow: ellipsis`，滚动显示是自动的。
 - 页面和窗口外壳之间的操作写在 `desktop/src/bridge.ts`、`desktop/src/preload.ts` 和 `web/src/lib/desktop.ts` 三处，由 `bridge.test` 比对。不要给页面加能读文件或启动程序的操作，也不要用 `--no-sandbox`。
 - 页面顶部的 36px 在桌面窗口里属于标题栏。要占满窗口的元素放在 `#root` 里，不要用 `100vh`。
+- Chromium 会自己联网（下载词典等）。`desktop/src/main.ts` 的 `host-resolver-rules` 只放行 `127.0.0.1`，不要去掉；升级 Electron 后用 `--log-net-log` 查一次它还想连哪里。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。

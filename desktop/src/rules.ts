@@ -1,7 +1,7 @@
 /** Decisions without any window, so that they can be tested. */
 
 /** The service listens on this computer only. */
-const HOST = '127.0.0.1';
+export const HOST = '127.0.0.1';
 const COLOUR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 const LONGEST = 200;
 
