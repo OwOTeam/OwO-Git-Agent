@@ -1,7 +1,7 @@
 //! Files of the working folder: listing, creating, renaming, deleting, and a
 //! commit that contains one folder only.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use owo_git_domain::storage::Kinds;
 use tokio::io::AsyncWriteExt;
@@ -143,6 +143,17 @@ impl Git {
         paths.sort();
         paths.dedup();
         Ok(paths)
+    }
+
+    /// Where to write a file of the project. A link in its place could lead the
+    /// change to a file outside.
+    pub(super) async fn writable(&self, path: &str) -> Result<PathBuf> {
+        let file = self.inside(path)?;
+        self.real_folder(path).await?;
+        match tokio::fs::symlink_metadata(&file).await {
+            Ok(info) if !info.is_file() => Err(EngineError::new("bad_path", path)),
+            _ => Ok(file),
+        }
     }
 
     /// Refuses paths that lead through a link, maybe out of the project.

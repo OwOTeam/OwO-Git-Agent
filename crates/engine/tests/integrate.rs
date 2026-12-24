@@ -126,6 +126,16 @@ async fn merge_conflict_can_be_resolved_and_undone() {
         texts,
         version: file.version,
     };
+    #[cfg(unix)]
+    {
+        // A link in its place would lead the text out of the project.
+        let (place, outside) = (repo.path.join("file.txt"), repo.path.with_extension("away"));
+        std::fs::rename(&place, &outside).unwrap();
+        std::os::unix::fs::symlink(&outside, &place).unwrap();
+        let error = git.resolve_file("file.txt", &resolution).await;
+        assert_eq!(error.unwrap_err().code, "bad_path");
+        std::fs::rename(&outside, &place).unwrap();
+    }
     git.resolve_file("file.txt", &resolution).await.unwrap();
     assert_eq!(repo.read("file.txt"), "a\nBOTH\nc\n");
 

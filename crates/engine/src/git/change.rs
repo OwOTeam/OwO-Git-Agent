@@ -75,7 +75,7 @@ impl Git {
         if !known.is_empty() {
             return Err(EngineError::new("git_already_tracked", path));
         }
-        let file = self.path().join(".gitignore");
+        let file = self.writable(".gitignore").await?;
         let mut text = match tokio::fs::read_to_string(&file).await {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -98,6 +98,11 @@ impl Git {
         tracked: &[String],
         untracked: &[String],
     ) -> Result<Option<PathBuf>> {
+        // All of them before the first change, so that nothing is half done.
+        for path in untracked {
+            self.inside(path)?;
+            self.real_folder(path).await?;
+        }
         if !tracked.is_empty() {
             self.backup_changes().await?;
             self.on_paths(&["restore", "--worktree", "--"], tracked)

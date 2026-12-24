@@ -246,6 +246,7 @@ impl Git {
     /// Writes the file and marks it as resolved.
     pub async fn resolve_file(&self, path: &str, resolution: &Resolution) -> Result<()> {
         self.conflict_entry(path).await?;
+        let file = self.writable(path).await?;
         let text = self
             .conflict_text(path)
             .await?
@@ -263,7 +264,7 @@ impl Git {
         if has_markers(&merged) {
             return Err(EngineError::new("markers_left", path));
         }
-        tokio::fs::write(self.inside(path)?, merged).await?;
+        tokio::fs::write(file, merged).await?;
         self.run(&["add", "--", path]).await?;
         Ok(())
     }

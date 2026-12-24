@@ -130,6 +130,35 @@ async fn edits_only_files_of_the_project() {
     }
 }
 
+/// A project from somewhere else can contain links to files outside of it.
+#[cfg(unix)]
+#[tokio::test]
+async fn no_change_goes_through_a_link() {
+    use std::os::unix::fs::symlink;
+    let repo = TestRepo::new();
+    let outside = repo.path.with_file_name("outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("rules"), "mine\n").unwrap();
+    std::fs::write(outside.join("note.txt"), "mine\n").unwrap();
+    symlink(outside.join("rules"), repo.path.join(".gitignore")).unwrap();
+    symlink(&outside, repo.path.join("away")).unwrap();
+    repo.write("new.txt", "1\n");
+    let git = repo.engine();
+    let error = git.ignore("new.txt").await.unwrap_err();
+    assert_eq!(error.code, "bad_path");
+    let read = |name: &str| std::fs::read_to_string(outside.join(name)).unwrap();
+    assert_eq!(read("rules"), "mine\n");
+
+    // Nothing is thrown away if one of the files must not be touched.
+    repo.write("file.txt", "changed\n");
+    let (tracked, untracked) = (lines(&["file.txt"]), lines(&["new.txt", "away/note.txt"]));
+    let error = git.discard(&tracked, &untracked).await.unwrap_err();
+    assert_eq!(error.code, "bad_path");
+    assert_eq!(read("note.txt"), "mine\n");
+    assert_eq!(repo.read("file.txt"), "changed\n");
+    assert_eq!(repo.read("new.txt"), "1\n");
+}
+
 #[tokio::test]
 async fn hands_only_sound_and_film_to_other_programs() {
     let repo = TestRepo::new();

@@ -92,6 +92,11 @@ impl Workspace {
         if project.is_none() && change.scope == ConfigScope::Project {
             return Err(EngineError::code("bad_request"));
         }
+        // Several settings belong together, and Git refuses to write two at once.
+        let _guard = match project {
+            Some(id) => Some(self.locks.wait(id).await),
+            None => None,
+        };
         let git = self.signing_place(project)?;
         let key = Gpg::of(&git).await?.key(&change.key).await?;
         if !key.usable {
