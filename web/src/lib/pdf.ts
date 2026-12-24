@@ -1,16 +1,24 @@
-import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
+import { GlobalWorkerOptions, PDFWorker, getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ApiError } from '../api/client';
 
 GlobalWorkerOptions.workerSrc = worker;
+
+/** One for all documents. Otherwise each version would load and start its own. */
+let shared: PDFWorker | undefined;
 
 /** More pages than this are shown, but not searched for changes. */
 export const MOST_COMPARED = 200;
 
 export async function openPdf(blob: Blob): Promise<PDFDocumentProxy> {
   const folder = new URL('pdf/', document.baseURI).href;
+  const data = await blob.arrayBuffer();
+  if (!shared || shared.destroyed) shared = new PDFWorker();
   const loading = getDocument({
-    data: await blob.arrayBuffer(),
+    data,
+    worker: shared,
+    // Pages are drawn here, so that equal pages have equal pixels.
+    disableWorkerRendering: true,
     // For Chinese text whose fonts are not in the file, and for old scans.
     cMapUrl: `${folder}cmaps/`,
     standardFontDataUrl: `${folder}standard_fonts/`,

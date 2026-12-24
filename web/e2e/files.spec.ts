@@ -216,6 +216,8 @@ test('plays sound and film', async ({ page, world }) => {
 
 test('finds the pages of a document that look different', async ({ page, world }) => {
   const found = complaints(page);
+  const workers: string[] = [];
+  page.on('worker', (worker) => workers.push(worker.url()));
   const repo = world.repo('papers');
   put(repo, 'offer.pdf', pdf(['Cover', 'Price: 100', 'Terms']));
   repo.commit('docs: offer');
@@ -230,6 +232,14 @@ test('finds the pages of a document that look different', async ({ page, world }
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.locator('figcaption').first()).toContainText('Page 3');
   await expect(page.locator('figcaption').last()).toContainText('Page 4');
+  // Both versions share one, because it is large.
+  expect(workers).toHaveLength(1);
+
+  // Another document can still be opened after these were closed.
+  put(repo, 'second.pdf', pdf(['Only page']));
+  await choose(page, 'second.pdf');
+  await expect(page.getByAltText('second.pdf after the change')).toBeVisible();
+  expect(workers).toHaveLength(1);
   expect(found).toEqual([]);
 });
 

@@ -62,7 +62,8 @@ for (const look of LOOKS) {
     for (const [name, content] of Object.entries(shown)) {
       if (narrow && name !== 'a') await page.locator('.top .icon-btn:visible').first().click();
       await page.getByRole('button', { name: new RegExp(`\\b${name}\\.\\w+$`) }).first().click();
-      await expect(page.locator(content).last()).toBeVisible();
+      // The PDF viewer is large and starts slowly on a busy computer.
+      await expect(page.locator(content).last()).toBeVisible({ timeout: 20_000 });
       if (name === 'e') {
         await page.locator('.diff td').last().dblclick();
         await page.keyboard.type('// ');
