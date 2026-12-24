@@ -3,6 +3,27 @@ import { align } from './align';
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
 const wordsOf = (text: string) => Array.from(segmenter.segment(text), (part) => part.segment);
 
+/** How much of the longer text is also in the other one, whatever the order. */
+export function likeness(before: string, after: string): number {
+  if (before === after) return 1;
+  const left = new Map<string, number>();
+  let [size, other, same] = [0, 0, 0];
+  for (const word of wordsOf(before)) {
+    if (!word.trim()) continue;
+    left.set(word, (left.get(word) ?? 0) + 1);
+    size += word.length;
+  }
+  for (const word of wordsOf(after)) {
+    if (!word.trim()) continue;
+    other += word.length;
+    const count = left.get(word);
+    if (!count) continue;
+    left.set(word, count - 1);
+    same += word.length;
+  }
+  return size || other ? same / Math.max(size, other) : 0;
+}
+
 type Range = [from: number, to: number];
 
 /** Which letters of two texts differ, word by word. Null if hardly any agree. */

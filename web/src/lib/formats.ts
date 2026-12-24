@@ -1,5 +1,5 @@
 /** What a file can be shown as, besides its text. */
-export type Format = 'markdown' | 'diagram' | 'svg' | 'image' | 'audio' | 'video' | 'pdf';
+export type Format = 'markdown' | 'diagram' | 'svg' | 'image' | 'audio' | 'video' | 'pdf' | 'word' | 'slides' | 'sheets';
 
 const TYPES: Record<string, [Format, string]> = {
   md: ['markdown', 'text/plain'],
@@ -35,6 +35,16 @@ const TYPES: Record<string, [Format, string]> = {
   ogv: ['video', 'video/ogg'],
   mov: ['video', 'video/mp4'],
   pdf: ['pdf', 'application/pdf'],
+  docx: ['word', 'application/octet-stream'],
+  docm: ['word', 'application/octet-stream'],
+  dotx: ['word', 'application/octet-stream'],
+  pptx: ['slides', 'application/octet-stream'],
+  pptm: ['slides', 'application/octet-stream'],
+  potx: ['slides', 'application/octet-stream'],
+  ppsx: ['slides', 'application/octet-stream'],
+  xlsx: ['sheets', 'application/octet-stream'],
+  xlsm: ['sheets', 'application/octet-stream'],
+  xltx: ['sheets', 'application/octet-stream'],
 };
 
 function typeOf(path: string): [Format, string] | null {

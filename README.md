@@ -85,9 +85,14 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 | draw.io（`.drawio`、`.dio`、`.drawio.svg`、`.drawio.png`） | 前后两张图，标出新增、删除和修改的图形，并用文字列出每处改动 |
 | PNG、JPEG、GIF、WebP、AVIF、BMP、ICO、SVG | 并排、滑动或只看差异 |
 | PDF | 找出有变化的页，逐页对比 |
+| Word（`.docx`、`.docm`、`.dotx`） | 标题、段落、列表、表格、图片、脚注和批注，改过的词会标出来 |
+| PowerPoint（`.pptx`、`.pptm`、`.potx`、`.ppsx`） | 哪些页是新增、删除、修改或移动的，以及每页改了哪些文字、数值和备注 |
+| Excel（`.xlsx`、`.xlsm`、`.xltx`） | 哪些单元格、行、列和公式变了；插入行列不会让后面的单元格都算改动 |
 | MP3、WAV、OGG、FLAC、M4A、MP4、WebM、MOV 等 | 前后两个版本分别播放，不做对比；能否播放取决于浏览器 |
 
-文件里的脚本不会运行，也不会从网络加载图片。单个文件上限 100 MB。
+Office 文件只对比内容，不还原版面：字体、分页和图表的样子请用 Office 查看。只有格式变化时会明确说明。旧格式（`.doc`、`.ppt`、`.xls`）和有密码的文件不能显示。
+
+文件里的脚本和宏不会运行，也不会从网络加载图片。单个文件上限 100 MB。
 
 ## 接入 AI
 

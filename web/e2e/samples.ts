@@ -28,7 +28,7 @@ function chunk(name: string, data: Buffer): Buffer {
   return Buffer.concat([length, body, sum]);
 }
 
-function crc(data: Buffer): number {
+export function crc(data: Buffer): number {
   let value = 0xffffffff;
   for (const byte of data) {
     value ^= byte;

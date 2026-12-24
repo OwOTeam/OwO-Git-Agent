@@ -19,6 +19,9 @@ const PREVIEWS: Record<Format, ReturnType<typeof lazy<(props: PreviewProps) => R
   audio: lazy(() => import('./Media')),
   video: lazy(() => import('./Media')),
   pdf: lazy(() => import('./Pdf')),
+  word: lazy(() => import('./Office')),
+  slides: lazy(() => import('./Office')),
+  sheets: lazy(() => import('./Sheets')),
 };
 
 const KEY = 'owo-file-view';

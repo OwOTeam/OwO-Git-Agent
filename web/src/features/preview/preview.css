@@ -86,6 +86,40 @@
 .md-text table { border-collapse: collapse; }
 .md-text :is(th, td) { padding: 4px 10px; border: 1px solid var(--v-control); text-align: start; }
 
+/* A list item, a numbered heading, a note of the speaker, a chart */
+.md-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.6em; align-items: baseline; }
+.md-item .md-text { grid-column: 2; }
+.md-item__mark { grid-column: 1 / -1; padding-top: 6px; color: var(--v-muted); font-size: var(--v-small); font-weight: 600; }
+.md-item__label { color: var(--v-muted); font-variant-numeric: tabular-nums; }
+.md-item[data-mark]:not(:has(> .md-item__label)) .md-text { grid-column: 1 / -1; }
+
+/* Slides, sheets and other parts of a document. What did not change is folded up. */
+.sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap-small); }
+.section { min-width: 0; }
+.section > summary { display: flex; flex-wrap: wrap; gap: 0 var(--v-gap-small); align-items: center; min-height: var(--v-control-height); border-radius: var(--v-radius-small); cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.section > summary::-webkit-details-marker { display: none; }
+.section > summary::before { content: ''; flex: none; width: 0.45rem; height: 0.45rem; margin-inline: 4px; border: solid; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.section[open] > summary::before { transform: rotate(45deg); }
+.section > summary + * { margin-top: 4px; }
+.section__state { padding: 0 8px; border-radius: 6px; background: var(--v-soft); font-size: var(--v-small); line-height: 1.6; }
+.section[data-type='added'] .section__state:last-child { background: var(--v-add-soft); color: var(--v-add); }
+.section[data-type='removed'] .section__state:last-child { background: var(--v-del-soft); color: var(--v-del); }
+
+/* Cells */
+.cell-changes { display: grid; gap: 2px; margin: 0 0 var(--v-gap-small); padding: 0; list-style: none; font-size: var(--v-small); }
+.cell-changes li { min-width: 0; overflow-wrap: anywhere; }
+.cell-changes del, .grid del { color: var(--v-del); }
+.cell-changes ins, .grid ins { color: var(--v-add); font-weight: 600; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.grid-box { max-height: 70vh; overflow: auto; border: 1px solid var(--v-line); border-radius: var(--v-radius-small); background: var(--v-ground); }
+.grid { border-spacing: 0; border-collapse: separate; font-size: var(--v-small); font-variant-numeric: tabular-nums; }
+.grid :is(td, th) { max-width: 24rem; padding: 4px 8px; border: solid var(--v-line); border-width: 0 1px 1px 0; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.grid thead th { position: sticky; z-index: 1; top: 0; background: var(--v-soft); color: var(--v-ink); font-weight: 600; text-align: center; }
+.grid tbody th { background: var(--v-soft); color: var(--v-ink); font-weight: 400; text-align: end; }
+.grid [data-type='added'] :is(td, th), .grid :is(td, th)[data-type='added'] { background: var(--v-add-soft); }
+.grid [data-type='removed'] :is(td, th), .grid :is(td, th)[data-type='removed'] { background: var(--v-del-soft); text-decoration: line-through; }
+.grid td[data-type='changed'] { box-shadow: inset 0 0 0 2px var(--v-add); }
+.grid__gap td { color: var(--v-muted); font-size: var(--v-small); text-align: center; }
+
 /* Lines being edited, in the place where they were shown */
 .editor { display: grid; border-block: 2px solid var(--v-accent); background: var(--v-ground); }
 .editor__field { display: grid; grid-template-columns: auto minmax(0, 1fr); max-height: 70vh; overflow-y: auto; }

@@ -1,0 +1,162 @@
+import { ArrowDown } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { useI18n } from '../../i18n';
+import type { Row } from '../../lib/align';
+import type { Block } from '../../lib/blocks';
+import { buildBlock } from '../../lib/markdown';
+import { changedRanges, markRanges } from '../../lib/words';
+import { useKit } from '../../parts/kit';
+
+/** Finds a picture that a text mentions. Null if it is not to be had. */
+export type LoadPicture = (address: string) => Promise<Blob | null>;
+
+export interface Pictures {
+  before: LoadPicture;
+  after: LoadPicture;
+}
+
+/** What a change looks like in the page, whatever kind of document it is. */
+const CHANGED = '[data-change]';
+
+/** Says how much changed and leads from one place to the next. */
+export function ChangeBar({ text, count, area }: { text: string; count: number; area: RefObject<HTMLElement | null> }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  /** The first change below the current one, and from the end back to the top. */
+  const next = () => {
+    const all = [...(area.current?.querySelectorAll<HTMLElement>(CHANGED) ?? [])];
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const target = all[(at + 1) % all.length];
+    target?.closest('details')?.setAttribute('open', '');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  };
+  return (
+    <div className="preview-bar">
+      <span role="status">{text}</span>
+      {count > 1 && (
+        <Button kind="quiet" icon={ArrowDown} onClick={next}>
+          {t('preview.next')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+interface PageProps {
+  rows: Row<Block>[];
+  both: boolean;
+  pictures: Pictures;
+}
+
+/** A text of one piece with its changes. */
+export function BlockPage({ rows, both, pictures }: PageProps) {
+  const { t } = useI18n();
+  const area = useRef<HTMLDivElement>(null);
+  const changes = rows.filter((row) => row.type !== 'same').length;
+  return (
+    <div className="md">
+      {both && (
+        <ChangeBar
+          area={area}
+          count={changes}
+          text={changes ? t('preview.changes', { count: changes }) : t('preview.no_changes')}
+        />
+      )}
+      <div className="md__page" data-both={both || undefined} ref={area}>
+        {rows.length ? (
+          <BlockRows rows={rows} both={both} pictures={pictures} />
+        ) : (
+          <p className="preview-note">{t('preview.no_text')}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function BlockRows({ rows, both, pictures }: PageProps) {
+  const { t } = useI18n();
+  return (
+    <>
+      {both && (
+        <div className="md-heads">
+          <strong>{t('preview.before')}</strong>
+          <strong>{t('preview.after')}</strong>
+        </div>
+      )}
+      {rows.map((row, at) => (
+        <Line key={at} row={row} both={both} pictures={pictures} />
+      ))}
+    </>
+  );
+}
+
+function Line({ row, both, pictures }: { row: Row<Block>; both: boolean; pictures: Pictures }) {
+  const { t } = useI18n();
+  const built = useMemo(() => {
+    const external = (alt: string) => t('preview.external', { name: alt || '…' });
+    const [old, fresh] = [row.before, row.after].map((block) => block && buildBlock(block.html, { external }));
+    if (row.type === 'changed' && old && fresh) {
+      const ranges = changedRanges(old.textContent ?? '', fresh.textContent ?? '');
+      if (ranges) {
+        markRanges(old, ranges.before);
+        markRanges(fresh, ranges.after);
+      }
+    }
+    return { old, fresh };
+  }, [row, t]);
+  const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} />;
+  const after = built.fresh && <Part part={built.fresh} block={row.after!} load={pictures.after} />;
+  if (!both) return after ?? before;
+  const label = row.type === 'same' ? undefined : t(`preview.${row.type === 'removed' ? 'deleted' : row.type}`);
+  return (
+    <div
+      className="md-row"
+      data-type={row.type}
+      data-change={label && ''}
+      tabIndex={label ? -1 : undefined}
+      role={label && 'group'}
+      aria-label={label}
+    >
+      <div className="md-cell md-cell--before">{before}</div>
+      <div className="md-cell md-cell--after">{after}</div>
+    </div>
+  );
+}
+
+function Part({ part, block, load }: { part: DocumentFragment; block: Block; load: LoadPicture }) {
+  const { t } = useI18n();
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    box.current?.replaceChildren(part.cloneNode(true));
+  }, [part]);
+
+  useEffect(() => {
+    let current = true;
+    const addresses: string[] = [];
+    for (const image of box.current?.querySelectorAll<HTMLImageElement>('img[data-file]') ?? []) {
+      load(image.dataset.file!)
+        .then((blob) => {
+          if (!current || !blob) return;
+          const address = URL.createObjectURL(blob);
+          addresses.push(address);
+          image.src = address;
+        })
+        // The alternative text says what is missing.
+        .catch(() => undefined);
+    }
+    return () => {
+      current = false;
+      addresses.forEach((address) => URL.revokeObjectURL(address));
+    };
+  }, [part, load]);
+  const text = <div className="md-text" ref={box} />;
+  if (!block.label && !block.indent && !block.mark) return text;
+  return (
+    <div className="md-item" data-mark={block.mark} style={{ marginInlineStart: `${(block.indent ?? 0) * 1.5}em` }}>
+      {block.mark && <span className="md-item__mark">{t(`office.${block.mark}`)}</span>}
+      {block.label && <span className="md-item__label">{block.label}</span>}
+      {text}
+    </div>
+  );
+}

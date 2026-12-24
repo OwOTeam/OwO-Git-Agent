@@ -1,12 +1,6 @@
 import DOMPurify from 'dompurify';
 import { Marked, type Token, type Tokens } from 'marked';
-
-/** A paragraph, heading, list item, table and so on. */
-export interface Block {
-  /** The source, by which two versions are compared. */
-  key: string;
-  html: string;
-}
+import type { Block } from './blocks';
 
 const marked = new Marked({
   gfm: true,
