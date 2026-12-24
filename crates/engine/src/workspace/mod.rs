@@ -9,6 +9,7 @@ mod connect;
 mod credit;
 mod dropped;
 mod fetching;
+mod forecast;
 mod github;
 mod hosting;
 mod keys;
@@ -19,12 +20,13 @@ mod plans;
 mod providers;
 mod quota;
 mod rewrite;
-mod servers;
 mod screening;
+mod servers;
 mod signing;
 mod skill_pack;
 mod skills;
 mod storage;
+mod syncing;
 mod talk;
 mod tasks;
 mod terminals;
@@ -49,6 +51,7 @@ pub use chats::{Answered, Chat, ChatSummary};
 pub use connect::ToolsView;
 pub use credit::{DayCredit, DayView};
 pub use dropped::Place;
+pub use forecast::{Forecast, Plan, Target};
 pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hosting::{NewRemote, Published};
 pub use keys::{KeyChange, KeyView, NewKey};
@@ -57,8 +60,8 @@ pub use plans::{PlanChange, PlanView};
 pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
 pub use rewrite::{Rewriting, Rewritten};
-pub use servers::{Reach, ServerChange, ServerView, ToolServer};
 pub use screening::{Before, Finding, Mark, Screening};
+pub use servers::{Reach, ServerChange, ServerView, ToolServer};
 pub use signing::{SigningChange, SigningState};
 pub use skill_pack::{PackCheck, PackDone};
 pub use storage::{StorageView, Worktree};
@@ -71,7 +74,7 @@ pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};
 
 use crate::error::{EngineError, Result};
-use crate::git::{Git, OperationKind, PushMode};
+use crate::git::{Git, OperationKind};
 use crate::ledger::Ledger;
 use crate::store::{Home, Registry, SecretStore, new_entry, read_json, write_json};
 use fetching::FetchState;
@@ -277,19 +280,6 @@ impl Workspace {
     /// For contact with a remote that changes nothing in the folder.
     pub async fn git_with_remote(&self, id: &str) -> Result<(Git, OwnedMutexGuard<()>)> {
         Ok((self.git(id)?, self.remote_locks.wait(id).await))
-    }
-
-    pub async fn pull(&self, id: &str) -> Result<()> {
-        let _remote = self.remote_locks.wait(id).await;
-        let (git, _guard) = self.git_exclusive(id).await?;
-        git.pull().await
-    }
-
-    /// `accepted` holds the findings the user has seen and wants to push anyway.
-    pub async fn push(&self, id: &str, mode: PushMode, accepted: &[String]) -> Result<()> {
-        let _remote = self.remote_locks.wait(id).await;
-        self.stop_secrets(id, &Before::Push, accepted).await?;
-        self.git(id)?.push(mode).await
     }
 
     pub async fn commit(

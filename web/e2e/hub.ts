@@ -16,6 +16,7 @@ const HOSTILE = '<img src=x onerror="document.title=1"><script>document.title=2<
 export class Hub {
   readonly calls: string[] = [];
   created: string | null = null;
+  private hidden = false;
   rerun = false;
   readonly comments: string[] = [];
   readonly tags = new Set<string>();
@@ -40,7 +41,9 @@ export class Hub {
     }
     if (address.startsWith('/user/orgs')) return { body: [{ login: 'club' }] };
     if (call === 'POST /user/repos') {
-      this.created = JSON.parse(body).name;
+      const wish = JSON.parse(body);
+      this.created = wish.name;
+      this.hidden = wish.private;
       return { status: 201, body: this.repository() };
     }
     if (address === '/graphql') return this.graphql(body);
@@ -59,7 +62,7 @@ export class Hub {
   private repository() {
     const name = this.created ?? 'shop';
     return {
-      owner: { login: 'ann' }, name, html_url: `https://github.com/ann/${name}`, description: 'A shop', private: false, stargazers_count: 12_345, forks_count: 1,
+      owner: { login: 'ann' }, name, html_url: `https://github.com/ann/${name}`, description: 'A shop', private: this.hidden, stargazers_count: 12_345, forks_count: 1,
       default_branch: 'main', permissions: { push: true }, has_issues: true, has_wiki: true,
       clone_url: `https://github.com/ann/${name}.git`, ssh_url: `git@github.com:ann/${name}.git`,
       ...this.details,

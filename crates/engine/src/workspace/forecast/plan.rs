@@ -1,0 +1,165 @@
+//! What the user can want, and how it is done in the copy.
+
+use owo_git_domain::git_command::Operation;
+use owo_git_domain::tidy::TidyStep;
+use serde::Deserialize;
+
+use crate::error::{EngineError, Result};
+use crate::git::{Git, NewTag, OperationKind, OperationStep, PushMode, ResetMode};
+use crate::workspace::WikiPlace;
+
+/// What the user wants to do.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "does", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Plan {
+    Pull,
+    Push {
+        mode: PushMode,
+    },
+    Switch {
+        name: String,
+        #[serde(default)]
+        remote: bool,
+    },
+    Branch {
+        name: String,
+        start: Option<String>,
+    },
+    DeleteBranch {
+        name: String,
+    },
+    DeleteRemoteBranch {
+        name: String,
+    },
+    Prune {
+        name: String,
+    },
+    Stash {
+        #[serde(default)]
+        message: String,
+    },
+    Unstash {
+        index: u32,
+    },
+    /// Of a merge or rebase that waits for the user.
+    Step {
+        step: OperationStep,
+    },
+    Pick {
+        commit: String,
+    },
+    Revert {
+        commit: String,
+    },
+    Reset {
+        commit: String,
+        mode: ResetMode,
+    },
+    Tidy {
+        head: String,
+        steps: Vec<TidyStep>,
+    },
+    Tag {
+        name: String,
+        target: Option<String>,
+        #[serde(default)]
+        message: String,
+    },
+    SignTag {
+        name: String,
+    },
+    PushTags {
+        names: Vec<String>,
+    },
+    /// On GitHub, it is sent there right away.
+    CommitWiki {
+        place: WikiPlace,
+        message: String,
+    },
+    SyncWiki,
+}
+
+impl Plan {
+    pub(super) fn meets_remote(&self) -> bool {
+        self.sends_only()
+            || matches!(
+                self,
+                Plan::Pull | Plan::Prune { .. } | Plan::SyncWiki | Plan::CommitWiki { .. }
+            )
+    }
+
+    pub(super) fn sends_only(&self) -> bool {
+        matches!(
+            self,
+            Plan::Push { .. } | Plan::PushTags { .. } | Plan::DeleteRemoteBranch { .. }
+        )
+    }
+
+    /// The kind for which the user can switch previews off.
+    pub(super) async fn operation(&self, git: &Git) -> Result<Operation> {
+        Ok(match self {
+            Plan::Pull => Operation::Pull,
+            Plan::Push { .. } | Plan::PushTags { .. } | Plan::DeleteRemoteBranch { .. } => {
+                Operation::Push
+            }
+            Plan::SyncWiki => Operation::Push,
+            Plan::CommitWiki { .. } => Operation::Commit,
+            Plan::Switch { .. } => Operation::Switch,
+            Plan::Branch { .. } | Plan::DeleteBranch { .. } => Operation::Branch,
+            Plan::Prune { .. } => Operation::Fetch,
+            Plan::Stash { .. } | Plan::Unstash { .. } => Operation::Stash,
+            Plan::Pick { .. } => Operation::Pick,
+            Plan::Revert { .. } => Operation::Revert,
+            Plan::Reset { .. } => Operation::Reset,
+            Plan::Tidy { .. } => Operation::Rebase,
+            Plan::Tag { .. } | Plan::SignTag { .. } => Operation::Tag,
+            Plan::Step { .. } => match git.operation().await?.map(|running| running.kind) {
+                Some(OperationKind::Merge) => Operation::Merge,
+                Some(OperationKind::Rebase) => Operation::Rebase,
+                Some(OperationKind::CherryPick) => Operation::Pick,
+                Some(OperationKind::Revert) => Operation::Revert,
+                None => return Err(EngineError::code("no_operation")),
+            },
+        })
+    }
+
+    /// Does it in the copy. Signing would ask for a password, so tags are not
+    /// signed there.
+    pub(super) async fn carry_out(&self, git: &Git, folder: &str) -> Result<()> {
+        match self {
+            Plan::Pull => git.forward().await?,
+            Plan::Switch { name, remote } => git.switch(name, *remote).await?,
+            Plan::Branch { name, start } => git.create_branch(name, start.as_deref()).await?,
+            Plan::DeleteBranch { name } => git.delete_branch(name, true).await?,
+            Plan::Stash { message } => git.stash(message).await?,
+            Plan::Unstash { index } => drop(git.unstash(*index).await?),
+            Plan::Step { step } => drop(git.step_operation(*step).await?),
+            Plan::Pick { commit } => drop(git.pick(commit).await?),
+            Plan::Revert { commit } => drop(git.revert(commit).await?),
+            Plan::Reset { commit, mode } => git.reset(commit, *mode).await?,
+            Plan::Tidy { head, steps } => drop(git.tidy(head, steps, true).await?),
+            Plan::Tag {
+                name,
+                target,
+                message,
+            } => {
+                let tag = NewTag {
+                    name: name.clone(),
+                    target: target.clone(),
+                    message: message.clone(),
+                    sign: false,
+                };
+                git.create_tag(&tag).await?;
+            }
+            Plan::SignTag { name } => git.renew_tag(name, false).await?,
+            Plan::CommitWiki { message, .. } => drop(git.commit_folder(folder, message).await?),
+            Plan::SyncWiki => {}
+            // Tried with the remote itself.
+            Plan::Push { .. }
+            | Plan::PushTags { .. }
+            | Plan::DeleteRemoteBranch { .. }
+            | Plan::Prune { .. } => return Err(EngineError::code("bad_request")),
+        }
+        Ok(())
+    }
+}

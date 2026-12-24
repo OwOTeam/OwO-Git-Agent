@@ -134,6 +134,12 @@ impl Git {
         if let Some(index) = &self.index {
             command.env("GIT_INDEX_FILE", index);
         }
+        if self.cut_off {
+            command
+                .env("GIT_ALLOW_PROTOCOL", "none")
+                .env("GIT_NO_LAZY_FETCH", "1")
+                .env("GIT_LFS_SKIP_SMUDGE", "1");
+        }
     }
 
     /// SSH must not wait for a password on a terminal nobody looks at. A

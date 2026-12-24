@@ -2,6 +2,7 @@
 
 import type { Agent, FileChange } from './types';
 import type { Tokens } from './moreTypes';
+import type { SecretKind } from './secrets';
 
 export type TaskPermission = 'plan' | 'manual' | 'auto' | 'full';
 export type TaskState = 'working' | 'asking' | 'ready' | 'stopped' | 'failed' | 'accepted' | 'discarded';
@@ -71,6 +72,15 @@ export interface Rehearsal {
   conflicts: string[];
   fails: string | null;
   unknown: 'starts_programs' | 'too_large' | 'unfamiliar' | 'elsewhere' | null;
+  /** What looks like a secret in what is committed or pushed: where, never what. */
+  secrets: Traces | null;
+}
+
+export interface Traces {
+  places: { path: string; line: number | null; kind: SecretKind }[];
+  more: number;
+  /** Nothing could be checked. */
+  failed: boolean;
 }
 
 export interface Rehearsing {

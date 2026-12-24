@@ -141,6 +141,13 @@
    "part": "service"
   },
   {
+   "name": "hmac",
+   "version": "0.13.0",
+   "license": "MIT OR Apache-2.0",
+   "url": "https://github.com/RustCrypto/MACs",
+   "part": "service"
+  },
+  {
    "name": "keyring",
    "version": "4.2.0",
    "license": "MIT OR Apache-2.0",
@@ -1274,13 +1281,6 @@
    "version": "0.13.0",
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/RustCrypto/KDFs/",
-   "part": "service"
-  },
-  {
-   "name": "hmac",
-   "version": "0.13.0",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/RustCrypto/MACs",
    "part": "service"
   },
   {

@@ -9,6 +9,7 @@ use owo_git_engine::workspace::{WikiPlace, WikiView};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::forecast::Seen;
 use super::{ApiError, App, DONE, Done, Json, Reply, reply};
 
 /// A tree with more files than this would not be usable anyway.
@@ -150,14 +151,18 @@ struct WikiCommit {
 
 async fn commit(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<WikiCommit>,
 ) -> Reply<Value> {
-    let commit = app
-        .workspace
-        .commit_wiki(&id, body.place, &body.message, &body.accepted)
-        .await?;
-    reply(json!({ "id": commit }))
+    let WikiCommit {
+        place,
+        message,
+        accepted,
+    } = body;
+    let workspace = &app.workspace;
+    let commit = workspace.commit_wiki(&id, place, &message, &accepted, seen.state());
+    reply(json!({ "id": commit.await? }))
 }
 
 #[derive(Deserialize)]
@@ -167,7 +172,13 @@ struct WikiSync {
     accepted: Vec<String>,
 }
 
-async fn sync(State(app): State<App>, Path(id): Path<String>, Json(body): Json<WikiSync>) -> Done {
-    app.workspace.sync_wiki(&id, &body.accepted).await?;
+async fn sync(
+    State(app): State<App>,
+    seen: Seen,
+    Path(id): Path<String>,
+    Json(body): Json<WikiSync>,
+) -> Done {
+    let done = app.workspace.sync_wiki(&id, &body.accepted, seen.state());
+    done.await?;
     DONE
 }

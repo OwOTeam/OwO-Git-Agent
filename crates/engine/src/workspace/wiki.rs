@@ -174,8 +174,10 @@ impl Workspace {
         place: WikiPlace,
         message: &str,
         accepted: &[String],
+        seen: Option<&str>,
     ) -> Result<String> {
         let (shelf, _guard) = self.shelf_exclusive(id, place).await?;
+        shelf.git.is_still(seen).await?;
         let before = Before::CommitWiki { place };
         self.stop_secrets(id, &before, accepted).await?;
         shelf.git.commit_folder(&shelf.folder, message).await
@@ -183,7 +185,7 @@ impl Workspace {
 
     /// Gets the wiki of GitHub, or brings both sides together: new commits
     /// from there first, then the ones from here.
-    pub async fn sync_wiki(&self, id: &str, accepted: &[String]) -> Result<()> {
+    pub async fn sync_wiki(&self, id: &str, accepted: &[String], seen: Option<&str>) -> Result<()> {
         let shelf = self.shelf(id, WikiPlace::Github).await?;
         let _remote = self.remote_locks.wait(&shelf.key).await;
         let _guard = self.locks.wait(&shelf.key).await;
@@ -198,14 +200,17 @@ impl Workspace {
                 })?;
             return same_author(&self.git(id)?, git).await;
         }
-        git.fetch(false).await?;
+        git.is_still(seen).await?;
+        if seen.is_none() {
+            git.fetch(false).await?;
+        }
         let status = git.status().await?;
         if status.behind > 0 && status.has_tracked_changes() {
             return Err(EngineError::code("git_dirty"));
         }
         match (status.ahead, status.behind, &status.upstream) {
             (0, 0, _) => return Ok(()),
-            (0, _, _) => return git.pull().await,
+            (0, _, _) => return git.forward().await,
             (_, 0, _) => {}
             (_, _, Some(upstream)) => {
                 let result = git.integrate(upstream, Strategy::Rebase, false).await?;
@@ -219,6 +224,16 @@ impl Workspace {
         }
         self.stop_secrets(id, &Before::PushWiki, accepted).await?;
         git.push(PushMode::Normal).await
+    }
+
+    /// The repository behind a wiki, the folder in it, and its name for locks.
+    pub(super) async fn wiki_repository(
+        &self,
+        id: &str,
+        place: WikiPlace,
+    ) -> Result<(Git, String, String)> {
+        let shelf = self.shelf(id, place).await?;
+        Ok((shelf.git, shelf.folder, shelf.key))
     }
 
     pub(super) async fn shelf(&self, id: &str, place: WikiPlace) -> Result<Shelf> {

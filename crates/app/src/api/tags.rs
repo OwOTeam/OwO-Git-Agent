@@ -10,6 +10,7 @@ use owo_git_engine::github::Verdict;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::forecast::Seen;
 use super::{ApiError, App, DONE, Done, Json, Reply, reply};
 
 /// One page of the history.
@@ -31,8 +32,15 @@ async fn tags(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Tag>>
     reply(app.workspace.git(&id)?.tags().await?)
 }
 
-async fn create(State(app): State<App>, Path(id): Path<String>, Json(tag): Json<NewTag>) -> Done {
-    app.workspace.create_tag(&id, &tag).await?;
+async fn create(
+    State(app): State<App>,
+    seen: Seen,
+    Path(id): Path<String>,
+    Json(tag): Json<NewTag>,
+) -> Done {
+    let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
+    git.create_tag(&tag).await?;
     DONE
 }
 
@@ -52,8 +60,14 @@ struct TagName {
     name: String,
 }
 
-async fn sign(State(app): State<App>, Path(id): Path<String>, Json(body): Json<TagName>) -> Done {
+async fn sign(
+    State(app): State<App>,
+    seen: Seen,
+    Path(id): Path<String>,
+    Json(body): Json<TagName>,
+) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     git.sign_tag(&body.name).await?;
     DONE
 }
@@ -96,9 +110,20 @@ struct PushTags {
     accepted: Vec<String>,
 }
 
-async fn push(State(app): State<App>, Path(id): Path<String>, Json(body): Json<PushTags>) -> Done {
+async fn push(
+    State(app): State<App>,
+    seen: Seen,
+    Path(id): Path<String>,
+    Json(body): Json<PushTags>,
+) -> Done {
     app.workspace
-        .push_tags(&id, &body.names, body.allow_unsigned, &body.accepted)
+        .push_tags(
+            &id,
+            &body.names,
+            body.allow_unsigned,
+            &body.accepted,
+            seen.state(),
+        )
         .await?;
     DONE
 }

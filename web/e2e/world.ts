@@ -25,7 +25,8 @@ export class Repo {
 
   git(...args: string[]) {
     // Independent of the settings of whoever runs the tests, such as signing.
-    const env = { ...process.env, GIT_CONFIG_GLOBAL: devNull };
+    // Looking must not lock the index, or the program finds it in use.
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_OPTIONAL_LOCKS: '0' };
     return execFileSync('git', args, { cwd: this.path, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
   }
 
@@ -283,6 +284,10 @@ export async function openView(page: Page, name: string) {
   await page.locator('.more-views > button').click();
   await page.getByRole('menuitemradio', { name, exact: true }).click();
 }
+
+/** Agrees to the question on top. Everything that changes a repository asks first. */
+export const agree = (page: Page, name: string) =>
+  page.getByRole('dialog').last().getByRole('button', { name, exact: true }).click();
 
 /** Fetch, pull or push. The glass interface shows one and has the rest in a menu. */
 export async function sync(page: Page, ui: InterfaceId, name: 'Fetch' | 'Pull' | 'Push') {

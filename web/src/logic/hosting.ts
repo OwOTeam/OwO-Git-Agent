@@ -106,14 +106,13 @@ export function usePublish(project: Project, onDone: () => Promise<void>) {
     busy,
     /** Without `push` the repository is connected, but stays empty for now. */
     create: async (push: boolean) => {
-      if (!draft.private) {
-        const agreed = await confirm({
-          title: t('hub.public_title', { name: `${owner}/${name}` }),
-          lines: [t('hub.public_text')],
-          confirm: t('hub.create_public'),
-        });
-        if (!agreed) return;
-      }
+      const secret = draft.private;
+      const agreed = await confirm({
+        title: t(secret ? 'hub.private_title' : 'hub.public_title', { name: `${owner}/${name}` }),
+        lines: [t(secret ? 'hub.private_text' : 'hub.public_text'), t(push ? 'hub.pushes_text' : 'hub.pushes_nothing')],
+        confirm: t(!secret ? 'hub.create_public' : push ? 'hub.create' : 'hub.create_only'),
+      });
+      if (!agreed) return;
       await run(push ? 'push' : 'create', async () => {
         const accepted = push ? await check(project, { before: 'push' }) : [];
         if (!accepted) return;

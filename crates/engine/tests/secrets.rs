@@ -150,12 +150,22 @@ async fn looks_at_every_commit_that_is_pushed() {
     assert_eq!(tags.await.findings, seen.findings);
 
     let mode = owo_git_engine::git::PushMode::Normal;
-    let refused = at.workspace.push(&at.id, mode, &[]).await.unwrap_err();
+    let refused = at
+        .workspace
+        .push(&at.id, mode, &[], None)
+        .await
+        .unwrap_err();
     assert_eq!(refused.code, "secrets_found");
-    let refused = at.workspace.push_tags(&at.id, &names, true, &[]).await;
+    let refused = at
+        .workspace
+        .push_tags(&at.id, &names, true, &[], None)
+        .await;
     assert_eq!(refused.unwrap_err().code, "secrets_found");
     let accepted = [seen.findings[0].id.clone()];
-    at.workspace.push(&at.id, mode, &accepted).await.unwrap();
+    at.workspace
+        .push(&at.id, mode, &accepted, None)
+        .await
+        .unwrap();
     assert_eq!(at.look(Before::Push).await, Screening::default());
 }
 
@@ -168,11 +178,16 @@ async fn a_page_with_a_secret_is_seen_before_anything_is_staged() {
     let place = WikiPlace::Project;
     let seen = at.look(Before::CommitWiki { place }).await;
     assert_eq!(places(&seen), [("wiki/Home.md", Some(1), Kind::Key)]);
-    let refused = at.workspace.commit_wiki(&at.id, place, "x", &[]).await;
+    let refused = at
+        .workspace
+        .commit_wiki(&at.id, place, "x", &[], None)
+        .await;
     assert_eq!(refused.unwrap_err().code, "secrets_found");
     assert_eq!(at.repo.git(&["diff", "--cached", "--name-only"]), "");
     let accepted = [seen.findings[0].id.clone()];
-    let done = at.workspace.commit_wiki(&at.id, place, "x", &accepted);
+    let done = at
+        .workspace
+        .commit_wiki(&at.id, place, "x", &accepted, None);
     done.await.unwrap();
 }
 
@@ -258,4 +273,58 @@ async fn looks_at_what_git_puts_together_for_one_commit() {
     let look = |index| at.workspace.secrets_in_index(&at.repo.path, index);
     assert!(look(None).await.unwrap().is_empty());
     assert_eq!(look(Some(other.as_path())).await.unwrap().len(), 1);
+}
+
+/// What a command of an agent would bring into the history, as path and line.
+#[tokio::test]
+async fn looks_at_what_a_command_would_commit_or_push() {
+    use owo_git_engine::git::{Git, Wish};
+    let at = setup().await;
+    let git = Git::new(&at.repo.path);
+    at.repo.write("sub/a.ini", "x = 1\n");
+    at.repo.write("b.ini", "x = 1\n");
+    at.repo.commit("feat: settings");
+    let look = async |folder: &str, line: &str| {
+        let wish = Wish {
+            args: line.split(' ').map(str::to_owned).collect(),
+            folder: at.repo.path.join(folder),
+            input: Vec::new(),
+            editor: false,
+        };
+        let report = git.screen_wish(&wish).await.unwrap();
+        let mut paths: Vec<String> = report.found.into_iter().map(|one| one.path).collect();
+        paths.sort();
+        paths.join(" ")
+    };
+    at.repo.write("sub/a.ini", "password = hunter2\n");
+    at.repo.write("b.ini", "password = hunter3\n");
+    // Nothing is staged, so only what the command names itself.
+    assert_eq!(look("", "commit -m x").await, "");
+    assert_eq!(look("", "commit -am x").await, "b.ini sub/a.ini");
+    assert_eq!(
+        look("", "commit --all --amend --no-edit").await,
+        "b.ini sub/a.ini"
+    );
+    assert_eq!(look("", "commit -m x b.ini").await, "b.ini");
+    assert_eq!(look("sub", "commit -m x -- a.ini").await, "sub/a.ini");
+    assert_eq!(look("", "commit -m x -- *.ini").await, "b.ini sub/a.ini");
+    assert_eq!(look("", "commit --unknown-option").await, "b.ini sub/a.ini");
+    assert_eq!(look("", "add b.ini").await, "");
+    at.repo.git(&["add", "b.ini"]);
+    assert_eq!(look("", "commit -m a").await, "b.ini");
+
+    at.repo.git(&["switch", "-q", "-c", "topic"]);
+    at.repo.git(&["commit", "-q", "-m", "feat: b"]);
+    at.repo.git(&["update-ref", "refs/tags/v1", "HEAD"]);
+    at.repo.git(&["switch", "-q", "main"]);
+    assert_eq!(look("", "push").await, "");
+    assert_eq!(look("", "push origin main").await, "");
+    assert_eq!(look("", "push origin :topic").await, "");
+    for line in ["topic", "+topic:other", "v1", "--all", "--tags"] {
+        assert_eq!(
+            look("", &format!("push origin {line}")).await,
+            "b.ini",
+            "{line}"
+        );
+    }
 }

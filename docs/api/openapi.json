@@ -1714,6 +1714,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -1770,6 +1773,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -1819,6 +1825,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -1895,6 +1904,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "responses": {
@@ -1922,6 +1934,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -2015,6 +2030,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -2075,6 +2093,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -2203,6 +2224,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -2260,6 +2284,13 @@
             "type": "null"
            }
           ]
+         },
+         "version": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "For `whole`: the text the user saw. If it changed, `file_changed` is the answer"
          }
         }
        }
@@ -2369,6 +2400,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -2455,6 +2489,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "responses": {
@@ -3998,6 +4035,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -4095,6 +4135,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -4231,6 +4274,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -6063,6 +6109,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -6116,6 +6165,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -6169,6 +6221,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -6253,6 +6308,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -6623,6 +6681,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -6775,6 +6836,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -7656,6 +7720,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -7727,6 +7794,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "responses": {
@@ -9645,6 +9715,13 @@
          "message": {
           "type": "string",
           "description": "For what is not committed yet, if the task has a folder of its own"
+         },
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Findings of the secret check that the user has seen and accepts"
          }
         }
        }
@@ -10019,6 +10096,10 @@
           "reason": {
            "type": "string",
            "description": "For the agent"
+          },
+          "checked": {
+           "type": "boolean",
+           "description": "The user knows whether there are secrets in it, so the hook need not look again"
           }
          }
         }
@@ -11276,6 +11357,50 @@
      }
     }
    }
+  },
+  "/projects/{id}/forecast": {
+   "post": {
+    "summary": "What an operation of the user will do",
+    "operationId": "postProjectsIdForecast",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GitPlan"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Forecast"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -11296,6 +11421,15 @@
      "maxLength": 64
     },
     "description": "A repeated request with the same key gets the first answer again, for ten minutes."
+   },
+   "Rehearsed": {
+    "name": "X-Rehearsed",
+    "in": "header",
+    "required": false,
+    "description": "`seen` of the forecast or preview the user agreed to. If the project is in another state by now, nothing happens and `git_state_changed` is the answer",
+    "schema": {
+     "type": "string"
+    }
    }
   },
   "responses": {
@@ -12206,6 +12340,7 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
+     "seen",
      "source",
      "branch",
      "ahead",
@@ -12222,6 +12357,10 @@
      "advice"
     ],
     "properties": {
+     "seen": {
+      "type": "string",
+      "description": "The state it was made from, for the header `X-Rehearsed`"
+     },
      "source": {
       "type": "string"
      },
@@ -17474,7 +17613,8 @@
      "files",
      "conflicts",
      "fails",
-     "unknown"
+     "unknown",
+     "secrets"
     ],
     "properties": {
      "before": {
@@ -17530,6 +17670,17 @@
        null
       ],
       "description": "Why there is no preview"
+     },
+     "secrets": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Traces"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What looks like a secret in what is committed or pushed"
      }
     }
    },
@@ -18378,7 +18529,8 @@
        "push",
        "push_tags",
        "commit_wiki",
-       "push_wiki"
+       "push_wiki",
+       "task"
       ]
      },
      "names": {
@@ -18389,6 +18541,9 @@
      },
      "place": {
       "$ref": "#/components/schemas/WikiPlace"
+     },
+     "task": {
+      "type": "string"
      }
     }
    },
@@ -18538,6 +18693,490 @@
       "type": "string"
      }
     }
+   },
+   "Traces": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Where something looks like a secret, never what it is",
+    "required": [
+     "places",
+     "more",
+     "failed"
+    ],
+    "properties": {
+     "places": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "line",
+        "kind"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "line": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "description": "Null if the whole file is meant"
+        },
+        "kind": {
+         "type": "string",
+         "enum": [
+          "key",
+          "private_key",
+          "address",
+          "password",
+          "random",
+          "login",
+          "file"
+         ]
+        }
+       }
+      }
+     },
+     "more": {
+      "type": "integer",
+      "description": "Further ones that are not in the list"
+     },
+     "failed": {
+      "type": "boolean",
+      "description": "Nothing could be checked"
+     }
+    }
+   },
+   "Target": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "remote",
+     "url",
+     "branch",
+     "github",
+     "public"
+    ],
+    "properties": {
+     "remote": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string",
+      "description": "Never with a password"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "github": {
+      "type": "boolean"
+     },
+     "public": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Null if nobody knows"
+     }
+    }
+   },
+   "Forecast": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "seen",
+     "nothing",
+     "rehearsal",
+     "to"
+    ],
+    "properties": {
+     "seen": {
+      "type": "string",
+      "description": "The state it was made from, for the header `X-Rehearsed`"
+     },
+     "nothing": {
+      "type": "boolean",
+      "description": "Everything is as it should be already"
+     },
+     "rehearsal": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Rehearsal"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null if the user switched previews off for this operation"
+     },
+     "to": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Target"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Where something is sent"
+     }
+    }
+   },
+   "GitPlan": {
+    "description": "What the user wants to do",
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "pull",
+         "sync_wiki"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "mode"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "push"
+        ]
+       },
+       "mode": {
+        "type": "string",
+        "enum": [
+         "normal",
+         "force_with_lease"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "name"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "switch"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "remote": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "name"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "branch"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "start": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "name"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "delete_branch",
+         "delete_remote_branch",
+         "prune",
+         "sign_tag"
+        ]
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "stash"
+        ]
+       },
+       "message": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "index"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "unstash"
+        ]
+       },
+       "index": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "step"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "step"
+        ]
+       },
+       "step": {
+        "type": "string",
+        "enum": [
+         "continue",
+         "skip",
+         "abort"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "commit"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "pick",
+         "revert"
+        ]
+       },
+       "commit": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "commit",
+       "mode"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "reset"
+        ]
+       },
+       "commit": {
+        "type": "string"
+       },
+       "mode": {
+        "type": "string",
+        "enum": [
+         "soft",
+         "mixed",
+         "hard"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "head",
+       "steps"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "tidy"
+        ]
+       },
+       "head": {
+        "type": "string"
+       },
+       "steps": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "commit",
+          "action"
+         ],
+         "properties": {
+          "commit": {
+           "type": "string"
+          },
+          "action": {
+           "type": "string",
+           "enum": [
+            "keep",
+            "join",
+            "drop"
+           ]
+          },
+          "message": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "name"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "tag"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "target": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "message": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "names"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "push_tags"
+        ]
+       },
+       "names": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "place",
+       "message"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "commit_wiki"
+        ]
+       },
+       "place": {
+        "$ref": "#/components/schemas/WikiPlace"
+       },
+       "message": {
+        "type": "string"
+       }
+      }
+     }
+    ]
    }
   }
  }

@@ -3,7 +3,7 @@
 use owo_git_domain::signature::{TAG_FORMAT, Tag, parse_tags};
 use serde::Deserialize;
 
-use super::run::{Network, success};
+use super::run::Network;
 use super::signature::check_ids;
 use super::{Git, check_revision};
 use crate::error::{EngineError, Result};
@@ -56,6 +56,11 @@ impl Git {
 
     /// Replaces a tag by a signed one with the same commit and message.
     pub async fn sign_tag(&self, name: &str) -> Result<()> {
+        self.renew_tag(name, true).await
+    }
+
+    /// Without `sign` only for a trial, because signing asks for a password.
+    pub async fn renew_tag(&self, name: &str, sign: bool) -> Result<()> {
         let tag = self.tag(name).await?;
         let message = if tag.annotated {
             let reference = format!("refs/tags/{name}");
@@ -71,7 +76,7 @@ impl Git {
             String::new()
         };
         let message = if message.is_empty() { name } else { &message };
-        self.write_tag(name, &tag.commit, message, true, true).await
+        self.write_tag(name, &tag.commit, message, sign, true).await
     }
 
     async fn write_tag(
@@ -138,21 +143,24 @@ impl Git {
         }
         let known = self.tags().await?;
         let mut unsigned = Vec::new();
-        let mut args = vec!["push".to_owned(), "--quiet".to_owned(), "--".to_owned()];
-        args.push(self.default_remote().await?);
         for name in names {
-            let tag = find(&known, name)?;
-            if tag.signature.is_none() {
+            if find(&known, name)?.signature.is_none() {
                 unsigned.push(name.as_str());
             }
-            args.push(format!("refs/tags/{name}:refs/tags/{name}"));
         }
         if !unsigned.is_empty() && !allow_unsigned {
             return Err(EngineError::new("tag_unsigned", unsigned.join("\n")));
         }
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        success(self.execute(&args, None, &[], Network::Foreground).await?)?;
-        Ok(())
+        self.send(&self.words_to_push_tags(names).await?).await
+    }
+
+    pub async fn words_to_push_tags(&self, names: &[String]) -> Result<Vec<String>> {
+        let mut words = vec!["--".to_owned(), self.default_remote().await?];
+        for name in names {
+            check_revision(name)?;
+            words.push(format!("refs/tags/{name}:refs/tags/{name}"));
+        }
+        Ok(words)
     }
 
     async fn tag(&self, name: &str) -> Result<Tag> {

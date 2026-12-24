@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use hmac::{Hmac, KeyInit, Mac};
+use owo_git_domain::rehearsal::{Trace, Traces};
 use owo_git_domain::secrets::{Found, Kind, Level, Report, Service, hint};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
@@ -13,7 +14,7 @@ use super::Workspace;
 use super::board::now;
 use super::wiki::WikiPlace;
 use crate::error::{EngineError, Result};
-use crate::git::Git;
+use crate::git::{Git, Wish};
 use crate::store::{read_json, write_json};
 
 const MARKS: &str = "not-secret.json";
@@ -21,6 +22,8 @@ const MARKS: &str = "not-secret.json";
 const KEY: &str = "secret-marks";
 /// Stands in the list of what the user accepts if nothing could be checked.
 const UNCHECKED: &str = "unchecked";
+/// More places than this do not help with a question about a command.
+const MOST_TRACES: usize = 20;
 
 /// What is about to happen.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -29,9 +32,17 @@ pub enum Before {
     Commit,
     Amend,
     Push,
-    PushTags { names: Vec<String> },
-    CommitWiki { place: WikiPlace },
+    PushTags {
+        names: Vec<String>,
+    },
+    CommitWiki {
+        place: WikiPlace,
+    },
     PushWiki,
+    /// Taking over what a task did in a folder of its own.
+    Task {
+        task: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -98,6 +109,10 @@ impl Workspace {
                 }
                 shelf.git.screen_unpushed(None).await
             }
+            Before::Task { task } => match self.task_tree(id, task)? {
+                Some(folder) => Git::new(folder).screen_folder("").await,
+                None => return Ok(Screening::default()),
+            },
         };
         match report {
             Ok(report) => self.screening(id, report).await,
@@ -128,6 +143,37 @@ impl Workspace {
             0 => Ok(()),
             count => Err(EngineError::new("secrets_found", count.to_string())),
         }
+    }
+
+    /// What a command of an agent or a model would commit or push. The user sees
+    /// it with the question about the command.
+    pub(super) async fn traces(&self, id: &str, git: &Git, wish: &Wish) -> Option<Traces> {
+        let found = match git.screen_wish(wish).await {
+            Ok(report) => self.screening(id, report).await,
+            Err(error) => Err(error),
+        };
+        let found = found.unwrap_or_else(|error| {
+            tracing::warn!(code = error.code, "secrets not checked");
+            Screening {
+                failed: true,
+                ..Screening::default()
+            }
+        });
+        if found.findings.is_empty() && !found.failed {
+            return None;
+        }
+        let more = found.more + found.findings.len().saturating_sub(MOST_TRACES);
+        let places = found.findings.into_iter().take(MOST_TRACES);
+        let places = places.map(|one| Trace {
+            path: one.path,
+            line: one.line,
+            kind: one.kind,
+        });
+        Some(Traces {
+            places: places.collect(),
+            more,
+            failed: found.failed,
+        })
     }
 
     /// For the Git hook: `index` is what Git is about to commit. The folder can

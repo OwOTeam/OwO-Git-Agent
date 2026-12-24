@@ -17,13 +17,15 @@ import {
 } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { api } from '../api/client';
-import type { Project } from '../api/types';
+import type { Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import type { Group } from '../lib/filter';
 import type { MenuEntry } from '../lib/menu';
 import { useMenu } from './menu';
 import { useRemoveProject, type useClosedGroups } from './projects';
+import { usePullOf } from './pull';
+import { usePushOf } from './push';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
 
@@ -62,16 +64,30 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
   const { run } = useAction();
   const tools = useTools();
   const { remove } = useRemoveProject(onChanged);
+  const take = usePullOf();
+  const send = usePushOf();
   const save = (project: Project, change: Partial<Project>) =>
     run('save', async () => {
       await api.put(`/projects/${project.id}`, { ...project, ...change });
       await onChanged();
     });
+  // The project is not always the one that is open, so the question names it.
+  const go = {
+    fetch: (project: Project) => api.post(`/projects/${project.id}/fetch`).then(() => true),
+    pull: async (project: Project) => {
+      const { branch, upstream } = await api.get<Status>(`/projects/${project.id}/status`);
+      const title = `${project.name}: ${t('sync.pull_title', { branch: branch ?? '' })}`;
+      return take(project, branch ?? '', upstream ?? '', { title });
+    },
+    push: async (project: Project) => {
+      const { branch } = await api.get<Status>(`/projects/${project.id}/status`);
+      return send(project, { about: { title: `${project.name}: ${t('sync.push_title', { branch: branch ?? '' })}` } });
+    },
+  };
   const contact = (project: Project, name: 'fetch' | 'pull' | 'push', done: string) =>
     run(name, async () => {
       try {
-        await api.post(`/projects/${project.id}/${name}`, name === 'push' ? { mode: 'normal' } : {});
-        notify({ tone: 'ok', title: `${project.name}: ${done}` });
+        if (await go[name](project)) notify({ tone: 'ok', title: `${project.name}: ${done}` });
       } finally {
         announce(project.id);
       }

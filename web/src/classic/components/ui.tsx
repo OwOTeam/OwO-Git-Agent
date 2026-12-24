@@ -34,7 +34,7 @@ export function IconButton({ label, ...rest }: ButtonProps & { label: string; ic
 interface DialogProps {
   title: string;
   onClose: () => void;
-  size?: 'small' | 'medium' | 'large';
+  size?: 'small' | 'medium' | 'wide' | 'large';
   footer?: ReactNode;
   children: ReactNode;
 }

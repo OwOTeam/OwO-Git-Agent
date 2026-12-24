@@ -50,7 +50,7 @@ function Text({ project, file }: { project: Project; file: RuleFile }) {
           {t(`ignore.${file.place}_text`)}
           {file.place !== 'project' && <span className={`rules__path ${names.mono}`}>{file.path}</span>}
         </p>
-        {file.place !== 'user' && <EditActions state={state} />}
+        {file.place !== 'user' && <EditActions {...{ state, project, path: file.path }} rewrite={false} />}
       </div>
       <Refused state={state} />
       {read.error && !read.data && <Problem error={read.error} onRetry={read.reload} />}

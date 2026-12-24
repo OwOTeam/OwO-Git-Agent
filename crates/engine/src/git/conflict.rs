@@ -270,8 +270,20 @@ impl Git {
     }
 
     /// Takes one side for the whole file, deletes it, or accepts it as it is.
-    pub async fn resolve_whole(&self, path: &str, choice: WholeFile) -> Result<()> {
+    /// `version` is the text the user saw, if it is one.
+    pub async fn resolve_whole(
+        &self,
+        path: &str,
+        choice: WholeFile,
+        version: Option<&str>,
+    ) -> Result<()> {
         let entry = self.conflict_entry(path).await?;
+        if let Some(version) = version.filter(|version| !version.is_empty()) {
+            let text = self.conflict_text(path).await?.unwrap_or_default();
+            if fingerprint(text.as_bytes()) != version {
+                return Err(EngineError::code("file_changed"));
+            }
+        }
         let missing = match choice {
             WholeFile::Ours => matches!(
                 entry.kind,

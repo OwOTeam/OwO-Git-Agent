@@ -18,7 +18,7 @@ export interface Row {
 /** Commits that were not pushed yet: put in order, join, reword or drop. */
 export function useTidy(project: Project, onDone: () => void) {
   const { t } = useI18n();
-  const { ask, confirm } = useShell();
+  const { ask } = useShell();
   const git = useGit(project);
   const list = useResource(project.id, () => api.get<Unpublished>(`/projects/${project.id}/tidy`));
   /** Newest first, as everywhere else. */
@@ -55,18 +55,21 @@ export function useTidy(project: Project, onDone: () => void) {
   );
   const dropped = rows.filter((row) => row.action === 'drop');
   const save = async () => {
-    const agreed = await confirm({
-      title: t('tidy.save_title'),
-      lines: [t('tidy.save_text')],
-      items: dropped.length ? dropped.map((row) => `${t('tidy.drop')}: ${row.subject}`) : undefined,
-      confirm: t('tidy.save'),
-      danger: dropped.length > 0,
-      easy: dropped.length === 0,
-    });
-    if (!agreed) return;
     const steps: TidyStep[] = rows.map(({ commit, action, message }) => ({ commit, action, message })).reverse();
-    const send = () => api.post(`/projects/${project.id}/tidy`, { head: list.data!.head, steps, autostash: true });
-    if (await git.act('tidy', send, t('tidy.saved'))) onDone();
+    const body = { head: list.data!.head, steps };
+    const saved = await git.carry(
+      { does: 'tidy', ...body },
+      {
+        title: t('tidy.save_title'),
+        lines: [t('tidy.save_text'), t('tidy.save_aside')],
+        items: dropped.length ? dropped.map((row) => `${t('tidy.drop')}: ${row.subject}`) : undefined,
+        confirm: t('tidy.save'),
+        danger: dropped.length > 0,
+        easy: dropped.length === 0,
+      },
+      { path: 'tidy', body: { ...body, autostash: true }, done: t('tidy.saved') },
+    );
+    if (saved) onDone();
   };
   return {
     list,

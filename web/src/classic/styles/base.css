@@ -324,6 +324,7 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
 
 .dialog[open] { display: flex; flex-direction: column; }
 .dialog--small { width: min(460px, calc(100vw - 24px)); }
+.dialog--wide { width: min(720px, calc(100vw - 24px)); }
 .dialog--large { width: min(860px, calc(100vw - 24px)); }
 .dialog::backdrop { background: var(--color-shade); }
 .dialog__header { display: flex; gap: var(--space-sm); align-items: center; padding: var(--space-md) var(--space-md) var(--space-sm) var(--space-lg); }

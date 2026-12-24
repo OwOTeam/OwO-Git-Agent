@@ -4,6 +4,7 @@ import type { Backup, Branch, Project, Stash, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
+import { useRehearsed } from './rehearsed';
 import { useAction, useShell } from './shell';
 
 /** A branch on the same commit has nothing to bring in. */
@@ -12,7 +13,8 @@ export const canIntegrate = (branch: Branch, status: Status) =>
 
 export function useBranches(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
-  const { confirm, notify } = useShell();
+  const { notify } = useShell();
+  const rehearse = useRehearsed(project);
   const { busy, run } = useAction();
   const [filter, setFilter] = useState('');
   const [name, setName] = useState('');
@@ -30,24 +32,49 @@ export function useBranches(project: Project, status: Status, refresh: () => Pro
     });
   const create = () =>
     act('create', async () => {
-      await api.post(base, { name: name.trim(), start: null });
-      setName('');
+      const wanted = name.trim();
+      const start = status.branch ?? status.head?.slice(0, 8) ?? '';
+      const done = await rehearse({
+        plan: { does: 'branch', name: wanted, start: null },
+        question: {
+          title: t('branch.create_title', { branch: wanted }),
+          lines: [t('git.branch_text', { start })],
+          confirm: t('branch.create'),
+          easy: true,
+        },
+        act: (headers) => api.post(base, { name: wanted, start: null }, headers),
+      });
+      if (done) setName('');
     });
   const switchTo = (branch: Branch) =>
-    act(branch.name, () => api.post(`${base}/switch`, { name: branch.name, remote: branch.remote }));
-  const remove = async (branch: Branch) => {
-    const agreed = await confirm({
-      title: t('branch.delete_title', { branch: branch.name }),
-      lines: [t('branch.delete_text')],
-      confirm: t('branch.delete'),
-      danger: true,
+    act(branch.name, () => {
+      const { name, remote } = branch;
+      const open = status.staged.length + status.unstaged.length > 0;
+      return rehearse({
+        plan: { does: 'switch', name, remote },
+        question: {
+          title: t('branch.switch_title', { branch: name }),
+          lines: open ? [t('branch.switch_text')] : [],
+          confirm: t('branch.switch'),
+          easy: true,
+        },
+        act: (headers) => api.post(`${base}/switch`, { name, remote }, headers),
+      });
     });
-    if (!agreed) return;
-    await act('delete', async () => {
-      await api.post(`${base}/delete`, { name: branch.name, force: true });
-      notify({ tone: 'ok', title: t('branch.deleted', { branch: branch.name }) });
+  const remove = (branch: Branch) =>
+    act('delete', async () => {
+      const done = await rehearse({
+        plan: { does: 'delete_branch', name: branch.name },
+        question: {
+          title: t('branch.delete_title', { branch: branch.name }),
+          lines: [t('branch.delete_text')],
+          confirm: t('branch.delete'),
+          danger: true,
+        },
+        act: (headers) => api.post(`${base}/delete`, { name: branch.name, force: true }, headers),
+      });
+      if (done) notify({ tone: 'ok', title: t('branch.deleted', { branch: branch.name }) });
     });
-  };
   const wanted = filter.toLowerCase();
   const visible = (branches.data ?? []).filter((branch) => branch.name.toLowerCase().includes(wanted));
   return {
@@ -71,6 +98,7 @@ export function useBranches(project: Project, status: Status, refresh: () => Pro
 export function useStashes(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
   const { confirm } = useShell();
+  const rehearse = useRehearsed(project);
   const { busy, run } = useAction();
   const [message, setMessage] = useState('');
   const base = `/projects/${project.id}/stashes`;
@@ -99,10 +127,32 @@ export function useStashes(project: Project, status: Status, refresh: () => Prom
     setMessage,
     push: () =>
       act('push', async () => {
-        await api.post(base, { message });
-        setMessage('');
+        const done = await rehearse({
+          plan: { does: 'stash', message },
+          question: {
+            title: t('stash.push_title'),
+            lines: [t('stash.push_text')],
+            confirm: t('stash.push'),
+            easy: true,
+          },
+          act: (headers) => api.post(base, { message }, headers),
+        });
+        if (done) setMessage('');
       }),
-    pop: (stash: Stash) => act('pop', () => api.post(`${base}/${stash.index}/apply`)),
+    pop: (stash: Stash) =>
+      act('pop', () =>
+        rehearse({
+          plan: { does: 'unstash', index: stash.index },
+          question: {
+            title: t('stash.pop_title'),
+            lines: [t('stash.pop_text')],
+            items: [stash.message],
+            confirm: t('stash.pop'),
+            easy: true,
+          },
+          act: (headers) => api.post(`${base}/${stash.index}/apply`, {}, headers),
+        }),
+      ),
     drop,
     busy,
     canPush: status.staged.length + status.unstaged.length > 0,
@@ -120,7 +170,8 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
   useChanged(project.id, backups.reload);
   const describe = (backup: Backup) => {
     const changes = backup.action === 'discard' || backup.action === 'stash';
-    return t(changes ? 'backup.restore_changes' : 'backup.restore_text', {
+    const how = changes ? 'changes' : backup.action === 'push' ? 'push' : 'text';
+    return t(`backup.restore_${how}`, {
       subject: backup.subject,
       branch: backup.branch || 'HEAD',
     });

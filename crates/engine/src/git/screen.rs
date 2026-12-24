@@ -3,9 +3,11 @@
 
 use std::io::{self, Write};
 
+use owo_git_domain::git_command::{Parts, parts};
 use owo_git_domain::secrets::{PatchReader, Report};
+use owo_git_domain::trial;
 
-use super::Git;
+use super::{Git, Wish};
 use crate::error::Result;
 
 /// The same output whatever the user has set for their own terminal. Two lines
@@ -46,13 +48,18 @@ impl Git {
         let mut args = vec!["diff", "--cached"];
         args.extend(PATCH);
         if amend {
-            before = match self.resolve("HEAD^").await {
-                Ok(parent) => parent,
-                Err(_) => self.empty_tree().await?,
-            };
+            before = self.before_commit(true).await?;
             args.push(&before);
         }
         self.screen(&args).await
+    }
+
+    /// What the next commit is compared with.
+    async fn before_commit(&self, amend: bool) -> Result<String> {
+        match self.resolve(if amend { "HEAD^" } else { "HEAD" }).await {
+            Ok(commit) => Ok(commit),
+            Err(_) => self.empty_tree().await,
+        }
     }
 
     /// What a commit of everything in a folder adds. Nothing is staged for it.
@@ -60,10 +67,7 @@ impl Git {
         let place = if folder.is_empty() { "." } else { folder };
         let mut args = vec!["diff"];
         args.extend(PATCH);
-        let before = match self.resolve("HEAD").await {
-            Ok(head) => head,
-            Err(_) => self.empty_tree().await?,
-        };
+        let before = self.before_commit(false).await?;
         args.extend([before.as_str(), "--", place]);
         let mut sink = Sink::default();
         self.stream(&args, &mut sink).await?;
@@ -94,15 +98,20 @@ impl Git {
     /// The commits that a push sends for the first time. `None` stands for the
     /// branch in use.
     pub async fn screen_unpushed(&self, tags: Option<&[String]>) -> Result<Report> {
-        let mut names: Vec<String> = match tags {
+        let names = match tags {
             Some(tags) => tags.iter().map(|tag| format!("refs/tags/{tag}")).collect(),
-            None => vec!["HEAD".to_owned()],
+            None => match self.resolve("HEAD").await {
+                Ok(head) => vec![head],
+                Err(_) => return Ok(Report::default()),
+            },
         };
-        if tags.is_none() && self.resolve("HEAD").await.is_err() {
-            return Ok(Report::default());
-        }
+        let remote = self.default_remote().await.ok();
+        self.screen_new(names, remote.as_deref()).await
+    }
+
+    async fn screen_new(&self, mut names: Vec<String>, remote: Option<&str>) -> Result<Report> {
         // Without a remote, the whole history is new to the other side.
-        if let Ok(remote) = self.default_remote().await {
+        if let Some(remote) = remote {
             names.extend(["--not".to_owned(), format!("--remotes={remote}")]);
         }
         let mut args = vec!["log", "--no-show-signature", "--format=%x00%H"];
@@ -110,6 +119,86 @@ impl Git {
         args.extend(names.iter().map(String::as_str));
         args.push("--");
         self.screen(&args).await
+    }
+
+    /// What a command of an agent or a model would commit or push. Rather more
+    /// than too little: it is only shown to the user, who decides.
+    pub async fn screen_wish(&self, wish: &Wish) -> Result<Report> {
+        match parts(&wish.args) {
+            Some(Parts {
+                name: "commit",
+                rest,
+                ..
+            }) => Git::new(&wish.folder).screen_commit(rest).await,
+            Some(Parts {
+                name: "push", rest, ..
+            }) => self.screen_push(rest).await,
+            _ => Ok(Report::default()),
+        }
+    }
+
+    async fn screen_commit(&self, rest: &[String]) -> Result<Report> {
+        let has = |option: &str| rest.iter().any(|word| word == option);
+        let read = trial::read("commit", rest);
+        let amend = has("--amend");
+        let (all, places) = match &read {
+            Some(read) => (read.letters.contains('a') || has("--all"), &read.words[..]),
+            None => (true, &[][..]),
+        };
+        if !all && places.is_empty() {
+            return self.screen_staged(amend).await;
+        }
+        let before = self.before_commit(amend).await?;
+        let mut args = vec!["diff"];
+        args.extend(PATCH);
+        args.push(&before);
+        // A pattern would be taken for the name of a file.
+        let plain = |place: &&str| !place.contains(['*', '?', '[', ':']);
+        if !all && places.iter().all(plain) {
+            args.push("--");
+            args.extend(places);
+        }
+        self.screen(&args).await
+    }
+
+    async fn screen_push(&self, rest: &[String]) -> Result<Report> {
+        let has = |options: &[&str]| rest.iter().any(|word| options.contains(&word.as_str()));
+        let words = match trial::read("push", rest) {
+            Some(read) => read.words,
+            None => rest
+                .iter()
+                .map(String::as_str)
+                .filter(|word| !word.starts_with('-'))
+                .collect(),
+        };
+        let mut names = Vec::new();
+        for word in words.iter().skip(1) {
+            let from = word.trim_start_matches('+').split(':').next();
+            // What cannot be found is not pushed, or is deleted there.
+            if let Some(from) = from.filter(|from| !from.is_empty())
+                && let Ok(commit) = self.resolve(from).await
+            {
+                names.push(commit);
+            }
+        }
+        if has(&["--all", "--branches", "--mirror"]) {
+            names.push("--branches".to_owned());
+        }
+        if has(&["--tags", "--follow-tags", "--mirror"]) {
+            names.push("--tags".to_owned());
+        }
+        if names.is_empty() {
+            names.extend(self.resolve("HEAD").await.ok());
+        }
+        if names.is_empty() {
+            return Ok(Report::default());
+        }
+        let remote = match words.first() {
+            Some(place) if self.has_remote(place).await? => Some((*place).to_owned()),
+            Some(_) => None,
+            None => self.default_remote().await.ok(),
+        };
+        self.screen_new(names, remote.as_deref()).await
     }
 
     async fn screen(&self, args: &[&str]) -> Result<Report> {

@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，174 个路径、205 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，193 个路径、229 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -42,6 +42,10 @@
 ## 重复请求
 
 `POST` 可以带 `Idempotency-Key`。10 分钟内用同一个键重发同一个请求，会得到第一次的回答，不会再执行一次；同一个键用于不同的请求时返回 `20003_key_reused`。`/assist/` 下的请求不支持：它们不改变仓库，`/assist/board` 重做一次也只是换掉上一次的归纳。
+
+## 先演练，再执行
+
+会改动仓库的操作，界面先调用 `POST /projects/{id}/forecast`。它在副本里试一遍，返回会变成什么样，以及代表当前状态的 `seen`。用户同意后，执行的请求带上 `X-Rehearsed: <seen>`；期间分支、标签、储藏或改动的文件清单变了，就返回 `git_state_changed`，什么也不做，需要重新演练。不带这个请求头时不核对。哪些操作支持它，看契约里引用了 `Rehearsed` 的那些。
 
 ## 分页
 
@@ -111,12 +115,13 @@
 | `POST /branches/delete` | `{ name, force }` |
 | `POST /fetch`、`POST /pull` | pull 只快进，两边都有新提交时返回 `git_diverged` |
 | `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
-| `GET /integrate?source` | 预演 merge 和 rebase |
+| `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，`public` 为 `null` 表示查不到 |
+| `GET /integrate?source` | 预演 merge 和 rebase，也返回 `seen` |
 | `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
 | `POST /operation` | `{ step: "continue" \| "skip" \| "abort" }` → 同上 |
 | `GET /conflicts` | 操作、两侧说明、冲突文件 |
 | `GET /conflicts/file?path` | 拆分后的冲突块和 `version` |
-| `POST /conflicts/resolve` | `{ path, resolution: { texts, version } }` 或 `{ path, whole: "ours" \| "theirs" \| "delete" \| "as_is" }` |
+| `POST /conflicts/resolve` | `{ path, resolution: { texts, version } }` 或 `{ path, whole: "ours" \| "theirs" \| "delete" \| "as_is", version? }`；文件和 `version` 不同时返回 `file_changed` |
 | `POST /conflicts/reopen` | `{ path }`，恢复冲突重新处理 |
 | `GET`、`POST /stashes` | 列表；收起 `{ message }`，包含未跟踪文件 |
 | `POST /stashes/{index}/apply` | 取回 → `{ result }` |

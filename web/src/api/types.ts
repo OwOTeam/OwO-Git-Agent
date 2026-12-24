@@ -198,6 +198,8 @@ export interface CommitRef {
 }
 
 export interface Preview {
+  /** The state it was made from. See `rehearsed`. */
+  seen: string;
   source: string;
   branch: string | null;
   ahead: number;

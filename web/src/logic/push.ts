@@ -1,0 +1,55 @@
+import { api, toApiError } from '../api/client';
+import type { Forecast } from '../api/forecast';
+import type { Project } from '../api/types';
+import { useI18n } from '../i18n';
+import { useRehearse } from './rehearsed';
+import { useSecretCheck } from './secrets';
+import type { Question } from './shell';
+
+interface Options {
+  /** Says more than that something is pushed. */
+  about?: Partial<Question>;
+  /** The branch on the remote can be replaced if it has other commits. */
+  replace?: boolean;
+}
+
+/** Pushes the branch in use. False if the user stopped it, or if there is nothing to push. */
+export function usePushOf() {
+  const { t } = useI18n();
+  const check = useSecretCheck();
+  const rehearse = useRehearse();
+  return async (project: Project, { about, replace = false }: Options = {}): Promise<boolean> => {
+    const accepted = await check(project, { before: 'push' });
+    if (!accepted) return false;
+    const send = async (mode: 'normal' | 'force_with_lease', question: (forecast: Forecast) => Question) => {
+      const act = (headers: Record<string, string>) =>
+        api.post(`/projects/${project.id}/push`, { mode, accepted }, headers);
+      const plan = { does: 'push', mode } as const;
+      return (await rehearse(project, { plan, question, nothing: t('sync.nothing_to_push'), act })) !== null;
+    };
+    try {
+      return await send('normal', ({ to }) => ({
+        title: t('sync.push_title', { branch: to?.branch ?? '' }),
+        lines: [],
+        confirm: t('sync.push'),
+        // What everybody has seen cannot be taken back.
+        easy: to?.public === false,
+        ...about,
+      }));
+    } catch (reason) {
+      if (!replace || toApiError(reason).code !== 'git_push_rejected') throw reason;
+      return send('force_with_lease', () => ({
+        title: t('sync.force_title'),
+        lines: [t('sync.force_text'), t('sync.force_when')],
+        confirm: t('sync.force'),
+        danger: true,
+      }));
+    }
+  };
+}
+
+/** The same for one project. */
+export function usePush(project: Project) {
+  const push = usePushOf();
+  return (options?: Options) => push(project, options);
+}

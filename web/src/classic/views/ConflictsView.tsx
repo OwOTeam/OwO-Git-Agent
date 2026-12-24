@@ -135,7 +135,7 @@ function Resolver({ project, path, ours, theirs, refresh }: Sides & { project: P
       {!opaque && blocks.length === 0 && (
         <div className="callout">
           <p>{t('conflict.already_edited')}</p>
-          <Button tone="primary" busy={busy === 'as_is'} onClick={() => resolver.resolveWhole('as_is')}>
+          <Button tone="primary" busy={busy === 'as_is'} onClick={() => resolver.resolveWhole('as_is', t('conflict.accept'))}>
             {t('conflict.accept')}
           </Button>
         </div>
@@ -261,7 +261,7 @@ function Version({ letter, title, text, path }: { letter: 'a' | 'b'; title: stri
 
 interface WholeProps extends Sides {
   busy: string | null;
-  resolveWhole: (choice: WholeChoice) => void;
+  resolveWhole: (choice: WholeChoice, label: string) => void;
   kind?: ConflictKind;
   edited?: boolean;
 }
@@ -270,18 +270,22 @@ interface WholeProps extends Sides {
 function WholeFile({ busy, resolveWhole, ours, theirs, kind, edited }: WholeProps) {
   const { t } = useI18n();
   const missing = missingSides(kind);
+  const labels = {
+    ours: t(missing.ours ? 'conflict.delete_like' : 'conflict.keep_from', { side: `A · ${sideTitle(ours, t)}` }),
+    theirs: t(missing.theirs ? 'conflict.delete_like' : 'conflict.keep_from', { side: `B · ${sideTitle(theirs, t)}` }),
+  };
   return (
     <div className="callout">
       <p>{t(missing.ours || missing.theirs ? 'conflict.deleted_hint' : 'conflict.whole_hint')}</p>
       <div className="stack">
-        <Button busy={busy === 'ours'} onClick={() => resolveWhole('ours')}>
-          {t(missing.ours ? 'conflict.delete_like' : 'conflict.keep_from', { side: `A · ${sideTitle(ours, t)}` })}
+        <Button busy={busy === 'ours'} onClick={() => resolveWhole('ours', labels.ours)}>
+          {labels.ours}
         </Button>
-        <Button busy={busy === 'theirs'} onClick={() => resolveWhole('theirs')}>
-          {t(missing.theirs ? 'conflict.delete_like' : 'conflict.keep_from', { side: `B · ${sideTitle(theirs, t)}` })}
+        <Button busy={busy === 'theirs'} onClick={() => resolveWhole('theirs', labels.theirs)}>
+          {labels.theirs}
         </Button>
         {edited && (
-          <Button busy={busy === 'as_is'} onClick={() => resolveWhole('as_is')}>
+          <Button busy={busy === 'as_is'} onClick={() => resolveWhole('as_is', t('conflict.accept'))}>
             {t('conflict.accept')}
           </Button>
         )}

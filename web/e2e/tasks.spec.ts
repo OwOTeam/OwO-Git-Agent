@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, colourOf } from './checks';
@@ -121,6 +122,46 @@ test('works in a worktree, asks for consent first, and leaves a branch', async (
   const branch = repo.git('branch', '--list', 'task/*').trim();
   expect(repo.git('log', '-1', '--format=%s', branch)).toBe('feat: make something');
   expect(repo.git('worktree', 'list').split('\n')).toHaveLength(1);
+});
+
+test('a result with a password in it is shown before it becomes a branch', async ({ page, world }) => {
+  const repo = await start(page, world);
+  await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
+  await begin(page, 'make something', 'Codex', 'Automatic');
+  await expect(page.getByText('Ready to review').first()).toBeVisible();
+  const { projects } = await call(page, 'GET', '/projects');
+  const tasks = `/projects/${projects[0].id}/tasks`;
+  const { tree } = await call(page, 'GET', `${tasks}/${(await call(page, 'GET', tasks))[0].id}`);
+  writeFileSync(join(tree.folder, 'config.yaml'), 'password: hunter2\n');
+  await page.getByRole('button', { name: 'Accept' }).click();
+  const found = page.getByRole('dialog');
+  await expect(found.getByRole('heading', { name: 'config.yaml' })).toBeVisible();
+  await found.getByRole('button', { name: 'Cancel' }).click();
+  // Backups have commits too, but they are not branches.
+  expect(repo.git('log', '--branches', '--oneline').split('\n')).toHaveLength(1);
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await found.getByRole('checkbox').check();
+  await found.getByRole('button', { name: 'Commit' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('feat: make something');
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText(/The result is on task\/make-something-/)).toBeVisible();
+});
+
+test('what was written for an agent is still there after looking elsewhere', async ({ page, world }) => {
+  await start(page, world);
+  const wanted = page.getByRole('textbox', { name: 'What should be done?' });
+  await wanted.fill('Please greet people');
+  await openView(page, 'History');
+  await openView(page, 'Tasks');
+  await expect(wanted).toHaveValue('Please greet people');
+  await begin(page, 'Please greet people', 'Claude Code', 'Ask me');
+  await page.getByRole('alert').getByRole('button', { name: 'Allow' }).click();
+  await expect(page.getByText('Ready to review').first()).toBeVisible();
+  const more = page.locator('form textarea');
+  await more.fill('And say goodbye');
+  await openView(page, 'History');
+  await openView(page, 'Tasks');
+  await expect(more).toHaveValue('And say goodbye');
 });
 
 test('a new task is shown at once, and a list that failed is not an empty one', async ({ page, world }) => {

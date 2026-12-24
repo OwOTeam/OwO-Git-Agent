@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::history::Commit;
+use crate::secrets::Kind;
 
 /// More than this cannot be followed with the eyes.
 const MOST_COMMITS: usize = 40;
@@ -29,6 +30,26 @@ pub struct Moment {
     /// Files that differ from the last commit: not staged yet, and staged.
     pub unstaged: Vec<Touched>,
     pub staged: Vec<Touched>,
+    /// Tags with a text or a signature are objects of their own: which one,
+    /// and the commit behind it.
+    pub tags: HashMap<String, String>,
+}
+
+impl Moment {
+    /// With the commits instead of the tags, as they are drawn. `origin/HEAD` is
+    /// only another word for a branch, and must not keep a commit alive that the
+    /// branch has left.
+    pub fn to_commits(&self, tags: &HashMap<String, String>) -> Moment {
+        let mut all = self.clone();
+        let again = |name: &str| name.starts_with("refs/remotes/") && name.ends_with("/HEAD");
+        all.pointers.retain(|pointer| !again(&pointer.name));
+        for pointer in &mut all.pointers {
+            if let Some(commit) = tags.get(&pointer.commit) {
+                pointer.commit.clone_from(commit);
+            }
+        }
+        all
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,6 +88,30 @@ pub struct Rehearsal {
     pub fails: Option<String>,
     /// Why there are no pictures, as a word for the interface.
     pub unknown: Option<String>,
+    /// None if nothing was found, or nothing is committed or pushed.
+    #[serde(default)]
+    pub secrets: Option<Traces>,
+}
+
+/// What looks like a secret in what a command commits or pushes. Says where it
+/// is, never what it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Traces {
+    pub places: Vec<Trace>,
+    /// Further ones that are not in the list.
+    pub more: usize,
+    /// Nobody could look. That is not the same as nothing found.
+    pub failed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trace {
+    pub path: String,
+    /// None if the whole file is meant.
+    pub line: Option<usize>,
+    pub kind: Kind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

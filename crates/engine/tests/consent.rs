@@ -14,7 +14,7 @@ use owo_git_domain::model::AiPolicy;
 use owo_git_domain::task::{Outcome, Permission, State, Step};
 use owo_git_engine::git::Wish;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{NewTask, Task, Verdict, Workspace};
+use owo_git_engine::workspace::{Before, NewTask, Task, Verdict, Workspace};
 
 struct Fixture {
     workspace: Arc<Workspace>,
@@ -25,6 +25,11 @@ struct Fixture {
 
 /// Starts a task whose agent wants to run `line`.
 async fn begin(line: &str) -> Fixture {
+    begin_in(line, false).await
+}
+
+/// With `tree`, the task gets a folder of its own.
+async fn begin_in(line: &str, tree: bool) -> Fixture {
     let home = tempfile::tempdir().unwrap();
     let codex = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents/codex");
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
@@ -36,7 +41,7 @@ async fn begin(line: &str) -> Fixture {
     let new = NewTask {
         agent: Agent::Codex,
         permission: Permission::Manual,
-        tree: false,
+        tree,
         push: false,
         model: None,
         text: format!("run {line}"),
@@ -73,6 +78,21 @@ impl Fixture {
             .say_to_task(&self.project, &self.task, &text)
             .await;
         said.unwrap();
+    }
+
+    /// Runs a line, and then the agent goes on working.
+    async fn holds(&self, line: &str) {
+        let (project, task) = (&self.project, &self.task);
+        let said = self.workspace.say_to_task(project, task, line).await;
+        said.unwrap();
+        for _ in 0..1500 {
+            let steps = self.now().steps;
+            if matches!(steps.last(), Some(Step::Tool { outcome, .. }) if *outcome == Outcome::Done)
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 
     async fn answers(&self, id: &str) {
@@ -122,7 +142,7 @@ impl Fixture {
         assert_eq!(questions(&asking), [("99", "git add file.txt")]);
         let looks = wish(&all._kept.0.path, &["status"]);
         let verdict = all.workspace.git_wish(&all.token(), looks).await;
-        assert_eq!(verdict.unwrap(), Verdict::Go);
+        assert!(matches!(verdict.unwrap(), Verdict::Go { .. }));
         all.answers("99").await;
         all.until(State::Ready).await;
         all
@@ -164,27 +184,15 @@ async fn what_was_let_through_is_asked_about_also_elsewhere() {
     let other = TestRepo::new();
     let folder = other.path.to_str().unwrap().to_owned();
     let line = format!("hold git -C {folder} reset --hard");
-    let text = line.clone();
-    let said = all
-        .workspace
-        .say_to_task(&all.project, &all.task, &text)
-        .await;
-    said.unwrap();
     // It was not asked about, because the stand-in is going to do that.
-    for _ in 0..1500 {
-        let steps = all.now().steps;
-        if matches!(steps.last(), Some(Step::Tool { outcome, .. }) if *outcome == Outcome::Done) {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    all.holds(&line).await;
     assert_eq!(questions(&all.now()).len(), 1);
     let own = all._kept.0.path.clone();
 
     // Another repository is none of our business, if nothing was promised.
     let free = wish(&own, &["-C", &folder, "commit", "-m", "x"]);
     let verdict = all.workspace.git_wish(&all.token(), free).await;
-    assert_eq!(verdict.unwrap(), Verdict::Go);
+    assert!(matches!(verdict.unwrap(), Verdict::Go { .. }));
 
     let owed = wish(&own, &["-C", &folder, "reset", "--hard"]);
     let (workspace, token) = (Arc::clone(&all.workspace), all.token());
@@ -217,4 +225,55 @@ async fn a_push_that_is_not_allowed_is_refused_however_it_is_written() {
             .await;
         assert!(matches!(verdict.unwrap(), Verdict::No(_)), "{args:?}");
     }
+}
+
+#[tokio::test]
+async fn secrets_are_asked_about_also_without_previews() {
+    let all = Fixture::guarded().await;
+    all.holds("hold git add file.txt").await;
+    let mut settings = all.workspace.settings();
+    settings.rehearse.on = false;
+    all.workspace.save_settings(settings).unwrap();
+    let repo = &all._kept.0;
+    let commit = wish(&repo.path, &["commit", "-m", "x"]);
+    let free = all.workspace.git_wish(&all.token(), commit.clone()).await;
+    assert_eq!(free.unwrap(), Verdict::Go { checked: true });
+
+    repo.write("app.ini", "port = 1\npassword = hunter2\n");
+    repo.git(&["add", "app.ini"]);
+    let (workspace, token) = (Arc::clone(&all.workspace), all.token());
+    let waiting = tokio::spawn(async move { workspace.git_wish(&token, commit).await });
+    let asking = all.until(State::Asking).await;
+    let Some(Step::Git { id, rehearsal, .. }) = asking.steps.last() else {
+        panic!("{:?}", asking.steps);
+    };
+    let secrets = rehearsal.secrets.as_ref().unwrap();
+    let place = &secrets.places[0];
+    assert_eq!((place.path.as_str(), place.line), ("app.ini", Some(2)));
+    assert!(!secrets.failed && secrets.places.len() == 1);
+    // What is kept about the task says where it is, not what it is.
+    assert!(!format!("{asking:?}").contains("hunter2"));
+    all.answers(id).await;
+    let verdict = waiting.await.unwrap().unwrap();
+    assert_eq!(verdict, Verdict::Go { checked: true });
+}
+
+#[tokio::test]
+async fn a_result_with_secrets_is_not_taken_over_unseen() {
+    let all = begin_in("git add file.txt", true).await;
+    all.until(State::Asking).await;
+    all.answers("99").await;
+    let tree = all.until(State::Ready).await.tree.unwrap();
+    std::fs::write(tree.folder.join("app.ini"), "password = hunter2\n").unwrap();
+    let (workspace, project, task) = (&all.workspace, &all.project, &all.task);
+    let accept = workspace.accept_task(project, task, "feat: x", &[]).await;
+    assert_eq!(accept.unwrap_err().code, "secrets_found");
+    assert!(tree.folder.is_dir());
+
+    let before = Before::Task { task: task.clone() };
+    let found = workspace.look_for_secrets(project, &before).await.unwrap();
+    let seen: Vec<String> = found.findings.into_iter().map(|one| one.id).collect();
+    let accept = workspace.accept_task(project, task, "feat: x", &seen).await;
+    assert_eq!(accept.unwrap().state, State::Accepted);
+    assert!(!tree.folder.exists());
 }

@@ -1,6 +1,6 @@
 import { chmodSync, existsSync } from 'node:fs';
 import { colourOf } from './checks';
-import { diverged, expect, open, plan, restore, sync, test, useModel } from './world';
+import { agree, diverged, expect, open, plan, restore, sync, test, useModel } from './world';
 
 test('stages one part, commits it, and shows it in the history', async ({ page, world }) => {
   const repo = world.repo('code');
@@ -96,6 +96,7 @@ test('previews merge and rebase, then resolves the conflict by hand', async ({ p
 
   await expect(page.getByText('All conflicts are resolved')).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
+  await agree(page, 'Continue');
   await expect(page.getByText('Finished')).toBeVisible();
   expect(repo.read('greeting.txt')).toBe('title\nhello from both\nend\n');
   expect(repo.git('rev-list', '--count', '--merges', 'HEAD')).toBe('0');
@@ -136,6 +137,7 @@ test('a pull with commits on both sides leads to the preview', async ({ page, wo
   await expect(page.getByText('origin/main is now part of main')).toBeVisible();
   expect(repo.git('log', '--format=%s')).toBe('mine\ntheirs\ninit');
   await sync(page, ui, 'Push');
+  await agree(page, 'Push');
   await expect(page.getByText('Pushed')).toBeVisible();
 });
 

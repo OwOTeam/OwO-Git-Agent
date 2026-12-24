@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
-import { diverged, expect, open, test, useModel } from './world';
+import { agree, diverged, expect, open, test, useModel } from './world';
 
 // Behaviour that only this interface has: panels, menu and one side at a time.
 test.skip(({ ui }) => ui !== 'glass', 'belongs to the glass interface');
@@ -73,6 +73,7 @@ test('the sync button offers what makes sense next', async ({ page, world }) => 
   await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
   await page.getByRole('button', { name: 'Push 1' }).click();
+  await agree(page, 'Push');
   await expect(page.getByText('Pushed', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Fetch', exact: true })).toBeVisible();
 });

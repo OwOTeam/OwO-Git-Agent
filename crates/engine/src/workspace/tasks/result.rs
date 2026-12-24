@@ -1,5 +1,6 @@
 //! What a task changed, and what becomes of it.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use owo_git_domain::diff::FileDiff;
@@ -7,7 +8,7 @@ use owo_git_domain::status::FileChange;
 use owo_git_domain::task::State;
 use serde::Serialize;
 
-use super::super::{Workspace, lock};
+use super::super::{Before, Workspace, lock};
 use super::live::{Live, Task, Tree};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
@@ -45,9 +46,19 @@ impl Workspace {
     /// Takes the result over. In a folder of its own, everything is committed
     /// first; the branch can then be brought in like any other. In the project
     /// itself, the changes are simply there.
-    pub async fn accept_task(&self, id: &str, task: &str, message: &str) -> Result<Task> {
+    pub async fn accept_task(
+        &self,
+        id: &str,
+        task: &str,
+        message: &str,
+        accepted: &[String],
+    ) -> Result<Task> {
         let live = self.ended_task(id, task)?;
         let task = live.task();
+        let before = Before::Task {
+            task: task.id.clone(),
+        };
+        self.stop_secrets(id, &before, accepted).await?;
         let (git, _guard) = self.git_exclusive(id).await?;
         if let Some(tree) = &task.tree {
             let place = Git::new(&tree.folder);
@@ -90,6 +101,14 @@ impl Workspace {
         live.delete()?;
         lock(&self.tasks.live).remove(task);
         Ok(())
+    }
+
+    /// The folder of its own that a task works in, if it has one.
+    pub(in super::super) fn task_tree(&self, id: &str, task: &str) -> Result<Option<PathBuf>> {
+        let tree = self.live_task(id, task)?.task().tree;
+        Ok(tree
+            .map(|tree| tree.folder)
+            .filter(|folder| folder.is_dir()))
     }
 
     /// Undoes the preparations of a task that never began.

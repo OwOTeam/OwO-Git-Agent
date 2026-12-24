@@ -127,6 +127,8 @@ test('looks once more before a push, also at commits from elsewhere', async ({ p
   await push.click();
   await dialog(page).getByRole('checkbox', { name: /want to push anyway/ }).check();
   await dialog(page).getByRole('button', { name: 'Push', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Push main?' })).toContainText('../shop.git');
+  await dialog(page).getByRole('button', { name: 'Push', exact: true }).click();
   await expect.poll(() => repo.git('ls-remote', 'origin', 'main')).toContain(repo.git('rev-parse', 'HEAD'));
 });
 

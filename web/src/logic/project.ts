@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, toApiError } from '../api/client';
-import type { Project, Status, Summary } from '../api/types';
+import type { OperationStep } from '../api/forecast';
+import type { Outcome, Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useHandover } from './handover';
-import { useSecretCheck } from './secrets';
+import { usePullOf } from './pull';
+import { usePush } from './push';
+import { useRehearsed } from './rehearsed';
 import { useAction, useShell } from './shell';
 
 export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'tasks' | 'board' | 'wiki' | 'github';
@@ -32,8 +35,9 @@ export function useProject(
   file: OpenedFile | null,
 ) {
   const { t, ago } = useI18n();
-  const { confirm, notify } = useShell();
-  const check = useSecretCheck();
+  const { notify } = useShell();
+  const take = usePullOf();
+  const send = usePush(project);
   const { busy, run } = useAction();
   const [chosen, setTab] = useState<Tab>('changes');
   /** Branch whose merge or rebase is being considered. */
@@ -79,8 +83,8 @@ export function useProject(
   const pull = () =>
     run('pull', async () => {
       try {
-        await api.post(`${base}/pull`);
-        notify({ tone: 'ok', title: t('sync.pulled') });
+        const done = await take(project, data?.branch ?? '', data?.upstream ?? '');
+        if (done) notify({ tone: 'ok', title: t('sync.pulled') });
       } catch (reason) {
         // Both sides have new commits: a decision, not a failure.
         if (toApiError(reason).code !== 'git_diverged' || !data?.upstream) throw reason;
@@ -91,25 +95,8 @@ export function useProject(
     });
   const push = () =>
     run('push', async () => {
-      const accepted = await check(project, { before: 'push' });
-      if (!accepted) return;
-      const send = (mode: string) => api.post(`${base}/push`, { mode, accepted });
-      try {
-        await send('normal');
-      } catch (reason) {
-        if (toApiError(reason).code !== 'git_push_rejected') throw reason;
-        const force = await confirm({
-          title: t('sync.force_title'),
-          lines: [t('sync.force_text'), t('sync.force_when')],
-          confirm: t('sync.force'),
-          danger: true,
-        });
-        if (!force) return;
-        await send('force_with_lease');
-      } finally {
-        await refresh();
-      }
-      notify({ tone: 'ok', title: t('sync.pushed') });
+      const done = await send({ replace: true }).finally(refresh);
+      if (done) notify({ tone: 'ok', title: t('sync.pushed') });
     });
 
   const changed = data ? new Set([...data.staged, ...data.unstaged].map((file) => file.path)).size : 0;
@@ -147,15 +134,27 @@ export type ProjectState = ReturnType<typeof useProject>;
 /** A merge or rebase that waits for the user. */
 export function useOperation(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
-  const { confirm, notify } = useShell();
+  const { notify } = useShell();
+  const rehearse = useRehearsed(project);
   const { busy, run } = useAction();
   const operation = status.operation!;
   const left = status.conflicts.length;
-  const step = (name: 'continue' | 'skip' | 'abort') =>
+  const step = (name: OperationStep) =>
     run(name, async () => {
       try {
-        const { result } = await api.post<{ result: string }>(`/projects/${project.id}/operation`, { step: name });
-        const stopped = result === 'conflicts';
+        const done = await rehearse({
+          plan: { does: 'step', step: name },
+          question: {
+            title: t(`operation.${name}_title`),
+            lines: [t(`operation.${name}_text`)],
+            confirm: t(`operation.${name}`),
+            easy: name === 'continue',
+            danger: name !== 'continue',
+          },
+          act: (headers) => api.post<Outcome>(`/projects/${project.id}/operation`, { step: name }, headers),
+        });
+        if (!done) return;
+        const stopped = done.result.result === 'conflicts';
         notify({
           tone: stopped ? 'attention' : 'ok',
           title: t(stopped ? 'operation.next_conflict' : `operation.${name}_done`),
@@ -164,15 +163,6 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
         await refresh();
       }
     });
-  const ask = async (name: 'skip' | 'abort') => {
-    const agreed = await confirm({
-      title: t(`operation.${name}_title`),
-      lines: [t(`operation.${name}_text`)],
-      confirm: t(`operation.${name}`),
-      danger: true,
-    });
-    if (agreed) await step(name);
-  };
   return {
     busy,
     left,
@@ -182,7 +172,7 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
       operation.step === null ? '' : t('operation.step', { step: operation.step, total: operation.total ?? '?' }),
     state: left ? t('operation.left', { count: left }) : t('operation.ready'),
     proceed: () => step('continue'),
-    skip: () => ask('skip'),
-    abort: () => ask('abort'),
+    skip: () => step('skip'),
+    abort: () => step('abort'),
   };
 }

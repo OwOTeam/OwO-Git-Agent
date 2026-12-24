@@ -29,9 +29,8 @@ tokio-util = { version = "0.7.20", features = ["rt"] }
 toml_edit = "0.25.22"
 portable-pty = "0.9.0"
 # Tells a password the user has already judged from a new one, without keeping
-# it: a digest with a key of this computer.
+# it: a digest with a key of this computer. Uses `sha2`, too.
 hmac = "0.13.0"
-sha2 = "0.11.3"
 # Tells large files apart that cannot be shown. Not used for anything secret.
 md-5 = "0.11.0"
 # Archives are only read, in memory. All of these are written in Rust, so no C

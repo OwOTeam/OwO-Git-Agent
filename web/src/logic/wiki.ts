@@ -7,8 +7,11 @@ import { mimeOf } from '../lib/formats';
 import type { PageLink } from '../lib/markdown';
 import { sameContent, useResource } from '../lib/useResource';
 import { findPage } from '../lib/wiki';
+import { someOf } from './agree';
 import { hasDraft, useText } from './files';
-import { usePush, useSecretCheck } from './secrets';
+import { usePush } from './push';
+import { useRehearsed } from './rehearsed';
+import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 
 const PLACE_KEY = 'owo-wiki-place:';
@@ -20,6 +23,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
   const { t } = useI18n();
   const { confirm, notify, fail } = useShell();
   const check = useSecretCheck();
+  const rehearse = useRehearsed(project);
   const push = usePush(project);
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/wiki`;
@@ -57,13 +61,30 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
   const words = message ?? suggestion;
   /** Where the wiki lies if both sides changed the same place. */
   const [conflict, setConflict] = useState<string | null>(null);
-  const sync = async (agreed: string[] = []): Promise<boolean> => {
+  /** What the user agreed to when they committed is part of it. */
+  const sync = async (committed?: { accepted: string[] }): Promise<boolean> => {
     setConflict(null);
-    const accepted = await check(project, { before: 'push_wiki' }, agreed);
+    const accepted = await check(project, { before: 'push_wiki' }, committed?.accepted);
     if (!accepted) return false;
+    const send = (headers?: Record<string, string>) => api.post(`${base}/sync`, { accepted }, headers);
     try {
-      await api.post(`${base}/sync`, { accepted });
-      return true;
+      // Getting it for the first time changes nothing the user has.
+      if (committed || !data?.here) {
+        await send();
+        return true;
+      }
+      const both = Boolean(data?.ahead && data.behind);
+      const done = await rehearse({
+        plan: { does: 'sync_wiki' },
+        question: {
+          title: t('wiki.sync_title'),
+          lines: [t(both ? 'wiki.sync_both' : 'wiki.sync_text')],
+          confirm: t('wiki.sync'),
+        },
+        nothing: t('wiki.synced'),
+        act: send,
+      });
+      return done !== null;
     } catch (reason) {
       const error = toApiError(reason);
       if (error.code !== 'wiki_conflict') throw reason;
@@ -150,11 +171,23 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
       run('commit', async () => {
         const accepted = await check(project, { before: 'commit_wiki', place });
         if (!accepted) return;
-        await api.post(`${base}/commit`, { place, message: words, accepted });
+        const publish = place === 'github';
+        const done = await rehearse({
+          plan: { does: 'commit_wiki', place, message: words },
+          question: {
+            title: t(publish ? 'wiki.publish_title' : 'wiki.commit_title'),
+            lines: [t(publish ? 'wiki.publish_text' : 'wiki.commit_text')],
+            groups: [{ title: t('wiki.pages'), items: someOf(data?.changed ?? []) }],
+            confirm: t(publish ? 'wiki.commit_and_publish' : 'wiki.commit'),
+            easy: !publish,
+          },
+          act: (headers) => api.post(`${base}/commit`, { place, message: words, accepted }, headers),
+        });
+        if (!done) return;
         setMessage(null);
         await reload();
-        if (place === 'github') {
-          if (await sync(accepted)) notify({ tone: 'ok', title: t('wiki.published') });
+        if (publish) {
+          if (await sync({ accepted })) notify({ tone: 'ok', title: t('wiki.published') });
           return;
         }
         const pushAll = () => push().finally(refresh);

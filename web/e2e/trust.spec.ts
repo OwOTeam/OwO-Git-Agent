@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, colourOf } from './checks';
 import { test, type Outside } from './outside';
-import { call, expect, open, type World } from './world';
+import { agree, call, expect, open, type World } from './world';
 
 const gitconfig = (world: World) => readFileSync(join(world.folder, 'gitconfig'), 'utf8');
 
@@ -95,11 +95,15 @@ test('warns before an unsigned tag, and can sign from then on', async ({ page, w
   await tags(page, ui);
   // Pushing asks again, and signing first is offered.
   await page.getByRole('button', { name: 'Push v1' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await agree(page, 'Push');
+  await expect(page.getByRole('dialog')).toContainText('v1 is not signed');
+  await agree(page, 'Cancel');
   expect(repo.git('ls-remote', '--tags', 'origin')).toBe('');
   await page.getByRole('button', { name: 'Sign v1' }).click();
+  await agree(page, 'Sign');
   await expect(page.getByText('Verified', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Push v1' }).click();
+  await agree(page, 'Push');
   await expect.poll(() => repo.git('ls-remote', '--tags', 'origin')).toContain('refs/tags/v1');
   await expect(page.getByText('Pushed', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign v1' })).toBeHidden();
@@ -107,6 +111,7 @@ test('warns before an unsigned tag, and can sign from then on', async ({ page, w
   await expect(page.getByRole('checkbox', { name: 'Always sign tags from now on' })).toBeChecked();
   await page.getByRole('textbox', { name: 'Name of the new tag' }).fill('v2');
   await page.getByRole('button', { name: 'Create signed tag' }).click();
+  await agree(page, 'Create signed tag');
   await expect.poll(() => gitconfig(world)).toMatch(/\[tag\]\s+gpgSign = true/);
   expect(repo.git('cat-file', 'tag', 'v2')).toContain('BEGIN PGP SIGNATURE');
   // Grey while the last action is still running.

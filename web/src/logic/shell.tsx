@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, follow, toApiError, type ApiError } from '../api/client';
+import type { Forecast } from '../api/forecast';
 import type { AiPolicy, AssistEvent, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
 import { oneByOne } from '../lib/oneByOne';
@@ -24,6 +25,8 @@ export interface Question {
   items?: string[];
   /** What would happen, in several lists. */
   groups?: { title: string; items: string[] }[];
+  /** What it will do, tried out beforehand. */
+  forecast?: Forecast;
   confirm: string;
   /** For actions that take something away. */
   danger?: boolean;

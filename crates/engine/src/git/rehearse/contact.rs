@@ -1,14 +1,28 @@
 //! Commands that talk to a remote. Git can tell what they would do.
 
-use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal, draw};
+use owo_git_domain::failure::classify;
+use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal};
 
-use crate::error::Result;
+use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::git::run::{Network, failure};
 
 impl Git {
-    /// Asks the remote what it would do, without sending anything.
     pub(super) async fn rehearse_push(&self, rest: &[String], before: Moment) -> Result<Rehearsal> {
+        let (after, _, fails) = self.ask_remote(rest, &before).await?;
+        Ok(Rehearsal {
+            fails: fails.map(|refused| refused.detail),
+            ..self.compare_moments(&before, &after).await?
+        })
+    }
+
+    /// Asks the remote what it would do, without sending anything: where the
+    /// branches would be, what Git wrote, and why it would not work.
+    async fn ask_remote(
+        &self,
+        rest: &[String],
+        before: &Moment,
+    ) -> Result<(Moment, String, Option<EngineError>)> {
         // The last word counts, so ours come after those of the agent. Hooks of
         // the project are programs, too.
         let mut args = vec!["push", "--porcelain"];
@@ -20,16 +34,30 @@ impl Git {
         args.extend(["--dry-run", "--no-verify"]);
         args.extend(rest[end..].iter().map(String::as_str));
         let output = self.execute(&args, None, &[], Network::Foreground).await?;
-        let fails = (!output.status.success()).then(|| failure(&output).detail);
-        let after = self.pushed(&before, &String::from_utf8_lossy(&output.stdout));
-        let commits = self.around(&before, &after).await?;
-        let (before, after) = draw(&before, &after, &commits);
-        Ok(Rehearsal {
-            before,
-            after,
-            fails,
-            ..Rehearsal::default()
-        })
+        let told = String::from_utf8_lossy(&output.stdout);
+        let fails = (!output.status.success()).then(|| refusal(&failure(&output), &told));
+        let after = self.pushed(before, &told);
+        Ok((after, told.into_owned(), fails))
+    }
+
+    /// The same for a command of ours, which is known to be right. A refusal is
+    /// the one that would come for real. Also tells whether anything is sent.
+    pub async fn try_push(&self, words: &[String], before: &Moment) -> Result<(Moment, bool)> {
+        let (after, told, fails) = self.ask_remote(words, before).await?;
+        if let Some(refused) = fails {
+            return Err(refused);
+        }
+        let sends = |line: &str| line.contains('\t') && !line.starts_with('=');
+        Ok((after, told.lines().any(sends)))
+    }
+
+    /// What fetching would bring or take away.
+    pub async fn try_fetch(&self, words: &[&str], before: &Moment) -> Result<Moment> {
+        let words: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
+        match self.fetched(&words, before).await? {
+            (after, None) => Ok(after),
+            (_, Some(refused)) => Err(refused),
+        }
     }
 
     pub(super) async fn rehearse_fetch(
@@ -38,13 +66,9 @@ impl Git {
         before: Moment,
     ) -> Result<Rehearsal> {
         let (after, fails) = self.fetched(rest, &before).await?;
-        let commits = self.around(&before, &after).await?;
-        let (before, after) = draw(&before, &after, &commits);
         Ok(Rehearsal {
-            before,
-            after,
-            fails,
-            ..Rehearsal::default()
+            fails: fails.map(|refused| refused.detail),
+            ..self.compare_moments(&before, &after).await?
         })
     }
 
@@ -53,7 +77,7 @@ impl Git {
         &self,
         rest: &[String],
         before: &Moment,
-    ) -> Result<(Moment, Option<String>)> {
+    ) -> Result<(Moment, Option<EngineError>)> {
         // Git would set `origin/HEAD`, even with `--dry-run`.
         let remotes = self.line(&["remote"]).await?;
         let settings: Vec<String> = remotes
@@ -72,7 +96,7 @@ impl Git {
         let output = self.execute(&args, None, &[], Network::Foreground).await?;
         let mut after = before.clone();
         if !output.status.success() {
-            return Ok((after, Some(failure(&output).detail)));
+            return Ok((after, Some(failure(&output))));
         }
         // Lines such as `* <old> <new> refs/remotes/origin/a`.
         for line in String::from_utf8_lossy(&output.stdout).lines() {
@@ -132,4 +156,13 @@ impl Git {
         }
         after
     }
+}
+
+/// With `--porcelain`, the reason for each branch is not among the errors.
+fn refusal(error: &EngineError, told: &str) -> EngineError {
+    let reasons = told.lines().filter(|line| line.starts_with('!'));
+    let mut lines = vec![error.detail.as_str()];
+    lines.extend(reasons);
+    let detail = lines.join("\n");
+    EngineError::new(classify(&detail), detail)
 }

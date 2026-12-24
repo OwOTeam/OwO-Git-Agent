@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { api } from '../api/client';
-import type { Preview, Project, Strategy } from '../api/types';
+import { api, toApiError } from '../api/client';
+import { rehearsed } from '../api/forecast';
+import type { Outcome, Preview, Project, Strategy } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
@@ -19,7 +20,12 @@ export function useIntegration(project: Project, source: string, onDone: () => P
 
   const start = (strategy: Strategy) =>
     run(strategy, async () => {
-      const { result } = await api.post<{ result: 'done' | 'conflicts' }>(url, { source, strategy, autostash });
+      const send = () => api.post<Outcome>(url, { source, strategy, autostash }, rehearsed(data!.seen));
+      const { result } = await send().catch(async (reason) => {
+        // What is on the screen is not what would happen now.
+        if (toApiError(reason).code === 'git_state_changed') await preview.reload();
+        throw reason;
+      });
       await onDone();
       const done = result === 'done';
       notify({ tone: done ? 'ok' : 'attention', title: done ? t('integrate.done', { source, target }) : t('integrate.stopped') });

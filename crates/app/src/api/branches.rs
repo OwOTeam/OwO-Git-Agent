@@ -8,6 +8,7 @@ use owo_git_engine::git::{Backup, PushMode};
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::forecast::Seen;
 use super::integration::result_reply;
 use super::{App, DONE, Done, Json, Reply, reply};
 
@@ -42,10 +43,12 @@ struct NewBranch {
 
 async fn create_branch(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<NewBranch>,
 ) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     git.create_branch(&body.name, body.start.as_deref()).await?;
     DONE
 }
@@ -60,10 +63,12 @@ struct SwitchRequest {
 
 async fn switch(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<SwitchRequest>,
 ) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     git.switch(&body.name, body.remote).await?;
     DONE
 }
@@ -79,10 +84,12 @@ struct DeleteBranch {
 /// Not `DELETE /branches/{name}`, because branch names contain slashes.
 async fn delete_branch(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<DeleteBranch>,
 ) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     git.delete_branch(&body.name, body.force).await?;
     DONE
 }
@@ -92,8 +99,8 @@ async fn fetch(State(app): State<App>, Path(id): Path<String>) -> Done {
     DONE
 }
 
-async fn pull(State(app): State<App>, Path(id): Path<String>) -> Done {
-    app.workspace.pull(&id).await?;
+async fn pull(State(app): State<App>, seen: Seen, Path(id): Path<String>) -> Done {
+    app.workspace.pull(&id, seen.state()).await?;
     DONE
 }
 
@@ -108,10 +115,13 @@ struct PushRequest {
 
 async fn push(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<PushRequest>,
 ) -> Done {
-    app.workspace.push(&id, body.mode, &body.accepted).await?;
+    let PushRequest { mode, accepted } = body;
+    let done = app.workspace.push(&id, mode, &accepted, seen.state());
+    done.await?;
     DONE
 }
 
@@ -128,16 +138,23 @@ struct StashRequest {
 
 async fn stash(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<StashRequest>,
 ) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     git.stash(&body.message).await?;
     DONE
 }
 
-async fn unstash(State(app): State<App>, Path((id, index)): Path<(String, u32)>) -> Reply<Value> {
+async fn unstash(
+    State(app): State<App>,
+    seen: Seen,
+    Path((id, index)): Path<(String, u32)>,
+) -> Reply<Value> {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     result_reply(git.unstash(index).await?)
 }
 

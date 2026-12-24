@@ -4,8 +4,18 @@
 .rehearsal__both { gap: 16px; }
 .rehearsal__bar { display: flex; gap: var(--p-gap); align-items: center; }
 .rehearsal__screen { display: grid; grid-template-columns: minmax(0, 1fr); }
-.rehearsal__conflict { display: flex; gap: 6px; align-items: baseline; color: var(--p-alarm); font-weight: 600; }
-.rehearsal__conflict svg { flex: none; align-self: center; }
+.rehearsal__alarm { display: flex; gap: 6px; align-items: baseline; color: var(--p-alarm); font-weight: 600; }
+.rehearsal__alarm svg { flex: none; align-self: center; }
+.rehearsal { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); min-width: 0; }
+.rehearsal > * { margin: 0; }
+.rehearsal__goal { display: flex; gap: 6px; align-items: baseline; }
+.rehearsal__goal svg { flex: none; align-self: center; }
+.rehearsal__goal span { min-width: 0; overflow-wrap: anywhere; }
+.rehearsal__secrets { display: grid; gap: var(--p-gap); min-width: 0; }
+.rehearsal__secrets > * { margin: 0; }
+.rehearsal__secrets ul { display: grid; gap: 4px; padding: 0; list-style: none; }
+.rehearsal__secrets li { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; min-width: 0; }
+.rehearsal__secrets li > * { min-width: 0; overflow-wrap: anywhere; }
 
 .stage-frame { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; overflow: hidden; padding: 12px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); }
 .stage-files, .stage-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }

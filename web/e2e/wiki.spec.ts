@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { check, movedMeanwhile } from './checks';
 import { hosted } from './hub';
-import { call, expect, open, openView, test, type World } from './world';
+import { agree, call, expect, open, openView, test, type World } from './world';
 
 const editor = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 const contents = (page: Page) => page.getByRole('tree', { name: 'Contents of the wiki' });
@@ -45,6 +45,7 @@ test('writes a wiki in the project and commits nothing else', async ({ page, wor
   await expect(page.getByText('2 changed files')).toBeVisible();
   await expect(page.getByLabel('Commit message')).toHaveValue('docs: update wiki (Home, Set-up)');
   await page.getByRole('button', { name: 'Commit the wiki' }).click();
+  await agree(page, 'Commit the wiki');
   await expect(page.getByText('The wiki is committed')).toBeVisible();
   expect(repo.git('show', '--name-only', '--format=%s').split('\n')).toEqual(['docs: update wiki (Home, Set-up)', '', 'wiki/Home.md', 'wiki/Set-up.md']);
   expect(repo.git('diff', '--cached', '--name-only')).toBe('code.ts');
@@ -123,6 +124,8 @@ test('reads and publishes the wiki of GitHub', async ({ page, world }) => {
   await write(page, 'Edit Linux-Setup.md', '# Linux\n\nShorter.\n');
   await page.keyboard.press('Control+s');
   await page.getByRole('button', { name: 'Commit and publish' }).click();
+  await expect(page.getByRole('dialog')).toContainText('It is sent to GitHub right away.');
+  await agree(page, 'Commit and publish');
   await expect(page.getByText('The wiki on GitHub is up to date')).toBeVisible();
   expect(bare.git('show', 'main:Linux-Setup.md')).toBe('# Linux\n\nShorter.');
 });

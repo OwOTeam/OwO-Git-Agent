@@ -3,9 +3,11 @@ import { useI18n } from '../i18n';
 import { showWindow } from '../lib/windows';
 import { useShell } from '../logic/shell';
 import { QuestionBody } from '../features/QuestionBody';
+import { hasPictures } from '../features/rehearsal/Pictures';
 import { useQuestion } from '../logic/question';
 import type { Shell } from '../logic/shell';
 import { Btn } from './kit';
+import { Window } from './Window';
 
 /** Questions that have to be answered first, in the middle of the window. */
 export function Alerts() {
@@ -42,40 +44,66 @@ export function Alerts() {
 
 function Asked({ question }: { question: NonNullable<Shell['question']> }) {
   const { t } = useI18n();
+  const id = useId();
   const state = useQuestion(question);
+  const body = (
+    <>
+      {question.lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {question.items && (
+        <ul className="raw">
+          {question.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      )}
+      <QuestionBody question={question} state={state} />
+    </>
+  );
+  const buttons = (
+    <>
+      <Btn data-focus={question.easy || question.input ? undefined : ''} onClick={state.cancel}>
+        {t('common.cancel')}
+      </Btn>
+      <Btn
+        type="submit"
+        form={id}
+        kind={question.danger ? 'danger' : 'primary'}
+        disabled={!state.ready}
+        data-focus={question.easy && !question.input ? '' : undefined}
+      >
+        {question.confirm}
+      </Btn>
+    </>
+  );
+  const form = (more?: ReactNode) => (
+    <form
+      id={id}
+      onSubmit={(event) => {
+        event.preventDefault();
+        state.agree();
+      }}
+    >
+      {body}
+      {more}
+    </form>
+  );
+  // A preview can be long, and the buttons have to stay in sight.
+  if (question.forecast)
+    return (
+      <Window
+        title={question.title}
+        middle={hasPictures(question.forecast.rehearsal)}
+        onClose={state.cancel}
+        footer={buttons}
+      >
+        {form()}
+      </Window>
+    );
   return (
     <Alert title={question.title} onCancel={state.cancel}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          state.agree();
-        }}
-      >
-        {question.lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-        {question.items && (
-          <ul className="raw">
-            {question.items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        )}
-        <QuestionBody question={question} state={state} />
-        <div className="choices">
-          <Btn data-focus={question.easy || question.input ? undefined : ''} onClick={state.cancel}>
-            {t('common.cancel')}
-          </Btn>
-          <Btn
-            type="submit"
-            kind={question.danger ? 'danger' : 'primary'}
-            disabled={!state.ready}
-            data-focus={question.easy && !question.input ? '' : undefined}
-          >
-            {question.confirm}
-          </Btn>
-        </div>
-      </form>
+      {form(<div className="choices">{buttons}</div>)}
     </Alert>
   );
 }

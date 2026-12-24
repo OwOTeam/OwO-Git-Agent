@@ -7,13 +7,15 @@ import { IconBtn } from './kit';
 interface Props {
   title: string;
   wide?: boolean;
+  /** Room for two short columns. */
+  middle?: boolean;
   onClose: () => void;
   footer?: ReactNode;
   children: ReactNode;
 }
 
 /** In the middle of the screen. The head and the buttons stay, the rest scrolls. */
-export function Window({ title, wide, onClose, footer, children }: Props) {
+export function Window({ title, wide, middle, onClose, footer, children }: Props) {
   const { t } = useI18n();
   const element = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -30,7 +32,7 @@ export function Window({ title, wide, onClose, footer, children }: Props) {
   return (
     <dialog
       ref={element}
-      className={`alert window glass thick raised ${wide ? 'wide-window' : ''}`}
+      className={`alert window glass thick raised ${wide ? 'wide-window' : middle ? 'middle-window' : ''}`}
       aria-labelledby={heading}
       onCancel={(event) => {
         event.preventDefault();

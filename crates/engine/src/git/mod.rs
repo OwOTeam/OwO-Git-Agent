@@ -36,7 +36,7 @@ pub use branch::check_revision;
 pub use config::ConfigScope;
 pub use conflict::{ConflictFile, ConflictOverview, Resolution, Side, SideRole, WholeFile};
 pub use content::Place;
-pub use hook::{Hook, HookState};
+pub use hook::{CHECKED, Hook, HookState};
 pub use ignore::{IgnoreRules, Ignored, RuleFile, RulePlace};
 pub use inspect::{CommitDetail, CommitRef, LogPage, LogQuery, Operation, OperationKind};
 pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
@@ -57,6 +57,8 @@ pub struct Git {
     path: PathBuf,
     /// Only in a hook: what Git is about to commit can be in another place.
     index: Option<PathBuf>,
+    /// A copy for a trial: nothing may leave the computer or come from outside.
+    cut_off: bool,
 }
 
 impl Git {
@@ -64,6 +66,23 @@ impl Git {
         Git {
             path: path.into(),
             index: None,
+            cut_off: false,
+        }
+    }
+
+    /// A repository in which something is only tried out.
+    fn cut_off(path: impl Into<PathBuf>) -> Self {
+        Git {
+            cut_off: true,
+            ..Git::new(path)
+        }
+    }
+
+    /// The same repository, seen from a folder in it.
+    fn below(&self, folder: &Path) -> Self {
+        Git {
+            path: self.path.join(folder),
+            ..self.clone()
         }
     }
 

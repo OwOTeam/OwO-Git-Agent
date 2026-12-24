@@ -1,4 +1,4 @@
-import { call, diverged, expect, open, openView, sync, test, useModel } from './world';
+import { agree, call, diverged, expect, open, openView, sync, test, useModel } from './world';
 
 /** What was typed or decided is not lost, and no view shows an old state. */
 
@@ -111,6 +111,7 @@ test('the history follows what is fetched and pushed', async ({ page, world, ui 
   const published = page.getByText('origin/topic');
   await expect(published).toHaveCount(0);
   await sync(page, ui, 'Push');
+  await agree(page, 'Push');
   await expect(page.getByText('Pushed')).toBeVisible();
   await expect(published.first()).toBeVisible();
 });

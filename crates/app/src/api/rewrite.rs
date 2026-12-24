@@ -8,6 +8,7 @@ use owo_git_engine::git::{ResetMode, Unpublished};
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::forecast::Seen;
 use super::integration::result_reply;
 use super::{App, DONE, Done, Json, Reply, reply};
 
@@ -27,19 +28,23 @@ struct One {
 
 async fn pick(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<One>,
 ) -> Reply<Value> {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     result_reply(git.pick(&body.commit).await?)
 }
 
 async fn revert(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<One>,
 ) -> Reply<Value> {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     result_reply(git.revert(&body.commit).await?)
 }
 
@@ -50,8 +55,14 @@ struct Reset {
     mode: ResetMode,
 }
 
-async fn reset(State(app): State<App>, Path(id): Path<String>, Json(body): Json<Reset>) -> Done {
+async fn reset(
+    State(app): State<App>,
+    seen: Seen,
+    Path(id): Path<String>,
+    Json(body): Json<Reset>,
+) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     git.reset(&body.commit, body.mode).await?;
     DONE
 }
@@ -73,9 +84,11 @@ struct Tidy {
 
 async fn tidy(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<Tidy>,
 ) -> Reply<Value> {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     result_reply(git.tidy(&body.head, &body.steps, body.autostash).await?)
 }

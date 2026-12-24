@@ -30,17 +30,6 @@ export function useSecretCheck() {
   };
 }
 
-/** Pushes the branch in use. False if the user stopped it. */
-export function usePush(project: Project) {
-  const check = useSecretCheck();
-  return async (): Promise<boolean> => {
-    const accepted = await check(project, { before: 'push' });
-    if (!accepted) return false;
-    await api.post(`/projects/${project.id}/push`, { mode: 'normal', accepted });
-    return true;
-  };
-}
-
 export interface FoundFile {
   path: string;
   findings: Finding[];

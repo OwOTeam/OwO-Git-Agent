@@ -1,0 +1,215 @@
+import type { Page } from '@playwright/test';
+import { check } from './checks';
+import { agree, call, diverged, expect, open, openView, sync, test, type Repo, type World } from './world';
+
+// Whatever Git does because of the user is tried out and shown first.
+
+const dialog = (page: Page) => page.getByRole('dialog').last();
+const dots = (page: Page) => dialog(page).locator('.stage-rows li');
+/** The pictures play once by themselves. */
+async function played(page: Page) {
+  await expect(dialog(page).getByRole('button', { name: /^(After|之后|Nachher)$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.flip-ghost')).toHaveCount(0);
+}
+
+/** `main` with a commit of its own, and a copy that somebody else also uses. */
+function shared(world: World): { repo: Repo; other: Repo } {
+  const repo = world.repo('shop');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: start');
+  const remote = `${world.folder}/shop.git`;
+  repo.git('clone', '-q', '--bare', '.', remote);
+  repo.git('remote', 'add', 'origin', remote);
+  repo.git('fetch', '-q');
+  repo.git('branch', '-q', '--set-upstream-to=origin/main');
+  const other = world.repo('other');
+  other.git('remote', 'add', 'origin', remote);
+  other.git('pull', '-q', 'origin', 'main');
+  return { repo, other };
+}
+
+function publish(other: Repo, file: string, subject: string) {
+  other.write(file, 'x\n');
+  other.commit(subject);
+  other.git('push', '-q', 'origin', 'HEAD:main');
+}
+
+test('a pull and a push show what comes and where it goes', async ({ page, world, ui }) => {
+  const { repo, other } = shared(world);
+  await open(page, world, [repo]);
+  const subject = () => repo.git('log', '-1', '--format=%s');
+  await sync(page, ui, 'Pull');
+  await expect(page.getByText('Up to date with the remote')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  publish(other, 'b.txt', 'feat: theirs');
+  await sync(page, ui, 'Pull');
+  await expect(dialog(page)).toContainText('Pull into main?');
+  await expect(dots(page).filter({ hasText: 'feat: theirs' })).toBeVisible();
+  await expect(dialog(page)).toContainText('1 file in your folder changes');
+  await agree(page, 'Cancel');
+  expect(subject()).toBe('feat: start');
+  await sync(page, ui, 'Pull');
+  await agree(page, 'Pull');
+  await expect.poll(subject).toBe('feat: theirs');
+
+  repo.write('c.txt', '1\n');
+  repo.commit('feat: mine');
+  await sync(page, ui, 'Push');
+  await expect(dialog(page)).toContainText('Push main?');
+  await expect(dialog(page)).toContainText('Goes to the branch main at');
+  await expect(dialog(page)).toContainText(`${world.folder}/shop.git`);
+  await played(page);
+  await check(page, `forecast-push-${ui}`);
+  await page.keyboard.press('Escape');
+  const published = () => repo.git('ls-remote', 'origin', 'main').split('\t')[0];
+  expect(published()).toBe(repo.git('rev-parse', 'HEAD~1'));
+  await sync(page, ui, 'Push');
+  await agree(page, 'Push');
+  await expect.poll(published).toBe(repo.git('rev-parse', 'HEAD'));
+});
+
+test('the menu of a project in the list asks, too, and says which project it is', async ({ page, world }) => {
+  const { repo, other } = shared(world);
+  publish(other, 'b.txt', 'feat: theirs');
+  await open(page, world, [repo]);
+  const row = page.getByRole('navigation').getByRole('listitem').filter({ hasText: 'shop' });
+  const choose = async (name: string) => {
+    await row.click({ button: 'right' });
+    await page.getByRole('menu').getByRole('menuitem', { name, exact: true }).click();
+  };
+  await choose('Pull');
+  await expect(dialog(page)).toContainText('shop: Pull into main?');
+  await agree(page, 'Cancel');
+  expect(repo.git('log', '-1', '--format=%s')).toBe('feat: start');
+  await choose('Pull');
+  await agree(page, 'Pull');
+  await expect.poll(() => repo.git('log', '-1', '--format=%s')).toBe('feat: theirs');
+  repo.write('c.txt', '1\n');
+  repo.commit('feat: mine');
+  await choose('Push');
+  await expect(dialog(page)).toContainText('shop: Push main?');
+  await agree(page, 'Push');
+  await expect.poll(() => repo.git('ls-remote', 'origin', 'main')).toContain(repo.git('rev-parse', 'HEAD'));
+});
+
+test('replacing the remote branch shows what is lost there and keeps it', async ({ page, world, ui }) => {
+  const { repo, other } = shared(world);
+  repo.write('c.txt', '1\n');
+  repo.commit('feat: mine');
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('reset', '-q', '--hard', 'HEAD~1');
+  repo.write('d.txt', '1\n');
+  repo.commit('feat: mine, done better');
+  const published = () => repo.git('ls-remote', 'origin', 'main').split('\t')[0];
+  await open(page, world, [repo]);
+  await sync(page, ui, 'Push');
+  await expect(dialog(page)).toContainText('The remote has commits you do not have');
+  await expect(dialog(page)).toContainText('1 commit is no longer on any branch, a backup is kept');
+  await played(page);
+  await check(page, `forecast-force-${ui}`);
+  await agree(page, 'Replace remote branch');
+  await expect.poll(published).toBe(repo.git('rev-parse', 'HEAD'));
+  expect(repo.git('for-each-ref', '--format=%(subject)', 'refs/owo-backup').split('\n')).toContain('feat: mine');
+
+  // What somebody else pushed is never replaced.
+  other.git('pull', '-q', '--no-rebase', '-X', 'theirs', 'origin', 'main', '--allow-unrelated-histories');
+  publish(other, 'b.txt', 'feat: theirs');
+  const theirs = other.git('rev-parse', 'HEAD');
+  repo.git('commit', '-q', '--amend', '-m', 'feat: mine, once more');
+  repo.git('fetch', '-q');
+  await sync(page, ui, 'Push');
+  await expect(page.getByText('The remote has commits you do not have. Pull first.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(published()).toBe(theirs);
+});
+
+test('asks once more if the project changed while the question was open', async ({ page, world, ui }) => {
+  const repo = diverged(world);
+  await open(page, world, [repo]);
+  await openView(page, 'Branches and backups');
+  const main = page.getByRole('list', { name: 'On this computer' }).getByRole('listitem').filter({ hasText: 'main' });
+  const change = async () => {
+    if (ui === 'glass') await main.getByRole('button').first().click();
+    await page.getByRole('button', { name: /^Switch/ }).last().click();
+  };
+  await change();
+  await expect(dialog(page)).toContainText('Switch to main?');
+  repo.write('late.txt', '1\n');
+  await agree(page, 'Switch');
+  await expect(dialog(page)).toContainText('The project just changed. This is how it looks now.');
+  expect(repo.git('branch', '--show-current')).toBe('topic');
+  await agree(page, 'Switch');
+  await expect.poll(() => repo.git('branch', '--show-current')).toBe('main');
+});
+
+test('a whole version of a file is taken only after a question', async ({ page, world }) => {
+  const repo = diverged(world);
+  repo.git('rm', '-q', 'greeting.txt');
+  repo.commit('feat: no greeting');
+  try {
+    repo.git('merge', 'main');
+  } catch {
+    // Conflicts are the point.
+  }
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: /^Delete the file, as in/ }).click();
+  await expect(dialog(page)).toContainText('everything the other side changed is lost');
+  await agree(page, 'Cancel');
+  expect(repo.git('status', '--porcelain')).toBe('DU greeting.txt');
+  await page.getByRole('button', { name: /^Keep the version from/ }).click();
+  await agree(page, 'Use this version');
+  await expect(page.getByText('greeting.txt is resolved')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(dialog(page)).toContainText('What you resolved is saved as a commit.');
+  await agree(page, 'Continue');
+  await expect.poll(() => repo.git('rev-list', '--count', '--merges', 'HEAD')).toBe('1');
+});
+
+test('without previews there is still a question', async ({ page, world, ui }) => {
+  const repo = diverged(world);
+  await open(page, world, [repo]);
+  const settings = await call(page, 'GET', '/settings');
+  await call(page, 'PUT', '/settings', { ...settings, rehearse: { on: false, without: [] } });
+  await page.reload();
+  await openView(page, 'Branches and backups');
+  await page.getByPlaceholder('For example feat/new-idea').first().fill('feat/x');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(dialog(page)).toContainText('Create the branch feat/x?');
+  await expect(dialog(page).locator('.stage-frame')).toHaveCount(0);
+  await check(page, `forecast-plain-${ui}`);
+  await agree(page, 'Create');
+  await expect.poll(() => repo.git('branch', '--show-current')).toBe('feat/x');
+});
+
+const LOOKS = [
+  { language: 'en', scheme: 'light', width: 1360 },
+  { language: 'de', scheme: 'dark', width: 860 },
+  { language: 'zh-CN', scheme: 'dark', width: 1360 },
+  { language: 'zh-CN', scheme: 'light', width: 390 },
+  { language: 'de', scheme: 'light', width: 320 },
+] as const;
+
+for (const { language, scheme, width } of LOOKS) {
+  test(`a question with a preview looks right: ${language}, ${scheme}, ${width}px`, async ({ page, world, ui }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const repo = world.repo('shop');
+    repo.write('a.txt', '1\n');
+    repo.commit('feat: start');
+    repo.write('a-file-with-quite-a-long-name-for-a-narrow-screen.txt', '1\n');
+    repo.write('a.txt', '2\n');
+    await open(page, world, [repo]);
+    const settings = await call(page, 'GET', '/settings');
+    await call(page, 'PUT', '/settings', { ...settings, language });
+    await page.setViewportSize({ width, height: 860 });
+    await page.reload();
+    await openView(page, { en: 'Branches and backups', de: 'Branches und Sicherungen', 'zh-CN': '分支与备份' }[language]);
+    const put = { en: 'Put aside', de: 'Beiseitelegen', 'zh-CN': '收起' }[language];
+    if (ui === 'glass') await page.getByRole('button', { name: put === '收起' ? '已收起' : /^(Put aside|Beiseitegelegt)$/ }).first().click();
+    await page.locator('form').getByRole('button', { name: put, exact: true }).click();
+    await played(page);
+    await check(page, `forecast-${ui}-${language}-${scheme}-${width}`);
+    await agree(page, put);
+    await expect.poll(() => repo.git('status', '--porcelain')).toBe('');
+  });
+}

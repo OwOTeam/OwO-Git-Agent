@@ -10,18 +10,18 @@ const picture = (dots: [id: string, from?: string][], pointers: Record<string, s
   unstaged: [],
   staged: [],
 });
-const rehearsal = (before: HistoryPicture, after: HistoryPicture): Rehearsal => ({ before, after, files: [], conflicts: [], fails: null, unknown: null });
+const rehearsal = (before: HistoryPicture, after: HistoryPicture): Rehearsal => ({ before, after, files: [], conflicts: [], fails: null, unknown: null, secrets: null });
 
 test('a rebase moves commits, and nothing is new or gone', () => {
   const shown = rehearsal(picture([['m'], ['t2'], ['t1'], ['base']]), picture([['n2', 't2'], ['n1', 't1'], ['m'], ['base']]));
-  expect(outcome(shown)).toEqual({ added: [], moved: ['t2', 't1'], gone: [] });
+  expect(outcome(shown)).toEqual({ added: [], moved: ['t2', 't1'], gone: [], unstashed: false });
   // The new version is followed under the name of the old one.
   expect(dotKeys(shown.after).get('n2')).toBe('t2');
 });
 
 test('a picked commit is a copy, because the original stays', () => {
   const shown = rehearsal(picture([['x'], ['a']]), picture([['c', 'x'], ['x'], ['a']]));
-  expect(outcome(shown)).toEqual({ added: ['c'], moved: [], gone: [] });
+  expect(outcome(shown)).toEqual({ added: ['c'], moved: [], gone: [], unstashed: false });
   expect(dotKeys(shown.after).get('c')).toBe('c');
 });
 
@@ -30,6 +30,12 @@ test('a reset leaves commits without a branch', () => {
   expect(outcome(shown).gone).toEqual(['b']);
   expect(isStill(shown)).toBe(false);
   expect(isStill(rehearsal(shown.before, shown.before))).toBe(true);
+});
+
+test('a stash that is brought back is not a lost commit', () => {
+  const before = picture([['s'], ['a']], { 'refs/heads/topic': 'a', 'refs/stash': 's' });
+  expect(outcome(rehearsal(before, picture([['a']], { 'refs/heads/topic': 'a' })))).toEqual({ added: [], moved: [], gone: [], unstashed: true });
+  expect(outcome(rehearsal(before, before)).unstashed).toBe(false);
 });
 
 test('names are said as people say them', () => {

@@ -101,7 +101,7 @@ async fn asks_before_it_writes_and_goes_on_later() {
     // Only one at a time in the same folder, and nothing is taken over yet.
     let second = all.workspace.begin_task(&all.id, new("again")).await;
     assert_eq!(second.unwrap_err().code, "task_running");
-    let early = all.workspace.accept_task(&all.id, &task.id, "").await;
+    let early = all.workspace.accept_task(&all.id, &task.id, "", &[]).await;
     assert_eq!(early.unwrap_err().code, "task_running");
 
     let answer = all.workspace.answer_task(&all.id, &task.id, id, true);
@@ -197,7 +197,7 @@ async fn a_folder_of_its_own_becomes_a_branch() {
     let tree = ready.tree.unwrap();
     assert!(tree.branch.starts_with("task/make-it-"));
     all.workspace
-        .accept_task(&all.id, &task.id, "feat: make it")
+        .accept_task(&all.id, &task.id, "feat: make it", &[])
         .await
         .unwrap();
     assert!(!tree.folder.exists());
@@ -226,7 +226,7 @@ async fn pushes_only_when_allowed() {
             .await;
         assert_eq!(last_words(&all.until(&task.id, State::Ready).await), words);
         all.workspace
-            .accept_task(&all.id, &task.id, "")
+            .accept_task(&all.id, &task.id, "", &[])
             .await
             .unwrap();
     }
@@ -352,7 +352,7 @@ async fn a_failed_check_sends_the_agent_back_but_not_for_ever() {
     // Only what the user said is shown as said by the user.
     let said = |step: &&Step| matches!(step, Step::User { .. });
     assert_eq!(ready.steps.iter().filter(said).count(), 1);
-    let accept = all.workspace.accept_task(&all.id, &task.id, "").await;
+    let accept = all.workspace.accept_task(&all.id, &task.id, "", &[]).await;
     accept.unwrap();
 
     let task = all.begin(checked("go", "false", 1)).await;

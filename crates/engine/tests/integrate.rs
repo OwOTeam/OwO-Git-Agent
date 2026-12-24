@@ -216,7 +216,7 @@ async fn a_commit_that_became_empty_is_explained() {
     git.integrate("main", Strategy::Rebase, false)
         .await
         .unwrap();
-    git.resolve_whole("file.txt", WholeFile::Ours)
+    git.resolve_whole("file.txt", WholeFile::Ours, None)
         .await
         .unwrap();
     // Depending on its version Git drops the commit by itself or stops.
@@ -270,7 +270,7 @@ async fn a_file_deleted_on_one_side_offers_whole_choices() {
             (file.kind, file.opaque),
             (ConflictKind::DeletedByThem, true)
         );
-        git.resolve_whole("file.txt", choice).await.unwrap();
+        git.resolve_whole("file.txt", choice, None).await.unwrap();
         git.step_operation(OperationStep::Continue).await.unwrap();
         assert_eq!(repo.path.join("file.txt").exists(), exists);
     }

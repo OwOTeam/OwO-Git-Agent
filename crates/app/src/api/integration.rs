@@ -12,6 +12,7 @@ use owo_git_engine::git::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::forecast::Seen;
 use super::{App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
@@ -49,10 +50,12 @@ struct IntegrateRequest {
 
 async fn integrate(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<IntegrateRequest>,
 ) -> Reply<Value> {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     let result = git.integrate(&body.source, body.strategy, body.autostash);
     result_reply(result.await?)
 }
@@ -65,10 +68,12 @@ struct StepRequest {
 
 async fn step(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<StepRequest>,
 ) -> Reply<Value> {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     result_reply(git.step_operation(body.step).await?)
 }
 
@@ -100,17 +105,24 @@ async fn conflict_file(
 struct ResolveRequest {
     path: String,
     whole: Option<WholeFile>,
+    /// The text the user saw, for `whole`.
+    version: Option<String>,
     resolution: Option<Resolution>,
 }
 
 async fn resolve(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<ResolveRequest>,
 ) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     match (body.whole, body.resolution) {
-        (Some(whole), None) => git.resolve_whole(&body.path, whole).await?,
+        (Some(whole), None) => {
+            let version = body.version.as_deref();
+            git.resolve_whole(&body.path, whole, version).await?;
+        }
         (None, Some(resolution)) => git.resolve_file(&body.path, &resolution).await?,
         _ => return Err(EngineError::code("bad_request").into()),
     }

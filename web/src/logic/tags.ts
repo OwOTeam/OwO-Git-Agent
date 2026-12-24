@@ -6,8 +6,9 @@ import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useSignatures } from './signatures';
 import { useProjectSigning } from './signing';
+import { useRehearsed } from './rehearsed';
 import { useSecretCheck } from './secrets';
-import { useAction, useShell } from './shell';
+import { useAction, useShell, type Question } from './shell';
 
 /** Where a tag is: `other` means the remote has a different one of this name. */
 export type TagPlace = 'here' | 'published' | 'other' | 'unknown';
@@ -18,25 +19,40 @@ export function usePushTag(project: Project) {
   const { confirm } = useShell();
   const signing = useProjectSigning(project);
   const check = useSecretCheck();
-  return async (name: string): Promise<boolean> => {
+  const rehearse = useRehearsed(project);
+  return async (name: string, about?: Partial<Question>): Promise<boolean> => {
     const accepted = await check(project, { before: 'push_tags', names: [name] });
     if (!accepted) return false;
-    const send = (allow: boolean) =>
-      api.post(`/projects/${project.id}/tags/push`, { names: [name], allow_unsigned: allow, accepted });
-    try {
-      await send(false);
-    } catch (reason) {
-      if (toApiError(reason).code !== 'tag_unsigned') throw reason;
+    const act = async (headers: Record<string, string>): Promise<boolean> => {
+      const send = (allow: boolean) =>
+        api.post(`/projects/${project.id}/tags/push`, { names: [name], allow_unsigned: allow, accepted }, headers);
+      try {
+        await send(false);
+        return true;
+      } catch (reason) {
+        if (toApiError(reason).code !== 'tag_unsigned') throw reason;
+      }
       const agreed = await confirm({
         title: t('tag.push_unsigned_title', { tag: name }),
         lines: [t('tag.unsigned_text'), t(signing.data?.ready ? 'tag.push_sign_first' : 'tag.unsigned_set_up')],
         confirm: t('tag.push_anyway'),
         danger: true,
       });
-      if (!agreed) return false;
-      await send(true);
-    }
-    return true;
+      if (agreed) await send(true);
+      return agreed;
+    };
+    const done = await rehearse({
+      plan: { does: 'push_tags', names: [name] },
+      question: {
+        title: t('tag.push_title', { tag: name }),
+        lines: [t('tag.push_text')],
+        confirm: t('tag.push'),
+        ...about,
+      },
+      nothing: t('tag.push_nothing', { tag: name }),
+      act,
+    });
+    return done?.result ?? false;
   };
 }
 
@@ -44,6 +60,7 @@ export function usePushTag(project: Project) {
 export function useTags(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
   const { confirm, notify, fail } = useShell();
+  const rehearse = useRehearsed(project);
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/tags`;
   const tags = useResource(`${project.id}:${status.head}`, () => api.get<Tag[]>(base));
@@ -75,15 +92,23 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
   const create = () =>
     run('create', async () => {
       const label = name.trim();
-      if (!sign) {
-        const agreed = await confirm({
-          title: t('tag.unsigned_title', { tag: label }),
-          lines: [t('tag.unsigned_text'), t(ready ? 'tag.unsigned_turn_on' : 'tag.unsigned_set_up')],
-          confirm: t('tag.create_unsigned'),
-        });
-        if (!agreed) return;
-      }
-      await api.post(base, { name: label, message, sign });
+      const done = await rehearse({
+        plan: { does: 'tag', name: label, target: null, message },
+        question: sign
+          ? {
+              title: t('tag.create_title', { tag: label }),
+              lines: [t('tag.target'), t('tag.signed_with', { key: signing.data?.key ?? '' })],
+              confirm: t('tag.create_signed'),
+              easy: true,
+            }
+          : {
+              title: t('tag.unsigned_title', { tag: label }),
+              lines: [t('tag.unsigned_text'), t(ready ? 'tag.unsigned_turn_on' : 'tag.unsigned_set_up')],
+              confirm: t('tag.create_unsigned'),
+            },
+        act: (headers) => api.post(base, { name: label, message, sign }, headers),
+      });
+      if (!done) return;
       setName('');
       setMessage('');
       setSign(null);
@@ -125,7 +150,17 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     push,
     signTag: (tag: Tag) =>
       run(`sign:${tag.name}`, async () => {
-        await api.post(`${base}/sign`, { name: tag.name });
+        const done = await rehearse({
+          plan: { does: 'sign_tag', name: tag.name },
+          question: {
+            title: t('tag.sign_title', { tag: tag.name }),
+            lines: [t('tag.sign_text'), t('tag.signed_with', { key: signing.data?.key ?? '' })],
+            confirm: t('tag.sign_now'),
+            easy: true,
+          },
+          act: (headers) => api.post(`${base}/sign`, { name: tag.name }, headers),
+        });
+        if (!done) return;
         await refresh();
         notify({ tone: 'ok', title: t('tag.signed', { tag: tag.name }) });
       }),

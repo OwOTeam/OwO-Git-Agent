@@ -9,6 +9,7 @@ use owo_git_domain::model::RepoEntry;
 use owo_git_domain::prompt::limit;
 use owo_git_domain::proposal;
 use owo_git_domain::redact::Masked;
+use owo_git_domain::rehearsal::Rehearsal;
 use owo_git_domain::task::Outcome as Ending;
 use owo_git_domain::usage::Feature;
 use serde_json::{Value, json};
@@ -226,14 +227,20 @@ impl Turn<'_> {
             Err(why) => return Ok((Ending::Refused, why)),
         };
         let before = self.git.status().await?;
-        let rehearsal = if self.workspace.settings().rehearse.wants(operation) {
-            let wish = Wish {
-                args: args.clone(),
-                folder: self.git.path().to_owned(),
-                input: Vec::new(),
-                editor: false,
-            };
-            self.git.rehearse_wish(&wish).await?.map(Box::new)
+        let wish = Wish {
+            args: args.clone(),
+            folder: self.git.path().to_owned(),
+            input: Vec::new(),
+            editor: false,
+        };
+        let secrets = self.workspace.traces(&self.repo.id, &self.git, &wish).await;
+        let rehearse = self.workspace.settings().rehearse.wants(operation);
+        let rehearsal = if rehearse || secrets.is_some() {
+            let rehearsal = self.git.rehearse_wish(&wish).await?.unwrap_or_default();
+            Some(Box::new(Rehearsal {
+                secrets,
+                ..rehearsal
+            }))
         } else {
             None
         };

@@ -74,6 +74,15 @@ impl Git {
         self.store_backup("delete", branch, &id).await
     }
 
+    /// Remembers the commits on the remote that are about to be replaced.
+    pub(super) async fn backup_upstream(&self) -> Result<()> {
+        let Ok(id) = self.resolve("@{upstream}").await else {
+            return Ok(());
+        };
+        let branch = self.status().await?.branch.unwrap_or_default();
+        self.store_backup("push", &branch, &id).await
+    }
+
     /// Remembers uncommitted changes of tracked files.
     pub(super) async fn backup_changes(&self) -> Result<()> {
         let id = self.line(&["stash", "create", "owo-git-agent"]).await?;
@@ -145,6 +154,16 @@ impl Git {
             "delete" => {
                 self.run(&["branch", "--", &backup.branch, &backup.commit])
                     .await?;
+            }
+            // The branch here has its own commits, which must not move.
+            "push" => {
+                let known = self.branches().await?;
+                let base = format!("{}-from-remote", backup.branch);
+                let mut names = std::iter::once(base.clone())
+                    .chain((2..).map(|number| format!("{base}-{number}")));
+                let free = names.find(|name| known.iter().all(|branch| branch.name != *name));
+                let name = free.unwrap_or(base);
+                self.run(&["branch", "--", &name, &backup.commit]).await?;
             }
             _ => {
                 let current = self.status().await?.branch.unwrap_or_default();

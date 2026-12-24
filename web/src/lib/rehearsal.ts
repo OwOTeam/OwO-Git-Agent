@@ -8,18 +8,24 @@ export interface Outcome {
   moved: string[];
   /** Commits no branch leads to any more. */
   gone: string[];
+  /** The latest stash is not in the list any more. */
+  unstashed: boolean;
 }
 
 export function outcome({ before, after }: Rehearsal): Outcome {
   const old = new Set(before.dots.map((dot) => dot.id));
   const now = new Set(after.dots.map((dot) => dot.id));
+  const stash = before.pointers.find(({ name }) => name === 'refs/stash')?.commit;
   const versions = after.dots.flatMap((dot) => (dot.from && !now.has(dot.from) ? [dot.from] : []));
   return {
     // Those that were only out of sight are not new: they have no "from" and
     // another branch already led to them.
     added: after.dots.filter((dot) => !old.has(dot.id) && !versions.includes(dot.from ?? '')).map((dot) => dot.id),
     moved: versions,
-    gone: before.dots.filter((dot) => !now.has(dot.id) && !versions.includes(dot.id)).map((dot) => dot.id),
+    gone: before.dots
+      .filter((dot) => !now.has(dot.id) && !versions.includes(dot.id) && dot.id !== stash)
+      .map((dot) => dot.id),
+    unstashed: stash !== undefined && !now.has(stash),
   };
 }
 

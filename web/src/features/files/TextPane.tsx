@@ -26,8 +26,17 @@ export function Editor({ state, path, wrap }: { state: TextState; path: string; 
   );
 }
 
+interface EditProps {
+  state: TextState;
+  project: Project;
+  path: string;
+  /** Off for texts that no model should read. */
+  rewrite?: boolean;
+  children?: ReactNode;
+}
+
 /** "Edit", or "Save" and "Cancel". Saving never replaces what others wrote. */
-export function EditActions({ state, project, path, children }: { state: TextState; project: Project; path: string; children?: ReactNode }) {
+export function EditActions({ state, project, path, rewrite = true, children }: EditProps) {
   const { t } = useI18n();
   const { Button, names } = useKit();
   /** The selected lines, or the whole text. */
@@ -54,7 +63,7 @@ export function EditActions({ state, project, path, children }: { state: TextSta
         {t('common.save')}
       </Button>
       <Button onClick={() => void state.cancel()}>{t('common.cancel')}</Button>
-      <RewriteButton project={project} select={select} onUse={state.change} />
+      {rewrite && <RewriteButton project={project} select={select} onUse={state.change} />}
       <span className={`edit-keys ${names.muted}`}>{t('file.keys', { save: shortcut('S') })}</span>
     </div>
   );

@@ -49,11 +49,15 @@ test('creates a repository without pushing', async ({ page, world, outside, ui }
   }
   await page.getByRole('button', { name: 'SSH', exact: true }).click();
   await page.getByRole('button', { name: 'Create only' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Nothing is pushed for now.');
+  await dialog(page, 'Create only');
   await expect(page.getByText('Nothing was pushed yet.')).toBeVisible();
   // The project is connected, so the page of GitHub is there and pushing works.
   await expect(page.getByRole('link', { name: 'Open ann/my-shop on GitHub' })).toBeVisible();
   expect(bare.git('branch', '--list')).toBe('');
   await sync(page, ui, 'Push');
+  await expect(page.getByRole('dialog')).toContainText('Private repository');
+  await dialog(page, 'Push');
   await expect.poll(() => bare.git('branch', '--list')).toContain('main');
   expect(bare.git('rev-parse', 'main')).toBe(repo.git('rev-parse', 'HEAD'));
 });
@@ -81,6 +85,7 @@ test('signs in, creates a repository and pushes', async ({ page, world, outside 
   expect(outside.hub.created).toBeNull();
   await page.getByRole('button', { name: 'Private', exact: true }).click();
   await page.getByRole('button', { name: 'Create and push' }).click();
+  await dialog(page, 'Create and push');
   await expect(page.getByRole('link', { name: 'ann/my-shop' })).toBeVisible();
   expect(bare.git('rev-parse', 'main')).toBe(repo.git('rev-parse', 'HEAD'));
   expect(outside.hub.calls.find((line) => line.startsWith('POST /user/repos'))).toContain('"private":true');

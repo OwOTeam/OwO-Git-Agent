@@ -1,6 +1,14 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { useHelpers, useSkillPack, useTasks, type On } from './api-parts';
+import {
+  useForecast,
+  useHelpers,
+  useIgnoreRules,
+  useSecretCheck,
+  useSkillPack,
+  useTasks,
+  type On,
+} from './api-parts';
 import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
 import { talk } from './talks';
@@ -97,6 +105,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/branches');
   await on('post', '/branches', {}, { name: 'extra' });
   await on('post', '/branches/switch', {}, { name: 'topic' });
+  await useForecast(on, repo);
   await on('post', '/branches/delete', {}, { name: 'extra', force: true });
   repo.write('kept.txt', '2\n');
   await on('post', '/stashes', {}, { message: 'later' });
@@ -255,35 +264,8 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/revert', {}, { commit: 'HEAD' });
   await on('post', '/reset', {}, { commit: 'HEAD~2', mode: 'hard' });
   await on('post', '/pick', {}, { commit: 'lane@{1}~1' });
-  repo.write('secret.env', '1\n');
-  const [choice] = (await on('get', '/ignore/choices', { path: 'secret.env' })).data;
-  const rule = { place: choice.place, path: choice.path };
-  const tried = await on('post', '/ignore/trial', {}, { ...rule, text: choice.rules[0].text });
-  expect(tried.data).toEqual({ more: { paths: ['secret.env'], count: 1 }, less: { paths: [], count: 0 } });
-  const change = { ...rule, old: choice.text, new: choice.rules[0].text };
-  await on('put', '/ignore', {}, change);
-  // The view that this came from is old now.
-  expect((await on('put', '/ignore', {}, { ...change, new: 'x' })).data).toMatchObject({ code: '30207_file_changed' });
-  expect((await on('get', '/ignore')).data.files[0]).toMatchObject({ ...rule, text: choice.rules[0].text });
-  expect((await on('get', '/ignore/files')).data).toEqual({ paths: ['secret.env'], more: false });
-  expect((await on('get', '/ignore/reason', { path: 'secret.env' })).data.reason).toMatchObject({ rule: '/secret.env', line: 1 });
-  expect((await on('get', '/ignore/reason', { path: 'kept.txt' })).data).toEqual({ reason: null });
-  const untracked = await on('post', '/ignore/untrack', {}, { paths: ['kept.txt'], dry: true });
-  expect(untracked.data).toMatchObject({ code: '30117_git_outdated_view' });
-  repo.write('app.ini', 'password = never-log-this-password\n');
-  repo.git('add', 'app.ini');
-  const screened = await on('post', '/secrets/check', {}, { before: 'commit' });
-  expect(JSON.stringify(screened.data)).not.toContain('never-log-this-password');
-  const [{ id: secret, path, kind }] = screened.data.findings;
-  expect((await on('post', '/commits', {}, { message: 'x' })).data).toMatchObject({ code: '30801_secrets_found' });
-  await on('post', '/secrets/marks', {}, { marks: [{ id: secret, path, kind }] });
-  expect((await on('get', '/secrets/marks')).data).toMatchObject([{ id: secret, path: 'app.ini' }]);
-  await on('post', '/secrets/marks/remove', {}, { ids: [secret] });
-  expect((await on('post', '/secrets/check', {}, { before: 'commit' })).data.findings).toHaveLength(1);
-  repo.git('rm', '-q', '-f', 'app.ini');
-  await on('get', '/secrets/hook');
-  expect((await on('put', '/secrets/hook', {}, { on: true })).data.state).toBe('on');
-  expect((await on('put', '/secrets/hook', {}, { on: false })).data.state).toBe('off');
+  await useIgnoreRules(on, repo);
+  await useSecretCheck(on, repo);
   await on('post', '/remotes', {}, { name: 'spare', url: 'https://me:never-log-this-password@example.com/a.git' });
   const remotes = await on('get', '/remotes');
   expect(JSON.stringify(remotes.data)).not.toContain('never-log-this-password');

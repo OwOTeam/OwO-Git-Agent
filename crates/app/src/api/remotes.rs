@@ -7,6 +7,7 @@ use axum::routing::{get, post};
 use owo_git_domain::remote::Remote;
 use serde::Deserialize;
 
+use super::forecast::Seen;
 use super::{App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
@@ -76,8 +77,14 @@ async fn remove(State(app): State<App>, Path(id): Path<String>, Json(body): Json
     DONE
 }
 
-async fn prune(State(app): State<App>, Path(id): Path<String>, Json(body): Json<Named>) -> Done {
+async fn prune(
+    State(app): State<App>,
+    seen: Seen,
+    Path(id): Path<String>,
+    Json(body): Json<Named>,
+) -> Done {
     let (git, _guard) = app.workspace.git_with_remote(&id).await?;
+    git.is_still(seen.state()).await?;
     git.prune_remote(&body.name).await?;
     DONE
 }
@@ -120,10 +127,12 @@ async fn set_upstream(
 
 async fn delete_remote_branch(
     State(app): State<App>,
+    seen: Seen,
     Path(id): Path<String>,
     Json(body): Json<Named>,
 ) -> Done {
     let (git, _guard) = app.workspace.git_with_remote(&id).await?;
+    git.is_still(seen.state()).await?;
     git.delete_remote_branch(&body.name).await?;
     DONE
 }

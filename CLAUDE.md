@@ -93,7 +93,8 @@ Git 和服务：
 - “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
-- 触发 Git 的操作先演练，把结果告诉用户，同意后才执行。新功能也一样。
+- 触发 Git 的操作先演练，把结果告诉用户，同意后才执行。新功能也一样：在 `workspace/forecast/plan.rs` 的 `Plan` 里加一项，界面用 `logic/rehearsed.ts` 的 `useRehearsed`（拉取和推送用 `logic/pull.ts`、`logic/push.ts`），处理函数取 `Seen` 并在拿到锁之后调用 `is_still`。同一个操作的所有入口都要走这里，侧边栏的右键菜单就漏过一次。
+- 演练和执行必须是同一个函数。副本由 `Git::cut_off` 断开所有连接；要问远程时用 `git/rehearse/contact.rs`。
 - 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`（`useProject` 的 `refresh` 就是它），否则别的视图还显示旧内容。读取仓库的视图用 `useChanged` 登记自己的 `reload`，不要在操作里逐个刷新。
 - 测试里两个父提交、内容和时间都相同的提交，编号也相同。要比较两个提交时，先让分支有差别。
 - 智能体的两个接口都翻译成 `agents/mod.rs` 的 `Order` 和 `Event`，其他地方不要判断是哪一个。改动后用真程序跑一遍：替身测不出推送漏洞和丢失的停止，真程序测得出。
@@ -102,7 +103,7 @@ Git 和服务：
 - 新的 Git 命令要在 `domain/git_command.rs` 里归类，否则会直接放行。
 - 测试不能启动真的 Claude Code 和 Codex，会用掉使用者的额度：引擎用 `with_agents`，浏览器测试用 `OWO_GIT_AGENT_CLAUDE`、`OWO_GIT_AGENT_CODEX`，替身在 `crates/engine/tests/agents`。
 
-- 每一个会提交或推送的入口都要先经过 `Workspace::stop_secrets`，并带上用户同意的 `accepted`；界面用 `logic/secrets.ts` 的 `useSecretCheck` 询问。什么算密钥只写在 `domain/secrets`，不要在别处另写规则。
+- 每一个会提交或推送的入口都要先经过 `Workspace::stop_secrets`，并带上用户同意的 `accepted`；界面用 `logic/secrets.ts` 的 `useSecretCheck` 询问。什么算密钥只写在 `domain/secrets`，不要在别处另写规则。智能体和“问 AI”的命令走 `Workspace::traces`，结果放进 `Rehearsal.secrets`。
 - 找到的密钥只在 `PatchReader` 和 `screening.rs` 里经过。不进日志、错误和接口，要给人看只用 `hint`。
 - 测试里的假密钥要拼起来写（`format!("ghp_{…}")`），否则 CI 里的 gitleaks 会拦下。
 

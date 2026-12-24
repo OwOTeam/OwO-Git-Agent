@@ -42,7 +42,7 @@ export async function signInFromAddress(): Promise<string | null> {
   return values.get('project');
 }
 
-type Headers = Record<string, string>;
+export type Headers = Record<string, string>;
 
 async function send(method: string, path: string, body?: unknown, signal?: AbortSignal, more?: Headers) {
   const headers: Headers = { ...more };
@@ -86,7 +86,7 @@ type Query = Record<string, string | number | boolean | null | undefined>;
 export const api = {
   get: <T>(path: string, query?: Query, headers?: Headers, signal?: AbortSignal) =>
     request<T>('GET', withQuery(path, query), undefined, headers, signal),
-  post: <T = void>(path: string, body: unknown = {}) => request<T>('POST', path, body),
+  post: <T = void>(path: string, body: unknown = {}, headers?: Headers) => request<T>('POST', path, body, headers),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   remove: <T = void>(path: string) => request<T>('DELETE', path),
   bytes: async (path: string, query?: Query, headers?: Headers) =>

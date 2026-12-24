@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::git_command::{Effect, Operation, effect, only_git, written};
-use owo_git_domain::rehearsal::Rehearsal;
+use owo_git_domain::rehearsal::{Rehearsal, Traces};
 use owo_git_domain::task::{Permission, State, Step};
 use tokio::sync::oneshot;
 
@@ -21,7 +21,10 @@ const PATIENCE: Duration = Duration::from_secs(100);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
-    Go,
+    Go {
+        /// The user knows whether there are secrets in it.
+        checked: bool,
+    },
     /// The reason is for the agent.
     No(&'static str),
     /// The user has not decided yet.
@@ -35,7 +38,7 @@ impl Workspace {
         let live = live.ok_or_else(|| EngineError::code("signed_out"))?;
         live.is_guarded.store(true, Ordering::Relaxed);
         let operation = match effect(&wish.args) {
-            Effect::Looks => return Ok(Verdict::Go),
+            Effect::Looks => return Ok(Verdict::Go { checked: false }),
             Effect::Does(operation) => operation,
             Effect::Unknown => Operation::Other,
         };
@@ -58,16 +61,24 @@ impl Workspace {
         // What an agent does elsewhere, such as in the folder of a test, is not
         // rehearsed. But nothing that was promised to be asked about is left out.
         let here = git.is_meant_by(&wish).await;
-        if owed || (here && self.settings().rehearse.wants(operation)) {
-            let verdict = self.ask_about_wish(&live, &git, operation, &wish).await?;
-            if verdict != Verdict::Go {
+        // Secrets are a reason to ask even if the user does not want to be asked
+        // about this kind of command.
+        let secrets = if here {
+            self.traces(&live.project(), &git, &wish).await
+        } else {
+            None
+        };
+        if owed || secrets.is_some() || (here && self.settings().rehearse.wants(operation)) {
+            let ask = self.ask_about_wish(&live, &git, operation, &wish, secrets);
+            let verdict = ask.await?;
+            if !matches!(verdict, Verdict::Go { .. }) {
                 return Ok(verdict);
             }
         }
         if here {
             git.keep_before(operation, &wish.args).await?;
         }
-        Ok(Verdict::Go)
+        Ok(Verdict::Go { checked: here })
     }
 
     async fn ask_about_wish(
@@ -76,6 +87,7 @@ impl Workspace {
         git: &Git,
         operation: Operation,
         wish: &Wish,
+        secrets: Option<Traces>,
     ) -> Result<Verdict> {
         let id = name_of(wish);
         // The same command again: the answer may have come in between.
@@ -86,10 +98,11 @@ impl Workspace {
             Some(answer) => answer,
             None => {
                 let rehearsal = git.rehearse_wish(wish).await?;
-                let rehearsal = rehearsal.unwrap_or_else(|| Rehearsal {
+                let mut rehearsal = rehearsal.unwrap_or_else(|| Rehearsal {
                     unknown: Some("elsewhere".to_owned()),
                     ..Rehearsal::default()
                 });
+                rehearsal.secrets = secrets;
                 live.ask_git(&id, operation, &written(&wish.args), rehearsal)?
             }
         };
@@ -127,7 +140,7 @@ impl Workspace {
 
 fn verdict(allowed: bool) -> Verdict {
     if allowed {
-        Verdict::Go
+        Verdict::Go { checked: true }
     } else {
         Verdict::No("The user looked at the preview and said no. Do not try another way.")
     }

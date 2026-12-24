@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
-use crate::git::{ConfigScope, Git, NewTag};
+use crate::git::{ConfigScope, Git};
 use crate::gpg::Gpg;
 
 const KEY: &str = "user.signingkey";
@@ -133,24 +133,22 @@ impl Workspace {
         self.git(id)?.signatures(objects).await
     }
 
-    pub async fn create_tag(&self, id: &str, tag: &NewTag) -> Result<()> {
-        let (git, _guard) = self.git_exclusive(id).await?;
-        git.create_tag(tag).await
-    }
-
     pub async fn push_tags(
         &self,
         id: &str,
         names: &[String],
         allow_unsigned: bool,
         accepted: &[String],
+        seen: Option<&str>,
     ) -> Result<()> {
         let _remote = self.remote_locks.wait(id).await;
+        let git = self.git(id)?;
+        git.is_still(seen).await?;
         let before = Before::PushTags {
             names: names.to_vec(),
         };
         self.stop_secrets(id, &before, accepted).await?;
-        self.git(id)?.push_tags(names, allow_unsigned).await
+        git.push_tags(names, allow_unsigned).await
     }
 
     /// Settings for all projects are read outside of any repository.

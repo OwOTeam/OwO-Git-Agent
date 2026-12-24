@@ -78,7 +78,7 @@ async fn wish(
     };
     let token = bearer(&headers).unwrap_or_default();
     reply(match app.workspace.git_wish(token, wish).await? {
-        Verdict::Go => json!({ "verdict": "go" }),
+        Verdict::Go { checked } => json!({ "verdict": "go", "checked": checked }),
         Verdict::Wait => json!({ "verdict": "wait" }),
         Verdict::No(reason) => json!({ "verdict": "no", "reason": reason }),
     })

@@ -12,7 +12,7 @@ const NAME: &str = "pre-commit";
 /// Tells our file from one somebody else wrote.
 const MARK: &str = "# OwO! Git Agent: secrets";
 /// Set for commits from this program, which has asked already.
-pub(super) const CHECKED: &str = "OWO_GIT_AGENT_CHECKED";
+pub const CHECKED: &str = "OWO_GIT_AGENT_CHECKED";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]

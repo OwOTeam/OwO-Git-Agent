@@ -1,5 +1,6 @@
 import { CheckCircle2, TriangleAlert, X } from 'lucide-react';
 import { QuestionBody } from '../../features/QuestionBody';
+import { hasPictures } from '../../features/rehearsal/Pictures';
 import { useQuestion } from '../../logic/question';
 import { useShell, type Shell } from '../../logic/shell';
 import { useI18n } from '../../i18n';
@@ -75,7 +76,7 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
   return (
     <Dialog
       title={question.title}
-      size="small"
+      size={hasPictures(question.forecast?.rehearsal) ? 'wide' : question.forecast ? 'medium' : 'small'}
       onClose={state.cancel}
       footer={
         <>

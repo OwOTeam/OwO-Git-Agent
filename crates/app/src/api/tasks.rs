@@ -120,6 +120,9 @@ struct Acceptance {
     /// Commit message for what is not committed yet in a folder of its own.
     #[serde(default)]
     message: String,
+    /// Findings the user has seen and accepts.
+    #[serde(default)]
+    accepted: Vec<String>,
 }
 
 async fn accept(
@@ -127,7 +130,9 @@ async fn accept(
     Path((id, task)): Place,
     Json(body): Json<Acceptance>,
 ) -> Reply<Task> {
-    reply(app.workspace.accept_task(&id, &task, &body.message).await?)
+    let Acceptance { message, accepted } = body;
+    let done = app.workspace.accept_task(&id, &task, &message, &accepted);
+    reply(done.await?)
 }
 
 async fn discard(State(app): State<App>, Path((id, task)): Place) -> Reply<Task> {

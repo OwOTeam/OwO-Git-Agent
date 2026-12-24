@@ -68,7 +68,8 @@ async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> 
         Some(Command::Install { shell }) => return install::install(shell.as_deref()),
         Some(Command::Uninstall) => return install::uninstall(),
         Some(Command::Open(options)) => options,
-        Some(Command::Serve | Command::Replace(_) | Command::Mcp | Command::CheckSecrets) | None => default,
+        Some(Command::Serve | Command::Replace(_) | Command::Mcp | Command::CheckSecrets)
+        | None => default,
     };
     launch::open(port, &options).await
 }

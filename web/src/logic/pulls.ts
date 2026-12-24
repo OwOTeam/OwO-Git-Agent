@@ -7,12 +7,12 @@ import type { HubProps } from './hosting';
 import { useComment, useEntries, type ListState } from './issues';
 import { useLively, usePages } from './pages';
 import { isOver } from './runs';
-import { usePush } from './secrets';
+import { usePush } from './push';
 import { useAction, useShell } from './shell';
 
 export function usePulls({ project, repository, status, refresh }: HubProps) {
   const { t } = useI18n();
-  const { confirm, notify } = useShell();
+  const { notify } = useShell();
   const push = usePush(project);
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/github/pulls`;
@@ -35,13 +35,12 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
       return await send();
     } catch (reason) {
       if (toApiError(reason).code !== 'branch_not_pushed') throw reason;
-      const agreed = await confirm({
+      const about = {
         title: t('pull.push_title', { branch: head! }),
         lines: [t('pull.push_text')],
         confirm: t('pull.push'),
-      });
-      if (!agreed) return null;
-      const pushed = await push().finally(refresh);
+      };
+      const pushed = await push({ about }).finally(refresh);
       return pushed ? send() : null;
     }
   };

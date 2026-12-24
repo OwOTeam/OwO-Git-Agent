@@ -7,6 +7,7 @@ mod board;
 mod branches;
 mod changes;
 mod chats;
+mod forecast;
 mod github;
 mod history;
 mod hosting;
@@ -19,8 +20,8 @@ mod program;
 mod projects;
 mod remotes;
 mod rewrite;
-mod services;
 mod secrets;
+mod services;
 mod settings;
 mod signing;
 mod skill_pack;
@@ -105,6 +106,7 @@ pub fn router(app: App) -> Router {
         .merge(projects::routes())
         .merge(changes::routes())
         .merge(chats::routes())
+        .merge(forecast::routes())
         .merge(history::routes())
         .merge(past::routes())
         .merge(program::routes())

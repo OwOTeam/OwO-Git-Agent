@@ -8,13 +8,13 @@
 
 mod contact;
 mod copy;
+mod moment;
+mod stage;
 
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::git_command::{Effect, Operation, Parts, effect, parts};
-use owo_git_domain::history::{Commit, LOG_FORMAT, parse_log};
-use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal, Touched, draw, moved};
-use owo_git_domain::status::{ChangeKind, FileChange};
+use owo_git_domain::rehearsal::Rehearsal;
 use owo_git_domain::trial;
 
 use super::Git;
@@ -69,15 +69,7 @@ impl Git {
         };
         let before = self.moment().await?;
         let operation = effect(&wish.args);
-        let still = |why: &str| {
-            let (picture, _) = draw(&before, &before, &[]);
-            Rehearsal {
-                before: picture.clone(),
-                after: picture,
-                unknown: Some(why.to_owned()),
-                ..Rehearsal::default()
-            }
-        };
+        let still = |why: &str| Git::still(&before, Some(why));
         let own_settings = options.iter().any(|word| {
             matches!(word.as_str(), "-c" | "--config-env") || word.starts_with("--config-env=")
         });
@@ -121,69 +113,36 @@ impl Git {
         if operation == Effect::Does(Operation::Pull) {
             let (now, fails) = self.fetched(&[], &before).await?;
             if fails.is_some() {
-                let (picture, _) = draw(&before, &before, &[]);
                 return Ok(Some(Rehearsal {
-                    before: picture.clone(),
-                    after: picture,
-                    fails,
-                    ..Rehearsal::default()
+                    fails: fails.map(|refused| refused.detail),
+                    ..Git::still(&before, None)
                 }));
             }
             start.pointers = now.pointers;
         }
-        let files = self.snapshot().await?;
-        let listed = self
-            .run(&["ls-tree", "-r", "-z", "--name-only", &files])
-            .await?;
-        if listed.iter().filter(|byte| **byte == 0).count() > MOST_FILES {
+        let Some(stage) = self.stage_for_trial(&start).await? else {
             return Ok(Some(still("too_large")));
-        }
-        let folder = tempfile::tempdir()?;
-        let copy = self
-            .copy_to(&folder.path().join("copy"), &files, &start)
-            .await?;
+        };
         let (name, rest) = without_contact(name, rest, &others);
         let here = self.path().to_string_lossy();
-        let there = copy.path().to_string_lossy().into_owned();
+        let there = stage.path();
         let translate = |word: &String| word.replace(here.as_ref(), &there);
         let mut args = vec![name.to_owned()];
         args.extend(rest.iter().map(translate));
 
-        let at = Git::new(copy.path().join(inside));
+        let at = stage.git.below(&inside);
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let quiet = [
-            // Nothing may leave the computer or come from outside.
-            ("GIT_ALLOW_PROTOCOL", "none"),
-            ("GIT_NO_LAZY_FETCH", "1"),
-            ("GIT_LFS_SKIP_SMUDGE", "1"),
-            ("GIT_LITERAL_PATHSPECS", "0"),
-        ];
+        let quiet = [("GIT_LITERAL_PATHSPECS", "0")];
         let output = at
             .execute(&words, Some(&wish.input), &quiet, Network::None)
             .await?;
-        let conflicts: Vec<String> = copy
-            .status()
-            .await?
-            .conflicts
-            .into_iter()
-            .map(|conflict| conflict.path)
-            .collect();
-        let fails = (!output.status.success() && conflicts.is_empty()).then(|| {
+        let after = stage.git.moment().await?;
+        let mut rehearsal = self.outcome(stage, &before, after).await?;
+        if !output.status.success() && rehearsal.conflicts.is_empty() {
             let failure = super::run::failure(&output);
-            failure.detail.replace(&there, &here)
-        });
-        let after = copy.moment().await?;
-        let touched = copy.touched(&files).await?;
-        let commits = copy.around(&before, &after).await?;
-        let (before, after) = draw(&before, &after, &commits);
-        Ok(Some(Rehearsal {
-            before,
-            after,
-            files: touched,
-            conflicts,
-            fails,
-            unknown: None,
-        }))
+            rehearsal.fails = Some(failure.detail.replace(&there, &here));
+        }
+        Ok(Some(rehearsal))
     }
 
     /// Whether a command talks to a remote of the project, or to the project
@@ -197,7 +156,7 @@ impl Git {
     }
 
     /// An unfinished rebase can have programs in its list of steps.
-    async fn goes_on_quietly(&self) -> Result<bool> {
+    pub async fn goes_on_quietly(&self) -> Result<bool> {
         let mut found = Vec::new();
         for name in ["rebase-merge/git-rebase-todo", "rebase-merge/strategy"] {
             let path = self.line(&["rev-parse", "--git-path", name]).await?;
@@ -233,90 +192,6 @@ impl Git {
         let own = self.path().canonicalize().ok()?;
         (Path::new(top).canonicalize().ok()? == own).then(|| prefix.trim_end().into())
     }
-
-    /// Where all branches, tags and stashes point now.
-    async fn moment(&self) -> Result<Moment> {
-        let args = [
-            "for-each-ref",
-            "--format=%(objectname) %(refname)",
-            "refs/heads",
-            "refs/remotes",
-            "refs/tags",
-            "refs/stash",
-        ];
-        let output = self.run(&args).await?;
-        let text = String::from_utf8_lossy(&output);
-        let pointers = text.lines().filter_map(|line| {
-            let (commit, name) = line.split_once(' ')?;
-            Some(Pointer {
-                name: name.to_owned(),
-                commit: commit.to_owned(),
-            })
-        });
-        let status = self.status().await?;
-        let list =
-            |files: Vec<FileChange>| files.into_iter().take(LISTED_FILES).map(touch).collect();
-        let branch = self.line(&["symbolic-ref", "--quiet", "HEAD"]).await.ok();
-        let short = |name: String| name.trim_start_matches("refs/heads/").to_owned();
-        Ok(Moment {
-            pointers: pointers.collect(),
-            head: self.head().await,
-            branch: branch.map(short),
-            unstaged: list(status.unstaged),
-            staged: list(status.staged),
-        })
-    }
-
-    async fn touched(&self, files: &str) -> Result<Vec<Touched>> {
-        let now = self.snapshot().await?;
-        let changes = self.changed_between(files, &now).await?;
-        Ok(changes.into_iter().take(LISTED_FILES).map(touch).collect())
-    }
-
-    /// The commits both moments differ in, and the one they have in common.
-    async fn around(&self, before: &Moment, after: &Moment) -> Result<Vec<Commit>> {
-        let moved = moved(before, after);
-        let mut tips: Vec<&str> = [&before.head, &after.head]
-            .into_iter()
-            .flatten()
-            .map(String::as_str)
-            .collect();
-        for moment in [before, after] {
-            let pointers = moment.pointers.iter();
-            let gone = pointers.filter(|p| moved.contains(&p.name));
-            // A stash is a merge with commits of its own, which say nothing.
-            let gone = gone.filter(|p| p.name != "refs/stash");
-            tips.extend(gone.map(|p| p.commit.as_str()));
-        }
-        tips.sort_unstable();
-        tips.dedup();
-        if tips.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut args = vec!["merge-base", "--octopus"];
-        args.extend(&tips);
-        let base = self.line(&args).await.ok();
-        let rest = base.map(|base| format!("^{base}^@"));
-        let mut args = vec!["log", "-z", LOG_FORMAT, "--topo-order", "--max-count=60"];
-        args.extend(&tips);
-        args.extend(rest.as_deref());
-        args.push("--");
-        Ok(parse_log(&self.run(&args).await?))
-    }
-}
-
-fn touch(file: FileChange) -> Touched {
-    let kind = match file.kind {
-        ChangeKind::Added => 'A',
-        ChangeKind::Modified => 'M',
-        ChangeKind::Deleted => 'D',
-        ChangeKind::Renamed => 'R',
-        ChangeKind::Copied => 'C',
-        ChangeKind::TypeChanged => 'T',
-        ChangeKind::Untracked => 'U',
-    };
-    let path = file.path;
-    Touched { kind, path }
 }
 
 /// The copy cannot reach the remote. What came before is already in it.

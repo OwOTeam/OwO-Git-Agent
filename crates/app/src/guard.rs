@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use owo_git_domain::git_command::{Effect, Operation, effect, parts};
 use owo_git_engine::Result;
+use owo_git_engine::git::CHECKED;
 use serde_json::{Value, json};
 
 const URL: &str = "OWO_GIT_AGENT_TASK_URL";
@@ -64,7 +65,7 @@ pub async fn run() -> ExitCode {
     let operation = match effect(&words) {
         Effect::Looks => {
             greet();
-            return start(&git, &args, None, false);
+            return start(&git, &args, None, &[]);
         }
         Effect::Does(operation) => operation,
         // Whatever it is, somebody has to look at it.
@@ -73,7 +74,7 @@ pub async fn run() -> ExitCode {
     // Agents keep lists of files of their own, which are not the user's.
     let own_index = std::env::var_os("GIT_INDEX_FILE").is_some();
     if std::env::var_os(INSIDE).is_some() || (own_index && operation == Operation::Stage) {
-        return start(&git, &args, None, false);
+        return start(&git, &args, None, &[]);
     }
     let input = reads_input(&words).then(|| {
         let mut input = Vec::new();
@@ -81,10 +82,12 @@ pub async fn run() -> ExitCode {
         input
     });
     match ask(&words, input.as_deref().unwrap_or_default()).await {
-        Answer::Go => start(&git, &args, input, true),
+        // The hook would only ask about the same secrets once more.
+        Answer::Go { checked: true } => start(&git, &args, input, &[INSIDE, CHECKED]),
+        Answer::Go { .. } => start(&git, &args, input, &[INSIDE]),
         // Nothing in `.git` can be changed from in there, and the agent has to
         // ask to get out. Then this program is called again.
-        Answer::Sandbox if operation != Operation::Clean => start(&git, &args, input, true),
+        Answer::Sandbox if operation != Operation::Clean => start(&git, &args, input, &[INSIDE]),
         Answer::Sandbox => {
             eprintln!("fatal: Operation not permitted. This has to run outside of the sandbox.");
             ExitCode::from(REFUSED)
@@ -104,7 +107,7 @@ pub async fn run() -> ExitCode {
 }
 
 enum Answer {
-    Go,
+    Go { checked: bool },
     No(String),
     Wait,
     Sandbox,
@@ -171,7 +174,9 @@ async fn ask(args: &[String], input: &[u8]) -> Answer {
     };
     let answer: Value = answer.json().await.unwrap_or_default();
     match answer["verdict"].as_str() {
-        Some("go") => Answer::Go,
+        Some("go") => Answer::Go {
+            checked: answer["checked"] == true,
+        },
         Some("wait") => Answer::Wait,
         Some("no") => Answer::No(answer["reason"].as_str().unwrap_or_default().to_owned()),
         // An error of the service, such as a folder that is gone.
@@ -249,12 +254,10 @@ fn real_git() -> Option<PathBuf> {
 }
 
 /// `agreed`: what this command starts itself belongs to it, such as hooks.
-fn start(git: &Path, args: &[OsString], input: Option<Vec<u8>>, agreed: bool) -> ExitCode {
+fn start(git: &Path, args: &[OsString], input: Option<Vec<u8>>, said: &[&str]) -> ExitCode {
     let mut command = Command::new(git);
     command.args(args);
-    if agreed {
-        command.env(INSIDE, "1");
-    }
+    command.envs(said.iter().map(|name| (name, "1")));
     let Some(input) = input else {
         return end(command.status());
     };

@@ -1,10 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { check } from './checks';
-import { call, expect, open, test, type Repo, type World } from './world';
+import { agree, call, expect, open, test, type Repo, type World } from './world';
 
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).click();
 const dialog = (page: Page) => page.getByRole('dialog');
-const agree = (page: Page, name: string) => dialog(page).last().getByRole('button', { name, exact: true }).click();
 
 /** Opens the menu of a row and chooses from it. */
 async function choose(page: Page, row: Locator, name: string | RegExp) {
@@ -137,6 +136,7 @@ test('commits have a menu: branch, copy, undo, move back', async ({ page, world 
 
   await choose(page, commit(page, 'feat: two'), 'New branch here');
   await dialog(page).getByLabel('Name').fill('from-two');
+  await agree(page, 'Next');
   await agree(page, 'Create');
   await expect(commit(page, 'feat: two')).toContainText('from-two');
   await expect.poll(() => repo.git('branch', '--show-current')).toBe('from-two');
@@ -154,6 +154,8 @@ test('commits have a menu: branch, copy, undo, move back', async ({ page, world 
 
   await choose(page, commit(page, 'feat: one'), /reset/);
   await dialog(page).getByText('Keep the changes, not staged').click();
+  await agree(page, 'Next');
+  await expect(dialog(page)).toContainText('3 commits are no longer on any branch, a backup is kept');
   await agree(page, 'Move back');
   await expect.poll(() => subjects(repo)).toEqual(['feat: one']);
   expect(repo.read('two.txt')).toBe('two\n');
@@ -165,6 +167,7 @@ test('commits have a menu: branch, copy, undo, move back', async ({ page, world 
   const steps = dialog(page).getByRole('listitem');
   await expect(steps.first()).toContainText('Moved back');
   await steps.nth(1).getByRole('button', { name: 'Back to this' }).click();
+  await agree(page, 'Next');
   await agree(page, 'Move back');
   await expect.poll(() => subjects(repo).length).toBe(5);
 });
@@ -187,6 +190,7 @@ test('tidies up commits before the first push', async ({ page, world }) => {
   await dialog(page).last().getByLabel('Commit message').fill('feat: two and four');
   await agree(page, 'Save');
   await dialog(page).getByRole('button', { name: 'Apply' }).click();
+  await expect(dialog(page)).toHaveCount(2);
   await agree(page, 'Apply');
   await expect.poll(() => subjects(repo)).toEqual(['feat: two and four', 'feat: three', 'feat: one']);
   expect(repo.git('show', '--name-only', '--format=', 'HEAD').split('\n')).toEqual(['four.txt', 'two.txt']);
@@ -248,9 +252,11 @@ test('offers only what makes sense: no merge on the same commit, no stash withou
   repo.write('b.txt', '1\n');
   await expect(put).toBeEnabled();
   await put.click();
+  await agree(page, 'Put aside');
   await expect(put).toBeDisabled();
   // What was put aside before can still come back.
   await page.getByRole('button', { name: 'Bring back' }).click();
+  await agree(page, 'Bring back');
   await expect.poll(() => repo.git('status', '--porcelain')).toBe('?? b.txt');
 });
 

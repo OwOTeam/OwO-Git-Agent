@@ -3,8 +3,10 @@ import { api } from '../api/client';
 import type { Card, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, announceUsage } from '../lib/changed';
+import { useKept } from '../lib/kept';
 import { sameContent, useResource } from '../lib/useResource';
 import { takeHandover, useHandover } from './handover';
+import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 
 export const isActive = (state: TaskState) => state === 'working' || state === 'asking';
@@ -26,8 +28,9 @@ export function useTasks(project: Project) {
   const base = `/projects/${project.id}/tasks`;
   const list = useResource(base, () => api.get<TaskSummary[]>(base), 3000, sameContent);
   const [chosen, choose] = useState<string | null>(null);
-  const [writing, setWriting] = useState(false);
-  const [text, setText] = useState('');
+  const [draft, setDraft] = useKept<{ text: string; card: Card | null }>(`task:${project.id}`, { text: '', card: null });
+  const { text } = draft;
+  const [writing, setWriting] = useState(text !== '');
   const [choice, setChoice] = useState(() => remembered(project, settings.default_agent ?? 'codex'));
   const change = (part: Partial<Choice>) => {
     const next = { ...choice, ...part };
@@ -36,14 +39,12 @@ export function useTasks(project: Project) {
   };
   const [checks, setChecks] = useState(project.check !== null);
   const [check, setCheck] = useState<TaskCheck>(project.check ?? { command: '', rounds: 2 });
-  const [card, setCard] = useState<Card>();
   const take = useCallback(() => {
     const handover = takeHandover(project.id);
     if (!handover) return;
-    setText(handover.text);
-    setCard(handover.card);
+    setDraft({ text: handover.text, card: handover.card ?? null });
     setWriting(true);
-  }, [project.id]);
+  }, [project.id, setDraft]);
   useEffect(take, [take]);
   useHandover(project.id, take);
   const begin = () =>
@@ -53,9 +54,8 @@ export function useTasks(project: Project) {
       if (!task) return;
       // From here on it exists. What follows can fail, but nobody should have a
       // reason to start it a second time.
-      const given = card;
-      setCard(undefined);
-      setText('');
+      const given = draft.card;
+      setDraft({ text: '', card: null });
       setWriting(false);
       choose(task.id);
       await list.reload();
@@ -91,7 +91,7 @@ export function useTasks(project: Project) {
     writing: writing || (list.data !== undefined && !all.length),
     setWriting,
     text,
-    setText,
+    setText: (text: string) => setDraft((old) => ({ ...old, text })),
     choice,
     change,
     checks,
@@ -116,7 +116,8 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   const state = task.data?.state;
   const active = state !== undefined && isActive(state);
   useEffect(() => setPace(active || state === undefined ? 1000 : 5000), [active, state]);
-  const [words, setWords] = useState('');
+  const [words, setWords] = useKept(`words:${id}`, '');
+  const check = useSecretCheck();
 
   // The files are looked at when the agent rests, and shown to be final then.
   const open = state !== undefined && !isClosed(state);
@@ -155,26 +156,29 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   }, [reload, onChanged]);
   const act = (name: string, work: () => Promise<unknown>) => run(name, () => work().finally(after));
 
-  const accept = async () => {
-    const tree = task.data?.tree;
-    let message = '';
-    if (tree) {
-      const answer = await ask({
-        title: t('task.accept_title'),
-        lines: [t('task.accept_text', { branch: tree.branch })],
-        input: { label: t('task.message'), value: task.data!.title, lines: 3 },
-        confirm: t('task.accept'),
-        easy: true,
-      });
-      if (!answer) return;
-      message = answer.text;
-    }
-    await act('accept', async () => {
-      await api.post(`${base}/accept`, { message });
+  const accept = () =>
+    act('accept', async () => {
+      const tree = task.data?.tree;
+      let message = '';
+      let accepted: string[] = [];
+      if (tree) {
+        const seen = await check(project, { before: 'task', task: id });
+        if (!seen) return;
+        accepted = seen;
+        const answer = await ask({
+          title: t('task.accept_title'),
+          lines: [t('task.accept_text', { branch: tree.branch })],
+          input: { label: t('task.message'), value: task.data!.title, lines: 3 },
+          confirm: t('task.accept'),
+          easy: true,
+        });
+        if (!answer) return;
+        message = answer.text;
+      }
+      await api.post(`${base}/accept`, { message, accepted });
       announce(project.id);
       notify({ tone: 'ok', title: t(tree ? 'task.accepted_branch' : 'task.accepted', { branch: tree?.branch ?? '' }) });
     });
-  };
   const discard = async () => {
     const agreed = await confirm({
       title: t('task.discard_title'),

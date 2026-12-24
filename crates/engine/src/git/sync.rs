@@ -35,6 +35,14 @@ impl Git {
     /// have new commits nothing is changed: the interface then shows the
     /// merge-or-rebase preview.
     pub async fn pull(&self) -> Result<()> {
+        if self.look_for_news().await? {
+            self.forward().await?;
+        }
+        Ok(())
+    }
+
+    /// Asks the remote. False if there is nothing new for the current branch.
+    pub async fn look_for_news(&self) -> Result<bool> {
         let status = self.status().await?;
         if status.upstream.is_none() || status.upstream_gone {
             return Err(EngineError::code("git_no_upstream"));
@@ -42,11 +50,16 @@ impl Git {
         self.fetch(false).await?;
         let status = self.status().await?;
         if status.behind == 0 {
-            return Ok(());
+            return Ok(false);
         }
         if status.ahead > 0 {
             return Err(EngineError::code("git_diverged"));
         }
+        Ok(true)
+    }
+
+    /// Moves the current branch to where its remote branch is known to be.
+    pub async fn forward(&self) -> Result<()> {
         self.backup("pull").await?;
         self.run(&["merge", "--ff-only", "--quiet", "@{upstream}"])
             .await?;
@@ -74,20 +87,34 @@ impl Git {
 
     /// Pushes the current branch, and sets its upstream the first time.
     pub async fn push(&self, mode: PushMode) -> Result<()> {
+        let words = self.words_to_push(mode).await?;
+        if mode == PushMode::ForceWithLease {
+            self.backup_upstream().await?;
+        }
+        self.send(&words).await
+    }
+
+    /// The options and names for `git push`, for a trial and for real.
+    pub async fn words_to_push(&self, mode: PushMode) -> Result<Vec<String>> {
         let status = self.status().await?;
         let branch = status
             .branch
             .ok_or_else(|| EngineError::code("git_detached"))?;
-        let mut args = vec!["push", "--quiet"];
+        let mut words = Vec::new();
         if mode == PushMode::ForceWithLease {
-            args.extend(["--force-with-lease", "--force-if-includes"]);
+            words.extend(["--force-with-lease", "--force-if-includes"].map(str::to_owned));
         }
-        let remote;
-        let target = format!("refs/heads/{branch}");
         if status.upstream.is_none() || status.upstream_gone {
-            remote = self.default_remote().await?;
-            args.extend(["--set-upstream", &remote, &target]);
+            words.push("--set-upstream".to_owned());
+            words.push(self.default_remote().await?);
+            words.push(format!("refs/heads/{branch}"));
         }
+        Ok(words)
+    }
+
+    pub(super) async fn send(&self, words: &[String]) -> Result<()> {
+        let mut args = vec!["push", "--quiet"];
+        args.extend(words.iter().map(String::as_str));
         self.run_network(&args, Network::Foreground).await?;
         Ok(())
     }
@@ -98,7 +125,7 @@ impl Git {
     }
 
     /// `origin`, or the only remote there is.
-    pub(super) async fn default_remote(&self) -> Result<String> {
+    pub async fn default_remote(&self) -> Result<String> {
         let remotes = self.line(&["remote"]).await?;
         let mut names = remotes.lines();
         if remotes.lines().any(|name| name == "origin") {

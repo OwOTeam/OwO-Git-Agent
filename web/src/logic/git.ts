@@ -2,8 +2,10 @@ import { api } from '../api/client';
 import type { Branch, Commit, Outcome, Project, Remote } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
+import type { Plan } from '../api/forecast';
 import { useCopy } from './copy';
-import { useAction, useShell } from './shell';
+import { useRehearsed } from './rehearsed';
+import { useAction, useShell, type Question } from './shell';
 
 const short = (id: string) => id.slice(0, 8);
 
@@ -14,69 +16,109 @@ const short = (id: string) => id.slice(0, 8);
 export function useGit(project: Project) {
   const { t } = useI18n();
   const { ask, confirm, notify } = useShell();
+  const rehearse = useRehearsed(project);
   const { busy, run } = useAction();
   const base = `/projects/${project.id}`;
 
+  const say = (outcome: unknown, done: string) => {
+    const stopped = (outcome as Outcome | undefined)?.result === 'conflicts';
+    notify({ tone: stopped ? 'attention' : 'ok', title: stopped ? t('operation.next_conflict') : done });
+  };
   const act = (name: string, action: () => Promise<unknown>, done: string) =>
-    run(name, async () => {
+    run(name, () =>
+      action()
+        .then((outcome) => say(outcome, done))
+        .finally(() => announce(project.id)),
+    );
+  /** Shows first what will happen. False if it did not. `nothing` is said if there is nothing to do. */
+  const carry = async (
+    plan: Plan,
+    question: Question,
+    { path, body = plan, done, nothing }: { path: string; body?: object; done: string; nothing?: string },
+  ): Promise<boolean> => {
+    let worked = false;
+    await run(plan.does, async () => {
       try {
-        const outcome = (await action()) as Outcome | undefined;
-        const stopped = outcome?.result === 'conflicts';
-        notify({ tone: stopped ? 'attention' : 'ok', title: stopped ? t('operation.next_conflict') : done });
+        const answer = await rehearse({
+          plan,
+          question,
+          nothing,
+          act: (headers) => api.post<unknown>(`${base}/${path}`, body, headers),
+        });
+        if (answer) say(answer.result, done);
+        worked = answer !== null;
       } finally {
         announce(project.id);
       }
     });
+    return worked;
+  };
   const copy = useCopy();
 
-  const pick = async (commit: Commit) => {
-    const agreed = await confirm({
-      title: t('git.pick_title'),
-      lines: [t('git.pick_text')],
-      items: [`${short(commit.id)} ${commit.subject}`],
-      confirm: t('git.pick'),
-      easy: true,
-    });
-    if (agreed) await act('pick', () => api.post(`${base}/pick`, { commit: commit.id }), t('git.picked'));
-  };
-  const revert = async (commit: Commit) => {
-    const agreed = await confirm({
-      title: t('git.revert_title'),
-      lines: [t('git.revert_text')],
-      items: [`${short(commit.id)} ${commit.subject}`],
-      confirm: t('git.revert'),
-      easy: true,
-    });
-    if (agreed) await act('revert', () => api.post(`${base}/revert`, { commit: commit.id }), t('git.reverted'));
-  };
+  const pick = (commit: Commit) =>
+    carry(
+      { does: 'pick', commit: commit.id },
+      {
+        title: t('git.pick_title'),
+        lines: [t('git.pick_text')],
+        items: [`${short(commit.id)} ${commit.subject}`],
+        confirm: t('git.pick'),
+        easy: true,
+      },
+      { path: 'pick', body: { commit: commit.id }, done: t('git.picked') },
+    );
+  const revert = (commit: Commit) =>
+    carry(
+      { does: 'revert', commit: commit.id },
+      {
+        title: t('git.revert_title'),
+        lines: [t('git.revert_text')],
+        items: [`${short(commit.id)} ${commit.subject}`],
+        confirm: t('git.revert'),
+        easy: true,
+      },
+      { path: 'revert', body: { commit: commit.id }, done: t('git.reverted') },
+    );
   const reset = async (commit: { id: string; subject: string }) => {
+    const about = { title: t('git.reset_title'), items: [`${short(commit.id)} ${commit.subject}`], danger: true };
     const answer = await ask({
-      title: t('git.reset_title'),
+      ...about,
       lines: [t('git.reset_text')],
-      items: [`${short(commit.id)} ${commit.subject}`],
       options: ['mixed', 'soft', 'hard'].map((id) => ({
         id,
         label: t(`git.reset_${id}`),
         hint: t(`git.reset_${id}_hint`),
       })),
-      confirm: t('git.reset'),
-      danger: true,
+      confirm: t('common.next'),
+      danger: false,
     });
     if (!answer) return;
-    await act('reset', () => api.post(`${base}/reset`, { commit: commit.id, mode: answer.option }), t('git.was_reset'));
+    const { option } = answer;
+    const lines = [`${t(`git.reset_${option}`)}. ${t(`git.reset_${option}_hint`)}`];
+    const body = { commit: commit.id, mode: option };
+    await carry(
+      { does: 'reset', ...body },
+      { ...about, lines, confirm: t('git.reset') },
+      { path: 'reset', body, done: t('git.was_reset') },
+    );
   };
   /** `start` is a commit or a branch. */
   const branchFrom = async (start: string, label: string) => {
+    const lines = [t('git.branch_text', { start: label })];
     const answer = await ask({
       title: t('git.branch_title'),
-      lines: [t('git.branch_text', { start: label })],
+      lines,
       input: { label: t('git.branch_name'), value: '', placeholder: t('branch.new_placeholder') },
-      confirm: t('branch.create'),
+      confirm: t('common.next'),
       easy: true,
     });
     if (!answer) return;
     const body = { name: answer.text, start };
-    await act('branch', () => api.post(`${base}/branches`, body), t('git.branched', { branch: answer.text }));
+    await carry(
+      { does: 'branch', ...body },
+      { title: t('branch.create_title', { branch: answer.text }), lines, confirm: t('branch.create'), easy: true },
+      { path: 'branches', body, done: t('git.branched', { branch: answer.text }) },
+    );
   };
   const rename = async (branch: Branch) => {
     const answer = await ask({
@@ -110,21 +152,17 @@ export function useGit(project: Project) {
     const body = { name: branch.name, upstream: answer.option || null };
     await act('upstream', () => api.post(`${base}/branches/upstream`, body), t('git.upstream_done'));
   };
-  const removeRemoteBranch = async (branch: Branch) => {
-    const agreed = await confirm({
-      title: t('git.delete_remote_title', { branch: branch.name }),
-      lines: [t('git.delete_remote_text')],
-      confirm: t('git.delete_remote'),
-      danger: true,
-    });
-    if (!agreed) return;
-    const body = { name: branch.name };
-    await act(
-      'delete',
-      () => api.post(`${base}/branches/delete-remote`, body),
-      t('branch.deleted', { branch: branch.name }),
+  const removeRemoteBranch = (branch: Branch) =>
+    carry(
+      { does: 'delete_remote_branch', name: branch.name },
+      {
+        title: t('git.delete_remote_title', { branch: branch.name }),
+        lines: [t('git.delete_remote_text')],
+        confirm: t('git.delete_remote'),
+        danger: true,
+      },
+      { path: 'branches/delete-remote', body: { name: branch.name }, done: t('branch.deleted', { branch: branch.name }) },
     );
-  };
   const askRemote = (title: string, remote?: Remote) =>
     ask({
       title,
@@ -184,11 +222,25 @@ export function useGit(project: Project) {
       await act('remote', () => api.post(`${base}/remotes/remove`, { name: remote.name }), t('remote.removed'));
   };
   const prune = (remote: Remote) =>
-    act('prune', () => api.post(`${base}/remotes/prune`, { name: remote.name }), t('remote.pruned'));
+    carry(
+      { does: 'prune', name: remote.name },
+      {
+        title: t('remote.prune_title', { name: remote.name }),
+        lines: [t('remote.prune_text')],
+        confirm: t('remote.prune'),
+        easy: true,
+      },
+      {
+        path: 'remotes/prune',
+        body: { name: remote.name },
+        done: t('remote.pruned'),
+        nothing: t('remote.prune_nothing'),
+      },
+    );
 
   return {
     busy,
-    act,
+    carry,
     copy,
     pick,
     revert,

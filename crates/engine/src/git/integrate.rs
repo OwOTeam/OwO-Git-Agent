@@ -27,6 +27,8 @@ pub struct RebaseStop {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct IntegrationPreview {
+    /// The state it was made from. See `is_still`.
+    pub seen: String,
     pub source: String,
     pub branch: Option<String>,
     pub ahead: u32,
@@ -73,6 +75,7 @@ struct Scratch {
 
 impl Git {
     pub async fn preview(&self, source: &str) -> Result<IntegrationPreview> {
+        let seen = self.state().await?;
         let theirs = self.resolve(source).await?;
         let ours = self.resolve("HEAD").await?;
         let status = self.status().await?;
@@ -114,6 +117,7 @@ impl Git {
             shares_history: base.is_some(),
         };
         Ok(IntegrationPreview {
+            seen,
             source: source.to_owned(),
             changed_on_both: match &base {
                 Some(base) if diverged => self.changed_on_both(base, &ours, &theirs).await?,

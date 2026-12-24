@@ -88,7 +88,7 @@ async fn a_project_gets_a_wiki_in_a_folder() {
     world.repo.write("file.txt", "staged\n");
     world.repo.git(&["add", "file.txt"]);
     workspace
-        .commit_wiki(id, HERE, "Write the wiki", &[])
+        .commit_wiki(id, HERE, "Write the wiki", &[], None)
         .await
         .unwrap();
     let names = world.repo.git(&["show", "--name-only", "--format=%s"]);
@@ -97,7 +97,7 @@ async fn a_project_gets_a_wiki_in_a_folder() {
         world.repo.git(&["diff", "--cached", "--name-only"]),
         "file.txt"
     );
-    let nothing = workspace.commit_wiki(id, HERE, "Again", &[]).await;
+    let nothing = workspace.commit_wiki(id, HERE, "Again", &[], None).await;
     assert_eq!(World::code_of(nothing).await, "git_nothing_to_commit");
 }
 
@@ -169,7 +169,7 @@ async fn the_wiki_of_github_goes_back_and_forth() {
         .git(&["remote", "add", "origin", "https://github.com/ann/Demo.git"]);
     assert!(!world.view(THERE).await.here);
     assert_eq!(
-        World::code_of(workspace.sync_wiki(id, &[]).await).await,
+        World::code_of(workspace.sync_wiki(id, &[], None).await).await,
         "wiki_missing"
     );
 
@@ -180,7 +180,7 @@ async fn the_wiki_of_github_goes_back_and_forth() {
     let bare = world.folder.path().join("ann/Demo.wiki.git");
     web.git(&["clone", "-q", "--bare", ".", bare.to_str().unwrap()]);
     web.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
-    workspace.sync_wiki(id, &[]).await.unwrap();
+    workspace.sync_wiki(id, &[], None).await.unwrap();
     let view = world.view(THERE).await;
     assert!(view.here && view.on_github);
     assert_eq!(paths(&view), ["Home.md"]);
@@ -204,14 +204,14 @@ async fn the_wiki_of_github_goes_back_and_forth() {
         .await
         .unwrap();
     assert_eq!(
-        World::code_of(workspace.sync_wiki(id, &[]).await).await,
+        World::code_of(workspace.sync_wiki(id, &[], None).await).await,
         "git_dirty"
     );
     workspace
-        .commit_wiki(id, THERE, "Shorter", &[])
+        .commit_wiki(id, THERE, "Shorter", &[], None)
         .await
         .unwrap();
-    workspace.sync_wiki(id, &[]).await.unwrap();
+    workspace.sync_wiki(id, &[], None).await.unwrap();
     let view = world.view(THERE).await;
     assert_eq!((view.ahead, view.behind), (0, 0));
     assert_eq!(paths(&view), ["Home.md", "Extra.md"]);
@@ -227,9 +227,12 @@ async fn the_wiki_of_github_goes_back_and_forth() {
         .save_page(id, THERE, "Home.md", &old, &new)
         .await
         .unwrap();
-    workspace.commit_wiki(id, THERE, "Here", &[]).await.unwrap();
+    workspace
+        .commit_wiki(id, THERE, "Here", &[], None)
+        .await
+        .unwrap();
     assert_eq!(
-        World::code_of(workspace.sync_wiki(id, &[]).await).await,
+        World::code_of(workspace.sync_wiki(id, &[], None).await).await,
         "wiki_conflict"
     );
     let text = workspace.wiki_file(id, THERE, "Home.md").await.unwrap();

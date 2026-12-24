@@ -44,12 +44,12 @@ export function useReleases({ project, status }: HubProps) {
       return await action();
     } catch (reason) {
       if (toApiError(reason).code !== 'release_tag_missing') throw reason;
-      const agreed = await confirm({
+      const about = {
         title: t('release.push_tag_title', { tag }),
         lines: [t('release.push_tag_text')],
         confirm: t('release.push_tag'),
-      });
-      return agreed && (await pushTag(tag)) ? action() : null;
+      };
+      return (await pushTag(tag, about)) ? action() : null;
     }
   };
   const words = (item: ReleaseDraft | Release, isDraft: boolean) => ({

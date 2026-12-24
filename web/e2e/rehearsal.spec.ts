@@ -93,6 +93,30 @@ test('files move from staged into the commit, and a refusal changes nothing', as
   expect(repo.git('log', '-1', '--format=%s')).toBe('feat: new');
 });
 
+test('a commit with a password in it is asked about, also without previews', async ({ page, world, ui }) => {
+  const repo = await start(page, world);
+  const settings = await call(page, 'GET', '/settings');
+  await call(page, 'PUT', '/settings', { ...settings, rehearse: { ...settings.rehearse, on: false } });
+  const password = ['hunter2', 'kept', 'private'].join('-');
+  repo.write('config.yaml', `name: shop\npassword: ${password}\n`);
+  await wish(page, "git add config.yaml\ngit commit -m 'feat: settings'");
+  // Claude Code itself asks for each command. Without previews, nobody else
+  // does, as long as nothing is wrong.
+  const allow = async (command: string) =>
+    page.getByRole('alert').filter({ hasText: command }).getByRole('button', { name: 'Allow' }).click();
+  await allow('git add');
+  await allow('git commit');
+  const asked = question(page, 'Commit');
+  await expect(asked).toContainText('This contains what looks like a secret:');
+  await expect(asked.locator('.rehearsal__secrets li')).toHaveText(/config\.yaml.*line 2/i);
+  await expect(page.getByText(password)).toHaveCount(0);
+  await expect(page.locator('.flip-ghost')).toHaveCount(0);
+  await check(page, `${ui}-rehearsal-secrets`);
+  await page.getByRole('button', { name: 'Don’t' }).click();
+  await expect(page.getByText(/failed fatal: The user looked at the preview and said no/)).toBeVisible();
+  expect(repo.git('log', '-1', '--format=%s')).toBe('feat: add coupon');
+});
+
 test('each operation has a switch, and one is for all of them', async ({ page, world, ui }) => {
   const repo = await start(page, world);
   await page.getByRole('button', { name: 'Settings' }).first().click();

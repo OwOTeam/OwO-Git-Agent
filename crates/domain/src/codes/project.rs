@@ -76,6 +76,11 @@ pub(super) const CODES: &[Code] = &[
         "git_outdated_view",
         "The file changed since it was shown",
     ),
+    code(
+        30_147,
+        "git_state_changed",
+        "The project changed since the preview was made",
+    ),
     code(30_118, "git_hook_failed", "A hook stopped the command"),
     code(30_119, "tag_unsigned", "The tag carries no signature"),
     code(30_120, "gpg_failed", "GnuPG reported a problem"),

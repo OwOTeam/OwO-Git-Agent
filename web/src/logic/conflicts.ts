@@ -13,6 +13,7 @@ import type {
 import { useI18n, type Translate } from '../i18n';
 import { useKept } from '../lib/kept';
 import { useResource } from '../lib/useResource';
+import { useAgree } from './agree';
 import { useAction, useShell } from './shell';
 
 /** The conflicted files and what the two sides are. */
@@ -43,7 +44,8 @@ export type WholeChoice = 'ours' | 'theirs' | 'as_is';
 /** Decisions for one file. Nothing is written before `save`. */
 export function useResolver(project: Project, path: string, refresh: () => Promise<void>) {
   const { t, language } = useI18n();
-  const { assist, notify, fail } = useShell();
+  const { assist, confirm, notify, fail } = useShell();
+  const agree = useAgree();
   const { busy, run } = useAction();
   const [writing, setWriting] = useState(false);
   const base = `/projects/${project.id}/conflicts`;
@@ -88,8 +90,25 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
         return text === undefined ? rest : { ...rest, [index]: text };
       }),
     open: blocks.filter((block) => texts[block.index] === undefined).length,
-    save: () => resolve('save', { resolution: { texts, version: file.data!.version } }),
-    resolveWhole: (whole: WholeChoice) => resolve(whole, { whole }),
+    save: async () => {
+      const agreed = await agree({
+        title: t('conflict.save_title', { path }),
+        lines: [t('conflict.save_text')],
+        confirm: t('conflict.save'),
+      });
+      if (agreed) await resolve('save', { resolution: { texts, version: file.data!.version } });
+    },
+    /** `label` is what the button said, such as "Keep the version from …". */
+    resolveWhole: async (whole: WholeChoice, label: string) => {
+      const agreed = await confirm({
+        title: `${label}?`,
+        lines: [t(whole === 'as_is' ? 'conflict.as_is_text' : 'conflict.whole_text')],
+        items: [path],
+        confirm: t(whole === 'as_is' ? 'conflict.accept' : 'conflict.whole'),
+        easy: whole === 'as_is',
+      });
+      if (agreed) await resolve(whole, { whole, version: file.data?.version || null });
+    },
     suggest,
     suggestion,
     suggestionFor: (index: number) => suggestion?.blocks.find((block) => block.index === index),

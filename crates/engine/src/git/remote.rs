@@ -64,8 +64,32 @@ impl Git {
     /// Forgets branches that were deleted on the remote.
     pub async fn prune_remote(&self, name: &str) -> Result<()> {
         check_revision(name)?;
+        let before = self.moment().await?;
         self.run_network(&["fetch", "--prune", "--quiet", name], Network::Foreground)
             .await?;
+        let after = self.moment().await?;
+        let start = format!("refs/remotes/{name}/");
+        for old in before.pointers {
+            let Some(branch) = old.name.strip_prefix(&start) else {
+                continue;
+            };
+            if after.pointers.iter().any(|now| now.name == old.name) {
+                continue;
+            }
+            // Commits that nobody else has would be lost with it.
+            let only_there = [
+                "rev-list",
+                "-1",
+                &old.commit,
+                "--not",
+                "--branches",
+                "--remotes",
+                "--tags",
+            ];
+            if !self.line(&only_there).await?.is_empty() {
+                self.store_backup("delete", branch, &old.commit).await?;
+            }
+        }
         Ok(())
     }
 
@@ -106,6 +130,13 @@ impl Git {
 
     /// Deletes a branch on the remote. A backup here keeps its commits.
     pub async fn delete_remote_branch(&self, name: &str) -> Result<()> {
+        let (words, branch, id) = self.words_to_delete(name).await?;
+        self.store_backup("delete", &branch, &id).await?;
+        self.send(&words).await
+    }
+
+    /// For `git push`. Also the name of the branch there, and its commit.
+    pub async fn words_to_delete(&self, name: &str) -> Result<(Vec<String>, String, String)> {
         let unknown = || EngineError::new("git_unknown_revision", name);
         let id = self
             .resolve(&format!("refs/remotes/{name}"))
@@ -121,11 +152,9 @@ impl Git {
             })
             .max_by_key(|(remote, _)| remote.len())
             .ok_or_else(unknown)?;
-        self.store_backup("delete", branch, &id).await?;
         let target = format!("refs/heads/{branch}");
-        let args = ["push", "--quiet", "--delete", remote, &target];
-        self.run_network(&args, Network::Foreground).await?;
-        Ok(())
+        let words = ["--delete", remote, &target].map(str::to_owned);
+        Ok((words.to_vec(), branch.to_owned(), id))
     }
 }
 

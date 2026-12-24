@@ -2,6 +2,7 @@ import type { useQuestion } from '../logic/question';
 import type { Question } from '../logic/shell';
 import { useKit } from '../parts/kit';
 import { Groups } from './Groups';
+import { ForecastView } from './rehearsal/ForecastView';
 
 /** What has to be entered or chosen before a question can be answered. */
 export function QuestionBody({ question, state }: { question: Question; state: ReturnType<typeof useQuestion> }) {
@@ -17,6 +18,7 @@ export function QuestionBody({ question, state }: { question: Question; state: R
   return (
     <>
       {question.groups && <Groups groups={question.groups} />}
+      {question.forecast && <ForecastView forecast={question.forecast} />}
       {input && (
         <Field label={input.label} hint={input.hint}>
           {input.lines ? (
