@@ -10,7 +10,8 @@ use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Entry, Place, each_line, entry, may_belong, open, own_words};
+use super::words::own_words;
+use super::{Entry, Place, each_line, entry, may_belong, open};
 
 const FOLDERS: &[&str] = &["sessions", "archived_sessions"];
 /// Year, month, day.

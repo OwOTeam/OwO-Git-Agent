@@ -84,8 +84,10 @@ fn candidates(talk: &Talk) -> Vec<Candidate> {
         });
     };
     for (index, ask) in talk.requests.iter().enumerate() {
-        for found in leftover::in_request(&ask.text) {
-            add(found, Reason::Postponed, &ask.at, false);
+        if !ask.summary {
+            for found in leftover::in_request(&ask.text) {
+                add(found, Reason::Postponed, &ask.at, false);
+            }
         }
         // "Yes, do that" right after the answer takes up all of it.
         let next: Option<&Ask> = talk.requests.get(index + 1);
@@ -131,8 +133,9 @@ impl Evidence {
                     // The title of a later conversation says what it is about.
                     texts.push((ask.at.clone(), parts(title::read(&talk.title).name)));
                 }
-                for line in ask
-                    .text
+                // A summary repeats what is open, and that does not take it up.
+                let own = if ask.summary { "" } else { &ask.text };
+                for line in own
                     .lines()
                     .filter(|line| !line.trim_start().starts_with('>'))
                 {
@@ -141,7 +144,7 @@ impl Evidence {
                 for step in ask.steps.iter().filter(|step| step.done) {
                     texts.push((ask.at.clone(), parts(&step.text)));
                 }
-                let quoted = leftover::squeezed(&leftover::quotes(&ask.text));
+                let quoted = leftover::squeezed(&leftover::quotes(own));
                 if !quoted.is_empty() {
                     quotes.push((ask.at.clone(), quoted));
                 }

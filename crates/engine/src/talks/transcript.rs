@@ -8,7 +8,8 @@ use owo_git_domain::board::transcript::{Role, Said, Transcript};
 use ruzstd::decoding::StreamingDecoder;
 use serde_json::Value;
 
-use super::{each_line, open, own_words};
+use super::words::{self, Words};
+use super::{each_line, open};
 
 pub fn read(path: &Path, agent: Agent) -> std::io::Result<Vec<Said>> {
     let mut talk = Transcript::default();
@@ -50,11 +51,13 @@ fn claude(talk: &mut Transcript, event: &Value) {
                 Value::String(text) => text.clone(),
                 _ => texts(content),
             };
-            if text.starts_with("Base directory for this skill:") {
-                return;
-            }
-            if let Some(text) = own_words(&text) {
-                talk.say(Role::User, at, &text);
+            match words::claude(&text, hidden("isCompactSummary")) {
+                Words::User(text) => talk.say(Role::User, at, &text),
+                // What it sums up is not in this file.
+                Words::Summary(text) if talk.messages.is_empty() => {
+                    talk.say(Role::Agent, at, &text);
+                }
+                _ => {}
             }
         }
         Some("assistant") => {

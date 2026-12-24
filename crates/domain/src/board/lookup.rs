@@ -88,7 +88,7 @@ pub fn lookup(text: &str, board: &Board, talks: &[Talk]) -> Vec<Hit> {
         hits.push((parts(&format!("{}\n{}", card.title, card.note)), hit));
     }
     for talk in talks {
-        for ask in &talk.requests {
+        for ask in talk.own_requests() {
             for line in ask
                 .text
                 .lines()

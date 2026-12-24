@@ -129,7 +129,7 @@ fn describe(talk: &Talk, number: usize) -> String {
     if skipped > 0 {
         text.push_str(&format!("({skipped} earlier requests are not shown)\n"));
     }
-    for ask in &talk.requests[skipped..] {
+    for ask in talk.requests[skipped..].iter().filter(|ask| !ask.summary) {
         text.push_str(&format!("- {}\n", one_line(&ask.text, REQUEST_CHARS)));
     }
     if let Some(last) = talk.requests.last() {

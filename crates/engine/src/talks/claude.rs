@@ -8,7 +8,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::tasks::TaskList;
-use super::{Entry, Place, each_line, entry, may_belong, open, own_words};
+use super::words::{self, Words};
+use super::{Entry, Place, each_line, entry, may_belong, open};
 
 /// Longer folder names are cut by Claude Code and end in a check sum.
 const NAME_CHARS: usize = 180;
@@ -66,8 +67,10 @@ struct Line {
     side: bool,
     #[serde(default, rename = "isMeta")]
     meta: bool,
+    #[serde(default, rename = "isCompactSummary")]
+    compact: bool,
     #[serde(default)]
-    origin: Option<Value>,
+    origin: Value,
     #[serde(default)]
     message: Option<Message>,
     #[serde(default, rename = "customTitle")]
@@ -172,12 +175,9 @@ impl Reader {
         }
         match line.kind.as_str() {
             "user" => {
-                let kind = line
-                    .origin
-                    .as_ref()
-                    .and_then(|origin| origin["kind"].as_str());
+                let kind = line.origin["kind"].as_str();
                 if kind.is_none_or(|kind| kind == "human") {
-                    self.request(message.content, line.timestamp);
+                    self.request(message.content, line.timestamp, line.compact);
                 }
             }
             "assistant" => self.answer(message, &line.timestamp),
@@ -185,7 +185,7 @@ impl Reader {
         }
     }
 
-    fn request(&mut self, content: Content, at: String) {
+    fn request(&mut self, content: Content, at: String, compact: bool) {
         let text = match content {
             Content::Text(text) => text,
             Content::Blocks(blocks) => {
@@ -193,16 +193,17 @@ impl Reader {
                 texts.collect::<Vec<_>>().join("\n")
             }
         };
-        if text.starts_with("Base directory for this skill:") {
-            return;
-        }
-        let Some(text) = own_words(&text) else {
-            return;
+        let (text, summary) = match words::claude(&text, compact) {
+            Words::User(text) => (text, false),
+            // Later on, the work on the last request just continues.
+            Words::Summary(text) if self.requests.is_empty() => (text, true),
+            _ => return,
         };
         self.keep_steps(false);
         self.requests.push(Ask {
             at,
             text,
+            summary,
             ..Ask::default()
         });
     }

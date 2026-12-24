@@ -44,11 +44,27 @@ pub struct Talk {
     pub updated_at: String,
 }
 
+impl Talk {
+    /// The requests in the user's own words.
+    pub fn own_requests(&self) -> impl Iterator<Item = &Ask> {
+        self.requests.iter().filter(|ask| !ask.summary)
+    }
+
+    /// How the conversation begins, if possible in the user's own words.
+    pub fn opening(&self) -> &str {
+        let first = self.own_requests().next().or(self.requests.first());
+        first.map_or("", |ask| &ask.text)
+    }
+}
+
 /// One request of the user and what became of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ask {
     pub at: String,
     pub text: String,
+    /// The agent wrote it: a summary of what came before. It can only stand at
+    /// the beginning and names the card, but these are not the user's words.
+    pub summary: bool,
     /// The last state of the agent's own task list.
     pub steps: Vec<Step>,
     /// The closing words of the agent. Empty while it still works.

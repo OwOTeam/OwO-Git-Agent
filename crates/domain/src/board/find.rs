@@ -67,8 +67,10 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
     let requests = || talks.iter().flat_map(|talk| &talk.requests);
     let first = requests().min_by(|a, b| a.at.cmp(&b.at));
     let first = first.cloned().unwrap_or_default();
+    let own = talks.iter().flat_map(|talk| talk.own_requests());
+    let own = own.min_by(|a, b| a.at.cmp(&b.at)).unwrap_or(&first);
     let name = match titles[0].name {
-        "" => first_sentence(&first.text),
+        "" => first_sentence(&own.text),
         name => name.to_owned(),
     };
     Finding {
@@ -83,7 +85,7 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
         open_steps,
         sources: talks
             .iter()
-            .map(|talk| source(talk, &talk.updated_at, &talk.requests[0].text))
+            .map(|talk| source(talk, &talk.updated_at, talk.opening()))
             .collect(),
         file: None,
         unsorted: false,
@@ -154,6 +156,7 @@ mod tests {
             text: text.to_owned(),
             reply: reply.to_owned(),
             steps: Vec::new(),
+            summary: false,
         }
     }
 
@@ -236,6 +239,27 @@ mod tests {
                 stage == Stage::Done || reason == Reason::Unanswered
             );
         }
+    }
+
+    #[test]
+    fn a_summary_of_the_agent_is_not_what_the_user_said() {
+        let summary = |text: &str| Ask {
+            summary: true,
+            ..ask("10", text, REPLY)
+        };
+        // It puts something off and repeats what is open.
+        let text = "接着上次的对话。以后再做深色模式的图标。\n登录页布局需要重新设计";
+        let talks = [talk("a", "", vec![summary(text), ask("12", "改样式", "")])];
+        let findings = find(&talks, &context()).open;
+        let titles: Vec<_> = findings.iter().map(|found| found.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["登录页布局需要重新设计", "启动页动画拖慢低端设备", "改样式"]
+        );
+        assert_eq!(findings[2].sources[0].quote, "改样式");
+        // The card stays the same one as before, or changes by the user are lost.
+        let before = find(&[talk("a", "", vec![ask("10", text, REPLY)])], &context()).open;
+        assert_eq!(before.last().unwrap().id, findings[2].id);
     }
 
     const REPLY: &str =

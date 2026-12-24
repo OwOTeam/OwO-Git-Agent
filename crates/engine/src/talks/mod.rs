@@ -8,6 +8,7 @@ mod claude;
 mod codex;
 mod tasks;
 mod transcript;
+mod words;
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -329,69 +330,4 @@ fn each_line(
 
 fn open(path: &Path) -> std::io::Result<File> {
     File::open(path)
-}
-
-/// Removes what programs put into a request: notes, tags and hidden comments.
-/// Returns `None` if nothing of the user's own is left.
-fn own_words(text: &str) -> Option<String> {
-    let text = decoded(text);
-    let text = without(&text, "<system-reminder>", "</system-reminder>");
-    let text = without(&text, "<!--", "-->");
-    let text = without(&text, "(App note", ")");
-    let lines = text.lines().map(str::trim_end);
-    let lines = lines.filter(|line| {
-        !line.starts_with("<pasted_content") && !line.starts_with("</pasted_content")
-    });
-    let text = lines.collect::<Vec<_>>().join("\n");
-    let text = text.trim();
-    // Whole messages from programs start with a tag, such as `<command-name>`.
-    (!text.is_empty() && !text.starts_with('<')).then(|| text.to_owned())
-}
-
-fn without(text: &str, start: &str, end: &str) -> String {
-    let mut result = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = rest.find(start) {
-        let Some(length) = rest[at..].find(end) else {
-            break;
-        };
-        result.push_str(&rest[..at]);
-        rest = &rest[at + length + end.len()..];
-    }
-    result.push_str(rest);
-    result
-}
-
-/// Some versions save the first request with `\u8bf7` instead of the character.
-fn decoded(text: &str) -> String {
-    if text.matches("\\u").count() < 4 {
-        return text.to_owned();
-    }
-    let quoted = format!("\"{}\"", text.replace('"', "\\\"").replace('\n', "\\n"));
-    serde_json::from_str(&quoted).unwrap_or_else(|_| text.to_owned())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keeps_only_what_the_user_wrote() {
-        for (text, own) in [
-            (
-                "<!-- reply 1 -->\n> a\n(App note, not part.)\n\nyes",
-                Some("> a\n\n\nyes"),
-            ),
-            (
-                "fix it\n<system-reminder>x\ny</system-reminder>",
-                Some("fix it"),
-            ),
-            ("<command-name>/clear</command-name>", None),
-            ("  \n", None),
-            (r"\u8bf7\u4f60\u5e2e\u6211", Some("请你帮我")),
-            (r"C:\users and \u12", Some(r"C:\users and \u12")),
-        ] {
-            assert_eq!(own_words(text).as_deref(), own, "{text}");
-        }
-    }
 }

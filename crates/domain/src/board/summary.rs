@@ -106,7 +106,7 @@ impl Board {
                     talk: talk.id.clone(),
                     title: shorten(&talk.title, TITLE_CHARS),
                     at: talk.updated_at.clone(),
-                    quote: shorten(&talk.requests[0].text, QUOTE_CHARS),
+                    quote: shorten(talk.opening(), QUOTE_CHARS),
                 });
             }
         }
@@ -169,6 +169,7 @@ mod tests {
                 text: text.to_owned(),
                 reply: "ok".to_owned(),
                 steps: Vec::new(),
+                summary: false,
             }],
             offers: Vec::new(),
             updated_at: day.to_owned(),
