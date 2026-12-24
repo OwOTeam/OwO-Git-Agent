@@ -1,28 +1,44 @@
 import { useState } from 'react';
 import { api } from '../api/client';
-import type { ModelUsage, Provider, Usage } from '../api/types';
+import type { ModelUsage, Provider, Usage, UsageDay } from '../api/types';
 import { useI18n } from '../i18n';
+import { daysShown, today, type Measure } from '../lib/calendar';
 import { useResource } from '../lib/useResource';
 import { perMillion, priceOf, type Period } from '../lib/usage';
 import { useAction, useShell } from './shell';
 
-/** What the models used and cost in the last days. */
+/** What the models used and cost: a year at a glance, the last days added up, or one day. */
 export function useUsage() {
   const [period, setPeriod] = useState<Period>(30);
-  const [measure, setMeasure] = useState<'cost' | 'tokens' | null>(null);
+  const [measure, setMeasure] = useState<Measure | null>(null);
   const [editing, edit] = useState<ModelUsage | null>(null);
+  const [day, choose] = useState<string | null>(null);
   const offset = -new Date().getTimezoneOffset();
   const usage = useResource(`usage:${period}`, () => api.get<Usage>('/usage', { days: period, offset }), 60_000);
+  const loadYear = () => api.get<Usage>('/usage', { days: daysShown(today(offset)), offset });
+  const year = useResource('usage:year', loadYear, 60_000);
+  const loadDay = () => api.get<UsageDay>('/usage/day', { day: day!, offset });
+  const detail = useResource(day && `usage:${day}`, loadDay, 60_000);
   const providers = useResource('providers', () => api.get<Provider[]>('/providers'));
   return {
     period,
     setPeriod,
     usage,
+    year,
+    /** The day that is looked at, instead of the period. */
+    day,
+    choose,
+    detail,
     /** Models on this computer cost nothing, so there is only their work to show. */
-    measure: measure ?? (usage.data?.total.cost ? 'cost' : 'tokens'),
+    measure: measure ?? (year.data?.total.cost ? 'cost' : 'tokens'),
     setMeasure,
     editing,
     edit,
+    /** It also counts for earlier requests whose cost was not known. */
+    priceSaved: () => {
+      edit(null);
+      void Promise.all([usage.reload(), year.reload(), day && detail.reload()]);
+    },
     nameOf: (id: string) => providers.data?.find((item) => item.id === id)?.name ?? id,
   };
 }

@@ -10,6 +10,7 @@ pub mod board;
 pub mod codes;
 pub mod conflict;
 pub mod contributors;
+pub mod credit;
 pub mod diff;
 pub mod edit;
 pub mod failure;

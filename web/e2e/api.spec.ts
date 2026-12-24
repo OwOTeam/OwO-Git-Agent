@@ -128,6 +128,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const usage = await api.call('get', '/usage', { days: '7', offset: '60' });
   expect(usage.data.total).toMatchObject({ cost: 0, unpriced: 0 });
   expect(usage.data.projects).toContainEqual(expect.objectContaining({ id, requests: 5, output: 50 }));
+  const day = (await api.call('get', '/usage/day', { day: usage.data.to, offset: '60' })).data;
+  expect(day.usage).toMatchObject({ from: usage.data.to, total: usage.data.total });
+  expect(day.credit).toMatchObject([{ provider: 'deepseek', reported: true, after: 50e9, used: 0 }]);
   // The model gets the whole conversation, not only the last question.
   expect(model.requests.at(-1)).toContain('What is this?');
   expect((await on('get', '/chats')).data).toMatchObject([{ id: chat.id, messages: 4 }]);

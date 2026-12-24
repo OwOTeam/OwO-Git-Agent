@@ -46,6 +46,11 @@ interface Localization {
   dateTime: (time: string | number) => string;
   /** A day written as `2026-12-21`, the same day everywhere. */
   day: (day: string) => string;
+  /** With the day of the week. */
+  fullDay: (day: string) => string;
+  /** `Dec` and `Mon` of such a day. */
+  month: (day: string) => string;
+  weekday: (day: string) => string;
   number: (value: number) => string;
   /** `12.4 kB` */
   size: (bytes: number) => string;
@@ -68,7 +73,10 @@ export function LanguageProvider({ language, children }: { language: Language; c
   const value = useMemo<Localization>(() => {
     const t: Translate = (key, values) => translate(language, key, values);
     const absolute = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
-    const dayOnly = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' });
+    const inUtc = (options: Intl.DateTimeFormatOptions) => {
+      const format = new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' });
+      return (day: string) => format.format(new Date(day));
+    };
     const plain = new Intl.NumberFormat(language);
     const short = new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 });
     const inDollars = (value: number, digits: Intl.NumberFormatOptions, currency = 'USD') =>
@@ -102,7 +110,10 @@ export function LanguageProvider({ language, children }: { language: Language; c
         return t('common.now');
       },
       dateTime: (time) => absolute.format(new Date(time)),
-      day: (day) => dayOnly.format(new Date(day)),
+      day: inUtc({ dateStyle: 'medium' }),
+      fullDay: inUtc({ dateStyle: 'full' }),
+      month: inUtc({ month: 'short' }),
+      weekday: inUtc({ weekday: 'short' }),
       number: (value) => plain.format(value),
       compact: (value) => short.format(value),
       percent: (part, all) => {

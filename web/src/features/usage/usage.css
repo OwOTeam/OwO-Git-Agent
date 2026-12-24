@@ -1,15 +1,42 @@
 /* What the models used */
 .usage-total { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px 16px; margin: 0; }
 .usage-total dd { margin: 0; font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; overflow-wrap: anywhere; }
-/* The scale begins above the chart */
-.usage-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: start; }
-.usage-chart > .bars { width: 100%; }
 .usage-list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
 .usage-list > li { display: flex; gap: 12px; align-items: center; min-width: 0; padding-block: 8px; border-top: 1px solid var(--p-line); }
 .usage-list > li:first-child { border-top: 0; }
 .usage-list__text { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .usage-list__name { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .usage-list__cost { flex: none; max-width: 40%; font-variant-numeric: tabular-nums; text-align: end; }
+
+/* A year of days. The rows are as high as the columns are wide, and where a
+   year does not fit, the days are larger and scroll by themselves */
+.heat { position: relative; margin: 0; container-type: inline-size; }
+.heat__both { --cell: max(11px, (100cqi - 36px) / 53); display: grid; grid-template-columns: 36px minmax(0, 1fr); }
+@container (width < 560px) { .heat__both { --cell: 17px; } }
+.heat__weekdays, .heat__grid { display: grid; grid-template-rows: 20px repeat(7, var(--cell)); color: var(--p-muted); font-size: var(--p-small); line-height: 1; }
+.heat__weekdays > span { align-self: center; white-space: nowrap; }
+.heat__area { overflow-x: auto; overscroll-behavior-x: contain; cursor: pointer; }
+.heat__grid { grid-template-columns: repeat(53, var(--cell)); width: max-content; }
+.heat__month { grid-row: 1; grid-column-end: span 3; white-space: nowrap; }
+.heat__slot { display: grid; padding: 1.5px; }
+.heat__slot > i { border: 1px solid color-mix(in oklab, var(--p-heat-high) 18%, var(--p-heat-low)); border-radius: 2px; background: color-mix(in oklab, var(--p-heat-high) 6%, var(--p-heat-low)); forced-color-adjust: none; }
+.heat__slot[data-level='1'] { --heat: color-mix(in oklab, var(--p-heat-high) 30%, var(--p-heat-low)); }
+.heat__slot[data-level='2'] { --heat: color-mix(in oklab, var(--p-heat-high) 53%, var(--p-heat-low)); }
+.heat__slot[data-level='3'] { --heat: color-mix(in oklab, var(--p-heat-high) 76%, var(--p-heat-low)); }
+.heat__slot[data-level='4'] { --heat: var(--p-heat-high); }
+.heat__slot:not([data-level='0']) > i { border-color: transparent; background: var(--heat) border-box; }
+.heat__slot[data-on] > i { border-color: var(--p-ink); }
+.heat__slot[data-chosen] > i { outline: 2px solid var(--p-ink); outline-offset: 0; }
+.heat__legend { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; margin-top: 8px; font-size: var(--p-small); }
+.heat__scale { display: inline-flex; align-items: center; }
+.heat__scale > .heat__slot { width: 15px; height: 15px; }
+.heat__scale > :first-child { margin-inline-end: 4px; }
+.heat__scale > :last-child { margin-inline-start: 4px; }
+/* Away from the middle, so that it hides as few days as possible */
+.heat__tip { margin-top: 4px; }
+.heat__tip[data-above] { margin-top: -4px; translate: 0 -100%; }
+.usage-day { scroll-margin-block: 12px; }
+.usage-day .usage-total { grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); }
 
 /* The credit that is left. The line marks where the warning begins */
 .quota-bar { position: relative; display: block; height: 8px; margin-block: 4px; border-radius: 4px; background: var(--p-fill); }

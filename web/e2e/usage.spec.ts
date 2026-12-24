@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
@@ -48,6 +48,24 @@ function earlier(world: World, project: string) {
   for (const [month, text] of months) writeFileSync(join(folder, `${month}.jsonl`), text);
 }
 
+/** Balances of a day two days ago, and one from the evening before. */
+function credit(world: World) {
+  const folder = join(world.folder, 'home/credit');
+  mkdirSync(folder, { recursive: true });
+  const midnight = Math.floor(Date.now() / 1000 / DAY - 2) * DAY;
+  const seen = (at: number, amount: number) => ({
+    at: midnight + at,
+    provider: 'deepseek',
+    key: 'main',
+    currency: 'CNY',
+    amount: amount * 1e9,
+  });
+  for (const line of [seen(-600, 50), seen(3600, 48), seen(7200, 46.5), seen(9000, 66.5)]) {
+    const month = new Date(line.at * 1000).toISOString().slice(0, 7);
+    appendFileSync(join(folder, `${month}.jsonl`), `${JSON.stringify(line)}\n`);
+  }
+}
+
 async function start(page: Page, world: World) {
   const repo = world.repo('shop');
   repo.write('a.txt', '1\n');
@@ -95,15 +113,60 @@ test('shows what the models used and cost, and takes a price of one’s own', as
   await expect(house).not.toContainText('Cost unknown');
   await expect(total).not.toContainText('at least');
 
-  const chart = page.getByRole('application', { name: 'Cost over time' });
-  await chart.press('End');
-  await expect(chart.getByRole('status')).toContainText('$');
+  // The calendar shows a year, and the period below it stays as it is.
   await page
     .getByRole('button', { name: '7 days' })
     .or(page.getByRole('radio', { name: '7 days' }))
     .first()
     .click();
   await expect(total).toContainText('Requests14');
+  await expect(page.locator('.heat__area .heat__slot:not([data-level="0"])')).toHaveCount(24);
+});
+
+test('a day of the calendar shows its usage and credit', async ({ page, world, ui }) => {
+  const id = await start(page, world);
+  earlier(world, id);
+  credit(world);
+  await call(page, 'PUT', '/providers/deepseek', { base_url: 'http://127.0.0.1:9', model: 'large', key: 'test-only' });
+  await page.reload();
+  await openUsage(page);
+  const calendar = page.getByRole('application', { name: /^Cost per day/ });
+  const day = (back: number) => new Date(Date.now() - back * DAY * 1000).toISOString().slice(0, 10);
+  const cell = (back: number) => calendar.locator(`[data-day="${day(back)}"]`);
+  const title = (back: number) =>
+    new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(day(back)));
+
+  await cell(2).hover();
+  await expect(page.locator('.heat__tip')).toContainText('$0.032');
+  await expect(page.locator('.heat__tip')).toContainText('2 requests');
+  await cell(2).click();
+  await expect(page.getByRole('heading', { name: title(2) })).toBeInViewport();
+  const total = page.locator('.usage-total');
+  await expect(total).toContainText('Requests2');
+  await expect(total).toContainText('Of it from the cache27.6K');
+  await expect(page.getByRole('list', { name: 'By model' }).getByRole('listitem')).toHaveCount(2);
+  const left = page.getByRole('list', { name: 'Credit on that day' });
+  await expect(left).toContainText('¥50.00 at the start · ¥3.50 used · ¥20.00 paid in');
+  await expect(left).toContainText('¥66.50 left');
+  await check(page, `${ui}-usage-day`);
+
+  await page.getByRole('button', { name: 'Day before' }).click();
+  await expect(page.getByRole('heading', { name: title(3) })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'By model' })).toContainText('qwen3:8b');
+  await expect(page.getByText('Nothing is known about the credit on this day')).toBeVisible();
+
+  // The same with the keyboard: to today, a week back, and look.
+  await calendar.press('End');
+  await expect(page.locator('.heat__tip')).toContainText('$');
+  await calendar.press('ArrowLeft');
+  await calendar.press('Enter');
+  await expect(page.getByRole('heading', { name: title(7) })).toBeVisible();
+  await calendar.press('Home');
+  await calendar.press('Enter');
+  await expect(page.locator('.usage-day')).toContainText('No AI was used on this day');
+  await expect(page.getByRole('button', { name: 'Day before' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Back to the totals' }).click();
+  await expect(total).toContainText('Requests39');
 });
 
 test('the usage fits everywhere', async ({ page, world, ui }) => {
@@ -125,6 +188,10 @@ test('the usage fits everywhere', async ({ page, world, ui }) => {
     await page.getByRole('tab', { name: look.usage }).click();
     await expect(page.locator('.usage-total')).toBeVisible();
     await check(page, `${ui}-usage-${look.language}-${look.width}`);
+    await page.locator('.heat__area').press('End');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.usage-day .usage-total')).toBeVisible();
+    await check(page, `${ui}-usage-day-${look.language}-${look.width}`);
   }
 });
 

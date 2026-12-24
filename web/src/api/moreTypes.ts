@@ -206,6 +206,27 @@ export interface Usage {
   prices_checked: string;
 }
 
+/** What happened to the credit of one key in one currency, in billionths of it. */
+export interface DayCredit {
+  provider: string;
+  name: string;
+  key: string;
+  alias: string;
+  /** The provider said so. Otherwise worked out from the usage on this computer. */
+  reported: boolean;
+  currency: string;
+  before: number;
+  after: number;
+  used: number;
+  added: number;
+}
+
+export interface UsageDay {
+  usage: Usage;
+  /** Only what is known about this day. */
+  credit: DayCredit[];
+}
+
 /** Conversations of an agent on this computer. Counted, not read. */
 export interface TalkSource {
   agent: Agent;

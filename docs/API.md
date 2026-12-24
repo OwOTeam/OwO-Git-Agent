@@ -274,6 +274,7 @@
 | `GET /quotas?refresh` | 每个云端服务商的剩余额度。`reported` 为 `true` 表示来自服务商，否则按本机用量估算。金额是该币种的十亿分之一；`refresh=true` 时立即重新查询 |
 | `PUT /providers/{id}/quota` | `{ key, currency, watched, start, threshold, restart }`；`key` 和 `currency` 指明是哪一份，`start`、`threshold` 为 `null` 时用默认值，`restart` 表示从现在重新计算 |
 | `GET /usage?days&offset` | 最近 `days` 天（含今天，1 到 400）的用量，按天、模型、项目和功能汇总。`offset` 是用户的时钟比 UTC 快多少分钟。金额是十亿分之一美元；`unpriced` 是没算进金额的请求数 |
+| `GET /usage/day?day&offset` | 某一天（如 `2026-12-24`）的用量，结构同上，外加 `credit`：那天每个密钥、每个币种的额度开始和结束时各是多少，用掉和充值多少。`reported` 为假时是按本机用量估算的。没有记录就没有这一项 |
 | `PUT /usage/price` | `{ provider, model, price }`：自己的价格，每个 token 十亿分之一美元；`price` 为 `null` 时恢复官方价格 |
 
 ## 和模型的对话（前缀 `/projects/{id}/chats`）

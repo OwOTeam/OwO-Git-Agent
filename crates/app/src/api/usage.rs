@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Query, State};
 use axum::routing::{get, put};
 use owo_git_domain::prices::Price;
-use owo_git_engine::workspace::UsageView;
+use owo_git_engine::workspace::{DayView, UsageView};
 use serde::Deserialize;
 
 use super::{App, DONE, Done, Json, Reply, reply};
@@ -12,6 +12,7 @@ use super::{App, DONE, Done, Json, Reply, reply};
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/usage", get(usage))
+        .route("/usage/day", get(usage_day))
         .route("/usage/price", put(set_price))
 }
 
@@ -26,6 +27,19 @@ struct UsageQuery {
 
 async fn usage(State(app): State<App>, Query(query): Query<UsageQuery>) -> Reply<UsageView> {
     reply(app.workspace.usage(query.days, query.offset)?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DayQuery {
+    /// Such as `2026-12-24`.
+    day: String,
+    /// As above.
+    offset: i64,
+}
+
+async fn usage_day(State(app): State<App>, Query(query): Query<DayQuery>) -> Reply<DayView> {
+    reply(app.workspace.usage_day(&query.day, query.offset).await?)
 }
 
 #[derive(Deserialize)]

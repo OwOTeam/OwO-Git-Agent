@@ -88,6 +88,7 @@
 | FR-56 | 看板的用法说明；把待办直接加到指定的栏 | `lib/boardMarks.ts`、`features/board` | `looking.test`、`board.spec` |
 | FR-57 | 压缩包：列出文件，对比前后两个版本，点开其中的文件；有密码时询问 | `engine/archive`、`lib/archive.ts`、`lib/textDiff.ts`、`features/preview/Archive` | `archives.rs`、`archive.test`、`archive.spec` |
 | FR-58 | 统计模型的用量，估算费用；可以自己填写价格 | `domain/prices.rs`、`domain/usage.rs`、`engine/ledger.rs`、`workspace/usage.rs`、`features/usage` | `prices.rs`、`usage.rs`、`usage.test`、`usage.spec` |
+| FR-70 | 用量日历，点一天看当天的用量和额度变化 | `domain/credit.rs`、`engine/journal.rs`、`workspace/credit.rs`、`lib/calendar.ts`、`features/usage/Calendar`、`features/usage/Day` | `credit.rs`、`usage_day.rs`、`calendar.test`、`usage.spec` |
 | FR-59 | 每个项目的“问 AI”可以单独选模型 | `RepoEntry.chat_model`、`logic/chatModel.ts`、`features/chats/ModelPicker` | `usage.rs`、`usage.spec` |
 | FR-60 | 文件太大时写出大小、字节数和 MD5 | `engine/measure.rs`、`git/content.rs`、`features/files/TooLarge` | `files.rs`、`archives.rs`、`files.spec` |
 | FR-61 | 额度监控：按密钥和币种显示每个云端服务商还剩多少，低于临界值时提醒 | `domain/quota.rs`、`ai/balance.rs`、`workspace/quota.rs`、`logic/quota.tsx`、`features/usage/Quotas` | `quota.rs`、`quota.test`、`usage.spec` |
@@ -466,6 +467,16 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 模型的选择只影响“问 AI”，存在项目里。所选模型同样受项目的 AI 许可约束：只允许本机时，云端模型不能选，服务也会拒绝。
 - 对话里每条回答保存 `source`（模型、用量、费用），但不发给模型。
 
+**用量日历（FR-70）**
+
+- 53 周，一周一列，从周一开始，到今天为止。日历只看一年，下面的 7 天到一年的合计是另一次查询；选中一天时，那天的明细代替合计。
+- 颜色按名次分四档，不按金额的比例：有一天特别贵时，其他日子仍然分得出多少。用过但免费或算不出费用的日子算最浅一档，不会显示成没用过。
+- 颜色只有一种，两套界面、深浅色各定一个终点（`--p-heat-high`），中间的由 CSS 混合；相邻两档的距离（OKLab）不小于 11。准确的数字在提示和明细里。
+- 整张日历是一个可以聚焦的控件：方向键移动，回车查看。格子很小，所以明细里另有“前一天”“后一天”。放不下一年时格子变大，在自己的区域里左右滚动，先显示最近几周。
+- 额度的变化来自 `credit/<年-月>.jsonl`：每次查到余额就记一行，没有变化时最多每小时一行。用掉和充值分开加，中途充值不会互相抵消。换了密钥时记一行空的，因为之后可能是另一个账号，两个余额不能相减。只和前一天之内的余额比较，隔了几天才查到的变化不算在一天头上。
+- 不能查询余额的服务商，用起始额度减去到那天为止的费用，界面写明是估算。
+- 余额单独存一份，没有加进 `quotas.json`：那个文件拒绝不认识的字段，自动更新退回旧版后就读不了。
+
 ### 5.33 太大的文件（FR-60）
 
 - 界面有三种“太大”：新文件的差异超过 2 MB，文件视图超过 8 MB，预览和压缩包里的文件超过 100 MB。都由 `features/files/TooLarge` 显示。
@@ -542,6 +553,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过。没有版本号，读取时忽略不认识的字段 |
+| `credit/<年-月>.jsonl` | 每次查到的余额：时间、服务商、密钥的编号、币种、金额。权限和读法同上 |
 | `desktop/`、`window/` | 自己的窗口、浏览器窗口的配置和缓存；大小在 `desktop/shell.json` |
 | `update.json` | 上次检查更新的时间和结果，是否提醒过，上次安装是否成功 |
 | `updates/` | 只在更新时存在：下载的新版本、旧版本的副本、设置和数据的备份 |

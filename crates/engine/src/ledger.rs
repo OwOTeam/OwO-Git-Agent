@@ -2,24 +2,23 @@
 //! file for each month, on this computer only. Nothing of their content.
 
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use owo_git_domain::prices::{Price, official_price};
-use owo_git_domain::time::rfc3339;
 use owo_git_domain::usage::{Feature, Record, Tokens};
 
 use crate::ai::{Bill, Connected};
 use crate::error::Result;
+use crate::journal::Journal;
 use crate::store::{Home, read_json, write_json};
 
 /// Prices the user entered, by provider and model.
 type OwnPrices = BTreeMap<String, BTreeMap<String, Price>>;
 
 pub struct Ledger {
-    folder: PathBuf,
+    journal: Journal,
     prices_file: PathBuf,
     prices: Mutex<OwnPrices>,
     /// Two lines must not be mixed. Remembers when a provider was last used.
@@ -30,7 +29,7 @@ impl Ledger {
     pub fn open(home: &Home) -> Result<Self> {
         let prices_file = home.config.join("prices.json");
         Ok(Ledger {
-            folder: home.data.join("usage"),
+            journal: Journal::new(home.data.join("usage")),
             prices: Mutex::new(read_json(&prices_file)?.unwrap_or_default()),
             prices_file,
             writing: Mutex::default(),
@@ -74,17 +73,9 @@ impl Ledger {
     }
 
     fn write(&self, record: &Record) -> Result<()> {
-        let mut line = serde_json::to_vec(record).map_err(std::io::Error::from)?;
-        line.push(b'\n');
-        std::fs::create_dir_all(&self.folder)?;
-        let file = self.folder.join(format!("{}.jsonl", month(record.at)));
-        let mut options = std::fs::OpenOptions::new();
-        options.create(true).append(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         let mut last = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         last.insert(record.provider.clone(), record.at);
-        Ok(options.open(file)?.write_all(&line)?)
+        self.journal.add(record.at, record)
     }
 
     /// When a provider was last used since the program started, or zero.
@@ -93,11 +84,11 @@ impl Ledger {
         last.get(provider).copied().unwrap_or(0)
     }
 
-    /// What requests with one key of a provider cost since then, and how many of
-    /// them have no known cost.
-    pub fn spent(&self, provider: &str, key: &str, since: i64) -> Result<(u64, u64)> {
+    /// What requests with one key of a provider cost in that time, and how many
+    /// of them have no known cost.
+    pub fn spent(&self, provider: &str, key: &str, from: i64, to: i64) -> Result<(u64, u64)> {
         let (mut cost, mut unknown) = (0, 0);
-        for record in self.records(since, i64::from(u32::MAX))? {
+        for record in self.records(from, to)? {
             if record.provider != provider || record.key != key || record.local {
                 continue;
             }
@@ -115,33 +106,7 @@ impl Ledger {
 
     /// Everything from one moment to another, oldest first.
     pub fn records(&self, from: i64, to: i64) -> Result<Vec<Record>> {
-        let (first, last) = (month(from), month(to));
-        let mut files = Vec::new();
-        for entry in std::fs::read_dir(&self.folder).into_iter().flatten() {
-            let path = entry?.path();
-            let name = path.file_stem().unwrap_or_default().to_string_lossy();
-            let wanted = *first <= *name && *name <= *last;
-            if wanted && path.extension().is_some_and(|ending| ending == "jsonl") {
-                files.push(path);
-            }
-        }
-        files.sort();
-        let mut records = Vec::new();
-        let mut damaged = 0;
-        for file in files {
-            for line in String::from_utf8_lossy(&std::fs::read(file)?).lines() {
-                match serde_json::from_str::<Record>(line) {
-                    Ok(record) if (from..to).contains(&record.at) => records.push(record),
-                    Ok(_) => {}
-                    // The computer went off while it was written, for example.
-                    Err(_) => damaged += 1,
-                }
-            }
-        }
-        if damaged > 0 {
-            tracing::warn!(damaged, "lines of the usage skipped");
-        }
-        Ok(records)
+        self.journal.between(from, to, |record| record.at)
     }
 }
 
@@ -149,11 +114,6 @@ impl Ledger {
 pub fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.unwrap_or_default().as_secs() as i64
-}
-
-/// `2026-12`, in UTC.
-fn month(at: i64) -> String {
-    rfc3339(at)[..7].to_owned()
 }
 
 /// A request that is under way.

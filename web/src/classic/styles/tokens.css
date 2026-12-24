@@ -61,6 +61,8 @@
   --color-lane-5: #0d7a86;
   /* What takes up space: two blues for the project, a warm colour for what can be made again, grey for new files */
   --p-kind-tracked: #2f6fe0; --p-kind-history: #17336b; --p-kind-ignored: #b4600c; --p-kind-new: #828a99;
+  /* The calendar of the usage: one colour, further from the surface the more there was */
+  --p-heat-low: var(--color-surface); --p-heat-high: #1b4aa8;
 
   --shadow-sm: 0 1px 2px rgb(15 30 55 / 0.16);
   --shadow-lg: 0 12px 32px rgb(15 30 55 / 0.16);
@@ -145,6 +147,7 @@
   --color-lane-4: #cdb5ff;
   --color-lane-5: #73d5df;
   --p-kind-tracked: #7aa7ff; --p-kind-history: #4a74c9; --p-kind-ignored: #f0a25c; --p-kind-new: #c3cad6;
+  --p-heat-high: #a6c5ff;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);

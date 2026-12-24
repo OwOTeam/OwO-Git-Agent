@@ -30,10 +30,12 @@ export function QuotaProvider({ children }: { children: ReactNode }) {
 }
 
 /** `DeepSeek`, or `DeepSeek · Work` where there are several keys. */
+type Purse = Pick<Quota, 'provider' | 'name' | 'key' | 'alias'>;
+
 export function useQuotaName() {
   const keyName = useKeyName();
   return useCallback(
-    (quotas: Quota[], { provider, name, key }: Quota) => {
+    (quotas: Purse[], { provider, name, key }: Purse) => {
       const keys = quotas
         .filter((other) => other.provider === provider)
         .map((other) => ({ id: other.key, alias: other.alias }))

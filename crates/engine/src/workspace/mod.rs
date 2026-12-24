@@ -4,6 +4,7 @@
 mod assistant;
 mod board;
 mod chats;
+mod credit;
 mod dropped;
 mod fetching;
 mod github;
@@ -35,6 +36,7 @@ use tokio::sync::{OwnedMutexGuard, Semaphore};
 
 pub use board::BoardView;
 pub use chats::{Answered, Chat, ChatSummary};
+pub use credit::{DayCredit, DayView};
 pub use dropped::Place;
 pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hosting::{NewRemote, Published};

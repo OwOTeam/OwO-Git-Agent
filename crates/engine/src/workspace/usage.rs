@@ -10,7 +10,7 @@ use crate::ai::{Connected, ProgressSender, Request, ask, find_provider};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
 
-const DAY: i64 = 24 * 3600;
+pub(super) const DAY: i64 = 24 * 3600;
 const MOST_DAYS: i64 = 400;
 /// $1000 for a thousand tokens. More is a slip of the finger.
 const HIGHEST_PRICE: u64 = 1_000_000_000;
@@ -110,14 +110,18 @@ impl Workspace {
     /// The last days up to today. `offset` is the distance of the clock of the
     /// user from UTC, in minutes.
     pub fn usage(&self, days: i64, offset: i64) -> Result<UsageView> {
-        if !(1..=MOST_DAYS).contains(&days) || !(-24 * 60..=24 * 60).contains(&offset) {
+        check_offset(offset)?;
+        if !(1..=MOST_DAYS).contains(&days) {
             return Err(EngineError::new("bad_request", "days"));
         }
-        let now = now();
+        let today = (now() + offset * 60).div_euclid(DAY) * DAY;
+        self.usage_between(today - (days - 1) * DAY, today, offset)
+    }
+
+    /// From the beginning of one day to the end of another.
+    pub(super) fn usage_between(&self, first: i64, last: i64, offset: i64) -> Result<UsageView> {
         let shift = offset * 60;
-        let today = (now + shift).div_euclid(DAY) * DAY;
-        let first = today - (days - 1) * DAY;
-        let records = self.ledger.records(first - shift, now + 1)?;
+        let records = self.ledger.records(first - shift, last + DAY - shift)?;
         let own = |provider: &str, model: &str| self.ledger.own_price(provider, model);
         let sums = report(records, offset, own);
         let models = sums
@@ -125,7 +129,7 @@ impl Workspace {
             .into_iter()
             .map(|((provider, model, local), sum)| {
                 let entered = own(&provider, &model);
-                let known = || official_price(&provider, &model, &Tokens::default(), now);
+                let known = || official_price(&provider, &model, &Tokens::default(), now());
                 ModelUsage {
                     price: if local { None } else { entered.or_else(known) },
                     own_price: entered.is_some(),
@@ -143,7 +147,7 @@ impl Workspace {
         let features = sums.features.into_iter();
         let mut view = UsageView {
             from: day(first),
-            to: day(today),
+            to: day(last),
             total: sums.total,
             days: sums
                 .days
@@ -178,6 +182,12 @@ impl Workspace {
         }
         self.ledger.set_price(provider, model, price)
     }
+}
+
+pub(super) fn check_offset(minutes: i64) -> Result<()> {
+    let fits = (-24 * 60..=24 * 60).contains(&minutes);
+    fits.then_some(())
+        .ok_or_else(|| EngineError::new("bad_request", "offset"))
 }
 
 fn day(at: i64) -> String {

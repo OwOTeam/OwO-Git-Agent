@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
+use owo_git_domain::credit::Seen;
 use owo_git_domain::quota::{Balance, Level, Quota};
 use owo_git_domain::usage::MAIN_KEY;
 use serde::{Deserialize, Serialize};
@@ -13,18 +14,24 @@ use super::keys::FoundKey;
 use super::{Workspace, lock};
 use crate::ai::{PROVIDERS, ProviderSpec, balances, find_provider};
 use crate::error::{EngineError, Result};
+use crate::journal::Journal;
 use crate::ledger::now;
 use crate::store::{Home, read_json, write_json};
 
 /// Providers do not like to be asked all the time.
 const FRESH: i64 = 10 * 60;
+/// An amount that stays the same is written down this often, so that a day on
+/// which nothing was used has one, too.
+const AGAIN: i64 = 60 * 60;
+/// Later than anything that happened.
+const END: i64 = u32::MAX as i64;
 /// A billion. More is a slip of the finger.
 const HIGHEST: i64 = 1_000_000_000_000_000_000;
 /// Prices are in dollars, so a guess is, too.
-const DOLLAR: &str = "USD";
+pub(super) const DOLLAR: &str = "USD";
 
 /// `anthropic`, or `deepseek/1a2b3c4d` for another key than the first.
-fn account(provider: &str, key: &str) -> String {
+pub(super) fn account(provider: &str, key: &str) -> String {
     if key == MAIN_KEY {
         provider.to_owned()
     } else {
@@ -40,6 +47,10 @@ fn purse(provider: &str, key: &str, currency: &str) -> String {
 pub(super) struct Quotas {
     file: std::path::PathBuf,
     all: Mutex<BTreeMap<String, Quota>>,
+    /// Every answer, for looking back.
+    journal: Journal,
+    /// The last line of each purse in there.
+    noted: Mutex<BTreeMap<String, Seen>>,
 }
 
 impl Quotas {
@@ -58,11 +69,13 @@ impl Quotas {
         }
         Ok(Quotas {
             all: Mutex::new(all),
+            journal: Journal::new(home.data.join("credit")),
+            noted: Mutex::default(),
             file,
         })
     }
 
-    fn get(&self, name: &str) -> Quota {
+    pub(super) fn get(&self, name: &str) -> Quota {
         lock(&self.all).get(name).cloned().unwrap_or_default()
     }
 
@@ -78,6 +91,32 @@ impl Quotas {
         .collect()
     }
 
+    /// The provider said what is left, so there is no need to work it out.
+    pub(super) fn is_reported(&self, provider: &str, key: &str) -> bool {
+        !self.purses(provider, key).is_empty()
+    }
+
+    /// What was answered in that time, oldest first.
+    pub(super) fn history(&self, from: i64, to: i64) -> Result<Vec<Seen>> {
+        self.journal.between(from, to, |seen| seen.at)
+    }
+
+    /// Without it only a look back is missing, so a full disk is no reason to stop.
+    fn note(&self, seen: Seen) {
+        let name = purse(&seen.provider, &seen.key, &seen.currency);
+        let mut noted = lock(&self.noted);
+        let known = noted
+            .get(&name)
+            .is_some_and(|last| last.amount == seen.amount && seen.at - last.at < AGAIN);
+        if known {
+            return;
+        }
+        if let Err(error) = self.journal.add(seen.at, &seen) {
+            tracing::warn!(%error, "credit not written down");
+        }
+        noted.insert(name, seen);
+    }
+
     fn change(&self, change: impl FnOnce(&mut BTreeMap<String, Quota>)) -> Result<()> {
         let mut all = lock(&self.all);
         let mut next = all.clone();
@@ -91,6 +130,23 @@ impl Quotas {
 
     fn see(&self, provider: &str, key: &str, seen: Vec<Balance>) -> Result<()> {
         let at = now();
+        let note = |currency: &str, amount| {
+            self.note(Seen {
+                at,
+                provider: provider.to_owned(),
+                key: key.to_owned(),
+                currency: currency.to_owned(),
+                amount,
+            });
+        };
+        for balance in &seen {
+            note(&balance.currency, Some(balance.amount));
+        }
+        for (currency, _) in self.purses(provider, key) {
+            if !seen.iter().any(|seen| seen.currency == currency) {
+                note(&currency, None);
+            }
+        }
         self.change(|all| {
             let start = purse(provider, key, "");
             for (name, quota) in all.iter_mut() {
@@ -272,7 +328,7 @@ impl Workspace {
         let Some(start) = quota.start else {
             return Ok((None, 0));
         };
-        let (cost, unpriced) = self.ledger.spent(provider, key, quota.since)?;
+        let (cost, unpriced) = self.ledger.spent(provider, key, quota.since, END)?;
         Ok((Some(start.saturating_sub_unsigned(cost)), unpriced))
     }
 

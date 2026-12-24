@@ -2934,6 +2934,48 @@
     }
    }
   },
+  "/usage/day": {
+   "get": {
+    "summary": "One day of it, and what happened to the credit",
+    "operationId": "getUsageDay",
+    "parameters": [
+     {
+      "name": "day",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "description": "Such as 2026-12-24"
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Minutes the clock of the user is ahead of UTC"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsageDay"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/usage/price": {
    "put": {
     "summary": "Enter a price for a model, or go back to the published one",
@@ -13999,6 +14041,77 @@
      },
      "prices_checked": {
       "type": "string"
+     }
+    }
+   },
+   "UsageDay": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "usage",
+     "credit"
+    ],
+    "properties": {
+     "usage": {
+      "$ref": "#/components/schemas/Usage"
+     },
+     "credit": {
+      "type": "array",
+      "description": "Only what is known about this day",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "provider",
+        "name",
+        "key",
+        "alias",
+        "reported",
+        "currency",
+        "before",
+        "after",
+        "used",
+        "added"
+       ],
+       "properties": {
+        "provider": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        },
+        "alias": {
+         "type": "string",
+         "description": "Empty if the key has no name or is gone"
+        },
+        "reported": {
+         "type": "boolean",
+         "description": "The provider said so. Otherwise it is worked out from the usage on this computer"
+        },
+        "currency": {
+         "type": "string"
+        },
+        "before": {
+         "type": "integer",
+         "description": "Billionths of the currency, like the ones below"
+        },
+        "after": {
+         "type": "integer",
+         "description": "The last amount of the day"
+        },
+        "used": {
+         "type": "integer",
+         "description": "Everything it went down"
+        },
+        "added": {
+         "type": "integer",
+         "description": "Everything it went up"
+        }
+       }
+      }
      }
     }
    },

@@ -1,39 +1,7 @@
-import type { Price, Tokens, Usage, UsageSum } from '../api/types';
+import type { Price, Tokens, UsageSum } from '../api/types';
 
 export const PERIODS = [7, 30, 90, 365] as const;
 export type Period = (typeof PERIODS)[number];
-
-const DAY = 24 * 60 * 60 * 1000;
-/** More bars than this get too thin to point at. */
-const MOST_BARS = 53;
-
-export interface UsageBar {
-  from: string;
-  to: string;
-  cost: number;
-  tokens: number;
-}
-
-/** Every day of the period, also those without a request. A long one gets several days per bar. */
-export function usageBars({ from, to, days }: Pick<Usage, 'from' | 'to' | 'days'>): UsageBar[] {
-  const [first, last] = [Date.parse(from), Date.parse(to)];
-  const count = Math.round((last - first) / DAY) + 1;
-  const size = Math.ceil(count / MOST_BARS);
-  const day = (time: number) => new Date(time).toISOString().slice(0, 10);
-  const bars = Array.from({ length: Math.ceil(count / size) }, (_, at) => ({
-    from: day(first + at * size * DAY),
-    to: day(Math.min(last, first + ((at + 1) * size - 1) * DAY)),
-    cost: 0,
-    tokens: 0,
-  }));
-  for (const item of days) {
-    const bar = bars[Math.floor((Date.parse(item.day) - first) / DAY / size)];
-    if (!bar) continue;
-    bar.cost += item.cost;
-    bar.tokens += item.input + item.output;
-  }
-  return bars;
-}
 
 /** Everything that went to the model and came back. */
 export const allTokens = ({ input, cached, cache_write, output }: Tokens) => input + cached + cache_write + output;

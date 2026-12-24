@@ -15,6 +15,24 @@ pub fn rfc3339_from_git(seconds: &str) -> String {
     rfc3339(seconds.trim().parse().unwrap_or(0))
 }
 
+/// The first second of a day such as `2026-12-24`, in UTC. `None` if there is
+/// no such day.
+pub fn day_start(text: &str) -> Option<i64> {
+    let mut parts = text.splitn(3, '-').map(|part| part.parse::<i64>().ok());
+    let (year, month, day) = (parts.next()??, parts.next()??, parts.next()??);
+    if !(1970..=9999).contains(&year) || !(1..=12).contains(&month) {
+        return None;
+    }
+    // The opposite of `date` below.
+    let shifted = if month <= 2 { year - 1 } else { year };
+    let (era, year_of_era) = (shifted.div_euclid(400), shifted.rem_euclid(400));
+    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let start = (era * 146_097 + day_of_era - 719_468) * 86_400;
+    // February 30 would be a day in March.
+    (rfc3339(start)[..10] == *text).then_some(start)
+}
+
 /// Year, month and day of a day counted from 1970-01-01, by the usual
 /// calculation with years that start in March and eras of 400 years.
 fn date(days: i64) -> (i64, i64, i64) {
@@ -53,5 +71,24 @@ mod tests {
             assert_eq!(rfc3339(seconds), text);
         }
         assert_eq!(rfc3339_from_git("x"), "1970-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn reads_days_and_refuses_what_is_none() {
+        for day in (0..40_000).step_by(17) {
+            let start = day * 86_400;
+            assert_eq!(day_start(&rfc3339(start)[..10]), Some(start));
+        }
+        for wrong in [
+            "",
+            "2026",
+            "2026-02-30",
+            "2026-13-01",
+            "2026-1-1",
+            "26-12-24",
+            "2026-12-24T",
+        ] {
+            assert_eq!(day_start(wrong), None, "{wrong}");
+        }
     }
 }
