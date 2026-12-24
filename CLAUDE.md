@@ -43,6 +43,7 @@ web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
 web/src/i18n    三种语言的文案，两套界面共用
+skills/         随程序发布、给使用者的技能包；开发本项目用的技能在 .claude/skills
 desktop/        自己的窗口（Electron），可选；只管窗口，没有业务
 ```
 
@@ -131,6 +132,8 @@ Git 和服务：
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 旧版本更新时会调用新版本的 `install --shell`、`serve --port` 和 `open --wait --in-tray`，不要改名或改变意思（ADR-0022）。
+- 往用户的项目里写通用技能包只经过 `skills/pack.rs`：它判断有没有被改过、会不会写到项目外面。没得到同意的项目不自动更新。
+- 新的弹窗如果会自己出现，要等别的弹窗关闭（`logic/skillPack.ts` 的 `PackOffer`），并在 `e2e/world.ts` 里默认关掉，否则会挡住其他测试。
 - 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 
@@ -148,6 +151,7 @@ Git 和服务：
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
 | 智能体的接入 | 先核对 Claude Code 和 Codex 的现行文档；`crates/engine/tests/agents` 的替身；`docs/DESIGN.md` 5.39 到 5.43；`README.md` 的状态表和版本 |
 | 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.44 到 5.46、ADR-0026、ADR-0027；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
+| 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.49 |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |

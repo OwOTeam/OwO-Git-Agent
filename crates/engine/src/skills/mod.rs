@@ -6,6 +6,7 @@
 
 mod agents;
 mod market;
+mod pack;
 mod switch;
 
 use std::path::{Path, PathBuf};
@@ -18,6 +19,7 @@ use serde_json::Value;
 pub use agents::AgentView;
 use agents::{AGENTS, Agent, find_agent};
 pub use market::{Audit, MARKET, Market, MarketSkill, MarketSkillDetail};
+pub use pack::{Pack, PackOrder, PackPlace};
 pub use switch::SkillState;
 
 use crate::error::{EngineError, Result};

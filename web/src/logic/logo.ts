@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { LogoChoice, Project, ProjectLogo } from '../api/types';
 import { useResource } from '../lib/useResource';
 import { useAction } from './shell';
+import { useTools } from './tools';
 
 /** Pictures do not change while the window is open, or only with a new choice. */
 const pictures = new Map<string, Promise<string>>();
@@ -46,10 +47,12 @@ const later = new Set<string>();
 /** Asks once which of several designs is the logo of the project. */
 export function useLogoQuestion(project: Project | undefined, onChanged: () => Promise<void>) {
   const { busy, run } = useAction();
+  const { tool } = useTools();
   const [, setClosed] = useState(0);
   const wanted = project && project.logo.kind === 'auto' && !later.has(project.id) ? project : undefined;
   const logo = useResource(wanted ? wanted.id : null, () => api.get<ProjectLogo>(`/projects/${wanted!.id}/logo`));
-  if (!wanted || !logo.data?.undecided) return null;
+  // One question after the other: the one about the skill pack can be faster.
+  if (!wanted || !logo.data?.undecided || tool) return null;
   const close = () => {
     later.add(wanted.id);
     setClosed((count) => count + 1);

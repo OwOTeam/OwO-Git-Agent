@@ -34,6 +34,7 @@ pub mod rewriting;
 pub mod signature;
 pub mod signing_key;
 pub mod skill;
+pub mod skill_pack;
 pub mod status;
 pub mod storage;
 pub mod task;

@@ -125,6 +125,7 @@ export class World {
       guide_done: true,
       read_claude: true,
       read_codex: true,
+      offer_skill_pack: false,
     };
     const settings = { schema_version: 1, content };
     writeFileSync(join(this.folder, 'home/settings.json'), JSON.stringify(settings));

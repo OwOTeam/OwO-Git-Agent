@@ -21,6 +21,7 @@ mod rewrite;
 mod services;
 mod settings;
 mod signing;
+mod skill_pack;
 mod skills;
 mod stream;
 mod tags;
@@ -124,6 +125,7 @@ pub fn router(app: App) -> Router {
         .merge(talk::routes())
         .merge(wiki::routes())
         .merge(logo::routes())
+        .merge(skill_pack::routes())
         .merge(skills::routes())
         .route("/links", post(create_link))
         .route("/quit", post(quit))

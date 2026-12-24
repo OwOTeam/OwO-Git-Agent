@@ -3,6 +3,7 @@ import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { TalkConsent } from '../board/TalkSources';
 import { ModelWindow } from '../chats/ModelPicker';
+import { PackWindow } from '../pack/PackWindow';
 import { Storage } from '../storage/Storage';
 import { Compare } from './Compare';
 import { FileStory } from './FileStory';
@@ -35,6 +36,8 @@ export function Tools() {
       );
     case 'model':
       return <ModelWindow project={project} onClose={close} />;
+    case 'pack':
+      return <PackWindow project={project} onClose={close} />;
     case 'tidy':
       return <Tidy project={project} onClose={close} />;
     case 'remotes':

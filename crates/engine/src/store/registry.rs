@@ -100,6 +100,7 @@ pub fn new_entry(root: &Path) -> RepoEntry {
         wiki: None,
         chat_model: None,
         check: None,
+        skill_pack: None,
         path,
     }
 }

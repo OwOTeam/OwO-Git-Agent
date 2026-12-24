@@ -1,0 +1,10 @@
+.pack-places { display: grid; gap: 0; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.pack-places > li { display: grid; gap: 4px; padding-block: var(--p-gap); border-bottom: 1px solid var(--p-line); }
+.pack-place { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
+.pack-place > :first-child { flex: 1 1 240px; }
+.pack-place__side { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.ways > legend { padding: 0; }
+.pack-files { display: grid; gap: var(--p-gap); min-width: 0; }
+.pack-files > section { display: grid; gap: 4px; min-width: 0; }
+.pack-files h3 { margin: 0; padding: 0; }
+.pack-files pre { max-height: 320px; overflow: auto; }

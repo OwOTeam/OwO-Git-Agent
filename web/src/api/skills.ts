@@ -61,3 +61,32 @@ export interface MarketSkillDetail extends SkillInfo {
   audits: { scanner: string; passed: boolean; risk: string | null; summary: string }[];
   hash: string;
 }
+
+/** `older` was written by an older version of the program, and nobody has changed it since. */
+export type PackState = 'missing' | 'current' | 'older' | 'newer' | 'edited';
+
+/** A folder that one or more agents on this computer read. */
+export interface PackPlace {
+  folder: string;
+  agents: string[];
+  state: PackState;
+  version: string | null;
+}
+
+/** The skill that comes with the program. */
+export interface Pack {
+  name: string;
+  version: string;
+  description: string;
+  files: { path: string; text: string }[];
+  user: PackPlace[];
+  /** Empty without a project. */
+  project: PackPlace[];
+}
+
+export interface PackCheck {
+  ask: boolean;
+  updated_user: boolean;
+  updated_project: boolean;
+  version: string;
+}

@@ -56,6 +56,8 @@ export interface Shell {
   question: (Question & { answer: (answer: Answer | null) => void }) | null;
   /** Saves something about a project, and shows it everywhere. */
   changeProject: (project: Project, change: Partial<Project>) => Promise<void>;
+  /** For something about a project that the service has saved by itself. */
+  reloadProjects: () => Promise<void>;
   /** Asks whether a cloud model may see the code of a project. */
   consent: { project: Project; provider: string; answer: (policy: AiPolicy | null) => void } | null;
   /** Runs what sends code to a cloud: asks for consent when it is needed. `null` means refused. */
@@ -251,6 +253,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       question,
       consent,
       changeProject,
+      reloadProjects: onProjectChanged,
       permit,
       assist,
       section,
@@ -268,6 +271,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       question,
       consent,
       changeProject,
+      onProjectChanged,
       permit,
       assist,
       section,

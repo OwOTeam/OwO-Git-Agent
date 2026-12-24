@@ -7,6 +7,7 @@ import type { SkillGroup } from '../lib/skills';
 import { useSkillMarket, useSkills, type SkillsState } from '../logic/skills';
 import { useKit } from '../parts/kit';
 import { Code, CodeLimit } from './code';
+import { PackCard } from './pack/PackCard';
 
 /** Installed skills with their switches, and the registry to find more. */
 export function SkillsSettings() {
@@ -37,7 +38,14 @@ export function SkillsSettings() {
           onChange={setView}
         />
       </Card>
-      {view === 'installed' ? <Installed state={state} /> : <MarketView state={state} />}
+      {view === 'installed' ? (
+        <>
+          <PackCard key={state.place} project={state.place} onChanged={() => void state.list.reload()} />
+          <Installed state={state} />
+        </>
+      ) : (
+        <MarketView state={state} />
+      )}
     </>
   );
 }

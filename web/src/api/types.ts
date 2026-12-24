@@ -31,6 +31,8 @@ export interface Project {
   /** Folder with the wiki. Null: it is looked for. */
   wiki: string | null;
   /** Answers questions about this project. Null: the usual model. */
+  /** Whether agents get the skill of the program here. Null: not decided. */
+  skill_pack: boolean | null;
   chat_model: ModelChoice | null;
   /** Runs after a task of an agent. */
   check: TaskCheck | null;
@@ -291,6 +293,8 @@ export interface Settings {
   notify_ci: boolean;
   notify_done: boolean;
   updates: Updates;
+  /** Asks in each project whether its agents should get the skill of the program. */
+  offer_skill_pack: boolean;
 }
 
 /** One of the keys for a provider. It says where the key is, never what it is. */

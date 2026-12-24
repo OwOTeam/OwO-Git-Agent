@@ -4916,6 +4916,176 @@
     }
    }
   },
+  "/skill-pack": {
+   "get": {
+    "summary": "The skill that comes with the program, and where it is installed",
+    "operationId": "getSkillPack",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pack"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Install or update it, for all projects or one",
+    "operationId": "putSkillPack",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "folders"
+        ],
+        "properties": {
+         "folders": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "replace": {
+          "type": "boolean",
+          "description": "Also a copy that was changed"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PackDone"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/skill-pack/remove": {
+   "post": {
+    "summary": "Take it away again",
+    "operationId": "postSkillPackRemove",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "folders"
+        ],
+        "properties": {
+         "folders": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PackDone"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/skill-pack/check": {
+   "post": {
+    "summary": "When a project is opened: updates copies of older versions, and says whether to ask",
+    "operationId": "postSkillPackCheck",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PackCheck"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board": {
    "get": {
     "summary": "The saved board; reads no conversations",
@@ -10531,6 +10701,13 @@
        }
       ],
       "description": "Runs after a task of an agent"
+     },
+     "skill_pack": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Whether the agents get the skill of the program here. Null: not decided"
      }
     }
    },
@@ -11704,7 +11881,8 @@
      "notify_done",
      "updates",
      "default_agent",
-     "rehearse"
+     "rehearse",
+     "offer_skill_pack"
     ],
     "properties": {
      "interface": {
@@ -11833,6 +12011,10 @@
        "never"
       ],
       "description": "New versions of this program: tell the user, install them while nobody uses it, or do not look"
+     },
+     "offer_skill_pack": {
+      "type": "boolean",
+      "description": "Asks in each project whether its agents should get the skill of the program"
      }
     }
    },
@@ -17139,6 +17321,140 @@
      },
      "on": {
       "type": "boolean"
+     }
+    }
+   },
+   "PackPlace": {
+    "description": "A folder for skills that agents on this computer read",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "folder",
+     "agents",
+     "state",
+     "version"
+    ],
+    "properties": {
+     "folder": {
+      "type": "string",
+      "description": "Below the project or the home folder"
+     },
+     "agents": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "missing",
+       "current",
+       "older",
+       "newer",
+       "edited"
+      ]
+     },
+     "version": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "Pack": {
+    "description": "The skill that comes with the program. `project` is empty without a project",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "version",
+     "description",
+     "files",
+     "user",
+     "project"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "text"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "user": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PackPlace"
+      }
+     },
+     "project": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PackPlace"
+      }
+     }
+    }
+   },
+   "PackCheck": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "ask",
+     "updated_user",
+     "updated_project",
+     "version"
+    ],
+    "properties": {
+     "ask": {
+      "type": "boolean"
+     },
+     "updated_user": {
+      "type": "boolean"
+     },
+     "updated_project": {
+      "type": "boolean"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "PackDone": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kept"
+    ],
+    "properties": {
+     "kept": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Where copies with changes of the user are now"
      }
     }
    }

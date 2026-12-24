@@ -13,6 +13,8 @@ export type Tool =
   | { kind: 'talk'; project: Project; source: CardSource }
   /** Which model answers questions about it. */
   | { kind: 'model'; project: Project }
+  /** Whether its agents should get the skill that comes with the program. */
+  | { kind: 'pack'; project: Project }
   /** Whether conversations may be read. For all projects, so it names none. */
   | { kind: 'consent' };
 

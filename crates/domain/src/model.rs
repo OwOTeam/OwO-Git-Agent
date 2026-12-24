@@ -31,6 +31,10 @@ pub struct RepoEntry {
     /// Runs after a task of an agent.
     #[serde(default)]
     pub check: Option<Check>,
+    /// Whether the agents get the skill of this program here. `None` until the
+    /// user decided. Without a yes, copies in the project are left alone.
+    #[serde(default)]
+    pub skill_pack: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -168,6 +172,8 @@ pub struct Settings {
     pub notify_done: bool,
     /// New versions of this program.
     pub updates: Updates,
+    /// Asks in each project whether its agents should get the skill.
+    pub offer_skill_pack: bool,
 }
 
 impl Default for Settings {
@@ -191,6 +197,7 @@ impl Default for Settings {
             notify_ci: true,
             notify_done: true,
             updates: Updates::Ask,
+            offer_skill_pack: true,
         }
     }
 }

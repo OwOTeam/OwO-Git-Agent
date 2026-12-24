@@ -240,6 +240,10 @@
 | `GET /skill-market?q` | 搜索 skills.sh，至少两个字符 |
 | `GET /skill-market/detail?id` | 说明、全部文件、扫描结论、`hash` |
 | `POST /skill-market/install?project` | `{ id, hash, agents }`；内容有变化时返回 `skill_changed` |
+| `GET /skill-pack?project` | 内置的通用技能包：`{ name, version, description, files, user, project }`。`user` 和 `project` 是智能体会读的文件夹，各带 `state`：`missing`、`current`、`older`、`newer`、`edited` |
+| `PUT /skill-pack?project` | `{ folders, replace? }` 安装或更新 → `{ kept }`。改过的副本要写 `replace: true`，否则返回 `skill_exists`；原来的内容另存，`kept` 是位置 |
+| `POST /skill-pack/remove?project` | `{ folders }` → `{ kept }` |
+| `POST /skill-pack/check?project` | 打开项目时调用：更新没改过的旧副本，返回 `{ ask, updated_user, updated_project, version }`。`ask` 表示该询问用户 |
 
 ## 智能体
 

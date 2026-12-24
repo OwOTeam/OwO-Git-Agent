@@ -111,6 +111,7 @@
 | FR-79 | 用 ChatGPT 账号登录，使用订阅额度 | `engine/chatgpt`、`workspace/chatgpt.rs`、`features/services/ChatGptAccount` | `chatgpt.rs`、`helpers.spec` |
 | FR-80 | 从失败的 CI、Issue 和看板卡片直接交给智能体；做完后运行检查，没通过就退回再改 | `logic/handover.ts`、`workspace/tasks/check.rs` | `tasks.rs`、`helpers.spec` |
 | FR-81 | “关于”页：简介、版本、仓库、开发者、许可证、技术栈和第三方组件 | `logic/about.ts`、`features/about`、`scripts/third_party.py` | `about.test`、`about.spec` |
+| FR-82 | 内置的通用技能包：按项目询问，装进项目或用户文件夹，随程序更新，改过的不覆盖 | `skills/work-with-owo-git-agent`、`domain/skill_pack.rs`、`skills/pack.rs`、`workspace/skill_pack.rs`、`logic/skillPack.ts`、`features/pack` | `skill_pack.rs`（规则和文件各一份）、`skill_words.rs`、`pack.spec` |
 
 ### 质量
 
@@ -666,14 +667,39 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 许可证全文直接读仓库根目录的 `LICENSE`，只有一份。
 - 版权声明的原文仍在 `THIRD_PARTY.md`，清单不能代替它。
 
+### 5.49 给使用者的通用技能包（FR-82）
+
+取舍见 [ADR-0029](adr/0029-built-in-skill-for-agents.md)。
+
+```
+ skills/work-with-owo-git-agent ──编译──▶ skills/pack.rs ──▶ <项目>/.claude/skills、.agents/skills
+                                                │            或 ~/.claude/skills、~/.agents/skills
+ 打开项目 ─▶ POST /skill-pack/check ─▶ 更新没改过的旧副本；还没决定就询问
+```
+
+| 状态 | 判断 | 打开项目时 |
+| --- | --- | --- |
+| `missing` | 没有这个文件夹 | 没决定过就问 |
+| `current` | 内容和程序自带的一样，版本号不同也算 | 不动 |
+| `older` | 和自己的校验和一致，版本较旧 | 更新并提示 |
+| `newer` | 和自己的校验和一致，版本较新 | 不动 |
+| `edited` | 和自己的校验和不一致，或者是链接 | 不动，由用户在设置里换 |
+
+- 校验和包括全部文件的路径和内容，不包括 `version` 和 `checksum` 这两行，换行符先统一。它只用来发现改动，不能防止有人故意伪造。以 `.` 开头的文件不算。
+- 回答存在 `RepoEntry::skill_pack`：安装就是“要”，移除就是“不要”，没有回答是空。只有“要”的项目才自动更新，所以克隆来的副本不会被悄悄改动。`Settings::offer_skill_pack` 是总开关；从用户文件夹移除最后一份时，界面把它关掉。
+- 写入前先核对全部文件夹，有一个不行就都不写：文件夹必须是列出过的，解析链接后仍在项目里。新内容先写在旁边再改名，不会出现写了一半的副本。
+- 换掉或移除改过的副本时，先复制到数据文件夹的 `replaced/`，并显示位置。
+- 询问不会盖在别的弹窗上面：等它们关闭才出现，选择 logo 的询问也反过来等它。
+- 技能包里写到的内容由测试和程序比对：看板标记（`title.rs`）、工具的名称和提示的原文（`skill_words.rs`）、文件有没有漏（`pack.rs`）。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
 
 | 文件 | 内容 |
 | --- | --- |
-| `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型、任务后的检查 |
-| `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、三种系统通知、有新版本时怎么做 |
+| `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型、任务后的检查、要不要通用技能包 |
+| `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、三种系统通知、有新版本时怎么做、要不要按项目询问技能包 |
 | `providers.json` | 每个提供商的地址和模型、各个密钥的别名、正在使用哪一个 |
 | `mcp.json` | 用户添加的 MCP 服务器：名称、命令或地址、是否使用、不再询问的工具 |
 | `chatgpt.json` | 这台电脑在 OpenAI 那边的编号，上次登录的账号。没有令牌 |
@@ -692,6 +718,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `desktop/`、`window/` | 自己的窗口、浏览器窗口的配置和缓存；大小在 `desktop/shell.json` |
 | `update.json` | 上次检查更新的时间和结果，是否提醒过，上次安装是否成功 |
 | `updates/` | 只在更新时存在：下载的新版本、旧版本的副本、设置和数据的备份 |
+| `replaced/` | 用户改过、后来被换掉或移除的通用技能包 |
 | `token` | 登录令牌，只有本人可读 |
 | `logs/*.jsonl` | 日志 |
 
@@ -797,7 +824,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 工作流需要输入项时要到网页上启动。评论只显示最近 50 条。
 - 代码编辑器没有补全、跳转和错误检查。没保存的内容在关闭窗口后丢失。文件树不能新建、改名和删除文件。
 - Wiki 改名不会更新其他页面里的链接；不画 Mermaid 图和公式。
-- 插件带来的 skills 不显示；已安装的 skill 可以关闭，不能在这里删除。
+- 插件带来的 skills 不显示；已安装的 skill 可以关闭，不能在这里删除，本程序自带的除外。
 
 ## 10. 变更影响
 

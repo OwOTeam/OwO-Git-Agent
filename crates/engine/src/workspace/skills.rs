@@ -39,7 +39,7 @@ impl Workspace {
         self
     }
 
-    fn skills_of(&self, project: Option<&str>) -> Result<Skills> {
+    pub(super) fn skills_of(&self, project: Option<&str>) -> Result<Skills> {
         let user = self.skill_places.user.clone();
         let user = user.ok_or_else(|| EngineError::code("no_home_folder"))?;
         let project = match project {
@@ -105,7 +105,7 @@ impl Workspace {
 }
 
 /// Reads and writes files on a thread that may wait for the disk.
-async fn waiting<T: Send + 'static>(
+pub(super) async fn waiting<T: Send + 'static>(
     action: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
     tokio::task::spawn_blocking(action)
