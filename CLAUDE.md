@@ -63,6 +63,7 @@ cargo run -- serve          # 运行服务
 npm --prefix web run dev    # 界面热更新（5421），代理到 7421 的服务
 npm --prefix web run e2e -- look --project glass   # 只查一套界面的外观
 SCREENSHOTS=/tmp/shots npm --prefix web run e2e -- look   # 生成截图
+desktop/scripts/test.sh     # 测试自己的窗口，不会弹出来（Linux）
 ```
 
 浏览器测试使用本机已安装的 Chrome，并启动 `target/debug/owo-git-agent`；先构建再跑，`check.sh` 已包含这一步。电脑很忙时会超时，用 `--workers 4` 减少并发。
@@ -161,7 +162,7 @@ Git 和服务：
 | `ui-ux-design` 有更新 | `web/src/classic/styles/tokens.css`、`scripts/check_classic.py` |
 | 标志 `web/public/icon.svg` | 重新生成 `crates/app/assets` 的 256 和 512 像素 PNG |
 | 窗口的地址或浏览器列表（`window.rs`） | 菜单条目的 `StartupWMClass` 必须和窗口标识一致，见 `docs/DESIGN.md` 5.29 |
-| 窗口外壳 `desktop/` | `shell.spec`；在屏幕上跑 `electron.spec`，方法见 `desktop/README.md` |
+| 窗口外壳 `desktop/` | `shell.spec`；`desktop/scripts/test.sh`，它在看不见的屏幕上跑 `electron.spec` |
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
 | 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |

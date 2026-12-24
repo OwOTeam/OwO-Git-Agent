@@ -11,11 +11,14 @@ npm run pack              # 打包到 out/shell
 
 `scripts/setup.sh` 会完成打包和安装。开发时把环境变量 `OWO_GIT_AGENT_SHELL` 设成外壳程序的路径，`owo-git-agent open` 就会用它。
 
-真实窗口的测试需要屏幕，会弹出窗口。Linux 上可以用看不见的屏幕：
+真实窗口的测试需要屏幕。Linux 上用脚本，它在看不见的屏幕上运行，不会弹出窗口；先构建主程序和界面：
 
 ```bash
-OWO_SHELL_TEST=1 xvfb-run -a npm --prefix ../web run e2e -- --project=glass e2e/electron.spec.ts
+scripts/test.sh                      # 全部，约 1 分钟
+scripts/test.sh -g "there is one"    # 只跑名字里有这几个字的
 ```
+
+装了 `xvfb` 就用它（CI 也是），否则用 GNOME 桌面自带的虚拟屏幕。后者有自己的临时文件夹和总线，不启动日历、账号、钥匙串等服务，用完即删。`/tmp` 在内存里时，Electron 也解包到那里，不占硬盘。
 
 外壳由 `owo-git-agent` 启动，参数写在 `crates/app/src/desktop.rs`：
 
@@ -37,3 +40,4 @@ OWO_SHELL_TEST=1 xvfb-run -a npm --prefix ../web run e2e -- --project=glass e2e/
 | `src/rules.ts` | 不需要窗口就能测试的判断 |
 | `src/memory.ts` | 窗口大小和程序的位置 |
 | `scripts/pack.mjs` | 打包 |
+| `scripts/test.sh` | 在看不见的屏幕上测试真实窗口，仅限 Linux |
