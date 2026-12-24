@@ -150,6 +150,34 @@ test('stays usable in high contrast and without motion', async ({ page, world, u
   await check(page, `${ui}-high-contrast`);
 });
 
+test('controls show their state in high contrast', async ({ page, world }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await open(page, world, [world.repo('a')]);
+  // High contrast removes colours and gradients, so a mark drawn with them is gone.
+  await page.evaluate(() => {
+    const box = document.createElement('div');
+    for (const type of ['checkbox', 'radio']) {
+      for (const state of ['off', 'on', 'some']) {
+        const input = Object.assign(document.createElement('input'), { type, id: `${type}-${state}`, name: type + state });
+        input.checked = state === 'on';
+        input.indeterminate = state === 'some' && type === 'checkbox';
+        box.append(input);
+      }
+    }
+    box.append(Object.assign(document.createElement('select'), { id: 'choice' }));
+    // On top of everything, and outside the part that React looks after.
+    Object.assign(box.style, { position: 'fixed', inset: '0 auto auto 0', zIndex: '99' });
+    document.body.append(box);
+  });
+  const picture = async (id: string) => (await page.locator(`#${id}`).screenshot()).toString('base64');
+  const off = await picture('checkbox-off');
+  expect(await picture('checkbox-on'), 'a tick').not.toBe(off);
+  expect(await picture('checkbox-some'), 'a dash').not.toBe(off);
+  expect(await picture('radio-on'), 'a dot').not.toBe(await picture('radio-off'));
+  // Without the arrow of the system it would look like a text field.
+  expect(await page.locator('#choice').evaluate((element) => getComputedStyle(element).appearance)).not.toBe('none');
+});
+
 /** Theme buttons are radios in one interface and a segmented control in the other. */
 const choice = (page: Page, ui: InterfaceId, name: string) =>
   page.getByRole('dialog').getByRole(ui === 'glass' ? 'button' : 'radio', { name, exact: true });

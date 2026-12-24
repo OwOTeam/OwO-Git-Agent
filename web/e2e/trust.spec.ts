@@ -1,7 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { check } from './checks';
 import { test, type Outside } from './outside';
 import { call, expect, open, type World } from './world';
 
@@ -27,18 +27,6 @@ async function createKey(page: Page, outside: Outside) {
   return fingerprint as string;
 }
 
-const SHOTS = process.env.SCREENSHOTS;
-
-async function look(page: Page, name: string) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(wide, name).toBeLessThanOrEqual(0);
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-  expect(violations.map((item) => `${item.id}: ${item.nodes.map((node) => node.target).join(' | ')}`), name).toEqual([]);
-  if (!SHOTS) return;
-  mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: `${SHOTS}/${name}.png` });
-}
-
 test('sets up signing with GitHub, and commits are verified from then on', async ({ page, world, outside, ui }) => {
   test.slow();
   const repo = world.repo('shop');
@@ -59,13 +47,13 @@ test('sets up signing with GitHub, and commits are verified from then on', async
   await page.getByRole('button', { name: 'Sign in to GitHub' }).click();
   await expect(page.getByText('AB12-CD34')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open GitHub' })).toHaveAttribute('href', 'https://github.com/login/device');
-  await look(page, `${ui}-signing-code`);
+  await check(page, `${ui}-signing-code`);
   writeFileSync(join(world.folder, 'signed-in'), '');
   await expect(page.getByText('Signed in as ann')).toBeVisible();
   await page.getByRole('button', { name: 'Add public key to GitHub' }).click();
   await page.getByRole('dialog', { name: 'Add this key to ann?' }).getByRole('button', { name: 'Add public key' }).click();
   await expect(page.getByText('Signed commits and tags appear like this on GitHub.')).toBeVisible();
-  await look(page, `${ui}-signing`);
+  await check(page, `${ui}-signing`);
 
   await page.getByRole('button', { name: 'Close' }).first().click();
   await expect(page.getByText('This commit will not be signed.')).toBeHidden();
@@ -77,7 +65,7 @@ test('sets up signing with GitHub, and commits are verified from then on', async
   const list = page.getByRole('list', { name: 'History' });
   await expect(list.getByRole('listitem').filter({ hasText: 'feat: signed' })).toContainText('Verified');
   await expect(list.getByRole('listitem').filter({ hasText: 'feat: start' })).not.toContainText('Verified');
-  await look(page, `${ui}-history`);
+  await check(page, `${ui}-history`);
 });
 
 test('warns before an unsigned tag, and can sign from then on', async ({ page, world, outside, ui }) => {
@@ -121,7 +109,7 @@ test('warns before an unsigned tag, and can sign from then on', async ({ page, w
   await page.getByRole('button', { name: 'Create signed tag' }).click();
   await expect.poll(() => gitconfig(world)).toMatch(/\[tag\]\s+gpgSign = true/);
   expect(repo.git('cat-file', 'tag', 'v2')).toContain('BEGIN PGP SIGNATURE');
-  await look(page, `${ui}-tags`);
+  await check(page, `${ui}-tags`);
 });
 
 test('shows logos, and asks when there are several', async ({ page, world, ui }) => {
@@ -139,7 +127,7 @@ test('shows logos, and asks when there are several', async ({ page, world, ui })
   await page.getByRole('navigation').getByRole('button', { name: /^several/ }).click();
   const question = page.getByRole('dialog', { name: 'Which one is the logo of several?' });
   await expect(question.locator('img').first()).toBeVisible();
-  await look(page, `${ui}-logo`);
+  await check(page, `${ui}-logo`);
   await question.getByRole('radio', { name: 'web/favicon.svg' }).check();
   await question.getByRole('button', { name: 'Use this one' }).click();
   await expect(question).toBeHidden();
@@ -181,7 +169,7 @@ test('finds skills, turns them off for one project, and installs after a look', 
   await list.getByText('How to use it').click();
   await expect(list).toContainText('/notes');
   await expect(list).toContainText('# Notes');
-  await look(page, `${ui}-skills`);
+  await check(page, `${ui}-skills`);
 
   await page.getByRole('combobox', { name: 'Show skills for' }).selectOption({ label: 'All projects' });
   await page.getByRole('button', { name: 'Find more' }).click();
@@ -190,7 +178,7 @@ test('finds skills, turns them off for one project, and installs after a look', 
   await expect(page.getByText('Scanner One')).toBeVisible();
   await expect(page.getByText('scripts/read.py')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Install', exact: true })).toBeDisabled();
-  await look(page, `${ui}-market`);
+  await check(page, `${ui}-market`);
   await page.getByRole('checkbox', { name: 'Claude Code' }).check();
   await page.getByRole('button', { name: 'Install', exact: true }).click();
   await expect.poll(() => existsSync(join(user, '.claude/skills/pdf/scripts/read.py'))).toBe(true);
@@ -228,11 +216,11 @@ for (const [language, scheme, width, names] of [
     await page.getByRole('tab', { name: names[0] }).click();
     if (ui === 'glass') await page.getByRole('button', { name: names[1], exact: true }).click();
     await expect(page.getByText('Verified', { exact: true }).first()).toBeVisible();
-    await look(page, `${prefix}-tags`);
+    await check(page, `${prefix}-tags`);
     await page.keyboard.press('Control+,');
     await page.getByRole('tab', { name: names[2] }).click();
     await expect(page.getByText('Verified', { exact: true }).last()).toBeVisible();
-    await look(page, `${prefix}-signing`);
+    await check(page, `${prefix}-signing`);
     await page.getByRole('tab', { name: 'Skills' }).click();
     await expect(page.getByRole('heading', { name: 'a-skill-with-a-rather-long-name' })).toBeVisible();
     const agent = page.getByRole('switch', { name: 'a-skill-with-a-rather-long-name' });
@@ -241,7 +229,7 @@ for (const [language, scheme, width, names] of [
       return name.getBoundingClientRect().left - element.getBoundingClientRect().right;
     });
     expect(gap, 'the switch does not cover the name').toBeGreaterThanOrEqual(4);
-    await look(page, `${prefix}-skills`);
+    await check(page, `${prefix}-skills`);
   });
 }
 

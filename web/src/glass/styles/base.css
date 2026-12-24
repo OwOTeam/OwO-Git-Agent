@@ -44,7 +44,7 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 .btn[aria-pressed=true],.btn[aria-pressed=true]:is(:hover,:active):not(:disabled){background:var(--act-soft);color:var(--act-ink);font-weight:600} .btn.glass[aria-pressed=true]::before{background:var(--act-soft)}
 /* 禁用：没有底色，只有细边，和能点的分得开，字仍然看得清 */
 .btn:disabled,.btn.primary:disabled{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font-weight:400}
-.icon-btn{display:inline-grid;place-items:center;width:var(--ctl);height:var(--ctl);padding:0;border:0;border-radius:var(--pill);background:none;color:var(--ink);flex:none}
+.icon-btn{display:inline-grid;place-items:center;width:max(var(--ctl),2.25rem);height:max(var(--ctl),2.25rem);padding:0;border:0;border-radius:var(--pill);background:none;color:var(--ink);flex:none}
 .icon-btn:hover{background:var(--hover)} .icon-btn:active{background:var(--press)} .icon-btn[aria-pressed=true]{background:var(--act-soft);color:var(--act-ink)}
 /* 分段选择：选中的是浮起的中性色块，由 ::before 画，切换时滑过去；没选中的字轻一级 */
 .seg{display:inline-flex;isolation:isolate;padding:2px;border-radius:var(--pill);background:var(--fill)} .seg.glass{background:none}
@@ -54,16 +54,20 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 /* 标签：不能点，所以是小圆角，不是胶囊。颜色按轻重分四级，见 docs/color.md
    默认、ok 灰底；bad 灰底，只有图标是橙色；late 浅橙底；fail 浅红底。open 虚线框，还没确认；inf 是 AI 的建议；good 是绿色，只给签名的 Verified。图标都要配 */
 .tag{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--f1);font-weight:500;line-height:1rem;padding:2px var(--s2);border:1px solid transparent;border-radius:var(--rt);background:var(--fill);color:var(--ink);white-space:nowrap} .tag .i{width:.875rem;height:.875rem;stroke-width:2.25}
-.tag.ok .i{color:var(--muted)} .tag.open{background:none;border:1px dashed var(--strong)} .tag.good{background:var(--good-soft);color:var(--good);font-weight:600} .tag.bad .i{color:var(--alarm-ink)} .tag.late{background:var(--alarm-soft);color:var(--alarm-ink);font-weight:600} .tag.fail{background:var(--danger-soft);color:var(--danger-ink);font-weight:600} .tag.inf{background:var(--inf-soft);color:var(--inf)}
+.tag.ok .i{color:var(--muted)} .tag.open{background:none;border:1px dashed var(--strong)} .tag.good{background:var(--good-soft);color:var(--good-ink);font-weight:600} .tag.bad .i{color:var(--alarm-ink)} .tag.late{background:var(--alarm-soft);color:var(--alarm-ink);font-weight:600} .tag.fail{background:var(--danger-soft);color:var(--danger-ink);font-weight:600} .tag.inf{background:var(--inf-soft);color:var(--inf)}
 /* 没有填写的内容 */
 .missing{color:var(--muted)} .missing::before{content:"";display:inline-block;width:.75em;height:.75em;border:1.5px dashed;border-radius:var(--r0);margin-right:var(--s2)}
 
 /* 表单：标签在上方，出错说明在字段下方 */
 .field{display:grid;gap:var(--s1);align-content:start} .field>label{font-size:var(--f2);font-weight:600}
-.field :is(input,textarea,select),.inp{width:100%;border:1px solid var(--strong);border-radius:var(--r1);background:var(--field);color:var(--ink);padding:var(--s1) var(--s3);min-height:var(--ctl)}
+.field :is(input,textarea,select):where(:not([type=range],[type=checkbox],[type=radio],[type=file])),.inp{width:100%;border:1px solid var(--strong);border-radius:var(--r1);background:var(--field);color:var(--ink);padding:var(--s1) var(--s3);min-height:var(--ctl)}
 .field textarea{resize:vertical;min-height:96px;padding-block:var(--s2)} [aria-invalid=true]{border-color:var(--danger)!important;box-shadow:inset 0 0 0 1px var(--danger)} .err{font-size:var(--f2);color:var(--danger-ink)} .err:empty{display:none} ::placeholder{color:var(--muted);opacity:1}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:var(--s4)}
-.pick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:var(--s2);align-items:center;min-height:var(--ctl)} .pick input{width:20px;height:20px;margin:0} input:is([type=checkbox],[type=radio]){accent-color:var(--focus)}
+/* 下拉框：去掉浏览器自带的箭头，用两段斜线画，颜色跟着主题 */
+select{appearance:none;padding-right:32px!important;background-image:linear-gradient(45deg,transparent 42%,var(--muted) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--muted) 42% 58%,transparent 58%)!important;background-size:6px 6px!important;background-position:right 18px center,right 13px center!important;background-repeat:no-repeat!important} option{background:var(--field);color:var(--ink)}
+.pick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:var(--s2);align-items:center;min-height:var(--ctl)} .pick input{width:20px;height:20px;margin:0} legend{padding:0}
+/* 复选框和单选：自己画。浏览器默认的在深色下是褐灰色，和主题不搭 */
+input:is([type=checkbox],[type=radio]):not(.switch){appearance:none;display:grid;place-items:center;flex:none;width:20px;height:20px;margin:0;border:1.5px solid var(--strong);border-radius:var(--rt);background:var(--field);cursor:pointer} input[type=radio]{border-radius:var(--pill)!important} input:is([type=checkbox],[type=radio]):not(.switch):is(:checked,:indeterminate){border-color:var(--act);background:var(--act)} input[type=checkbox]:not(.switch):checked::before{content:"";width:5px;height:10px;margin-top:-2px;border:solid var(--on-act);border-width:0 2px 2px 0;transform:rotate(45deg)} input[type=checkbox]:not(.switch):indeterminate::before{content:"";width:10px;height:2px;border-radius:var(--pill);background:var(--on-act)} input[type=radio]:checked::before{content:"";width:8px;height:8px;border-radius:var(--pill);background:var(--on-act)} input:is([type=checkbox],[type=radio]):disabled{border-color:var(--line);background:var(--fill);cursor:default}
 
 /* 排列、列表 */
 .row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center} .stack{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start} /* max-content：否则高度固定时，带 min-height 的行会被压扁，内容溢出 */
@@ -79,7 +83,7 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 .menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:var(--r1);padding:var(--s2) var(--s3);min-height:var(--ctl);overflow-wrap:anywhere} .menu button:is(:hover,:focus-visible){background:var(--hover);outline-offset:-3px} .menu button:active{background:var(--press)} .menu .danger{color:var(--danger-ink)}
 
 /* 来源标记：<li data-kind="src|calc|inf|miss"><span class="km">图标</span><strong>类别</strong>内容</li>
-   图标、文字、底块一起表达。有依据的两种是灰底，只有 AI 推断带颜色，因为只有它要先核对。缺失没有底色，用虚线框，表示这里是空的 */
+   图标、文字、底块一起表达。计算是很弱的蓝灰；AI 推断是浅黄，像荧光笔划过，因为只有它要先核对。缺失没有底色，用虚线框，表示这里是空的 */
 [data-kind=src]{--k:var(--src);--k-soft:var(--src-soft)} [data-kind=calc]{--k:var(--calc);--k-soft:var(--calc-soft)} [data-kind=inf]{--k:var(--inf);--k-soft:var(--inf-soft)}
 .claims{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)} .claims p{font-size:var(--f4);line-height:1.6;overflow-wrap:anywhere}
 [data-kind]{position:relative;min-height:56px;padding:var(--s3) var(--s4) var(--s3) calc(var(--s3) + 32px + var(--s3));border-radius:var(--r2);background:var(--k-soft)} [data-kind=miss]{--k:var(--ink);background:none;border:1.5px dashed var(--strong)}
@@ -90,4 +94,4 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 [data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
 [data-glass=off] *,[data-glass=off] *::before,[data-glass=off] *::after{backdrop-filter:none!important}
 /* 高对比度主题会去掉底色，要有边框才看得出按钮和面板的边界 */
-@media (forced-colors:active){:root{--thumb:CanvasText;--thumb-on:Highlight} .btn,.icon-btn,.seg,.tag,.card,.menu,.glass{border:1px solid ButtonBorder} .btn.primary{border-width:2px} .seg :is([aria-pressed=true],[aria-selected=true]),[aria-current]{outline:2px solid;outline-offset:-3px} [data-kind]:not([data-kind=miss]),.km{border:1px solid} [data-kind=miss]>.km{border-style:dashed}}
+@media (forced-colors:active){:root{--thumb:CanvasText;--thumb-on:Highlight} .btn,.icon-btn,.seg,.tag,.card,.menu,.glass{border:1px solid ButtonBorder} .btn.primary{border-width:2px} /* 底色和渐变会被去掉：圆点和横线改用系统颜色，下拉框换回系统的箭头，只靠底色的状态加外框 */ input:is([type=radio]:checked,[type=checkbox]:not(.switch):indeterminate)::before{background:CanvasText} select{appearance:auto;padding-right:var(--s2)!important;background-image:none!important} :is(.btn,.icon-btn)[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px} [aria-invalid=true]{border-width:3px} .menu button:is(:hover,:focus-visible){outline:2px solid Highlight;outline-offset:-3px} .seg :is([aria-pressed=true],[aria-selected=true]),[aria-current]{outline:2px solid;outline-offset:-3px} [data-kind]:not([data-kind=miss]),.km{border:1px solid} [data-kind=miss]>.km{border-style:dashed}}

@@ -37,8 +37,8 @@ async function badlyPlaced(page: Page) {
     const wrapped = [...document.querySelectorAll('.top button span, .topbar button span')].filter(
       (element) => element.getClientRects().length > 1,
     );
-    // Boxes with a colour of their own are as tall as what they contain.
-    const spilling = [...document.querySelectorAll('div, section, figure, li, article')].filter((element) => {
+    // Boxes with a colour of their own are as tall and as wide as what they contain.
+    const spilling = [...document.querySelectorAll('div, section, figure, ul, li, article')].filter((element) => {
       const style = getComputedStyle(element);
       const coloured = style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.borderTopWidth !== '0px';
       return (
@@ -46,7 +46,7 @@ async function badlyPlaced(page: Page) {
         style.overflowY === 'visible' &&
         element.checkVisibility({ visibilityProperty: true }) &&
         element.clientHeight > 1 &&
-        element.scrollHeight > element.clientHeight + 2
+        (element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2)
       );
     });
     return [...outside, ...cut, ...sideways, ...wrapped, ...spilling].map((element) => element.outerHTML.slice(0, 140));
@@ -68,8 +68,16 @@ export const settled = (page: Page) =>
   });
 
 export async function check(page: Page, name: string) {
-  await settled(page);
-  expect(await badlyPlaced(page), name).toEqual([]);
+  // An animation can begin right after everything stood still, when data
+  // arrives late. It passes; a real defect stays, however often one looks.
+  await expect(async () => {
+    await settled(page);
+    expect(await badlyPlaced(page), name).toEqual([]);
+  }).toPass({ timeout: 5_000 });
+  // Hidden elements can make the page taller than the window. Moving the focus
+  // would then push everything up.
+  const tooTall = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  expect(tooTall, name).toBeLessThanOrEqual(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow, name).toBeLessThanOrEqual(0);
   const { violations } = await new AxeBuilder({ page })

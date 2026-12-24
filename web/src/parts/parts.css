@@ -2,7 +2,7 @@
    come from variables that each interface sets for itself (--p-*). */
 .file-icon { flex: none; }
 .logo { display: inline-grid; flex: none; place-items: center; object-fit: contain; border-radius: var(--p-radius-small); }
-.logo--letters { background: var(--p-fill); font-size: 0.625rem; font-weight: 600; line-height: 1; text-transform: uppercase; }
+.logo--letters { background: var(--p-fill); font-size: 0.625rem; font-weight: 600; line-height: 1; text-transform: uppercase; white-space: nowrap; }
 .logo-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; border: 0; }
 .logo-choice { display: grid; gap: var(--p-gap); justify-items: center; padding: var(--p-gap); border: 1px solid var(--p-line); border-radius: var(--p-radius); font-size: var(--p-small); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
 .logo-choice:has(:checked) { border-color: var(--p-accent); background: var(--p-accent-soft); color: var(--p-accent-ink); }

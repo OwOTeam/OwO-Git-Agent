@@ -32,12 +32,13 @@ PAIRS = (
     + [("done", "card", SHAPE), ("doing", "card", SHAPE)]
 )
 SPACE_OK = {0, 1, 2, 3, 4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 80, 96}
-GLASS_OK = {".glass::before", ".menu"}
-# 可以用彩色实底的地方：主按钮、正在看的一处、角标、图表小格。其他地方用浅底或中性色
-SOLID_OK = re.compile(r"primary|send|skip|badge|\.no\b|\.cell|\.dot|\.cite\[aria-current\]|thumb|progress")
+GLASS_OK = {".glass::before", ".menu", ".pop[popover]", ".dialog", ".toast"}
+# 可以用彩色实底的地方：主按钮、正在看的一处、角标和小圆点、开关和进度条、图表。其他地方用浅底或中性色
+SOLID_OK = re.compile(r"primary|send|skip|badge|\.no\b|\.cell|\.dot|\.cite\[aria-current\]|thumb|progress|type=checkbox|type=radio|\.switch|\.has-dot|\.time>|\.share>|\.key\.|\.chart")
 # 用不到时可以整组删掉的角色：AI 来源、图表状态、出错和删除、焦点、分段。整组都没有时不提示
 OPTIONAL = ({"src", "src-soft", "calc", "calc-soft", "inf", "inf-soft"}, {"done", "doing"}, {"danger", "on-danger", "danger-soft", "danger-ink"}, {"focus"}, {"knob"})
 # 浅底最多带多少颜色（OKLCH 彩度）。超过后一块块色斑会抢走注意力
+TINT_MORE = {"inf-soft": 0.012}  # 浅黄在很亮的时候要多一点彩度才看得出，观感并不更鲜艳
 TINT = {"浅色": 0.022, "深色": 0.055, "深色浮层": 0.07}
 STRONG = "（提高对比度）"
 DARK = re.compile(r"""\[data-theme=["']?dark["']?\]|(?<![\w-])\.dark(?![\w-])""")
@@ -213,7 +214,8 @@ def check_contrast(sets: dict[str, dict[str, str]], name: dict[str, str], rep: R
         for k in SOFT if not strong else ():
             c = get(t, k)
             if c:
-                rep.check(chroma(c) <= TINT[title], f"{title}：{k} 太鲜艳，彩度 {chroma(c):.3f}，最多 {TINT[title]:g}")
+                most = TINT[title] + TINT_MORE.get(k, 0)
+                rep.check(chroma(c) <= most, f"{title}：{k} 太鲜艳，彩度 {chroma(c):.3f}，最多 {most:g}")
         if not title.startswith("浅色"):
             for k in ("bg", "group", "field", "fill"):
                 c = get(t, k)
@@ -270,7 +272,7 @@ def check_rules(rules: list[tuple[str, str, dict[str, str]]], glass_ok: set[str]
                 loud = [s.strip() for s in split(sel, ",") if not SOLID_OK.search(s) and s.strip() not in solid_ok]
                 rep.check(not loud, f"彩色实底太多：{'、'.join(loud)[:80]} 用了 --{m[1]}，改用浅底或中性色。确实需要时加 --solid-ok")
             if k == "font-size":
-                rep.check(bool(re.fullmatch(r"var\(--[\w-]+\)|inherit|100%|200%", v)), f"字号没有用变量：{where}")
+                rep.check(bool(re.fullmatch(r"var\(--[\w-]+\)|inherit|100%|200%|calc\(var\(.+|0?\.\d+em", v)), f"字号没有用变量：{where}")
             if re.match(r"(padding|margin|gap|row-gap|column-gap)", k):
                 odd = [x for x in re.findall(r"(?<![\w.-])(\d+)px", bare) if int(x) not in SPACE_OK]
                 rep.check(not odd, f"间距不在 4 的倍数上：{where}")

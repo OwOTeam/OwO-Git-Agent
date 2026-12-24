@@ -87,6 +87,8 @@ Git 和服务：
 - `useEffect` 的函数体要加花括号。新版浏览器的滚动方法返回 Promise，会被当成清理函数。
 - 高度固定的网格里，带 `min-height` 的行会被压扁，内容溢出。用 `grid-auto-rows: max-content`。
 - 量位置或截图前先等动画结束，用 `e2e/checks.ts` 的 `settled`。
+- 截图测试一律用 `e2e/checks.ts` 的 `check`，它同时查溢出、裁切和无障碍。自己写截图函数会漏掉这些检查。
+- `parts`、`features` 的类名在两套界面里都生效。取名前先在两套样式里搜一遍，撞名时布局会悄悄变坏（`.keys` 就撞过）。
 - 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。
 - 页面的安全策略禁止内联样式：不要写 `style="…"` 的 HTML，也不要为了某个库放宽它。React 的 `style` 属性没有问题。
 - 仓库里的内容不可信。显示它时要么用 `<img>`，要么先经过 `lib/markdown.ts` 的 `buildBlock`；不要直接写 `innerHTML`。

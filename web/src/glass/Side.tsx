@@ -77,7 +77,7 @@ export function Side({ projects, summaries, selected, inert, onSelect, onAdd, on
         {query ? (
           <IconBtn icon={X} label={t('sidebar.clear')} onClick={() => setQuery('')} />
         ) : (
-          <span className="keys" title={t('sidebar.quick_hint')}>
+          <span className="kbd" title={t('sidebar.quick_hint')}>
             {shortcut('K')}
           </span>
         )}

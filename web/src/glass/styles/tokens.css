@@ -19,11 +19,11 @@
   /* 差异里的新增和删除。只用在代码行和字母，不表示“正常”或“出错” */
   --add:#1c6b41; --add-soft:#e8f6ee; --del:#a3203f; --del-soft:#fdeef0;
   /* 绿：只给签名的 Verified，所有者指定，和 GitHub 的习惯一致。不表示一般的“正常” */
-  --good:#1c6b41; --good-soft:#e8f6ee;
+  --good-soft:#e9f5ec; --good-ink:#0b6b2e;
   /* 历史图里的线：压低鲜艳程度，只为分得开，不表示状态 */
   --lane-0:#5f6b80; --lane-1:#4f83d1; --lane-2:#a9743a; --lane-3:#3f8d73; --lane-4:#a0668f; --lane-5:#7a78b8;
-  /* 来源：有依据的（原文、计算）用中性色，只有 AI 推断带颜色。没有 AI 内容的产品可以整组删掉 */
-  --src:#3d4452; --src-soft:#f5f5f7; --calc:#3d4452; --calc-soft:#f5f5f7; --inf:#0b6476; --inf-soft:#e8f3f5;
+  /* 来源：计算是很弱的蓝灰；AI 推断是荧光笔一样的浅黄，因为只有它要先核对 */
+  --src:#3d4452; --src-soft:#f5f5f7; --calc:#41546e; --calc-soft:#eef2f7; --inf:#6b5500; --inf-soft:#fdf7e0;
   /* 悬停、按下，叠在原来的底色上；--veil 是面板背后的遮罩 */
   --hover:rgb(0 0 0/.05); --press:rgb(0 0 0/.1); --veil:rgb(20 24 36/.2);
   /* 玻璃：glass 给按钮和输入框，glass-thick 给文字多的边栏、菜单和面板。solid 是没有玻璃时的不透明底色 */
@@ -67,10 +67,10 @@
   --act:#1e6ef4; --act-hover:#1a63dd; --on-act:#fff; --act-soft:#273a53; --act-ink:#8cc4ff; --focus:#6fb1ff;
   --alarm:#f0934a; --on-alarm:#2b1000; --alarm-soft:#453526; --alarm-ink:#ffb77d;
   --danger:#ff6165; --on-danger:#2b0507; --danger-soft:#4a2d31; --danger-ink:#ff9a9c;
-  --good:#8fd9ae; --good-soft:#263f33;
+  --good-soft:#24402f; --good-ink:#86dc9b;
   --add:#8fd9ae; --add-soft:#263f33; --del:#ffa9b4; --del-soft:#4a2d34;
   --lane-0:#a9b2c3; --lane-1:#7fabe8; --lane-2:#d3a26b; --lane-3:#76bfa3; --lane-4:#cf9bc0; --lane-5:#aaa7e2;
-  --src:#c3c8d4; --src-soft:#2f323b; --calc:#c3c8d4; --calc-soft:#2f323b; --inf:#86d0dc; --inf-soft:#243d45;
+  --src:#c3c8d4; --src-soft:#2f323b; --calc:#b9cae3; --calc-soft:#333d4f; --inf:#efd27c; --inf-soft:#403c33;
   --hover:rgb(255 255 255/.07); --press:rgb(255 255 255/.13); --veil:rgb(8 10 16/.36);
   /* brightness 把背后的亮色压暗，白字才看得清 */
   --glass:rgb(64 67 79/.7); --glass-thick:rgb(47 50 60/.82); --glass-fx:blur(24px) saturate(1.4) brightness(.64);
@@ -87,8 +87,8 @@
 :root[data-glass=off] { --glass:var(--solid); --glass-thick:var(--solid-thick); --sheer:100%; }
 /* 用户在系统里打开“提高对比度”时，文字、边框和强调色都再重一级。默认值因此可以保持柔和 */
 @media (prefers-contrast:more) {
-  :root { --muted:#3f3f44; --line:#a6a6ad; --strong:#6c6c70; --pick:rgb(0 0 0/.14); --act:#0a58cc; --act-hover:#0a4bad; --act-ink:#00429c; --focus:#0a58cc; --alarm:#a34700; --alarm-ink:#7a3300; --danger:#c4122a; --danger-ink:#8f0d1d; --inf:#004a59; }
-  :root[data-theme=dark] { --ink:#fff; --muted:#dfe0e6; --line:#777a86; --strong:#b9bcc7; --pick:rgb(255 255 255/.22); --act:#1e6ef4; --act-hover:#1a63dd; --act-ink:#b9dcff; --focus:#a3d0ff; --alarm:#ffb077; --alarm-ink:#ffd0a8; --danger:#ff8a8d; --danger-ink:#ffc2c3; --inf:#b0e4ec; }
+  :root { --muted:#3f3f44; --line:#a6a6ad; --strong:#6c6c70; --pick:rgb(0 0 0/.14); --act:#0a58cc; --act-hover:#0a4bad; --act-ink:#00429c; --focus:#0a58cc; --alarm:#a34700; --alarm-ink:#7a3300; --danger:#c4122a; --danger-ink:#8f0d1d; --good-ink:#064f20; --inf:#4a3b00; }
+  :root[data-theme=dark] { --ink:#fff; --muted:#dfe0e6; --line:#777a86; --strong:#b9bcc7; --pick:rgb(255 255 255/.22); --act:#1e6ef4; --act-hover:#1a63dd; --act-ink:#b9dcff; --focus:#a3d0ff; --alarm:#ffb077; --alarm-ink:#ffd0a8; --danger:#ff8a8d; --danger-ink:#ffc2c3; --good-ink:#b5f0c3; --inf:#f7e3a6; }
   :root[data-theme=dark] .raised { --muted:#e8e9ee; --line:#858894; --strong:#c6c8d2; --act-ink:#c9e4ff; --danger-ink:#ffcfd0; }
 }
 @media (pointer:coarse) { :root { --ctl:44px; --ctl-s:44px; --bar:0px; --bar-s:0px; } }
