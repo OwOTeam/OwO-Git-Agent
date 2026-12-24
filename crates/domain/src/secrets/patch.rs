@@ -9,6 +9,8 @@ use super::{Care, Hit, Kind, Level, Scanner, Service, care_for, is_private};
 pub(super) const MOST: usize = 500;
 /// Longer lines are data and not text.
 pub(super) const LONGEST_LINE: usize = 1 << 20;
+/// Enough for every kind of private key.
+const LONGEST_KEY: usize = 20_000;
 
 /// A secret and where it is. It stays in the program: only `hint` is shown.
 #[derive(Clone, PartialEq, Eq)]
@@ -21,7 +23,8 @@ pub struct Found {
     pub level: Level,
     pub kind: Kind,
     pub service: Service,
-    /// Empty if the file itself is the finding.
+    /// Empty if the file itself is the finding. A private key has all of its
+    /// lines, because the first one is the same in many keys.
     pub secret: String,
 }
 
@@ -59,6 +62,8 @@ impl Report {
 
 pub struct PatchReader {
     report: Report,
+    /// A private key whose further lines are still to come.
+    key: Option<Found>,
     /// The start of a line whose end has not come yet.
     rest: Vec<u8>,
     too_long: bool,
@@ -76,6 +81,7 @@ impl Default for PatchReader {
     fn default() -> Self {
         PatchReader {
             report: Report::default(),
+            key: None,
             rest: Vec::new(),
             too_long: false,
             commit: None,
@@ -111,7 +117,14 @@ impl PatchReader {
         if !line.is_empty() {
             self.line(&line);
         }
+        self.end_key();
         self.report
+    }
+
+    /// What was found up to now, for somebody who does not want to wait until
+    /// the end. It is not part of the report any more.
+    pub fn take(&mut self) -> Vec<Found> {
+        std::mem::take(&mut self.report.found)
     }
 
     /// A file that Git does not know yet: all of its lines are new.
@@ -153,10 +166,14 @@ impl PatchReader {
                 self.number += 1;
                 self.new_left = self.new_left.saturating_sub(1);
             }
-            b'-' => self.old_left = self.old_left.saturating_sub(1),
+            b'-' => {
+                self.end_key();
+                self.old_left = self.old_left.saturating_sub(1);
+            }
             // "\ No newline at end of file"
             b'\\' => {}
             _ => {
+                self.end_key();
                 // It was there before. But the name of a value can be in it.
                 if self.care != Care::Nothing {
                     self.scanner.line(&String::from_utf8_lossy(text));
@@ -170,6 +187,7 @@ impl PatchReader {
 
     /// Lines that say which file and which place comes next.
     fn outside(&mut self, line: &[u8]) {
+        self.end_key();
         let line = String::from_utf8_lossy(line);
         if let Some(commit) = line.strip_prefix('\0') {
             self.commit = Some(commit.to_owned());
@@ -196,6 +214,7 @@ impl PatchReader {
     }
 
     fn start(&mut self, path: &str) {
+        self.end_key();
         path.clone_into(&mut self.path);
         self.care = care_for(path);
         self.scanner = Scanner::new(self.care);
@@ -236,21 +255,39 @@ impl PatchReader {
         }
         let text = String::from_utf8_lossy(text);
         let text = text.trim_end_matches('\r');
+        if let Some(key) = &mut self.key {
+            if !text.contains("-----") && key.secret.len() < LONGEST_KEY {
+                key.secret.push_str(text.trim());
+                return;
+            }
+            self.end_key();
+        }
         for hit in self.scanner.line(text) {
             self.found(&hit, self.number, &text[hit.start..hit.end]);
         }
     }
 
     fn found(&mut self, hit: &Hit, line: usize, secret: &str) {
-        self.report.add(Found {
+        let found = Found {
             commit: self.commit.clone(),
             path: self.path.clone(),
             line,
             level: hit.level,
             kind: hit.kind,
             service: hit.service,
-            secret: secret.to_owned(),
-        });
+            secret: secret.trim().to_owned(),
+        };
+        if hit.kind == Kind::PrivateKey && !secret.contains("-----END ") {
+            self.key = Some(found);
+        } else {
+            self.report.add(found);
+        }
+    }
+
+    fn end_key(&mut self) {
+        if let Some(key) = self.key.take() {
+            self.report.add(key);
+        }
     }
 }
 

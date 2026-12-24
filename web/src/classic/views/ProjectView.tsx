@@ -26,6 +26,7 @@ import { splitTabs, useOperation, useProject, type OpenedFile, type Tab } from '
 import { FileView } from '../../features/files/FileView';
 import { GitHubView } from '../../features/github/GitHubView';
 import { MoreViews } from '../../features/MoreViews';
+import { LeakBar } from '../../features/leaks/LeakBar';
 import { TasksView } from '../../features/tasks/TasksView';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
@@ -120,6 +121,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
             </Button>
           </div>
         </header>
+        <LeakBar project={project} summary={summary} />
         {data?.operation && <OperationBar project={project} status={data} refresh={refresh} />}
         {/* Along the top on wide screens, along the bottom on phones. */}
         <div ref={row} className="tabs tabs--main">

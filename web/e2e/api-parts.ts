@@ -136,6 +136,29 @@ export async function useSecretCheck(on: On, repo: Repo) {
   expect((await on('put', '/secrets/hook', {}, { on: false })).data.state).toBe('off');
 }
 
+/** Secrets in the history: found, taken as a message, and answered. */
+export async function useLeaks(on: On, api: Client, repo: Repo) {
+  const token = `ghp_${'q7Rt2mZx9KpLw4VbN8sYc3HdF6gJ5TkP1aQe'}`;
+  repo.git('switch', '-q', '-c', 'leaky');
+  repo.write('key.txt', `${token}\n`);
+  repo.git('add', 'key.txt');
+  repo.git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'feat: key');
+  repo.git('push', '-q', 'origin', 'leaky');
+  repo.git('switch', '-q', '-');
+  await api.call('post', '/leaks/check');
+  await on('post', '/leaks/check');
+  await expect.poll(async () => (await on('get', '/leaks')).data).toMatchObject({ busy: false, progress: null, failure: null });
+  const { data } = await on('get', '/leaks');
+  expect(JSON.stringify(data)).not.toContain(token.slice(4));
+  const leak = data.leaks.find((one: { certain: boolean }) => one.certain);
+  expect(leak).toMatchObject({ service: 'GitHub', answer: 'open', still_there: false });
+  const alarms = await api.call('post', '/leaks/alarms', {}, { language: 'en' });
+  expect(alarms.data).toHaveLength(1);
+  await on('put', '/leaks/{leak}', { leak: leak.id }, { answer: 'replaced' });
+  expect((await on('put', '/leaks/{leak}', { leak: 'x' }, { answer: 'open' })).data).toMatchObject({ code: '30804_leak_not_found' });
+  await on('get', '/github/protection');
+}
+
 /** What an operation will do, and that nothing else is carried out. */
 export async function useForecast(on: On, repo: Repo) {
   const plan = { does: 'switch', name: 'main' };

@@ -2,7 +2,7 @@ import type { Run, Summary } from '../api/types';
 
 /** Projects that need a person. */
 export const waitingFor = (summaries: Summary[]) =>
-  summaries.filter((item) => !item.error && (item.behind > 0 || item.conflicts > 0)).length;
+  summaries.filter((item) => !item.error && (item.behind > 0 || item.conflicts > 0 || item.leaks.urgent > 0)).length;
 
 /** Projects with more to pull than when one looked before. */
 export function freshCommits(before: ReadonlyMap<string, number> | null, summaries: Summary[]) {

@@ -4,6 +4,7 @@ import {
   useForecast,
   useHelpers,
   useIgnoreRules,
+  useLeaks,
   useSecretCheck,
   useSkillPack,
   useTasks,
@@ -266,6 +267,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/pick', {}, { commit: 'lane@{1}~1' });
   await useIgnoreRules(on, repo);
   await useSecretCheck(on, repo);
+  await useLeaks(on, api, repo);
   await on('post', '/remotes', {}, { name: 'spare', url: 'https://me:never-log-this-password@example.com/a.git' });
   const remotes = await on('get', '/remotes');
   expect(JSON.stringify(remotes.data)).not.toContain('never-log-this-password');

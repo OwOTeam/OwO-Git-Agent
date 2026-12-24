@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check } from './checks';
-import { call, expect, open, test, type World } from './world';
+import { agree, call, expect, open, test, type World } from './world';
 
 /** Stands for the window of `desktop/`, and remembers what the page told it. */
 interface Fake {
@@ -133,6 +133,24 @@ test('closing is asked for once and can be changed later', async ({ page, world,
   await last(page, 'setClosing').toBe('quit');
 });
 
+test('a pushed secret is told at once, also while somebody is looking', async ({ page, world }) => {
+  await inWindow(page);
+  const { repo, remote } = shared(world);
+  repo.write('key.txt', `ghp_${'q7Rt2mZx9KpLw4VbN8sYc3HdF6gJ5TkP1aQe'}\n`);
+  repo.commit('feat: key');
+  repo.git('push', '-q', remote, 'main');
+  repo.git('fetch', '-q');
+  await open(page, world, [repo]);
+  await expect.poll(() => outside(page), { timeout: 45_000 }).toHaveLength(1);
+  const [message] = await outside(page);
+  expect(message).toMatch(/^shop: a secret has to be replaced \| GitHub/);
+  // It can be read on a locked screen.
+  expect(message).not.toMatch(/key\.txt|ghp_/);
+  await page.reload();
+  await expect(page.locator('.leak-bar')).toBeVisible();
+  expect(await outside(page)).toEqual([]);
+});
+
 test('tells about news only while nobody is looking', async ({ page, world }) => {
   await inWindow(page);
   const { repo, remote } = shared(world);
@@ -173,6 +191,7 @@ test('tells about news only while nobody is looking', async ({ page, world }) =>
   await expect.poll(() => outside(page)).toEqual(['shop | 2 new commits to pull']);
   // What an action says in the window is said outside as well.
   await page.getByRole('button', { name: /^Pull/ }).first().click();
+  await agree(page, 'Pull');
   await expect.poll(async () => (await outside(page)).length).toBe(2);
 
   // A link that is opened again leads to its project.

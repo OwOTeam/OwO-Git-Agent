@@ -52,7 +52,7 @@ impl Git {
                 pour(&mut file, &mut measure).await?;
             }
             Source::Object(object) => {
-                self.stream(&["cat-file", "blob", &object], &mut measure)
+                self.stream(&["cat-file", "blob", &object], None, &mut measure)
                     .await?;
             }
         }

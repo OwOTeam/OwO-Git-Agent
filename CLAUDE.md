@@ -35,7 +35,7 @@ B 档。与规范的差异：
 ## 结构与依赖方向
 
 ```
-crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词、错误码、脱敏、密钥的规则（`secrets/`）、模型价格。没有 IO，也不碰 JSON
+crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词、错误码、脱敏、密钥的规则（`secrets/`）和有多急（`leaks/`）、模型价格。没有 IO，也不碰 JSON
 crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude Code 和 Codex；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
@@ -106,6 +106,8 @@ Git 和服务：
 - 每一个会提交或推送的入口都要先经过 `Workspace::stop_secrets`，并带上用户同意的 `accepted`；界面用 `logic/secrets.ts` 的 `useSecretCheck` 询问。什么算密钥只写在 `domain/secrets`，不要在别处另写规则。智能体和“问 AI”的命令走 `Workspace::traces`，结果放进 `Rehearsal.secrets`。
 - 找到的密钥只在 `PatchReader` 和 `screening.rs` 里经过。不进日志、错误和接口，要给人看只用 `hint`。
 - 测试里的假密钥要拼起来写（`format!("ghp_{…}")`），否则 CI 里的 gitleaks 会拦下。
+- 改了 `domain/secrets`，能认出以前认不出的内容时，把 `domain/leaks` 的 `RULES` 加一，历史才会重查。放宽“确定是密钥”的条件之前，先用几个真实仓库查一次误报：它会发系统通知。
+- 系统通知会出现在锁屏上：只写项目名和密钥的种类。测试里不能真的弹出来，引擎用 `with_speaker`，程序用 `OWO_GIT_AGENT_SPEAKER` 指定替身。
 
 界面：
 

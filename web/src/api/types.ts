@@ -1,10 +1,11 @@
 // Mirrors `docs/api/openapi.json`. The browser tests check real answers
 // against that file.
 
+import type { Leaked } from './leaks';
 import type { Label, Updates } from './moreTypes';
 
 export type * from './taskTypes';
-import type { Rehearsing } from './taskTypes';
+import type { Rehearsing, TaskCheck } from './taskTypes';
 
 export interface ErrorBody {
   code: string;
@@ -63,6 +64,7 @@ export interface Summary {
   operation: OperationKind | null;
   fetched_at: string | null;
   fetch_error: string | null;
+  leaks: Leaked;
 }
 
 export type ChangeKind =
@@ -294,6 +296,10 @@ export interface Settings {
   notify_commits: boolean;
   notify_ci: boolean;
   notify_done: boolean;
+  /** Pushed secrets, also while somebody looks at the window. */
+  notify_leaks: boolean;
+  /** Looks for secrets in what is already committed. */
+  check_history: boolean;
   updates: Updates;
   /** Asks in each project whether its agents should get the skill of the program. */
   offer_skill_pack: boolean;
@@ -328,72 +334,14 @@ export interface Provider {
   ready: boolean;
 }
 
-export type Stage = 'idea' | 'planned' | 'doing' | 'done' | 'dropped';
-export type Agent = 'claude' | 'codex';
-
-/** A conversation a card is based on. */
-export interface CardSource {
-  agent: Agent;
-  /** Id of the conversation. */
-  talk: string;
-  title: string;
-  at: string;
-  quote: string;
-}
-
-export interface Card {
-  id: string;
-  title: string;
-  note: string;
-  stage: Stage;
-  origin: 'manual' | 'talk' | 'leftover' | 'model' | 'file';
-  /** Why it is in its column. `null` for cards of the user. */
-  reason: string | null;
-  /** What the mark in front of the title says besides the state. */
-  labels: string[];
-  open_steps: string[];
-  sources: CardSource[];
-  /** The box in a file of the project, or the whole file if there is no line. */
-  file: { path: string; line: number | null; done: number; all: number } | null;
-  /** Waits above the columns until the user moves it. */
-  unsorted: boolean;
-  edited: boolean;
-  updated_at: string;
-  /** Another card that may be about the same thing. */
-  alike: { id: string; title: string; stage: Stage } | null;
-}
-
-export interface Board {
-  /** Latest first. */
-  cards: Card[];
-  scanned_at: string | null;
-  talks: number;
-  overview: { text: string; at: string; left_out: number } | null;
-  /** The folder above the project, if conversations were held there. */
-  above: { folder: string; talks: number; used: boolean } | null;
-  /** Plans and lists in the project, and whether they are read. */
-  files: { path: string; used: boolean }[];
-}
-
-/** An earlier card, or an earlier request if `card` is `null`. */
-export interface Hit {
-  card: string | null;
-  stage: Stage | null;
-  agent: Agent | null;
-  title: string;
-  quote: string;
-  at: string;
-}
-
 /** Which picture stands for a project. */
 export type LogoChoice = { kind: 'auto' } | { kind: 'language' } | { kind: 'file'; path: string };
 
-
+export type * from './boardTypes';
 export type * from './hosting';
 export type * from './signing';
 export type * from './skills';
 export type * from './wiki';
-import type { TaskCheck } from './taskTypes';
 
 export * from './chatTypes';
 export * from './moreTypes';

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use owo_git_domain::failure::classify;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 
 use super::Git;
 use crate::error::{EngineError, Result};
@@ -53,12 +53,13 @@ impl Git {
     pub(super) async fn stream(
         &self,
         args: &[&str],
+        input: Option<&[u8]>,
         target: &mut (impl Write + Send),
     ) -> Result<()> {
         let mut command = base_command(Some(&self.path));
         command.args(args).stderr(Stdio::null());
         self.finish(&mut command, args);
-        let mut child = command.spawn().map_err(spawn_error)?;
+        let mut child = start(&mut command, input)?;
         let work = async {
             if let Some(mut output) = child.stdout.take() {
                 pour(&mut output, target).await?;
@@ -88,18 +89,7 @@ impl Git {
         if network != Network::None {
             self.prepare_network(&mut command, network).await;
         }
-        if input.is_some() {
-            command.stdin(Stdio::piped());
-        }
-        let mut child = command.spawn().map_err(spawn_error)?;
-        // Write from a separate task: Git may start to answer before it has
-        // read everything, and both sides would wait for each other.
-        if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
-            let input = input.to_vec();
-            tokio::spawn(async move {
-                let _ = stdin.write_all(&input).await;
-            });
-        }
+        let child = start(&mut command, input)?;
         let limit = match network {
             Network::Background => BACKGROUND_TIMEOUT,
             _ => TIMEOUT,
@@ -161,6 +151,22 @@ impl Git {
             command.env("SSH_ASKPASS_REQUIRE", "never");
         }
     }
+}
+
+fn start(command: &mut Command, input: Option<&[u8]>) -> Result<Child> {
+    if input.is_some() {
+        command.stdin(Stdio::piped());
+    }
+    let mut child = command.spawn().map_err(spawn_error)?;
+    // Write from a separate task: Git may start to answer before it has read
+    // everything, and both sides would wait for each other.
+    if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
+        let input = input.to_vec();
+        tokio::spawn(async move {
+            let _ = stdin.write_all(&input).await;
+        });
+    }
+    Ok(child)
 }
 
 pub(super) async fn pour(

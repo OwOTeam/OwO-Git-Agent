@@ -118,15 +118,16 @@ impl Git {
         Ok(())
     }
 
-    /// Tags the main remote already has, with their objects.
-    pub async fn remote_tags(&self) -> Result<Vec<(String, String)>> {
+    /// Tags the main remote already has, with their objects. In the background,
+    /// it never asks for a password.
+    pub async fn remote_tags(&self, background: bool) -> Result<Vec<(String, String)>> {
         let remote = self.default_remote().await?;
-        let output = self
-            .run_network(
-                &["ls-remote", "--tags", "--refs", "--quiet", "--", &remote],
-                Network::Foreground,
-            )
-            .await?;
+        let network = match background {
+            true => Network::Background,
+            false => Network::Foreground,
+        };
+        let args = ["ls-remote", "--tags", "--refs", "--quiet", "--", &remote];
+        let output = self.run_network(&args, network).await?;
         let text = String::from_utf8_lossy(&output);
         let tags = text.lines().filter_map(|line| {
             let (id, name) = line.split_once('\t')?;

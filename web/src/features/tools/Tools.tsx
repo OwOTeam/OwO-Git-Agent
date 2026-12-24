@@ -6,6 +6,7 @@ import { ModelWindow } from '../chats/ModelPicker';
 import { IgnoreFile } from '../ignore/IgnoreFile';
 import { Reason } from '../ignore/Reason';
 import { Rules } from '../ignore/Rules';
+import { Leaks } from '../leaks/Leaks';
 import { PackWindow } from '../pack/PackWindow';
 import { Secrets } from '../secrets/Secrets';
 import { Storage } from '../storage/Storage';
@@ -74,6 +75,12 @@ export function Tools() {
       return (
         <Window title={tool.path} onClose={close}>
           <Reason project={project} path={tool.path} asked />
+        </Window>
+      );
+    case 'leaks':
+      return (
+        <Window title={`${t('leaks.title')} · ${project.name}`} wide onClose={close}>
+          <Leaks project={project} />
         </Window>
       );
     case 'secrets':

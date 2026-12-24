@@ -108,9 +108,11 @@ async fn serve(port: u16) -> Result<()> {
     let updater = server.updater();
     let fetching = tokio::spawn(Arc::clone(&workspace).fetch_regularly());
     let updating = tokio::spawn(Arc::clone(&updater).look_regularly());
+    let looking_back = tokio::spawn(Arc::clone(&workspace).look_back_regularly());
     let result = server.run().await;
     fetching.abort();
     updating.abort();
+    looking_back.abort();
     if let Some(order) = updater.take_order() {
         // Writes the last lines, because this process may end here.
         drop(log);

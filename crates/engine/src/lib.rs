@@ -19,6 +19,7 @@ pub mod mcp;
 pub mod measure;
 pub mod skills;
 pub mod space;
+mod speak;
 pub mod store;
 pub mod talks;
 mod terminal;

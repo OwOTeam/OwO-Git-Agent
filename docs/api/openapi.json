@@ -6478,6 +6478,807 @@
     }
    }
   },
+  "/projects/{id}/ignore/files": {
+   "get": {
+    "summary": "Ignored files, or those directly in one ignored folder",
+    "operationId": "getProjectsIdIgnoreFiles",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "folder",
+      "in": "query",
+      "required": false,
+      "description": "Relative to the project, with `/`",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ignored"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/reason": {
+   "get": {
+    "summary": "The rule that ignores a path",
+    "operationId": "getProjectsIdIgnoreReason",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "description": "A folder ends with a slash",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "reason"
+         ],
+         "properties": {
+          "reason": {
+           "anyOf": [
+            {
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "path",
+              "source",
+              "line",
+              "rule"
+             ],
+             "properties": {
+              "path": {
+               "type": "string"
+              },
+              "source": {
+               "type": "string"
+              },
+              "line": {
+               "type": "integer",
+               "minimum": 0
+              },
+              "rule": {
+               "type": "string"
+              }
+             }
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/choices": {
+   "get": {
+    "summary": "Rules that would ignore a new file, and where they can go",
+    "operationId": "getProjectsIdIgnoreChoices",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "description": "A file that is not tracked",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RuleChoice"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/trial": {
+   "post": {
+    "summary": "What new rules would change. Writes nothing",
+    "operationId": "postProjectsIdIgnoreTrial",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "place",
+         "path",
+         "text"
+        ],
+        "properties": {
+         "place": {
+          "type": "string",
+          "enum": [
+           "project",
+           "copy"
+          ]
+         },
+         "path": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RuleTrial"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/ignore/untrack": {
+   "post": {
+    "summary": "Stop tracking files that a rule names. They stay on the disk",
+    "operationId": "postProjectsIdIgnoreUntrack",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "paths",
+         "dry"
+        ],
+        "properties": {
+         "paths": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "dry": {
+          "type": "boolean",
+          "description": "Only says which files it would be"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "paths"
+         ],
+         "properties": {
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/secrets/check": {
+   "post": {
+    "summary": "What looks like a secret in the next commit or push. Changes nothing",
+    "operationId": "postProjectsIdSecretsCheck",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Before"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Screening"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/secrets/marks": {
+   "get": {
+    "summary": "What the user said is not a secret",
+    "operationId": "getProjectsIdSecretsMarks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Mark"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Remember that something is not a secret",
+    "operationId": "postProjectsIdSecretsMarks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "marks"
+        ],
+        "properties": {
+         "marks": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "path",
+            "kind"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "path": {
+             "type": "string"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "key",
+              "private_key",
+              "address",
+              "password",
+              "random",
+              "login",
+              "file"
+             ]
+            },
+            "at": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/secrets/marks/remove": {
+   "post": {
+    "summary": "Report them again",
+    "operationId": "postProjectsIdSecretsMarksRemove",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/secrets/hook": {
+   "get": {
+    "summary": "Whether commits from a terminal are checked",
+    "operationId": "getProjectsIdSecretsHook",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Hook"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Write the Git hook or take it away",
+    "operationId": "putProjectsIdSecretsHook",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "on"
+        ],
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Hook"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/leaks/check": {
+   "post": {
+    "summary": "Look for secrets in the history of all projects. Returns at once",
+    "operationId": "checkAllLeaks",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/leaks/alarms": {
+   "post": {
+    "summary": "Take the messages that the user has to see now. Whoever takes them, shows them",
+    "operationId": "takeLeakAlarms",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "language"
+        ],
+        "properties": {
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Alarm"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/leaks": {
+   "get": {
+    "summary": "Secrets in what is already committed",
+    "operationId": "getLeaks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Leaks"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/leaks/check": {
+   "post": {
+    "summary": "Look at everything that is new. Returns at once",
+    "operationId": "checkLeaks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/leaks/{leak}": {
+   "put": {
+    "summary": "Say what became of a secret",
+    "operationId": "answerLeak",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "leak",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "answer"
+        ],
+        "properties": {
+         "answer": {
+          "$ref": "#/components/schemas/LeakAnswer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/protection": {
+   "get": {
+    "summary": "Whether GitHub looks for secrets itself. Null if the project is not there, or nobody is signed in",
+    "operationId": "getProtection",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Protection"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/remotes": {
    "get": {
     "summary": "Remotes with their addresses, without passwords",
@@ -10774,590 +11575,6 @@
     }
    }
   },
-  "/projects/{id}/ignore/files": {
-   "get": {
-    "summary": "Ignored files, or those directly in one ignored folder",
-    "operationId": "getProjectsIdIgnoreFiles",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "folder",
-      "in": "query",
-      "required": false,
-      "description": "Relative to the project, with `/`",
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Ignored"
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/ignore/reason": {
-   "get": {
-    "summary": "The rule that ignores a path",
-    "operationId": "getProjectsIdIgnoreReason",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "path",
-      "in": "query",
-      "required": true,
-      "description": "A folder ends with a slash",
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": false,
-         "required": [
-          "reason"
-         ],
-         "properties": {
-          "reason": {
-           "anyOf": [
-            {
-             "type": "object",
-             "additionalProperties": false,
-             "required": [
-              "path",
-              "source",
-              "line",
-              "rule"
-             ],
-             "properties": {
-              "path": {
-               "type": "string"
-              },
-              "source": {
-               "type": "string"
-              },
-              "line": {
-               "type": "integer",
-               "minimum": 0
-              },
-              "rule": {
-               "type": "string"
-              }
-             }
-            },
-            {
-             "type": "null"
-            }
-           ]
-          }
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/ignore/choices": {
-   "get": {
-    "summary": "Rules that would ignore a new file, and where they can go",
-    "operationId": "getProjectsIdIgnoreChoices",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "path",
-      "in": "query",
-      "required": true,
-      "description": "A file that is not tracked",
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/RuleChoice"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/ignore/trial": {
-   "post": {
-    "summary": "What new rules would change. Writes nothing",
-    "operationId": "postProjectsIdIgnoreTrial",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "place",
-         "path",
-         "text"
-        ],
-        "properties": {
-         "place": {
-          "type": "string",
-          "enum": [
-           "project",
-           "copy"
-          ]
-         },
-         "path": {
-          "type": "string"
-         },
-         "text": {
-          "type": "string"
-         }
-        }
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/RuleTrial"
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/ignore/untrack": {
-   "post": {
-    "summary": "Stop tracking files that a rule names. They stay on the disk",
-    "operationId": "postProjectsIdIgnoreUntrack",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "paths",
-         "dry"
-        ],
-        "properties": {
-         "paths": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "dry": {
-          "type": "boolean",
-          "description": "Only says which files it would be"
-         }
-        }
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": false,
-         "required": [
-          "paths"
-         ],
-         "properties": {
-          "paths": {
-           "type": "array",
-           "items": {
-            "type": "string"
-           }
-          }
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/secrets/check": {
-   "post": {
-    "summary": "What looks like a secret in the next commit or push. Changes nothing",
-    "operationId": "postProjectsIdSecretsCheck",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/Before"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Screening"
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/secrets/marks": {
-   "get": {
-    "summary": "What the user said is not a secret",
-    "operationId": "getProjectsIdSecretsMarks",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/Mark"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   },
-   "post": {
-    "summary": "Remember that something is not a secret",
-    "operationId": "postProjectsIdSecretsMarks",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "marks"
-        ],
-        "properties": {
-         "marks": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "additionalProperties": false,
-           "required": [
-            "id",
-            "path",
-            "kind"
-           ],
-           "properties": {
-            "id": {
-             "type": "string"
-            },
-            "path": {
-             "type": "string"
-            },
-            "kind": {
-             "type": "string",
-             "enum": [
-              "key",
-              "private_key",
-              "address",
-              "password",
-              "random",
-              "login",
-              "file"
-             ]
-            },
-            "at": {
-             "type": "string"
-            }
-           }
-          }
-         }
-        }
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Done"
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/secrets/marks/remove": {
-   "post": {
-    "summary": "Report them again",
-    "operationId": "postProjectsIdSecretsMarksRemove",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "ids"
-        ],
-        "properties": {
-         "ids": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         }
-        }
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Done"
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/secrets/hook": {
-   "get": {
-    "summary": "Whether commits from a terminal are checked",
-    "operationId": "getProjectsIdSecretsHook",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Hook"
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   },
-   "put": {
-    "summary": "Write the Git hook or take it away",
-    "operationId": "putProjectsIdSecretsHook",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "on"
-        ],
-        "properties": {
-         "on": {
-          "type": "boolean"
-         }
-        }
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Hook"
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
   "/projects/{id}/forecast": {
    "post": {
     "summary": "What an operation of the user will do",
@@ -11596,7 +11813,8 @@
      "staged",
      "modified",
      "untracked",
-     "unpublished"
+     "unpublished",
+     "leaks"
     ],
     "properties": {
      "id": {
@@ -11693,6 +11911,9 @@
      },
      "unpublished": {
       "type": "boolean"
+     },
+     "leaks": {
+      "$ref": "#/components/schemas/Leaked"
      }
     }
    },
@@ -12745,7 +12966,9 @@
      "updates",
      "default_agent",
      "rehearse",
-     "offer_skill_pack"
+     "offer_skill_pack",
+     "notify_leaks",
+     "check_history"
     ],
     "properties": {
      "interface": {
@@ -12878,6 +13101,14 @@
      "offer_skill_pack": {
       "type": "boolean",
       "description": "Asks in each project whether its agents should get the skill of the program"
+     },
+     "notify_leaks": {
+      "type": "boolean",
+      "description": "Secrets that were pushed, also while somebody looks at the window"
+     },
+     "check_history": {
+      "type": "boolean",
+      "description": "Looks for secrets in what is already committed"
      }
     }
    },
@@ -18199,142 +18430,6 @@
      }
     }
    },
-   "PackPlace": {
-    "description": "A folder for skills that agents on this computer read",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "folder",
-     "agents",
-     "state",
-     "linked",
-     "version"
-    ],
-    "properties": {
-     "folder": {
-      "type": "string",
-      "description": "Below the project or the home folder"
-     },
-     "agents": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "state": {
-      "type": "string",
-      "enum": [
-       "missing",
-       "current",
-       "older",
-       "newer",
-       "edited"
-      ]
-     },
-     "linked": {
-      "type": "boolean",
-      "description": "Leads to the one copy of the program. Otherwise it is a copy of its own"
-     },
-     "version": {
-      "type": [
-       "string",
-       "null"
-      ]
-     }
-    }
-   },
-   "Pack": {
-    "description": "The skill that comes with the program. `project` is empty without a project",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "name",
-     "version",
-     "description",
-     "files",
-     "user",
-     "project"
-    ],
-    "properties": {
-     "name": {
-      "type": "string"
-     },
-     "version": {
-      "type": "string"
-     },
-     "description": {
-      "type": "string"
-     },
-     "files": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "additionalProperties": false,
-       "required": [
-        "path",
-        "text"
-       ],
-       "properties": {
-        "path": {
-         "type": "string"
-        },
-        "text": {
-         "type": "string"
-        }
-       }
-      }
-     },
-     "user": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/PackPlace"
-      }
-     },
-     "project": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/PackPlace"
-      }
-     }
-    }
-   },
-   "PackCheck": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "ask",
-     "updated",
-     "version"
-    ],
-    "properties": {
-     "ask": {
-      "type": "boolean"
-     },
-     "updated": {
-      "type": "boolean",
-      "description": "The agents of this project have a newer one than before"
-     },
-     "version": {
-      "type": "string"
-     }
-    }
-   },
-   "PackDone": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "kept"
-    ],
-    "properties": {
-     "kept": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      },
-      "description": "Where copies with changes of the user are now"
-     }
-    }
-   },
    "IgnoreRules": {
     "type": "object",
     "additionalProperties": false,
@@ -19177,6 +19272,433 @@
       }
      }
     ]
+   },
+   "Leaked": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "urgent",
+     "pressing",
+     "due"
+    ],
+    "properties": {
+     "urgent": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "pressing": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Without those put off until tomorrow"
+     },
+     "due": {
+      "type": "boolean",
+      "description": "The user should hear about it now"
+     }
+    },
+    "description": "Secrets that were pushed and are not replaced"
+   },
+   "LeakAnswer": {
+    "type": "string",
+    "enum": [
+     "open",
+     "later",
+     "replaced",
+     "not_secret"
+    ],
+    "description": "What became of a secret. `later` holds until tomorrow"
+   },
+   "LeakPlace": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commit",
+     "path",
+     "line",
+     "date"
+    ],
+    "properties": {
+     "commit": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "line": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Null if the whole file is meant"
+     },
+     "date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "Leak": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "kind",
+     "service",
+     "hint",
+     "certain",
+     "reach",
+     "answer",
+     "places",
+     "more_places",
+     "still_there",
+     "page"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "key",
+       "private_key",
+       "address",
+       "password",
+       "random",
+       "login",
+       "file"
+      ]
+     },
+     "service": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "hint": {
+      "type": "string",
+      "description": "How it begins. Never the secret"
+     },
+     "certain": {
+      "type": "boolean"
+     },
+     "reach": {
+      "type": "string",
+      "enum": [
+       "local",
+       "private",
+       "unknown",
+       "public"
+      ],
+      "description": "Who can have read it"
+     },
+     "answer": {
+      "$ref": "#/components/schemas/LeakAnswer"
+     },
+     "places": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/LeakPlace"
+      }
+     },
+     "more_places": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "still_there": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "In the last commit. Null if nobody could tell"
+     },
+     "page": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Where it can be replaced"
+     }
+    }
+   },
+   "Leaks": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "looked_at",
+     "fetched_at",
+     "busy",
+     "progress",
+     "failure",
+     "shallow",
+     "unread",
+     "leaks",
+     "more"
+    ],
+    "properties": {
+     "looked_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "Since the program runs"
+     },
+     "fetched_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "busy": {
+      "type": "boolean"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "done",
+         "total"
+        ],
+        "properties": {
+         "done": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "total": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null if nothing is left to look at"
+     },
+     "failure": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Why it could not be finished, as an error code"
+     },
+     "shallow": {
+      "type": "boolean",
+      "description": "The older commits are not on this computer"
+     },
+     "unread": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "leaks": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Leak"
+      }
+     },
+     "more": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "Alarm": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "project",
+     "title",
+     "text"
+    ],
+    "properties": {
+     "project": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "description": "A message about pushed secrets. It names neither a secret nor a file"
+   },
+   "Protection": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "private",
+     "scanning",
+     "push_protection",
+     "settings"
+    ],
+    "properties": {
+     "private": {
+      "type": "boolean"
+     },
+     "scanning": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "push_protection": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "settings": {
+      "type": "string"
+     }
+    },
+    "description": "What GitHub does against secrets. Null where it does not tell this account"
+   },
+   "PackPlace": {
+    "description": "A folder for skills that agents on this computer read",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "folder",
+     "agents",
+     "state",
+     "linked",
+     "version"
+    ],
+    "properties": {
+     "folder": {
+      "type": "string",
+      "description": "Below the project or the home folder"
+     },
+     "agents": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "missing",
+       "current",
+       "older",
+       "newer",
+       "edited"
+      ]
+     },
+     "linked": {
+      "type": "boolean",
+      "description": "Leads to the one copy of the program. Otherwise it is a copy of its own"
+     },
+     "version": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "Pack": {
+    "description": "The skill that comes with the program. `project` is empty without a project",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "version",
+     "description",
+     "files",
+     "user",
+     "project"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "text"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "user": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PackPlace"
+      }
+     },
+     "project": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PackPlace"
+      }
+     }
+    }
+   },
+   "PackCheck": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "ask",
+     "updated",
+     "version"
+    ],
+    "properties": {
+     "ask": {
+      "type": "boolean"
+     },
+     "updated": {
+      "type": "boolean",
+      "description": "The agents of this project have a newer one than before"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "PackDone": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kept"
+    ],
+    "properties": {
+     "kept": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Where copies with changes of the user are now"
+     }
+    }
    }
   }
  }

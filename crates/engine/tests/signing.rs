@@ -124,12 +124,12 @@ async fn an_unsigned_tag_is_held_back_until_it_is_signed_or_allowed() {
     let error = git.push_tags(&names, false).await.unwrap_err();
     assert_eq!(error.code, "tag_unsigned");
     assert_eq!(error.detail, "release/v1\nlight");
-    assert!(git.remote_tags().await.unwrap().is_empty());
+    assert!(git.remote_tags(false).await.unwrap().is_empty());
 
     git.sign_tag("release/v1").await.unwrap();
     git.push_tags(&names[..1], false).await.unwrap();
     git.push_tags(&names[1..], true).await.unwrap();
-    assert_eq!(git.remote_tags().await.unwrap().len(), 2);
+    assert_eq!(git.remote_tags(false).await.unwrap().len(), 2);
     let text = repo.git(&["cat-file", "tag", "release/v1"]);
     assert!(
         text.contains("First\n\n# not a comment\n-----BEGIN PGP"),

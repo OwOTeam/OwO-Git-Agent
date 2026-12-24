@@ -17,6 +17,8 @@ export type Tool =
   | { kind: 'ignore_file'; project: Project; path: string }
   /** Why a file or folder is ignored. */
   | { kind: 'ignored'; project: Project; path: string }
+  /** Secrets in what is already committed. */
+  | { kind: 'leaks'; project: Project }
   /** What looks like a secret, before a commit or a push. `answer` gets what the user accepts. */
   | { kind: 'secrets'; project: Project; before: Before; first: Screening; answer: (accepted: string[] | null) => void }
   | { kind: 'talk'; project: Project; source: CardSource }

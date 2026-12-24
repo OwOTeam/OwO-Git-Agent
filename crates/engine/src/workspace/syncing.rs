@@ -29,6 +29,8 @@ impl Workspace {
         let git = self.git(id)?;
         git.is_still(seen).await?;
         self.stop_secrets(id, &Before::Push, accepted).await?;
-        git.push(mode).await
+        git.push(mode).await?;
+        self.look_back(id, false);
+        Ok(())
     }
 }

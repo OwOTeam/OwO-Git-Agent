@@ -46,6 +46,29 @@ fn a_name_above_a_new_value_counts() {
     assert_eq!(places(&report), [("app.yaml", 2, Kind::Password)]);
 }
 
+/// The first line of a key says only of which kind it is.
+#[test]
+fn two_private_keys_are_not_the_same_secret() {
+    let key = |end: &str| {
+        let first = "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW";
+        format!(
+            "+-----BEGIN {0}-----\n+{first}\n+{end}\n+-----END {0}-----\n",
+            "OPENSSH PRIVATE KEY"
+        )
+    };
+    let report = read(&format!(
+        "diff --git a/k b/k\n--- a/k\n+++ b/k\n@@ -0,0 +1,9 @@\n{}{}+# end\n",
+        key("QyNTUxOQAAACBx8Rk2"),
+        key("QyNTUxOQAAACDk5Lw7")
+    ));
+    assert_eq!(
+        places(&report),
+        [("k", 2, Kind::PrivateKey), ("k", 6, Kind::PrivateKey)]
+    );
+    assert_ne!(report.found[0].secret, report.found[1].secret);
+    assert!(report.found[0].secret.ends_with("QyNTUxOQAAACBx8Rk2"));
+}
+
 #[test]
 fn names_files_that_should_stay_here() {
     let report = read(

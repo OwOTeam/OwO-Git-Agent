@@ -12,7 +12,7 @@ use crate::error::Result;
 
 /// The same output whatever the user has set for their own terminal. Two lines
 /// around a change are enough to see the name that belongs to a new value.
-const PATCH: &[&str] = &[
+pub(super) const PATCH: &[&str] = &[
     "--patch",
     "--unified=2",
     "--no-ext-diff",
@@ -70,7 +70,7 @@ impl Git {
         let before = self.before_commit(false).await?;
         args.extend([before.as_str(), "--", place]);
         let mut sink = Sink::default();
-        self.stream(&args, &mut sink).await?;
+        self.stream(&args, None, &mut sink).await?;
         // Files that are new to Git are not in that output.
         let args = [
             "ls-files",
@@ -116,6 +116,8 @@ impl Git {
         }
         let mut args = vec!["log", "--no-show-signature", "--format=%x00%H"];
         args.extend(PATCH);
+        // A merge can have lines that neither side had.
+        args.push("--diff-merges=remerge");
         args.extend(names.iter().map(String::as_str));
         args.push("--");
         self.screen(&args).await
@@ -203,7 +205,7 @@ impl Git {
 
     async fn screen(&self, args: &[&str]) -> Result<Report> {
         let mut sink = Sink::default();
-        self.stream(args, &mut sink).await?;
+        self.stream(args, None, &mut sink).await?;
         Ok(sink.0.finish())
     }
 }

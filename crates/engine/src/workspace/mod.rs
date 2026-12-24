@@ -13,6 +13,7 @@ mod forecast;
 mod github;
 mod hosting;
 mod keys;
+mod leaks;
 mod logo;
 mod papers;
 mod people;
@@ -55,6 +56,7 @@ pub use forecast::{Forecast, Plan, Target};
 pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hosting::{NewRemote, Published};
 pub use keys::{KeyChange, KeyView, NewKey};
+pub use leaks::{Alarm, LeakView, Leaked, LeaksView, PlaceView, Progress};
 pub use logo::{Picture, ProjectLogo};
 pub use plans::{PlanChange, PlanView};
 pub use providers::{ProviderChange, ProviderView};
@@ -122,6 +124,7 @@ pub struct Workspace {
     pub changes: TaskTracker,
     /// For the list of what is not a secret, and its key.
     marks_lock: tokio::sync::Mutex<()>,
+    leaks: leaks::Leaks,
 }
 
 /// Locks by project id.
@@ -158,6 +161,8 @@ pub struct RepoSummary {
     /// Time of the last successful fetch.
     pub fetched_at: Option<String>,
     pub fetch_error: Option<&'static str>,
+    /// Secrets in the history that were pushed.
+    pub leaks: Leaked,
 }
 
 /// Result for one folder when several are added.
@@ -200,6 +205,7 @@ impl Workspace {
             chatgpt: chatgpt::Access::new(&home),
             changes: TaskTracker::new(),
             marks_lock: tokio::sync::Mutex::default(),
+            leaks: leaks::Leaks::new(&home),
             home,
         })
     }
@@ -233,7 +239,9 @@ impl Workspace {
         }
         let root = Git::new(path).root().await?;
         let root = root.canonicalize().map(without_prefix).unwrap_or(root);
-        lock(&self.registry).add(new_entry(&root))
+        let added = lock(&self.registry).add(new_entry(&root))?;
+        self.look_back(&added.id, false);
+        Ok(added)
     }
 
     /// One bad folder does not stop the others.
@@ -292,7 +300,9 @@ impl Workspace {
         let (git, _guard) = self.git_exclusive(id).await?;
         let before = if amend { Before::Amend } else { Before::Commit };
         self.stop_secrets(id, &before, accepted).await?;
-        git.commit(message, amend).await
+        let commit = git.commit(message, amend).await?;
+        self.look_back(id, false);
+        Ok(commit)
     }
 
     pub async fn summaries(self: &Arc<Self>) -> Vec<RepoSummary> {
@@ -319,6 +329,7 @@ impl Workspace {
             id: repo.id.clone(),
             fetched_at: fetch.succeeded_at.map(|time| rfc3339((time / 1000) as i64)),
             fetch_error: fetch.error,
+            leaks: self.leaked(&repo.id).unwrap_or_default(),
             ..RepoSummary::default()
         };
         if !Path::new(&repo.path).is_dir() {

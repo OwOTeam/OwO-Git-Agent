@@ -78,6 +78,7 @@ impl Workspace {
                 state.succeeded_at = Some(state.tried_at);
                 state.error = None;
                 state.failures = 0;
+                self.look_back(id, false);
             }
             Err(error) => {
                 state.error = Some(error.code);
@@ -104,7 +105,7 @@ impl Workspace {
     }
 }
 
-fn now() -> u64 {
+pub(super) fn now() -> u64 {
     milliseconds(SystemTime::now())
 }
 

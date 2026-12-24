@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，193 个路径、229 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，202 个路径、239 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -155,6 +155,10 @@
 | `GET·POST /secrets/marks` | 用户标为“不是密钥”的内容；`{ marks: [{ id, path, kind }] }` 增加 |
 | `POST /secrets/marks/remove` | `{ ids }`：以后重新提醒 |
 | `GET·PUT /secrets/hook` | `{ state, path }`；`{ on }` 写入或删除 Git 钩子。已有别的钩子时返回 `hook_taken`，不覆盖 |
+| `GET /leaks` | 历史里的密钥：`{ looked_at, fetched_at, busy, progress, failure, shallow, unread, leaks, more }`。每一条有种类、位置、谁可能看到（`reach`）和处理结果（`answer`），不返回密钥。`progress` 不为 `null` 或 `failure` 有值时，表示没有查完 |
+| `POST /leaks/check` | 在后台查找还没有看过的提交，马上返回。`POST /api/v1/leaks/check`（没有项目前缀）查所有项目 |
+| `PUT /leaks/{leak}` | `{ answer }`：`replaced`、`not_secret`、`later`（到明天为止）或 `open`。找不到时返回 `leak_not_found` |
+| `GET /github/protection` | GitHub 自己有没有打开密钥扫描和推送保护；不在 GitHub 上或没有登录时为 `null`。只读，不改设置 |
 
 ### 远程（前缀 `/projects/{id}`）
 

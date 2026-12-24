@@ -12,12 +12,13 @@ import { windowTitle } from '../src/lib/version';
 import { readLabels } from '../src/parts/Labels';
 
 describe('projectStates', () => {
-  const summary = { conflicts: 0, staged: 0, modified: 0, untracked: 0, ahead: 0, behind: 0, unpublished: false };
+  const summary = { conflicts: 0, staged: 0, modified: 0, untracked: 0, ahead: 0, behind: 0, unpublished: false, leaks: { urgent: 0 } };
   const names = (part: object) => projectStates({ ...summary, ...part } as Summary).map((state) => state.name);
 
   it('names each kind and leaves out what is not there', () => {
     expect(names({})).toEqual([]);
     expect(names({ untracked: 2, staged: 1, ahead: 1 })).toEqual(['staged', 'untracked', 'ahead']);
+    expect(names({ conflicts: 1, leaks: { urgent: 2 } })).toEqual(['leaks', 'conflicts']);
     expect(projectStates({ ...summary, unpublished: true } as Summary)).toEqual([{ name: 'unpublished', count: null }]);
   });
 

@@ -11,13 +11,14 @@ mod value;
 use serde::{Deserialize, Serialize};
 
 pub use files::{Care, care_for, is_private};
+pub use known::services;
 pub use patch::{Found, PatchReader, Report};
 
 /// Which service a key opens, if that is known.
 pub type Service = Option<&'static str>;
 
 /// How sure it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Level {
     /// Likely a secret. The user decides.

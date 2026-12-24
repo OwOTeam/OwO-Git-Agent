@@ -1,0 +1,23 @@
+/* Secrets in the history: what is urgent comes first, the rest stays quiet */
+.leaks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.leaks > *, .leaks p, .leaks h3, .leaks h4 { margin: 0; }
+.leaks__clean { display: grid; justify-items: center; }
+.leaks__group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); justify-items: start; }
+.leaks__group ol { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.4em; list-style: decimal; }
+.leaks__list, .leaks__guard, .leaks__files, .leak__places { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin: 0; padding: 0; list-style: none; }
+.leaks__files { gap: 4px; overflow-wrap: anywhere; }
+.leak { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-block: 14px; border-top: 1px solid var(--p-line); }
+.leak > header { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
+.leak > header h4 { min-width: 0; font-size: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.leak__places { gap: 2px; font-size: var(--p-small); }
+.leak__places li, .leak__places li > :last-child { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; min-width: 0; }
+.leak__places li > * { min-width: 0; overflow-wrap: anywhere; }
+.leaks__guard { gap: 6px; }
+.leaks__guard li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; }
+.leaks__end { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; justify-content: space-between; }
+
+/* Above the project, until the user has dealt with it */
+.leak-bar { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; padding: 6px 12px; background: var(--p-danger-soft); color: var(--p-ink); }
+.leak-bar > svg { flex: none; color: var(--p-danger); }
+.leak-bar > p { flex: 1 1 12rem; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+@media (forced-colors: active) { .leak-bar { border: 1px solid; } }

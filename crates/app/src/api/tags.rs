@@ -45,7 +45,7 @@ async fn create(
 }
 
 async fn remote_tags(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Value>> {
-    let tags = app.workspace.git(&id)?.remote_tags().await?;
+    let tags = app.workspace.git(&id)?.remote_tags(false).await?;
     let tags = tags.into_iter();
     reply(
         tags.map(|(name, id)| json!({ "name": name, "id": id }))

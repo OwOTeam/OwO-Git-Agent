@@ -20,15 +20,18 @@ interface Props {
   center?: ReactNode;
   /** Main actions. */
   end?: ReactNode;
+  /** Something urgent, on a line of its own. Not a `div`. */
+  below?: ReactNode;
 }
 
 /** At most three groups that float over the content. */
-export function Toolbar({ inert, start, center, end }: Props) {
+export function Toolbar({ inert, start, center, end, below }: Props) {
   return (
     <Bar as="header" height="--top" className="top" inert={inert}>
       <div>{start}</div>
       {center}
       <div>{end}</div>
+      {below}
     </Bar>
   );
 }

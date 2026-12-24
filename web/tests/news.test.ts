@@ -3,7 +3,7 @@ import type { Run, Summary } from '../src/api/types';
 import { freshCommits, freshFailures, waitingFor } from '../src/lib/news';
 
 const project = (id: string, behind: number, more: Partial<Summary> = {}) =>
-  ({ id, behind, conflicts: 0, error: null, ...more }) as Summary;
+  ({ id, behind, conflicts: 0, error: null, leaks: { urgent: 0, pressing: 0, due: false }, ...more }) as Summary;
 const run = (id: number, state: Run['state']) => ({ id, state }) as Run;
 
 describe('news', () => {
@@ -23,8 +23,9 @@ describe('news', () => {
       project('b', 0),
       project('c', 0, { conflicts: 2 }),
       project('d', 4, { error: 'folder_missing' }),
+      project('e', 0, { leaks: { urgent: 1, pressing: 0, due: false } }),
     ];
-    expect(waitingFor(list)).toBe(2);
+    expect(waitingFor(list)).toBe(3);
   });
 
   it('reports a failure only if it happened meanwhile', () => {

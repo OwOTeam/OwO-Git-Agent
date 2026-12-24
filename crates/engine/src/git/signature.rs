@@ -109,6 +109,11 @@ impl Git {
 
     pub async fn remote_url(&self) -> Result<String> {
         let remote = self.default_remote().await?;
-        self.line(&["remote", "get-url", "--", &remote]).await
+        self.address_of(&remote).await
+    }
+
+    /// As Git uses it. It can contain a password, so it is never shown.
+    pub async fn address_of(&self, remote: &str) -> Result<String> {
+        self.line(&["remote", "get-url", "--", remote]).await
     }
 }

@@ -249,6 +249,11 @@ pub(super) const CODES: &[Code] = &[
     ),
     code(30_803, "hook_taken", "There is another hook in its place"),
     code(
+        30_804,
+        "leak_not_found",
+        "This finding is not in the list any more",
+    ),
+    code(
         30_601,
         "wiki_missing",
         "The repository has no wiki on GitHub yet",

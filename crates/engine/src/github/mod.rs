@@ -5,6 +5,7 @@ mod actions;
 mod issues;
 mod keys;
 mod login;
+mod protection;
 mod pulls;
 mod readme;
 mod releases;
@@ -22,6 +23,7 @@ pub use issues::{
 };
 pub use keys::{Account, AccountKey, Verdict};
 pub use login::{Gh, LoginCode};
+pub use protection::Protection;
 pub use pulls::{
     Check, Merge, MergeMethod, MergeState, NewPull, PullDetail, PullEntry, PullPage, PullState,
     Review,

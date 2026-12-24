@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { api } from '../api/client';
-import type { RunPage } from '../api/types';
+import type { Alarm } from '../api/leaks';
+import type { Project, RunPage } from '../api/types';
 import { useI18n } from '../i18n';
 import { desktop, tellOutside, type Asked } from '../lib/desktop';
 import { freshCommits, freshFailures, waitingFor } from '../lib/news';
 import type { Workspace } from './Root';
 import { isOver } from './runs';
 import { useShell } from './shell';
+import { useTools } from './tools';
 import { useUpdate } from './update';
 
 /** While the window is hidden, the usual lists stand still. */
@@ -20,6 +22,7 @@ export function DesktopLink({ workspace }: { workspace: Workspace }) {
   useWindow(workspace);
   useNews(workspace);
   useRunNews(workspace);
+  useAlarms(workspace);
   return null;
 }
 
@@ -103,6 +106,31 @@ function useNews({ projects, summaries, select, refresh }: Workspace) {
     const timer = setInterval(hidden, HIDDEN_EVERY);
     return () => clearInterval(timer);
   }, [hidden]);
+}
+
+/** Secrets that were pushed. The service leaves this to the window, if there is one. */
+function useAlarms({ summaries, select }: Workspace) {
+  const { language } = useI18n();
+  const tools = useTools();
+  const due = Boolean(desktop) && [...summaries.values()].some((item) => item.leaks.due);
+  const tell = async () => {
+    // Taken by somebody else meanwhile, or not reachable: the next look tries it again.
+    const alarms = await api.post<Alarm[]>('/leaks/alarms', { language }).catch(() => []);
+    for (const { project: id, title, text } of alarms) {
+      const show = async () => {
+        select(id);
+        const { projects } = await api.get<{ projects: Project[] }>('/projects');
+        const project = projects.find((item) => item.id === id);
+        if (project) tools.open({ kind: 'leaks', project });
+      };
+      tellOutside(title, text, () => void show().catch(() => undefined), true);
+    }
+  };
+  const latest = useRef(tell);
+  latest.current = tell;
+  useEffect(() => {
+    if (due) void latest.current();
+  }, [due, summaries]);
 }
 
 /** Runs of GitHub Actions of the open project that fail. */

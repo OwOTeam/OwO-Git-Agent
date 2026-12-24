@@ -19,6 +19,7 @@ pub mod git_command;
 pub mod history;
 pub mod ignore;
 pub mod labels;
+pub mod leaks;
 pub mod logo;
 pub mod media;
 pub mod model;

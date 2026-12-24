@@ -22,6 +22,7 @@ import { onTabKeys } from '../lib/tabKeys';
 import { useAssistant } from '../logic/assistant';
 import { FileView } from '../features/files/FileView';
 import { GitHubView } from '../features/github/GitHubView';
+import { LeakBar } from '../features/leaks/LeakBar';
 import { TasksView } from '../features/tasks/TasksView';
 import { WikiView } from '../features/wiki/WikiView';
 import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/project';
@@ -101,6 +102,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
       <div className="stage">
         <Toolbar
           inert={covered}
+          below={<LeakBar project={project} summary={summary} />}
           start={
             <>
               {sideToggle}

@@ -10,6 +10,7 @@ import { useChosenInView } from '../../parts/useChosenInView';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
+import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { AiServices } from '../../features/services/AiServices';
@@ -165,6 +166,7 @@ function General() {
         </Row>
       </div>
       <DesktopSettings />
+      <LeakSettings />
       <UpdateSettings />
       <div className="card">
         <Row label={t('settings.guide')} hint={t('settings.guide_hint')}>

@@ -142,6 +142,11 @@ const SHAPES: &[Shape] = &[
     shape("Dynatrace", "dt0c01.", Wide, 89, 89),
 ];
 
+/// All services whose keys are recognized. Some come more than once.
+pub fn services() -> impl Iterator<Item = &'static str> {
+    SHAPES.iter().map(|shape| shape.service)
+}
+
 /// A key in a line: where it is and which service it opens.
 pub struct Known {
     pub service: &'static str,

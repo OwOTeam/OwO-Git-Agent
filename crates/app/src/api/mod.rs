@@ -13,6 +13,7 @@ mod history;
 mod hosting;
 mod ignore;
 mod integration;
+mod leaks;
 mod logo;
 mod mcp;
 mod past;
@@ -107,6 +108,7 @@ pub fn router(app: App) -> Router {
         .merge(changes::routes())
         .merge(chats::routes())
         .merge(forecast::routes())
+        .merge(leaks::routes())
         .merge(history::routes())
         .merge(past::routes())
         .merge(program::routes())

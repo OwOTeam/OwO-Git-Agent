@@ -170,6 +170,10 @@ pub struct Settings {
     pub notify_commits: bool,
     pub notify_ci: bool,
     pub notify_done: bool,
+    /// Secrets that were pushed, also while somebody looks at the window.
+    pub notify_leaks: bool,
+    /// Looks for secrets in what is already committed.
+    pub check_history: bool,
     /// New versions of this program.
     pub updates: Updates,
     /// Asks in each project whether its agents should get the skill.
@@ -196,6 +200,8 @@ impl Default for Settings {
             notify_commits: true,
             notify_ci: true,
             notify_done: true,
+            notify_leaks: true,
+            check_history: true,
             updates: Updates::Ask,
             offer_skill_pack: true,
         }

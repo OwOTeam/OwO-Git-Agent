@@ -212,7 +212,7 @@ function Row({ project, summary, standing, current, folded, onSelect, onEdit, on
     onClick: onSelect,
   };
   if (folded) {
-    const attention = Boolean(summary && (summary.error || summary.conflicts));
+    const attention = Boolean(summary && (summary.error || summary.conflicts || summary.leaks.urgent));
     return (
       <li
         className={`row ${current ? 'row--current' : ''}`}

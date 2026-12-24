@@ -29,9 +29,9 @@ export const desktop: Desktop | undefined = window.owoDesktop;
 // Styles make room for the strip before anything is drawn.
 if (desktop) document.documentElement.dataset.desktop = desktop.platform;
 
-/** Tells it outside of the window, but only if nobody is looking at it. */
-export function tellOutside(title: string, body = '', onClick?: () => void) {
-  if (!desktop || document.hasFocus()) return;
+/** Tells it outside of the window, but only if nobody is looking at it. What is `urgent` is told anyway. */
+export function tellOutside(title: string, body = '', onClick?: () => void, urgent = false) {
+  if (!desktop || (document.hasFocus() && !urgent)) return;
   const notification = new Notification(title, { body });
   notification.addEventListener('click', () => {
     desktop.show();

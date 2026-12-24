@@ -12,7 +12,7 @@
   --p-control: var(--color-border-strong); --p-control-height: var(--control); --p-muted: var(--color-text-secondary);
   --p-accent: var(--color-primary); --p-on-accent: var(--color-on-primary); --p-accent-soft: var(--color-info-soft);
   --p-accent-ink: var(--color-primary-ink); --p-time: var(--duration-fast);
-  --p-ink: var(--color-text-primary); --p-alarm: var(--color-warning-ink); --p-danger: var(--color-danger-ink);
+  --p-ink: var(--color-text-primary); --p-alarm: var(--color-warning-ink); --p-danger: var(--color-danger-ink); --p-danger-soft: var(--color-danger-soft);
   --p-added: var(--color-success-ink); --p-removed: var(--color-danger-ink); --p-shade: var(--color-shade); --p-shadow: var(--shadow-lg);
   --p-hover: var(--color-on-surface-a04); --p-pick: var(--color-selected);
   --p-ground: var(--color-surface); --p-inf: var(--color-inference);

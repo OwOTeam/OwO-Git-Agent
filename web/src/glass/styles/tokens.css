@@ -59,7 +59,7 @@
   --p-accent:var(--act); --p-on-accent:var(--on-act); --p-accent-soft:var(--act-soft); --p-accent-ink:var(--act-ink); --p-time:var(--fast);
   --p-ground:var(--card); --p-inf:var(--inf);
   --p-much:var(--good); --p-half:var(--caution); --p-little:var(--danger); --p-little-soft:var(--danger-soft);
-  --p-ink:var(--ink); --p-alarm:var(--alarm-ink); --p-danger:var(--danger-ink); --p-added:var(--add); --p-removed:var(--del); --p-shade:var(--veil); --p-shadow:var(--shadow);
+  --p-ink:var(--ink); --p-alarm:var(--alarm-ink); --p-danger:var(--danger-ink); --p-danger-soft:var(--danger-soft); --p-added:var(--add); --p-removed:var(--del); --p-shade:var(--veil); --p-shadow:var(--shadow);
   /* 占用空间的四种颜色：两种蓝是项目自己的，暖色多数能重新生成，灰色是新文件。三种色弱下两两可分 */
   --p-kind-tracked:#4f83d1; --p-kind-history:#27457c; --p-kind-ignored:#c07a2c; --p-kind-new:#8b8f9a;
   /* 用量日历：一种颜色，越多离底色越远 */

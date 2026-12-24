@@ -252,7 +252,7 @@ impl Workspace {
 
     /// Made once for this computer. A plain digest of a weak password could be
     /// guessed; with this key, the file with the marks says nothing.
-    async fn marks_key(&self) -> Result<Vec<u8>> {
+    pub(super) async fn marks_key(&self) -> Result<Vec<u8>> {
         let _guard = self.marks_lock.lock().await;
         if let Some((key, _)) = self.secrets.get(KEY, None).await {
             return Ok(key.into_bytes());
@@ -274,14 +274,18 @@ fn finding(key: &[u8], found: &Found) -> Finding {
         level: found.level,
         kind: found.kind,
         service: found.service,
-        hint: match found.kind {
-            Kind::File | Kind::PrivateKey => String::new(),
-            _ => hint(&found.secret),
-        },
+        hint: hint_of(found),
     }
 }
 
-fn digest(key: &[u8], parts: &[&str]) -> String {
+pub(super) fn hint_of(found: &Found) -> String {
+    match found.kind {
+        Kind::File | Kind::PrivateKey => String::new(),
+        _ => hint(&found.secret),
+    }
+}
+
+pub(super) fn digest(key: &[u8], parts: &[&str]) -> String {
     // Any length is a valid key.
     let Ok(mut code) = Hmac::<Sha256>::new_from_slice(key) else {
         return String::new();
