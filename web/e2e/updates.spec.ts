@@ -191,7 +191,7 @@ for (const look of LOOKS) {
     await page.getByRole('progressbar').scrollIntoViewIfNeeded();
     await check(page, `${ui}-updates-${name}-3-loading`);
     installed.now.progress = { stage: 'waiting', reasons: ['git', 'answers', 'tasks', 'terminals'] };
-    await expect(page.locator('.update-reasons li')).toHaveCount(3);
+    await expect(page.locator('.update-reasons li')).toHaveCount(4);
     await check(page, `${ui}-updates-${name}-4-waiting`);
     installed.now.progress = { stage: 'restarting' };
     await expect(page.locator('.restart')).toBeVisible();
