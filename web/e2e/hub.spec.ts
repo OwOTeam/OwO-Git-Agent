@@ -302,6 +302,13 @@ test('writes an issue, answers and closes it', async ({ page, world, outside }) 
   await page.getByRole('button', { name: 'New issue' }).click();
   await page.getByLabel('Title').fill('Prices are missing');
   await page.getByLabel('Description').fill('They used to be **there**.');
+  // Looking something up elsewhere does not cost what was typed.
+  await openView(page, 'Changes');
+  await openView(page, 'GitHub');
+  await section(page, 'Issues');
+  await page.getByRole('button', { name: 'New issue' }).click();
+  await expect(page.getByLabel('Title')).toHaveValue('Prices are missing');
+  await expect(page.getByLabel('Description')).toHaveValue('They used to be **there**.');
   await page.getByRole('button', { name: 'Create issue' }).click();
   await expect(page.getByRole('heading', { name: 'Prices are missing' })).toBeVisible();
   await page.getByLabel('Your comment').fill('Found it.');

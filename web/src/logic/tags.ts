@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Project, Status, Tag, TagObject } from '../api/types';
 import { useI18n } from '../i18n';
+import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useSignatures } from './signatures';
 import { useProjectSigning } from './signing';
@@ -42,6 +43,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/tags`;
   const tags = useResource(`${project.id}:${status.head}`, () => api.get<Tag[]>(base));
+  useChanged(project.id, tags.reload);
   // Slow and not always possible, so the list does not wait for it.
   const remote = useResource(project.id, () => api.get<TagObject[]>(`${base}/remote`));
   const signing = useProjectSigning(project);
@@ -61,9 +63,6 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
   /** Signing works but is not the default: the reason tags get forgotten. */
   const canBecomeDefault = ready && signing.data?.sign_tags === false;
 
-  const reload = async () => {
-    await Promise.all([tags.reload(), refresh()]);
-  };
   const place = (tag: Tag): TagPlace => {
     if (!remote.data) return 'unknown';
     const known = remoteIds.get(tag.name);
@@ -89,7 +88,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
         await api.put('/signing', { scope: 'all', key, sign_commits, sign_tags: true });
         await signing.reload();
       }
-      await reload();
+      await refresh();
       notify({ tone: 'ok', title: t(sign ? 'tag.created_signed' : 'tag.created', { tag: label }) });
     });
   const send = usePushTag(project);
@@ -123,7 +122,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     signTag: (tag: Tag) =>
       run(`sign:${tag.name}`, async () => {
         await api.post(`${base}/sign`, { name: tag.name });
-        await reload();
+        await refresh();
         notify({ tone: 'ok', title: t('tag.signed', { tag: tag.name }) });
       }),
     remove: async (tag: Tag) => {
@@ -136,13 +135,13 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
       if (!agreed) return;
       await run(`delete:${tag.name}`, async () => {
         const deleted = await api.post<TagObject>(`${base}/delete`, { name: tag.name });
-        await reload();
+        await refresh();
         notify({
           tone: 'ok',
           title: t('tag.deleted', { tag: tag.name }),
           action: {
             label: t('common.undo'),
-            run: () => void api.post(`${base}/restore`, deleted).then(reload).catch(fail),
+            run: () => void api.post(`${base}/restore`, deleted).then(refresh).catch(fail),
           },
         });
       });

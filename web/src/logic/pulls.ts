@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { MergeMethod, Pull, PullDetail, PullPage } from '../api/types';
 import { useI18n } from '../i18n';
+import { useKept } from '../lib/kept';
 import type { HubProps } from './hosting';
 import { useComment, useEntries, type ListState } from './issues';
 import { useLively, usePages } from './pages';
@@ -23,7 +24,9 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
   );
   const entries = useEntries(list.all);
   const head = status.branch;
-  const [draft, setDraft] = useState({ title: '', body: '', base: repository.default_branch, draft: false });
+  const [words, setWords] = useKept(`pull:${project.id}`, { title: '', body: '' });
+  const [options, setOptions] = useState({ base: repository.default_branch, draft: false });
+  const draft = { ...words, ...options };
   const create = async () => {
     const send = () => api.post<{ number: number }>(base, { ...draft, head });
     try {
@@ -53,13 +56,16 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
     /** A branch cannot be brought into itself. */
     canCreate: head !== null && head !== draft.base,
     draft,
-    change: (part: Partial<typeof draft>) => setDraft({ ...draft, ...part }),
+    change: ({ title = draft.title, body = draft.body, ...rest }: Partial<typeof draft>) => {
+      setWords({ title, body });
+      setOptions({ ...options, ...rest });
+    },
     busy: busy !== null,
     create: () =>
       run('create', async () => {
         const made = await create();
         if (!made) return;
-        setDraft({ ...draft, title: '', body: '' });
+        setWords({ title: '', body: '' });
         setListState('open');
         entries.choose(made.number);
         await list.reload();

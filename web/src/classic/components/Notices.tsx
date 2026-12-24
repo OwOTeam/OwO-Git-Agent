@@ -40,7 +40,7 @@ export function Notices() {
       </div>
       {question && (
         // A question that follows another one starts afresh.
-        <Asked key={question.title} question={question} />
+        <Asked key={question.id} question={question} />
       )}
       {consent && (
         <Dialog

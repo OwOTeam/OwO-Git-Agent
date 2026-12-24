@@ -3,14 +3,26 @@ import { useEffect } from 'react';
 const NAME = 'owo-changed';
 const HOSTING = 'owo-hosting';
 
-/** Tells every view that something happened in a project. */
-export const announce = (project: string) => dispatchEvent(new CustomEvent(NAME, { detail: project }));
+interface Change {
+  project: string;
+  /** What the views do because of it. */
+  work: unknown[];
+}
+
+/** Tells every view that something happened in a project. Resolves when all of
+ * them show it. */
+export async function announce(project: string): Promise<void> {
+  const work: unknown[] = [];
+  dispatchEvent(new CustomEvent<Change>(NAME, { detail: { project, work } }));
+  await Promise.all(work);
+}
 
 /** Calls `run` when something happened in `project`, or in any project. */
-export function useChanged(project: string | null, run: () => void) {
+export function useChanged(project: string | null, run: () => unknown) {
   useEffect(() => {
     const listen = (event: Event) => {
-      if (project === null || (event as CustomEvent<string>).detail === project) run();
+      const change = (event as CustomEvent<Change>).detail;
+      if (project === null || change.project === project) change.work.push(run());
     };
     addEventListener(NAME, listen);
     return () => removeEventListener(NAME, listen);

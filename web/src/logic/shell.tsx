@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { api, follow, toApiError, type ApiError } from '../api/client';
 import type { AiPolicy, AssistEvent, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
+import { oneByOne } from '../lib/oneByOne';
 import { announceUsage } from '../lib/changed';
 import { tellOutside } from '../lib/desktop';
 
@@ -53,7 +54,7 @@ export interface Shell {
   confirm: (question: Question) => Promise<boolean>;
   /** The same with something to enter or choose. `null` means cancelled. */
   ask: (question: Question) => Promise<Answer | null>;
-  question: (Question & { answer: (answer: Answer | null) => void }) | null;
+  question: (Question & { id: number; answer: (answer: Answer | null) => void }) | null;
   /** Saves something about a project, and shows it everywhere. */
   changeProject: (project: Project, change: Partial<Project>) => Promise<void>;
   /** For something about a project that the service has saved by itself. */
@@ -133,6 +134,9 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   const [notices, setNotices] = useState<Notice[]>([]);
   const [question, setQuestion] = useState<Shell['question']>(null);
   const [consent, setConsent] = useState<Shell['consent']>(null);
+  // A second question must not take the place of the first one under the pointer.
+  const [questions] = useState(() => oneByOne(setQuestion));
+  const [consents] = useState(() => oneByOne(setConsent));
   const [section, openSettings] = useState<SettingsSection | null>(null);
   const counter = useRef(0);
 
@@ -174,15 +178,17 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   const ask = useCallback(
     (next: Question) =>
       new Promise<Answer | null>((resolve) => {
-        setQuestion({
+        const asked = {
           ...next,
-          answer: (answer) => {
-            setQuestion(null);
+          id: ++counter.current,
+          answer: (answer: Answer | null) => {
+            questions.done(asked);
             resolve(answer);
           },
-        });
+        };
+        questions.add(asked);
       }),
-    [],
+    [questions],
   );
   const confirm = useCallback(async (next: Question) => (await ask(next)) !== null, [ask]);
 
@@ -201,16 +207,23 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       } catch (reason) {
         const error = toApiError(reason);
         if (error.code !== 'ai_consent_needed') throw error;
-        const policy = await new Promise<AiPolicy | null>((resolve) =>
-          setConsent({ project, provider: error.detail, answer: resolve }),
-        );
-        setConsent(null);
+        const policy = await new Promise<AiPolicy | null>((resolve) => {
+          const asked = {
+            project,
+            provider: error.detail,
+            answer: (policy: AiPolicy | null) => {
+              consents.done(asked);
+              resolve(policy);
+            },
+          };
+          consents.add(asked);
+        });
         if (!policy) return null;
         await changeProject(project, { ai_policy: policy });
         return policy === 'allow' ? run() : null;
       }
     },
-    [changeProject],
+    [changeProject, consents],
   );
 
   const assist = useCallback<Shell['assist']>(

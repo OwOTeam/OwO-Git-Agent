@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Release, ReleasePage, Tag } from '../api/types';
 import { useI18n } from '../i18n';
+import { useKept } from '../lib/kept';
 import { useResource } from '../lib/useResource';
+import { useDiscard } from './agree';
 import type { HubProps } from './hosting';
 import { usePages } from './pages';
 import { useAction, useShell } from './shell';
@@ -30,7 +32,8 @@ export function useReleases({ project, status }: HubProps) {
   const tags = useResource(`${project.id}:${status.head}`, () => api.get<Tag[]>(`/projects/${project.id}/tags`));
   const [chosen, choose] = useState<number | null>(null);
   /** The words of a new release, or of the one that is being changed. */
-  const [draft, setDraft] = useState<(ReleaseDraft & { id: number | null }) | null>(null);
+  const [draft, setDraft] = useKept<(ReleaseDraft & { id: number | null }) | null>(`release:${project.id}`, null);
+  const discard = useDiscard();
   const known = new Set(list.all.map((item) => item.tag));
   const free = (tags.data ?? []).filter((tag) => !known.has(tag.name));
   const release = list.all.find((item) => item.id === chosen) ?? list.all[0];
@@ -79,12 +82,19 @@ export function useReleases({ project, status }: HubProps) {
       notify({ tone: 'ok', title: t(publish ? 'release.published' : 'release.saved', { tag: draft.tag }) });
     });
   };
+  /** Leaves the form. Asks first if something was typed. */
+  const leave = async () => {
+    const before = list.all.find((item) => item.id === draft?.id);
+    const typed = draft && (draft.title !== (before?.title ?? '') || draft.notes !== (before?.notes ?? ''));
+    if (typed && !(await discard())) return false;
+    setDraft(null);
+    return true;
+  };
   return {
     list,
     release,
-    choose: (id: number) => {
-      choose(id);
-      setDraft(null);
+    choose: async (id: number) => {
+      if (await leave()) choose(id);
     },
     free,
     draft,
@@ -94,7 +104,7 @@ export function useReleases({ project, status }: HubProps) {
       const { id, tag, title, notes, prerelease } = item;
       setDraft({ id, tag, title, notes, prerelease });
     },
-    stop: () => setDraft(null),
+    stop: () => void leave(),
     busy,
     suggest: () =>
       run('notes', async () => {
@@ -102,7 +112,13 @@ export function useReleases({ project, status }: HubProps) {
         const found = await withTag(draft.tag, () =>
           api.post<{ title: string; notes: string }>(`${base}/notes`, { tag: draft.tag }),
         );
-        if (found) setDraft({ ...draft, title: draft.title || found.title, notes: found.notes });
+        if (!found) return;
+        // What was typed stays, also what was typed while waiting.
+        setDraft((now) => {
+          if (!now || now.notes.includes(found.notes)) return now;
+          const notes = now.notes.trim() ? `${now.notes.trimEnd()}\n\n${found.notes}` : found.notes;
+          return { ...now, title: now.title || found.title, notes };
+        });
       }),
     save: () => send(false),
     publish: () => send(true),

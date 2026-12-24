@@ -26,6 +26,7 @@ export function Storage({ project }: { project: Project }) {
   }
   return (
     <div className="storage">
+      {counted.error && !counting && <Problem error={counted.error} onRetry={() => void countAgain()} />}
       <Overview data={data} />
       {data.history_elsewhere && <Note>{t('storage.history_elsewhere')}</Note>}
       {data.skipped > 0 && <Note>{t('storage.skipped', { count: data.skipped })}</Note>}

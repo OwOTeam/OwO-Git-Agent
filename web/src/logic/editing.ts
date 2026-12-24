@@ -49,7 +49,7 @@ interface Options {
 /** Changes lines right where the difference is shown. */
 export function useEditing({ project, path, staged, diff, allowed, onSaved }: Options) {
   const { t } = useI18n();
-  const { notify } = useShell();
+  const { confirm, notify } = useShell();
   const agree = useAgree();
   const { busy, run } = useAction();
   const [, redraw] = useReducer((count: number) => count + 1, 0);
@@ -94,13 +94,26 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
     });
   };
 
+  const changed = draft !== undefined && draft.text !== draft.original.lines.join('\n');
+  const cancel = async () => {
+    const agreed =
+      !changed ||
+      (await confirm({
+        title: t('file.discard_title'),
+        lines: [t('file.discard_text')],
+        confirm: t('file.discard'),
+        danger: true,
+      }));
+    if (agreed) set(null);
+  };
+
   const editing: Editing | undefined = allowed
     ? {
         project,
         part: draft?.part ?? null,
         text: draft?.text ?? '',
         cursor: draft?.cursor ?? 0,
-        changed: draft !== undefined && draft.text !== draft.original.lines.join('\n'),
+        changed,
         busy: busy === 'save',
         start: (part, line) => {
           const hunk = diff?.hunks[part];
@@ -111,7 +124,7 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
           set({ diff: diff!, part, original, text: original.lines.join('\n'), cursor });
         },
         change: (text) => draft && set({ ...draft, text }),
-        cancel: () => set(null),
+        cancel: () => void cancel(),
         save: () => void save(),
       }
     : undefined;

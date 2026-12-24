@@ -53,7 +53,7 @@ export function Releases({ head, ...hub }: SectionProps) {
                 }
                 note={`${item.tag} · ${ago(item.published_at ?? item.created_at)}`}
                 onOpen={() => {
-                  state.choose(item.id);
+                  void state.choose(item.id);
                   showRight();
                 }}
               />

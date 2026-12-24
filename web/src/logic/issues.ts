@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type { Issue, IssueDetail, IssuePage } from '../api/types';
 import { useI18n } from '../i18n';
+import { useKept } from '../lib/kept';
 import { useResource } from '../lib/useResource';
 import type { HubProps } from './hosting';
 import { usePages } from './pages';
@@ -29,15 +30,9 @@ export function useEntries<T extends { number: number }>(all: T[]) {
 }
 
 /** Words that are not sent yet stay when something else is opened. */
-const waiting = new Map<string, string>();
-
 export function useComment(key: string, send: (words: string) => Promise<unknown>) {
-  const [words, setWords] = useState(() => waiting.get(key) ?? '');
+  const [words, change] = useKept(`comment:${key}`, '');
   const { busy, run } = useAction();
-  const change = (next: string) => {
-    waiting.set(key, next);
-    setWords(next);
-  };
   return {
     words,
     change,
@@ -63,7 +58,7 @@ export function useIssues({ project }: HubProps) {
     (item: Issue) => item.number,
   );
   const entries = useEntries(list.all);
-  const [draft, setDraft] = useState({ title: '', body: '' });
+  const [draft, setDraft] = useKept(`issue:${project.id}`, { title: '', body: '' });
   return {
     ...entries,
     state,

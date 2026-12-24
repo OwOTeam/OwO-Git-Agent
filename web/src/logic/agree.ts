@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { useI18n } from '../i18n';
 import { useShell, type Question } from './shell';
 
 /** Long lists of files say less than their start and their length. */
@@ -18,4 +19,17 @@ export function useAgree() {
     async (question: Question) => !wanted || (await confirm({ ...question, easy: true })),
     [wanted, confirm],
   );
+}
+
+/** Asks before something typed is thrown away, because it cannot come back. */
+export function useDiscard() {
+  const { t } = useI18n();
+  const { confirm } = useShell();
+  return () =>
+    confirm({
+      title: t('file.discard_title'),
+      lines: [t('typed.discard_text')],
+      confirm: t('file.discard'),
+      danger: true,
+    });
 }

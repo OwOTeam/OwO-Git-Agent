@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
-import { useChanged } from '../lib/changed';
+import { announce, useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useHandover } from './handover';
 import { useAction, useShell } from './shell';
@@ -39,10 +39,12 @@ export function useProject(
   const base = `/projects/${project.id}`;
   const status = useResource(project.id, () => api.get<Status>(`${base}/status`), 4000);
   const { reload } = status;
-  const refresh = useCallback(async () => {
-    await Promise.all([reload(), onChanged()]);
-  }, [reload, onChanged]);
-  useChanged(project.id, refresh);
+  useChanged(
+    project.id,
+    useCallback(() => Promise.all([reload(), onChanged()]), [reload, onChanged]),
+  );
+  /** After every action, also a failed one. The other views hear of it, too. */
+  const refresh = useCallback(() => announce(project.id), [project.id]);
 
   const data = status.data;
   const conflicts = data?.conflicts.length ?? 0;

@@ -11,6 +11,7 @@ import type {
   Status,
 } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
+import { useKept } from '../lib/kept';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -44,16 +45,20 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
   const { t, language } = useI18n();
   const { assist, notify, fail } = useShell();
   const { busy, run } = useAction();
-  const [texts, setTexts] = useState<Record<number, string>>({});
-  const [suggestion, setSuggestion] = useState<ConflictSuggestion | null>(null);
   const [writing, setWriting] = useState(false);
   const base = `/projects/${project.id}/conflicts`;
   const file = useResource(`${project.id}:${path}`, () => api.get<ConflictFile>(`${base}/file`, { path }));
+  // They stay when another file or view is opened, as long as the file is the same.
+  const place = `${project.id}:${path}:${file.data?.version}`;
+  const [texts, setTexts] = useKept<Record<number, string>>(`conflict:${place}`, {});
+  const [suggestion, setSuggestion] = useKept<ConflictSuggestion | null>(`suggestion:${place}`, null);
 
   const blocks = (file.data?.segments ?? []).filter((segment) => segment.type === 'conflict');
   const resolve = (name: string, body: object) =>
     run(name, async () => {
       await api.post(`${base}/resolve`, { path, ...body });
+      setTexts({});
+      setSuggestion(null);
       await refresh();
       notify({
         tone: 'ok',

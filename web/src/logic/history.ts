@@ -13,7 +13,7 @@ export function useHistory(project: Project, status: Status) {
   const [all, setAll] = useState(true);
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
-  const [more, setMore] = useState<CommitPage | null>(null);
+  const [pages, setMore] = useState<(CommitPage & { after: string }) | null>(null);
   /** A commit from the list, or one that a link led to and that may be far down. */
   const [selected, setSelected] = useState<{ id: string; linked: boolean } | null>(null);
 
@@ -27,7 +27,9 @@ export function useHistory(project: Project, status: Status) {
   // The head is part of the key: a new commit starts the list afresh.
   const key = `${project.id}:${all}:${search}:${status.head}`;
   const first = useResource(key, () => load());
-  useEffect(() => setMore(null), [key]);
+  // Pages of another search, or of a list that has changed, would not fit.
+  const after = `${key}:${(first.data?.commits ?? []).map((commit) => commit.id).join()}`;
+  const more = pages?.after === after ? pages : null;
   useEffect(() => setSelected((old) => (old?.linked ? null : old)), [search, all]);
   // Tells `origin/main` from a branch whose name has a slash in it.
   const remotes = useResource(`remotes:${project.id}`, () => api.get<Remote[]>(`/projects/${project.id}/remotes`));
@@ -43,7 +45,7 @@ export function useHistory(project: Project, status: Status) {
     run('more', async () => {
       try {
         const page = await load(cursor);
-        setMore({ ...page, commits: [...(more?.commits ?? []), ...page.commits] });
+        setMore({ ...page, after, commits: [...(more?.commits ?? []), ...page.commits] });
       } catch (reason) {
         if (toApiError(reason).code !== 'cursor_expired') throw reason;
         // A branch moved meanwhile. The list starts again and is right.

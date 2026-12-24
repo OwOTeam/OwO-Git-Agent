@@ -26,7 +26,7 @@ export function useBranches(project: Project, status: Status, refresh: () => Pro
   const act = (id: string, action: () => Promise<unknown>) =>
     run(id, async () => {
       await action();
-      await Promise.all([refresh(), branches.reload()]);
+      await refresh();
     });
   const create = () =>
     act('create', async () => {
@@ -75,12 +75,13 @@ export function useStashes(project: Project, status: Status, refresh: () => Prom
   const [message, setMessage] = useState('');
   const base = `/projects/${project.id}/stashes`;
   const stashes = useResource(`${project.id}:${status.stashes}:${status.head}`, () => api.get<Stash[]>(base));
+  useChanged(project.id, stashes.reload);
   const act = (id: string, action: () => Promise<unknown>) =>
     run(id, async () => {
       try {
         await action();
       } finally {
-        await Promise.all([refresh(), stashes.reload()]);
+        await refresh();
       }
     });
   const drop = async (stash: Stash) => {
@@ -116,6 +117,7 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/backups`;
   const backups = useResource(`${project.id}:${status.head}`, () => api.get<Backup[]>(base), 15_000);
+  useChanged(project.id, backups.reload);
   const describe = (backup: Backup) => {
     const changes = backup.action === 'discard' || backup.action === 'stash';
     return t(changes ? 'backup.restore_changes' : 'backup.restore_text', {
@@ -132,7 +134,7 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
     if (!agreed) return;
     await run('restore', async () => {
       await api.post(`${base}/${backup.id}/restore`);
-      await Promise.all([refresh(), backups.reload()]);
+      await refresh();
       notify({ tone: 'ok', title: t('backup.restored') });
     });
   };

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { FileChange, FileDiff, Hunk, Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
+import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { someOf, useAgree } from './agree';
 import { changedFile } from './content';
@@ -39,10 +40,12 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     (old, fresh) => old.version === fresh.version,
   );
 
+  useChanged(project.id, diff.reload);
+
   const act = (name: string, action: () => Promise<unknown>) =>
     run(name, async () => {
       await action();
-      await Promise.all([refresh(), diff.reload()]);
+      await refresh();
     });
   const move = async (files: FileChange[], stage: boolean) => {
     const name = stage ? 'stage' : 'unstage';
@@ -105,7 +108,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     staged: Boolean(selection?.staged),
     diff: diff.data,
     allowed: Boolean(file) && !['deleted', 'type_changed'].includes(file!.kind) && !(selection!.staged && alsoUnstaged),
-    onSaved: () => Promise.all([refresh(), diff.reload()]),
+    onSaved: refresh,
   });
   const head = status.head ? { place: 'commit' as const, commit: status.head } : null;
 
@@ -142,11 +145,14 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
   const [message, setMessage] = useState(() => localStorage.getItem(draftKey) ?? '');
   const [amend, setAmend] = useState(false);
 
+  const suggesting = busy === 'suggest';
   // A half-written message survives switching projects and closing the window.
+  // Half an answer does not: until it is complete, the old text is kept.
   useEffect(() => {
+    if (suggesting) return;
     if (message) localStorage.setItem(draftKey, message);
     else localStorage.removeItem(draftKey);
-  }, [draftKey, message]);
+  }, [draftKey, message, suggesting]);
 
   const changeAmend = (next: boolean) => {
     setAmend(next);
@@ -159,8 +165,19 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
   };
   const suggest = () =>
     run('suggest', async () => {
-      const text = await assist<string>(project, 'commit-message', { language: settings.commit_language }, setMessage);
-      if (text) setMessage(text);
+      const before = message;
+      let text: string | null = null;
+      try {
+        text = await assist<string>(project, 'commit-message', { language: settings.commit_language }, setMessage);
+      } finally {
+        setMessage(text || before);
+      }
+      if (!text || !before.trim() || before === text) return;
+      notify({
+        tone: 'ok',
+        title: t('commit.replaced'),
+        action: { label: t('common.undo'), run: () => setMessage(before) },
+      });
     });
   const ready = message.trim() !== '' && (status.staged.length > 0 || amend) && !status.operation;
   const commit = async () => {

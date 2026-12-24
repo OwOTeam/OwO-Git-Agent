@@ -14,7 +14,7 @@ export function Alerts() {
     <>
       {question && (
         // A question that follows another one starts afresh.
-        <Asked key={question.title} question={question} />
+        <Asked key={question.id} question={question} />
       )}
       {consent && (
         <Alert title={t('consent.title', { project: consent.project.name })} onCancel={() => consent.answer(null)}>
