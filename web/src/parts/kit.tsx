@@ -68,6 +68,8 @@ export interface Kit {
   Choice: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;
   Card: ComponentType<{ title?: string; children: ReactNode }>;
   Tag: ComponentType<{ tone?: Tone; icon?: LucideIcon; title?: string; children: ReactNode }>;
+  /** What a model wrote and somebody has to check: light yellow, with "≈". */
+  Claim: ComponentType<{ children: ReactNode }>;
   /** Something the user should know before going on. */
   Note: ComponentType<{ children: ReactNode }>;
   Disclose: ComponentType<{ summary: string; onOpen?: () => void; children: ReactNode }>;

@@ -2,7 +2,7 @@ import { TriangleAlert } from 'lucide-react';
 import { iconFor, type Kit } from '../parts/kit';
 import { Columns } from './Columns';
 import { useFrame } from './frame';
-import { Btn, Empty, Field, Icon, IconBtn, Loading, Problem, Seg } from './kit';
+import { Btn, Empty, Field, Icon, IconBtn, Loading, Problem, Seg, Statement } from './kit';
 import { Diff, Files } from './panes/shared';
 import { Window } from './Window';
 
@@ -51,6 +51,7 @@ export const kit: Kit = {
       </span>
     );
   },
+  Claim: ({ children }) => <Statement from="inf">{children}</Statement>,
   Note: ({ children }) => (
     <div className="note">
       <Icon of={TriangleAlert} />

@@ -51,17 +51,20 @@ export function useTasks(project: Project) {
       const wanted = checks && check.command.trim() ? check : null;
       const task = await permit(project, () => api.post<Task>(base, { ...choice, text, check: wanted }));
       if (!task) return;
-      // Remembered for the project, like the way to work.
-      if (!sameContent(wanted, project.check)) await changeProject(project, { check: wanted });
-      if (card && card.stage !== 'doing') {
-        const { title, note } = card;
-        await api.put(`/projects/${project.id}/board/cards/${card.id}`, { title, note, stage: 'doing' });
-      }
+      // From here on it exists. What follows can fail, but nobody should have a
+      // reason to start it a second time.
+      const given = card;
       setCard(undefined);
       setText('');
       setWriting(false);
       choose(task.id);
       await list.reload();
+      // Remembered for the project, like the way to work.
+      if (!sameContent(wanted, project.check)) await changeProject(project, { check: wanted });
+      if (given && given.stage !== 'doing') {
+        const { title, note } = given;
+        await api.put(`/projects/${project.id}/board/cards/${given.id}`, { title, note, stage: 'doing' });
+      }
     });
   const all = list.data ?? [];
   const current = all.find((task) => task.id === chosen) ?? all[0];
@@ -69,10 +72,11 @@ export function useTasks(project: Project) {
   // that: somebody may be writing, or about to allow something.
   const newest = all[0]?.id;
   const isThere = all.some((task) => task.id === chosen);
-  const wasThere = useRef(false);
+  // A task that has just begun is not in the list yet. One that was is gone.
+  const seenThere = useRef<string | null>(null);
   useEffect(() => {
-    if (newest && (chosen === null || (wasThere.current && !isThere))) choose(newest);
-    wasThere.current = isThere;
+    if (isThere) seenThere.current = chosen;
+    else if (newest && (chosen === null || seenThere.current === chosen)) choose(newest);
   }, [newest, chosen, isThere]);
   return {
     project,
@@ -117,7 +121,7 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   // The files are looked at when the agent rests, and shown to be final then.
   const open = state !== undefined && !isClosed(state);
   const changes = useResource(
-    open ? `${base} ${state} ${task.data!.steps.length}` : null,
+    open ? `${base}/changes` : null,
     () => api.get<TaskChanges>(`${base}/changes`),
     active ? 5000 : 0,
     (old, fresh) => sameContent(old.files, fresh.files) && old.now === fresh.now,
@@ -127,6 +131,16 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
     announce(project.id);
     announceUsage();
   }, [project.id, state, active]);
+
+  // Each step can have changed something. What is on screen stays until the
+  // answer is there, or the files would flash.
+  const { reload: look } = changes;
+  const step = task.data && `${state} ${task.data.steps.length}`;
+  const looked = useRef(step);
+  useEffect(() => {
+    if (open && looked.current !== undefined && looked.current !== step) void look();
+    looked.current = step;
+  }, [open, step, look]);
 
   // The list asks less often. Without this it says "working" for some seconds next to a task that is ready.
   const seen = useRef(state);

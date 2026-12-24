@@ -2,7 +2,7 @@ import { Info } from 'lucide-react';
 import { iconFor, type Kit } from '../parts/kit';
 import { DiffView } from './components/DiffView';
 import { FileList } from './components/FileList';
-import { Badge, Button, Dialog, Empty, Field, IconButton, Loading, Problem } from './components/ui';
+import { Badge, Button, Claim, Dialog, Empty, Field, IconButton, Loading, Problem } from './components/ui';
 
 const TONES = {
   good: 'success',
@@ -49,6 +49,7 @@ export const kit: Kit = {
       </Badge>
     );
   },
+  Claim,
   Note: ({ children }) => (
     <div className="callout callout--warning note-row">
       <Info size={16} aria-hidden />

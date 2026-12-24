@@ -45,11 +45,13 @@ export function NewTaskForm({ state }: { state: TasksState }) {
         />
       </Choice>
       {choice.permission === 'full' && <Note>{t('task.full_warning')}</Note>}
-      <label className={names.check}>
-        <input type="checkbox" checked={choice.tree} onChange={(event) => change({ tree: event.target.checked })} />
-        {t('task.tree')}
-      </label>
-      <p className={names.muted}>{t(choice.tree ? 'task.tree_on' : 'task.tree_off')}</p>
+      <div className="check-hint">
+        <label className={names.check}>
+          <input type="checkbox" checked={choice.tree} onChange={(event) => change({ tree: event.target.checked })} />
+          {t('task.tree')}
+        </label>
+        <p className={names.muted}>{t(choice.tree ? 'task.tree_on' : 'task.tree_off')}</p>
+      </div>
       <label className={names.check}>
         <input type="checkbox" checked={choice.push} onChange={(event) => change({ push: event.target.checked })} />
         {t('task.push')}

@@ -1853,7 +1853,7 @@
   "plan.warn_at": "Warnen, wenn noch so viel übrig ist",
   "plan.percent": "{{percent}} %",
   "plan.tools": "{{name}} im Terminal darf dieses Programm nutzen",
-  "plan.tools_text": "Er kann dann das Board ansehen, Merges proben und CI-Logs lesen. Ändern kann er darüber nichts.",
+  "plan.tools_text": "Er kann dann das Board ansehen, Merges proben und CI-Protokolle lesen. Ändern kann er darüber nichts.",
   "plan.tools_on": "Verbunden. Gilt für neue Gespräche.",
   "plan.tools_off": "Getrennt",
   "usage.source": "Quelle",

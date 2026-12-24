@@ -57,7 +57,7 @@ export function TasksView({ project, onChanged }: { project: Project; onChanged:
             </Button>
           </div>
           {list.error && <Problem error={list.error} onRetry={list.reload} />}
-          {!all.length && <p className={names.muted}>{t('task.none')}</p>}
+          {list.data && !all.length && <p className={names.muted}>{t('task.none')}</p>}
           {all.length > 0 && (
             <Rows label={t('tab.tasks')}>
               {all.map((task) => (
@@ -83,7 +83,7 @@ export function TasksView({ project, onChanged }: { project: Project; onChanged:
         ) : current ? (
           <TaskView key={current.id} project={project} id={current.id} onChanged={after} />
         ) : (
-          <Empty icon={Bot} title={t('task.none')} />
+          list.data && <Empty icon={Bot} title={t('task.none')} />
         )
       }
     />

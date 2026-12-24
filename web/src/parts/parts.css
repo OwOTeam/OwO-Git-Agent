@@ -44,6 +44,10 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .break-anywhere { overflow-wrap: anywhere; }
 
+/* A box to tick and what it means belong together: under its words, not under the next one */
+.check-hint { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.check-hint > p { margin: 0; padding-inline-start: 28px; }
+
 /* Names of branches and tags: never cut, whatever the width */
 .labels { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; white-space: normal; }
 .labels.labels > * { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }

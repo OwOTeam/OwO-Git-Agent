@@ -13,6 +13,7 @@
   --p-ink: var(--color-text-primary); --p-alarm: var(--color-warning-ink); --p-danger: var(--color-danger-ink);
   --p-added: var(--color-success-ink); --p-removed: var(--color-danger-ink); --p-shade: var(--color-shade); --p-shadow: var(--shadow-lg);
   --p-hover: var(--color-on-surface-a04); --p-pick: var(--color-selected);
+  --p-ground: var(--color-surface); --p-inf: var(--color-inference);
   --p-much: var(--good); --p-half: var(--caution); --p-little: var(--color-danger); --p-little-soft: var(--color-danger-soft);
 
   /* Brand */

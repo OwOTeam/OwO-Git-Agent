@@ -105,7 +105,7 @@ function Rehearsing() {
 
 function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown> }) {
   const { t } = useI18n();
-  const { Button, Card, Loading, Tag, names } = useKit();
+  const { Button, Card, Loading, Problem, Tag, names } = useKit();
   const plans = usePlans();
   const { refresh, busy } = useRefreshPlans();
   const [editing, edit] = useState<Plan | null>(null);
@@ -117,7 +117,7 @@ function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown> }) {
   }, [unknown, refresh]);
   return (
     <Card title={t('services.subscriptions')}>
-      {!plans.data && <Loading />}
+      {!plans.data && (plans.error ? <Problem error={plans.error} onRetry={plans.reload} /> : <Loading />)}
       <ul className="usage-list" aria-label={t('services.subscriptions')}>
         {plans.data?.map((plan) => {
           const missing = !plan.installed ? 'missing' : busy ? 'asking' : plan.gateway ? 'gateway' : !plan.signed_in ? 'signed_out' : null;
@@ -148,7 +148,7 @@ const SIGN_IN = { claude: 'claude auth login', codex: 'codex login' } as const;
 
 export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const { t } = useI18n();
-  const { Button, Field, Window, names } = useKit();
+  const { Button, Choice, Field, Window, names } = useKit();
   const { notify } = useShell();
   const form = usePlanForm(plan, onClose);
   const tools = useAgentTools(plan.agent);
@@ -188,16 +188,18 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
           ))}
         </select>
       </Field>
-      <label className={names.check}>
+      {/* Counts at once, unlike what is saved below. */}
+      <Choice label={t('plan.tools', { name: plan.name })} hint={t('plan.tools_text')}>
         <input
           type="checkbox"
+          role="switch"
+          className="switch"
+          aria-label={t('plan.tools', { name: plan.name })}
           checked={tools.connected ?? false}
           disabled={tools.busy}
           onChange={(event) => void tools.set(event.target.checked)}
         />
-        {t('plan.tools', { name: plan.name })}
-      </label>
-      <p className={names.muted}>{t('plan.tools_text')}</p>
+      </Choice>
     </Window>
   );
 }

@@ -1888,7 +1888,7 @@
   "rehearse.off_hint": "智能体直接执行 Git 命令，推送仍要在任务里允许。“问 AI”仍会先问，只是没有预演。",
   "rehearse.which": "预演这些操作：",
   "rehearse.wants": "{{agent}} 想要：{{operation}}",
-  "rehearse.done": "已执行：{{operation}}",
+  "rehearse.done": "已批准：{{operation}}",
   "rehearse.refused": "没有执行：{{operation}}",
   "rehearse.go": "执行",
   "rehearse.leave": "不执行",

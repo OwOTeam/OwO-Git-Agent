@@ -54,6 +54,9 @@ test('Claude Code asks, is allowed, takes a remark and is accepted', async ({ pa
   // Only what the agent did, not what was there before.
   await expect(page.getByRole('list', { name: '1 changed file' })).not.toContainText('notes.txt');
   await expect(page.getByRole('region', { name: 'Changes in greeting.ts' })).toContainText('Hello');
+  // What a model wrote is marked: the result with a ground, the rest with a sign.
+  await expect(page.locator('.claim')).toContainText('The greeting is there.');
+  await expect(page.getByText('I am on main.').locator('xpath=ancestor::div[contains(@class, "task__said")]').getByRole('img', { name: 'AI, please check' })).toBeVisible();
   await check(page, `${ui}-task-ready`);
 
   await page.getByRole('button', { name: 'Remark on line 1' }).click();
@@ -61,7 +64,15 @@ test('Claude Code asks, is allowed, takes a remark and is accepted', async ({ pa
   await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
   const say = page.getByRole('textbox', { name: 'What should be different?' });
   await expect(say).toHaveValue('greeting.ts:1 Say good morning');
+  // The files stay on screen while they are looked at again.
+  await page.route('**/changes', async (route) => {
+    await new Promise((done) => setTimeout(done, 2500));
+    await route.continue();
+  });
   await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('alert').getByRole('button', { name: 'Allow' })).toBeVisible();
+  await expect(page.getByRole('list', { name: '1 changed file' })).toBeVisible({ timeout: 500 });
+  await page.unroute('**/changes');
   await page.getByRole('alert').getByRole('button', { name: 'Allow' }).click();
   await expect(page.getByRole('region', { name: 'Changes in greeting.ts' })).toContainText('good morning');
   await page.getByRole('button', { name: 'Accept' }).click();
@@ -109,6 +120,26 @@ test('works in a worktree, asks for consent first, and leaves a branch', async (
   const branch = repo.git('branch', '--list', 'task/*').trim();
   expect(repo.git('log', '-1', '--format=%s', branch)).toBe('feat: make something');
   expect(repo.git('worktree', 'list').split('\n')).toHaveLength(1);
+});
+
+test('a new task is shown at once, and a list that failed is not an empty one', async ({ page, world }) => {
+  await start(page, world);
+  await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
+  await begin(page, 'Please greet people', 'Claude Code', 'Ask me');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByRole('button', { name: 'New task' }).click();
+  await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
+  await begin(page, 'Please say goodbye', 'Claude Code', 'Ask me');
+  const shown = page.getByRole('heading', { level: 2, name: /^Please/ });
+  await expect(shown).toHaveText('Please say goodbye');
+  await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('button')).toHaveCount(2);
+  await expect(shown).toHaveText('Please say goodbye');
+
+  await page.route(/\/tasks$/, (route) => route.fulfill({ status: 500, json: { code: 'io_failed', message: 'no' } }));
+  await page.reload();
+  await openView(page, 'Tasks');
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByText('No tasks yet')).toHaveCount(0);
 });
 
 test('the task on screen stays there when another one has news', async ({ page, world }) => {

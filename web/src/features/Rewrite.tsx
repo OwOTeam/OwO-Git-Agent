@@ -1,4 +1,4 @@
-import { Check, Sparkles } from 'lucide-react';
+import { Check, Pencil } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
@@ -25,7 +25,7 @@ export function RewriteButton({ project, select, skipped, onUse }: Props) {
   const [selected, setSelected] = useState<Selected | null>(null);
   return (
     <>
-      <Button icon={Sparkles} onClick={() => setSelected(select())}>
+      <Button icon={Pencil} onClick={() => setSelected(select())}>
         {t('rewrite.start')}
       </Button>
       {selected && <RewriteWindow {...{ project, selected, skipped, onUse }} onClose={() => setSelected(null)} />}
@@ -41,7 +41,7 @@ interface WindowProps extends Pick<Props, 'project' | 'skipped' | 'onUse'> {
 /** The user says what to change, and sees the difference before it counts. */
 function RewriteWindow({ project, selected, skipped = 0, onUse, onClose }: WindowProps) {
   const { t } = useI18n();
-  const { Button, Diff, Field, Loading, Window, names } = useKit();
+  const { Button, Claim, Diff, Field, Loading, Window, names } = useKit();
   const state = useRewrite(project, selected);
   const { result, running, wish } = state;
   const diff = useMemo(() => result && shiftLines(result.diff, skipped), [result, skipped]);
@@ -96,7 +96,7 @@ function RewriteWindow({ project, selected, skipped = 0, onUse, onClose }: Windo
           {running ? (
             <Button onClick={state.stop}>{t('assistant.stop')}</Button>
           ) : (
-            <Button type="submit" icon={Sparkles} disabled={!wish.trim()}>
+            <Button type="submit" icon={Pencil} disabled={!wish.trim()}>
               {t(result ? 'rewrite.again' : 'rewrite.ask')}
             </Button>
           )}
@@ -110,8 +110,15 @@ function RewriteWindow({ project, selected, skipped = 0, onUse, onClose }: Windo
         </div>
       </form>
       {running && <Loading label={t('ai.thinking')} />}
-      {diff && (diff.hunks.length ? <Diff diff={diff} /> : <p className={names.muted}>{t('rewrite.same')}</p>)}
-      {diff && diff.hunks.length > 0 && <p className={names.muted}>{t('rewrite.not_saved')}</p>}
+      {diff && !diff.hunks.length && <p className={names.muted}>{t('rewrite.same')}</p>}
+      {diff && diff.hunks.length > 0 && (
+        <>
+          <Claim>
+            <p>{t('rewrite.not_saved')}</p>
+          </Claim>
+          <Diff diff={diff} />
+        </>
+      )}
     </Window>
   );
 }

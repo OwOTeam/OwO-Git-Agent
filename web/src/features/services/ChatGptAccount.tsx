@@ -8,11 +8,15 @@ import { OutLink } from '../../parts/OutLink';
 /** One line in the list of subscriptions. */
 export function ChatGptAccount({ onChanged }: { onChanged: () => Promise<unknown> }) {
   const { t } = useI18n();
-  const { Button, Tag, names } = useKit();
+  const { Button, Problem, Tag, names } = useKit();
   const state = useChatGpt(onChanged);
   const [open, setOpen] = useState(false);
-  const { data } = state.account;
-  if (!data) return null;
+  const { data, error, reload } = state.account;
+  if (!data) return error ? (
+    <li>
+      <Problem error={error} onRetry={reload} />
+    </li>
+  ) : null;
   const about = !data.signed_in
     ? t('chatgpt.signed_out_text')
     : data.plan

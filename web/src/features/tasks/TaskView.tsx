@@ -1,4 +1,4 @@
-import { Check, CircleStop, Send, Trash2, Undo2, X } from 'lucide-react';
+import { Check, CircleStop, EqualApproximately, Send, Trash2, Undo2, X } from 'lucide-react';
 import type { Project, Task, TaskStep } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/tasks';
@@ -21,6 +21,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
   if (!task.data) return task.error ? <Problem error={task.error} onRetry={task.reload} /> : <Loading />;
   const { data } = task;
   const closed = isClosed(data.state);
+  const lastSaid = data.steps.findLastIndex((step) => step.kind === 'agent');
   const used = data.tokens.input + data.tokens.cached + data.tokens.cache_write + data.tokens.output;
   return (
     <div className="task">
@@ -60,7 +61,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
       <ol className="task__steps" aria-label={t('task.course')} aria-live="polite">
         {data.steps.map((step, at) => (
           <li key={at} className={`task__step task__step--${step.kind}`}>
-            <Step step={step} task={data} control={control} />
+            <Step step={step} task={data} control={control} last={!active && at === lastSaid} />
           </li>
         ))}
       </ol>
@@ -71,14 +72,26 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
   );
 }
 
-function Step({ step, task, control }: { step: TaskStep; task: Task; control: TaskControl }) {
+/** `last`: what the agent says at the end, which is its result. */
+function Step({ step, task, control, last }: { step: TaskStep; task: Task; control: TaskControl; last: boolean }) {
   const { t } = useI18n();
-  const { Button, Disclose, Note, Tag, names } = useKit();
+  const { Button, Claim, Disclose, Note, Tag, names } = useKit();
   switch (step.kind) {
     case 'user':
       return <p className="task__words">{step.text}</p>;
     case 'agent':
-      return <Answer text={step.text} />;
+      // Between its steps an agent says many short things. They all have the
+      // sign, but only the result has a ground of its own.
+      return last ? (
+        <Claim>
+          <Answer text={step.text} />
+        </Claim>
+      ) : (
+        <div className="task__said">
+          <EqualApproximately size={16} role="img" aria-label={t('mark.inf')} />
+          <Answer text={step.text} />
+        </div>
+      );
     case 'tool':
       return (
         <p className="task__tool">
