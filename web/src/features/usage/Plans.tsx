@@ -2,6 +2,7 @@ import { CircleAlert, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import type { Plan } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { tier } from '../../lib/quota';
 import { usePlans, useWindowName } from '../../logic/plans';
 import { useKit } from '../../parts/kit';
 import { AgentWindow } from '../services/AiServices';
@@ -35,7 +36,7 @@ export function Plans() {
                 </span>
                 <span
                   className="quota-bar"
-                  data-level={bad ? window.level : undefined}
+                  data-left={tier(window.left)}
                   role="meter"
                   aria-label={t('quota.left_of', { name: `${plan.name} ${name}` })}
                   aria-valuemin={0}

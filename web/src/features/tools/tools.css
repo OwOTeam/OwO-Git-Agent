@@ -28,7 +28,12 @@
 .tidy__row--drop .tidy__text > :first-child { color: var(--p-muted); text-decoration: line-through; }
 .tidy__order { display: flex; }
 .tidy__text { display: grid; min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 640px) { .tidy__row { grid-template-columns: auto minmax(0, 1fr) auto; } .tidy__row > select { grid-column: 1 / -1; } .tidy__row--join { margin-inline-start: 12px; } }
+/* On a phone the message has the whole width, and what can be done stands below */
+@media (max-width: 640px) {
+  .tidy__row { grid-template-columns: auto auto minmax(0, 1fr); padding: 8px; }
+  .tidy__text { grid-column: 1 / -1; grid-row: 1; }
+  .tidy__row--join { margin-inline-start: 12px; }
+}
 
 /* A conversation, only for reading */
 .talk-head { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: space-between; }

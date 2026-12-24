@@ -54,7 +54,7 @@ export function Remotes({ project }: { project: Project }) {
             <Button icon={RefreshCw} busy={git.busy === 'prune'} onClick={() => void git.prune(remote)}>
               {t('remote.prune')}
             </Button>
-            <Button icon={Trash2} kind="quiet" onClick={() => void git.removeRemote(remote)}>
+            <Button icon={Trash2} kind="remove" onClick={() => void git.removeRemote(remote)}>
               {t('remote.remove')}
             </Button>
             {gitHubPage(remote.url) && <GitHubLink href={gitHubPage(remote.url)!} label={t('hub.open_page')} />}

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { check } from './checks';
+import { check, colourOf } from './checks';
 import { hosted, signedIn } from './hub';
 import { test as base } from './outside';
 import { call, expect, open, openView, useModel, type World } from './world';
@@ -206,10 +206,15 @@ test('a card goes to an agent, and the check sends it back until it passes', asy
   await page.getByLabel('If it fails').selectOption('1');
   await checkBoth(page, `${ui}-task-with-check`);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.getByText('Ready to review').first()).toBeVisible();
+  // Two rounds of the agent and two of the check, each a program of its own.
+  await expect(page.getByText('Ready to review').first()).toBeVisible({ timeout: 25_000 });
+  // The list on the left does not lag behind.
+  await expect(page.getByRole('list', { name: 'Tasks' }).getByText('Ready to review')).toBeVisible({ timeout: 1500 });
   const course = page.getByRole('list', { name: 'What happened' });
   await expect(course.getByText('failed', { exact: true })).toHaveCount(1);
   await expect(course.getByText('passed', { exact: true })).toHaveCount(1);
+  expect(await colourOf(course.getByText('failed', { exact: true }))).toBe('red');
+  expect(await colourOf(course.getByText('passed', { exact: true }))).toBe('green');
   await course.getByText('Show the output').click();
   await expect(course).toContainText('exit code 1');
   await checkBoth(page, `${ui}-task-checked`);

@@ -7,7 +7,7 @@ import type { HubProps } from './hosting';
 import { useLively, usePages } from './pages';
 import { useAction, useShell } from './shell';
 
-export const isOver = (state: RunState) => state !== 'waiting' && state !== 'running';
+export const isOver = (state: RunState) => state !== 'waiting' && state !== 'approval' && state !== 'running';
 
 /** Runs of GitHub Actions, newest first. */
 export function useRuns({ project, repository, status }: HubProps) {

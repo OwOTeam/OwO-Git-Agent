@@ -133,7 +133,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, fil
               >
                 <Icon size={20} aria-hidden />
                 <span>{t(`tab.${name}`)}</span>
-                {count > 0 && <Badge tone={name === 'conflicts' ? 'danger' : 'plain'}>{count}</Badge>}
+                {count > 0 && <Badge tone={name === 'conflicts' ? 'warning' : 'plain'}>{count}</Badge>}
               </button>
             );
           })}

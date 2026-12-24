@@ -1,32 +1,26 @@
-import { Ban, Check, CircleDashed, CircleX, Clock, Loader2, MessageSquare, SkipForward, type LucideIcon } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Comment, RunState } from '../../api/types';
+import type { Comment, Review, RunState } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { Resource } from '../../lib/useResource';
 import type { ListState, useComment } from '../../logic/issues';
-import { useKit, type Tone } from '../../parts/kit';
+import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
+import { RESULTS } from '../../parts/results';
 import { Prose } from '../preview/Prose';
-
-/** Only a failure needs somebody, so only a failure has a colour. */
-const STATES: Record<RunState, [LucideIcon, Tone]> = {
-  waiting: [Clock, 'plain'],
-  running: [Loader2, 'active'],
-  passed: [Check, 'plain'],
-  failed: [CircleX, 'problem'],
-  cancelled: [Ban, 'plain'],
-  skipped: [SkipForward, 'plain'],
-};
 
 export function StateTag({ state }: { state: RunState }) {
   const { t } = useI18n();
   const { Tag } = useKit();
-  const [icon, tone] = STATES[state] ?? [CircleDashed, 'plain'];
-  return (
-    <Tag icon={icon} tone={tone}>
-      {t(`run.state_${state}`)}
-    </Tag>
-  );
+  return <Tag {...RESULTS[state]}>{t(`run.state_${state}`)}</Tag>;
+}
+
+/** An approval has passed like a check. A wish for changes waits for somebody. */
+export function ReviewTag({ review }: { review: Review }) {
+  const { t } = useI18n();
+  const { Tag } = useKit();
+  const look = review === 'approved' ? RESULTS.passed : { tone: review === 'changes_requested' ? 'warning' : 'plain' } as const;
+  return <Tag {...look}>{t(`pull.review_${review}`)}</Tag>;
 }
 
 /** `1 min 12 s` */
@@ -113,7 +107,7 @@ export function Talk({
   comment: ReturnType<typeof useComment>;
 }) {
   const { t, ago, dateTime } = useI18n();
-  const { Button, Card, Field, Tag, names } = useKit();
+  const { Button, Card, Field, names } = useKit();
   return (
     <>
       <Card>{body.trim() ? <Prose text={body} /> : <p className={names.muted}>{t('hub.no_text')}</p>}</Card>
@@ -131,7 +125,7 @@ export function Talk({
               {ago(item.created_at)}
             </time>
             {item.review && item.review !== 'commented' && (
-              <Tag tone={item.review === 'changes_requested' ? 'warning' : 'plain'}>{t(`pull.review_${item.review}`)}</Tag>
+              <ReviewTag review={item.review} />
             )}
           </p>
           {item.body && <Prose text={item.body} />}

@@ -63,7 +63,8 @@ function useWarnings(quotas: Quota[] | undefined) {
       if (before[purse] === now[purse]) continue;
       const name = nameOf(quotas, quota);
       notify({
-        tone: 'problem',
+        tone: level === 'empty' ? 'problem' : 'attention',
+        stays: true,
         title: t(`quota.warn_${level}`, { name, left: money(Math.max(left ?? 0, 0), currency) }),
         action: { label: t('quota.show'), run: () => openSettings('usage') },
       });

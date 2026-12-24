@@ -71,10 +71,10 @@ export function arrange(data: Contributors, range: Range, now: number): { all: B
   return { all, shares: shares.filter((share) => share.commits > 0) };
 }
 
-/** A round number at or above the highest bar, for the top of the scale. */
+/** A round number at or above the highest bar, for the top of the scale. Half of it is a whole number, too. */
 export function roundUp(value: number): number {
-  if (value <= 4) return Math.max(value, 1);
+  if (value <= 1) return 1;
   const unit = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * unit >= value)!;
-  return step * unit;
+  const tops = [1, 2, 2.5, 3, 4, 5, 6, 8, 10].map((step) => step * unit);
+  return tops.find((top) => top >= value && top % 2 === 0)!;
 }

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { check } from './checks';
+import { check, colourOf } from './checks';
 import { call, expect, open, openView, test as base, type World } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -44,6 +44,8 @@ test('Claude Code asks, is allowed, takes a remark and is accepted', async ({ pa
   await expect(page.getByText('I am on main.')).toBeVisible();
   const request = page.getByRole('alert').filter({ hasText: 'Claude Code asks for permission' });
   await expect(request).toContainText('greeting.ts');
+  // In the list, where this task is chosen, and above its course.
+  for (const label of await page.getByText('Needs an answer', { exact: true }).all()) expect(await colourOf(label)).toBe('orange');
   await check(page, `${ui}-task-asks`);
   await request.getByRole('button', { name: 'Allow' }).click();
 
@@ -124,7 +126,15 @@ test('shows subscriptions, warns, and counts what agents used', async ({ page, w
   // Nothing is asked before somebody looks here.
   await expect(list.getByRole('listitem').filter({ hasText: 'Codex' })).toContainText('Week: 15% left');
   await expect(list.getByRole('listitem').filter({ hasText: 'Claude Code' })).toContainText('5 hours: 64% left');
-  await expect(page.getByText('Codex · Week: only 15% left')).toBeVisible();
+  const warning = page.locator('.toast, .notice').filter({ hasText: 'Codex · Week: only 15% left' });
+  await expect(warning).toBeVisible();
+  // Orange like the label next to the bar. Red is for credit that is gone.
+  await expect(warning).toHaveAttribute('role', 'status');
+  // Both lists to choose from begin and end at the same line.
+  const choices = page.getByRole('tabpanel', { name: 'AI services' }).getByRole('combobox');
+  const [first, second] = [await choices.nth(0).boundingBox(), await choices.nth(1).boundingBox()];
+  expect(Math.abs(first!.x + first!.width - second!.x - second!.width)).toBeLessThanOrEqual(1);
+  if (ui === 'classic') expect(Math.abs(first!.x - second!.x)).toBeLessThanOrEqual(1);
   await check(page, `${ui}-services`);
 
   await list.getByRole('listitem').filter({ hasText: 'Codex' }).getByRole('button', { name: 'Set up' }).click();
@@ -140,3 +150,5 @@ test('shows subscriptions, warns, and counts what agents used', async ({ page, w
   await expect(page.getByText('No AI was used in this period')).toBeVisible();
   await check(page, `${ui}-plans`);
 });
+  const bars = limits.getByRole('meter').locator('> span');
+  expect([await colourOf(bars.nth(0)), await colourOf(bars.nth(1)), await colourOf(bars.nth(2))]).toEqual(['red', 'green', 'red']);

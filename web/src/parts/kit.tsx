@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { TriangleAlert, type LucideIcon } from 'lucide-react';
 import { createContext, useContext, type ComponentType, type MouseEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import type { FileChange, FileDiff } from '../api/types';
@@ -6,7 +6,8 @@ import type { MenuEntry } from '../lib/menu';
 
 export interface ButtonProps {
   icon?: LucideIcon;
-  kind?: 'primary' | 'quiet';
+  /** `remove` takes something away: quiet, with red words. */
+  kind?: 'primary' | 'quiet' | 'remove';
   type?: 'button' | 'submit';
   busy?: boolean;
   disabled?: boolean;
@@ -16,8 +17,14 @@ export interface ButtonProps {
   children: ReactNode;
 }
 
-/** `tag` is the yellow of tags, the same in both interfaces. */
-export type Tone = 'good' | 'active' | 'plain' | 'warning' | 'problem' | 'open' | 'tag' | 'current';
+/**
+ * `tag` is the yellow of tags, the same in both interfaces. `over` is for what
+ * was cancelled or left out: quieter than `plain`.
+ */
+export type Tone = 'good' | 'active' | 'plain' | 'over' | 'warning' | 'problem' | 'open' | 'tag' | 'current';
+
+/** A warning without a picture was grey in one interface, because only the picture is orange there. */
+export const iconFor = (tone: Tone, icon?: LucideIcon) => icon ?? (tone === 'warning' ? TriangleAlert : undefined);
 
 /**
  * What both interfaces build in their own way. Larger parts, such as the

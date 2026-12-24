@@ -96,7 +96,8 @@ test('a commit shows every branch and tag, and its facts one by one', async ({ p
   // A long name wraps and is never cut, wherever it stands.
   repo.git('switch', '-q', long);
   await page.reload();
-  await expect(page.getByText(long, { exact: true }).first()).toBeVisible();
+  // The list of projects is there first, the history a moment later.
+  await expect(page.getByText(long, { exact: true }).nth(1)).toBeVisible();
   const whole = await page.evaluate((name) => {
     const found = [...document.querySelectorAll('*')].filter(
       (item) => item.children.length === 0 && item.textContent === name,

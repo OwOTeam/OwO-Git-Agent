@@ -284,9 +284,9 @@ function CardDialog({ project, card, state }: { project: Project; card: Card; st
         <>
           {card.origin === 'manual' ? (
             <Button
-              tone="quiet"
+              tone="remove"
               icon={Trash2}
-              className="push-left danger-text"
+              className="push-left"
               busy={state.busy === 'remove'}
               onClick={remove}
             >

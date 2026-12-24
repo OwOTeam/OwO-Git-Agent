@@ -1,6 +1,7 @@
 import type { Used } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useKit } from '../../parts/kit';
+import { STEPS } from '../../parts/results';
 
 const OWN = [
   'read_file', 'find_files', 'search_code', 'commits', 'show_commit', 'line_history', 'project_status',
@@ -30,7 +31,7 @@ export function Looked({ used, live = false }: { used: Used[] | undefined; live?
             <span className={names.muted}>{name}</span>
             {about && (missing ? <span>{about}</span> : <code title={item.about}>{about}</code>)}
             {item.outcome !== 'done' && !missing && (
-              <Tag tone={item.outcome === 'running' ? 'plain' : 'warning'}>{t(`task.outcome_${item.outcome}`)}</Tag>
+              <Tag {...STEPS[item.outcome]}>{t(`task.outcome_${item.outcome}`)}</Tag>
             )}
           </li>
         );

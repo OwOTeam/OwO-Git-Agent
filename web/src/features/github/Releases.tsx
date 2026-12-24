@@ -47,7 +47,7 @@ export function Releases({ head, ...hub }: SectionProps) {
                 title={item.title}
                 marks={
                   <>
-                    {item.draft && <Tag tone="warning">{t('release.draft')}</Tag>}
+                    {item.draft && <Tag>{t('release.draft')}</Tag>}
                     {item.prerelease && <Tag>{t('release.prerelease')}</Tag>}
                   </>
                 }
@@ -140,7 +140,7 @@ function ReleaseView({ hub, state, release }: { hub: HubProps; state: ReleasesSt
       <div className={names.stack}>
         <div className="hub-line">
           <h2>{release.title}</h2>
-          {release.draft && <Tag tone="warning">{t('release.draft')}</Tag>}
+          {release.draft && <Tag>{t('release.draft')}</Tag>}
         </div>
         <p className={names.muted}>
           {release.tag} · {release.author} · {dateTime(release.published_at ?? release.created_at)}
@@ -157,7 +157,7 @@ function ReleaseView({ hub, state, release }: { hub: HubProps; state: ReleasesSt
                 {t('release.edit')}
               </Button>
               {release.draft && (
-                <Button kind="quiet" icon={Trash2} busy={busy === 'delete'} onClick={() => void state.remove(release)}>
+                <Button kind="remove" icon={Trash2} busy={busy === 'delete'} onClick={() => void state.remove(release)}>
                   {t('release.delete')}
                 </Button>
               )}

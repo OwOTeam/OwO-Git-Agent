@@ -20,7 +20,7 @@ button.group:hover { color: var(--color-text-primary); }
 .group__count { font-weight: 400; }
 
 .row__initials { position: relative; display: grid; place-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: inherit; background: transparent; font-weight: var(--font-weight-semibold); }
-.row__initials svg { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; color: var(--color-danger-ink); }
+.row__initials svg { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; color: var(--color-warning-ink); }
 .row { position: relative; border-radius: var(--radius-sm); }
 .row:hover { background: var(--color-on-surface-a04); }
 .row--current,

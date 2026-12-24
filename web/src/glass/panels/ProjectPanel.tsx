@@ -84,7 +84,7 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
         </Field>
       </div>
       <div className="line">
-        <Btn kind="quiet" icon={Trash2} className="alarm-ink" busy={busy === 'remove'} onClick={remove}>
+        <Btn kind="remove" icon={Trash2} busy={busy === 'remove'} onClick={remove}>
           {t('project.remove')}
         </Btn>
         <Btn type="submit" kind="primary" busy={busy === 'save'} disabled={!valid}>

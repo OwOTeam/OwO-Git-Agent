@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react';
-import type { Kit } from '../parts/kit';
+import { iconFor, type Kit } from '../parts/kit';
 import { Columns } from './Columns';
 import { useFrame } from './frame';
 import { Btn, Empty, Field, Icon, IconBtn, Loading, Problem, Seg } from './kit';
@@ -8,8 +8,9 @@ import { Window } from './Window';
 
 const TONES = {
   good: 'good',
-  active: 'ok',
+  active: 'on',
   plain: '',
+  over: 'over',
   warning: 'bad',
   problem: 'fail',
   open: 'open',
@@ -41,12 +42,15 @@ export const kit: Kit = {
       {children}
     </section>
   ),
-  Tag: ({ tone = 'plain', icon, title, children }) => (
-    <span className={`tag ${TONES[tone]}`} title={title}>
-      {icon && <Icon of={icon} />}
-      {children}
-    </span>
-  ),
+  Tag: ({ tone = 'plain', icon, title, children }) => {
+    const picture = iconFor(tone, icon);
+    return (
+      <span className={`tag ${TONES[tone]}`} title={title}>
+        {picture && <Icon of={picture} />}
+        {children}
+      </span>
+    );
+  },
   Note: ({ children }) => (
     <div className="note">
       <Icon of={TriangleAlert} />
@@ -82,7 +86,7 @@ export const kit: Kit = {
     <li>
       <button type="button" className="pickrow" aria-current={current || undefined} onClick={onOpen}>
         <span className="two">
-          <span className="top-line">
+          <span className="top-line ends">
             <span className="name">{title}</span>
             {marks}
           </span>

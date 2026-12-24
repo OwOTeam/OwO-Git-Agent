@@ -58,7 +58,8 @@ function useWarnings(plans: Plan[] | undefined) {
         if (before[key] === now[key]) continue;
         const name = [plan.name, nameOf(window)].filter(Boolean).join(' · ');
         notify({
-          tone: 'problem',
+          tone: window.level === 'empty' ? 'problem' : 'attention',
+          stays: true,
           title: t(`plan.warn_${window.level}`, { name, left: window.left }),
           action: { label: t('quota.show'), run: () => openSettings('usage') },
         });

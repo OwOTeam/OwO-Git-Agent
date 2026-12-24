@@ -219,8 +219,8 @@ function Block({ path, block, total, ours, theirs, text, suggestion, onText }: B
     <section className="card stack" aria-label={name}>
       <div className="row">
         <h3>{name}</h3>
-        <span className={`tag ${decided ? 'ok' : 'open'}`}>
-          {decided && <Icon of={Check} />}
+        <span className={`tag ${decided ? 'ok' : 'bad'}`}>
+          <Icon of={decided ? Check : TriangleAlert} />
           {t(decided ? 'conflict.decided' : 'conflict.undecided')}
         </span>
         {fromAi && (

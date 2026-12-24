@@ -26,7 +26,7 @@ export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
       onClose={onClose}
       footer={
         <>
-          <Button tone="quiet" icon={Trash2} className="push-left danger-text" busy={busy === 'remove'} onClick={remove}>
+          <Button tone="remove" icon={Trash2} className="push-left" busy={busy === 'remove'} onClick={remove}>
             {t('project.remove')}
           </Button>
           <Button onClick={onClose}>{t('common.cancel')}</Button>

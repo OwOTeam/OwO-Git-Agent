@@ -5,7 +5,8 @@ import { useI18n } from '../../i18n';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
-  tone?: 'primary' | 'plain' | 'quiet' | 'danger';
+  /** `remove` is quiet with red words. It asks first, and there the button is `danger`. */
+  tone?: 'primary' | 'plain' | 'quiet' | 'remove' | 'danger';
   busy?: boolean;
 }
 
@@ -13,7 +14,7 @@ export function Button({ icon: Icon, tone = 'plain', busy, children, disabled, c
   return (
     <button
       type="button"
-      className={`button button--${tone} ${children ? '' : 'button--icon'} ${className}`}
+      className={`button button--${tone === 'remove' ? 'quiet button--remove' : tone} ${children ? '' : 'button--icon'} ${className}`}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       {...rest}

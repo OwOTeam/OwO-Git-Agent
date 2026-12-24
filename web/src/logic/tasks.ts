@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Card, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
@@ -128,6 +128,13 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   const accept = async () => {
     const tree = task.data?.tree;
     let message = '';
+  // The list asks less often. Without this it says "working" for some seconds next to a task that is ready.
+  const seen = useRef(state);
+  useEffect(() => {
+    if (seen.current !== undefined && state !== undefined && seen.current !== state) void onChanged();
+    seen.current = state;
+  }, [state, onChanged]);
+
     if (tree) {
       const answer = await ask({
         title: t('task.accept_title'),

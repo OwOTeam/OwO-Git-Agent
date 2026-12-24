@@ -4,9 +4,13 @@ import { useI18n } from '../../i18n';
 import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/tasks';
 import { useState } from 'react';
 import { useKit } from '../../parts/kit';
+import { RESULTS, STEPS } from '../../parts/results';
 import { Answer } from '../chats/Answer';
 import { RehearsalView } from '../rehearsal/RehearsalView';
 import { AGENT_NAMES, TaskMark } from './TasksView';
+
+/** The command that checks the work. Unlike a step of the agent it says whether all of it is right. */
+const CHECKS = { running: RESULTS.running, done: RESULTS.passed, failed: RESULTS.failed, refused: RESULTS.cancelled };
 
 /** The course of a task, its result, and what can be done with it. */
 export function TaskView({ project, id, onChanged }: { project: Project; id: string; onChanged: () => Promise<void> }) {
@@ -47,7 +51,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
             </>
           )}
           {closed && (
-            <Button icon={Trash2} busy={busy === 'remove'} onClick={() => void control.remove()}>
+            <Button kind="remove" icon={Trash2} busy={busy === 'remove'} onClick={() => void control.remove()}>
               {t('task.remove')}
             </Button>
           )}
@@ -81,7 +85,7 @@ function Step({ step, task, control }: { step: TaskStep; task: Task; control: Ta
           <span className={names.muted}>{name(step.name, t)}</span>
           <code title={step.about}>{step.about}</code>
           {step.outcome !== 'done' && (
-            <Tag tone={step.outcome === 'running' ? 'plain' : 'warning'}>{t(`task.outcome_${step.outcome}`)}</Tag>
+            <Tag {...STEPS[step.outcome]}>{t(`task.outcome_${step.outcome}`)}</Tag>
           )}
         </p>
       );
@@ -131,9 +135,7 @@ function Step({ step, task, control }: { step: TaskStep; task: Task; control: Ta
         <div className="task__check">
           <p className="task__tool">
             <span>{line}</span>
-            <Tag tone={step.outcome === 'failed' ? 'warning' : step.outcome === 'done' ? 'good' : 'plain'}>
-              {t(`check.${step.outcome}`)}
-            </Tag>
+            <Tag {...CHECKS[step.outcome]}>{t(`check.${step.outcome}`)}</Tag>
           </p>
           {step.output && (
             <Disclose summary={t('check.output')}>

@@ -2,7 +2,7 @@ import { CircleAlert, Pencil, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import type { Quota } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { share } from '../../lib/quota';
+import { share, tier } from '../../lib/quota';
 import { useQuotaForm, useQuotaName, useQuotas, useRefreshQuotas } from '../../logic/quota';
 import { useKit } from '../../parts/kit';
 
@@ -77,7 +77,7 @@ function Row({ quota, name, showCurrency, onEdit }: RowProps) {
           <>
             <span
               className="quota-bar"
-              data-level={bad ? level : undefined}
+              data-left={tier(Math.round(share(left, start)))}
               role="meter"
               aria-label={t('quota.left_of', { name: label })}
               aria-valuemin={0}

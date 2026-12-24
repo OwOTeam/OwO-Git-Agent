@@ -34,8 +34,9 @@
 .board__part { gap: var(--space-sm); }
 .board__steps { display: grid; gap: var(--space-xs); padding-inline-start: var(--space-md); list-style: disc; overflow-wrap: anywhere; }
 .board__sources { display: grid; gap: var(--space-sm); }
-.board__sources li { display: flex; gap: var(--space-sm); align-items: start; justify-content: space-between; padding-top: var(--space-sm); border-top: 1px solid var(--color-border); }
-.board__sources li > div { display: grid; gap: var(--space-xs); min-width: 0; overflow-wrap: anywhere; }
+.board__sources li { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: start; justify-content: space-between; padding-top: var(--space-sm); border-top: 1px solid var(--color-border); }
+/* In a narrow window the button goes below, so that the text keeps the width */
+.board__sources li > div { display: grid; flex: 1 1 14rem; gap: var(--space-xs); min-width: 0; overflow-wrap: anywhere; }
 .board__sources .muted { font-size: var(--font-size-label); }
 
 @container board (max-width: 1000px) {

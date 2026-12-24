@@ -54,7 +54,7 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .states { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--p-muted); font-size: var(--p-small); font-weight: 400; line-height: 1.45; white-space: normal; }
 .states__one { white-space: nowrap; }
 .states__one b { color: var(--p-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-.states__one--conflicts, .states__one--conflicts b { color: var(--p-danger); font-weight: 600; }
+.states__one--conflicts, .states__one--conflicts b { color: var(--p-alarm); font-weight: 600; }
 
 /* Who can see a repository, and whose it is */
 .standing { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }

@@ -11,7 +11,7 @@ export function ProjectStates({ summary }: { summary: Summary }) {
     <span className="states">
       {states.map(({ name, count }) => (
         <span key={name} className={`states__one states__one--${name}`} title={t(`state.${name}_hint`)}>
-          {count !== null && <b>{count}</b>} {t(`state.${name}`)}
+          {count !== null && <b>{count}</b>} {t(`state.${name}`, { count: count ?? 0 })}
         </span>
       ))}
     </span>

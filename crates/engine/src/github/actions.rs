@@ -21,6 +21,8 @@ const LOG_LINES: usize = 5000;
 #[serde(rename_all = "snake_case")]
 pub enum RunState {
     Waiting,
+    /// Somebody has to allow it on GitHub first.
+    Approval,
     Running,
     Passed,
     Failed,
@@ -256,9 +258,29 @@ pub(super) fn state(value: &Value) -> RunState {
         (_, "failure" | "timed_out" | "startup_failure") => RunState::Failed,
         (_, "cancelled") => RunState::Cancelled,
         (_, "skipped" | "neutral" | "stale") => RunState::Skipped,
-        // Somebody has to allow it first.
-        (_, "action_required") => RunState::Waiting,
+        // From a new contributor, or into an environment with rules. What only
+        // stands in line is `queued`, `pending` or `requested`.
+        (_, "action_required") | ("waiting", _) => RunState::Approval,
         ("in_progress", _) => RunState::Running,
         _ => RunState::Waiting,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_run_that_needs_approval_is_not_one_that_stands_in_line() {
+        let of = |status: &str, conclusion: Option<&str>| {
+            state(&serde_json::json!({ "status": status, "conclusion": conclusion }))
+        };
+        assert_eq!(of("waiting", None), RunState::Approval);
+        assert_eq!(of("completed", Some("action_required")), RunState::Approval);
+        for status in ["queued", "pending", "requested"] {
+            assert_eq!(of(status, None), RunState::Waiting);
+        }
+        assert_eq!(of("IN_PROGRESS", None), RunState::Running);
+        assert_eq!(of("COMPLETED", Some("STALE")), RunState::Skipped);
     }
 }

@@ -17,5 +17,8 @@ export function readUnits(text: string): number | null | undefined {
 }
 
 /** How full the bar is, in percent. */
+/** The colour of a bar, by the whole number it shows: green, yellow from 50 %, red below 20 %. */
+export const tier = (percent: number) => (percent > 50 ? 'much' : percent >= 20 ? 'half' : 'little');
+
 export const share = (left: number | null, start: number | null) =>
   left === null || !start ? 0 : Math.min(100, Math.max(0, (left / start) * 100));

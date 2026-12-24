@@ -112,7 +112,7 @@ export function TagActions({ state, tag }: { state: Tags; tag: Tag }) {
         </Button>
       )}
       <Button
-        kind="quiet"
+        kind="remove"
         icon={Trash2}
         label={named('tag.delete_label')}
         busy={busy === `delete:${tag.name}`}

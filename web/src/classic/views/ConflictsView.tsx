@@ -41,7 +41,7 @@ export function ConflictsView({ project, status, refresh }: Props) {
           {status.conflicts.map((entry) => (
             <li key={entry.path} className={entry.path === path ? 'files__current' : ''}>
               <button type="button" aria-current={entry.path === path || undefined} onClick={() => select(entry.path)}>
-                <FileWarning size={16} className="danger-text" aria-hidden />
+                <FileWarning size={16} className="warning-text" aria-hidden />
                 <span className="files__name">{entry.path}</span>
                 <span className="files__folder">{t(`conflict.${entry.kind}`)}</span>
               </button>

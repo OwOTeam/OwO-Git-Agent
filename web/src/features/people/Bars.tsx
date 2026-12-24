@@ -22,6 +22,13 @@ interface Props {
   large?: boolean;
 }
 
+/** The first, the middle and the last day, each only once. */
+function days(bars: Bar[]) {
+  const [first, last] = [bars[0]!.from, bars.at(-1)!.to];
+  if (first === last) return [first];
+  return [first, bars.length > 2 ? bars[Math.round((bars.length - 1) / 2)]!.from : '', last];
+}
+
 /** How much was done, over time. One colour, because it is one thing. */
 export function Bars({ bars, highest, label, tell, scale, large }: Props) {
   const { number, day } = useI18n();
@@ -83,8 +90,8 @@ export function Bars({ bars, highest, label, tell, scale, large }: Props) {
       </div>
       {large && (
         <div className="bars__days" aria-hidden>
-          {[0, 0.5, 1].map((part) => (
-            <span key={part}>{day(bars[Math.round(part * (bars.length - 1))]![part === 1 ? 'to' : 'from'])}</span>
+          {days(bars).map((date, index) => (
+            <span key={index}>{date && day(date)}</span>
           ))}
         </div>
       )}

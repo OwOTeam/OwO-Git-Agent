@@ -148,6 +148,7 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
           )}
           <GitHubLink href={run.url} label={t('hub.open_page')} />
         </div>
+        {run.state === 'approval' && <p className={names.muted}>{t('run.approval_hint')}</p>}
         {hub.repository.private && <p className={names.muted}>{t('run.minutes_hint')}</p>}
       </div>
       <ul className="jobs" aria-label={t('run.jobs')}>

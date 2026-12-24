@@ -170,7 +170,7 @@ function Outcome({ files, stop }: { files: string[]; stop?: string | null }) {
   const { t } = useI18n();
   if (!files.length) return <li className="success-text">{t('integrate.no_conflicts')}</li>;
   return (
-    <li className="danger-text">
+    <li className="warning-text">
       {stop ?? t('integrate.conflicts', { count: files.length })}
       <ul className="mono">
         {files.slice(0, 6).map((path) => (

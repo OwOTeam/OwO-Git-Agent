@@ -12,7 +12,7 @@ export interface Notice {
   title: string;
   detail?: string;
   action?: { label: string; run: () => void };
-  /** Until it is dismissed, as problems do. */
+  /** Waits until it was read, as problems always do. */
   stays?: boolean;
 }
 

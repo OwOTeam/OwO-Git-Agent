@@ -1,28 +1,28 @@
-import { Bot, Plus } from 'lucide-react';
+import { Bot, CircleStop, Eye, MessageCircleQuestion, Plus, Undo2 } from 'lucide-react';
 import { useCallback } from 'react';
 import type { Project, TaskState } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isActive, useTasks } from '../../logic/tasks';
-import { useKit, type Tone } from '../../parts/kit';
+import { useKit } from '../../parts/kit';
+import { RESULTS, type Look } from '../../parts/results';
 import { NewTaskForm } from './NewTaskForm';
 import { TaskView } from './TaskView';
 import './tasks.css';
 
-/** Only what waits for the user has a colour. */
-const TONES: Record<TaskState, Tone> = {
-  working: 'active',
-  asking: 'warning',
-  ready: 'active',
-  stopped: 'plain',
-  failed: 'problem',
-  accepted: 'plain',
-  discarded: 'open',
+const LOOKS: Record<TaskState, Look> = {
+  working: RESULTS.running,
+  asking: { icon: MessageCircleQuestion, tone: 'warning' },
+  ready: { icon: Eye, tone: 'active' },
+  stopped: { icon: CircleStop, tone: 'over' },
+  failed: RESULTS.failed,
+  accepted: RESULTS.passed,
+  discarded: { icon: Undo2, tone: 'over' },
 };
 
 export function TaskMark({ state }: { state: TaskState }) {
   const { t } = useI18n();
   const { Tag } = useKit();
-  return <Tag tone={TONES[state]}>{t(`task.state_${state}`)}</Tag>;
+  return <Tag {...LOOKS[state]}>{t(`task.state_${state}`)}</Tag>;
 }
 
 export const AGENT_NAMES = { claude: 'Claude Code', codex: 'Codex' } as const;

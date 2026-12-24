@@ -40,9 +40,11 @@
 
 /* The credit that is left. The line marks where the warning begins */
 .quota-bar { position: relative; display: block; height: 8px; margin-block: 4px; border-radius: 4px; background: var(--p-fill); }
-.quota-bar > span { display: block; height: 100%; min-width: 4px; border-radius: inherit; background: var(--p-accent); }
-.quota-bar[data-level] > span { background: var(--p-alarm); }
-.quota-bar[data-level='empty'] > span { background: var(--p-danger); }
+.quota-bar > span { display: block; height: 100%; min-width: 4px; border-radius: inherit; background: var(--p-much); }
+.quota-bar[data-left='half'] > span { background: var(--p-half); }
+/* An empty bar still shows that nothing is left */
+.quota-bar[data-left='little'] { background: var(--p-little-soft); }
+.quota-bar[data-left='little'] > span { background: var(--p-little); }
 .quota-bar > i { position: absolute; inset-block: -3px; width: 2px; background: var(--p-control); }
 @media (forced-colors: active) { .quota-bar { border: 1px solid; } .quota-bar > span { background: Highlight; } .quota-bar > i { background: CanvasText; } }
 

@@ -107,7 +107,7 @@ function IssueState({ state }: { state: Issue['state'] }) {
   const { Tag } = useKit();
   const icon = { open: CircleDot, completed: CircleCheck, not_planned: CircleSlash }[state];
   return (
-    <Tag icon={icon} tone={state === 'open' ? 'active' : 'plain'}>
+    <Tag icon={icon} tone={state === 'open' ? 'active' : state === 'not_planned' ? 'over' : 'plain'}>
       {t(`issue.state_${state}`)}
     </Tag>
   );

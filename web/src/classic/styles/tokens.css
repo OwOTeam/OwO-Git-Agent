@@ -13,6 +13,7 @@
   --p-ink: var(--color-text-primary); --p-alarm: var(--color-warning-ink); --p-danger: var(--color-danger-ink);
   --p-added: var(--color-success-ink); --p-removed: var(--color-danger-ink); --p-shade: var(--color-shade); --p-shadow: var(--shadow-lg);
   --p-hover: var(--color-on-surface-a04); --p-pick: var(--color-selected);
+  --p-much: var(--good); --p-half: var(--caution); --p-little: var(--color-danger); --p-little-soft: var(--color-danger-soft);
 
   /* Brand */
   --color-primary: #1f5bd6;
@@ -44,6 +45,9 @@
   --color-success: #00b894;
   --color-warning: #ed6c02;
   --color-danger: #e53935;
+  /* Bars of credit that is left: green, yellow, then red */
+  --good: #1c9160;
+  --caution: #b08800;
   --ink-mix: 42%;
   --danger-mix: 62%;
   --soft-mix: 10%;
@@ -114,6 +118,8 @@
 }
 
 :root[data-theme='dark'] {
+  --good: #4fcf97;
+  --caution: #f0cb45;
   --color-primary: #2f66dd;
   --color-primary-hover: #2a5cc9;
   --color-primary-ink: #a3c2ff;

@@ -20,7 +20,9 @@
 .hub-detail { gap: var(--space-md); padding-top: 20px; }
 .hub-detail .panel { padding: var(--space-md); }
 .hub-rows button { height: auto; min-height: 3rem; padding-block: var(--space-xs); }
-.hub-rows__name { overflow: hidden; font-weight: var(--font-weight-semibold); text-overflow: ellipsis; }
+/* A long title gives way. How it ended stays readable, in a column of its own at the end. */
+.hub-rows .commits__subject { display: flex; gap: var(--space-xs); align-items: center; }
+.hub-rows__name { flex: 1; min-width: 0; overflow: hidden; font-weight: var(--font-weight-semibold); text-overflow: ellipsis; }
 .hub-rows .badge { flex: none; }
 /* The sign of GitHub takes some room from the sections */
 .split__list .hub-head .seg button { padding-inline: 10px; }

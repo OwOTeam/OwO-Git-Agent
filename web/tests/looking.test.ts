@@ -96,7 +96,12 @@ describe('contributions', () => {
   });
 
   it('ends the scale at a round number', () => {
-    expect([0, 1, 3, 7, 11, 203, 260, 1000].map(roundUp)).toEqual([1, 1, 3, 10, 20, 250, 500, 1000]);
+    expect([0, 1, 3, 5, 7, 11, 23, 203, 260, 1000].map(roundUp)).toEqual([1, 1, 4, 6, 8, 20, 30, 250, 300, 1000]);
+    // Nobody makes half a commit, so the middle of the scale is a whole number.
+    for (let value = 2; value < 3000; value++) {
+      expect(roundUp(value)).toBeGreaterThanOrEqual(value);
+      expect(roundUp(value) % 2).toBe(0);
+    }
   });
 });
 

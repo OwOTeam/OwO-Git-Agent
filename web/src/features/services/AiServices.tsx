@@ -1,4 +1,4 @@
-import { Copy, Plus, RefreshCw } from 'lucide-react';
+import { Check, Copy, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { GIT_OPERATIONS } from '../../api/taskTypes';
 import type { Agent, GitOperation, Plan, Provider } from '../../api/types';
@@ -223,7 +223,7 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
               <span className="usage-list__text">
                 <span className="usage-list__name">
                   <strong>{item.name}</strong>
-                  {state.isUsed(item) && <Tag tone="active">{t('models.in_use')}</Tag>}
+                  {state.isUsed(item) && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
                 </span>
                 <span className={names.muted}>
                   {[item.current_model, alias(item), item.local ? t('models.local') : credit && t('services.left', { left: credit })]
@@ -290,7 +290,7 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
     >
       <div className={names.row}>
         <span className={names.muted}>{t(provider.local ? 'models.local' : 'models.cloud')}</span>
-        {inUse && <Tag tone="active">{t('models.in_use')}</Tag>}
+        {inUse && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
         {!provider.primary && <Tag tone="open">{t('models.untested')}</Tag>}
       </div>
       {!form.hasKeys && (

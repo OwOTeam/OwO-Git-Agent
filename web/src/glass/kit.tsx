@@ -18,8 +18,8 @@ export function Icon({ of: Picture, className = '' }: { of: LucideIcon; classNam
 }
 
 interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** `primary` at most once per screen, `danger` only to confirm. */
-  kind?: 'primary' | 'quiet' | 'danger';
+  /** `primary` at most once per screen, `danger` only to confirm. `remove` asks first. */
+  kind?: 'primary' | 'quiet' | 'remove' | 'danger';
   small?: boolean;
   glass?: boolean;
   icon?: LucideIcon;
@@ -27,7 +27,7 @@ interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Btn({ kind, small, glass, icon, busy, disabled, className = '', children, ...rest }: BtnProps) {
-  const classes = ['btn', kind, small && 'small', glass && 'glass', className].filter(Boolean).join(' ');
+  const classes = ['btn', kind, kind === 'remove' && 'quiet', small && 'small', glass && 'glass', className].filter(Boolean).join(' ');
   return (
     <button type="button" className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {busy ? <Icon of={Loader2} className="spin" /> : icon && <Icon of={icon} />}
@@ -92,7 +92,7 @@ export function Seg<T extends string>({ label, value, options, onChange, tabs, g
           ? { role: 'tab', 'aria-selected': chosen, 'aria-controls': tabs, tabIndex: chosen ? 0 : -1, 'data-tour': `view-${option.id}` }
           : { 'aria-pressed': chosen };
         return (
-          <button key={option.id} type="button" onClick={() => onChange(option.id)} {...state}>
+          <button key={option.id} type="button" onClick={() => onChange(option.id)} data-count={option.count || undefined} {...state}>
             {option.label}
             {option.count ? ` ${option.count}` : ''}
           </button>

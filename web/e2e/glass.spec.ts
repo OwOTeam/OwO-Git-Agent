@@ -77,6 +77,23 @@ test('the sync button offers what makes sense next', async ({ page, world }) => 
   await expect(page.getByRole('button', { name: 'Fetch', exact: true })).toBeVisible();
 });
 
+test('the toolbar does not need another row because a number appears', async ({ page, world }) => {
+  const repo = world.repo('online-shop');
+  repo.write('a.txt', 'a\n');
+  repo.commit('feat: start');
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await open(page, world, [repo]);
+  const height = () => page.locator('.top').evaluate((bar) => (bar as HTMLElement).offsetHeight);
+  await expect(page.locator('.top').getByRole('tab')).toHaveCount(7);
+  await settled(page);
+  const before = await height();
+  for (let at = 0; at < 12; at++) repo.write(`new-${at}.txt`, 'x\n');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('tab', { name: 'Changes 12' })).toBeVisible();
+  await settled(page);
+  expect(await height()).toBe(before);
+});
+
 test('a conversation replaces the list and leaves the right side alone', async ({ page, world, model }) => {
   const repo = world.repo('shop');
   repo.write('a.txt', '1\n');

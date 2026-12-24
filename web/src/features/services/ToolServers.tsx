@@ -67,6 +67,7 @@ function ServerWindow({ server, state, onClose }: { server: ToolServer | null; s
         <>
           {server && (
             <Button
+              kind="remove"
               icon={Trash2}
               busy={state.busy === 'remove'}
               onClick={() => void state.remove(server).then((gone) => gone && onClose())}

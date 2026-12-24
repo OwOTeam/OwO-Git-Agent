@@ -62,7 +62,7 @@ export function PageView({ project, state, page }: Props) {
             <Button kind="quiet" icon={Pencil} onClick={() => setRenaming(!renaming)}>
               {t('wiki.rename')}
             </Button>
-            <Button kind="quiet" icon={Trash2} busy={state.busy === 'delete'} onClick={() => void state.remove(page)}>
+            <Button kind="remove" icon={Trash2} busy={state.busy === 'delete'} onClick={() => void state.remove(page)}>
               {t('wiki.delete')}
             </Button>
           </EditActions>

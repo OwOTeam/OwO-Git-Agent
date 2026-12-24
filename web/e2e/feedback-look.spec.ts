@@ -52,6 +52,8 @@ async function start(page: Page, world: World, look: Look, setting: object = {})
   await expect(page.locator('html')).toHaveAttribute('lang', look.language);
 }
 
+/** How much room the text has in a row. */
+const wide = (page: Page, words: string) => page.locator(words).first().evaluate((element) => element.getBoundingClientRect().width);
 const window = (page: Page) => page.locator('dialog[open]').last();
 async function view(page: Page, name: 'history' | 'branches' | 'board') {
   const place = page.locator(`[data-tour~="view-${name}"]:visible`).first();
@@ -91,6 +93,8 @@ for (const look of LOOKS) {
       .and(page.getByRole('button', { name: /pushed|推送|gepusht/ }))
       .click();
     await expect(page.locator('.tidy__row')).toHaveCount(2);
+    // A message is read in lines and not word by word.
+    expect(await wide(page, '.tidy__text')).toBeGreaterThan(200);
     await check(page, `${ui}-${prefix}-e-tidy`);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /^(Contributors|贡献者|Mitwirkende)$/ }).click();
@@ -150,6 +154,8 @@ for (const look of LOOKS) {
       await page.locator('[data-tour~=ask]').click();
     }
     await card.click();
+    await expect(page.locator('.origins, .board__sources')).toBeVisible();
+    expect(await wide(page, '.origins > li > div, .board__sources li > div')).toBeGreaterThan(180);
     await check(page, `${ui}-${prefix}-o-card`);
     await window(page)
       .getByRole('button', { name: /^(Conversation|打开对话|Gespräch)/ })

@@ -52,6 +52,18 @@ async function badlyPlaced(page: Page) {
         element.checkVisibility({ visibilityProperty: true }) &&
         element.textContent!.trim() !== '',
     );
+    // A label says how something is. It must not be pushed out of its row by a long title.
+    const pushed = [...document.querySelectorAll('.tag, .badge')].filter((element) => {
+      if (!element.checkVisibility({ visibilityProperty: true })) return false;
+      const { left, right } = element.getBoundingClientRect();
+      for (let at = element.parentElement; at; at = at.parentElement) {
+        const { overflowX } = getComputedStyle(at);
+        if (overflowX === 'auto' || overflowX === 'scroll') return false;
+        const box = at.getBoundingClientRect();
+        if (overflowX !== 'visible' && (right > box.right + 1 || left < box.left - 1)) return true;
+      }
+      return false;
+    });
     // Areas that scroll up and down must not also scroll sideways.
     const sideways = [...document.querySelectorAll('.pane, .sheet-b, .window-b, .split__list, .content, .dialog__body')].filter(
       (element) => element.checkVisibility() && element.scrollWidth > element.clientWidth + 1,
@@ -81,7 +93,7 @@ async function badlyPlaced(page: Page) {
       element.style.overflow = before;
       return spills(element);
     });
-    return [...outside, ...cut, ...words, ...squeezed, ...sideways, ...wrapped, ...spilling].map(
+    return [...outside, ...cut, ...words, ...squeezed, ...pushed, ...sideways, ...wrapped, ...spilling].map(
       ({ clientWidth, scrollWidth, clientHeight, scrollHeight, outerHTML }) =>
         `${clientWidth}/${scrollWidth} x ${clientHeight}/${scrollHeight} ${outerHTML.slice(0, 140)}`,
     );
@@ -163,4 +175,34 @@ export async function movedMeanwhile(page: Page, area: Locator, address: string)
     await page.waitForTimeout(400);
   }
   return page.evaluate(() => (window as unknown as { moved: number }).moved);
+}
+
+/**
+ * What people would call the colour of a label: of its ground, or where the
+ * ground is grey, of its picture, or else of its words.
+ */
+export async function colourOf(label: Locator) {
+  return label.evaluate((element) => {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const name = (value: string) => {
+      pen.clearRect(0, 0, 1, 1);
+      pen.fillStyle = value;
+      pen.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0] = pen.getImageData(0, 0, 1, 1).data;
+      const most = Math.max(r, g, b);
+      const span = most - Math.min(r, g, b);
+      if (span < 6) return 'grey';
+      const turn = most === r ? ((g - b) / span) * 60 : most === g ? 120 + ((b - r) / span) * 60 : 240 + ((r - g) / span) * 60;
+      const hue = (turn + 360) % 360;
+      if (hue < 14 || hue > 330) return 'red';
+      if (hue < 38) return 'orange';
+      if (hue < 65) return 'yellow';
+      if (hue > 90 && hue < 180) return 'green';
+      // The greys of the classic interface have a little blue in them.
+      return span > 90 ? 'blue' : 'grey';
+    };
+    const picture = element.querySelector('svg');
+    const ground = name(getComputedStyle(element).backgroundColor);
+    return ground === 'grey' ? name(getComputedStyle(picture ?? element).color) : ground;
+  });
 }

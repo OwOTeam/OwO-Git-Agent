@@ -153,7 +153,8 @@ circle.lane--5 { fill: var(--color-lane-5); }
 .choice-row { display: flex; gap: var(--space-md); align-items: center; justify-content: space-between; min-height: var(--row); }
 .choice-row > span { display: grid; min-width: 0; }
 .choice-row > .button { flex: none; }
-.choice-row > select { flex: none; width: auto; max-width: 60%; }
+/* Lists to choose from begin at the same line, however long their names are */
+.choice-row:has(> select) { display: grid; grid-template-columns: minmax(0, 1fr) min(20rem, 55%); }
 .note-row { display: flex; gap: var(--space-sm); align-items: flex-start; }
 .note-row > svg { flex: none; margin-top: 3px; color: var(--color-warning-ink); }
 .note-row > div { min-width: 0; overflow-wrap: anywhere; }

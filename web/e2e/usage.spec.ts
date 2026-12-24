@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { check } from './checks';
+import { check, colourOf } from './checks';
 import { call, expect, open, test, useModel, type World } from './world';
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
@@ -336,6 +336,10 @@ test('warns before the credit is gone', async ({ page, world, model, ui }) => {
   await check(page, `${ui}-quota-low`);
   await page.getByRole('button', { name: 'Show credit' }).click();
   await expect(row('DeepSeek')).toContainText('Almost used up');
+  // Green, yellow and red say how much is left. A fifth or less is red.
+  const bar = (name: string) => row(name).getByRole('meter').locator('> span');
+  expect(await colourOf(bar('Claude'))).toBe('green');
+  expect(await colourOf(bar('DeepSeek'))).toBe('red');
   await page.emulateMedia({ colorScheme: 'dark' });
   await check(page, `${ui}-quota-low-settings`);
 

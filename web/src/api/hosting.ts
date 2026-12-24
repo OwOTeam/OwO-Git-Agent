@@ -30,7 +30,7 @@ export interface Published {
   detail: string;
 }
 
-export type RunState = 'waiting' | 'running' | 'passed' | 'failed' | 'cancelled' | 'skipped';
+export type RunState = 'waiting' | 'approval' | 'running' | 'passed' | 'failed' | 'cancelled' | 'skipped';
 
 export interface Run {
   id: number;

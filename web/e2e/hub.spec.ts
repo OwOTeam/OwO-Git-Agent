@@ -1,7 +1,7 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { check, settled } from './checks';
+import { check, colourOf, settled } from './checks';
 import { hosted, signedIn } from './hub';
 import { test } from './outside';
 import { call, expect, open, openView, sync, type Repo, type World } from './world';
@@ -232,6 +232,39 @@ test('shows why CI failed and runs it again', async ({ page, world, outside }) =
   await expect(page.getByRole('combobox').first().getByRole('option')).toHaveText(['Nightly']);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByText('“Nightly” was started')).toBeVisible();
+});
+
+test('the colour of a run says how it ended', async ({ page, world, outside, ui }) => {
+  outside.hub.ended = ['cancelled', 'skipped', 'stale', 'timed_out', null, 'waiting', 'action_required'];
+  await shop(page, world);
+  const list = page.getByRole('list', { name: 'CI' });
+  await expect(list.getByRole('button')).toHaveCount(9);
+  const label = (row: Locator, words: string) => row.getByText(words, { exact: true });
+  const row = (title: string) => list.getByRole('button').filter({ hasText: title });
+  // The chosen row has another ground. That must not take the colour away.
+  await expect(list.locator('[aria-current]')).toContainText('failed');
+  // All of them end at the same line, however long the title is.
+  const ends = await list.locator('.tag, .badge').evaluateAll((labels) => labels.map((label) => Math.round(label.getBoundingClientRect().right)));
+  expect(ends).toHaveLength(9);
+  expect(Math.max(...ends) - Math.min(...ends)).toBeLessThanOrEqual(1);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await settled(page);
+    expect(await colourOf(label(list.locator('[aria-current]'), 'failed'))).toBe('red');
+    expect(await colourOf(label(row('ended: timed_out'), 'failed'))).toBe('red');
+    expect(await colourOf(label(row('docs: explain the menu'), 'passed'))).toBe('green');
+    expect(await colourOf(label(row('ended: cancelled'), 'cancelled'))).toBe('grey');
+    expect(await colourOf(label(row('ended: skipped'), 'skipped'))).toBe('grey');
+    expect(await colourOf(label(row('ended: stale'), 'skipped'))).toBe('grey');
+    expect(await colourOf(label(row('ended: null'), 'running'))).toBe('blue');
+    // Somebody has to act, which is not the same as standing in line.
+    for (const end of ['waiting', 'action_required']) expect(await colourOf(label(row(`ended: ${end}`), 'needs approval'))).toBe('orange');
+    // Jobs and their steps look the same.
+    const jobs = page.getByRole('list', { name: 'Jobs' });
+    expect(await colourOf(jobs.getByText('failed', { exact: true }).first())).toBe('red');
+    expect(await colourOf(jobs.getByText('passed', { exact: true }).first())).toBe('green');
+    await check(page, `${ui}-hub-ended-${scheme}`);
+  }
 });
 
 test('publishes a release for a tag that is pushed first', async ({ page, world, outside }) => {

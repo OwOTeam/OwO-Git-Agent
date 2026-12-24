@@ -23,6 +23,8 @@ export class Hub {
   readonly releases = [release(1, 'v0.9.0', false, '## First\n\n- Everything is new')];
   pull = { number: 12, title: 'Bring in the new menu', state: 'OPEN', merge: 'CLEAN' };
   uploaded = '';
+  /** More runs, each with how it ended. `null` is still running, and `waiting` is not allowed to run yet. */
+  ended: (string | null)[] = [];
   /** The first page. Without it, the view begins with the runs. */
   readme: string | null = null;
   /** What is different about the repository. */
@@ -66,7 +68,9 @@ export class Hub {
 
   private actions(method: string, path: string, url: string): Reply | undefined {
     if (path.startsWith('/actions/runs?')) {
-      return { body: { total_count: 2, workflow_runs: [this.run(100), run(99, 'completed', 'success', 'docs: explain the menu')] } };
+      const more = this.ended.map((end, at) => run(98 - at, end === 'waiting' ? end : end ? 'completed' : 'in_progress', end === 'waiting' ? null : end, `ended: ${end}`));
+      const runs = [this.run(100), run(99, 'completed', 'success', 'docs: explain the menu'), ...more];
+      return { body: { total_count: runs.length, workflow_runs: runs } };
     }
     if (path === '/actions/runs/100') return { body: this.run(100) };
     if (path.startsWith('/actions/runs/100/jobs')) {

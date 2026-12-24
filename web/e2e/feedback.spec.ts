@@ -186,6 +186,10 @@ test('contributors are counted from the history', async ({ page, world, ui }) =>
   await chart.focus();
   await page.keyboard.press('End');
   await expect(chart.getByRole('status')).toContainText('4 commits');
+  // No half commits, and no day twice.
+  await expect(page.locator('.bars__scale').first().locator('span')).toHaveText(['4', '2', '0']);
+  const dates = (await page.locator('.bars__days').first().locator('span').allTextContents()).filter(Boolean);
+  expect(new Set(dates).size).toBe(dates.length);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Added lines' }).click();
   await page.getByRole('button', { name: '3 months' }).click();

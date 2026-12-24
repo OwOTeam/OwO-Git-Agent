@@ -28,13 +28,13 @@ PAIRS = (
     + [(k, k + "-soft", COLOR) for k in ("src", "calc", "inf")]
     + [("act-ink", b, COLOR) for b in [*AREAS, "act-soft"]]
     + [("on-act", "act", COLOR), ("on-act", "act-hover", COLOR), ("on-alarm", "alarm", COLOR), ("on-danger", "danger", COLOR)]
-    + [(a, b, SHAPE) for a in ("strong", "alarm", "danger", "focus") for b in ("bg", "group", "card", "field")]
+    + [(a, b, SHAPE) for a in ("strong", "alarm", "danger", "focus", "good", "caution") for b in ("bg", "group", "card", "field")]
     + [("done", "card", SHAPE), ("doing", "card", SHAPE)]
 )
 SPACE_OK = {0, 1, 2, 3, 4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 80, 96}
 GLASS_OK = {".glass::before", ".menu", ".pop[popover]", ".dialog", ".toast"}
 # 可以用彩色实底的地方：主按钮、正在看的一处、角标和小圆点、开关和进度条、图表。其他地方用浅底或中性色
-SOLID_OK = re.compile(r"primary|send|skip|badge|\.no\b|\.cell|\.dot|\.cite\[aria-current\]|thumb|progress|type=checkbox|type=radio|\.switch|\.has-dot|\.time>|\.share>|\.key\.|\.chart")
+SOLID_OK = re.compile(r"primary|send|skip|badge|\.no\b|\.cell|\.dot|\.cite\[aria-current\]|thumb|progress|type=checkbox|type=radio|\.switch|\.has-dot|\.time>|\.share>|\.lane-s|\.key\.|\.chart")
 # 用不到时可以整组删掉的角色：AI 来源、图表状态、出错和删除、焦点、分段。整组都没有时不提示
 OPTIONAL = ({"src", "src-soft", "calc", "calc-soft", "inf", "inf-soft"}, {"done", "doing"}, {"danger", "on-danger", "danger-soft", "danger-ink"}, {"focus"}, {"knob"})
 # 浅底最多带多少颜色（OKLCH 彩度）。超过后一块块色斑会抢走注意力

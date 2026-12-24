@@ -14193,6 +14193,7 @@
     "type": "string",
     "enum": [
      "waiting",
+     "approval",
      "running",
      "passed",
      "failed",

@@ -80,7 +80,7 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
               <Btn kind="primary" icon={ArchiveRestore} busy={busy === 'pop'} onClick={() => pop(chosen)}>
                 {t('stash.pop')}
               </Btn>
-              <Btn kind="quiet" icon={Trash2} onClick={() => drop(chosen)}>
+              <Btn kind="remove" icon={Trash2} onClick={() => drop(chosen)}>
                 {t('stash.drop')}
               </Btn>
             </div>

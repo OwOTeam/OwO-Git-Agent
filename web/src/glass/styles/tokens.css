@@ -18,8 +18,8 @@
   --danger:#e9152d; --on-danger:#fff; --danger-soft:#fdeeee; --danger-ink:#b81226;
   /* 差异里的新增和删除。只用在代码行和字母，不表示“正常”或“出错” */
   --add:#1c6b41; --add-soft:#e8f6ee; --del:#a3203f; --del-soft:#fdeef0;
-  /* 绿：只给签名的 Verified，所有者指定，和 GitHub 的习惯一致。不表示一般的“正常” */
-  --good-soft:#e9f5ec; --good-ink:#0b6b2e;
+  /* 绿：签名的 Verified、通过的检查，所有者指定，和 GitHub 的习惯一致。--good 和 --caution（黄）只给剩余额度条 */
+  --good:#008932; --good-soft:#e9f5ec; --good-ink:#0b6b2e; --caution:#b08800;
   /* 历史图里的线：压低鲜艳程度，只为分得开，不表示状态 */
   --lane-0:#5f6b80; --lane-1:#4f83d1; --lane-2:#a9743a; --lane-3:#3f8d73; --lane-4:#a0668f; --lane-5:#7a78b8;
   /* 来源：计算是很弱的蓝灰；AI 推断是荧光笔一样的浅黄，因为只有它要先核对 */
@@ -55,6 +55,7 @@
   --p-radius:var(--r1); --p-radius-small:var(--r0); --p-radius-button:var(--pill); --p-gap:var(--s2); --p-small:var(--f2); --p-mono:var(--mono);
   --p-fill:var(--fill); --p-hover:var(--hover); --p-pick:var(--pick); --p-field:var(--field); --p-line:var(--line); --p-control:var(--strong); --p-control-height:var(--ctl); --p-muted:var(--muted);
   --p-accent:var(--act); --p-on-accent:var(--on-act); --p-accent-soft:var(--act-soft); --p-accent-ink:var(--act-ink); --p-time:var(--fast);
+  --p-much:var(--good); --p-half:var(--caution); --p-little:var(--danger); --p-little-soft:var(--danger-soft);
   --p-ink:var(--ink); --p-alarm:var(--alarm-ink); --p-danger:var(--danger-ink); --p-added:var(--add); --p-removed:var(--del); --p-shade:var(--veil); --p-shadow:var(--shadow);
   /* 占用空间的四种颜色：两种蓝是项目自己的，暖色多数能重新生成，灰色是新文件。三种色弱下两两可分 */
   --p-kind-tracked:#4f83d1; --p-kind-history:#27457c; --p-kind-ignored:#c07a2c; --p-kind-new:#8b8f9a;
@@ -72,7 +73,7 @@
   --act:#1e6ef4; --act-hover:#1a63dd; --on-act:#fff; --act-soft:#273a53; --act-ink:#8cc4ff; --focus:#6fb1ff;
   --alarm:#f0934a; --on-alarm:#2b1000; --alarm-soft:#453526; --alarm-ink:#ffb77d;
   --danger:#ff6165; --on-danger:#2b0507; --danger-soft:#4a2d31; --danger-ink:#ff9a9c;
-  --good-soft:#24402f; --good-ink:#86dc9b;
+  --good:#4ad968; --good-soft:#24402f; --good-ink:#86dc9b; --caution:#f0cb45;
   --add:#8fd9ae; --add-soft:#263f33; --del:#ffa9b4; --del-soft:#4a2d34;
   --lane-0:#a9b2c3; --lane-1:#7fabe8; --lane-2:#d3a26b; --lane-3:#76bfa3; --lane-4:#cf9bc0; --lane-5:#aaa7e2;
   --p-kind-tracked:#9cc2f5; --p-kind-history:#6690d0; --p-kind-ignored:#e0a765; --p-kind-new:#cfd2dc; --p-heat-high:#b4d4fc;

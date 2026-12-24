@@ -1,4 +1,5 @@
 import { chmodSync, existsSync } from 'node:fs';
+import { colourOf } from './checks';
 import { diverged, expect, open, plan, restore, sync, test, useModel } from './world';
 
 test('stages one part, commits it, and shows it in the history', async ({ page, world }) => {
@@ -79,6 +80,11 @@ test('previews merge and rebase, then resolves the conflict by hand', async ({ p
   // The sides carry names, because Git swaps "ours" and "theirs" here.
   await expect(page.getByRole('tab', { name: 'Conflicts' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Your commits from topic are being moved')).toBeVisible();
+  // Orange wherever it is said: it waits for a decision, and nothing is broken.
+  const waits = page.locator('.states__one--conflicts');
+  await expect(waits).toHaveText('1 conflict');
+  expect(await colourOf(waits)).toBe('orange');
+  expect(await colourOf(page.getByRole('region', { name: 'Conflict 1 of 1' }).locator('.tag, .badge').first())).toBe('orange');
   const block = page.getByRole('region', { name: 'Conflict 1 of 1' });
   await expect(block.getByRole('figure').first()).toContainText('The target branch · main');
   await expect(block.getByRole('figure').first()).toContainText('hello from main');

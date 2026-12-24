@@ -165,7 +165,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
                   {t('branch.switch_to')}
                 </Btn>
                 {!chosen.remote && (
-                  <Btn kind="quiet" icon={Trash2} onClick={() => state.remove(chosen)}>
+                  <Btn kind="remove" icon={Trash2} onClick={() => state.remove(chosen)}>
                     {t('branch.delete')}
                   </Btn>
                 )}

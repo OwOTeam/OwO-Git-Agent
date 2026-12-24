@@ -1,5 +1,5 @@
 import { Info } from 'lucide-react';
-import type { Kit } from '../parts/kit';
+import { iconFor, type Kit } from '../parts/kit';
 import { DiffView } from './components/DiffView';
 import { FileList } from './components/FileList';
 import { Badge, Button, Dialog, Empty, Field, IconButton, Loading, Problem } from './components/ui';
@@ -8,6 +8,7 @@ const TONES = {
   good: 'success',
   active: 'primary',
   plain: 'plain',
+  over: 'over',
   warning: 'warning',
   problem: 'danger',
   open: 'plain',
@@ -39,12 +40,15 @@ export const kit: Kit = {
       {children}
     </section>
   ),
-  Tag: ({ tone = 'plain', icon: Icon, title, children }) => (
-    <Badge tone={TONES[tone]} title={title}>
-      {Icon && <Icon size={12} aria-hidden />}
-      {children}
-    </Badge>
-  ),
+  Tag: ({ tone = 'plain', icon, title, children }) => {
+    const Icon = iconFor(tone, icon);
+    return (
+      <Badge tone={TONES[tone]} title={title}>
+        {Icon && <Icon size={12} aria-hidden />}
+        {children}
+      </Badge>
+    );
+  },
   Note: ({ children }) => (
     <div className="callout callout--warning note-row">
       <Info size={16} aria-hidden />

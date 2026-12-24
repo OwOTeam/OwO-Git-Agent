@@ -6,7 +6,7 @@ import { usePull, usePulls, type PullsState } from '../../logic/pulls';
 import { useKit } from '../../parts/kit';
 import { GitHubLink, OutLink } from '../../parts/OutLink';
 import type { SectionProps } from './GitHubView';
-import { ListHead, PagedList, StateTag, Talk } from './parts';
+import { ListHead, PagedList, ReviewTag, StateTag, Talk } from './parts';
 
 export function Pulls({ head, ...hub }: SectionProps) {
   const { t, ago } = useI18n();
@@ -116,7 +116,7 @@ function PullState({ pull }: { pull: Pull }) {
   const kind = pull.state === 'open' && pull.draft ? 'draft' : pull.state;
   const icon = { open: GitPullRequest, draft: GitPullRequestDraft, merged: GitMerge, closed: CircleX }[kind];
   return (
-    <Tag icon={icon} tone={kind === 'open' ? 'active' : 'plain'}>
+    <Tag icon={icon} tone={kind === 'open' ? 'active' : kind === 'closed' ? 'over' : 'plain'}>
       {t(`pull.state_${kind}`)}
     </Tag>
   );
@@ -124,7 +124,7 @@ function PullState({ pull }: { pull: Pull }) {
 
 function PullView({ hub, number, onChanged }: { hub: HubProps; number: number; onChanged: () => Promise<void> }) {
   const { t, dateTime } = useI18n();
-  const { Button, Card, Loading, Problem, Tag, names } = useKit();
+  const { Button, Card, Loading, Problem, names } = useKit();
   const state = usePull(hub, number, onChanged);
   const { detail, busy } = state;
   const pull = detail.data;
@@ -146,9 +146,7 @@ function PullView({ hub, number, onChanged }: { hub: HubProps; number: number; o
           · {t('pull.size', { count: pull.files, added: pull.added, removed: pull.removed })}
         </p>
         <div className={names.row}>
-          {pull.review && (
-            <Tag tone={pull.review === 'changes_requested' ? 'warning' : 'plain'}>{t(`pull.review_${pull.review}`)}</Tag>
-          )}
+          {pull.review && <ReviewTag review={pull.review} />}
           {pull.state === 'open' && pull.draft && can_write && (
             <Button busy={busy === 'ready'} onClick={() => void state.ready()}>
               {t('pull.ready')}

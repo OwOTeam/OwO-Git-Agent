@@ -1,4 +1,4 @@
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -105,7 +105,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
         )}
         <div className="line">
           {card.origin === 'manual' ? (
-            <Btn kind="quiet" className="alarm-ink" busy={state.busy === 'remove'} onClick={remove}>
+            <Btn kind="remove" icon={Trash2} busy={state.busy === 'remove'} onClick={remove}>
               {t('board.remove')}
             </Btn>
           ) : card.stage === 'dropped' ? (
