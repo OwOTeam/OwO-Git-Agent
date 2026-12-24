@@ -16,6 +16,15 @@ pub struct TestRepo {
     pub path: PathBuf,
 }
 
+/// Windows writes `\\?\` in front of such a path. Neither Git nor the agents
+/// do, and Git cannot clone to it.
+fn plain(path: PathBuf) -> PathBuf {
+    match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+        Some(short) => short.into(),
+        None => path,
+    }
+}
+
 impl TestRepo {
     /// `main` with one commit: `file.txt` containing the lines a, b and c.
     pub fn new() -> Self {
@@ -27,7 +36,7 @@ impl TestRepo {
 
     pub fn empty() -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().canonicalize().unwrap().join("repo");
+        let path = plain(folder.path().canonicalize().unwrap()).join("repo");
         std::fs::create_dir(&path).unwrap();
         let repo = TestRepo {
             _folder: folder,

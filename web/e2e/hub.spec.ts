@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { check } from './checks';
+import { check, settled } from './checks';
 import { hosted, signedIn } from './hub';
 import { test } from './outside';
 import { call, expect, open, openView, type Repo, type World } from './world';
@@ -139,6 +139,8 @@ test('leads to the repository and says more about it on request', async ({ page,
   expect(opened).toEqual(['https://github.com/ann/shop']);
   await other.close();
   await page.setViewportSize({ width: 320, height: 860 });
+  // A new size closes the card, and the page hears of it a moment later.
+  await settled(page);
   await sign.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');

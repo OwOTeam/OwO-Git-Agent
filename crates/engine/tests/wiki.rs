@@ -230,7 +230,9 @@ async fn the_wiki_of_github_goes_back_and_forth() {
         "wiki_conflict"
     );
     let text = workspace.wiki_file(id, THERE, "Home.md").await.unwrap();
-    assert_eq!(text, b"one\ntwo\nhere\n");
+    // Git for Windows may end the lines in its own way.
+    let text = String::from_utf8(text.to_vec()).unwrap();
+    assert_eq!(lines(&text), ["one", "two", "here"]);
     let view = world.view(THERE).await;
     assert_eq!((view.ahead, view.behind), (1, 1));
 }

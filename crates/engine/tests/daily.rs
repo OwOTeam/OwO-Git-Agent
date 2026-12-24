@@ -46,15 +46,22 @@ async fn stages_single_hunks_and_refuses_outdated_ones() {
 #[tokio::test]
 async fn unusual_names_are_taken_literally() {
     let repo = TestRepo::new();
-    let odd = ["-n", ":(glob)*", "*.txt", "ä ö/中文 文件.txt", "a\"b.txt"];
+    // The pattern is a name, too. Windows allows fewer characters in names.
+    let (pattern, odd) = if cfg!(windows) {
+        let odd = ["-n", "[ab].txt", "a.txt", "ä ö/中文 文件.txt", "!b.txt"];
+        ("[ab].txt", odd)
+    } else {
+        let odd = ["-n", ":(glob)*", "*.txt", "ä ö/中文 文件.txt", "a\"b.txt"];
+        ("*.txt", odd)
+    };
     for name in odd {
         repo.write(name, "1\n");
     }
     let git = repo.engine();
     let status = git.status().await.unwrap();
     assert_eq!(status.unstaged.len(), odd.len());
-    // `*.txt` must not stage the other text files.
-    git.stage(&names(&["*.txt"])).await.unwrap();
+    // It must not stage the other text files.
+    git.stage(&names(&[pattern])).await.unwrap();
     assert_eq!(git.status().await.unwrap().staged.len(), 1);
     git.stage(&names(&odd)).await.unwrap();
     assert_eq!(git.status().await.unwrap().staged.len(), odd.len());
