@@ -54,7 +54,14 @@ impl Git {
         rest: &[String],
         before: &Moment,
     ) -> Result<(Moment, Option<String>)> {
-        let mut args = vec!["fetch", "--porcelain"];
+        // Git would set `origin/HEAD`, even with `--dry-run`.
+        let remotes = self.line(&["remote"]).await?;
+        let settings: Vec<String> = remotes
+            .lines()
+            .map(|remote| format!("remote.{remote}.followRemoteHEAD=never"))
+            .collect();
+        let mut args: Vec<&str> = settings.iter().flat_map(|one| ["-c", one]).collect();
+        args.extend(["fetch", "--porcelain"]);
         let end = rest
             .iter()
             .position(|word| word == "--")

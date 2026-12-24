@@ -153,6 +153,8 @@ async fn asks_the_remote_without_moving_anything() {
     let repo = TestRepo::new();
     let remote = repo.with_remote();
     repo.colleague_pushes(&remote, "theirs.txt", "x\n", "theirs");
+    // Git would note again which branch is the main one.
+    repo.git(&["remote", "set-head", "origin", "--delete"]);
     let shown = rehearse(&repo, &["fetch"]).await;
     assert_eq!(place(&shown.before, "origin/main"), Some("base"));
     assert_eq!(place(&shown.after, "origin/main"), Some("theirs"));
