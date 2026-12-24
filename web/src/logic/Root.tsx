@@ -13,6 +13,7 @@ import { Crash } from './Crash';
 import { DesktopLink } from './desktop';
 import { GuideProvider } from './guide';
 import { OpenFileProvider } from './openFile';
+import { PlanProvider } from './plans';
 import { QuotaProvider } from './quota';
 import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
@@ -161,10 +162,12 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
             <Shortcuts project={project} onSwitch={() => setDialog('switch')}>
               <UpdateProvider>
                 <QuotaProvider>
-                  {desktop && <DesktopLink workspace={workspace} />}
-                  <OpenFileProvider value={workspace.openFile}>
-                    <Main workspace={workspace} />
-                  </OpenFileProvider>
+                  <PlanProvider>
+                    {desktop && <DesktopLink workspace={workspace} />}
+                    <OpenFileProvider value={workspace.openFile}>
+                      <Main workspace={workspace} />
+                    </OpenFileProvider>
+                  </PlanProvider>
                 </QuotaProvider>
               </UpdateProvider>
             </Shortcuts>

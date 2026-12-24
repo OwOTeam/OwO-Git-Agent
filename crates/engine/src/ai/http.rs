@@ -89,6 +89,10 @@ impl Http {
             return Ok(response);
         }
         let body = response.text().await.unwrap_or_default();
+        let parsed: Value = serde_json::from_str(&body).unwrap_or_default();
+        if let Some(error) = plan_error(parsed["error"]["code"].as_str().unwrap_or_default()) {
+            return Err(error);
+        }
         Err(status_error(status.as_u16(), &error_text(&body, status)))
     }
 }
@@ -126,6 +130,24 @@ impl EventStream {
     }
 }
 
+/// Problems with a plan of ChatGPT have names of their own.
+pub fn plan_error(code: &str) -> Option<EngineError> {
+    let known = match code {
+        "subscription_sharing_usage_limit_exceeded" => "chatgpt_limit",
+        "subscription_sharing_user_not_eligible"
+        | "subscription_sharing_route_not_supported"
+        | "chatpass_v2_scope_not_authorized"
+        | "chatpass_v2_invalid_authorization_context" => "chatgpt_not_eligible",
+        "subscription_sharing_invalid_user" => "chatgpt_signed_out",
+        "subscription_sharing_usage_unavailable" | "subscription_sharing_user_unavailable" => {
+            "ai_unavailable"
+        }
+        "subscription_sharing_unsupported_capability" => "ai_bad_request",
+        _ => return None,
+    };
+    Some(EngineError::new(known, code))
+}
+
 /// One code per situation the user can do something about.
 pub fn status_error(status: u16, text: &str) -> EngineError {
     let code = match status {
@@ -146,7 +168,8 @@ fn error_text(body: &str, status: StatusCode) -> String {
     let message = parsed["error"]["message"]
         .as_str()
         .or(parsed["error"].as_str())
-        .or(parsed["message"].as_str());
+        .or(parsed["message"].as_str())
+        .or(parsed["detail"].as_str());
     match message {
         Some(message) => message.to_owned(),
         None if body.is_empty() => status.to_string(),

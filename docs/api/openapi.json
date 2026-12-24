@@ -2915,6 +2915,15 @@
        "type": "integer"
       },
       "description": "Minutes the clock of the user is ahead of UTC"
+     },
+     {
+      "name": "agents",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "What the agents used, instead of the models"
      }
     ],
     "responses": {
@@ -2957,6 +2966,15 @@
        "type": "integer"
       },
       "description": "Minutes the clock of the user is ahead of UTC"
+     },
+     {
+      "name": "agents",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "What the agents used, instead of the models"
      }
     ],
     "responses": {
@@ -3403,7 +3421,7 @@
   },
   "/projects/{id}/assist/chat": {
    "post": {
-    "summary": "Answer a question about the project",
+    "summary": "Answer a question about the project. The model may look things up, and asks before it does something",
     "operationId": "postProjectsIdAssistChat",
     "parameters": [
      {
@@ -3491,6 +3509,88 @@
            "additionalProperties": false,
            "required": [
             "type",
+            "used"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "tool"
+             ]
+            },
+            "used": {
+             "$ref": "#/components/schemas/Used"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "outcome"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "tool_ended"
+             ]
+            },
+            "outcome": {
+             "type": "string",
+             "enum": [
+              "running",
+              "done",
+              "failed",
+              "refused"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "id",
+            "question"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "asks"
+             ]
+            },
+            "id": {
+             "type": "string"
+            },
+            "question": {
+             "$ref": "#/components/schemas/ChatQuestion"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "changed"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
             "result"
            ],
            "properties": {
@@ -3506,7 +3606,8 @@
              "required": [
               "chat",
               "text",
-              "source"
+              "source",
+              "used"
              ],
              "properties": {
               "chat": {
@@ -3517,6 +3618,12 @@
               },
               "source": {
                "$ref": "#/components/schemas/AnswerSource"
+              },
+              "used": {
+               "type": "array",
+               "items": {
+                "$ref": "#/components/schemas/Used"
+               }
               }
              }
             }
@@ -8784,6 +8891,1335 @@
     }
    }
   },
+  "/projects/{id}/tasks": {
+   "get": {
+    "summary": "Tasks of a project, latest first",
+    "operationId": "getProjectsIdTasks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TaskSummary"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Hand a task to an agent",
+    "operationId": "postProjectsIdTasks",
+    "description": "Starts Claude Code or Codex as the user installed it. The project has to allow AI in the cloud",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewTask"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Task"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tasks/{task}": {
+   "get": {
+    "summary": "A task and everything that happened",
+    "operationId": "getProjectsIdTasksTask",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Task"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Take a closed task off the list",
+    "operationId": "deleteProjectsIdTasksTask",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tasks/{task}/say": {
+   "post": {
+    "summary": "Go on with a task that has ended its turn",
+    "operationId": "postProjectsIdTasksTaskSay",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "text"
+        ],
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Task"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tasks/{task}/answer": {
+   "post": {
+    "summary": "Answer a request for a permission",
+    "operationId": "postProjectsIdTasksTaskAnswer",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "request",
+         "allow"
+        ],
+        "properties": {
+         "request": {
+          "type": "string"
+         },
+         "allow": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tasks/{task}/stop": {
+   "post": {
+    "summary": "Stop the agent",
+    "operationId": "postProjectsIdTasksTaskStop",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tasks/{task}/changes": {
+   "get": {
+    "summary": "Files that are different since the task began",
+    "operationId": "getProjectsIdTasksTaskChanges",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskChanges"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tasks/{task}/diff": {
+   "get": {
+    "summary": "Difference of one file since the task began",
+    "operationId": "getProjectsIdTasksTaskDiff",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "now",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "From the list of changes"
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "old_path",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileDiff"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tasks/{task}/accept": {
+   "post": {
+    "summary": "Take the result over",
+    "operationId": "postProjectsIdTasksTaskAccept",
+    "description": "With a folder of its own, the result is a branch afterwards and the folder is deleted",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+         "message": {
+          "type": "string",
+          "description": "For what is not committed yet, if the task has a folder of its own"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Task"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tasks/{task}/discard": {
+   "post": {
+    "summary": "Put everything back to how it was before the task",
+    "operationId": "postProjectsIdTasksTaskDiscard",
+    "description": "A backup stays",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Task"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/plans": {
+   "get": {
+    "summary": "What is left of the subscriptions of the agents",
+    "operationId": "getPlans",
+    "parameters": [
+     {
+      "name": "refresh",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Asks again, even if the last answer is new"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Plan"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/plans/{agent}": {
+   "put": {
+    "summary": "When to warn about a subscription",
+    "operationId": "putPlansAgent",
+    "parameters": [
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "watched"
+        ],
+        "properties": {
+         "watched": {
+          "type": "boolean"
+         },
+         "threshold": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 99,
+          "description": "Percent that is left. Null goes back to a fifth"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Plan"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/tools": {
+   "get": {
+    "summary": "Which agents of the user have the tools of this program",
+    "operationId": "getAgentsTools",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "agent",
+           "connected"
+          ],
+          "properties": {
+           "agent": {
+            "type": "string",
+            "enum": [
+             "claude",
+             "codex"
+            ]
+           },
+           "connected": {
+            "type": "boolean"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/{agent}/tools": {
+   "put": {
+    "summary": "Give an agent of the user the tools of this program",
+    "operationId": "putAgentsAgentTools",
+    "description": "The agent changes its own settings",
+    "parameters": [
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Take the tools away again",
+    "operationId": "deleteAgentsAgentTools",
+    "parameters": [
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp": {
+   "post": {
+    "summary": "Tools for agents, over the Model Context Protocol",
+    "operationId": "postMcp",
+    "description": "One JSON-RPC message. Takes the token of a running task, or the usual one",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/git-wishes": {
+   "post": {
+    "summary": "An agent asks before it changes something with Git",
+    "description": "Only with the token of a running task. Answers after 100 seconds at the latest; the same request can come again",
+    "operationId": "postGitWishes",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "args",
+         "folder",
+         "input",
+         "editor"
+        ],
+        "properties": {
+         "args": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "folder": {
+          "type": "string"
+         },
+         "input": {
+          "type": "string"
+         },
+         "editor": {
+          "type": "boolean",
+          "description": "The agent brought an editor of its own"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "verdict"
+         ],
+         "properties": {
+          "verdict": {
+           "type": "string",
+           "enum": [
+            "go",
+            "no",
+            "wait"
+           ]
+          },
+          "reason": {
+           "type": "string",
+           "description": "For the agent"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/assist/rewrite": {
+   "post": {
+    "summary": "Change selected lines the way the user asks. Nothing is written",
+    "operationId": "postProjectsIdAssistRewrite",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "before",
+         "text",
+         "after",
+         "wish"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "before": {
+          "type": "string",
+          "description": "The text of the editor in front of the selection"
+         },
+         "text": {
+          "type": "string",
+          "minLength": 1
+         },
+         "after": {
+          "type": "string"
+         },
+         "wish": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What should change"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "One JSON object per line: progress, then the result or an error",
+      "content": {
+       "application/x-ndjson": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "thinking"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "text"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "text"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "result"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "done"
+             ]
+            },
+            "result": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "text",
+              "diff"
+             ],
+             "properties": {
+              "text": {
+               "type": "string",
+               "description": "In place of `text`"
+              },
+              "diff": {
+               "$ref": "#/components/schemas/FileDiff"
+              }
+             }
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "error"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "error"
+             ]
+            },
+            "error": {
+             "$ref": "#/components/schemas/Error"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/chat-questions/{question}": {
+   "post": {
+    "summary": "Answer a question the model asks while it writes",
+    "operationId": "postChatQuestionsQuestion",
+    "parameters": [
+     {
+      "name": "question",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "consent"
+        ],
+        "properties": {
+         "consent": {
+          "type": "string",
+          "enum": [
+           "no",
+           "once",
+           "always"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/chatgpt": {
+   "get": {
+    "summary": "The ChatGPT account whose plan answers questions",
+    "operationId": "getChatgpt",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatGpt"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Sign out of ChatGPT",
+    "operationId": "deleteChatgpt",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "everywhere"
+         ],
+         "properties": {
+          "everywhere": {
+           "type": "boolean",
+           "description": "OpenAI has confirmed it. Here it has ended in any case"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/chatgpt/sign-in": {
+   "post": {
+    "summary": "Begin to sign in with ChatGPT",
+    "operationId": "postChatgptSignIn",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+         "other": {
+          "type": "boolean",
+          "description": "Another account than the last one"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "url"
+         ],
+         "properties": {
+          "url": {
+           "type": "string",
+           "description": "The page to open in the browser"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Stop waiting for the browser",
+    "operationId": "deleteChatgptSignIn",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-servers": {
+   "get": {
+    "summary": "MCP servers for questions",
+    "operationId": "getMcpServers",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ToolServer"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Add an MCP server",
+    "operationId": "postMcpServers",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServerChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ToolServer"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-servers/{server}": {
+   "put": {
+    "summary": "Change an MCP server",
+    "operationId": "putMcpServersServer",
+    "parameters": [
+     {
+      "name": "server",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServerChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ToolServer"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Remove an MCP server and what is stored for it",
+    "operationId": "deleteMcpServersServer",
+    "parameters": [
+     {
+      "name": "server",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-servers/{server}/test": {
+   "post": {
+    "summary": "Connect and list the tools",
+    "operationId": "postMcpServersServerTest",
+    "parameters": [
+     {
+      "name": "server",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "name",
+           "about"
+          ],
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "about": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/update": {
    "get": {
     "summary": "New versions of this program, and how far an installation is",
@@ -9084,6 +10520,17 @@
        }
       ],
       "description": "Answers questions about the project. Null means the usual model"
+     },
+     "check": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TaskCheck"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Runs after a task of an agent"
      }
     }
    },
@@ -10255,7 +11702,9 @@
      "notify_commits",
      "notify_ci",
      "notify_done",
-     "updates"
+     "updates",
+     "default_agent",
+     "rehearse"
     ],
     "properties": {
      "interface": {
@@ -10344,6 +11793,38 @@
      "notify_done": {
       "type": "boolean"
      },
+     "default_agent": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "claude",
+       "codex",
+       null
+      ],
+      "description": "Offered first for a task"
+     },
+     "rehearse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "on",
+       "without"
+      ],
+      "properties": {
+       "on": {
+        "type": "boolean"
+       },
+       "without": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/GitOperation"
+        }
+       }
+      },
+      "description": "Shows what an agent will do with Git, and asks before it happens"
+     },
      "updates": {
       "type": "string",
       "enum": [
@@ -10371,7 +11852,8 @@
      "key_place",
      "keys",
      "local",
-     "ready"
+     "ready",
+     "plan"
     ],
     "properties": {
      "id": {
@@ -10434,6 +11916,10 @@
      },
      "ready": {
       "type": "boolean"
+     },
+     "plan": {
+      "type": "boolean",
+      "description": "Paid by a plan. The user signs in, and there is no key"
      }
     },
     "description": "Says where the key is stored, never what it is."
@@ -12460,6 +13946,12 @@
            "type": "null"
           }
          ]
+        },
+        "used": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Used"
+         }
         }
        }
       }
@@ -14006,7 +15498,9 @@
           "integration",
           "chat",
           "board",
-          "test"
+          "rewrite",
+          "test",
+          "task"
          ]
         },
         "requests": {
@@ -14313,6 +15807,1108 @@
      }
     },
     "description": "Says where the key is stored, never what it is."
+   },
+   "TaskSummary": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "agent",
+     "state",
+     "branch",
+     "updated_at"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "working",
+       "asking",
+       "ready",
+       "stopped",
+       "failed",
+       "accepted",
+       "discarded"
+      ]
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    }
+   },
+   "NewTask": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agent",
+     "permission",
+     "tree",
+     "push",
+     "text"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "permission": {
+      "type": "string",
+      "enum": [
+       "plan",
+       "manual",
+       "auto",
+       "full"
+      ]
+     },
+     "tree": {
+      "type": "boolean",
+      "description": "Works in a new folder on a new branch"
+     },
+     "push": {
+      "type": "boolean",
+      "description": "The agent may push"
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "text": {
+      "type": "string"
+     },
+     "check": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TaskCheck"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "TaskStep": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "text"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "user"
+        ]
+       },
+       "text": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "text"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "agent"
+        ]
+       },
+       "text": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "id",
+       "name",
+       "about",
+       "outcome"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "tool"
+        ]
+       },
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "about": {
+        "type": "string"
+       },
+       "outcome": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "refused"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "id",
+       "name",
+       "about",
+       "allowed"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "request"
+        ]
+       },
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "about": {
+        "type": "string"
+       },
+       "allowed": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "description": "Null until it is answered"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "id",
+       "operation",
+       "command",
+       "rehearsal",
+       "allowed"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "git"
+        ]
+       },
+       "id": {
+        "type": "string"
+       },
+       "operation": {
+        "$ref": "#/components/schemas/GitOperation"
+       },
+       "command": {
+        "type": "string"
+       },
+       "rehearsal": {
+        "$ref": "#/components/schemas/Rehearsal"
+       },
+       "allowed": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "description": "Null until it is answered"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "command",
+       "output",
+       "outcome"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "check"
+        ]
+       },
+       "command": {
+        "type": "string"
+       },
+       "output": {
+        "type": "string",
+        "description": "The end of it, if it failed"
+       },
+       "outcome": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "refused"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "code",
+       "detail"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "problem"
+        ]
+       },
+       "code": {
+        "type": "string",
+        "description": "Name of the error"
+       },
+       "detail": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   },
+   "Task": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "agent",
+     "permission",
+     "push",
+     "model",
+     "state",
+     "created_at",
+     "updated_at",
+     "tree",
+     "beginning",
+     "conversation",
+     "steps",
+     "tokens",
+     "check",
+     "tries"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "permission": {
+      "type": "string",
+      "enum": [
+       "plan",
+       "manual",
+       "auto",
+       "full"
+      ]
+     },
+     "push": {
+      "type": "boolean"
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "working",
+       "asking",
+       "ready",
+       "stopped",
+       "failed",
+       "accepted",
+       "discarded"
+      ]
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "tree": {
+      "oneOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "folder",
+         "branch"
+        ],
+        "properties": {
+         "folder": {
+          "type": "string"
+         },
+         "branch": {
+          "type": "string"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "beginning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "files",
+       "head",
+       "branch"
+      ],
+      "properties": {
+       "files": {
+        "type": "string",
+        "description": "All files as a commit that no branch contains"
+       },
+       "head": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "branch": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     },
+     "conversation": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "How the agent calls it"
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TaskStep"
+      }
+     },
+     "tokens": {
+      "$ref": "#/components/schemas/Tokens"
+     },
+     "check": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TaskCheck"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tries": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How often the check has sent the agent back"
+     }
+    }
+   },
+   "TaskChanges": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "now",
+     "files"
+    ],
+    "properties": {
+     "now": {
+      "type": "string",
+      "description": "The state that was compared"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/FileChange"
+      }
+     }
+    }
+   },
+   "Plan": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agent",
+     "name",
+     "installed",
+     "signed_in",
+     "subscription",
+     "gateway",
+     "watched",
+     "threshold",
+     "own_threshold",
+     "windows",
+     "checked_at",
+     "error"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "installed": {
+      "type": "boolean"
+     },
+     "signed_in": {
+      "type": "boolean"
+     },
+     "subscription": {
+      "type": "boolean",
+      "description": "Signed in with a subscription, and not with a key for an API"
+     },
+     "gateway": {
+      "type": "boolean",
+      "description": "The user sends the requests to another address"
+     },
+     "watched": {
+      "type": "boolean"
+     },
+     "threshold": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Percent that is left when the warning comes"
+     },
+     "own_threshold": {
+      "type": "boolean"
+     },
+     "windows": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "minutes",
+        "scope",
+        "left",
+        "level",
+        "resets_at"
+       ],
+       "properties": {
+        "minutes": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0,
+         "description": "Length of the period"
+        },
+        "scope": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "If it is only for one model"
+        },
+        "left": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Percent"
+        },
+        "level": {
+         "type": "string",
+         "enum": [
+          "ok",
+          "low",
+          "empty"
+         ]
+        },
+        "resets_at": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      }
+     },
+     "checked_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the error, if the agent could not be asked"
+     }
+    }
+   },
+   "GitOperation": {
+    "type": "string",
+    "enum": [
+     "stage",
+     "files",
+     "commit",
+     "merge",
+     "rebase",
+     "pick",
+     "revert",
+     "reset",
+     "restore",
+     "switch",
+     "branch",
+     "tag",
+     "stash",
+     "fetch",
+     "pull",
+     "push",
+     "clean",
+     "other"
+    ]
+   },
+   "HistoryPicture": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "dots",
+     "pointers",
+     "head",
+     "branch",
+     "unstaged",
+     "staged"
+    ],
+    "properties": {
+     "dots": {
+      "type": "array",
+      "description": "Newest first",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "parents",
+        "subject",
+        "from"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "parents": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "subject": {
+         "type": "string"
+        },
+        "from": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "The commit this is a new version of"
+        }
+       }
+      }
+     },
+     "pointers": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "name",
+        "commit"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "commit": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "head": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "unstaged": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind",
+        "path"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "description": "A letter, U for a file Git does not know"
+        },
+        "path": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "staged": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind",
+        "path"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "description": "A letter, U for a file Git does not know"
+        },
+        "path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "Rehearsal": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "before",
+     "after",
+     "files",
+     "conflicts",
+     "fails",
+     "unknown"
+    ],
+    "properties": {
+     "before": {
+      "$ref": "#/components/schemas/HistoryPicture"
+     },
+     "after": {
+      "$ref": "#/components/schemas/HistoryPicture"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind",
+        "path"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "description": "A letter, U for a file Git does not know"
+        },
+        "path": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Files in the folder that will be different"
+     },
+     "conflicts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "fails": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Why the command will fail, in the words of Git"
+     },
+     "unknown": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "starts_programs",
+       "too_large",
+       null
+      ],
+      "description": "Why there is no preview"
+     }
+    }
+   },
+   "Used": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "tool",
+     "about",
+     "server",
+     "outcome"
+    ],
+    "properties": {
+     "tool": {
+      "type": "string"
+     },
+     "about": {
+      "type": "string",
+      "description": "The file, the words that were searched, or the command"
+     },
+     "server": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the MCP server. Null for the own tools"
+     },
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "running",
+       "done",
+       "failed",
+       "refused"
+      ]
+     }
+    },
+    "description": "Something the model looked up or did for an answer."
+   },
+   "ChatQuestion": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "server",
+       "tool",
+       "about"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "tool"
+        ]
+       },
+       "server": {
+        "type": "string"
+       },
+       "tool": {
+        "type": "string"
+       },
+       "about": {
+        "type": "string",
+        "description": "What is sent to it"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "operation",
+       "command",
+       "rehearsal"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "git"
+        ]
+       },
+       "operation": {
+        "$ref": "#/components/schemas/GitOperation"
+       },
+       "command": {
+        "type": "string"
+       },
+       "rehearsal": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Rehearsal"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Null if the user does not want to see it"
+       }
+      }
+     }
+    ]
+   },
+   "TaskCheck": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "command",
+     "rounds"
+    ],
+    "properties": {
+     "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     },
+     "rounds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5,
+      "description": "How often the agent may try again after a failure"
+     }
+    },
+    "description": "A command that says whether the work is good."
+   },
+   "Reach": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "line"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "program"
+        ]
+       },
+       "line": {
+        "type": "string",
+        "description": "A command line. Runs when it is needed"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "url"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "address"
+        ]
+       },
+       "url": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   },
+   "ServerChange": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "reach",
+     "on",
+     "allowed"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     },
+     "reach": {
+      "$ref": "#/components/schemas/Reach"
+     },
+     "on": {
+      "type": "boolean"
+     },
+     "allowed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "secret": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "A token for an address, or lines such as `NAME=value` for a program. Null keeps what is stored, an empty text removes it"
+     }
+    }
+   },
+   "ToolServer": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "reach",
+     "on",
+     "allowed",
+     "has_secret"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "reach": {
+      "$ref": "#/components/schemas/Reach"
+     },
+     "on": {
+      "type": "boolean"
+     },
+     "allowed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Tools that are used without asking"
+     },
+     "has_secret": {
+      "type": "boolean",
+      "description": "A token or variables are stored. They are never shown"
+     }
+    }
+   },
+   "ChatGpt": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "signed_in",
+     "email",
+     "plan",
+     "model",
+     "url",
+     "error"
+    ],
+    "properties": {
+     "signed_in": {
+      "type": "boolean"
+     },
+     "email": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Also of the account that was signed in last"
+     },
+     "plan": {
+      "type": "boolean",
+      "description": "The user agreed that the plan is used"
+     },
+     "model": {
+      "type": "string"
+     },
+     "url": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Waits for the user on this page"
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Why the last attempt failed"
+     }
+    }
    },
    "Update": {
     "type": "object",

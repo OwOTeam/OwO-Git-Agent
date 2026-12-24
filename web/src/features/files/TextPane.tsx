@@ -1,9 +1,12 @@
 import { Check, Pencil } from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
+import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { shortcut } from '../../lib/platform';
 import type { TextState } from '../../logic/files';
+import { wholeLines } from '../../logic/rewrite';
 import { useKit } from '../../parts/kit';
+import { RewriteButton } from '../Rewrite';
 
 // The editor is large, and many visits never need it.
 const CodeEditor = lazy(() => import('./CodeEditor'));
@@ -19,15 +22,22 @@ export function Editor({ state, path, wrap }: { state: TextState; path: string; 
         wrap={wrap}
         onChange={state.change}
         onSave={() => void state.save()}
+        onSelect={state.select}
       />
     </Suspense>
   );
 }
 
 /** "Edit", or "Save" and "Cancel". Saving never replaces what others wrote. */
-export function EditActions({ state, children }: { state: TextState; children?: ReactNode }) {
+export function EditActions({ state, project, path, children }: { state: TextState; project: Project; path: string; children?: ReactNode }) {
   const { t } = useI18n();
   const { Button, names } = useKit();
+  /** The selected lines, or the whole text. */
+  const select = () => {
+    const { from, to } = state.selected();
+    const text = state.text ?? '';
+    return from === to ? { path, before: '', text, after: '' } : wholeLines(path, text, from, to);
+  };
   if (!state.editing) {
     return (
       <div className={names.row}>
@@ -46,6 +56,7 @@ export function EditActions({ state, children }: { state: TextState; children?: 
         {t('common.save')}
       </Button>
       <Button onClick={() => void state.cancel()}>{t('common.cancel')}</Button>
+      <RewriteButton project={project} select={select} onUse={state.change} />
       <span className={`edit-keys ${names.muted}`}>{t('file.keys', { save: shortcut('S') })}</span>
     </div>
   );

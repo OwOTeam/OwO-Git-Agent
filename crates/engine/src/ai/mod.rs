@@ -11,10 +11,13 @@ mod http;
 mod openai;
 pub mod reply;
 mod sse;
+mod tools;
 
 use std::time::Instant;
 
 use async_trait::async_trait;
+use owo_git_domain::chat::{Question, Used};
+use owo_git_domain::task::Outcome as Ending;
 use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -23,6 +26,8 @@ use tokio::sync::mpsc;
 pub use balance::balances;
 pub use catalog::{JsonSupport, PROVIDERS, Protocol, ProviderSpec, find_provider, is_local_url};
 pub use http::check_url;
+pub use sse::EventReader;
+pub use tools::{Call, Outcome, Reply, Round, ToolSpec};
 
 use crate::error::{EngineError, Result};
 
@@ -54,10 +59,13 @@ pub struct Request {
     /// The reply has to match this JSON schema.
     pub schema: Option<Value>,
     pub effort: Effort,
+    pub tools: Vec<ToolSpec>,
+    /// What the model already did for this answer.
+    pub rounds: Vec<Round>,
 }
 
 /// What happens while a reply arrives.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Progress {
     /// The model is thinking and has not written anything yet.
@@ -65,6 +73,20 @@ pub enum Progress {
     Text {
         text: String,
     },
+    /// The model begins to use a tool.
+    Tool {
+        used: Used,
+    },
+    ToolEnded {
+        outcome: Ending,
+    },
+    /// The model waits for the user, see `Workspace::answer_chat`.
+    Asks {
+        id: String,
+        question: Question,
+    },
+    /// Git has changed something in the project.
+    Changed,
 }
 
 /// Receives progress. For Go readers: this is the sending end of a channel.
@@ -102,7 +124,7 @@ pub trait LanguageModel: Send + Sync {
         request: &Request,
         progress: &ProgressSender,
         bill: &mut Bill,
-    ) -> Result<String>;
+    ) -> Result<Reply>;
 
     /// Names of the models this account can use.
     async fn models(&self) -> Result<Vec<String>>;
@@ -118,6 +140,8 @@ pub struct Connected {
     pub local: bool,
     /// The provider itself, and not another service that speaks its language.
     pub official: bool,
+    /// Paid by a plan, so a request costs nothing more.
+    pub plan: bool,
 }
 
 impl Connected {
@@ -132,6 +156,7 @@ pub fn connect(connection: Connection) -> Result<Connected> {
         return Err(EngineError::code("ai_key_missing"));
     }
     let provider = connection.spec.id;
+    let plan = connection.spec.plan;
     let name = connection.model.clone();
     let key_id = connection.key_id.clone();
     let local = is_local_url(&connection.base_url);
@@ -148,6 +173,7 @@ pub fn connect(connection: Connection) -> Result<Connected> {
         name,
         local,
         official,
+        plan,
     })
 }
 
@@ -162,7 +188,7 @@ pub async fn ask(
     request: &Request,
     progress: &ProgressSender,
     bill: &mut Bill,
-) -> Result<String> {
+) -> Result<Reply> {
     let started = Instant::now();
     let result = model.model.ask(request, progress, bill).await;
     tracing::info!(
@@ -185,9 +211,9 @@ async fn report(progress: &ProgressSender, event: Progress) -> Result<()> {
 }
 
 /// An empty reply would look like success in the interface.
-fn not_empty(text: String) -> Result<String> {
-    if text.trim().is_empty() {
+fn not_empty(reply: Reply) -> Result<Reply> {
+    if reply.text.trim().is_empty() && reply.calls.is_empty() {
         return Err(EngineError::code("ai_empty_reply"));
     }
-    Ok(text)
+    Ok(reply)
 }

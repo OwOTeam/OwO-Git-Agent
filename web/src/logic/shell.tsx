@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, follow, toApiError, type ApiError } from '../api/client';
-import type { AiPolicy, Project, Settings } from '../api/types';
+import type { AiPolicy, AssistEvent, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
 import { announceUsage } from '../lib/changed';
 import { tellOutside } from '../lib/desktop';
@@ -58,6 +58,8 @@ export interface Shell {
   changeProject: (project: Project, change: Partial<Project>) => Promise<void>;
   /** Asks whether a cloud model may see the code of a project. */
   consent: { project: Project; provider: string; answer: (policy: AiPolicy | null) => void } | null;
+  /** Runs what sends code to a cloud: asks for consent when it is needed. `null` means refused. */
+  permit: <T>(project: Project, run: () => Promise<T>) => Promise<T | null>;
   /** Runs an AI feature: asks for consent first when it is needed. */
   assist: <T>(
     project: Project,
@@ -65,6 +67,8 @@ export interface Shell {
     body: object,
     onText: (text: string) => void,
     signal?: AbortSignal,
+    /** What the model looks up, and what it asks. */
+    onEvent?: (event: AssistEvent) => void,
   ) => Promise<T | null>;
   section: SettingsSection | null;
   openSettings: (section: SettingsSection | null) => void;
@@ -84,6 +88,8 @@ const NEEDS_SETUP: Record<string, SettingsSection> = {
   ai_no_model: 'models',
   ai_key_missing: 'models',
   ai_key_rejected: 'models',
+  chatgpt_signed_out: 'models',
+  chatgpt_declined: 'models',
   git_signing: 'signing',
   gpg_not_found: 'signing',
   github_signed_out: 'signing',
@@ -186,11 +192,8 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
     [onProjectChanged],
   );
 
-  const assist = useCallback<Shell['assist']>(
-    async (project, feature, body, onText, signal) => {
-      // Also what fails or is stopped can cost something.
-      const run = () =>
-        follow<never>(`/projects/${project.id}/assist/${feature}`, body, onText, signal).finally(announceUsage);
+  const permit = useCallback<Shell['permit']>(
+    async (project, run) => {
       try {
         return await run();
       } catch (reason) {
@@ -206,6 +209,16 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       }
     },
     [changeProject],
+  );
+
+  const assist = useCallback<Shell['assist']>(
+    async (project, feature, body, onText, signal, onEvent) => {
+      // Also what fails or is stopped can cost something.
+      const run = () =>
+        follow<never>(`/projects/${project.id}/assist/${feature}`, body, onText, signal, onEvent).finally(announceUsage);
+      return permit(project, run);
+    },
+    [permit],
   );
 
   const saveSettings = useCallback(
@@ -238,6 +251,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       question,
       consent,
       changeProject,
+      permit,
       assist,
       section,
       openSettings,
@@ -254,6 +268,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       question,
       consent,
       changeProject,
+      permit,
       assist,
       section,
     ],

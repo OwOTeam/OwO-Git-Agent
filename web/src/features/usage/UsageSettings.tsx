@@ -7,6 +7,7 @@ import { useKit } from '../../parts/kit';
 import { Calendar } from './Calendar';
 import { Day } from './Day';
 import { PriceWindow } from './PriceWindow';
+import { Plans } from './Plans';
 import { Quotas } from './Quotas';
 import { Breakdown, Totals } from './Sums';
 import './usage.css';
@@ -16,19 +17,29 @@ export function UsageSettings() {
   const { t, day: dayText } = useI18n();
   const { Card, Empty, Loading, Problem, Views, names } = useKit();
   const state = useUsage();
-  const { period, setPeriod, usage, year, day, choose, measure, setMeasure, editing, edit } = state;
+  const { period, setPeriod, agents, usage, year, day, choose, measure, setMeasure, editing, edit } = state;
   const { data } = usage;
   return (
     <>
+      <Plans />
       <Quotas />
+      <Views
+        label={t('usage.source')}
+        value={agents ? 'agents' : 'models'}
+        options={(['models', 'agents'] as const).map((id) => ({ id, label: t(`usage.source_${id}`) }))}
+        onChange={(id) => state.setAgents(id === 'agents')}
+      />
       {year.data && (
         <Card title={t('usage.calendar')}>
-          <Views
-            label={t('people.measure')}
-            value={measure}
-            options={(['cost', 'tokens'] as const).map((id) => ({ id, label: t(`usage.measure_${id}`) }))}
-            onChange={(id) => setMeasure(id as Measure)}
-          />
+          {/* Nobody pays for single requests with a plan. */}
+          {!agents && (
+            <Views
+              label={t('people.measure')}
+              value={measure}
+              options={(['cost', 'tokens'] as const).map((id) => ({ id, label: t(`usage.measure_${id}`) }))}
+              onChange={(id) => setMeasure(id as Measure)}
+            />
+          )}
           <Calendar usage={year.data} measure={measure} chosen={day} onChoose={choose} />
         </Card>
       )}
@@ -52,7 +63,7 @@ export function UsageSettings() {
           {data && data.total.requests > 0 && (
             <>
               <Card>
-                <Totals sum={data.total} />
+                <Totals sum={data.total} plan={agents} />
               </Card>
               <Breakdown usage={data} state={state} />
             </>
@@ -61,7 +72,7 @@ export function UsageSettings() {
       )}
       {data && (
         <Card>
-          <p className={names.muted}>{t('usage.how', { day: dayText(data.prices_checked) })}</p>
+          <p className={names.muted}>{agents ? t('usage.agents_how') : t('usage.how', { day: dayText(data.prices_checked) })}</p>
           <p className={names.muted}>{t('usage.private')}</p>
         </Card>
       )}

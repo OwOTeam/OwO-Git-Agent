@@ -1,19 +1,18 @@
-import { RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { InterfaceId, Language, Motion, Provider, Theme } from '../../api/types';
+import type { InterfaceId, Language, Motion, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { useGuide } from '../../logic/guide';
-import { useProviderForm, useProviders, useQuit } from '../../logic/models';
+import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
-import { ProviderKeys } from '../../features/ProviderKeys';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
+import { AiServices } from '../../features/services/AiServices';
 import { UsageSettings } from '../../features/usage/UsageSettings';
 import { UpdateSettings } from '../../features/UpdateSettings';
-import { Btn, Field, Loading, Problem, Seg } from '../kit';
+import { Btn, Seg } from '../kit';
 
 export function SettingsPanel() {
   const { t } = useI18n();
@@ -29,7 +28,7 @@ export function SettingsPanel() {
       />
       <div id="settings-panel" role="tabpanel" aria-label={t(`settings.${section ?? 'general'}`)} className="stack">
         {(section ?? 'general') === 'general' && <General />}
-        {section === 'models' && <Models />}
+        {section === 'models' && <AiServices />}
         {section === 'usage' && <UsageSettings />}
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
@@ -164,105 +163,5 @@ function General() {
         </Row>
       </div>
     </>
-  );
-}
-
-function Models() {
-  const { t } = useI18n();
-  const { providers, provider, choose, main, other, isUsed } = useProviders();
-  if (providers.error && !provider) return <Problem error={providers.error} onRetry={providers.reload} />;
-  if (!provider) return <Loading />;
-  const options = (list: Provider[]) =>
-    list.map((item) => (
-      <option key={item.id} value={item.id}>
-        {item.name}
-        {isUsed(item) ? ` (${t('models.in_use')})` : ''}
-      </option>
-    ));
-  return (
-    <>
-      <div className="card stack">
-        <Field label={t('models.provider')} hint={t('models.intro')}>
-          <select value={provider.id} onChange={(event) => choose(event.target.value)}>
-            <optgroup label={t('models.main')}>{options(main)}</optgroup>
-            <optgroup label={t('models.other')}>{options(other)}</optgroup>
-          </select>
-        </Field>
-      </div>
-      <ProviderForm key={provider.id} provider={provider} onSaved={providers.reload} />
-      {provider.keys.some((key) => key.place !== 'environment') && (
-        <ProviderKeys provider={provider} onSaved={providers.reload} />
-      )}
-    </>
-  );
-}
-
-function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () => Promise<void> }) {
-  const { t } = useI18n();
-  const form = useProviderForm(provider, onSaved);
-  const { busy, inUse, models } = form;
-  return (
-    <form
-      className="card stack"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.save();
-      }}
-    >
-      <div className="row">
-        <span className="small muted">{t(provider.local ? 'models.local' : 'models.cloud')}</span>
-        {inUse && <span className="tag ok">{t('models.in_use')}</span>}
-        {!provider.primary && <span className="tag open">{t('models.untested')}</span>}
-      </div>
-      {!form.hasKeys && (
-        <Field label={t('models.key')} hint={form.keyHint}>
-          <input
-            type="password"
-            autoComplete="off"
-            value={form.key}
-            onChange={(event) => form.setKey(event.target.value)}
-          />
-        </Field>
-      )}
-      <Field label={t('models.model')} hint={t('models.model_hint')}>
-        <span className="inline">
-          <input
-            list="model-names"
-            value={form.model}
-            spellCheck={false}
-            onChange={(event) => form.setModel(event.target.value)}
-          />
-          <Btn icon={RefreshCw} busy={busy === 'models'} onClick={form.loadModels}>
-            {t('models.load')}
-          </Btn>
-        </span>
-      </Field>
-      <datalist id="model-names">
-        {models.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
-      {models.length > 0 && (
-        <p className="small muted" role="status">
-          {t('models.loaded', { count: models.length })}
-        </p>
-      )}
-      <Field label={t('models.url')} hint={t('models.url_hint')}>
-        <input
-          value={form.url}
-          spellCheck={false}
-          placeholder={provider.base_url || 'https://…/v1'}
-          onChange={(event) => form.setUrl(event.target.value)}
-        />
-      </Field>
-      <div className="row">
-        <Btn className="end" busy={busy === 'test'} onClick={form.test}>
-          {t('models.test')}
-        </Btn>
-        <Btn type="submit" kind="primary" busy={busy === 'save'}>
-          {t(inUse ? 'common.save' : 'models.use')}
-        </Btn>
-      </div>
-    </form>
   );
 }

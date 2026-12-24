@@ -45,7 +45,7 @@ export function FileView({ project, path, onClose }: Props) {
           </h2>
           {state.changed && <Tag tone="warning">{t('file.unsaved')}</Tag>}
           <div className="file-page__do">
-            {text && <EditActions state={state} />}
+            {text && <EditActions {...{ state, project, path }} />}
             <Button kind="quiet" icon={X} label={t('file.close', { path })} onClick={onClose}>
               {t('common.close')}
             </Button>

@@ -4,28 +4,32 @@ use async_trait::async_trait;
 use owo_git_domain::usage::Tokens;
 use serde_json::{Value, json};
 
-use super::http::{Http, status_error};
+use super::http::{Http, plan_error, status_error};
+use super::tools::read_input;
 use super::{
-    Bill, Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
-    report,
+    Bill, Call, Connection, Effort, LanguageModel, Progress, ProgressSender, Reply, Request,
+    Speaker, not_empty, report,
 };
 use crate::error::{EngineError, Result};
 
 pub struct OpenAi {
     http: Http,
     model: String,
+    /// Paid by a plan of ChatGPT and not by a key.
+    plan: bool,
 }
 
 impl OpenAi {
     pub fn new(connection: Connection) -> Result<Self> {
         Ok(OpenAi {
             http: Http::new(&connection.base_url, connection.key)?,
+            plan: connection.spec.plan,
             model: connection.model,
         })
     }
 
     fn body(&self, request: &Request) -> Value {
-        let input: Vec<Value> = request
+        let mut input: Vec<Value> = request
             .messages
             .iter()
             .map(|message| {
@@ -36,6 +40,13 @@ impl OpenAi {
                 json!({ "role": role, "content": message.text })
             })
             .collect();
+        for round in &request.rounds {
+            // Thoughts, calls and text in the order in which they came.
+            input.extend(round.said.as_array().cloned().unwrap_or_default());
+            input.extend(round.outcomes.iter().map(|outcome| {
+                json!({ "type": "function_call_output", "call_id": outcome.id, "output": outcome.text })
+            }));
+        }
         let mut body = json!({
             "model": self.model,
             "instructions": request.system,
@@ -51,6 +62,20 @@ impl OpenAi {
                 Effort::High => "high",
             }});
         }
+        if !request.tools.is_empty() {
+            let tools = request.tools.iter().map(|tool| {
+                json!({ "type": "function", "name": tool.name, "description": tool.about,
+                    "parameters": tool.schema, "strict": false })
+            });
+            let tools: Vec<Value> = tools.collect();
+            body["tools"] = if self.plan {
+                // With a plan of ChatGPT, functions have to be in a group.
+                json!([{ "type": "namespace", "name": "project",
+                    "description": "Looks into the project of the user.", "tools": tools }])
+            } else {
+                tools.into()
+            };
+        }
         if let Some(schema) = &request.schema {
             body["text"] = json!({ "format": {
                 "type": "json_schema", "name": "reply", "strict": true, "schema": schema
@@ -58,6 +83,17 @@ impl OpenAi {
         }
         body
     }
+}
+
+fn call(item: &Value) -> Option<Call> {
+    if item["type"] != "function_call" {
+        return None;
+    }
+    Some(Call {
+        id: item["call_id"].as_str()?.to_owned(),
+        name: item["name"].as_str()?.to_owned(),
+        input: read_input(item["arguments"].as_str().unwrap_or_default()),
+    })
 }
 
 /// `input_tokens` includes what was read from the cache or written to it.
@@ -85,10 +121,11 @@ impl LanguageModel for OpenAi {
         request: &Request,
         progress: &ProgressSender,
         bill: &mut Bill,
-    ) -> Result<String> {
+    ) -> Result<Reply> {
         let mut stream = self.http.stream("/responses", &self.body(request)).await?;
         let mut reply = String::new();
         let mut refused = false;
+        let mut items: Vec<Value> = Vec::new();
         bill.reached = true;
         report(progress, Progress::Thinking).await?;
         while let Some(event) = stream.next().await? {
@@ -102,9 +139,16 @@ impl LanguageModel for OpenAi {
                     reply.push_str(&text);
                     report(progress, Progress::Text { text }).await?;
                 }
+                "response.output_item.done" => items.push(event["item"].clone()),
                 "response.refusal.delta" | "response.refusal.done" => refused = true,
                 "response.completed" if refused => return Err(EngineError::code("ai_refused")),
-                "response.completed" => return not_empty(reply),
+                "response.completed" => {
+                    return not_empty(Reply {
+                        calls: items.iter().filter_map(call).collect(),
+                        said: items.into(),
+                        text: reply,
+                    });
+                }
                 "response.incomplete" => {
                     let reason = event["response"]["incomplete_details"]["reason"]
                         .as_str()
@@ -117,8 +161,10 @@ impl LanguageModel for OpenAi {
                     return Err(EngineError::new(code, reason));
                 }
                 "response.failed" => {
-                    let message = &event["response"]["error"]["message"];
-                    return Err(status_error(500, message.as_str().unwrap_or_default()));
+                    let error = &event["response"]["error"];
+                    let code = error["code"].as_str().unwrap_or_default();
+                    let message = error["message"].as_str().unwrap_or_default();
+                    return Err(plan_error(code).unwrap_or_else(|| status_error(500, message)));
                 }
                 "error" => {
                     let message = event["message"].as_str();
@@ -131,6 +177,14 @@ impl LanguageModel for OpenAi {
     }
 
     async fn models(&self) -> Result<Vec<String>> {
+        if self.plan {
+            // Another list, in the order OpenAI recommends.
+            let list = self.http.read("/models").await?;
+            let models = list["models"].as_array().into_iter().flatten();
+            let shown = models.filter(|model| model["visibility"] == "list");
+            let names = shown.filter_map(|model| model["slug"].as_str());
+            return Ok(names.map(str::to_owned).collect());
+        }
         self.http.models().await
     }
 }

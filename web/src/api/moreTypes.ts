@@ -1,5 +1,5 @@
 /** Types for looking back, for remotes, conversations, terminals and people. */
-import type { Agent, ChatMessage, Commit, FileChange } from './types';
+import type { Agent, ChatMessage, Commit, FileChange, Used } from './types';
 
 /** A branch or tag that points at a commit. */
 export interface Label {
@@ -147,6 +147,7 @@ export interface Answered {
   chat: ChatSummary;
   text: string;
   source: AnswerSource;
+  used: Used[];
 }
 
 /** What went to a model and came back. The first three do not overlap. */
@@ -189,7 +190,7 @@ export interface ModelUsage extends UsageSum {
   own_price: boolean;
 }
 
-export type AiFeature = 'commit_message' | 'conflict' | 'integration' | 'chat' | 'board' | 'test';
+export type AiFeature = 'commit_message' | 'conflict' | 'integration' | 'chat' | 'board' | 'rewrite' | 'test';
 
 export interface Usage {
   /** First and last day, such as `2026-12-24`. */
@@ -380,4 +381,14 @@ export interface Storage {
   history_elsewhere: boolean;
   skipped: number;
   top: StorageLevel;
+}
+
+export interface ProjectLogo {
+  /** Best first. */
+  candidates: string[];
+  path: string | null;
+  /** Several designs were found and nobody has chosen yet. */
+  undecided: boolean;
+  /** Most frequent file ending. */
+  language: string | null;
 }

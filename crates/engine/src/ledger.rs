@@ -6,8 +6,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use owo_git_domain::board::Agent;
 use owo_git_domain::prices::{Price, official_price};
-use owo_git_domain::usage::{Feature, Record, Tokens};
+use owo_git_domain::usage::{Feature, MAIN_KEY, Record, Tokens};
 
 use crate::ai::{Bill, Connected};
 use crate::error::Result;
@@ -72,6 +73,29 @@ impl Ledger {
         }
     }
 
+    /// What an agent used for a task. It has a subscription or a key of its
+    /// own, so the cost is not known here.
+    pub fn task(&self, agent: Agent, project: &str, model: &str, tokens: Tokens) {
+        let provider = match agent {
+            Agent::Claude => "claude-code",
+            Agent::Codex => "codex",
+        };
+        let record = Record {
+            at: now(),
+            project: project.to_owned(),
+            provider: provider.to_owned(),
+            key: MAIN_KEY.to_owned(),
+            model: model.to_owned(),
+            local: false,
+            feature: Feature::Task,
+            tokens: Some(tokens),
+            cost: None,
+        };
+        if let Err(error) = self.write(&record) {
+            tracing::warn!(%error, "usage not written down");
+        }
+    }
+
     fn write(&self, record: &Record) -> Result<()> {
         let mut last = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         last.insert(record.provider.clone(), record.at);
@@ -133,12 +157,13 @@ impl Entry<'_> {
             name,
             local,
             official,
+            plan,
             ..
         } = self.model;
         let at = now();
         let model = self.bill.model.as_ref().unwrap_or(name);
         let price = |tokens: &Tokens| {
-            if *local {
+            if *local || *plan {
                 return Some(Price::FREE);
             }
             let own = self.ledger.own_price(provider, model);
@@ -148,7 +173,7 @@ impl Entry<'_> {
         let tokens = self.bill.tokens;
         let cost = match tokens {
             Some(tokens) => price(&tokens).map(|price| price.cost(&tokens)),
-            None => local.then_some(0),
+            None => (*local || *plan).then_some(0),
         };
         Record {
             at,

@@ -12,7 +12,7 @@ import { Breakdown, Totals } from './Sums';
 export function Day({ state, from, to }: { state: UsageState; from: string; to: string }) {
   const { t, fullDay } = useI18n();
   const { Button, Card, IconButton, Loading, Problem, names } = useKit();
-  const { day, choose, detail } = state;
+  const { agents, day, choose, detail } = state;
   const top = useRef<HTMLDivElement>(null);
   const { data } = detail;
   // What was clicked is above, and what it shows can be below the window.
@@ -43,10 +43,10 @@ export function Day({ state, from, to }: { state: UsageState; from: string; to: 
           </div>
           {detail.error && <Problem error={detail.error} onRetry={detail.reload} />}
           {detail.loading && <Loading />}
-          {data && (data.usage.total.requests ? <Totals sum={data.usage.total} cached /> : <p>{t('usage.unused_day')}</p>)}
+          {data && (data.usage.total.requests ? <Totals sum={data.usage.total} cached plan={agents} /> : <p>{t('usage.unused_day')}</p>)}
         </Card>
       </div>
-      {data && <Credit credit={data.credit} />}
+      {data && !agents && <Credit credit={data.credit} />}
       {data && data.usage.total.requests > 0 && <Breakdown usage={data.usage} state={state} />}
     </>
   );

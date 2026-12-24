@@ -32,6 +32,8 @@ interface Props {
   wrap?: boolean;
   onChange?: (text: string) => void;
   onSave?: () => void;
+  /** Where the selection begins and ends. Both are the same without one. */
+  onSelect?: (from: number, to: number) => void;
 }
 
 /** Marks changes that nobody typed. */
@@ -81,13 +83,13 @@ const LOOK = EditorView.theme({
  * sheets made by code, which the security policy of the page allows. A
  * `<style>` element would be blocked.
  */
-export default function CodeEditor({ path, text, editable, wrap = false, onChange, onSave }: Props) {
+export default function CodeEditor({ path, text, editable, wrap = false, onChange, onSave, onSelect }: Props) {
   const { t } = useI18n();
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   const parts = useRef({ language: new Compartment(), mode: new Compartment() });
-  const calls = useRef({ onChange, onSave });
-  calls.current = { onChange, onSave };
+  const calls = useRef({ onChange, onSave, onSelect });
+  calls.current = { onChange, onSave, onSelect };
 
   const mode = () => [
     EditorState.readOnly.of(!editable),
@@ -131,6 +133,8 @@ export default function CodeEditor({ path, text, editable, wrap = false, onChang
           EditorView.updateListener.of((update) => {
             const typed = update.transactions.some((item) => !item.annotation(FROM_OUTSIDE));
             if (update.docChanged && typed) calls.current.onChange?.(update.state.doc.toString());
+            const { from, to } = update.state.selection.main;
+            if (update.selectionSet || update.docChanged) calls.current.onSelect?.(from, to);
           }),
           parts.current.mode.of(mode()),
           parts.current.language.of([]),

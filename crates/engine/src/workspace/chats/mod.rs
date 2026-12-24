@@ -2,21 +2,27 @@
 //! One file for each conversation, next to the other data of this program and
 //! never inside the repository, where they could be committed by accident.
 
-use std::path::PathBuf;
+mod answer;
+mod looks;
+mod questions;
 
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use owo_git_domain::chat::Used;
 use owo_git_domain::model::Language;
 use owo_git_domain::prompt;
-use owo_git_domain::usage::Feature;
 use serde::{Deserialize, Serialize};
 
 use super::Workspace;
 use super::assistant::snapshot;
 use super::board::{fingerprint_now, now};
-use super::usage::{Answer, Source};
+use super::usage::Source;
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::store::{read_json, write_json};
+pub(super) use questions::Questions;
 
 const TITLE_CHARS: usize = 60;
 /// Older parts of a long conversation are kept, but no longer sent.
@@ -41,6 +47,9 @@ pub struct Said {
     /// Who answered. `None` for the user, and for answers of older versions.
     #[serde(default)]
     pub source: Option<Source>,
+    /// What was looked up and done for it.
+    #[serde(default)]
+    pub used: Vec<Used>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -58,6 +67,7 @@ pub struct Answered {
     pub chat: ChatSummary,
     pub text: String,
     pub source: Source,
+    pub used: Vec<Used>,
 }
 
 impl Chat {
@@ -124,7 +134,7 @@ impl Workspace {
     /// Answers a question from a fresh snapshot of the project. Without `chat`,
     /// a new conversation begins. It is saved once there is an answer.
     pub async fn ask_about(
-        &self,
+        self: &Arc<Self>,
         id: &str,
         chat: Option<&str>,
         text: &str,
@@ -156,9 +166,11 @@ impl Workspace {
             messages: recent(earlier, question.clone()),
             schema: None,
             effort: Effort::Medium,
+            tools: Vec::new(),
+            rounds: Vec::new(),
         };
-        let answer = self.ask(&model, &request, progress, id, Feature::Chat);
-        let Answer { text, source } = answer.await?;
+        let answer = self.answer(&repo, &model, request, progress).await?;
+        let answer::Answered { text, source, used } = answer;
         // Read again: another window may have gone on with it meanwhile.
         let mut chat = match chat {
             Some(chat) => self.chat(id, chat)?,
@@ -173,11 +185,13 @@ impl Workspace {
             speaker: Speaker::User,
             text: question.text,
             source: None,
+            used: Vec::new(),
         });
         chat.messages.push(Said {
             speaker: Speaker::Assistant,
             text: text.clone(),
             source: Some(source.clone()),
+            used: used.clone(),
         });
         chat.updated_at = now();
         // Whoever goes on with it wants to see it again.
@@ -187,6 +201,7 @@ impl Workspace {
             chat: chat.summary(),
             text,
             source,
+            used,
         })
     }
 

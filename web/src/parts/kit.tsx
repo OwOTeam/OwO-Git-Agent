@@ -51,7 +51,11 @@ export interface Kit {
     /** For a right click on a file. */
     menu?: (file: FileChange) => MenuEntry[];
   }>;
-  Diff: ComponentType<{ diff: FileDiff }>;
+  Diff: ComponentType<{
+    diff: FileDiff;
+    /** Makes the numbers of the lines buttons, for a remark on a line. */
+    onRemark?: (line: number) => void;
+  }>;
   Field: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;
   /** A name on the left and a control on the right. */
   Choice: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;

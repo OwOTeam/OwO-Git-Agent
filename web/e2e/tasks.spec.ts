@@ -1,0 +1,142 @@
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { check } from './checks';
+import { call, expect, open, openView, test as base, type World } from './world';
+
+const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
+
+const test = base.extend({
+  world: async ({ world }, use) => {
+    world.env.OWO_GIT_AGENT_CLAUDE = join(AGENTS, 'claude');
+    world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
+    await use(world);
+  },
+});
+
+async function start(page: Page, world: World, allowed = true) {
+  const repo = world.repo('shop');
+  repo.write('greeting.ts', "export const greeting = 'Hi';\n");
+  repo.commit('feat: start');
+  repo.write('notes.txt', 'mine\n');
+  await open(page, world, [repo]);
+  if (allowed) {
+    const { projects } = await call(page, 'GET', '/projects');
+    await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
+    await page.reload();
+  }
+  await openView(page, 'Tasks');
+  return repo;
+}
+
+async function begin(page: Page, text: string, agent: string, permission: string) {
+  await page.getByRole('textbox', { name: 'What should be done?' }).fill(text);
+  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: agent }).click();
+  await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: permission }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+}
+
+test('Claude Code asks, is allowed, takes a remark and is accepted', async ({ page, world, ui }) => {
+  const repo = await start(page, world);
+  await check(page, `${ui}-task-new`);
+  await begin(page, 'Please greet people\nin a friendly way', 'Claude Code', 'Ask me');
+  await expect(page.getByRole('heading', { name: 'Please greet people' })).toBeVisible();
+  // It has used a tool of this program to find out where it is.
+  await expect(page.getByText('I am on main.')).toBeVisible();
+  const request = page.getByRole('alert').filter({ hasText: 'Claude Code asks for permission' });
+  await expect(request).toContainText('greeting.ts');
+  await check(page, `${ui}-task-asks`);
+  await request.getByRole('button', { name: 'Allow' }).click();
+
+  await expect(page.getByText('The greeting is there.')).toBeVisible();
+  await expect(page.getByText('1 changed file')).toBeVisible();
+  // Only what the agent did, not what was there before.
+  await expect(page.getByRole('list', { name: '1 changed file' })).not.toContainText('notes.txt');
+  await expect(page.getByRole('region', { name: 'Changes in greeting.ts' })).toContainText('Hello');
+  await check(page, `${ui}-task-ready`);
+
+  await page.getByRole('button', { name: 'Remark on line 1' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('Say good morning');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+  const say = page.getByRole('textbox', { name: 'What should be different?' });
+  await expect(say).toHaveValue('greeting.ts:1 Say good morning');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('alert').getByRole('button', { name: 'Allow' }).click();
+  await expect(page.getByRole('region', { name: 'Changes in greeting.ts' })).toContainText('good morning');
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText('Accepted. The changes are waiting to be committed.')).toBeVisible();
+  expect(repo.read('greeting.ts')).toContain('good morning');
+  expect(repo.git('for-each-ref', 'refs/owo-task')).toBe('');
+});
+
+test('Codex is refused, stopped, and everything is taken back', async ({ page, world }) => {
+  const repo = await start(page, world);
+  await begin(page, 'write a file', 'Codex', 'Ask me');
+  await page.getByRole('alert').getByRole('button', { name: 'Refuse' }).click();
+  await expect(page.getByText('refused', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('No files were changed.')).toBeVisible();
+
+  await page.getByRole('textbox', { name: 'What should be different?' }).fill('wait for it');
+  await page.getByRole('button', { name: 'Send' }).click();
+  repo.write('greeting.ts', 'broken\n');
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(page.getByText('Stopped').first()).toBeVisible();
+  await expect(page.getByText('1 changed file')).toBeVisible();
+  await page.getByRole('button', { name: 'Take back' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Take back' }).click();
+  await expect(page.getByText('Everything is as before the task')).toBeVisible();
+  expect(repo.read('greeting.ts')).toContain('Hi');
+  expect(repo.read('notes.txt')).toBe('mine\n');
+  await page.getByRole('button', { name: 'Remove from the list' }).click();
+  await expect(page.getByText('No tasks yet')).toBeVisible();
+});
+
+test('works in a worktree, asks for consent first, and leaves a branch', async ({ page, world }) => {
+  const repo = await start(page, world, false);
+  await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
+  await begin(page, 'make something', 'Codex', 'Automatic');
+  // Nobody has decided yet whether a cloud may see the code.
+  const consent = page.getByRole('dialog');
+  await expect(consent).toContainText('Codex');
+  await consent.getByRole('button', { name: /Allow/ }).first().click();
+  await expect(page.getByText('Ready to review').first()).toBeVisible();
+  expect(repo.git('status', '--porcelain')).toBe('?? notes.txt');
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('feat: make something');
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText(/The result is on task\/make-something-/)).toBeVisible();
+  const branch = repo.git('branch', '--list', 'task/*').trim();
+  expect(repo.git('log', '-1', '--format=%s', branch)).toBe('feat: make something');
+  expect(repo.git('worktree', 'list').split('\n')).toHaveLength(1);
+});
+
+test('says at once when Claude Code cannot reach its model', async ({ page, world }) => {
+  await start(page, world);
+  await begin(page, 'offline', 'Claude Code', 'Automatic');
+  await expect(page.getByText('The agent cannot reach its model.')).toBeVisible();
+  await expect(page.getByText('Failed').first()).toBeVisible();
+});
+
+test('shows subscriptions, warns, and counts what agents used', async ({ page, world, ui }) => {
+  await start(page, world);
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'AI services' }).click();
+  const list = page.getByRole('list', { name: 'Subscriptions' });
+  // Nothing is asked before somebody looks here.
+  await expect(list.getByRole('listitem').filter({ hasText: 'Codex' })).toContainText('Week: 15% left');
+  await expect(list.getByRole('listitem').filter({ hasText: 'Claude Code' })).toContainText('5 hours: 64% left');
+  await expect(page.getByText('Codex · Week: only 15% left')).toBeVisible();
+  await check(page, `${ui}-services`);
+
+  await list.getByRole('listitem').filter({ hasText: 'Codex' }).getByRole('button', { name: 'Set up' }).click();
+  const dialog = page.getByRole('dialog').last();
+  await dialog.getByLabel('Warn me when this much is left').selectOption('10');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('tab', { name: 'Usage' }).click();
+  const limits = page.getByRole('list', { name: 'Subscriptions' });
+  await expect(limits.getByRole('listitem')).toHaveCount(3);
+  await expect(limits.getByRole('listitem').filter({ hasText: 'Codex' })).not.toContainText('Running low');
+  await expect(limits.getByRole('listitem').filter({ hasText: 'Week' }).last()).toContainText('12% left');
+  await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Agents' }).click();
+  await expect(page.getByText('No AI was used in this period')).toBeVisible();
+  await check(page, `${ui}-plans`);
+});

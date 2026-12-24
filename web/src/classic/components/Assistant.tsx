@@ -3,21 +3,23 @@ import { useEffect, useRef } from 'react';
 import type { Project } from '../../api/types';
 import { Answer } from '../../features/chats/Answer';
 import { ChatList } from '../../features/chats/ChatList';
+import { Looked } from '../../features/chats/Looked';
 import { ModelButton, SourceLine } from '../../features/chats/ModelPicker';
+import { Progress } from '../../features/chats/Progress';
 import { useI18n } from '../../i18n';
 import { useAssistant } from '../../logic/assistant';
-import { Button, Claim, IconButton, Loading } from './ui';
+import { Button, Claim, IconButton } from './ui';
 
 export function Assistant({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useI18n();
   const assistant = useAssistant(project);
-  const { messages, question, setQuestion, answer, ask, stop, start, ideas, listed, setListed, current } = assistant;
+  const { messages, question, setQuestion, answer, ask, stop, start, ideas, listed, setListed, current, live } = assistant;
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Braces matter: newer browsers return a promise here, and React would
     // take it for a clean-up function.
     end.current?.scrollIntoView({ block: 'end' });
-  }, [messages, answer]);
+  }, [messages, answer, live]);
 
   return (
     <aside className="assistant" aria-label={t('assistant.title')}>
@@ -55,17 +57,18 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
             </p>
           ) : (
             <Claim key={index}>
+              <Looked used={message.used} />
               <Answer text={message.text} />
               <SourceLine source={message.source} />
             </Claim>
           ),
         )}
-        {answer === '' && <Loading label={t('ai.thinking')} />}
         {answer && (
           <Claim busy>
             <Answer text={answer} />
           </Claim>
         )}
+        <Progress assistant={assistant} />
         <div ref={end} />
       </div>
       <form

@@ -16,7 +16,7 @@ use serde_json::json;
 use super::Workspace;
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, LogQuery, OperationKind, Side, SideRole};
+use crate::git::{Git, IntegrationPreview, LogQuery, OperationKind, Side, SideRole};
 
 const LISTED_FILES: usize = 400;
 const MAX_README_CHARS: usize = 6_000;
@@ -108,19 +108,7 @@ impl Workspace {
         let repo = self.repo(id)?;
         let model = self.model_for(&repo).await?;
         let preview = Git::new(&repo.path).preview(source).await?;
-        let facts = json!({
-            "current_branch": preview.branch,
-            "source": preview.source,
-            "recommended": preview.advice.strategy,
-            "main_reason": preview.advice.reason,
-            "local_commits": preview.ahead,
-            "incoming_commits": preview.behind,
-            "local_commits_already_on_a_remote": preview.published,
-            "files_in_conflict_when_merging": preview.merge_conflicts,
-            "first_conflict_when_rebasing": preview.rebase_stop,
-            "commits_a_rebase_would_rewrite": preview.rebase_steps,
-            "files_changed_on_both_sides": preview.changed_on_both,
-        });
+        let facts = facts(&preview);
         let facts = serde_json::to_string_pretty(&facts).unwrap_or_default();
         let mut masked = Masked::default();
         let incoming = lines(&preview.incoming);
@@ -132,7 +120,24 @@ impl Workspace {
     }
 }
 
-fn request(prompt: Prompt, effort: Effort) -> Request {
+/// A rehearsal in words a model understands.
+pub(super) fn facts(preview: &IntegrationPreview) -> serde_json::Value {
+    json!({
+        "current_branch": preview.branch,
+        "source": preview.source,
+        "recommended": preview.advice.strategy,
+        "main_reason": preview.advice.reason,
+        "local_commits": preview.ahead,
+        "incoming_commits": preview.behind,
+        "local_commits_already_on_a_remote": preview.published,
+        "files_in_conflict_when_merging": preview.merge_conflicts,
+        "first_conflict_when_rebasing": preview.rebase_stop,
+        "commits_a_rebase_would_rewrite": preview.rebase_steps,
+        "files_changed_on_both_sides": preview.changed_on_both,
+    })
+}
+
+pub(super) fn request(prompt: Prompt, effort: Effort) -> Request {
     Request {
         system: prompt.system,
         messages: vec![Message {
@@ -141,6 +146,8 @@ fn request(prompt: Prompt, effort: Effort) -> Request {
         }],
         schema: reply::schema(prompt.reply),
         effort,
+        tools: Vec::new(),
+        rounds: Vec::new(),
     }
 }
 
@@ -241,7 +248,7 @@ fn describe_status(status: &Status) -> String {
     )
 }
 
-fn lines(commits: &[Commit]) -> Vec<String> {
+pub(super) fn lines(commits: &[Commit]) -> Vec<String> {
     commits
         .iter()
         .map(|commit| {

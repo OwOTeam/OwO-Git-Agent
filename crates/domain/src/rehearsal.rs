@@ -1,0 +1,242 @@
+//! What a Git command will do, as two pictures of the history: before and
+//! after. Each shows the files that are not staged, those that are, and the
+//! commits. The interface moves from one to the other.
+
+use std::collections::{HashMap, HashSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::history::Commit;
+
+/// More than this cannot be followed with the eyes.
+const MOST_COMMITS: usize = 40;
+
+/// A branch or tag and where it points.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pointer {
+    pub name: String,
+    pub commit: String,
+}
+
+/// Everything about the commits at one moment.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Moment {
+    pub pointers: Vec<Pointer>,
+    /// Commit that is checked out, and the branch if there is one.
+    pub head: Option<String>,
+    pub branch: Option<String>,
+    /// Files that differ from the last commit: not staged yet, and staged.
+    pub unstaged: Vec<Touched>,
+    pub staged: Vec<Touched>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dot {
+    pub id: String,
+    pub parents: Vec<String>,
+    pub subject: String,
+    /// The commit this one is a new version of, after a rebase for example.
+    pub from: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Picture {
+    /// Newest first.
+    pub dots: Vec<Dot>,
+    /// Only those that matter here.
+    pub pointers: Vec<Pointer>,
+    pub head: Option<String>,
+    pub branch: Option<String>,
+    pub unstaged: Vec<Touched>,
+    pub staged: Vec<Touched>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rehearsal {
+    pub before: Picture,
+    pub after: Picture,
+    /// Files in the folder that will be different: a letter and the path.
+    pub files: Vec<Touched>,
+    /// Files that will be in conflict. Git then stops halfway.
+    pub conflicts: Vec<String>,
+    /// Why the command will fail, in the words of Git.
+    pub fails: Option<String>,
+    /// Why there are no pictures, as a word for the interface.
+    pub unknown: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Touched {
+    pub kind: char,
+    pub path: String,
+}
+
+/// Names whose commit is another one, new, or gone.
+pub fn moved(before: &Moment, after: &Moment) -> HashSet<String> {
+    let place = |moment: &Moment| -> HashMap<String, String> {
+        let pairs = moment.pointers.iter();
+        pairs
+            .map(|pointer| (pointer.name.clone(), pointer.commit.clone()))
+            .collect()
+    };
+    let (old, new) = (place(before), place(after));
+    old.keys()
+        .chain(new.keys())
+        .filter(|name| old.get(*name) != new.get(*name))
+        .cloned()
+        .collect()
+}
+
+/// Draws both moments from the same commits, newest first. `commits` holds
+/// everything that is reachable from the names that moved, down to where both
+/// moments are the same.
+pub fn draw(before: &Moment, after: &Moment, commits: &[Commit]) -> (Picture, Picture) {
+    let commits = &commits[..commits.len().min(MOST_COMMITS)];
+    let moved = moved(before, after);
+    let known: HashMap<&str, &Commit> = commits.iter().map(|c| (c.id.as_str(), c)).collect();
+    let reach = |moment: &Moment| -> HashSet<String> {
+        // Also branches that stay where they are: a rebase only makes sense if
+        // the place it goes to is there from the beginning.
+        let mut open: Vec<String> = moment.head.iter().cloned().collect();
+        open.extend(moment.pointers.iter().map(|p| p.commit.clone()));
+        let mut seen = HashSet::new();
+        while let Some(id) = open.pop() {
+            if let Some(commit) = known.get(id.as_str())
+                && seen.insert(id)
+            {
+                open.extend(commit.parents.iter().cloned());
+            }
+        }
+        seen
+    };
+    let (old, new) = (reach(before), reach(after));
+    let picture = |moment: &Moment, here: &HashSet<String>, origins: bool| {
+        let dots = commits.iter().filter(|commit| here.contains(&commit.id));
+        let pointers = moment.pointers.iter();
+        Picture {
+            dots: dots
+                .map(|commit| Dot {
+                    id: commit.id.clone(),
+                    parents: commit.parents.clone(),
+                    subject: commit.subject.clone(),
+                    from: if origins && !old.contains(&commit.id) {
+                        origin(commit, commits, &old)
+                    } else {
+                        None
+                    },
+                })
+                .collect(),
+            pointers: pointers
+                .filter(|p| here.contains(&p.commit) || moved.contains(&p.name))
+                .cloned()
+                .collect(),
+            head: moment.head.clone(),
+            branch: moment.branch.clone(),
+            unstaged: moment.unstaged.clone(),
+            staged: moment.staged.clone(),
+        }
+    };
+    (picture(before, &old, false), picture(after, &new, true))
+}
+
+/// A new version keeps its author and the time it was written.
+fn origin(commit: &Commit, all: &[Commit], old: &HashSet<String>) -> Option<String> {
+    // A merge is new, even if it was written in the same second.
+    if commit.parents.len() > 1 {
+        return None;
+    }
+    let same = |other: &&Commit| {
+        old.contains(&other.id)
+            && other.parents.len() < 2
+            && other.date == commit.date
+            && other.author == commit.author
+    };
+    let candidates: Vec<&Commit> = all.iter().filter(same).collect();
+    let named = candidates.iter().find(|c| c.subject == commit.subject);
+    let only = (candidates.len() == 1).then(|| candidates[0]);
+    named.copied().or(only).map(|c| c.id.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn commit(id: &str, parents: &[&str], date: &str) -> Commit {
+        Commit {
+            id: id.to_owned(),
+            parents: parents.iter().map(|&p| p.to_owned()).collect(),
+            author: "Ann".to_owned(),
+            email: String::new(),
+            date: date.to_owned(),
+            refs: Vec::new(),
+            subject: format!("at {date}"),
+        }
+    }
+
+    fn at(branch: &str, commits: &[(&str, &str)]) -> Moment {
+        let pointers = commits.iter().map(|&(name, commit)| Pointer {
+            name: name.to_owned(),
+            commit: commit.to_owned(),
+        });
+        let pointers: Vec<_> = pointers.collect();
+        let own = pointers.iter().find(|p| p.name == branch);
+        Moment {
+            head: own.map(|p| p.commit.clone()),
+            branch: Some(branch.to_owned()),
+            pointers,
+            ..Moment::default()
+        }
+    }
+
+    fn ids(picture: &Picture) -> Vec<&str> {
+        picture.dots.iter().map(|dot| dot.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_rebase_shows_where_each_commit_went() {
+        // base - m on main, base - t1 - t2 on topic, then t1' and t2' on m.
+        let before = at("topic", &[("main", "m"), ("topic", "t2")]);
+        let after = at("topic", &[("main", "m"), ("topic", "n2")]);
+        let commits = [
+            commit("n2", &["n1"], "3"),
+            commit("n1", &["m"], "2"),
+            commit("t2", &["t1"], "3"),
+            commit("t1", &["base"], "2"),
+            commit("m", &["base"], "4"),
+            commit("base", &[], "1"),
+        ];
+        let (old, new) = draw(&before, &after, &commits);
+        assert_eq!(ids(&old), ["t2", "t1", "m", "base"]);
+        assert_eq!(ids(&new), ["n2", "n1", "m", "base"]);
+        let from = |at: usize| new.dots[at].from.as_deref();
+        assert_eq!((from(0), from(1), from(2)), (Some("t2"), Some("t1"), None));
+    }
+
+    #[test]
+    fn a_deleted_branch_is_gone_afterwards() {
+        let before = at("main", &[("main", "a"), ("old", "b")]);
+        let after = at("main", &[("main", "a")]);
+        let commits = [commit("b", &["a"], "2"), commit("a", &[], "1")];
+        let (old, new) = draw(&before, &after, &commits);
+        assert_eq!((ids(&old), ids(&new)), (vec!["b", "a"], vec!["a"]));
+        assert_eq!((old.pointers.len(), new.pointers.len()), (2, 1));
+    }
+
+    #[test]
+    fn a_merge_is_not_a_new_version_of_a_commit() {
+        let before = at("main", &[("main", "a")]);
+        let after = at("main", &[("main", "x")]);
+        let commits = [
+            commit("x", &["a", "b"], "1"),
+            commit("b", &["o"], "2"),
+            commit("a", &["o"], "1"),
+        ];
+        let (_, new) = draw(&before, &after, &commits);
+        assert_eq!(new.dots[0].from, None);
+    }
+}

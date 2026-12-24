@@ -1,0 +1,156 @@
+//! An agent wants to change something with Git. The user sees beforehand what
+//! will happen, and decides.
+
+use std::time::Duration;
+
+use owo_git_domain::diff::fingerprint;
+use owo_git_domain::git_command::{Effect, Operation, effect, is_only_git, written};
+use owo_git_domain::rehearsal::Rehearsal;
+use owo_git_domain::task::{Permission, State, Step};
+use tokio::sync::oneshot;
+
+use super::super::{Workspace, lock};
+use super::live::Live;
+use crate::error::{EngineError, Result};
+use crate::git::{Git, Wish};
+
+/// Programs that run a command for an agent give up after two minutes. Then
+/// the agent repeats the command, and waits for the same question.
+const PATIENCE: Duration = Duration::from_secs(100);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Verdict {
+    Go,
+    /// The reason is for the agent.
+    No(&'static str),
+    /// The user has not decided yet.
+    Wait,
+}
+
+impl Workspace {
+    /// Asks the user about a command, unless they do not want to be asked.
+    pub async fn git_wish(&self, token: &str, wish: Wish) -> Result<Verdict> {
+        let live = self.tasks.of_token(token);
+        let live = live.ok_or_else(|| EngineError::code("signed_out"))?;
+        let Effect::Does(operation) = effect(&wish.args) else {
+            return Ok(Verdict::Go);
+        };
+        let task = live.task();
+        if task.permission == Permission::Plan {
+            return Ok(Verdict::No(
+                "This task only makes a plan. Nothing may be changed.",
+            ));
+        }
+        if operation == Operation::Push && !task.push {
+            return Ok(Verdict::No("The user does not allow pushing in this task."));
+        }
+        let folder = match &task.tree {
+            Some(tree) => tree.folder.clone(),
+            None => self.repo(&live.project())?.path.into(),
+        };
+        let git = Git::new(folder);
+        if self.settings().rehearse.wants(operation) {
+            match self.ask_about_wish(&live, &git, operation, &wish).await? {
+                Some(Verdict::Go) => {}
+                Some(other) => return Ok(other),
+                // It is about another repository.
+                None => return Ok(Verdict::Go),
+            }
+        }
+        git.keep_before(operation, &wish.args).await?;
+        Ok(Verdict::Go)
+    }
+
+    async fn ask_about_wish(
+        &self,
+        live: &Live,
+        git: &Git,
+        operation: Operation,
+        wish: &Wish,
+    ) -> Result<Option<Verdict>> {
+        let id = name_of(wish);
+        // The same command again: the answer may have come in between.
+        if let Some(allowed) = live.take_decision(&id) {
+            return Ok(Some(verdict(allowed)));
+        }
+        let answer = match live.wait_again(&id) {
+            Some(answer) => answer,
+            None => {
+                let Some(rehearsal) = git.rehearse_wish(wish).await? else {
+                    return Ok(None);
+                };
+                live.ask_git(&id, operation, &written(&wish.args), rehearsal)?
+            }
+        };
+        Ok(Some(match tokio::time::timeout(PATIENCE, answer).await {
+            Ok(Ok(allowed)) => {
+                live.take_decision(&id);
+                verdict(allowed)
+            }
+            // The task was stopped.
+            Ok(Err(_)) => Verdict::No("The user stopped the task."),
+            Err(_) => Verdict::Wait,
+        }))
+    }
+
+    /// The question about a rehearsal says more than the one about a command,
+    /// so there is only that one.
+    pub fn is_asked_later(&self, line: &str) -> bool {
+        let words = line
+            .split_whitespace()
+            .skip_while(|word| !word.ends_with("git"));
+        let args: Vec<String> = words.skip(1).map(str::to_owned).collect();
+        let Effect::Does(operation) = effect(&args) else {
+            return false;
+        };
+        is_only_git(line) && self.settings().rehearse.wants(operation)
+    }
+}
+
+fn verdict(allowed: bool) -> Verdict {
+    if allowed {
+        Verdict::Go
+    } else {
+        Verdict::No("The user looked at the preview and said no. Do not try another way.")
+    }
+}
+
+/// The same for the same command in the same place.
+fn name_of(wish: &Wish) -> String {
+    let words = wish.args.join("\0");
+    let mut text = format!("{}\0{words}\0", wish.folder.display()).into_bytes();
+    text.extend(&wish.input);
+    fingerprint(&text)
+}
+
+impl Live {
+    fn ask_git(
+        &self,
+        id: &str,
+        operation: Operation,
+        command: &str,
+        rehearsal: Rehearsal,
+    ) -> Result<oneshot::Receiver<bool>> {
+        let command = self.short(command);
+        self.change(|task| {
+            // Asked and answered before: this is another time.
+            task.steps.push(Step::Git {
+                id: id.to_owned(),
+                operation,
+                command,
+                rehearsal: Box::new(rehearsal),
+                allowed: None,
+            });
+            task.state = State::Asking;
+        })?;
+        Ok(self.listen(id))
+    }
+
+    fn wait_again(&self, id: &str) -> Option<oneshot::Receiver<bool>> {
+        let open = lock(&self.task)
+            .steps
+            .iter()
+            .any(|step| matches!(step, Step::Git { id: known, allowed: None, .. } if known == id));
+        open.then(|| self.listen(id))
+    }
+}

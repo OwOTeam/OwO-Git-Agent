@@ -1,0 +1,168 @@
+//! Work that is handed to Claude Code or Codex.
+
+use axum::Router;
+use axum::extract::{Path, Query, State};
+use axum::routing::{get, post, put};
+use owo_git_domain::board::Agent;
+use owo_git_domain::diff::FileDiff;
+use owo_git_engine::EngineError;
+use owo_git_engine::workspace::{
+    NewTask, PlanChange, PlanView, Task, TaskChanges, TaskSummary, ToolsView,
+};
+use serde::Deserialize;
+
+use super::{App, DONE, Done, Json, Reply, reply};
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/projects/{id}/tasks", get(list).post(begin))
+        .route("/projects/{id}/tasks/{task}", get(read).delete(remove))
+        .route("/projects/{id}/tasks/{task}/say", post(say))
+        .route("/projects/{id}/tasks/{task}/answer", post(answer))
+        .route("/projects/{id}/tasks/{task}/stop", post(stop))
+        .route("/projects/{id}/tasks/{task}/changes", get(changes))
+        .route("/projects/{id}/tasks/{task}/diff", get(diff))
+        .route("/projects/{id}/tasks/{task}/accept", post(accept))
+        .route("/projects/{id}/tasks/{task}/discard", post(discard))
+        .route("/plans", get(plans))
+        .route("/plans/{agent}", put(change_plan))
+        .route("/agents/tools", get(tools))
+        .route("/agents/{agent}/tools", put(connect).delete(disconnect))
+}
+
+type Place = Path<(String, String)>;
+
+async fn list(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<TaskSummary>> {
+    reply(app.workspace.tasks(&id)?)
+}
+
+async fn begin(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(new): Json<NewTask>,
+) -> Reply<Task> {
+    reply(app.workspace.begin_task(&id, new).await?)
+}
+
+async fn read(State(app): State<App>, Path((id, task)): Place) -> Reply<Task> {
+    reply(app.workspace.task(&id, &task)?)
+}
+
+async fn remove(State(app): State<App>, Path((id, task)): Place) -> Done {
+    app.workspace.remove_task(&id, &task)?;
+    DONE
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Words {
+    text: String,
+}
+
+async fn say(
+    State(app): State<App>,
+    Path((id, task)): Place,
+    Json(words): Json<Words>,
+) -> Reply<Task> {
+    reply(app.workspace.say_to_task(&id, &task, &words.text).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Answer {
+    request: String,
+    allow: bool,
+}
+
+async fn answer(
+    State(app): State<App>,
+    Path((id, task)): Place,
+    Json(answer): Json<Answer>,
+) -> Done {
+    app.workspace
+        .answer_task(&id, &task, &answer.request, answer.allow)
+        .await?;
+    DONE
+}
+
+async fn stop(State(app): State<App>, Path((id, task)): Place) -> Done {
+    app.workspace.stop_task(&id, &task).await?;
+    DONE
+}
+
+async fn changes(State(app): State<App>, Path((id, task)): Place) -> Reply<TaskChanges> {
+    reply(app.workspace.task_changes(&id, &task).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OneFile {
+    now: String,
+    path: String,
+    old_path: Option<String>,
+}
+
+async fn diff(
+    State(app): State<App>,
+    Path((id, task)): Place,
+    Query(file): Query<OneFile>,
+) -> Reply<FileDiff> {
+    let old = file.old_path.as_deref();
+    let diff = app
+        .workspace
+        .task_diff(&id, &task, &file.now, &file.path, old);
+    reply(diff.await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Acceptance {
+    /// Commit message for what is not committed yet in a folder of its own.
+    #[serde(default)]
+    message: String,
+}
+
+async fn accept(
+    State(app): State<App>,
+    Path((id, task)): Place,
+    Json(body): Json<Acceptance>,
+) -> Reply<Task> {
+    reply(app.workspace.accept_task(&id, &task, &body.message).await?)
+}
+
+async fn discard(State(app): State<App>, Path((id, task)): Place) -> Reply<Task> {
+    reply(app.workspace.discard_task(&id, &task).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlanQuery {
+    refresh: bool,
+}
+
+async fn plans(State(app): State<App>, Query(query): Query<PlanQuery>) -> Reply<Vec<PlanView>> {
+    reply(app.workspace.plans(query.refresh).await?)
+}
+
+async fn change_plan(
+    State(app): State<App>,
+    Path(agent): Path<Agent>,
+    Json(change): Json<PlanChange>,
+) -> Reply<PlanView> {
+    reply(app.workspace.change_plan(agent, &change)?)
+}
+
+async fn tools(State(app): State<App>) -> Reply<Vec<ToolsView>> {
+    reply(app.workspace.connected_tools().await)
+}
+
+async fn connect(State(app): State<App>, Path(agent): Path<Agent>) -> Done {
+    let program = std::env::current_exe().map_err(EngineError::from)?;
+    app.workspace.connect_tools(agent, &program).await?;
+    DONE
+}
+
+async fn disconnect(State(app): State<App>, Path(agent): Path<Agent>) -> Done {
+    app.workspace.disconnect_tools(agent).await?;
+    DONE
+}

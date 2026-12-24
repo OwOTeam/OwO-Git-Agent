@@ -16,7 +16,7 @@ export interface GraphRow {
  * Assigns a column to every commit. `lanes` holds, for each column, the commit
  * the line in it leads to. Commits must come before their parents.
  */
-export function layoutGraph(commits: Commit[]): GraphRow[] {
+export function layoutGraph(commits: Pick<Commit, 'id' | 'parents'>[]): GraphRow[] {
   let lanes: (string | null)[] = [];
   return commits.map((commit) => {
     const before = lanes;

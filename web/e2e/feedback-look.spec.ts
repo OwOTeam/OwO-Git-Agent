@@ -56,8 +56,8 @@ const window = (page: Page) => page.locator('dialog[open]').last();
 async function view(page: Page, name: 'history' | 'branches' | 'board') {
   const place = page.locator(`[data-tour~="view-${name}"]:visible`).first();
   await place.click();
-  // On phones the board is the first one behind "More".
-  if ((await place.getAttribute('aria-haspopup')) === 'menu') await page.getByRole('menuitemradio').first().click();
+  // On phones the board is behind "More", after the tasks.
+  if ((await place.getAttribute('aria-haspopup')) === 'menu') await page.getByRole('menuitemradio').nth(1).click();
 }
 
 for (const look of LOOKS) {

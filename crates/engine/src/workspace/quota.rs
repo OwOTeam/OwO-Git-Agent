@@ -217,7 +217,8 @@ impl Workspace {
         let mut views = Vec::new();
         for spec in PROVIDERS {
             let provider = self.view(spec).await;
-            if !provider.ready || (provider.local && spec.balance.is_none()) {
+            // The plan has its own page at OpenAI, and no amount to read here.
+            if !provider.ready || spec.plan || (provider.local && spec.balance.is_none()) {
                 continue;
             }
             let keys = self.keys(spec).await;

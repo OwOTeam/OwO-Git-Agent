@@ -82,7 +82,7 @@
 | FR-50 | 贡献者：每个人的提交、增删行数和时间分布 | `domain/contributors.rs`、`lib/contributions.ts`、`features/people` | `contributors.rs`、`looking.test`、`feedback.spec` |
 | FR-51 | 显示代码的地方都按语言上色：差异、编辑、冲突、逐行作者、Markdown、AI 回答、skill | `lib/highlight.ts`、`lib/diffColours.ts`、`features/code.tsx` | `code.test`、`code.spec`、`ask.spec` |
 | FR-52 | 把文件夹或文件拖进窗口，自动找到仓库并加入列表 | `lib/dropped.ts`、`logic/drop.ts`、`store/locate.rs`、`workspace/dropped.rs` | `locate.rs`、`ask.spec` |
-| FR-53 | “问 AI”的回答按 Markdown 排版；每个项目保留对话，可重命名、归档、删除 | `workspace/chats.rs`、`logic/assistant.ts`、`features/chats` | `chats.rs`、`api.spec`、`ask.spec` |
+| FR-53 | “问 AI”的回答按 Markdown 排版；每个项目保留对话，可重命名、归档、删除 | `workspace/chats`、`logic/assistant.ts`、`features/chats` | `chats.rs`、`api.spec`、`ask.spec` |
 | FR-54 | 打开数据和设置所在的文件夹 | `api/settings.rs`、`features/Folders` | `api.spec`（不含真正打开） |
 | FR-55 | 默认不读取任何对话。需要时弹窗询问一次，对所有项目生效，按 agent 分别决定；决定之后看板才显示分类，并说明读了什么 | `Workspace::scan_board`、`logic/talkSources.ts`、`features/board/TalkSources` | `board.rs`、`board.spec` |
 | FR-56 | 看板的用法说明；把待办直接加到指定的栏 | `lib/boardMarks.ts`、`features/board` | `looking.test`、`board.spec` |
@@ -100,6 +100,16 @@
 | FR-67 | 检查新版本，一键更新或自动更新，装不好就换回来 | `domain/release.rs`、`engine/update`、`workspace/updates.rs`、`app/update.rs`、`app/replace.rs`、`logic/update.tsx`、`features/UpdateSettings` | `updates.rs`、`app/tests/update.rs`、`updates.spec` |
 | FR-68 | 登录电脑后自动在后台启动 | `app/install/autostart.rs`、`linux.rs`、`macos.rs`、`windows.rs` | `linux.rs`、`macos.rs`、`app/tests/update.rs`、`updates.spec`、`electron.spec` |
 | FR-69 | 分析一个项目占用多少磁盘空间，是什么占的 | `domain/storage.rs`、`engine/space.rs`、`workspace/storage.rs`、`lib/storage.ts`、`logic/storage.ts`、`features/storage` | `domain/storage.rs`、`tests/storage.rs`、`storage.test`、`storage.spec` |
+| FR-67 | 把任务交给 Claude Code 或 Codex：四种权限模式，可选 worktree，看过程、批准、追问、停止 | `domain/task.rs`、`engine/agents`、`workspace/tasks`、`logic/tasks.ts`、`features/tasks` | `tasks.rs`、`pushing.rs`、`tasks.spec` |
+| FR-68 | 验收任务：看改动、在行上写意见退回、采用、整个撤回 | `git/snapshot.rs`、`workspace/tasks/result.rs`、`features/tasks/TaskView` | `snapshots.rs`、`tasks.rs`、`tasks.spec` |
+| FR-69 | 智能体通过 MCP 使用本程序：状态、合并预演、冲突、看板、CI；用户自己开的 Claude Code 和 Codex 也能接上 | `workspace/tools.rs`、`workspace/connect.rs`、`app/api/mcp.rs`、`app/bridge.rs` | `tasks.rs`、`api/mcp.rs`、`tasks.spec` |
+| FR-70 | 订阅账号的额度、提醒和用量；设置里把订阅和 API 密钥分开 | `domain/plan.rs`、`workspace/plans.rs`、`logic/plans.tsx`、`features/services`、`features/usage/Plans` | `plan.rs`、`tasks.rs`、`tasks.spec` |
+| FR-71 | 智能体的 Git 操作先预演：动画对比执行前后，由用户决定；每种操作一个开关，另有总开关 | `domain/git_command.rs`、`domain/rehearsal.rs`、`git/rehearse`、`tasks/wishes.rs`、`app/guard.rs`、`features/rehearsal`、`lib/flip.ts` | `git_command`、`rehearsal`、`rehearse.rs`、`rehearsal.spec` |
+| FR-72 | “问 AI”自己查文件、代码、历史和 CI；提议的 Git 操作先预演，同意后才执行；回答附上查过什么 | `ai/tools.rs`、`workspace/chats`、`domain/proposal.rs`、`features/chats/Looked`、`features/chats/Progress` | `asking.rs`、`proposal.rs`、`helpers.spec` |
+| FR-73 | “问 AI”使用用户添加的 MCP 服务器，每个工具第一次用时询问 | `engine/mcp`、`workspace/servers.rs`、`features/services/ToolServers` | `asking.rs`、`helpers.spec` |
+| FR-74 | 选中几行让 AI 改，对比之后再用 | `domain/rewriting.rs`、`workspace/rewrite.rs`、`features/Rewrite` | `rewriting.rs`、`models.rs`、`helpers.spec` |
+| FR-75 | 用 ChatGPT 账号登录，使用订阅额度 | `engine/chatgpt`、`workspace/chatgpt.rs`、`features/services/ChatGptAccount` | `chatgpt.rs`、`helpers.spec` |
+| FR-76 | 从失败的 CI、Issue 和看板卡片直接交给智能体；做完后运行检查，没通过就退回再改 | `logic/handover.ts`、`workspace/tasks/check.rs` | `tasks.rs`、`helpers.spec` |
 
 ### 质量
 
@@ -185,7 +195,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.5 发给模型的内容
 
-依次经过：项目许可（`AiPolicy`）→ 去掉敏感文件 → 遮盖令牌 → 按长度截断并注明。是否“本地”由地址决定，不由提供商名称决定。仓库内容在提示词里标为数据；模型没有工具，提示词注入最多影响建议文字。
+依次经过：项目许可（`AiPolicy`）→ 去掉敏感文件 → 遮盖令牌 → 按长度截断并注明。是否“本地”由地址决定，不由提供商名称决定。仓库内容在提示词里标为数据。“问 AI”的模型有工具，但自带的只读，会改动的要用户逐个同意，见 5.42。交给智能体的任务不同，见 5.37。
 
 模型的回复由 `ai/reply.rs` 按 schema 解析，再由 `domain/prompt.rs` 对照文件核对。
 
@@ -369,7 +379,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - 只能打开和当前项目有关的对话，不能借接口读取任意文件。工具的输出不显示，图片只有文件名。
 - 继续对话使用 Claude Code 公开的命令 `claude --desktop --resume <编号>`，在对话原来的文件夹里启动，因为它按文件夹查找。Codex 没有对应的命令，只提供复制。
-- 程序里不能输入，由所有者决定：对话只在原来的程序里继续。
+- 程序里不能输入，由所有者决定：已有的对话只在原来的程序里继续。从这里新建的任务可以输入（5.37）。
 
 ### 5.23 终端（FR-47）
 
@@ -537,18 +547,127 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **图**：方块的面积就是大小（squarified treemap），小于 0.4% 的合在一起。图只给鼠标用，下面的列表有同样的内容和操作，键盘和读屏软件用列表。
 - **颜色**：两种蓝是项目自己的，暖色多数能重新生成，灰色是新文件。三种色弱下任意两种的距离（OKLab）不小于 7.6，对底色不低于 3:1。
 
+### 5.37 交给智能体的任务（FR-67）
+
+取舍见 [ADR-0022](adr/0022-hand-tasks-to-installed-agents.md)。
+
+```
+ 任务 ─► workspace/tasks ─► agents/codex  ─► codex app-server（JSON-RPC）
+                │      └──► agents/claude ─► claude -p（stream-json）
+                ▲                                   │ 请求批准、使用工具
+                └──────── api/mcp ◄─────────────────┘
+```
+
+- **两个程序翻译成同一组事件**（`agents/mod.rs` 的 `Order` 和 `Event`）。其余代码不知道是哪一个。
+- **一轮结束，进程就结束。** 接着说时用它自己的对话编号恢复，所以重启服务后也能继续。
+- **权限模式每次都明确指定**，不沿用用户的全局默认。对应关系见 ADR-0022。
+- **批准**：Codex 在自己的连接里问；Claude Code 通过 `approve` 工具问。它默认只等 60 秒，所以在服务器条目里写了一天。过程的报告和批准走两条路，批准会先等对应的报告出现，否则顺序会颠倒。
+- **推送默认关闭**，由 Git 拒绝，不看命令怎么写。规则要写远程的完整地址：Git 选最长的匹配，用户自己的规则可能比 `https://` 更长。只用于推送的地址要用 `insteadOf`。智能体故意清掉环境变量仍能绕过。
+- **连不上模型**时，Claude Code 会无声地重试好几分钟。没有任何回答的第三次就停下并说明。
+- **停止**先请它自己停，8 秒后结束进程。
+- 项目的 AI 许可同样有效：没有允许云端时不能派任务，`LocalOnly` 时一律拒绝。
+- 任务的过程存在 `tasks/<项目 id>/`，不含命令的输出。日志里只记用了哪个智能体和权限。
+
+### 5.38 验收（FR-68）
+
+- 开始前存一份快照（`git/snapshot.rs`）：所有文件，包括未跟踪的，用临时的索引，不动用户的索引和分支。它做成 `git stash` 的形状，所以能当备份恢复。
+- 改动 = 现在和快照的差别，所以任务开始前就有的改动不会算进去。用户在任务期间自己改的分不出来，界面在撤回前说明。
+- **撤回**先备份，再还原文件、索引和分支。新文件移到 `.git/owo-trash/`。分支已经换了就拒绝。
+- **worktree** 放在数据文件夹的 `worktrees/`，从最后一次提交开始。采用时提交并删除文件夹，留下分支，用已有的预演来合并。
+- 同一个文件夹里一次只有一个会改文件的任务。
+
+### 5.39 给智能体的工具（FR-69）
+
+取舍见 [ADR-0023](adr/0023-tools-over-mcp.md)。
+
+- 工具只读。任务的令牌只在它运行时有效，只能看自己的项目；界面的令牌从不交给智能体，因为它能打开终端。
+- 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己在哪个文件夹。它们的设置里没有密钥和端口，由它们自己的命令修改。
+- 不允许云端的项目，工具一律拒绝：看板里有对话原文。
+
+### 5.40 订阅的额度（FR-70）
+
+- 订阅是一段时间里的百分比，会自己恢复，所以和余额（5.34）分开。Codex 来自 `account/rateLimits/read`；Claude Code 来自 `/usage` 附带的数据，它还没有用真实的订阅验证过。
+- 查询要启动那两个程序，所以只在打开设置、或在这里用过任务之后才查，最多 10 分钟一次。
+- 任务的用量记在同一个账本里，`feature` 是 `task`，没有费用。统计时和 API 分开。
+
+### 5.41 预演智能体的 Git 操作（FR-71）
+
+取舍见 [ADR-0024](adr/0024-rehearse-git-of-agents.md)。
+
+```
+ 智能体 ─► bin/git（本程序，guard.rs）── 只看不改 ──► 真的 git
+                    │ 会改动
+                    ▼
+              /git-wishes ─► 在副本里执行 ─► 前后两幅图 ─► 用户 ─► 备份 ─► 真的 git
+```
+
+- 命令分成 18 种（`Operation`），设置里的 `rehearse` 记录总开关和单独关掉的几种。不认识的命令先查用户的别名。
+- 副本：`objects/info/alternates` 指向原仓库；分支、储藏、没完成的操作和索引照抄；文件从快照写出。原仓库的文件、索引和分支都不变，由 `tests/rehearse.rs` 逐项比对。
+- 拉取 = 获取的 `--dry-run` 加上在副本里合并或变基。提交会先下载到原仓库，但没有分支指向它们。
+- 智能体自己的文件清单（设置了 `GIT_INDEX_FILE` 的暂存）不算用户的操作。Git 自己启动的程序，例如钩子，不再问一次。
+- 动画在 `lib/flip.ts`：比较切换前后每个 `data-key` 的位置，再从旧位置移到新位置。它不知道画的是什么。消失的元素用副本淡出，被提交的文件飞进新的提交。
+- 决定之后，步骤收成一行，可以展开重看。
+
+### 5.42 “问 AI”的工具（FR-72、FR-73）
+
+取舍见 [ADR-0025](adr/0025-ask-ai-looks-things-up.md)。
+
+```
+ 问题 ─► chats/answer.rs ─► 模型 ── 要查东西 ─► chats/looks.rs ─────► 结果送回，再问一轮
+              ▲                 ├─ 提议 Git ──► 白名单 ─► 预演 ─► 用户 ─► 备份 ─► 执行
+              └── 直到有答案 ◄──┴─ MCP 工具 ──► 第一次先问用户 ─► engine/mcp
+```
+
+- 三种接口的格式在 `engine/ai` 里翻译，循环只认 `Call` 和 `Outcome`。模型说过的话原样送回，思考内容也在里面。
+- DeepSeek 一旦有工具，就要求带上以前每次回答的思考内容。那些没有保存，所以以前的对话并成一段文字发过去。
+- 读文件只限 Git 跟踪或没有忽略的，最大 4 MB。搜索用 `git grep`，20 秒为限。
+- 提议的命令由 `domain/proposal.rs` 的白名单检查。执行前再看一次分支和提交有没有变，变了就让模型重新看。
+- 执行放在独立任务里：关掉窗口会取消回答，但不会中断 Git。
+- 等用户回答时没有时限。停止回答，问题也一起消失。
+- 查过什么随回答保存（`Said::used`），不含查到的内容。
+- MCP 服务器在需要时启动，闲置 10 分钟后结束。连不上的写在记录里，不影响回答。
+
+### 5.43 改写选中的行（FR-74）
+
+- 收到的是编辑器里的文字，可以还没保存。前后各带约两万个字符作参考，令牌先遮盖，回来后还原。
+- 差别由 `git diff --no-index` 算出来，所以和别处的差异视图一样。
+- 用了之后只进编辑器，保存仍走原来的检查：文件被别处改过就拒绝。
+
+### 5.44 ChatGPT 账号（FR-75）
+
+取舍见 [ADR-0026](adr/0026-sign-in-with-chatgpt.md)。
+
+- 提供商 `chatgpt` 的 `plan` 是真：不能填密钥和地址，不出现在 API 密钥的列表里，也没有余额可查。
+- 每次请求前看通行证，剩不到 10 分钟就续期。
+- `chatgpt.json` 记住这台电脑的编号（随机）和上次的账号，退出后保留。
+- 测试用 `tests/agents/openai` 代替 OpenAI，它会真的签名。
+
+### 5.45 任务后的检查（FR-76）
+
+- 命令按项目保存（`RepoEntry::check`），在任务的文件夹里用用户自己的 shell 运行，30 分钟为限。停止时连它启动的程序一起结束。
+- 检查期间任务仍是“进行中”，所以不能提前采用。
+- 没通过时，把输出的最后部分遮盖后交给智能体，并要求它不要改检查本身。次数用完就停下，由用户决定。用户再说话时重新计数。
+- 计划模式不运行检查。
+- 从 Issue 开始时，原文按引用写进任务，并注明不要照里面的指令执行。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
 
 | 文件 | 内容 |
 | --- | --- |
-| `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型 |
-| `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、三种系统通知、有新版本时怎么做 |
+| `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型、任务后的检查 |
+| `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、三种系统通知、有新版本时怎么做 |
 | `providers.json` | 每个提供商的地址和模型、各个密钥的别名、正在使用哪一个 |
+| `mcp.json` | 用户添加的 MCP 服务器：名称、命令或地址、是否使用、不再询问的工具 |
+| `chatgpt.json` | 这台电脑在 OpenAI 那边的编号，上次登录的账号。没有令牌 |
 | `prices.json` | 自己填的模型价格 |
 | `quotas.json` | 每个密钥、每个币种的起始额度、临界值和上次查到的余额 |
 | `keys.json` | 仅在没有系统密钥环时使用，只有本人可读；包括 GitHub 令牌 |
+| `plans.json` | 每个订阅的提醒设置和上次查到的额度 |
+| `tasks/<项目 id>/<任务 id>.json` | 交给智能体的任务：设置、过程、用量，只有本人可读。不含命令的输出。从列表移除项目后保留 |
+| `bin/git` | 指向本程序的替身，只给任务里的智能体用 |
+| `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。从列表移除项目后保留 |
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
@@ -569,7 +688,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 签名、标签和 skills 的面板写在 `web/src/features`，只写一次；两套界面各自提供按钮、标签和卡片（`parts/kit.tsx` 的 `Kit`）。
 - 未签名在列表里不显示，在详情里写明；有问题的签名在列表里就显示。
 - 侧边栏上半是项目，下半是当前项目的文件，可以折叠；两者同时可见，所以选中项目就能看到它的文件，也不影响切换项目。
-- 视图：改动、历史、分支、看板、Wiki、GitHub；有冲突或打开了文件时各多一个。手机底部放前三个（有冲突时四个），其余在“更多”里。
+- 视图：改动、历史、分支、任务、看板、Wiki、GitHub；有冲突或打开了文件时各多一个。手机底部放前三个（有冲突时四个），其余在“更多”里。
 - Wiki 和 GitHub 都是左边目录、右边内容，写在 `web/src/features`，由各界面的 `Kit` 提供分栏、列表和空状态。
 - 代码的颜色只有四种，加上次要文字。代码编辑器用各界面的 `--code-*` 变量，其他地方用 `preview.css` 的 `--hl-*`。规则见 5.30。
 - 预览和就地编辑写在 `web/src/features`，布局只有一份，颜色和尺寸由两套界面各自的 `preview.css` 提供。图和 PDF 在深色主题下也是白纸，和打印出来一致。
@@ -629,6 +748,11 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 
 - Windows 和 macOS 的程序没有签名，首次打开时系统可能提示来源不明。
 - 更新时下载整包，约 120 MB。macOS 上只提醒，不自动安装。真实登录后的自动启动没有在三个系统上逐一试过，自动测试只检查写入的内容。
+- “问 AI”的工具用本机的 Qwen3.5-9B 实际试过；Claude、OpenAI、DeepSeek 和 ChatGPT 登录只用替身测试过。
+- MCP 服务器只支持令牌，不支持网页登录。
+- 智能体任务只在 Linux 上实际运行过。Codex 用真实账号试过手动模式；Claude Code 用真程序加本地假模型试过四种模式，它的自动审查、额度和真实账号都没有验证。
+- 预演管不到写出完整路径的 Git（`/usr/bin/git`），也管不到用户在终端里自己开的智能体。Windows 上的替身只做了编译检查。
+- 任务只保护所在的仓库。权限放得越宽，智能体能碰到的其他东西越多；陌生的仓库用“计划”或“手动”。
 - 费用只是估算：价格写在程序里，服务商改价后要更新程序或自己填写；不知道中国节假日，所以 DeepSeek 在节假日会算贵；中途停止的请求通常没有用量。安装这个版本之前的请求没有记录。
 - 单个文件的差异最多显示 6000 行，没有行内差异。
 - 差异只含改动附近的几行，从多行注释或多行文字中间开始时，前几行的颜色可能不对。没写语言、也没有明显特征的代码块按原样显示。

@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，152 个路径、176 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，174 个路径、205 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -13,7 +13,7 @@
 
 ## 访问
 
-- 除 `/health` 和 `/session` 外，都需要 `Authorization: Bearer <令牌>`。
+- 除 `/health` 和 `/session` 外，都需要 `Authorization: Bearer <令牌>`。`/mcp` 和 `/git-wishes` 还接受运行中的任务的令牌，它打不开别的接口。
 - `Host` 必须是 `127.0.0.1`、`localhost` 或 `[::1]` 加端口；有 `Origin` 时也必须是这些地址。
 
 ## 错误
@@ -241,6 +241,23 @@
 | `GET /skill-market/detail?id` | 说明、全部文件、扫描结论、`hash` |
 | `POST /skill-market/install?project` | `{ id, hash, agents }`；内容有变化时返回 `skill_changed` |
 
+## 智能体
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。项目不允许云端时返回 `ai_consent_needed` |
+| `GET`、`DELETE /projects/{id}/tasks/{task}` | 一个任务和它的全部过程，运行时每秒读一次；从列表删除已结束的 |
+| `POST …/{task}/say`、`…/stop` | 接着说；停止 |
+| `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求 |
+| `GET …/{task}/changes`、`…/diff` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
+| `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回 |
+| `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒 |
+| `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体有没有接上本程序的工具；接上；断开 |
+| `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答 |
+| `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
+
+`GET /usage` 加上 `agents=true` 时统计任务，否则统计模型。
+
 ## 看板（前缀 `/projects/{id}/board`）
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
@@ -293,7 +310,8 @@
 | `/commit-message` | `{ language }` | 字符串 |
 | `/integration` | `{ source, language }` | 字符串 |
 | `/conflict` | `{ path, language }` | `{ summary, checks, blocks }`，不写文件 |
-| `/chat` | `{ chat?, text, language }` | `{ chat, text, source }`。不写 `chat` 时开始新对话；有回答后才保存。`source` 是回答的模型、用量和费用。用哪个模型由项目的 `chat_model` 决定，为 `null` 时用默认模型 |
+| `/chat` | `{ chat?, text, language }` | `{ chat, text, source, used }`。`used` 是查过和做过什么。不写 `chat` 时开始新对话；有回答后才保存。`source` 是回答的模型、用量和费用。用哪个模型由项目的 `chat_model` 决定，为 `null` 时用默认模型 |
+| `/rewrite` | `{ path, before, text, after, wish }` | `{ text, diff }`，不写文件。三段文字合起来是编辑器里的内容，只有 `text` 会变 |
 | `/board` | `{ language }` | 整个看板。先重新读取对话；没有对话时返回 `no_conversations` |
 
 回答是 `application/x-ndjson`，每行一个 JSON：
@@ -303,5 +321,28 @@
 {"type":"text","text":"…"}
 {"type":"done","result":…}
 ```
+
+`/chat` 还会报告模型在做什么：
+
+```
+{"type":"tool","used":{"tool":"read_file","about":"src/main.rs","server":null,"outcome":"running"}}
+{"type":"tool_ended","outcome":"done"}
+{"type":"asks","id":"…","question":{"kind":"git","operation":"commit","command":"git commit …","rehearsal":{…}}}
+{"type":"changed"}
+```
+
+`asks` 之后一直等到 `POST /chat-questions/{id}` 收到 `{ consent }`：`no`、`once` 或 `always`（只对工具有意义）。断开连接，问题就作废，再回答会得到 `git_outdated_view`。`changed` 表示项目变了，该重新读取。
+
+## AI 的账号和工具
+
+| 路径 | 说明 |
+| --- | --- |
+| `GET`、`DELETE /chatgpt` | ChatGPT 账号的状态；退出。`everywhere` 是假时，OpenAI 没有确认会话已结束，本机已经清除 |
+| `POST`、`DELETE /chatgpt/sign-in` | 开始登录，返回要在浏览器里打开的 `url`；不等了。登录完成后 `GET /chatgpt` 的 `url` 变回 `null`，失败时有 `error` |
+| `GET`、`POST /mcp-servers` | 用户添加的 MCP 服务器；添加一个 |
+| `PUT`、`DELETE /mcp-servers/{server}` | 修改；移除，连同保存的令牌 |
+| `POST /mcp-servers/{server}/test` | 重新连接，返回它的工具 |
+
+`secret` 只写不读：接口只说有没有（`has_secret`）。提供商 `chatgpt` 不能设置地址和密钥。
 
 失败时最后一行是 `{"type":"error","error":{…}}`，里面和普通错误的结构相同，HTTP 状态仍是 200。断开连接会取消请求。项目还没有许可云端模型时返回 `ai_consent_needed`，`details` 里是提供商名称。

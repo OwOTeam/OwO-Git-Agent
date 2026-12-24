@@ -3,9 +3,11 @@
 mod access;
 mod api;
 mod assets;
+mod bridge;
 mod cli;
 mod client;
 mod desktop;
+mod guard;
 mod install;
 mod launch;
 mod logging;
@@ -31,10 +33,15 @@ use server::Server;
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    if guard::is_called_git() {
+        return guard::run().await;
+    }
     let cli = Cli::parse();
     let result = match cli.command {
         Some(Command::Serve) => serve(cli.port).await,
         Some(Command::Replace(order)) => replace::run(cli.port, &order).await,
+        // Its output belongs to the agent, so nothing else may be printed.
+        Some(Command::Mcp) => bridge::carry(cli.port).await,
         other => {
             logging::to_console();
             run(other, cli.open, cli.port).await
@@ -59,7 +66,7 @@ async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> 
         Some(Command::Install { shell }) => return install::install(shell.as_deref()),
         Some(Command::Uninstall) => return install::uninstall(),
         Some(Command::Open(options)) => options,
-        Some(Command::Serve | Command::Replace(_)) | None => default,
+        Some(Command::Serve | Command::Replace(_) | Command::Mcp) | None => default,
     };
     launch::open(port, &options).await
 }
@@ -75,6 +82,11 @@ async fn serve(port: u16) -> Result<()> {
     let git = owo_git_engine::git::git_version().await?;
     let workspace = Arc::new(Workspace::open(home.clone())?);
     let access = Arc::new(Access::load(&home)?);
+    match guard::install(&home.data) {
+        Ok(folder) => workspace.guards_git_with(folder),
+        // Tasks still work, only without previews of Git.
+        Err(error) => tracing::error!(%error, "no previews for agents"),
+    }
     let server = Server::bind(port, Arc::clone(&workspace), Arc::clone(&access)).await?;
     tracing::info!(
         version = owo_git_domain::release::own(),

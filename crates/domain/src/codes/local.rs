@@ -51,6 +51,16 @@ pub(super) const CODES: &[Code] = &[
     ),
     code(105, "claude_not_found", "The program claude was not found"),
     code(106, "terminal_failed", "The terminal could not be used"),
+    code(
+        107,
+        "agent_not_found",
+        "The agent is not installed or not in the PATH",
+    ),
+    code(
+        108,
+        "mcp_program_missing",
+        "The program of the MCP server was not found",
+    ),
     // 1: access
     code(10_001, "signed_out", "The request carries no valid token"),
     code(
@@ -80,6 +90,16 @@ pub(super) const CODES: &[Code] = &[
     ),
     code(20_008, "bad_page_name", "This is not a valid page name"),
     code(
+        20_009,
+        "mcp_bad_address",
+        "This is neither an address nor a command",
+    ),
+    code(
+        20_010,
+        "mcp_bad_variables",
+        "Each line has to look like NAME=value",
+    ),
+    code(
         20_401,
         "unknown_address",
         "There is nothing at this address",
@@ -106,4 +126,10 @@ pub(super) const CODES: &[Code] = &[
     code(20_451, "unknown_talk", "The conversation no longer exists"),
     code(20_452, "unknown_terminal", "The terminal was closed"),
     code(20_453, "unknown_chat", "The conversation was deleted"),
+    code(20_454, "unknown_task", "The task no longer exists"),
+    code(
+        20_455,
+        "unknown_mcp_server",
+        "The MCP server is not on the list",
+    ),
 ];

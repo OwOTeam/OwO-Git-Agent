@@ -1,0 +1,220 @@
+//! What a command will do is known before it happens, and nothing changes.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::TestRepo;
+use owo_git_domain::rehearsal::{Dot, Picture, Rehearsal};
+use owo_git_engine::git::Wish;
+
+fn wish(repo: &TestRepo, args: &[&str]) -> Wish {
+    Wish {
+        args: args.iter().map(|&word| word.to_owned()).collect(),
+        folder: repo.path.clone(),
+        input: Vec::new(),
+        editor: false,
+    }
+}
+
+/// Rehearses, and makes sure that the repository is the same afterwards.
+async fn rehearse(repo: &TestRepo, args: &[&str]) -> Rehearsal {
+    let state = |repo: &TestRepo| {
+        let status = repo.git(&["status", "--porcelain=v2", "--branch"]);
+        (
+            status,
+            repo.git(&["for-each-ref"]),
+            repo.git(&["stash", "list"]),
+        )
+    };
+    let before = state(repo);
+    let found = repo.engine().rehearse_wish(&wish(repo, args)).await;
+    assert_eq!(state(repo), before, "{args:?}");
+    found.unwrap().unwrap()
+}
+
+fn subjects(picture: &Picture) -> Vec<&str> {
+    picture
+        .dots
+        .iter()
+        .map(|dot| dot.subject.as_str())
+        .collect()
+}
+
+fn place<'a>(picture: &'a Picture, name: &str) -> Option<&'a str> {
+    let pointer = picture.pointers.iter().find(|p| p.name.ends_with(name))?;
+    let dot = picture.dots.iter().find(|dot| dot.id == pointer.commit)?;
+    Some(&dot.subject)
+}
+
+fn paths(files: &[owo_git_domain::rehearsal::Touched]) -> Vec<String> {
+    let files = files.iter();
+    files
+        .map(|file| format!("{} {}", file.kind, file.path))
+        .collect()
+}
+
+#[tokio::test]
+async fn staging_and_committing_move_files_on() {
+    let repo = TestRepo::new();
+    repo.write("file.txt", "a\nB\nc\n");
+    repo.write("new.txt", "new\n");
+    let shown = rehearse(&repo, &["add", "."]).await;
+    assert_eq!(paths(&shown.before.unstaged), ["M file.txt", "U new.txt"]);
+    assert_eq!(paths(&shown.after.staged), ["M file.txt", "A new.txt"]);
+    assert!(shown.after.unstaged.is_empty() && shown.files.is_empty());
+
+    repo.git(&["add", "file.txt"]);
+    let shown = rehearse(&repo, &["commit", "-m", "feat: b"]).await;
+    assert_eq!(subjects(&shown.before), ["base"]);
+    assert_eq!(subjects(&shown.after), ["feat: b", "base"]);
+    assert_eq!(place(&shown.after, "main"), Some("feat: b"));
+    assert!(shown.after.staged.is_empty());
+    assert_eq!(paths(&shown.after.unstaged), ["U new.txt"]);
+}
+
+#[tokio::test]
+async fn a_rebase_and_a_merge_show_their_conflicts() {
+    let repo = TestRepo::diverged();
+    let shown = rehearse(&repo, &["rebase", "main"]).await;
+    assert_eq!(shown.conflicts, ["file.txt"]);
+    let shown = rehearse(&repo, &["merge", "main"]).await;
+    assert_eq!(shown.conflicts, ["file.txt"]);
+
+    // Without the second commit there is nothing in the way.
+    repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    let shown = rehearse(&repo, &["rebase", "main"]).await;
+    assert!(shown.conflicts.is_empty() && shown.fails.is_none());
+    // Where it goes to can be seen from the beginning.
+    assert_eq!(place(&shown.before, "main"), Some("main: change b"));
+    assert_eq!(shown.before.dots.len(), 3);
+    let expected = ["topic: add other", "main: change b", "base"];
+    assert_eq!(subjects(&shown.after), expected);
+    let own = |dot: &&Dot| dot.subject == "topic: add other";
+    let old = shown.before.dots.iter().find(own).unwrap();
+    assert_eq!(shown.after.dots[0].from.as_ref(), Some(&old.id));
+    assert_eq!(paths(&shown.files), ["M file.txt"]);
+    let shown = rehearse(&repo, &["merge", "--no-edit", "main"]).await;
+    assert_eq!(shown.after.dots[0].parents.len(), 2);
+}
+
+#[tokio::test]
+async fn shows_what_gets_lost() {
+    let repo = TestRepo::diverged();
+    let shown = rehearse(&repo, &["reset", "--hard", "HEAD~2"]).await;
+    assert_eq!(subjects(&shown.after), ["base"]);
+    assert_eq!(paths(&shown.files), ["M file.txt", "D other.txt"]);
+    let shown = rehearse(&repo, &["branch", "-D", "main"]).await;
+    assert_eq!(place(&shown.before, "main"), Some("main: change b"));
+    assert_eq!(place(&shown.after, "main"), None);
+    repo.write("junk.txt", "x\n");
+    let shown = rehearse(&repo, &["clean", "-fd"]).await;
+    assert_eq!(paths(&shown.files), ["D junk.txt"]);
+    repo.write("file.txt", "mine\n");
+    let shown = rehearse(&repo, &["checkout", "--", "file.txt"]).await;
+    assert_eq!(paths(&shown.before.unstaged), ["M file.txt", "U junk.txt"]);
+    assert_eq!(paths(&shown.after.unstaged), ["U junk.txt"]);
+}
+
+#[tokio::test]
+async fn stashes_picks_switches_and_tags() {
+    let repo = TestRepo::diverged();
+    repo.write("file.txt", "a\nTOPIC\nmine\n");
+    let shown = rehearse(&repo, &["stash"]).await;
+    assert!(shown.after.unstaged.is_empty());
+    assert!(shown.after.pointers.iter().any(|p| p.name == "refs/stash"));
+    repo.git(&["stash", "-q"]);
+    let shown = rehearse(&repo, &["stash", "pop"]).await;
+    assert_eq!(paths(&shown.after.unstaged), ["M file.txt"]);
+    let shown = rehearse(&repo, &["switch", "main"]).await;
+    assert_eq!(shown.after.branch.as_deref(), Some("main"));
+    let shown = rehearse(&repo, &["tag", "v1"]).await;
+    assert_eq!(place(&shown.after, "v1"), Some("topic: change b"));
+    repo.git(&["switch", "-q", "main"]);
+    let shown = rehearse(&repo, &["cherry-pick", "topic~1"]).await;
+    assert_eq!(subjects(&shown.after)[0], "topic: add other");
+    let shown = rehearse(&repo, &["revert", "--no-edit", "HEAD"]).await;
+    assert!(subjects(&shown.after)[0].starts_with("Revert"));
+}
+
+#[tokio::test]
+async fn asks_the_remote_without_moving_anything() {
+    let repo = TestRepo::new();
+    let remote = repo.with_remote();
+    repo.colleague_pushes(&remote, "theirs.txt", "x\n", "theirs");
+    let shown = rehearse(&repo, &["fetch"]).await;
+    assert_eq!(place(&shown.before, "origin/main"), Some("base"));
+    assert_eq!(place(&shown.after, "origin/main"), Some("theirs"));
+    assert_eq!(place(&shown.after, "heads/main"), Some("base"));
+    let shown = rehearse(&repo, &["pull"]).await;
+    assert_eq!(place(&shown.after, "heads/main"), Some("theirs"));
+    assert_eq!(paths(&shown.files), ["A theirs.txt"]);
+
+    repo.git(&["switch", "-q", "-c", "topic"]);
+    repo.write("mine.txt", "x\n");
+    repo.commit("mine");
+    let shown = rehearse(&repo, &["push", "origin", "topic"]).await;
+    assert_eq!(place(&shown.after, "origin/topic"), Some("mine"));
+    assert_eq!(
+        repo.git(&["ls-remote", remote.to_str().unwrap(), "topic"]),
+        ""
+    );
+    let shown = rehearse(&repo, &["push", "origin", "main~5:main"]).await;
+    assert!(shown.fails.is_some());
+}
+
+#[tokio::test]
+async fn starts_no_program_that_an_agent_brings_along() {
+    let repo = TestRepo::diverged();
+    let trap = repo.path.with_file_name("trap");
+    let touch = format!("touch '{}'", trap.display());
+    let editor = format!("core.editor={touch}");
+    let alias = format!("alias.boom=!{touch}");
+    for args in [
+        &["rebase", "--exec", &touch, "main"] as &[&str],
+        &["-c", &editor, "commit", "--amend"],
+        &["-c", &alias, "commit", "-m", "x"],
+        &["rebase", "-i", "HEAD~1"],
+    ] {
+        let shown = rehearse(&repo, args).await;
+        assert_eq!(
+            shown.unknown.as_deref(),
+            Some("starts_programs"),
+            "{args:?}"
+        );
+    }
+    // Settings of the project that start something are left out of the copy.
+    for name in ["filter.trap.smudge", "core.fsmonitor", "merge.trap.driver"] {
+        repo.git(&["config", name, &touch]);
+    }
+    repo.git(&["config", "core.hooksPath", repo.path.to_str().unwrap()]);
+    let mut wish = wish(&repo, &["commit", "--allow-empty", "-m", "x"]);
+    let shown = repo.engine().rehearse_wish(&wish).await.unwrap().unwrap();
+    assert_eq!(subjects(&shown.after)[0], "x");
+    wish.editor = true;
+    let shown = repo.engine().rehearse_wish(&wish).await.unwrap().unwrap();
+    assert!(shown.unknown.is_some());
+}
+
+#[tokio::test]
+async fn understands_where_a_command_works() {
+    let repo = TestRepo::new();
+    repo.write("sub/a.txt", "a\n");
+    let mut inside = wish(&repo, &["-C", "sub", "add", "a.txt"]);
+    let shown = repo.engine().rehearse_wish(&inside).await.unwrap().unwrap();
+    assert_eq!(paths(&shown.after.staged), ["A sub/a.txt"]);
+    let whole = repo.path.join("sub/a.txt");
+    let shown = rehearse(&repo, &["add", whole.to_str().unwrap()]).await;
+    assert_eq!(paths(&shown.after.staged), ["A sub/a.txt"]);
+    // A message from the standard input.
+    repo.git(&["add", "."]);
+    inside.args = ["commit", "-F", "-"].map(str::to_owned).to_vec();
+    inside.input = b"from the input".to_vec();
+    let shown = repo.engine().rehearse_wish(&inside).await.unwrap().unwrap();
+    assert_eq!(subjects(&shown.after)[0], "from the input");
+    // Another repository is none of our business.
+    let other = TestRepo::new();
+    let elsewhere = wish(&other, &["commit", "--allow-empty", "-m", "x"]);
+    assert_eq!(repo.engine().rehearse_wish(&elsewhere).await.unwrap(), None);
+    let failing = rehearse(&repo, &["merge", "nowhere"]).await;
+    assert!(failing.fails.unwrap().contains("nowhere"));
+}

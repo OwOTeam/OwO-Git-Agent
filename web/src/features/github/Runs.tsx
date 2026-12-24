@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight, Play, RotateCcw, Square, Workflow as WorkflowIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Hammer, Play, RotateCcw, Square, Workflow as WorkflowIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { JobLog, RunJob, Workflow } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { Resource } from '../../lib/useResource';
+import { useWork } from '../../logic/handover';
 import type { HubProps } from '../../logic/hosting';
 import { isOver, useRun, useRuns, type RunsState } from '../../logic/runs';
 import { useKit } from '../../parts/kit';
@@ -107,6 +108,7 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
   const duration = useDuration();
   const state = useRun(hub, id, onChanged);
   const { detail, busy } = state;
+  const work = useWork(hub.project);
   if (!detail.data) return detail.error ? <Problem error={detail.error} onRetry={detail.reload} /> : <Loading />;
   const { run } = detail.data;
   return (
@@ -122,6 +124,11 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
           <span className={names.mono}>{run.commit.slice(0, 8)}</span> · {run.actor} · {dateTime(run.started_at)}
         </p>
         <div className={names.row}>
+          {run.state === 'failed' && (
+            <Button icon={Hammer} onClick={() => work.run(run, state.jobs, hub.status.branch)}>
+              {t('work.fix')}
+            </Button>
+          )}
           {hub.repository.can_write && isOver(run.state) && (
             <>
               {state.canRerunFailed && (

@@ -246,12 +246,16 @@ test('keeps several keys apart, with a name and credit for each', async ({ page,
   await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), default_provider: 'deepseek' });
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).first().click();
-  await page.getByRole('tab', { name: 'AI models' }).click();
-  const keys = page.getByRole('list', { name: 'Keys' });
+  const openKeys = async () => {
+    await page.getByRole('tab', { name: 'AI services' }).click();
+    await page.getByRole('button', { name: 'Set up DeepSeek' }).click();
+  };
+  await openKeys();
+  const keys = page.getByRole('list', { name: 'Keys', exact: true });
   // With only one there is nothing to choose, and the form asks for no other.
   await expect(keys.getByText('Default key')).toBeVisible();
   await expect(keys.getByRole('radio')).toHaveCount(0);
-  await expect(page.getByLabel('API key')).toHaveCount(0);
+  await expect(page.getByLabel('API key', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Add key' }).click();
   const top = dialog(page);
@@ -275,6 +279,7 @@ test('keeps several keys apart, with a name and credit for each', async ({ page,
   expect(await page.content()).not.toContain('second-test-key');
 
   // Every key has its own credit, and every currency.
+  await dialog(page).getByRole('button', { name: 'Close' }).click();
   await page.getByRole('tab', { name: 'Usage' }).click();
   const list = page.getByRole('list', { name: 'Credit' });
   await expect(list.getByRole('listitem')).toHaveCount(4);
@@ -287,7 +292,7 @@ test('keeps several keys apart, with a name and credit for each', async ({ page,
   await check(page, `${ui}-quota-keys`);
 
   // Deleting asks first, and the next key takes over.
-  await page.getByRole('tab', { name: 'AI models' }).click();
+  await openKeys();
   await keys.getByRole('button', { name: 'Delete “Work”' }).click();
   await page.getByRole('button', { name: 'Forget key' }).last().click();
   await expect(keys.getByRole('listitem')).toHaveCount(1);

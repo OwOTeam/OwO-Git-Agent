@@ -1,6 +1,7 @@
-import { CircleCheck, CircleDot, CircleSlash, MessageSquare, Plus, RotateCcw } from 'lucide-react';
+import { CircleCheck, CircleDot, CircleSlash, Hammer, MessageSquare, Plus, RotateCcw } from 'lucide-react';
 import type { Issue } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { useWork } from '../../logic/handover';
 import type { HubProps } from '../../logic/hosting';
 import { useIssue, useIssues, type IssuesState } from '../../logic/issues';
 import { useKit } from '../../parts/kit';
@@ -117,6 +118,7 @@ function IssueView({ hub, number, onChanged }: { hub: HubProps; number: number; 
   const { Button, Loading, Problem, Tag, names } = useKit();
   const state = useIssue(hub, number, onChanged);
   const { detail, busy } = state;
+  const work = useWork(hub.project);
   const issue = detail.data;
   if (!issue) return detail.error ? <Problem error={detail.error} onRetry={detail.reload} /> : <Loading />;
   return (
@@ -139,6 +141,9 @@ function IssueView({ hub, number, onChanged }: { hub: HubProps; number: number; 
         <div className={names.row}>
           {issue.state === 'open' ? (
             <>
+              <Button icon={Hammer} onClick={() => work.issue(issue)}>
+                {t('work.start')}
+              </Button>
               <Button icon={CircleCheck} busy={busy === 'complete'} onClick={() => void state.change('complete')}>
                 {t('issue.complete')}
               </Button>

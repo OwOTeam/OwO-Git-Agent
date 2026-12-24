@@ -5,6 +5,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use owo_git_domain::git_command::Operation;
 use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 
@@ -43,6 +44,29 @@ impl Git {
             .await
             .unwrap_or_default();
         self.store_backup(action, &branch, &head).await
+    }
+
+    /// Before an agent does something the user has agreed to, or did not want
+    /// to be asked about. What only adds something needs no way back.
+    pub async fn keep_before(&self, operation: Operation, args: &[String]) -> Result<()> {
+        use Operation::{Branch, Commit, Fetch, Push, Stage, Tag};
+        if matches!(operation, Stage | Fetch | Push | Tag) {
+            return Ok(());
+        }
+        if operation == Branch {
+            let named = |name: &String| args.contains(name);
+            for branch in self.branches().await? {
+                if !branch.remote && named(&branch.name) {
+                    self.backup_branch(&branch.name).await?;
+                }
+            }
+            return Ok(());
+        }
+        self.backup("task").await?;
+        if operation != Commit && self.head().await.is_some() {
+            self.keep_for_later().await?;
+        }
+        Ok(())
     }
 
     pub(super) async fn backup_branch(&self, branch: &str) -> Result<()> {

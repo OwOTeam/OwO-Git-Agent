@@ -1,4 +1,4 @@
-//! Writes points in time as RFC 3339 in UTC. The clock itself is read outside.
+//! Writes points in time as RFC 3339 in UTC, and reads them. The clock itself is read outside.
 
 /// Formats seconds since 1970, such as `2026-12-24T09:30:00Z`.
 pub fn rfc3339(seconds: i64) -> String {
@@ -18,19 +18,45 @@ pub fn rfc3339_from_git(seconds: &str) -> String {
 /// The first second of a day such as `2026-12-24`, in UTC. `None` if there is
 /// no such day.
 pub fn day_start(text: &str) -> Option<i64> {
-    let mut parts = text.splitn(3, '-').map(|part| part.parse::<i64>().ok());
-    let (year, month, day) = (parts.next()??, parts.next()??, parts.next()??);
-    if !(1970..=9999).contains(&year) || !(1..=12).contains(&month) {
+    let start = seconds(&format!("{text}T00:00:00Z"))?;
+    (text.len() == 10 && start >= 0).then_some(start)
+}
+
+/// Seconds since 1970 of a text such as `2026-12-24T09:30:00.5+01:00`.
+/// Fractions of a second are left out.
+pub fn seconds(text: &str) -> Option<i64> {
+    let number = |from: usize, to: usize| text.get(from..to)?.parse::<i64>().ok();
+    let marks = [(4, '-'), (7, '-'), (10, 'T'), (13, ':'), (16, ':')];
+    if !marks
+        .iter()
+        .all(|(at, mark)| text[..].chars().nth(*at) == Some(*mark))
+    {
         return None;
     }
-    // The opposite of `date` below.
-    let shifted = if month <= 2 { year - 1 } else { year };
-    let (era, year_of_era) = (shifted.div_euclid(400), shifted.rem_euclid(400));
+    let (year, month, day) = (number(0, 4)?, number(5, 7)?, number(8, 10)?);
+    let (hour, minute, second) = (number(11, 13)?, number(14, 16)?, number(17, 19)?);
+    let zone = text
+        .get(19..)?
+        .trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
+    let offset = match zone.split_at_checked(1)? {
+        ("Z", "") => 0,
+        (sign @ ("+" | "-"), distance) => {
+            let (hours, minutes) = distance.split_once(':')?;
+            let minutes = hours.parse::<i64>().ok()? * 60 + minutes.parse::<i64>().ok()?;
+            if sign == "-" { -minutes } else { minutes }
+        }
+        _ => return None,
+    };
+    // The reverse of `date`, with years that start in March.
+    let shifted = year - i64::from(month <= 2);
     let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    let start = (era * 146_097 + day_of_era - 719_468) * 86_400;
-    // February 30 would be a day in March.
-    (rfc3339(start)[..10] == *text).then_some(start)
+    let days = shifted * 365 + shifted.div_euclid(4) - shifted.div_euclid(100)
+        + shifted.div_euclid(400)
+        + day_of_year
+        - 719_468;
+    let at = days * 86_400 + hour * 3600 + minute * 60 + second - offset * 60;
+    // A day such as February 30 would come out as another one.
+    (date(days) == (year, month, day)).then_some(at)
 }
 
 /// Year, month and day of a day counted from 1970-01-01, by the usual
@@ -69,6 +95,7 @@ mod tests {
             (-1, "1969-12-31T23:59:59Z"),
         ] {
             assert_eq!(rfc3339(seconds), text);
+            assert_eq!(super::seconds(text), Some(seconds));
         }
         assert_eq!(rfc3339_from_git("x"), "1970-01-01T00:00:00Z");
     }
@@ -89,6 +116,21 @@ mod tests {
             "2026-12-24T",
         ] {
             assert_eq!(day_start(wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn reads_zones_and_refuses_what_is_no_time() {
+        assert_eq!(seconds("2026-12-24T10:30:00.25+01:00"), Some(1_798_104_600));
+        assert_eq!(seconds("2026-12-24T04:30:00-05:00"), Some(1_798_104_600));
+        for wrong in [
+            "",
+            "2026-12-24",
+            "2026-02-30T00:00:00Z",
+            "2026-12-24T09:30:00",
+            "zwölf",
+        ] {
+            assert_eq!(seconds(wrong), None, "{wrong}");
         }
     }
 }

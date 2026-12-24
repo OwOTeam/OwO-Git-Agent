@@ -123,9 +123,55 @@ pub(super) const CODES: &[Code] = &[
         "The provider did not accept the request",
     ),
     code(
+        40_215,
+        "chatgpt_sign_in_failed",
+        "The sign-in with ChatGPT was not completed",
+    ),
+    code(
+        40_216,
+        "chatgpt_declined",
+        "ChatGPT was not allowed to share the plan",
+    ),
+    code(
+        40_217,
+        "chatgpt_signed_out",
+        "Nobody is signed in with ChatGPT",
+    ),
+    code(
+        40_218,
+        "chatgpt_limit",
+        "The limit of the ChatGPT plan or of this program is reached",
+    ),
+    code(
+        40_219,
+        "chatgpt_not_eligible",
+        "The ChatGPT account cannot be used for this",
+    ),
+    code(
         40_501,
         "claude_failed",
         "The Claude app could not open the conversation",
+    ),
+    code(40_502, "agent_failed", "The agent stopped with a problem"),
+    code(
+        40_503,
+        "agent_signed_out",
+        "Nobody is signed in to the agent",
+    ),
+    code(
+        40_504,
+        "agent_limit_reached",
+        "The limit of the subscription is reached",
+    ),
+    code(
+        40_505,
+        "agent_unreachable",
+        "The agent cannot reach its model",
+    ),
+    code(
+        40_506,
+        "task_check_failed",
+        "The check could not be started",
     ),
     code(
         40_601,
@@ -146,5 +192,16 @@ pub(super) const CODES: &[Code] = &[
         40_604,
         "update_incomplete",
         "Something is missing in the new version",
+    ),
+    code(
+        40_605,
+        "mcp_unreachable",
+        "The MCP server cannot be reached",
+    ),
+    code(40_606, "mcp_failed", "The MCP server reported a problem"),
+    code(
+        40_607,
+        "mcp_refused",
+        "The MCP server does not accept the token",
     ),
 ];

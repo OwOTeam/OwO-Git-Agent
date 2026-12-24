@@ -14,15 +14,19 @@ export function useUsage() {
   const [editing, edit] = useState<ModelUsage | null>(null);
   const [day, choose] = useState<string | null>(null);
   const offset = -new Date().getTimezoneOffset();
-  const usage = useResource(`usage:${period}`, () => api.get<Usage>('/usage', { days: period, offset }), 60_000);
-  const loadYear = () => api.get<Usage>('/usage', { days: daysShown(today(offset)), offset });
-  const year = useResource('usage:year', loadYear, 60_000);
-  const loadDay = () => api.get<UsageDay>('/usage/day', { day: day!, offset });
-  const detail = useResource(day && `usage:${day}`, loadDay, 60_000);
+  /** Either the models with a key, or the agents with their subscriptions. */
+  const [agents, setAgents] = useState(false);
+  const load = (days: number) => api.get<Usage>('/usage', { days, offset, agents });
+  const usage = useResource(`usage:${period}:${agents}`, () => load(period), 60_000);
+  const year = useResource(`usage:year:${agents}`, () => load(daysShown(today(offset))), 60_000);
+  const loadDay = () => api.get<UsageDay>('/usage/day', { day: day!, offset, agents });
+  const detail = useResource(day && `usage:${day}:${agents}`, loadDay, 60_000);
   const providers = useResource('providers', () => api.get<Provider[]>('/providers'));
   return {
     period,
     setPeriod,
+    agents,
+    setAgents,
     usage,
     year,
     /** The day that is looked at, instead of the period. */
@@ -30,7 +34,7 @@ export function useUsage() {
     choose,
     detail,
     /** Models on this computer cost nothing, so there is only their work to show. */
-    measure: measure ?? (year.data?.total.cost ? 'cost' : 'tokens'),
+    measure: agents ? ('tokens' as const) : (measure ?? (year.data?.total.cost ? 'cost' : 'tokens')),
     setMeasure,
     editing,
     edit,
@@ -39,7 +43,7 @@ export function useUsage() {
       edit(null);
       void Promise.all([usage.reload(), year.reload(), day && detail.reload()]);
     },
-    nameOf: (id: string) => providers.data?.find((item) => item.id === id)?.name ?? id,
+    nameOf: (id: string) => ({ 'claude-code': 'Claude Code', codex: 'Codex' })[id] ?? providers.data?.find((item) => item.id === id)?.name ?? id,
   };
 }
 

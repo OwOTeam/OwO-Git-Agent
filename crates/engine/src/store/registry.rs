@@ -99,6 +99,7 @@ pub fn new_entry(root: &Path) -> RepoEntry {
         logo: LogoChoice::Auto,
         wiki: None,
         chat_model: None,
+        check: None,
         path,
     }
 }

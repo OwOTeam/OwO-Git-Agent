@@ -42,7 +42,15 @@ export class Client {
   }
 
   /** `path` as in the contract; `values` fill its gaps, the rest is the query. */
-  async call(method: Method, path: string, values: Record<string, string> = {}, body?: unknown, headers = {}) {
+  async call(
+    method: Method,
+    path: string,
+    values: Record<string, string> = {},
+    body?: unknown,
+    headers = {},
+    /** Each line of a stream, as soon as it is there. */
+    onLine?: (line: Record<string, unknown>) => Promise<unknown>,
+  ) {
     this.used.add(`${method} ${path}`);
     const query = new URLSearchParams();
     let url = path;
@@ -55,7 +63,7 @@ export class Client {
       headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const text = await response.text();
+    const text = onLine ? await follow(response, onLine) : await response.text();
     const kind = response.headers.get('content-type') ?? '';
     if (kind === 'application/octet-stream') {
       expect(contract.paths[path][method].responses[200].content).toHaveProperty([kind]);
@@ -79,4 +87,18 @@ export class Client {
       headers: response.headers,
     };
   }
+}
+
+async function follow(response: Response, onLine: (line: Record<string, unknown>) => Promise<unknown>) {
+  let text = '';
+  let done = 0;
+  const decoder = new TextDecoder();
+  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+    text += decoder.decode(chunk, { stream: true });
+    for (let end = text.indexOf('\n', done); end >= 0; end = text.indexOf('\n', done)) {
+      await onLine(JSON.parse(text.slice(done, end)));
+      done = end + 1;
+    }
+  }
+  return text;
 }

@@ -1,7 +1,10 @@
 // Mirrors `docs/api/openapi.json`. The browser tests check real answers
 // against that file.
 
-import type { AnswerSource, Label, Updates } from './moreTypes';
+import type { Label, Updates } from './moreTypes';
+
+export type * from './taskTypes';
+import type { Rehearsing } from './taskTypes';
 
 export interface ErrorBody {
   code: string;
@@ -29,6 +32,8 @@ export interface Project {
   wiki: string | null;
   /** Answers questions about this project. Null: the usual model. */
   chat_model: ModelChoice | null;
+  /** Runs after a task of an agent. */
+  check: TaskCheck | null;
 }
 
 export interface ModelChoice {
@@ -269,6 +274,10 @@ export interface Settings {
   commit_language: Language;
   fetch_minutes: number;
   default_provider: string | null;
+  /** Offered first for a task. */
+  default_agent: 'claude' | 'codex' | null;
+  /** Shows what an agent will do with Git, and asks before it happens. */
+  rehearse: Rehearsing;
   /** Ask before every action in the view of changes. */
   confirm_changes: boolean;
   guide_done: boolean;
@@ -302,6 +311,8 @@ export interface Provider {
   needs_key: boolean;
   variable: string | null;
   primary: boolean;
+  /** Paid by a plan. The user signs in, and there is no key. */
+  plan: boolean;
   current_url: string;
   current_model: string;
   /** Of the key in use. */
@@ -368,28 +379,15 @@ export interface Hit {
   at: string;
 }
 
-export interface ChatMessage {
-  speaker: 'user' | 'assistant';
-  text: string;
-  /** Null for the user, and for answers of older versions. */
-  source?: AnswerSource | null;
-}
-
 /** Which picture stands for a project. */
 export type LogoChoice = { kind: 'auto' } | { kind: 'language' } | { kind: 'file'; path: string };
 
-export interface ProjectLogo {
-  /** Best first. */
-  candidates: string[];
-  path: string | null;
-  /** Several designs were found and nobody has chosen yet. */
-  undecided: boolean;
-  /** Most frequent file ending. */
-  language: string | null;
-}
 
 export type * from './hosting';
 export type * from './signing';
 export type * from './skills';
 export type * from './wiki';
+import type { TaskCheck } from './taskTypes';
+
+export * from './chatTypes';
 export * from './moreTypes';

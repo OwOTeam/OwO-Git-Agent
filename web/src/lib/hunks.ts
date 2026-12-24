@@ -1,4 +1,4 @@
-import type { Hunk } from '../api/types';
+import type { FileDiff, Hunk } from '../api/types';
 
 export interface Part {
   /** Number of the first line in the file, counted from one. */
@@ -22,4 +22,14 @@ export function offsetOf(hunk: Hunk, index: number): number {
     if (line.kind === 'context' || line.kind === 'added') offset += line.text.length + 1;
   }
   return offset;
+}
+
+/** Numbers the lines the way the file does, if only a part of it was compared. Such a part may end without a line break. */
+export function shiftLines(diff: FileDiff, by: number): FileDiff {
+  const move = (number: number | null) => number && number + by;
+  const shift = (hunk: Hunk): Hunk => ({
+    ...hunk,
+    lines: hunk.lines.filter((line) => line.kind !== 'no_newline').map((line) => ({ ...line, old_no: move(line.old_no), new_no: move(line.new_no) })),
+  });
+  return { ...diff, hunks: diff.hunks.map(shift) };
 }

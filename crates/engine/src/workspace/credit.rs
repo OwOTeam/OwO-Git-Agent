@@ -39,11 +39,16 @@ pub struct DayCredit {
 
 impl Workspace {
     /// `day` is such as `2026-12-24`, for a clock that is `offset` minutes ahead
-    /// of UTC.
-    pub async fn usage_day(&self, day: &str, offset: i64) -> Result<DayView> {
+    /// of UTC. Agents have a subscription, so there is no credit to show.
+    pub async fn usage_day(&self, day: &str, offset: i64, agents: bool) -> Result<DayView> {
         check_offset(offset)?;
         let start = day_start(day).ok_or_else(|| EngineError::new("bad_request", "day"))?;
         let from = start - offset * 60;
+        let usage = self.usage_between(start, start, offset, agents)?;
+        if agents {
+            let credit = Vec::new();
+            return Ok(DayView { usage, credit });
+        }
         let mut names = BTreeMap::new();
         let mut credit = Vec::new();
         for spec in PROVIDERS {
@@ -58,10 +63,7 @@ impl Workspace {
         }
         credit.extend(self.reported(&names, from)?);
         credit.sort_by(|one, other| one.name.cmp(&other.name));
-        Ok(DayView {
-            usage: self.usage_between(start, start, offset)?,
-            credit,
-        })
+        Ok(DayView { usage, credit })
     }
 
     /// From what the providers answered on that day.

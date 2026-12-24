@@ -23,10 +23,16 @@ struct UsageQuery {
     days: i64,
     /// Minutes the clock of the user is ahead of UTC.
     offset: i64,
+    /// What the agents used, instead of the models.
+    #[serde(default)]
+    agents: bool,
 }
 
 async fn usage(State(app): State<App>, Query(query): Query<UsageQuery>) -> Reply<UsageView> {
-    reply(app.workspace.usage(query.days, query.offset)?)
+    reply(
+        app.workspace
+            .usage(query.days, query.offset, query.agents)?,
+    )
 }
 
 #[derive(Deserialize)]
@@ -36,10 +42,16 @@ struct DayQuery {
     day: String,
     /// As above.
     offset: i64,
+    #[serde(default)]
+    agents: bool,
 }
 
 async fn usage_day(State(app): State<App>, Query(query): Query<DayQuery>) -> Reply<DayView> {
-    reply(app.workspace.usage_day(&query.day, query.offset).await?)
+    reply(
+        app.workspace
+            .usage_day(&query.day, query.offset, query.agents)
+            .await?,
+    )
 }
 
 #[derive(Deserialize)]

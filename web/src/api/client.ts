@@ -1,5 +1,5 @@
 import { hasUnsavedText } from '../lib/unsaved';
-import type { ErrorBody } from './types';
+import type { AssistEvent, ErrorBody } from './types';
 
 /** An error from the service. The interface translates `code`. */
 export class ApiError extends Error {
@@ -140,6 +140,7 @@ export async function follow<T>(
   body: unknown,
   onText: (text: string) => void,
   signal?: AbortSignal,
+  onEvent: (event: AssistEvent) => void = () => {},
 ): Promise<T> {
   const response = await send('POST', path, body, signal);
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -157,6 +158,7 @@ export async function follow<T>(
         if (event.type === 'text') onText((text += event.text));
         else if (event.type === 'done') return event.result as T;
         else if (event.type === 'error') throw fromBody(event.error, '');
+        else onEvent(event as AssistEvent);
       }
     }
   } catch (error) {

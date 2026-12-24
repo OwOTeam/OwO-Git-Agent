@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Pretends to be `codex app-server`. The text of a turn decides what happens."""
+import json, subprocess, sys
+
+def send(**message):
+    print(json.dumps(message), flush=True)
+
+def tell(method, **params):
+    send(method=method, params=params)
+
+def item(**fields):
+    tell("item/started", item=fields)
+    return fields
+
+def end(status="completed", **more):
+    tell("turn/completed", turn={"id": "turn", "status": status, **more})
+
+def say(text):
+    tell("item/completed", item={"id": "m", "type": "agentMessage", "text": text})
+
+if sys.argv[1:2] == ["mcp"]:
+    sys.exit()
+
+waiting = None
+sandbox = None
+for line in sys.stdin:
+    message = json.loads(line)
+    method, params = message.get("method"), message.get("params") or {}
+    if method == "account/read":
+        send(id=message["id"], result={"account": {"type": "chatgpt", "planType": "plus"}})
+    elif method == "account/rateLimits/read":
+        window = {"usedPercent": 85, "windowDurationMins": 10080, "resetsAt": 4102444800}
+        send(id=message["id"], result={"rateLimits": {"primary": window, "secondary": None}})
+    elif method in ("thread/start", "thread/resume"):
+        sandbox = params["sandbox"]
+        send(id=message["id"], result={"thread": {"id": params.get("threadId", "thread")}, "model": "test"})
+    elif method == "turn/start":
+        send(id=message["id"], result={})
+        tell("turn/started", turn={"id": "turn"})
+        text = params["input"][0]["text"]
+        if text.startswith("write"):
+            waiting = item(id="f", type="fileChange", changes=[{"path": "hello.txt"}])
+            send(id=99, method="item/fileChange/requestApproval", params={"itemId": "f"})
+        elif text.startswith("wait"):
+            item(id="c", type="commandExecution", command="sleep 100")
+        elif text.startswith("push"):
+            code = subprocess.run(["git", "-C", ".", "push", "origin", "HEAD:other"], capture_output=True).returncode
+            say(f"push {'worked' if code == 0 else 'refused'}")
+            end()
+        elif text.startswith("The check of this project failed"):
+            # Learns from what it hears.
+            open("fixed.txt", "a").write("x\n")
+            say("fixed")
+            end()
+        elif text.startswith("fail"):
+            end("failed", error={"message": "too much", "codexErrorInfo": "usageLimitExceeded"})
+        else:
+            open("made.txt", "w").write("x\n")
+            say(f"{params['threadId']} {sandbox}")
+            tell("thread/tokenUsage/updated", tokenUsage={"last": {"inputTokens": 10, "cachedInputTokens": 4, "outputTokens": 2}})
+            end()
+    elif method == "turn/interrupt":
+        send(id=message["id"], result={})
+        end("interrupted")
+    elif message.get("id") == 99:
+        accepted = message["result"]["decision"] == "accept"
+        if accepted:
+            open("hello.txt", "w").write("hello\n")
+        tell("item/completed", item={**waiting, "status": "completed" if accepted else "declined"})
+        say("done" if accepted else "refused")
+        end()
+    elif "id" in message:
+        send(id=message["id"], result={})

@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Pretends to be `claude`. The words of the user decide what happens. It asks
+for permission through the tools of the program, as the real one does."""
+import json, subprocess, sys, urllib.request
+
+args = sys.argv[1:]
+value = lambda name: args[args.index(name) + 1] if name in args else None
+
+def send(**message):
+    print(json.dumps(message), flush=True)
+
+if args[:2] == ["auth", "status"]:
+    print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}, indent=2))
+    sys.exit()
+if "/usage" in args:
+    limits = [
+        {"kind": "session", "group": "session", "percent": 36, "resets_at": "2100-01-01T00:00:00Z", "scope": None},
+        {"kind": "weekly_all", "group": "weekly", "percent": 88, "resets_at": "2100-01-03T00:00:00Z", "scope": None},
+    ]
+    send(type="assistant", message={"content": []}, usage_report={"rate_limits": {"limits": limits}})
+    sys.exit()
+if args[:1] == ["mcp"]:
+    sys.exit(1 if args[1] == "get" else 0)
+
+server = json.load(open(value("--mcp-config")))["mcpServers"]["owo"]
+
+def tool(name, **arguments):
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+    request = urllib.request.Request(server["url"], json.dumps(body).encode(), {"content-type": "application/json", **server["headers"]})
+    return json.load(urllib.request.urlopen(request))["result"]["content"][0]["text"]
+
+def say(*blocks):
+    send(type="assistant", message={"content": list(blocks)})
+
+for line in sys.stdin:
+    message = json.loads(line)
+    if message["type"] == "control_request":
+        send(type="result", subtype="error_during_execution", is_error=True)
+        continue
+    text = message["message"]["content"]
+    send(type="system", subtype="init", session_id=value("--resume") or "conversation")
+    if text.startswith("offline"):
+        for attempt in range(1, 5):
+            send(type="system", subtype="api_retry", attempt=attempt, error_status=None)
+        continue
+    if text.startswith("git "):
+        # Through whatever stands for `git` in the path, as a shell would.
+        for number, line in enumerate(text.splitlines()):
+            block = {"type": "tool_use", "id": f"g{number}", "name": "Bash", "input": {"command": line}}
+            say(block)
+            answer = json.loads(tool("approve", tool_name="Bash", tool_use_id=block["id"], input=block["input"]))
+            done = answer["behavior"] == "allow" and subprocess.run(line, shell=True, capture_output=True, text=True)
+            failed = not done or done.returncode != 0
+            send(type="user", message={"content": [{"type": "tool_result", "tool_use_id": block["id"], "is_error": failed}]})
+            say({"type": "text", "text": f"{'failed' if failed else 'worked'} {done.stderr.strip() if done and failed else ''}".strip()})
+        send(type="result", subtype="success", is_error=False, result="", modelUsage={})
+        continue
+    branch = json.loads(tool("project_status"))["status"]["branch"]
+    say({"type": "text", "text": f"I am on **{branch}**."})
+    say({"type": "tool_use", "id": "t1", "name": "Write", "input": {"file_path": "greeting.ts", "content": "x"}})
+    answer = json.loads(tool("approve", tool_name="Write", tool_use_id="t1", input={"file_path": "greeting.ts"}))
+    allowed = answer["behavior"] == "allow"
+    if allowed:
+        words = "Hello" if text.startswith("Please") else text.splitlines()[-1]
+        open("greeting.ts", "w").write(f"export const greeting = '{words}';\n")
+    send(type="user", message={"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": not allowed}]})
+    say({"type": "text", "text": "The greeting is there." if allowed else answer["message"]})
+    usage = {"inputTokens": 1200, "outputTokens": 340, "cacheReadInputTokens": 8000, "cacheCreationInputTokens": 0}
+    send(type="result", subtype="success", is_error=False, result="", modelUsage={"claude-test": usage})

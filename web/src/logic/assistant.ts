@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { Answered, Chat, ChatMessage, ChatSummary, Project } from '../api/types';
+import type { Answered, AssistEvent, Chat, ChatMessage, ChatQuestion, ChatSummary, Consent, Project, Used } from '../api/types';
 import { useI18n } from '../i18n';
+import { announce } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
-/** Questions about the project. The model reads a snapshot and cannot act. */
+/** What the model has looked up so far, and what it wants to know. */
+export interface Live {
+  used: Used[];
+  asked: { id: string; question: ChatQuestion } | null;
+}
+
+const NOTHING: Live = { used: [], asked: null };
+
+/** Questions about the project. The model looks things up by itself, and asks before it does anything. */
 export function useAssistant(project: Project) {
   const { t, language } = useI18n();
   const { assist, ask: askUser, confirm, fail, notify } = useShell();
@@ -18,6 +27,7 @@ export function useAssistant(project: Project) {
   const [question, setQuestion] = useState('');
   /** Text of the answer that is being written, or `null`. */
   const [answer, setAnswer] = useState<string | null>(null);
+  const [live, setLive] = useState<Live>(NOTHING);
   /** The list of earlier conversations takes the place of the current one. */
   const [listed, setListed] = useState(false);
   const running = useRef<AbortController | null>(null);
@@ -31,6 +41,14 @@ export function useAssistant(project: Project) {
     setMessages(next);
     setQuestion('');
     setAnswer('');
+    setLive(NOTHING);
+    const onEvent = (event: AssistEvent) => {
+      if (event.type === 'tool') setLive(({ used }) => ({ used: [...used, event.used], asked: null }));
+      else if (event.type === 'tool_ended') {
+        setLive(({ used }) => ({ used: used.map((item, at) => (at === used.length - 1 ? { ...item, outcome: event.outcome } : item)), asked: null }));
+      } else if (event.type === 'asks') setLive(({ used }) => ({ used, asked: { id: event.id, question: event.question } }));
+      else if (event.type === 'changed') announce(project.id);
+    };
     // Without an answer the question goes back into the field.
     const giveBack = () => {
       setMessages(messages);
@@ -38,9 +56,9 @@ export function useAssistant(project: Project) {
     };
     try {
       const body = { chat: current?.id ?? null, text: text.trim(), language };
-      const reply = await assist<Answered>(project, 'chat', body, setAnswer, controller.signal);
+      const reply = await assist<Answered>(project, 'chat', body, setAnswer, controller.signal, onEvent);
       if (reply) {
-        setMessages([...next, { speaker: 'assistant', text: reply.text, source: reply.source }]);
+        setMessages([...next, { speaker: 'assistant', text: reply.text, source: reply.source, used: reply.used }]);
         setCurrent(reply.chat);
         void chats.reload();
       } else giveBack();
@@ -50,7 +68,13 @@ export function useAssistant(project: Project) {
     } finally {
       running.current = null;
       setAnswer(null);
+      setLive(NOTHING);
     }
+  };
+  const decide = (consent: Consent) => {
+    const { asked } = live;
+    if (!asked) return Promise.resolve(false);
+    return run(consent, () => api.post(`/chat-questions/${asked.id}`, { consent }));
   };
   const start = () => {
     setCurrent(null);
@@ -114,6 +138,9 @@ export function useAssistant(project: Project) {
     question,
     setQuestion,
     answer,
+    live,
+    decide,
+    deciding: busy,
     ask,
     stop: () => running.current?.abort(),
     start,

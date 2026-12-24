@@ -107,6 +107,9 @@ for (const look of LOOKS) {
     await expect(page.getByRole('dialog')).toBeVisible();
     await check(page, `${ui}-${prefix}-6-settings`);
     await page.getByRole('dialog').getByRole('tab', { name: /AI|KI/ }).click();
+    await expect(page.locator('.rehearse-list')).toBeVisible();
+    await check(page, `${ui}-${prefix}-7-services`);
+    await page.getByRole('button', { name: /^(Add a provider|添加提供商|Anbieter hinzufügen)$/ }).click();
     await expect(page.locator('input[type=password]')).toBeVisible();
     await check(page, `${ui}-${prefix}-7-models`);
   });

@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Bot,
   ChevronLeft,
   Ellipsis,
   FileCode,
@@ -21,6 +22,7 @@ import { onTabKeys } from '../lib/tabKeys';
 import { useAssistant } from '../logic/assistant';
 import { FileView } from '../features/files/FileView';
 import { GitHubView } from '../features/github/GitHubView';
+import { TasksView } from '../features/tasks/TasksView';
 import { WikiView } from '../features/wiki/WikiView';
 import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/project';
 import { useTools } from '../logic/tools';
@@ -44,6 +46,7 @@ const ICONS: Record<Tab, LucideIcon> = {
   history: History,
   branches: GitBranch,
   file: FileCode,
+  tasks: Bot,
   board: SquareKanban,
   wiki: BookOpen,
   github: GitFork,
@@ -187,6 +190,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
             {common && tab === 'file' && file && (
               <FileView key={file.path} project={project} path={file.path} onClose={onCloseFile} />
             )}
+            {common && tab === 'tasks' && <TasksView project={project} onChanged={onChanged} />}
             {common && tab === 'board' && <BoardPane project={project} />}
             {common && tab === 'wiki' && <WikiView {...common} onChanged={onChanged} />}
             {common && tab === 'github' && <GitHubView {...common} />}

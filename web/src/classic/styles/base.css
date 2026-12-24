@@ -206,7 +206,7 @@ input:is([type='checkbox'], [type='radio']) { display: grid; flex: none; place-i
 input[type='radio'] { border-radius: 50%; }
 input:is([type='checkbox'], [type='radio']):checked { border-color: var(--color-primary); background: var(--color-primary); }
 input:is([type='checkbox'], [type='radio']):disabled { border-color: var(--color-border); background: var(--color-surface-container-highest); cursor: not-allowed; }
-input[type='checkbox']:checked::before { width: 10px; height: 5px; margin-top: -3px; border: solid var(--color-on-primary); border-width: 0 0 2px 2px; transform: rotate(-45deg); content: ''; }
+input[type='checkbox']:not(.switch):checked::before { width: 10px; height: 5px; margin-top: -3px; border: solid var(--color-on-primary); border-width: 0 0 2px 2px; transform: rotate(-45deg); content: ''; }
 input[type='radio']:checked::before { width: 8px; height: 8px; border-radius: 50%; background: var(--color-on-primary); content: ''; }
 input:is([type='checkbox'], [type='radio']):checked:disabled { background: var(--color-text-secondary); }
 select.input { padding-inline-end: 32px; background-image: linear-gradient(45deg, transparent 42%, var(--color-text-secondary) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--color-text-secondary) 42% 58%, transparent 58%); background-position: right 18px center, right 13px center; background-repeat: no-repeat; background-size: 6px 6px; appearance: none; }

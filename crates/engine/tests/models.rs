@@ -3,25 +3,29 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::TestRepo;
 use common::server::{FakeServer, chat_reply};
 use owo_git_domain::advice::Strategy;
 use owo_git_domain::model::{AiPolicy, Language, Settings};
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{KeyChange, NewKey, ProviderChange, ProviderView, Workspace};
+use owo_git_engine::workspace::{
+    KeyChange, NewKey, ProviderChange, ProviderView, Rewriting, Workspace,
+};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 struct Fixture {
     repo: TestRepo,
-    workspace: Workspace,
+    workspace: Arc<Workspace>,
     id: String,
     _home: tempfile::TempDir,
 }
 
 async fn fixture(repo: TestRepo, provider: &str, url: &str) -> Fixture {
     let home = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = Arc::new(Workspace::open(Home::isolated_in(home.path())).unwrap());
     let id = workspace.add(&repo.path).await.unwrap().id;
     let change = ProviderChange {
         base_url: url.to_owned(),
@@ -337,4 +341,38 @@ async fn a_provider_can_have_several_keys_with_names() {
     let long = change(&"x".repeat(41), None, false);
     let long = workspace.change_key("deepseek", "main", long).await;
     assert_eq!(long.unwrap_err().code, "bad_request");
+}
+
+#[tokio::test]
+async fn rewrites_a_part_of_a_file_and_shows_the_difference() {
+    let server =
+        FakeServer::streaming(&chat_reply("```py\n  key = \"[[SECRET_1]]\"\n  b = 3\n```")).await;
+    let fixture = fixture(TestRepo::new(), "ollama", &server.url).await;
+    let (progress, _events) = mpsc::channel(16);
+    let wanted = |path: &str| Rewriting {
+        path: path.to_owned(),
+        before: "a = 1\n".to_owned(),
+        text: "  key = \"sk-abcdefghijklmnopqrstuvwxyz\"\n  b = 2\n".to_owned(),
+        after: "c = 4\n".to_owned(),
+        wish: "make b three".to_owned(),
+    };
+    let done = fixture
+        .workspace
+        .rewrite(&fixture.id, wanted("a.py"), &progress);
+    let done = done.await.unwrap();
+    // The secret stays here and comes back where it was.
+    assert_eq!(
+        done.text,
+        "  key = \"sk-abcdefghijklmnopqrstuvwxyz\"\n  b = 3\n"
+    );
+    let (_, body) = server.last_request();
+    assert!(!body.to_string().contains("abcdefghijklmnopqrstuvwxyz"));
+    assert!(body.to_string().contains("make b three"));
+    let lines = &done.diff.hunks[0].lines;
+    assert_eq!(done.diff.path, "a.py");
+    assert_eq!(lines.len(), 5);
+    let secret = fixture
+        .workspace
+        .rewrite(&fixture.id, wanted(".env"), &progress);
+    assert_eq!(secret.await.unwrap_err().code, "ai_sensitive_file");
 }

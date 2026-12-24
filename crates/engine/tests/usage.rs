@@ -121,13 +121,14 @@ async fn every_provider_reports_its_usage_in_its_own_way() {
 async fn failed_and_stopped_requests_are_counted_when_they_reached_the_model() {
     let home = tempfile::tempdir().unwrap();
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = std::sync::Arc::new(workspace);
     let cut = json!({ "choices": [{ "delta": { "content": "x" }, "finish_reason": "length" }],
                       "usage": { "prompt_tokens": 5, "completion_tokens": 3 } });
     let server = FakeServer::streaming(&[cut]).await;
     use_provider(&workspace, "ollama", &server.url, "large").await;
     let error = workspace.test_provider("ollama").await.unwrap_err();
     assert_eq!(error.code, "ai_reply_cut");
-    assert_eq!(workspace.usage(1, 0).unwrap().total.output, 3);
+    assert_eq!(workspace.usage(1, 0, false).unwrap().total.output, 3);
 
     // Refused at the door: nothing was used. The wish for the usage could be
     // the reason, so it is sent once more without.
@@ -137,7 +138,7 @@ async fn failed_and_stopped_requests_are_counted_when_they_reached_the_model() {
     let error = workspace.test_provider("ollama").await.unwrap_err();
     assert_eq!(error.code, "ai_bad_request");
     assert!(server.last_request().1.get("stream_options").is_none());
-    assert_eq!(workspace.usage(1, 0).unwrap().total.requests, 1);
+    assert_eq!(workspace.usage(1, 0, false).unwrap().total.requests, 1);
 
     // The user closed the window: nobody receives the progress.
     let text = json!({ "choices": [{ "delta": { "content": "half" } }] });
@@ -150,7 +151,7 @@ async fn failed_and_stopped_requests_are_counted_when_they_reached_the_model() {
     drop(events);
     let stopped = workspace.ask_about(&id, None, "Why?", Language::English, &progress);
     assert_eq!(stopped.await.unwrap_err().code, "cancelled");
-    let usage = workspace.usage(1, 0).unwrap();
+    let usage = workspace.usage(1, 0, false).unwrap();
     assert_eq!(usage.total.requests, 2);
     assert_eq!(usage.projects.len(), 2);
 }
@@ -159,6 +160,7 @@ async fn failed_and_stopped_requests_are_counted_when_they_reached_the_model() {
 async fn a_project_can_ask_another_model_than_the_usual_one() {
     let home = tempfile::tempdir().unwrap();
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = std::sync::Arc::new(workspace);
     let answer = |text: &str| {
         let choices = json!([{ "delta": { "content": text }, "finish_reason": "stop" }]);
         [json!({ "choices": choices })]
@@ -234,7 +236,7 @@ async fn costs_follow_the_price_of_the_moment_and_the_one_of_the_user() {
     let elsewhere = Some("https://gateway.example.com");
     assert_eq!(used("anthropic", elsewhere, sonnet), None);
     assert_eq!(used("custom", elsewhere, "large"), None);
-    let usage = workspace.usage(7, 120).unwrap();
+    let usage = workspace.usage(7, 120, false).unwrap();
     assert_eq!((usage.total.cost, usage.total.unpriced), (3_000_000, 2));
 
     // A price that is entered later counts for what had none.
@@ -245,12 +247,12 @@ async fn costs_follow_the_price_of_the_moment_and_the_one_of_the_user() {
         output: 20,
     };
     workspace.set_price("custom", "large", Some(price)).unwrap();
-    let usage = workspace.usage(7, 120).unwrap();
+    let usage = workspace.usage(7, 120, false).unwrap();
     assert_eq!((usage.total.cost, usage.total.unpriced), (3_012_000, 1));
     let custom = usage.models.iter().find(|item| item.provider == "custom");
     assert!(custom.unwrap().own_price);
     workspace.set_price("custom", "large", None).unwrap();
-    assert_eq!(workspace.usage(7, 120).unwrap().total.unpriced, 2);
+    assert_eq!(workspace.usage(7, 120, false).unwrap().total.unpriced, 2);
 
     // A line that was cut off does not hide the others.
     let file = std::fs::read_dir(folder.path().join("usage")).unwrap();
@@ -259,6 +261,9 @@ async fn costs_follow_the_price_of_the_moment_and_the_one_of_the_user() {
     assert_eq!(text.lines().count(), 3);
     text.push_str("{\"at\":17");
     std::fs::write(&file, text).unwrap();
-    assert_eq!(workspace.usage(7, 120).unwrap().total.requests, 3);
-    assert_eq!(workspace.usage(0, 0).unwrap_err().code, "bad_request");
+    assert_eq!(workspace.usage(7, 120, false).unwrap().total.requests, 3);
+    assert_eq!(
+        workspace.usage(0, 0, false).unwrap_err().code,
+        "bad_request"
+    );
 }

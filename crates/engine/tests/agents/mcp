@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Pretends to be an MCP server. `old` only knows the way before 2026-07-28."""
+import json, os, sys
+
+old = sys.argv[1] == "old"
+ready = False
+
+def answer(message, **fields):
+    print(json.dumps({"jsonrpc": "2.0", "id": message["id"], **fields}), flush=True)
+
+print("a notice that is no message", flush=True)
+for line in sys.stdin:
+    message = json.loads(line)
+    if "method" not in message:
+        assert message["id"] == 900 and message["error"]["code"] == -32601
+        continue
+    method, params = message["method"], message.get("params", {})
+    if method == "notifications/initialized":
+        ready = True
+        # Older servers may ask something themselves.
+        print(json.dumps({"jsonrpc": "2.0", "id": 900, "method": "roots/list"}), flush=True)
+        continue
+    if "id" not in message:
+        continue
+    if old and method == "initialize":
+        answer(message, result={"protocolVersion": params["protocolVersion"], "capabilities": {"tools": {}},
+                                "serverInfo": {"name": "stand-in", "version": "1"}})
+        continue
+    version = params.get("_meta", {}).get("io.modelcontextprotocol/protocolVersion")
+    if (old and not ready) or (not old and version != "2026-07-28"):
+        answer(message, error={"code": -32602, "message": "not ready"})
+    elif method == "server/discover":
+        answer(message, result={"supportedVersions": ["2026-07-28"], "capabilities": {"tools": {}}})
+    elif method == "tools/list":
+        page = params.get("cursor")
+        name = "second" if page else "weather.now"
+        tool = {"name": name, "description": "Tells the weather", "inputSchema": {
+            "type": "object", "properties": {"city": {"type": "string"}}}}
+        more = {} if page else {"nextCursor": "2"}
+        answer(message, result={"tools": [tool], **more})
+    elif method == "tools/call":
+        if params["arguments"].get("city") == "gone":
+            sys.exit(1)
+        text = f"{params['arguments']['city']}: sunny {os.environ.get('SECRET_WORD')}"
+        answer(message, result={"content": [{"type": "text", "text": text}, {"type": "image", "data": ""}]})
+    else:
+        answer(message, error={"code": -32601, "message": "unknown"})

@@ -125,7 +125,7 @@ impl Workspace {
     }
 
     pub async fn add_key(&self, provider: &str, new: NewKey) -> Result<ProviderView> {
-        let spec = known(provider)?;
+        let spec = with_keys(provider)?;
         let alias = short_alias(&new.alias)?;
         let secret = new.key.trim();
         let keys = self.keys(spec).await;
@@ -151,7 +151,7 @@ impl Workspace {
         id: &str,
         change: KeyChange,
     ) -> Result<ProviderView> {
-        let spec = known(provider)?;
+        let spec = with_keys(provider)?;
         let alias = short_alias(&change.alias)?;
         self.has_key(spec, id).await?;
         if id != ENVIRONMENT {
@@ -171,7 +171,7 @@ impl Workspace {
 
     /// Takes a key away. The next one is used if it was in use.
     pub async fn remove_key(&self, provider: &str, id: &str) -> Result<ProviderView> {
-        let spec = known(provider)?;
+        let spec = with_keys(provider)?;
         self.has_key(spec, id).await?;
         if id == ENVIRONMENT {
             return Err(EngineError::new("bad_request", "key"));
@@ -213,6 +213,15 @@ impl Workspace {
             }
         })
     }
+}
+
+/// A plan has a session instead, which nobody enters by hand.
+fn with_keys(id: &str) -> Result<&'static ProviderSpec> {
+    let spec = known(id)?;
+    if spec.plan {
+        return Err(EngineError::new("bad_request", "key"));
+    }
+    Ok(spec)
 }
 
 impl From<FoundKey> for KeyView {

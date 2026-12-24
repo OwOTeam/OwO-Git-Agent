@@ -2,24 +2,26 @@ import { ArrowUp, History, SquarePen, Square } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Answer } from '../../features/chats/Answer';
 import { ChatList } from '../../features/chats/ChatList';
+import { Looked } from '../../features/chats/Looked';
 import { ModelButton, SourceLine } from '../../features/chats/ModelPicker';
+import { Progress } from '../../features/chats/Progress';
 import { useI18n } from '../../i18n';
 import { Bar } from '../Bar';
 import { useFrame } from '../frame';
-import { Btn, Icon, IconBtn, Loading, Statement } from '../kit';
+import { Btn, Icon, IconBtn, Statement } from '../kit';
 
 /** A conversation in place of the list. What is shown on the right stays. */
 export function Ask() {
   const { t } = useI18n();
   const { assistant } = useFrame();
-  const { messages, question, setQuestion, answer, ask, stop, start, ideas, listed, setListed, current } = assistant;
+  const { messages, question, setQuestion, answer, ask, stop, start, ideas, listed, setListed, current, live } = assistant;
   const pane = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => input.current?.focus(), []);
   useEffect(() => {
     const element = pane.current;
     if (element && messages.length) element.scrollTop = element.scrollHeight;
-  }, [messages, answer]);
+  }, [messages, answer, live]);
   return (
     <>
       <div className="pane scroll stack" ref={pane} role="region" aria-label={t('assistant.title')} tabIndex={0}>
@@ -56,17 +58,18 @@ export function Ask() {
             </p>
           ) : (
             <Statement key={index} from="inf">
+              <Looked used={message.used} />
               <Answer text={message.text} />
               <SourceLine source={message.source} />
             </Statement>
           ),
         )}
-        {answer === '' && <Loading label={t('ai.thinking')} />}
         {answer && (
           <Statement from="inf">
             <Answer text={answer} />
           </Statement>
         )}
+        <Progress assistant={assistant} />
       </div>
       <Bar height="--dock" className="dock">
         <form

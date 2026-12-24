@@ -1,0 +1,172 @@
+//! Starts an agent with a clean environment.
+
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
+
+use super::Start;
+use crate::error::{EngineError, Result};
+
+/// Marks of a running agent. The service may have been started by one, and a
+/// second one would take itself for a part of the first.
+const MARKS: [&str; 8] = [
+    "CLAUDECODE",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_SIMPLE",
+    "CLAUDE_PID",
+];
+
+/// There is no such thing, so Git gives up before it contacts anybody.
+const NOWHERE: &str = "url.push-is-off://";
+const MOST_ERROR_BYTES: u64 = 8 * 1024;
+
+/// A process that is spoken to in lines of JSON.
+pub struct Talking {
+    child: Child,
+    input: ChildStdin,
+    output: Lines<BufReader<ChildStdout>>,
+    errors: Option<ChildStderr>,
+}
+
+impl Talking {
+    pub fn start(mut command: Command) -> Result<Self> {
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        #[cfg(windows)]
+        {
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
+        let mut child = command.spawn().map_err(|error| match error.kind() {
+            std::io::ErrorKind::NotFound => EngineError::code("agent_not_found"),
+            _ => EngineError::new("agent_failed", error.to_string()),
+        })?;
+        let missing = || EngineError::new("agent_failed", "no connection to the process");
+        let input = child.stdin.take().ok_or_else(missing)?;
+        let output = child.stdout.take().ok_or_else(missing)?;
+        Ok(Talking {
+            input,
+            output: BufReader::new(output).lines(),
+            errors: child.stderr.take(),
+            child,
+        })
+    }
+
+    pub async fn send(&mut self, message: &serde_json::Value) -> Result<()> {
+        let line = format!("{message}\n");
+        self.input.write_all(line.as_bytes()).await?;
+        Ok(self.input.flush().await?)
+    }
+
+    /// The next message. `None` means that the process has ended. What is not
+    /// JSON is a notice for people and of no interest here.
+    pub async fn next(&mut self) -> Option<serde_json::Value> {
+        loop {
+            let line = self.output.next_line().await.ok()??;
+            if let Ok(message) = serde_json::from_str(&line) {
+                return Some(message);
+            }
+        }
+    }
+
+    /// Why it ended, in its own words.
+    pub async fn last_words(&mut self) -> String {
+        let mut text = Vec::new();
+        if let Some(errors) = self.errors.take() {
+            let _ = errors.take(MOST_ERROR_BYTES).read_to_end(&mut text).await;
+        }
+        let _ = self.child.wait().await;
+        String::from_utf8_lossy(&text).trim().to_owned()
+    }
+}
+
+/// Whether the agent may push.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pushing {
+    Allowed,
+    /// Git refuses it, for every way to call it. Fetching still works. An agent
+    /// that removes the variables on purpose is not stopped.
+    Refused {
+        /// Addresses of the remotes, exactly as they are in the settings.
+        remotes: Vec<String>,
+        /// Addresses that are only used for pushing.
+        push_only: Vec<String>,
+    },
+}
+
+pub fn command(program: &Path, folder: &Path, pushing: &Pushing) -> Command {
+    let mut command = Command::new(program);
+    command.current_dir(folder);
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"] {
+        command.env_remove(name);
+    }
+    for name in MARKS {
+        command.env_remove(name);
+    }
+    if let Pushing::Refused { remotes, push_only } = pushing {
+        // The longest address wins. So the whole ones come first, or a rule in
+        // the settings of the user could be longer. The empty one is for all
+        // other addresses. Git ignores these rules where an address is only
+        // for pushing, but not the ones that count for everything.
+        let mut rules: Vec<(&str, &str)> = Vec::new();
+        rules.extend(remotes.iter().map(|url| ("pushInsteadOf", url.as_str())));
+        rules.extend(push_only.iter().map(|url| ("insteadOf", url.as_str())));
+        rules.push(("pushInsteadOf", ""));
+        let before = std::env::var("GIT_CONFIG_COUNT").ok();
+        let before: usize = before.and_then(|count| count.parse().ok()).unwrap_or(0);
+        for (index, (name, address)) in rules.iter().enumerate() {
+            let index = before + index;
+            command.env(
+                format!("GIT_CONFIG_KEY_{index}"),
+                format!("{NOWHERE}.{name}"),
+            );
+            command.env(format!("GIT_CONFIG_VALUE_{index}"), address);
+        }
+        command.env("GIT_CONFIG_COUNT", (before + rules.len()).to_string());
+    }
+    command
+}
+
+/// Puts the stand-in for `git` in front of the real one, and tells it whom to
+/// ask. The token opens nothing but the tools and this question.
+pub fn guard(command: &mut Command, start: &Start) {
+    let Some(folder) = &start.guard else {
+        return;
+    };
+    let paths = std::env::var_os("PATH").unwrap_or_default();
+    let all = std::iter::once(folder.clone()).chain(std::env::split_paths(&paths));
+    if let Ok(paths) = std::env::join_paths(all) {
+        command.env("PATH", paths);
+        command.env("OWO_GIT_AGENT_TASK_URL", &start.tools.url);
+        command.env("OWO_GIT_AGENT_TASK_TOKEN", &start.tools.token);
+    }
+}
+
+/// Finds a command line tool. A service started from the menu of the system
+/// may not have the user's own folder in its `PATH`.
+pub fn locate(name: &str, variable: &str) -> PathBuf {
+    if let Some(program) = std::env::var_os(variable) {
+        return PathBuf::from(program);
+    }
+    let names: &[String] = &if cfg!(windows) {
+        vec![format!("{name}.exe"), format!("{name}.cmd")]
+    } else {
+        vec![name.to_owned()]
+    };
+    let paths = std::env::var_os("PATH").unwrap_or_default();
+    let own = directories::BaseDirs::new().map(|folders| folders.home_dir().join(".local/bin"));
+    std::env::split_paths(&paths)
+        .chain(own)
+        .flat_map(|folder| names.iter().map(move |name| folder.join(name)))
+        .find(|program| program.is_file())
+        .unwrap_or_else(|| PathBuf::from(name))
+}

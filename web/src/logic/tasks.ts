@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api/client';
+import type { Card, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
+import { useI18n } from '../i18n';
+import { announce, announceUsage } from '../lib/changed';
+import { sameContent, useResource } from '../lib/useResource';
+import { takeHandover, useHandover } from './handover';
+import { useAction, useShell } from './shell';
+
+export const isActive = (state: TaskState) => state === 'working' || state === 'asking';
+export const isClosed = (state: TaskState) => state === 'accepted' || state === 'discarded';
+
+type Choice = Omit<NewTask, 'text' | 'check'>;
+
+/** What was chosen last in a project. Pushing is decided anew every time. */
+const USUAL = { permission: 'auto', tree: false, push: false, model: null } as const;
+const remembered = (project: Project, agent: Choice['agent']): Choice => {
+  const text = localStorage.getItem(`owo-task-${project.id}`);
+  return { ...USUAL, agent, ...(text ? (JSON.parse(text) as Partial<Choice>) : {}), push: false };
+};
+
+/** The tasks of a project, and the one that is shown. */
+export function useTasks(project: Project) {
+  const { changeProject, permit, settings } = useShell();
+  const { busy, run } = useAction();
+  const base = `/projects/${project.id}/tasks`;
+  const list = useResource(base, () => api.get<TaskSummary[]>(base), 3000, sameContent);
+  const [chosen, choose] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [text, setText] = useState('');
+  const [choice, setChoice] = useState(() => remembered(project, settings.default_agent ?? 'codex'));
+  const change = (part: Partial<Choice>) => {
+    const next = { ...choice, ...part };
+    setChoice(next);
+    localStorage.setItem(`owo-task-${project.id}`, JSON.stringify(next));
+  };
+  const [checks, setChecks] = useState(project.check !== null);
+  const [check, setCheck] = useState<TaskCheck>(project.check ?? { command: '', rounds: 2 });
+  const [card, setCard] = useState<Card>();
+  const take = useCallback(() => {
+    const handover = takeHandover(project.id);
+    if (!handover) return;
+    setText(handover.text);
+    setCard(handover.card);
+    setWriting(true);
+  }, [project.id]);
+  useEffect(take, [take]);
+  useHandover(project.id, take);
+  const begin = () =>
+    run('begin', async () => {
+      const wanted = checks && check.command.trim() ? check : null;
+      const task = await permit(project, () => api.post<Task>(base, { ...choice, text, check: wanted }));
+      if (!task) return;
+      // Remembered for the project, like the way to work.
+      if (!sameContent(wanted, project.check)) await changeProject(project, { check: wanted });
+      if (card && card.stage !== 'doing') {
+        const { title, note } = card;
+        await api.put(`/projects/${project.id}/board/cards/${card.id}`, { title, note, stage: 'doing' });
+      }
+      setCard(undefined);
+      setText('');
+      setWriting(false);
+      choose(task.id);
+      await list.reload();
+    });
+  const all = list.data ?? [];
+  const current = all.find((task) => task.id === chosen) ?? all[0];
+  return {
+    project,
+    list,
+    all,
+    current,
+    choose: (id: string) => {
+      choose(id);
+      setWriting(false);
+    },
+    /** Without any task, the first one is what the user came for. */
+    writing: writing || (list.data !== undefined && !all.length),
+    setWriting,
+    text,
+    setText,
+    choice,
+    change,
+    checks,
+    setChecks,
+    check,
+    setCheck,
+    begin,
+    busy: busy !== null,
+  };
+}
+
+export type TasksState = ReturnType<typeof useTasks>;
+
+/** One task: what happens, and what the user can do about it. */
+export function useTask(project: Project, id: string, onChanged: () => Promise<void>) {
+  const { t } = useI18n();
+  const { ask, confirm, notify, permit } = useShell();
+  const { busy, run } = useAction();
+  const base = `/projects/${project.id}/tasks/${id}`;
+  const [pace, setPace] = useState(1000);
+  const task = useResource(base, () => api.get<Task>(base), pace, sameContent);
+  const state = task.data?.state;
+  const active = state !== undefined && isActive(state);
+  useEffect(() => setPace(active || state === undefined ? 1000 : 5000), [active, state]);
+  const [words, setWords] = useState('');
+
+  // The files are looked at when the agent rests, and shown to be final then.
+  const open = state !== undefined && !isClosed(state);
+  const changes = useResource(
+    open ? `${base} ${state} ${task.data!.steps.length}` : null,
+    () => api.get<TaskChanges>(`${base}/changes`),
+    active ? 5000 : 0,
+    (old, fresh) => sameContent(old.files, fresh.files) && old.now === fresh.now,
+  );
+  useEffect(() => {
+    if (state === undefined || active) return;
+    announce(project.id);
+    announceUsage();
+  }, [project.id, state, active]);
+
+  const { reload } = task;
+  const after = useCallback(async () => {
+    await Promise.all([reload(), onChanged()]);
+  }, [reload, onChanged]);
+  const act = (name: string, work: () => Promise<unknown>) => run(name, () => work().finally(after));
+
+  const accept = async () => {
+    const tree = task.data?.tree;
+    let message = '';
+    if (tree) {
+      const answer = await ask({
+        title: t('task.accept_title'),
+        lines: [t('task.accept_text', { branch: tree.branch })],
+        input: { label: t('task.message'), value: task.data!.title, lines: 3 },
+        confirm: t('task.accept'),
+        easy: true,
+      });
+      if (!answer) return;
+      message = answer.text;
+    }
+    await act('accept', async () => {
+      await api.post(`${base}/accept`, { message });
+      announce(project.id);
+      notify({ tone: 'ok', title: t(tree ? 'task.accepted_branch' : 'task.accepted', { branch: tree?.branch ?? '' }) });
+    });
+  };
+  const discard = async () => {
+    const agreed = await confirm({
+      title: t('task.discard_title'),
+      lines: [t(task.data?.tree ? 'task.discard_tree' : 'task.discard_text')],
+      items: changes.data?.files.map((file) => file.path),
+      confirm: t('task.discard'),
+      danger: true,
+    });
+    if (!agreed) return;
+    await act('discard', async () => {
+      await api.post(`${base}/discard`);
+      announce(project.id);
+      notify({ tone: 'ok', title: t('task.discarded') });
+    });
+  };
+  return {
+    task,
+    active,
+    changes,
+    busy,
+    words,
+    setWords,
+    say: () =>
+      act('say', async () => {
+        if (await permit(project, () => api.post<Task>(`${base}/say`, { text: words }))) setWords('');
+      }),
+    answer: (request: string, allow: boolean) =>
+      act(`${request} ${allow}`, () => api.post(`${base}/answer`, { request, allow })),
+    stop: () => act('stop', () => api.post(`${base}/stop`)),
+    accept,
+    discard,
+    remove: () => act('remove', () => api.remove(base)),
+    /** Collects a remark on a line for the next message. */
+    remark: async (path: string, line: number) => {
+      const answer = await ask({
+        title: t('task.remark_title', { path, line }),
+        lines: [],
+        input: { label: t('task.remark'), value: '', lines: 3 },
+        confirm: t('task.remark_add'),
+        easy: true,
+      });
+      if (answer?.text) setWords((old) => `${old ? `${old.trimEnd()}\n` : ''}${path}:${line} ${answer.text}`);
+    },
+  };
+}
+
+export type TaskControl = ReturnType<typeof useTask>;
+
+/** What a task did to one file. */
+export function useTaskDiff(project: Project, task: string, changes: TaskChanges | undefined, path: string | null) {
+  const file = changes?.files.find((item) => item.path === path) ?? changes?.files[0];
+  const base = `/projects/${project.id}/tasks/${task}/diff`;
+  const diff = useResource(
+    changes && file ? `${base} ${changes.now} ${file.path}` : null,
+    () => api.get<FileDiff>(base, { now: changes!.now, path: file!.path, old_path: file!.old_path }),
+    0,
+  );
+  return { file, diff };
+}

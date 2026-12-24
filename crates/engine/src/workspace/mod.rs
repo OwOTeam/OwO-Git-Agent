@@ -3,7 +3,9 @@
 
 mod assistant;
 mod board;
+mod chatgpt;
 mod chats;
+mod connect;
 mod credit;
 mod dropped;
 mod fetching;
@@ -13,13 +15,18 @@ mod keys;
 mod logo;
 mod papers;
 mod people;
+mod plans;
 mod providers;
 mod quota;
+mod rewrite;
+mod servers;
 mod signing;
 mod skills;
 mod storage;
 mod talk;
+mod tasks;
 mod terminals;
+mod tools;
 mod updates;
 mod usage;
 mod wiki;
@@ -35,19 +42,26 @@ use serde::Serialize;
 use tokio::sync::{OwnedMutexGuard, Semaphore};
 
 pub use board::BoardView;
+pub use chatgpt::ChatGptView;
 pub use chats::{Answered, Chat, ChatSummary};
+pub use connect::ToolsView;
 pub use credit::{DayCredit, DayView};
 pub use dropped::Place;
 pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hosting::{NewRemote, Published};
 pub use keys::{KeyChange, KeyView, NewKey};
 pub use logo::{Picture, ProjectLogo};
+pub use plans::{PlanChange, PlanView};
 pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
+pub use rewrite::{Rewriting, Rewritten};
+pub use servers::{Reach, ServerChange, ServerView, ToolServer};
 pub use signing::{SigningChange, SigningState};
 pub use storage::{StorageView, Worktree};
 pub use talk::TalkPage;
+pub use tasks::{NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;
+pub use tools::{Caller, TOOLS, Tool};
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};
@@ -89,6 +103,12 @@ pub struct Workspace {
     ledger: Ledger,
     quotas: quota::Quotas,
     updates: updates::Updates,
+    plans: plans::Plans,
+    tasks: tasks::Tasks,
+    /// Questions of the model that wait for the user.
+    questions: chats::Questions,
+    servers: servers::Servers,
+    chatgpt: chatgpt::Access,
 }
 
 /// Locks by project id.
@@ -160,8 +180,20 @@ impl Workspace {
             ledger: Ledger::open(&home)?,
             quotas: quota::Quotas::open(&home)?,
             updates: updates::Updates::open(&home),
+            plans: plans::Plans::open(&home)?,
+            tasks: tasks::Tasks::new(&home),
+            questions: chats::Questions::default(),
+            servers: servers::Servers::open(&home)?,
+            chatgpt: chatgpt::Access::new(&home),
             home,
         })
+    }
+
+    /// Other programs in place of Claude Code and Codex, for tests.
+    pub fn with_agents(mut self, claude: &Path, codex: &Path) -> Self {
+        self.claude = claude.to_owned();
+        self.tasks.set_codex(codex);
+        self
     }
 
     pub fn home(&self) -> &Home {

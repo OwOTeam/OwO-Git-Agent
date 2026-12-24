@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   BookOpen,
+  Bot,
   Ellipsis,
   FileCode,
   FileDiff,
@@ -25,6 +26,7 @@ import { splitTabs, useOperation, useProject, type OpenedFile, type Tab } from '
 import { FileView } from '../../features/files/FileView';
 import { GitHubView } from '../../features/github/GitHubView';
 import { MoreViews } from '../../features/MoreViews';
+import { TasksView } from '../../features/tasks/TasksView';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
 import { ProjectLogo } from '../../features/pictures';
@@ -45,6 +47,7 @@ const ICONS: Record<Tab, LucideIcon> = {
   history: History,
   branches: GitBranch,
   file: FileCode,
+  tasks: Bot,
   board: SquareKanban,
   wiki: BookOpen,
   github: GitFork,
@@ -151,6 +154,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, fil
           {data && tab === 'file' && file && (
             <FileView key={file.path} project={project} path={file.path} onClose={onCloseFile} />
           )}
+          {data && tab === 'tasks' && <TasksView project={project} onChanged={onChanged} />}
           {data && tab === 'board' && <BoardView key={project.id} project={project} />}
           {data && tab === 'wiki' && <WikiView project={project} status={data} refresh={refresh} onChanged={onChanged} />}
           {data && tab === 'github' && <GitHubView project={project} status={data} refresh={refresh} />}

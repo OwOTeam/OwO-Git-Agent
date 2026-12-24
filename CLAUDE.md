@@ -35,10 +35,10 @@ B 档。与规范的差异：
 
 ```
 crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词、错误码、脱敏、模型价格。没有 IO，也不碰 JSON
-crates/engine   运行 git、读写文件、连接模型；workspace/ 是用例层
+crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude Code 和 Codex；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、AI 对话、AI 用量、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -87,9 +87,16 @@ Git 和服务：
 - Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
 - 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch.rs`）。
 - 终端的输入输出、和模型的对话都不写日志。
+- “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。
+- MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
 - 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`，否则别的视图还显示旧内容。
 - 测试里两个父提交、内容和时间都相同的提交，编号也相同。要比较两个提交时，先让分支有差别。
+- 智能体的两个接口都翻译成 `agents/mod.rs` 的 `Order` 和 `Event`，其他地方不要判断是哪一个。改动后用真程序跑一遍：替身测不出推送漏洞和丢失的停止，真程序测得出。
+- 给智能体的进程一律用 `agents::command` 启动，它负责清理环境变量和禁止推送。不要把界面的令牌交给智能体。
+- 预演在用户同意之前执行智能体给的命令，所以不能运行命令里夹带的程序。给 `git/rehearse` 加选项或设置之前，先确认它不会启动任何东西，并在 `starts_no_program_that_an_agent_brings_along` 里加一条。
+- 新的 Git 命令要在 `domain/git_command.rs` 里归类，否则会直接放行。
+- 测试不能启动真的 Claude Code 和 Codex，会用掉使用者的额度：引擎用 `with_agents`，浏览器测试用 `OWO_GIT_AGENT_CLAUDE`、`OWO_GIT_AGENT_CODEX`，替身在 `crates/engine/tests/agents`。
 
 界面：
 
@@ -136,6 +143,8 @@ Git 和服务：
 | 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
 | 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、`README.md` 的额度表 |
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
+| 智能体的接入 | 先核对 Claude Code 和 Codex 的现行文档；`crates/engine/tests/agents` 的替身；`docs/DESIGN.md` 5.36 到 5.39；`README.md` 的状态表和版本 |
+| 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.42 到 5.44、ADR-0025、ADR-0026；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |

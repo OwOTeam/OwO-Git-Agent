@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { api, toApiError, type ApiError } from '../api/client';
 import type { ChangeKind, Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
@@ -103,6 +103,8 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const [small, setSmall] = useState(false);
   const [refused, setRefused] = useState<ApiError | null>(null);
+  /** Where the selection begins and ends in the editor. */
+  const selection = useRef({ from: 0, to: 0 });
   const file = useResource<Loaded>(
     place.key,
     async () => {
@@ -172,6 +174,10 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
       drafts.set(place.key, { ...draft, text });
       redraw();
     },
+    select: (from: number, to: number) => {
+      selection.current = { from, to };
+    },
+    selected: () => selection.current,
     save,
     /** Leaves editing. Asks first if something was typed. */
     cancel: async () => {

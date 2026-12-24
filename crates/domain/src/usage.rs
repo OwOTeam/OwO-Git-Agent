@@ -36,8 +36,12 @@ pub enum Feature {
     Integration,
     Chat,
     Board,
+    /// Changes selected lines.
+    Rewrite,
     /// "Save and test" in the settings.
     Test,
+    /// Handed to an agent. What it costs is up to the subscription.
+    Task,
 }
 
 /// The only key of most providers. Records without a key are from the time

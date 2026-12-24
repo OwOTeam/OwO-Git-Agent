@@ -33,6 +33,7 @@ impl Server {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
             .await
             .map_err(|error| EngineError::new("port_in_use", format!("{port}: {error}")))?;
+        workspace.listens_at(format!("http://127.0.0.1:{port}"));
         let app = App::new(Arc::clone(&workspace), access, port);
         Ok(Server {
             listener,
@@ -62,6 +63,7 @@ impl Server {
                 };
                 tracing::info!(reason, "stopping");
                 workspace.close_all_terminals();
+                workspace.stop_all_tasks();
             })
             .await?;
         self.work.close();

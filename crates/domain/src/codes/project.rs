@@ -242,4 +242,24 @@ pub(super) const CODES: &[Code] = &[
         "wiki_conflict",
         "The wiki was changed in the same place on GitHub",
     ),
+    code(
+        30_701,
+        "task_other_branch",
+        "Another branch is checked out than when the task began",
+    ),
+    code(
+        30_702,
+        "task_running",
+        "A task is already running in this folder",
+    ),
+    code(
+        30_703,
+        "task_closed",
+        "The task was accepted or thrown away",
+    ),
+    code(
+        30_704,
+        "task_open",
+        "The task has to be accepted or thrown away first",
+    ),
 ];

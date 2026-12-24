@@ -4,9 +4,10 @@ import type { Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
+import { useHandover } from './handover';
 import { useAction, useShell } from './shell';
 
-export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'board' | 'wiki' | 'github';
+export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'tasks' | 'board' | 'wiki' | 'github';
 
 /** What fits along the bottom of a phone. The rest is one step further away. */
 const EVERY_DAY: Tab[] = ['conflicts', 'changes', 'history', 'branches'];
@@ -50,6 +51,7 @@ export function useProject(
   useEffect(() => {
     if (hasConflicts) setTab('conflicts');
   }, [hasConflicts]);
+  useHandover(project.id, useCallback(() => setTab('tasks'), []));
   // A file that is chosen in the tree is what the user wants to see.
   const fileAt = file?.at;
   useEffect(() => {
@@ -63,6 +65,7 @@ export function useProject(
     'history',
     'branches',
     ...(file ? (['file'] as const) : []),
+    'tasks',
     'board',
     'wiki',
     'github',

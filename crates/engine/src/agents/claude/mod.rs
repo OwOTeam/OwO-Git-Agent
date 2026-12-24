@@ -1,0 +1,206 @@
+//! Claude Code through `claude -p`: one JSON message for each line. It asks
+//! for permission through a tool of this program, not here (ADR-0023).
+
+mod turn;
+
+use std::io::Write;
+use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
+
+use owo_git_domain::plan::Window;
+use owo_git_domain::task::Permission;
+use owo_git_domain::time::seconds;
+use serde_json::{Value, json};
+use tempfile::NamedTempFile;
+use tokio::process::Command;
+use tokio::sync::mpsc;
+
+pub use self::turn::about;
+
+use self::turn::Run;
+use super::process::{Pushing, Talking, command, guard};
+use super::{Account, Session, Start};
+use crate::error::{EngineError, Result};
+
+/// Name of the tool that asks the user. The service provides it.
+const ASK: &str = "mcp__owo__approve";
+/// How long the user may take to answer, in milliseconds: a day. Without it,
+/// Claude Code gives up after a minute.
+const PATIENCE: u64 = 86_400_000;
+const PLAN_TIMEOUT: Duration = Duration::from_secs(30);
+
+pub fn start(start: Start) -> Result<Session> {
+    // In a file only the user can read: arguments are visible to everybody.
+    let servers = servers(&start)?;
+    let mut command = command(&start.program, &start.folder, &start.pushing);
+    guard(&mut command, &start);
+    command.args(["-p", "--input-format", "stream-json"]);
+    command.args(["--output-format", "stream-json", "--verbose"]);
+    command.args(["--permission-mode", mode(start.permission)]);
+    command.args(["--permission-prompt-tool", ASK, "--mcp-config"]);
+    command.arg(servers.path());
+    if !start.tools.free.is_empty() {
+        let names = start.tools.free.iter();
+        let names: Vec<_> = names.map(|name| format!("mcp__owo__{name}")).collect();
+        command.args(["--allowedTools", &names.join(",")]);
+    }
+    if let Some(model) = &start.model {
+        command.args(["--model", model]);
+    }
+    if let Some(conversation) = &start.resume {
+        command.args(["--resume", conversation]);
+    }
+    let talking = Talking::start(command)?;
+    let (orders, received) = mpsc::channel(8);
+    let (sender, events) = mpsc::channel(64);
+    tokio::spawn(Run::default().run(talking, servers, received, sender));
+    Ok(Session { orders, events })
+}
+
+fn mode(permission: Permission) -> &'static str {
+    match permission {
+        Permission::Plan => "plan",
+        Permission::Manual => "manual",
+        Permission::Auto => "auto",
+        Permission::Full => "bypassPermissions",
+    }
+}
+
+fn servers(start: &Start) -> Result<NamedTempFile> {
+    let servers = json!({ "mcpServers": { "owo": {
+        "type": "http",
+        "url": start.tools.url,
+        "headers": { "Authorization": format!("Bearer {}", start.tools.token) },
+        "timeout": PATIENCE,
+    } } });
+    // Created with mode 0600 on Unix.
+    let mut file = tempfile::Builder::new().suffix(".json").tempfile()?;
+    file.write_all(servers.to_string().as_bytes())?;
+    Ok(file)
+}
+
+/// Whether somebody is signed in, and what is left of the subscription.
+/// Neither needs a request to a model.
+pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
+    let status = ["auth", "status", "--json"];
+    let usage = [
+        "-p",
+        "/usage",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+        "--permission-mode",
+        "plan",
+    ];
+    let (status, usage) = tokio::join!(
+        lines(program, folder, &status),
+        lines(program, folder, &usage)
+    );
+    // Printed over several lines.
+    let status: Value = serde_json::from_str(&status?).unwrap_or_default();
+    let method = status["authMethod"].as_str().unwrap_or_default();
+    let usage = usage.unwrap_or_default();
+    let messages = usage
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok());
+    let windows: Vec<Window> = messages
+        .flat_map(|message: Value| windows(&message["usage_report"]["rate_limits"]))
+        .collect();
+    let signed_in = status["loggedIn"] == true;
+    Ok(Account {
+        signed_in,
+        subscription: signed_in && (method == "claude.ai" || !windows.is_empty()),
+        gateway: has_gateway(),
+        windows,
+    })
+}
+
+async fn lines(program: &Path, folder: &Path, args: &[&str]) -> Result<String> {
+    let mut command: Command = command(program, folder, &Pushing::Allowed);
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(PLAN_TIMEOUT, command.output()).await;
+    let output = output
+        .map_err(|_| EngineError::new("agent_failed", "no answer"))?
+        .map_err(|error| match error.kind() {
+            std::io::ErrorKind::NotFound => EngineError::code("agent_not_found"),
+            _ => EngineError::new("agent_failed", error.to_string()),
+        })?;
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The settings of the user name another address. Only whether there is one
+/// is of interest, never the key next to it.
+fn has_gateway() -> bool {
+    const NAME: &str = "ANTHROPIC_BASE_URL";
+    if std::env::var_os(NAME).is_some() {
+        return true;
+    }
+    let folder = std::env::var_os("CLAUDE_CONFIG_DIR").map(std::path::PathBuf::from);
+    let own = directories::BaseDirs::new().map(|folders| folders.home_dir().join(".claude"));
+    let text = folder
+        .or(own)
+        .and_then(|folder| std::fs::read(folder.join("settings.json")).ok());
+    let settings: Value = text
+        .and_then(|text| serde_json::from_slice(&text).ok())
+        .unwrap_or_default();
+    settings["env"][NAME].is_string()
+}
+
+fn windows(limits: &Value) -> Vec<Window> {
+    let rows = limits["limits"].as_array().into_iter().flatten();
+    rows.filter_map(|row| {
+        let kind = row["kind"].as_str()?;
+        Some(Window {
+            minutes: match row["group"].as_str().unwrap_or(kind) {
+                "session" => Some(5 * 60),
+                "weekly" => Some(7 * 24 * 60),
+                _ => None,
+            },
+            scope: row["scope"]["model"]["display_name"]
+                .as_str()
+                .map(str::to_owned),
+            used: row["percent"].as_f64()?.clamp(0.0, 100.0).round() as u8,
+            resets_at: row["resets_at"].as_str().and_then(seconds),
+        })
+    })
+    .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_limits_of_a_subscription() {
+        let limits = json!({ "limits": [
+            { "kind": "session", "group": "session", "percent": 36.4, "resets_at": "2026-12-24T17:00:00Z", "scope": null },
+            { "kind": "weekly_scoped", "group": "weekly", "percent": 88, "resets_at": null,
+              "scope": { "model": { "display_name": "Opus" } } },
+        ] });
+        assert_eq!(
+            windows(&limits),
+            [
+                Window {
+                    minutes: Some(300),
+                    scope: None,
+                    used: 36,
+                    resets_at: Some(1_798_131_600)
+                },
+                Window {
+                    minutes: Some(10_080),
+                    scope: Some("Opus".into()),
+                    used: 88,
+                    resets_at: None
+                },
+            ]
+        );
+        assert!(windows(&Value::Null).is_empty());
+    }
+}

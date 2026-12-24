@@ -6,6 +6,7 @@ import { currentLines } from '../../lib/hunks';
 import type { Editing } from '../../logic/editing';
 import { CodeRows, Pieces, PlainNote, useDiffColours } from '../../features/code';
 import { LineEditor } from '../../features/LineEditor';
+import { LineNumber } from '../../features/LineNumber';
 import { Button, Empty } from './ui';
 
 interface Props {
@@ -16,11 +17,12 @@ interface Props {
   editing?: Editing;
   /** Stands for a file that is too large. */
   large?: ReactNode;
+  onRemark?: (line: number) => void;
 }
 
 const SIGNS: Record<DiffLine['kind'], string> = { context: ' ', added: '+', removed: '-', no_newline: ' ' };
 
-export function DiffView({ diff, hunkAction, editing, large }: Props) {
+export function DiffView({ diff, hunkAction, editing, large, onRemark }: Props) {
   const { t } = useI18n();
   const { colours, plain } = useDiffColours(diff);
   if (!diff.hunks.length) {
@@ -66,7 +68,9 @@ export function DiffView({ diff, hunkAction, editing, large }: Props) {
                     onDoubleClick={editing && line.kind !== 'removed' ? () => editing.start(at, index) : undefined}
                   >
                     <td className="line__no">{line.old_no}</td>
-                    <td className="line__no">{line.new_no}</td>
+                    <td className="line__no">
+                      <LineNumber line={line} onRemark={onRemark} />
+                    </td>
                     <td className="line__text">
                       <span className="line__sign">{SIGNS[line.kind]}</span>
                       {line.kind === 'no_newline' ? (

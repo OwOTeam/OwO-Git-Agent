@@ -14,11 +14,17 @@ pub struct FakeServer {
 
 impl FakeServer {
     pub async fn start(status: u16, content_type: &'static str, body: String) -> Self {
+        FakeServer::in_turn(vec![(status, content_type, body)]).await
+    }
+
+    /// One answer after the other. The last one is repeated.
+    pub async fn in_turn(answers: Vec<(u16, &'static str, String)>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let requests = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&requests);
         tokio::spawn(async move {
+            let mut turn = 0;
             while let Ok((mut socket, _)) = listener.accept().await {
                 let mut data = Vec::new();
                 let mut buffer = [0; 4096];
@@ -31,6 +37,8 @@ impl FakeServer {
                 seen.lock()
                     .unwrap()
                     .push(String::from_utf8_lossy(&data).into_owned());
+                let (status, content_type, body) = &answers[turn.min(answers.len() - 1)];
+                turn += 1;
                 let head = format!(
                     "HTTP/1.1 {status} X\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
                     body.len()
@@ -42,15 +50,14 @@ impl FakeServer {
     }
 
     pub async fn streaming(events: &[Value]) -> Self {
-        let mut body = String::new();
-        for event in events {
-            if let Some(kind) = event["type"].as_str() {
-                body.push_str(&format!("event: {kind}\n"));
-            }
-            body.push_str(&format!("data: {event}\n\n"));
-        }
-        body.push_str("data: [DONE]\n\n");
-        FakeServer::start(200, "text/event-stream", body).await
+        FakeServer::start(200, "text/event-stream", stream_of(events)).await
+    }
+
+    /// The body of a request, counted from zero.
+    pub fn body(&self, index: usize) -> Value {
+        let request = self.requests.lock().unwrap()[index].clone();
+        let (_, body) = request.split_once("\r\n\r\n").unwrap();
+        serde_json::from_str(body).unwrap_or_default()
     }
 
     pub fn last_request(&self) -> (String, Value) {
@@ -61,6 +68,18 @@ impl FakeServer {
             serde_json::from_str(body).unwrap_or_default(),
         )
     }
+}
+
+pub fn stream_of(events: &[Value]) -> String {
+    let mut body = String::new();
+    for event in events {
+        if let Some(kind) = event["type"].as_str() {
+            body.push_str(&format!("event: {kind}\n"));
+        }
+        body.push_str(&format!("data: {event}\n\n"));
+    }
+    body.push_str("data: [DONE]\n\n");
+    body
 }
 
 fn is_complete(data: &[u8]) -> bool {

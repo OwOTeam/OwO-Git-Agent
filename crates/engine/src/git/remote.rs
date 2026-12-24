@@ -19,6 +19,22 @@ impl Git {
         Ok(parse_remotes(&output.stdout))
     }
 
+    /// Addresses of all remotes as they are written in the settings, and those
+    /// only for pushing. They can contain passwords, so they are never shown.
+    pub async fn raw_addresses(&self) -> Result<(Vec<String>, Vec<String>)> {
+        let mut found = (Vec::new(), Vec::new());
+        for (name, into) in [("url", &mut found.0), ("pushurl", &mut found.1)] {
+            let pattern = format!(r"^remote\..*\.{name}$");
+            let args = ["config", "-z", "--get-regexp", &pattern];
+            // Git answers "no" with an error when nothing matches.
+            let output = self.execute(&args, None, &[], Network::None).await?;
+            let text = String::from_utf8_lossy(&output.stdout);
+            let entries = text.split('\0').filter_map(|entry| entry.split_once('\n'));
+            into.extend(entries.map(|(_, address)| address.to_owned()));
+        }
+        Ok(found)
+    }
+
     pub async fn create_remote(&self, name: &str, url: &str) -> Result<()> {
         self.check_remote_name(name).await?;
         check_url(url)?;

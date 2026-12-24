@@ -89,7 +89,15 @@ impl Workspace {
 
     pub(super) async fn view(&self, spec: &ProviderSpec) -> ProviderView {
         let keys = self.keys(spec).await;
-        self.view_with(spec, keys)
+        let mut view = self.view_with(spec, keys);
+        if spec.plan {
+            // There is a session and not a key. The user may have signed in
+            // without agreeing that the plan is used.
+            view.keys.clear();
+            let session = self.chatgpt_session().await;
+            view.ready &= session.is_some_and(|session| session.plan);
+        }
+        view
     }
 
     fn view_with(&self, spec: &ProviderSpec, keys: Vec<FoundKey>) -> ProviderView {
@@ -101,7 +109,12 @@ impl Workspace {
                 value
             }
         };
-        let current_url = or(choice.base_url, spec.base_url);
+        // Access to the plan must not be sent anywhere else.
+        let current_url = if spec.plan {
+            self.chatgpt.api.clone()
+        } else {
+            or(choice.base_url, spec.base_url)
+        };
         let current_model = or(choice.model, spec.model);
         let key_place = keys.iter().find(|key| key.used).map(|key| key.place);
         ProviderView {
@@ -120,6 +133,9 @@ impl Workspace {
     pub async fn save_provider(&self, id: &str, change: ProviderChange) -> Result<ProviderView> {
         let spec = known(id)?;
         let base_url = change.base_url.trim().to_owned();
+        if spec.plan && (!base_url.is_empty() || change.key.is_some()) {
+            return Err(EngineError::new("bad_request", "base_url"));
+        }
         if !base_url.is_empty() {
             crate::ai::check_url(&base_url)?;
         }
@@ -136,11 +152,26 @@ impl Workspace {
         Ok(self.view(spec).await)
     }
 
+    /// The model the user has chosen for a provider, or nothing.
+    pub(super) fn chosen_model(&self, id: &str) -> String {
+        self.choice(id).model
+    }
+
+    pub(super) fn choose_model(&self, id: &str, model: &str) -> Result<()> {
+        self.choose(id, |choice| choice.model = model.to_owned())
+    }
+
     pub(super) async fn connection(&self, id: &str) -> Result<Connection> {
         let spec = known(id)?;
         let mut keys = self.keys(spec).await;
         let used = keys.iter().position(|key| key.used);
-        let key = used.map(|at| keys.swap_remove(at));
+        let mut key = used.map(|at| keys.swap_remove(at));
+        if spec.plan {
+            let access = self.chatgpt_access().await?;
+            if let Some(key) = &mut key {
+                key.secret = access;
+            }
+        }
         self.connection_with(spec, key)
     }
 
@@ -183,6 +214,8 @@ impl Workspace {
             }],
             schema: None,
             effort: Effort::Low,
+            tools: Vec::new(),
+            rounds: Vec::new(),
         };
         let (progress, mut events) = tokio::sync::mpsc::channel(16);
         let model = connect(connection)?;

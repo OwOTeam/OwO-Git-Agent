@@ -38,6 +38,10 @@ tar = { version = "0.4.47", default-features = false }
 zip = { version = "9.10.1", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2", "deflate64", "lzma", "ppmd", "xz"] }
 base64 = "0.23.1"
 minisign-verify = "0.3.2"
+# Signing in with ChatGPT: the proof of the attempt, and checking the signature
+# of the answer. Both were already there through other libraries.
+num-bigint = "0.4.8"
+sha2 = "0.11.3"
 
 # Windows and macOS bring their own TLS, which also knows the certificates of
 # company networks and needs no C compiler. On Linux there is no such standard.

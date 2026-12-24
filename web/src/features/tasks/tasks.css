@@ -1,0 +1,25 @@
+/* A task for an agent: what happened, and what came of it */
+.task, .task__head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.task__head { gap: var(--p-gap); }
+.task__title { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; }
+.task__title h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.task__steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.task__step { min-width: 0; }
+.task__step--user { padding: 10px 14px; border-radius: var(--p-radius); background: var(--p-fill); }
+.task__words { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Many of them follow each other, so they stay close and quiet */
+.task__step--tool + .task__step--tool { margin-top: -8px; }
+.task__tool { display: flex; gap: var(--p-gap); align-items: baseline; min-width: 0; margin: 0; font-size: var(--p-small); }
+.task__tool > :first-child { flex: none; }
+.task__tool code { overflow: hidden; min-width: 0; font-family: var(--p-mono); text-overflow: ellipsis; white-space: nowrap; }
+.task__request { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); padding: 12px 14px; border: 1px solid var(--p-line); border-radius: var(--p-radius); }
+.task__request[role='alert'] { border-color: var(--p-accent); }
+.task__request p, .task__request pre { margin: 0; }
+
+.line-remark { width: 100%; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.line-remark:hover { color: var(--p-accent-ink); text-decoration: underline; }
+
+.task__check { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.task__check code { font-family: var(--p-mono); overflow-wrap: anywhere; }
+/* The command needs the room, the number does not */
+.task-check { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 12px 16px; align-items: start; }

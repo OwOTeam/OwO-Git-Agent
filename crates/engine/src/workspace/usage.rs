@@ -6,7 +6,7 @@ use owo_git_domain::usage::{Feature, Sum, Tokens, report};
 use serde::{Deserialize, Serialize};
 
 use super::Workspace;
-use crate::ai::{Connected, ProgressSender, Request, ask, find_provider};
+use crate::ai::{Connected, ProgressSender, Reply, Request, ask, find_provider};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
 
@@ -27,9 +27,30 @@ pub struct Source {
     pub cost: Option<u64>,
 }
 
+impl Source {
+    /// Both together, for an answer that took several requests.
+    pub fn and(self, other: Source) -> Source {
+        let tokens = match (self.tokens, other.tokens) {
+            (Some(a), Some(b)) => Some(Tokens {
+                input: a.input + b.input,
+                cached: a.cached + b.cached,
+                cache_write: a.cache_write + b.cache_write,
+                output: a.output + b.output,
+            }),
+            _ => None,
+        };
+        Source {
+            tokens,
+            cost: self.cost.zip(other.cost).map(|(a, b)| a + b),
+            ..other
+        }
+    }
+}
+
 pub(super) struct Answer {
     pub text: String,
     pub source: Source,
+    pub reply: Reply,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -95,7 +116,7 @@ impl Workspace {
         feature: Feature,
     ) -> Result<Answer> {
         let mut entry = self.ledger.begin(model, project, feature);
-        let text = ask(model, request, progress, &mut entry.bill).await?;
+        let reply = ask(model, request, progress, &mut entry.bill).await?;
         let record = entry.record();
         let source = Source {
             provider: record.provider,
@@ -104,24 +125,36 @@ impl Workspace {
             tokens: record.tokens,
             cost: record.cost,
         };
-        Ok(Answer { text, source })
+        Ok(Answer {
+            text: reply.text.clone(),
+            source,
+            reply,
+        })
     }
 
-    /// The last days up to today. `offset` is the distance of the clock of the
+    /// The last days up to today, either of the models or of the agents, whose
+    /// cost is up to a subscription. `offset` is the distance of the clock of the
     /// user from UTC, in minutes.
-    pub fn usage(&self, days: i64, offset: i64) -> Result<UsageView> {
+    pub fn usage(&self, days: i64, offset: i64, agents: bool) -> Result<UsageView> {
         check_offset(offset)?;
         if !(1..=MOST_DAYS).contains(&days) {
             return Err(EngineError::new("bad_request", "days"));
         }
         let today = (now() + offset * 60).div_euclid(DAY) * DAY;
-        self.usage_between(today - (days - 1) * DAY, today, offset)
+        self.usage_between(today - (days - 1) * DAY, today, offset, agents)
     }
 
     /// From the beginning of one day to the end of another.
-    pub(super) fn usage_between(&self, first: i64, last: i64, offset: i64) -> Result<UsageView> {
+    pub(super) fn usage_between(
+        &self,
+        first: i64,
+        last: i64,
+        offset: i64,
+        agents: bool,
+    ) -> Result<UsageView> {
         let shift = offset * 60;
-        let records = self.ledger.records(first - shift, last + DAY - shift)?;
+        let mut records = self.ledger.records(first - shift, last + DAY - shift)?;
+        records.retain(|record| (record.feature == Feature::Task) == agents);
         let own = |provider: &str, model: &str| self.ledger.own_price(provider, model);
         let sums = report(records, offset, own);
         let models = sums

@@ -1,0 +1,276 @@
+//! What agents may use of this program (ADR-0023). Everything only reads,
+//! except for `approve`, which asks the user.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use owo_git_domain::board::Stage;
+use owo_git_domain::model::{AiPolicy, RepoEntry};
+use owo_git_domain::prompt::{MAX_CONTEXT_CHARS, limit};
+use owo_git_domain::redact::Masked;
+use owo_git_domain::task::Permission;
+use serde_json::{Value, json};
+
+use super::assistant::facts;
+use super::tasks::Task;
+use super::{Workspace, lock};
+use crate::agents::about;
+use crate::error::{EngineError, Result};
+use crate::git::Git;
+
+pub struct Tool {
+    pub name: &'static str,
+    pub about: &'static str,
+    pub arguments: &'static [Argument],
+}
+
+pub struct Argument {
+    pub name: &'static str,
+    pub about: &'static str,
+    pub kind: Kind,
+    pub needed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Text,
+    Number,
+    Flag,
+}
+
+impl Tool {
+    /// What the arguments look like, as a JSON schema.
+    pub fn schema(&self) -> Value {
+        let fields = self.arguments.iter().map(|argument| {
+            let kind = match argument.kind {
+                Kind::Text => "string",
+                Kind::Number => "integer",
+                Kind::Flag => "boolean",
+            };
+            let field = json!({ "type": kind, "description": argument.about });
+            (argument.name.to_owned(), field)
+        });
+        let needed = self.arguments.iter().filter(|argument| argument.needed);
+        let needed: Vec<&str> = needed.map(|argument| argument.name).collect();
+        json!({ "type": "object", "properties": fields.collect::<serde_json::Map<_, _>>(),
+            "required": needed, "additionalProperties": false })
+    }
+}
+
+/// Those an agent may use without asking, because they change nothing.
+pub(super) const FREE_TOOLS: [&str; 6] = [
+    "project_status",
+    "preview_integration",
+    "conflicts",
+    "board",
+    "ci_runs",
+    "ci_log",
+];
+
+pub const TOOLS: &[Tool] = &[
+    Tool {
+        name: "project_status",
+        about: "Branch, uncommitted files, running Git operation and distance to the remote.",
+        arguments: &[],
+    },
+    Tool {
+        name: "preview_integration",
+        about: "Rehearses merging and rebasing without touching any file, and recommends one of them with the reason.",
+        arguments: &[Argument {
+            name: "source",
+            about: "Branch to bring in, such as origin/main",
+            kind: Kind::Text,
+            needed: true,
+        }],
+    },
+    Tool {
+        name: "conflicts",
+        about: "Files in conflict, and what the two sides are.",
+        arguments: &[],
+    },
+    Tool {
+        name: "board",
+        about: "Open work of the project: ideas, planned, and in progress.",
+        arguments: &[],
+    },
+    Tool {
+        name: "ci_runs",
+        about: "Latest runs of GitHub Actions, with their failed jobs.",
+        arguments: &[],
+    },
+    Tool {
+        name: "ci_log",
+        about: "End of the log of a job of GitHub Actions.",
+        arguments: &[Argument {
+            name: "job",
+            about: "Number of the job, from ci_runs",
+            kind: Kind::Text,
+            needed: true,
+        }],
+    },
+];
+
+/// Who uses a tool.
+#[derive(Clone)]
+pub enum Caller {
+    /// An agent that works on a task. It only sees its own project.
+    Task(TaskCaller),
+    /// A program the user has connected. It names the folder it works in.
+    User,
+}
+
+#[derive(Clone)]
+pub struct TaskCaller(Arc<super::tasks::Live>);
+
+impl Workspace {
+    /// The task a token was made for, while its agent runs.
+    pub fn task_caller(&self, token: &str) -> Option<Caller> {
+        let live = self.tasks.of_token(token)?;
+        Some(Caller::Task(TaskCaller(live)))
+    }
+
+    pub async fn use_tool(&self, caller: &Caller, name: &str, input: &Value) -> Result<String> {
+        if name == "approve" {
+            return match caller {
+                Caller::Task(TaskCaller(live)) => self.approve(live, input).await,
+                Caller::User => Err(EngineError::new("bad_request", name)),
+            };
+        }
+        let (repo, folder) = self.project_of(caller, input)?;
+        self.look(&repo, &Git::new(folder), name, input).await
+    }
+
+    /// Answers one of `TOOLS`.
+    pub(super) async fn look(
+        &self,
+        repo: &RepoEntry,
+        git: &Git,
+        name: &str,
+        input: &Value,
+    ) -> Result<String> {
+        let argument = |name: &str| input[name].as_str().unwrap_or_default();
+        let answer = match name {
+            "project_status" => {
+                let (status, operation) = tokio::try_join!(git.status(), git.operation())?;
+                json!({ "project": repo.name, "status": status, "operation": operation })
+            }
+            "preview_integration" => facts(&git.preview(argument("source")).await?),
+            "conflicts" => json!(git.conflicts().await?),
+            "board" => {
+                let cards = self.board(&repo.id)?.cards.into_iter();
+                let open = cards.filter(|shown| {
+                    let hidden = shown.card.merged_into.is_some();
+                    !hidden && !matches!(shown.card.stage, Stage::Done | Stage::Dropped)
+                });
+                let cards = open.map(|shown| {
+                    let card = shown.card;
+                    json!({ "title": card.title, "note": card.note, "stage": card.stage,
+                        "open_steps": card.open_steps })
+                });
+                Value::Array(cards.collect())
+            }
+            "ci_runs" => self.ci_runs(&repo.id).await?,
+            "ci_log" => {
+                let job = match input["job"].as_u64() {
+                    Some(job) => Ok(job),
+                    None => argument("job").parse(),
+                };
+                let job = job.map_err(|_| EngineError::new("bad_request", "job"))?;
+                let (github, place) = self.on_github(&repo.id).await?;
+                let log = github.job_log(&place, job).await?;
+                let lines: Vec<_> = log.lines.into_iter().map(|line| line.text).collect();
+                return Ok(safe_end(&lines.join("\n")));
+            }
+            _ => return Err(EngineError::new("bad_request", name)),
+        };
+        let text = serde_json::to_string_pretty(&answer).unwrap_or_default();
+        Ok(limit(&Masked::default().mask(&text), MAX_CONTEXT_CHARS).0)
+    }
+
+    async fn ci_runs(&self, id: &str) -> Result<Value> {
+        const MOST_RUNS: usize = 5;
+        let (github, place) = self.on_github(id).await?;
+        let page = github.runs(&place, None, None).await?;
+        let mut runs = Vec::new();
+        for run in page.runs.into_iter().take(MOST_RUNS) {
+            let failed = run.state == crate::github::RunState::Failed;
+            let jobs = if failed {
+                let jobs = github.run(&place, run.id).await?.jobs.into_iter();
+                jobs.filter(|job| job.state == crate::github::RunState::Failed)
+                    .map(|job| json!({ "job": job.id.to_string(), "name": job.name }))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            runs.push(
+                json!({ "workflow": run.workflow, "title": run.title, "branch": run.branch,
+                "state": run.state, "commit": run.commit, "failed_jobs": jobs }),
+            );
+        }
+        Ok(Value::Array(runs))
+    }
+
+    /// The project a tool is about, and the folder the caller works in.
+    fn project_of(
+        &self,
+        caller: &Caller,
+        input: &Value,
+    ) -> Result<(RepoEntry, std::path::PathBuf)> {
+        match caller {
+            Caller::Task(TaskCaller(live)) => {
+                let task = lock(&live.task).clone();
+                let repo = self.repo(&live.project())?;
+                let own = repo.path.clone().into();
+                Ok((repo, task.tree.map_or(own, |tree| tree.folder)))
+            }
+            Caller::User => {
+                let folder = Path::new(input["folder"].as_str().unwrap_or_default());
+                let mut repos = self.repos();
+                // The innermost project, if one lies in another.
+                repos.sort_by_key(|repo| std::cmp::Reverse(repo.path.len()));
+                let found = repos
+                    .into_iter()
+                    .find(|repo| folder.starts_with(&repo.path));
+                let missing = || EngineError::new("unknown_project", folder.display().to_string());
+                let repo = found.ok_or_else(missing)?;
+                // Most agents send what they read to a cloud.
+                if repo.ai_policy != AiPolicy::Allow {
+                    return Err(EngineError::code("ai_local_only"));
+                }
+                let path = repo.path.clone().into();
+                Ok((repo, path))
+            }
+        }
+    }
+}
+
+impl Workspace {
+    /// Claude Code asks here. The words of the answer are its own.
+    async fn approve(&self, live: &super::tasks::Live, input: &Value) -> Result<String> {
+        let name = input["tool_name"].as_str().unwrap_or("tool");
+        let id = input["tool_use_id"].as_str().unwrap_or(name);
+        let task: Task = live.task();
+        let refuse = |why: &str| json!({ "behavior": "deny", "message": why }).to_string();
+        if task.permission == Permission::Plan {
+            return Ok(refuse("The user reads the plan first. Stop here."));
+        }
+        let command = input["input"]["command"].as_str().unwrap_or_default();
+        if name == "Bash" && self.is_asked_later(command) {
+            return Ok(json!({ "behavior": "allow" }).to_string());
+        }
+        if live.ask(id, name, &about(&input["input"])).await? {
+            Ok(json!({ "behavior": "allow" }).to_string())
+        } else {
+            Ok(refuse("The user said no."))
+        }
+    }
+}
+
+/// The end of a log says what went wrong.
+fn safe_end(text: &str) -> String {
+    let text = Masked::default().mask(text);
+    let letters = text.chars().count();
+    text.chars()
+        .skip(letters.saturating_sub(MAX_CONTEXT_CHARS))
+        .collect()
+}

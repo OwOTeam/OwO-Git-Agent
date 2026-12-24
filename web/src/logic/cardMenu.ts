@@ -1,9 +1,10 @@
-import { Archive, BookOpen, FileText, MessageSquare, SquareArrowRight, SquareCheck, Trash2 } from 'lucide-react';
+import { Archive, BookOpen, FileText, Hammer, MessageSquare, SquareArrowRight, SquareCheck, Trash2 } from 'lucide-react';
 import type { Card, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MenuEntry } from '../lib/menu';
 import { AGENTS } from './agents';
 import { hasOpenBox, placeName, placeOf, placesFor, type BoardState } from './board';
+import { useWork } from './handover';
 import { useOpenFile } from './openFile';
 import { useOpenTalk } from './talk';
 
@@ -14,10 +15,12 @@ export function useCardMenu(project: Project, state: BoardState) {
   const { t } = useI18n();
   const talk = useOpenTalk(project);
   const show = useOpenFile();
+  const work = useWork(project);
   return (card: Card): MenuEntry[] => {
     const talks = [...new Map(card.sources.map((source) => [source.talk, source])).values()].slice(0, TALKS);
     return [
       { label: t('board.open'), icon: BookOpen, run: () => state.open(card.id) },
+      ...(card.stage === 'done' || card.stage === 'dropped' ? [] : [{ label: t('work.start'), icon: Hammer, run: () => work.card(card) }]),
       null,
       ...talks.map((source) => ({
         label: t('talk.go_on_with', { title: source.title || t('board.untitled') }),

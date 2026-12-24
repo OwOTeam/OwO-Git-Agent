@@ -185,7 +185,8 @@ test('sets up a model and asks before code leaves the computer', async ({ page, 
   await open(page, world, [repo]);
   await page.getByRole('button', { name: 'Write with AI' }).click();
   await page.getByRole('button', { name: 'Open AI settings' }).click();
-  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Add a provider' }).click();
+  const dialog = page.getByRole('dialog').last();
   await dialog.getByLabel('Provider').selectOption('custom');
   await dialog.getByLabel('Address').fill(model.url);
   await dialog.getByRole('button', { name: 'Load list' }).click();
@@ -198,8 +199,11 @@ test('sets up a model and asks before code leaves the computer', async ({ page, 
   await dialog.getByLabel('API key').fill('test-only');
   await dialog.getByRole('button', { name: 'Save and use' }).click();
   await expect(page.getByText('DeepSeek is now used')).toBeVisible();
+  // First the window of the provider, then the settings.
   await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel('API key', { exact: true })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Write with AI' }).click();
   await expect(page.getByRole('heading', { name: 'May a cloud model read the code of code?' })).toBeVisible();
   await page.getByRole('button', { name: 'Local models only' }).click();

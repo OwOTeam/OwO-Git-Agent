@@ -2,6 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::board::Agent;
+use crate::git_command::Rehearsing;
+use crate::task::Check;
+
 /// One project in the sidebar.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +28,9 @@ pub struct RepoEntry {
     /// Answers questions about this project. `None` means the usual model.
     #[serde(default)]
     pub chat_model: Option<ModelChoice>,
+    /// Runs after a task of an agent.
+    #[serde(default)]
+    pub check: Option<Check>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +148,10 @@ pub struct Settings {
     pub fetch_minutes: u32,
     /// Provider used for AI features, or `None` until one is set up.
     pub default_provider: Option<String>,
+    /// Agent that is offered first for a task.
+    pub default_agent: Option<Agent>,
+    /// Shows what an agent will do with Git, and asks before it happens.
+    pub rehearse: Rehearsing,
     /// Asks before every action in the view of changes.
     pub confirm_changes: bool,
     /// The guide for the first start was finished or skipped.
@@ -169,6 +180,8 @@ impl Default for Settings {
             commit_language: Language::English,
             fetch_minutes: 15,
             default_provider: None,
+            default_agent: None,
+            rehearse: Rehearsing::default(),
             confirm_changes: true,
             guide_done: false,
             read_claude: None,

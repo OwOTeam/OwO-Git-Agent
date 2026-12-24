@@ -23,6 +23,7 @@ const drafts = new Map<string, Draft>();
 keepsText(() => drafts.size > 0);
 
 export interface Editing {
+  project: Project;
   /** The part being edited, by its place in the difference. */
   part: number | null;
   text: string;
@@ -95,6 +96,7 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
 
   const editing: Editing | undefined = allowed
     ? {
+        project,
         part: draft?.part ?? null,
         text: draft?.text ?? '',
         cursor: draft?.cursor ?? 0,

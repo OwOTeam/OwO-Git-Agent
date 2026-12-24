@@ -45,3 +45,7 @@
 .quota-bar[data-level='empty'] > span { background: var(--p-danger); }
 .quota-bar > i { position: absolute; inset-block: -3px; width: 2px; background: var(--p-control); }
 @media (forced-colors: active) { .quota-bar { border: 1px solid; } .quota-bar > span { background: Highlight; } .quota-bar > i { background: CanvasText; } }
+
+/* One switch for each kind of change with Git */
+.rehearse-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; margin: 0; padding: 0; border: 0; }
+.rehearse-list legend { padding: 0; }

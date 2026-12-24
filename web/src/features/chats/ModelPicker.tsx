@@ -3,10 +3,12 @@ import type { AnswerSource, ModelChoice, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { allTokens } from '../../lib/usage';
 import { useChatModel, useModelPicker } from '../../logic/chatModel';
+import { CHATGPT_USAGE } from '../../logic/chatgpt';
 import { useLowQuota } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
+import { OutLink } from '../../parts/OutLink';
 
 /** Says who will answer, and lets the user choose somebody else. */
 export function ModelButton({ project, disabled }: { project: Project; disabled: boolean }) {
@@ -28,6 +30,11 @@ export function ModelButton({ project, disabled }: { project: Project; disabled:
       >
         {text}
       </Button>
+      {provider === 'chatgpt' && (
+        <span className="plan-line">
+          <OutLink href={CHATGPT_USAGE}>{t('chatgpt.using')}</OutLink>
+        </span>
+      )}
       {low && (
         <Tag tone={low.level === 'empty' ? 'problem' : 'warning'} icon={CircleAlert}>
           {t('quota.only_left', { left: money(Math.max(low.left ?? 0, 0), low.currency) })}
@@ -118,11 +125,11 @@ export function SourceLine({ source }: { source: AnswerSource | null | undefined
   const { names } = useKit();
   // Answers of older versions do not say it.
   if (!source) return null;
-  const { model, local, tokens, cost } = source;
+  const { model, local, tokens, cost, provider } = source;
   const parts = [
     model,
     tokens && t('usage.tokens', { count: allTokens(tokens), number: number(allTokens(tokens)) }),
-    local ? t('usage.free') : cost === null ? t('usage.unknown') : t('usage.about', { cost: money(cost) }),
+    provider === 'chatgpt' ? t('usage.in_plan') : local ? t('usage.free') : cost === null ? t('usage.unknown') : t('usage.about', { cost: money(cost) }),
   ];
   return <p className={`source-line ${names.muted}`}>{parts.filter(Boolean).join(' · ')}</p>;
 }

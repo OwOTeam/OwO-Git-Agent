@@ -1,0 +1,99 @@
+import type { Agent, TaskPermission } from '../../api/types';
+import { useI18n } from '../../i18n';
+import type { TasksState } from '../../logic/tasks';
+import { useKit } from '../../parts/kit';
+import { AGENT_NAMES } from './TasksView';
+
+const PERMISSIONS: TaskPermission[] = ['plan', 'manual', 'auto', 'full'];
+
+export function NewTaskForm({ state }: { state: TasksState }) {
+  const { t } = useI18n();
+  const { Button, Choice, Field, Note, Views, names } = useKit();
+  const { choice, change, check, text, setText, all } = state;
+  return (
+    <form
+      className={names.stack}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void state.begin();
+      }}
+    >
+      <h2>{t('task.new')}</h2>
+      <Field label={t('task.what')}>
+        <textarea
+          className={names.input}
+          rows={5}
+          value={text}
+          placeholder={t('task.example')}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </Field>
+      <Choice label={t('task.agent')}>
+        <Views
+          label={t('task.agent')}
+          value={choice.agent}
+          options={(['codex', 'claude'] as Agent[]).map((id) => ({ id, label: AGENT_NAMES[id] }))}
+          onChange={(id) => change({ agent: id as Agent })}
+        />
+      </Choice>
+      <Choice label={t('task.permission')} hint={t(`task.permission_${choice.permission}_hint`)}>
+        <Views
+          label={t('task.permission')}
+          value={choice.permission}
+          options={PERMISSIONS.map((id) => ({ id, label: t(`task.permission_${id}`) }))}
+          onChange={(id) => change({ permission: id as TaskPermission })}
+        />
+      </Choice>
+      {choice.permission === 'full' && <Note>{t('task.full_warning')}</Note>}
+      <label className={names.check}>
+        <input type="checkbox" checked={choice.tree} onChange={(event) => change({ tree: event.target.checked })} />
+        {t('task.tree')}
+      </label>
+      <p className={names.muted}>{t(choice.tree ? 'task.tree_on' : 'task.tree_off')}</p>
+      <label className={names.check}>
+        <input type="checkbox" checked={choice.push} onChange={(event) => change({ push: event.target.checked })} />
+        {t('task.push')}
+      </label>
+      {choice.permission !== 'plan' && (
+        <>
+          <label className={names.check}>
+            <input type="checkbox" checked={state.checks} onChange={(event) => state.setChecks(event.target.checked)} />
+            {t('check.switch')}
+          </label>
+          {state.checks && (
+            <div className="task-check">
+              <Field label={t('check.command')} hint={t('check.command_hint')}>
+                <input
+                  className={names.input}
+                  value={check.command}
+                  spellCheck={false}
+                  placeholder="npm test"
+                  onChange={(event) => state.setCheck({ ...check, command: event.target.value })}
+                />
+              </Field>
+              <Field label={t('check.rounds')}>
+                <select
+                  className={names.input}
+                  value={check.rounds}
+                  onChange={(event) => state.setCheck({ ...check, rounds: Number(event.target.value) })}
+                >
+                  {[0, 1, 2, 3, 5].map((count) => (
+                    <option key={count} value={count}>
+                      {count ? t('check.times', { count }) : t('check.never')}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          )}
+        </>
+      )}
+      <div className={names.row}>
+        <Button type="submit" kind="primary" busy={state.busy} disabled={!text.trim()}>
+          {t('task.begin')}
+        </Button>
+        {all.length > 0 && <Button onClick={() => state.setWriting(false)}>{t('common.cancel')}</Button>}
+      </div>
+    </form>
+  );
+}

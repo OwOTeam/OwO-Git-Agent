@@ -29,6 +29,8 @@ pub enum Command {
     Serve,
     /// Print a new sign-in link for the running service.
     Link,
+    /// Give agents the tools of this program. They start this themselves.
+    Mcp,
     /// Add the program to the menu of the system, for the current user.
     Install {
         /// Folder with the desktop window, as `desktop/` builds it.

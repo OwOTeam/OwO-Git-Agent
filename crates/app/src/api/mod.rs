@@ -12,11 +12,13 @@ mod history;
 mod hosting;
 mod integration;
 mod logo;
+mod mcp;
 mod past;
 mod program;
 mod projects;
 mod remotes;
 mod rewrite;
+mod services;
 mod settings;
 mod signing;
 mod skills;
@@ -24,6 +26,7 @@ mod stream;
 mod tags;
 mod talk;
 mod talks;
+mod tasks;
 mod terminals;
 mod usage;
 mod wiki;
@@ -45,6 +48,8 @@ use serde_json::{Value, json};
 use tokio::sync::Notify;
 use tokio_util::task::TaskTracker;
 use tracing::Instrument;
+
+pub use mcp::{general, said};
 
 use crate::access::{Access, check_address, require_token};
 use crate::client::APP_NAME;
@@ -103,12 +108,14 @@ pub fn router(app: App) -> Router {
         .merge(rewrite::routes())
         .merge(remotes::routes())
         .merge(talks::routes())
+        .merge(tasks::routes())
         .merge(terminals::routes())
         .merge(usage::routes())
         .merge(branches::routes())
         .merge(integration::routes())
         .merge(assist::routes())
         .merge(board::routes())
+        .merge(services::routes())
         .merge(settings::routes())
         .merge(signing::routes())
         .merge(tags::routes())
@@ -126,6 +133,8 @@ pub fn router(app: App) -> Router {
     let api = Router::new()
         .route("/health", get(health))
         .route("/session", post(sign_in))
+        // Checks the token itself, as agents have one of their own.
+        .merge(mcp::routes())
         .merge(private)
         .fallback(async || ApiError(EngineError::code("unknown_address")));
     Router::new()

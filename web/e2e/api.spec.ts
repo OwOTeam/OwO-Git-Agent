@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { useHelpers, useTasks, type On } from './api-parts';
 import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
 import { talk } from './talks';
@@ -15,6 +16,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   world.sublimeMerge([repo.path]);
   world.env.SHELL = '/bin/sh';
   world.env.OWO_GIT_AGENT_CLAUDE = '/bin/true';
+  world.env.OWO_GIT_AGENT_CODEX = join(import.meta.dirname, '../../crates/engine/tests/agents/codex');
   const api = await Client.signIn(world);
   await api.call('get', '/health');
   const added = await api.call('post', '/projects', {}, { paths: [repo.path, spare.path, '/nowhere'] });
@@ -272,6 +274,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/terminals/{terminal}/output', { terminal });
   await on('delete', '/terminals/{terminal}', { terminal });
 
+  await useTasks(api, on, id);
+  await useHelpers(api, on, id, model);
+
   const skill = join(world.folder, 'home/user/.claude/skills/notes');
   mkdirSync(skill, { recursive: true });
   writeFileSync(join(skill, 'SKILL.md'), '---\ndescription: Writes notes.\n---\n');
@@ -293,8 +298,6 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const untouched = all.filter((name) => !api.used.has(name));
   expect(untouched).toEqual(['post /session', 'post /folders/{name}/open', 'post /projects/{id}/folder']);
 });
-
-type On = (method: Method, path: string, values?: Record<string, string>, body?: unknown) => ReturnType<Client['call']>;
 
 async function useWiki(on: On) {
   const files = await on('get', '/files');

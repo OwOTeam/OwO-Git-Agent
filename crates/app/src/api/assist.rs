@@ -4,11 +4,13 @@ use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::post;
 use axum::{Extension, Router};
+use owo_git_domain::chat::Consent;
 use owo_git_domain::model::Language;
+use owo_git_engine::workspace::Rewriting;
 use serde::Deserialize;
 
 use super::stream::stream;
-use super::{App, Json};
+use super::{App, DONE, Done, Json};
 use crate::trace::TraceId;
 
 pub fn routes() -> Router<App> {
@@ -17,6 +19,35 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/assist/conflict", post(conflict))
         .route("/projects/{id}/assist/integration", post(integration))
         .route("/projects/{id}/assist/chat", post(chat))
+        .route("/projects/{id}/assist/rewrite", post(rewrite))
+        .route("/chat-questions/{question}", post(answer))
+}
+
+async fn rewrite(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Extension(trace): Extension<TraceId>,
+    Json(body): Json<Rewriting>,
+) -> Response {
+    stream(app.answers.clone(), trace, async move |progress| {
+        app.workspace.rewrite(&id, body, &progress).await
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Answer {
+    consent: Consent,
+}
+
+/// The model asked something while it was writing its answer.
+async fn answer(
+    State(app): State<App>,
+    Path(question): Path<String>,
+    Json(body): Json<Answer>,
+) -> Done {
+    app.workspace.answer_chat(&question, body.consent)?;
+    DONE
 }
 
 #[derive(Deserialize)]

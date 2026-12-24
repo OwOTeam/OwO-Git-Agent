@@ -47,6 +47,8 @@ export class Repo {
 /** Pretends to be an OpenAI-compatible model on this computer. */
 export class Model {
   reply = 'ok';
+  /** Tools it uses first, one round after the other. Then it replies. */
+  rounds: { name: string; input: object }[][] = [];
   /** What is left on the account, as DeepSeek reports it. */
   balance = '50.00';
   /** The same account in dollars. `null` for one that has only yuan. */
@@ -75,6 +77,15 @@ export class Model {
         }
         model.requests.push(body);
         response.setHeader('content-type', 'text/event-stream');
+        const calls = body.includes('"tools"') ? model.rounds.shift() : undefined;
+        if (calls) {
+          const tool_calls = calls.map(({ name, input }, index) => ({
+            index, id: `call-${index}`, type: 'function', function: { name, arguments: JSON.stringify(input) },
+          }));
+          response.write(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls } }] })}\n\n`);
+          response.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] })}\n\n`);
+          return;
+        }
         for (const part of model.reply.match(/[\s\S]{1,12}/g) ?? []) {
           response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`);
         }
@@ -151,9 +162,14 @@ export class World {
       XDG_CONFIG_HOME: join(this.folder, 'config'),
       GIT_CONFIG_GLOBAL: join(this.folder, 'gitconfig'),
       GNUPGHOME: join(this.folder, 'gnupg'),
+      // Never the real ones, which would use up the plan of whoever runs this.
+      CLAUDE_CONFIG_DIR: join(this.folder, 'claude'),
+      OWO_GIT_AGENT_CLAUDE: '/no/claude',
+      OWO_GIT_AGENT_CODEX: '/no/codex',
+      OWO_GIT_AGENT_CHATGPT: 'http://127.0.0.1:1',
       ...this.env,
     };
-    for (const name of Object.keys(env)) if (name.endsWith('_API_KEY')) delete env[name];
+    for (const name of Object.keys(env)) if (name.endsWith('_API_KEY') || name.startsWith('ANTHROPIC_')) delete env[name];
     const service = spawn(PROGRAM, ['serve', '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'ignore'] });
     this.service = service;
     return new Promise<string>((resolve, reject) => {
@@ -172,7 +188,8 @@ export class World {
     this.service?.kill();
     // Ends the helper of GnuPG that belongs to this folder.
     spawnSync('gpgconf', ['--homedir', join(this.folder, 'gnupg'), '--kill', 'all']);
-    rmSync(this.folder, { recursive: true, force: true });
+    // What the service has started may still write something down.
+    rmSync(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 

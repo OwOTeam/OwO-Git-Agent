@@ -1,0 +1,145 @@
+//! Claude Code and Codex, started as the user installed them (ADR-0022).
+//!
+//! Both programs talk in their own way. The two modules below translate it to
+//! the same orders and events, so nothing else has to know which one it is.
+//! For Go readers: a `Session` is a pair of channels, and a task (a goroutine)
+//! between them and the process.
+
+mod claude;
+mod codex;
+mod process;
+
+use std::path::{Path, PathBuf};
+
+use owo_git_domain::board::Agent;
+use owo_git_domain::plan::Window;
+use owo_git_domain::task::{Outcome, Permission};
+use owo_git_domain::usage::Tokens;
+use tokio::sync::mpsc;
+
+pub use claude::about;
+pub use process::{Pushing, Talking, command, locate};
+
+use crate::error::Result;
+
+/// Everything an agent needs to begin.
+#[derive(Debug, Clone)]
+pub struct Start {
+    pub program: PathBuf,
+    pub folder: PathBuf,
+    pub permission: Permission,
+    pub pushing: Pushing,
+    pub model: Option<String>,
+    /// Goes on with this conversation of the agent.
+    pub resume: Option<String>,
+    pub tools: Tools,
+    /// Folder with a stand-in for `git` that asks the service first.
+    pub guard: Option<PathBuf>,
+}
+
+/// Where the agent finds the tools of this program (ADR-0023).
+#[derive(Debug, Clone)]
+pub struct Tools {
+    pub url: String,
+    pub token: String,
+    /// Those that only read, so the agent may use them without asking.
+    pub free: Vec<&'static str>,
+}
+
+/// Whether an agent can work here, and what is left of its subscription.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Account {
+    pub signed_in: bool,
+    /// Signed in with a subscription, and not with a key for an API.
+    pub subscription: bool,
+    /// The user sends the requests to another address than the provider's.
+    pub gateway: bool,
+    pub windows: Vec<Window>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Order {
+    Say(String),
+    /// The answer to `Event::Asks`.
+    Answer {
+        id: String,
+        allow: bool,
+    },
+    /// Ends the turn. The conversation can go on afterwards.
+    Stop,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    /// What to pass as `resume` later.
+    Known(String),
+    Text(String),
+    Tool {
+        id: String,
+        name: String,
+        about: String,
+    },
+    ToolEnded {
+        id: String,
+        outcome: Outcome,
+    },
+    /// Only Codex asks here. Claude Code asks through a tool.
+    Asks {
+        id: String,
+        name: String,
+        about: String,
+    },
+    Used {
+        model: String,
+        tokens: Tokens,
+    },
+    Limits(Vec<Window>),
+    Ended(End),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum End {
+    Done,
+    Stopped,
+    Failed { code: &'static str, detail: String },
+}
+
+impl End {
+    fn failed(code: &'static str, detail: impl Into<String>) -> Self {
+        End::Failed {
+            code,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// A running agent. Dropping it ends the process.
+pub struct Session {
+    pub orders: mpsc::Sender<Order>,
+    pub events: mpsc::Receiver<Event>,
+}
+
+pub async fn start(agent: Agent, start: Start) -> Result<Session> {
+    match agent {
+        Agent::Claude => claude::start(start),
+        Agent::Codex => codex::start(start).await,
+    }
+}
+
+pub async fn account(agent: Agent, program: &Path, folder: &Path) -> Result<Account> {
+    match agent {
+        Agent::Claude => claude::plan(program, folder).await,
+        Agent::Codex => codex::plan(program, folder).await,
+    }
+}
+
+/// Long commands and answers are cut: this is shown in one or two lines.
+fn brief(text: &str) -> String {
+    const MOST: usize = 400;
+    let text = text.trim();
+    if text.chars().count() <= MOST {
+        return text.to_owned();
+    }
+    let start: String = text.chars().take(MOST).collect();
+    format!("{start}…")
+}

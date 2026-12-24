@@ -58,7 +58,7 @@ export function PageView({ project, state, page }: Props) {
         <h2>{page.kind === 'sidebar' || page.kind === 'footer' ? t(`wiki.${page.kind}`) : page.title}</h2>
         {text.changed && <Tag tone="warning">{t('file.unsaved')}</Tag>}
         <div className="file-page__do">
-          <EditActions state={text}>
+          <EditActions state={text} project={project} path={page.path}>
             <Button kind="quiet" icon={Pencil} onClick={() => setRenaming(!renaming)}>
               {t('wiki.rename')}
             </Button>

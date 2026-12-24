@@ -1,0 +1,326 @@
+//! One task in memory: what happened so far, and the wires to its agent.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use owo_git_domain::board::Agent;
+use owo_git_domain::task::{
+    Check, Outcome, Permission, State, Step, finish, settle, without_folder,
+};
+use owo_git_domain::usage::Tokens;
+use serde::{Deserialize, Serialize};
+use tokio::sync::{Notify, mpsc, oneshot};
+
+use super::super::board::now;
+use super::super::lock;
+use crate::agents::{End, Event, Order};
+use crate::error::{EngineError, Result};
+use crate::git::Beginning;
+use crate::store::{read_json, write_json};
+
+/// An agent reports many small things. Writing each one down at once would
+/// slow it down, and little is lost if the computer goes off.
+const PAUSE: Duration = Duration::from_secs(2);
+/// The report of a tool and its request come on two ways. The report is given
+/// this much time to arrive first.
+const REPORT: Duration = Duration::from_millis(1500);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Task {
+    pub id: String,
+    pub title: String,
+    pub agent: Agent,
+    pub permission: Permission,
+    pub push: bool,
+    pub model: Option<String>,
+    pub state: State,
+    pub created_at: String,
+    pub updated_at: String,
+    /// A folder and a branch of its own. `None` works in the project itself.
+    pub tree: Option<Tree>,
+    pub beginning: Beginning,
+    /// How the agent calls its conversation, to go on with it.
+    pub conversation: Option<String>,
+    pub steps: Vec<Step>,
+    pub tokens: Tokens,
+    /// Runs when the agent says that it is done.
+    #[serde(default)]
+    pub check: Option<Check>,
+    /// How often the check has sent the agent back since the user said something.
+    #[serde(default)]
+    pub tries: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tree {
+    pub folder: PathBuf,
+    pub branch: String,
+}
+
+pub struct Live {
+    pub task: Mutex<Task>,
+    file: PathBuf,
+    /// Set while the agent runs.
+    orders: Mutex<Option<mpsc::Sender<Order>>>,
+    /// Requests that came through the tool and wait for an answer.
+    waiting: Mutex<HashMap<String, oneshot::Sender<bool>>>,
+    saved: Mutex<Instant>,
+    /// Answers about Git that nobody has picked up yet.
+    decided: Mutex<HashMap<String, bool>>,
+    /// Where the agent works. Left out of what it reports.
+    place: Mutex<String>,
+    /// Set while the check runs. Ends it.
+    checking: Mutex<Option<Arc<Notify>>>,
+}
+
+impl Live {
+    pub fn new(task: Task, folder: &Path) -> Result<Self> {
+        let live = Live {
+            file: folder.join(format!("{}.json", task.id)),
+            task: Mutex::new(task),
+            orders: Mutex::default(),
+            waiting: Mutex::default(),
+            saved: Mutex::new(Instant::now()),
+            decided: Mutex::default(),
+            place: Mutex::default(),
+            checking: Mutex::default(),
+        };
+        live.change(|_| ())?;
+        Ok(live)
+    }
+
+    /// The process of a task that was running has ended with the service.
+    pub fn read(file: PathBuf) -> Result<Option<Self>> {
+        let Some(mut task) = read_json::<Task>(&file)? else {
+            return Ok(None);
+        };
+        if task.state.is_active() {
+            task.state = State::Stopped;
+            settle(&mut task.steps);
+        }
+        Ok(Some(Live {
+            file,
+            task: Mutex::new(task),
+            orders: Mutex::default(),
+            waiting: Mutex::default(),
+            saved: Mutex::new(Instant::now()),
+            decided: Mutex::default(),
+            place: Mutex::default(),
+            checking: Mutex::default(),
+        }))
+    }
+
+    pub fn task(&self) -> Task {
+        lock(&self.task).clone()
+    }
+
+    pub fn change<T>(&self, change: impl FnOnce(&mut Task) -> T) -> Result<T> {
+        let mut task = lock(&self.task);
+        let result = change(&mut task);
+        task.updated_at = now();
+        self.save(&task)?;
+        Ok(result)
+    }
+
+    fn save(&self, task: &Task) -> Result<()> {
+        write_json(&self.file, task)?;
+        *lock(&self.saved) = Instant::now();
+        Ok(())
+    }
+
+    /// The folder of a task is called like its project.
+    pub fn project(&self) -> String {
+        let folder = self.file.parent().and_then(Path::file_name);
+        folder.unwrap_or_default().to_string_lossy().into_owned()
+    }
+
+    pub fn is_in(&self, folder: &Path) -> bool {
+        self.file.parent() == Some(folder)
+    }
+
+    pub fn delete(&self) -> Result<()> {
+        Ok(std::fs::remove_file(&self.file)?)
+    }
+
+    pub fn connect(&self, orders: mpsc::Sender<Order>, place: &Path) {
+        *lock(&self.place) = place.to_string_lossy().into_owned();
+        *lock(&self.orders) = Some(orders);
+    }
+
+    pub(super) fn checks_with(&self, stop: Option<Arc<Notify>>) {
+        *lock(&self.checking) = stop;
+    }
+
+    /// Returns false if no check is running.
+    pub(super) fn stop_check(&self) -> bool {
+        let checking = lock(&self.checking);
+        if let Some(stop) = checking.as_ref() {
+            stop.notify_one();
+        }
+        checking.is_some()
+    }
+
+    /// Without the wire, the process ends, and nobody waits any more.
+    pub fn disconnect(&self) {
+        *lock(&self.orders) = None;
+        lock(&self.waiting).clear();
+        lock(&self.decided).clear();
+    }
+
+    pub async fn order(&self, order: Order) -> Result<()> {
+        let orders = lock(&self.orders).clone();
+        let orders = orders.ok_or_else(|| EngineError::code("agent_failed"))?;
+        let sent = orders.send(order).await;
+        sent.map_err(|_| EngineError::code("agent_failed"))
+    }
+
+    /// Asks the user and waits, however long it takes.
+    pub async fn ask(&self, id: &str, name: &str, about: &str) -> Result<bool> {
+        self.wait_for_report(id).await;
+        let answer = self.listen(id);
+        self.request(id, name, about)?;
+        // The sender goes away when the agent is stopped.
+        Ok(answer.await.unwrap_or(false))
+    }
+
+    pub(super) fn listen(&self, id: &str) -> oneshot::Receiver<bool> {
+        let (sender, answer) = oneshot::channel();
+        lock(&self.waiting).insert(id.to_owned(), sender);
+        answer
+    }
+
+    pub(super) fn take_decision(&self, id: &str) -> Option<bool> {
+        lock(&self.decided).remove(id)
+    }
+
+    async fn wait_for_report(&self, wanted: &str) {
+        let since = Instant::now();
+        let is_known = || {
+            let task = lock(&self.task);
+            let known = |step: &Step| matches!(step, Step::Tool { id, .. } if id == wanted);
+            task.steps.iter().rev().any(known)
+        };
+        while !is_known() && since.elapsed() < REPORT {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    pub(super) fn short(&self, about: &str) -> String {
+        without_folder(about, &lock(&self.place))
+    }
+
+    fn request(&self, id: &str, name: &str, about: &str) -> Result<()> {
+        self.change(|task| {
+            task.steps.push(Step::Request {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                about: self.short(about),
+                allowed: None,
+            });
+            task.state = State::Asking;
+        })
+    }
+
+    pub async fn answer(&self, wanted: &str, allow: bool) -> Result<()> {
+        let known = self.change(|task| {
+            let open = task.steps.iter_mut().find_map(|step| match step {
+                Step::Request { id, allowed, .. } | Step::Git { id, allowed, .. }
+                    if id == wanted && allowed.is_none() =>
+                {
+                    Some(allowed)
+                }
+                _ => None,
+            });
+            let known = open.map(|allowed| *allowed = Some(allow)).is_some();
+            if !allow {
+                finish(&mut task.steps, wanted, Outcome::Refused);
+            }
+            let asks = |step: &Step| {
+                matches!(
+                    step,
+                    Step::Request { allowed: None, .. } | Step::Git { allowed: None, .. }
+                )
+            };
+            if task.state == State::Asking && !task.steps.iter().any(asks) {
+                task.state = State::Working;
+            }
+            known
+        })?;
+        if !known {
+            // Another window was faster.
+            return Err(EngineError::code("git_outdated_view"));
+        }
+        let is_git = |step: &Step| matches!(step, Step::Git { id, .. } if id == wanted);
+        if lock(&self.task).steps.iter().any(is_git) {
+            // Kept until the command comes again, if nobody waits right now.
+            lock(&self.decided).insert(wanted.to_owned(), allow);
+            if let Some(sender) = lock(&self.waiting).remove(wanted) {
+                let _ = sender.send(allow);
+            }
+            return Ok(());
+        }
+        let waiting = lock(&self.waiting).remove(wanted);
+        if let Some(sender) = waiting {
+            // If nobody listens, the agent has ended meanwhile.
+            let _ = sender.send(allow);
+            return Ok(());
+        }
+        let id = wanted.to_owned();
+        self.order(Order::Answer { id, allow }).await
+    }
+
+    /// Writes down what the agent reported. Returns true at the end of a turn.
+    pub fn follow(&self, event: Event) -> Result<bool> {
+        let ended = matches!(event, Event::Ended(_));
+        if let Event::Asks { id, name, about } = &event {
+            self.request(id, name, about)?;
+            return Ok(false);
+        }
+        let urgent = ended || matches!(event, Event::Known(_));
+        let mut task = lock(&self.task);
+        match event {
+            Event::Known(conversation) => task.conversation = Some(conversation),
+            Event::Text(text) => task.steps.push(Step::Agent { text }),
+            Event::Tool { id, name, about } => task.steps.push(Step::Tool {
+                about: self.short(&about),
+                id,
+                name,
+                outcome: Outcome::Running,
+            }),
+            Event::ToolEnded { id, outcome } => finish(&mut task.steps, &id, outcome),
+            Event::Used { tokens, .. } => {
+                task.tokens.input += tokens.input;
+                task.tokens.cached += tokens.cached;
+                task.tokens.cache_write += tokens.cache_write;
+                task.tokens.output += tokens.output;
+            }
+            Event::Ended(end) => {
+                settle(&mut task.steps);
+                task.state = match end {
+                    // It is only ready after the check.
+                    End::Done if task.check.is_some() && task.permission != Permission::Plan => {
+                        State::Working
+                    }
+                    End::Done => State::Ready,
+                    End::Stopped => State::Stopped,
+                    End::Failed { code, detail } => {
+                        let code = code.to_owned();
+                        task.steps.push(Step::Problem { code, detail });
+                        State::Failed
+                    }
+                };
+            }
+            // Handled elsewhere.
+            Event::Asks { .. } | Event::Limits(_) => {}
+        }
+        task.updated_at = now();
+        if urgent || lock(&self.saved).elapsed() > PAUSE {
+            self.save(&task)?;
+        }
+        Ok(ended)
+    }
+}

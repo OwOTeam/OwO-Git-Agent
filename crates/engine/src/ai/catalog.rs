@@ -43,6 +43,8 @@ pub struct ProviderSpec {
     pub json: JsonSupport,
     /// The owner of this project has an account and can test it.
     pub primary: bool,
+    /// Paid by a plan. The user signs in, and there is no key to enter.
+    pub plan: bool,
     /// Where an ordinary key can ask for the credit that is left.
     #[serde(skip)]
     pub balance: Option<&'static str>,
@@ -58,6 +60,7 @@ const COMPATIBLE: ProviderSpec = ProviderSpec {
     variable: None,
     json: JsonSupport::Prompt,
     primary: false,
+    plan: false,
     balance: None,
 };
 
@@ -80,6 +83,14 @@ pub const PROVIDERS: &[ProviderSpec] = &[
         model: "gpt-6.3-astra",
         variable: Some("OPENAI_API_KEY"),
         primary: true,
+        ..COMPATIBLE
+    },
+    ProviderSpec {
+        id: "chatgpt",
+        name: "ChatGPT",
+        protocol: Protocol::OpenAiResponses,
+        base_url: crate::chatgpt::API,
+        plan: true,
         ..COMPATIBLE
     },
     ProviderSpec {

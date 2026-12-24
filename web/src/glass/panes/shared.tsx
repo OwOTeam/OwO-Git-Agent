@@ -8,6 +8,7 @@ import type { Editing } from '../../logic/editing';
 import { useMenu } from '../../logic/menu';
 import { CodeRows, Pieces, PlainNote, useDiffColours } from '../../features/code';
 import { LineEditor } from '../../features/LineEditor';
+import { LineNumber } from '../../features/LineNumber';
 import { FileIcon } from '../../parts/FileIcon';
 import { Btn, Empty } from '../kit';
 
@@ -78,9 +79,10 @@ interface DiffProps {
   editing?: Editing;
   /** Stands for a file that is too large. */
   large?: ReactNode;
+  onRemark?: (line: number) => void;
 }
 
-export function Diff({ diff, part, editing, large }: DiffProps) {
+export function Diff({ diff, part, editing, large, onRemark }: DiffProps) {
   const { t } = useI18n();
   const { colours, plain } = useDiffColours(diff);
   if (!diff.hunks.length) {
@@ -126,7 +128,9 @@ export function Diff({ diff, part, editing, large }: DiffProps) {
                     onDoubleClick={editing && line.kind !== 'removed' ? () => editing.start(at, index) : undefined}
                   >
                     <td className="n">{line.old_no}</td>
-                    <td className="n">{line.new_no}</td>
+                    <td className="n">
+                      <LineNumber line={line} onRemark={onRemark} />
+                    </td>
                     <td className="t">
                       <span className="sign">{SIGNS[line.kind]}</span>
                       {line.kind === 'no_newline' ? (

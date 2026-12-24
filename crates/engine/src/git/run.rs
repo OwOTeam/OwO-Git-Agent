@@ -161,7 +161,7 @@ pub(super) async fn pour(
 }
 
 /// Settings that every call shares.
-fn base_command(path: Option<&Path>) -> Command {
+pub(super) fn base_command(path: Option<&Path>) -> Command {
     let mut command = Command::new("git");
     if let Some(path) = path {
         command.current_dir(path);

@@ -1,19 +1,19 @@
-import { CheckCircle2, Compass, Power, RefreshCw } from 'lucide-react';
-import type { InterfaceId, Language, Provider, Theme } from '../../api/types';
+import { Compass, Power } from 'lucide-react';
+import type { InterfaceId, Language, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { useGuide } from '../../logic/guide';
-import { useProviderForm, useProviders, useQuit } from '../../logic/models';
+import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
-import { ProviderKeys } from '../../features/ProviderKeys';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
+import { AiServices } from '../../features/services/AiServices';
 import { UsageSettings } from '../../features/usage/UsageSettings';
 import { UpdateSettings } from '../../features/UpdateSettings';
-import { Badge, Button, Dialog, Field, Loading, Problem } from './ui';
+import { Button, Dialog, Field } from './ui';
 
 interface Props {
   section: SettingsSection;
@@ -41,7 +41,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
       </div>
       <div role="tabpanel" aria-label={t(`settings.${section}`)} className="settings">
         {section === 'general' && <General />}
-        {section === 'models' && <Models />}
+        {section === 'models' && <AiServices />}
         {section === 'usage' && <UsageSettings />}
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
@@ -155,107 +155,5 @@ function General() {
         </Button>
       </div>
     </>
-  );
-}
-
-function Models() {
-  const { t } = useI18n();
-  const { providers, provider, choose, main, other, isUsed } = useProviders();
-  if (providers.error && !provider) return <Problem error={providers.error} onRetry={providers.reload} />;
-  if (!provider) return <Loading />;
-  const options = (list: Provider[]) =>
-    list.map((item) => (
-      <option key={item.id} value={item.id}>
-        {item.name}
-        {isUsed(item) ? ` (${t('models.in_use')})` : ''}
-      </option>
-    ));
-  return (
-    <>
-      <p className="muted">{t('models.intro')}</p>
-      <Field label={t('models.provider')}>
-        <select className="input" value={provider.id} onChange={(event) => choose(event.target.value)}>
-          <optgroup label={t('models.main')}>{options(main)}</optgroup>
-          <optgroup label={t('models.other')}>{options(other)}</optgroup>
-        </select>
-      </Field>
-      <ProviderForm key={provider.id} provider={provider} onSaved={providers.reload} />
-      {provider.keys.some((key) => key.place !== 'environment') && (
-        <ProviderKeys provider={provider} onSaved={providers.reload} />
-      )}
-    </>
-  );
-}
-
-function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () => Promise<void> }) {
-  const { t } = useI18n();
-  const form = useProviderForm(provider, onSaved);
-  const { busy, inUse, models } = form;
-  return (
-    <form
-      className="stack"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.save();
-      }}
-    >
-      <p className="inline">
-        <Badge tone={provider.local ? 'success' : 'primary'}>{t(provider.local ? 'models.local' : 'models.cloud')}</Badge>
-        {inUse && (
-          <Badge tone="success">
-            <CheckCircle2 size={12} aria-hidden /> {t('models.in_use')}
-          </Badge>
-        )}
-        {!provider.primary && <span className="muted">{t('models.untested')}</span>}
-      </p>
-      {!form.hasKeys && (
-        <Field label={t('models.key')} hint={form.keyHint}>
-          <input
-            className="input mono"
-            type="password"
-            autoComplete="off"
-            value={form.key}
-            onChange={(event) => form.setKey(event.target.value)}
-          />
-        </Field>
-      )}
-      <Field label={t('models.model')} hint={t('models.model_hint')}>
-        <span className="inline">
-          <input
-            className="input mono"
-            list="model-names"
-            value={form.model}
-            spellCheck={false}
-            onChange={(event) => form.setModel(event.target.value)}
-          />
-          <Button icon={RefreshCw} busy={busy === 'models'} onClick={form.loadModels}>
-            {t('models.load')}
-          </Button>
-        </span>
-      </Field>
-      <datalist id="model-names">
-        {models.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
-      {models.length > 0 && <p className="hint">{t('models.loaded', { count: models.length })}</p>}
-      <Field label={t('models.url')} hint={t('models.url_hint')}>
-        <input
-          className="input mono"
-          value={form.url}
-          spellCheck={false}
-          placeholder={provider.base_url || 'https://…/v1'}
-          onChange={(event) => form.setUrl(event.target.value)}
-        />
-      </Field>
-      <p className="inline inline--end">
-        <Button busy={busy === 'test'} onClick={form.test}>
-          {t('models.test')}
-        </Button>
-        <Button type="submit" tone="primary" busy={busy === 'save'}>
-          {t(inUse ? 'common.save' : 'models.use')}
-        </Button>
-      </p>
-    </form>
   );
 }

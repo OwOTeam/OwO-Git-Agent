@@ -237,6 +237,8 @@ impl Workspace {
             }],
             schema: Some(schema()),
             effort: Effort::Medium,
+            tools: Vec::new(),
+            rounds: Vec::new(),
         };
         let reply = self.ask(&model, &request, progress, id, Feature::Board);
         let reply = reply.await?.text;

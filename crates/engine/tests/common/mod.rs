@@ -1,6 +1,7 @@
 //! Real repositories in temporary folders.
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod asking;
 pub mod hub;
 pub mod server;
 

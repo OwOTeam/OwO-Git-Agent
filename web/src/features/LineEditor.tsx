@@ -3,9 +3,11 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { useI18n } from '../i18n';
 import { hasCommandKey, shortcut } from '../lib/platform';
 import type { Editing } from '../logic/editing';
+import { wholeLines } from '../logic/rewrite';
 import { useKit } from '../parts/kit';
 import { CodeLimit, WHILE_TYPING } from './code';
 import { CodeField } from './CodeField';
+import { RewriteButton } from './Rewrite';
 
 interface Props {
   editing: Editing;
@@ -44,6 +46,11 @@ export function LineEditor({ editing, first, path }: Props) {
     }
   };
   const lines = editing.text.split('\n').length;
+  /** The selected lines, or everything that is being edited. */
+  const select = () => {
+    const { selectionStart: from = 0, selectionEnd: to = 0 } = field.current ?? {};
+    return from === to ? { path, before: '', text: editing.text, after: '' } : wholeLines(path, editing.text, from, to);
+  };
   return (
     <div className="editor">
       <CodeLimit text={editing.text} path={path} most={WHILE_TYPING} />
@@ -66,6 +73,7 @@ export function LineEditor({ editing, first, path }: Props) {
           {t('common.save')}
         </Button>
         <Button onClick={editing.cancel}>{t('common.cancel')}</Button>
+        <RewriteButton project={editing.project} select={select} skipped={first - 1} onUse={editing.change} />
         <span className="editor__hint">{t('edit.keys', { save: shortcut('Enter') })}</span>
       </div>
     </div>

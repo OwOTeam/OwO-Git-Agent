@@ -1,6 +1,6 @@
 //! Further folders of the same repository.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::Git;
 use crate::error::Result;
@@ -14,5 +14,31 @@ impl Git {
             .lines()
             .filter_map(|line| line.strip_prefix("worktree "));
         Ok(folders.map(PathBuf::from).collect())
+    }
+
+    /// Checks out a new branch in a folder of its own, from the last commit.
+    pub async fn add_worktree(&self, folder: &Path, branch: &str) -> Result<()> {
+        if let Some(parent) = folder.parent() {
+            tokio::fs::create_dir_all(parent).await?;
+        }
+        let folder = folder.to_string_lossy();
+        self.run(&["worktree", "add", "--quiet", "-b", branch, &folder, "HEAD"])
+            .await?;
+        Ok(())
+    }
+
+    /// Deletes such a folder with everything in it. The branch stays.
+    pub async fn remove_worktree(&self, folder: &Path) -> Result<()> {
+        let known = self.worktrees().await?;
+        // The first one is the project itself.
+        if !known.iter().skip(1).any(|other| other == folder) {
+            // Somebody removed it by hand. Git only has to forget it.
+            self.run(&["worktree", "prune"]).await?;
+            return Ok(());
+        }
+        let folder = folder.to_string_lossy();
+        self.run(&["worktree", "remove", "--force", &folder])
+            .await?;
+        Ok(())
     }
 }

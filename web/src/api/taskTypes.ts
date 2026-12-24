@@ -1,0 +1,139 @@
+// Tasks for agents. Part of `types.ts`, which mirrors the contract.
+
+import type { Agent, FileChange } from './types';
+import type { Tokens } from './moreTypes';
+
+export type TaskPermission = 'plan' | 'manual' | 'auto' | 'full';
+export type TaskState = 'working' | 'asking' | 'ready' | 'stopped' | 'failed' | 'accepted' | 'discarded';
+
+export interface TaskSummary {
+  id: string;
+  title: string;
+  agent: Agent;
+  state: TaskState;
+  branch: string | null;
+  updated_at: string;
+}
+
+/** A command that says whether the work is good, such as the tests. */
+export interface TaskCheck {
+  command: string;
+  /** How often the agent may try again after a failure. */
+  rounds: number;
+}
+
+export interface NewTask {
+  agent: Agent;
+  permission: TaskPermission;
+  /** Works in a new folder on a new branch. */
+  tree: boolean;
+  push: boolean;
+  model: string | null;
+  text: string;
+  check: TaskCheck | null;
+}
+
+export type TaskStep =
+  | { kind: 'user' | 'agent'; text: string }
+  | { kind: 'tool'; id: string; name: string; about: string; outcome: 'running' | 'done' | 'failed' | 'refused' }
+  | { kind: 'request'; id: string; name: string; about: string; allowed: boolean | null }
+  | { kind: 'git'; id: string; operation: GitOperation; command: string; rehearsal: Rehearsal; allowed: boolean | null }
+  | { kind: 'check'; command: string; output: string; outcome: 'running' | 'done' | 'failed' | 'refused' }
+  | { kind: 'problem'; code: string; detail: string };
+
+export const GIT_OPERATIONS = [
+  'stage', 'files', 'commit', 'merge', 'rebase', 'pick', 'revert', 'reset', 'restore',
+  'switch', 'branch', 'tag', 'stash', 'fetch', 'pull', 'push', 'clean', 'other',
+] as const;
+export type GitOperation = (typeof GIT_OPERATIONS)[number];
+
+export interface TouchedFile {
+  /** A letter, `U` for a file Git does not know. */
+  kind: string;
+  path: string;
+}
+
+export interface HistoryPicture {
+  /** Newest first. */
+  dots: { id: string; parents: string[]; subject: string; from: string | null }[];
+  pointers: { name: string; commit: string }[];
+  head: string | null;
+  branch: string | null;
+  unstaged: TouchedFile[];
+  staged: TouchedFile[];
+}
+
+/** What a Git command will do, seen before it happens. */
+export interface Rehearsal {
+  before: HistoryPicture;
+  after: HistoryPicture;
+  files: TouchedFile[];
+  conflicts: string[];
+  fails: string | null;
+  unknown: 'starts_programs' | 'too_large' | null;
+}
+
+export interface Rehearsing {
+  on: boolean;
+  /** Operations that are carried out at once. */
+  without: GitOperation[];
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  agent: Agent;
+  permission: TaskPermission;
+  push: boolean;
+  model: string | null;
+  state: TaskState;
+  created_at: string;
+  updated_at: string;
+  tree: { folder: string; branch: string } | null;
+  beginning: { files: string; head: string | null; branch: string | null };
+  conversation: string | null;
+  steps: TaskStep[];
+  tokens: Tokens;
+  check: TaskCheck | null;
+  tries: number;
+}
+
+export interface TaskChanges {
+  /** The state that was compared. Differences of single files refer to it. */
+  now: string;
+  files: FileChange[];
+}
+
+/** What is left of the subscription an agent is signed in with. */
+export interface Plan {
+  agent: Agent;
+  name: string;
+  installed: boolean;
+  signed_in: boolean;
+  subscription: boolean;
+  /** The user sends the requests to another address. */
+  gateway: boolean;
+  watched: boolean;
+  /** Percent. */
+  threshold: number;
+  own_threshold: boolean;
+  windows: PlanWindow[];
+  checked_at: string | null;
+  error: string | null;
+}
+
+export interface PlanWindow {
+  /** Length of the period. */
+  minutes: number | null;
+  /** Set if it is only for one model. */
+  scope: string | null;
+  /** Percent. */
+  left: number;
+  level: 'ok' | 'low' | 'empty';
+  resets_at: string | null;
+}
+
+export interface ConnectedTools {
+  agent: Agent;
+  connected: boolean;
+}

@@ -1,8 +1,9 @@
 //! Claude through the official SDK.
 
 use anthropic::types::beta::messages::{
-    BetaEffortLevel, BetaFallbacksParam, BetaJsonOutputFormat, BetaMessageParam, BetaOutputConfig,
-    BetaStopReason, BetaUsage, MessageCreateParams,
+    BetaCacheControl, BetaContentBlock, BetaContentBlockParam, BetaEffortLevel, BetaFallbacksParam,
+    BetaJsonOutputFormat, BetaMessageParam, BetaOutputConfig, BetaStopReason, BetaTool,
+    BetaToolInputSchema, BetaToolResultBlockParam, BetaUsage, MessageCreateParams,
 };
 use anthropic::types::models::ModelListParams;
 use anthropic::{ApiErrorKind, CallError, Client, StreamError};
@@ -12,8 +13,8 @@ use owo_git_domain::usage::Tokens;
 
 use super::http::status_error;
 use super::{
-    Bill, Connection, Effort, LanguageModel, Progress, ProgressSender, Request, Speaker, not_empty,
-    report,
+    Bill, Call, Connection, Effort, LanguageModel, Progress, ProgressSender, Reply, Request,
+    Speaker, not_empty, report,
 };
 use crate::error::{EngineError, Result};
 
@@ -46,7 +47,7 @@ impl Anthropic {
     }
 
     fn params(&self, request: &Request) -> MessageCreateParams {
-        let messages: Vec<BetaMessageParam> = request
+        let mut messages: Vec<BetaMessageParam> = request
             .messages
             .iter()
             .map(|message| match message.speaker {
@@ -54,7 +55,24 @@ impl Anthropic {
                 Speaker::Assistant => BetaMessageParam::assistant(message.text.as_str()),
             })
             .collect();
+        for round in &request.rounds {
+            messages.push(BetaMessageParam::from_raw(round.said.clone()));
+            let results = round.outcomes.iter().map(|outcome| {
+                let result = BetaToolResultBlockParam::new(outcome.id.as_str());
+                let result = result
+                    .content(outcome.text.as_str())
+                    .is_error(outcome.failed);
+                BetaContentBlockParam::from(result)
+            });
+            // All in one message, or the model stops asking for several at once.
+            messages.push(BetaMessageParam::user(results.collect::<Vec<_>>()));
+        }
         let mut params = MessageCreateParams::new(self.model.as_str(), messages, MAX_TOKENS);
+        for tool in &request.tools {
+            let schema = BetaToolInputSchema::from_raw(tool.schema.clone());
+            let tool = BetaTool::new(tool.name.as_str(), schema).description(tool.about.as_str());
+            params = params.add_tool(tool);
+        }
         let mut system = request.system.clone();
         if !self.official {
             if let Some(schema) = &request.schema {
@@ -76,6 +94,11 @@ impl Anthropic {
             output = output.format(BetaJsonOutputFormat::new(schema.clone()));
         }
         params = params.system(system).output_config(output);
+        if !request.tools.is_empty() {
+            // Every round sends everything before it again, which is much
+            // cheaper from the cache.
+            params = params.cache_control(BetaCacheControl::ephemeral());
+        }
         if has_fallback(&self.model) {
             // If a safety filter declines harmless code, another Claude model
             // answers instead of nobody.
@@ -109,7 +132,7 @@ impl LanguageModel for Anthropic {
         request: &Request,
         progress: &ProgressSender,
         bill: &mut Bill,
-    ) -> Result<String> {
+    ) -> Result<Reply> {
         let messages = self.client.beta().messages();
         let call = messages.create_stream(self.params(request)).accumulate();
         let mut stream = call.await.map_err(call_error)?;
@@ -121,18 +144,51 @@ impl LanguageModel for Anthropic {
                 report(progress, Progress::Text { text }).await?;
             }
         }
-        let message = stream.final_message().await.map_err(stream_error)?;
+        let mut message = stream.final_message().await.map_err(stream_error)?;
         bill.tokens = Some(tokens(&message.usage));
         // The one that was asked may have declined, see `has_fallback`.
         let answered: &str = message.model.as_ref();
         if !is_model(answered, &self.model) {
             bill.model = Some(answered.to_owned());
         }
+        // Another model has taken over: what came before belongs to the first
+        // one. It can neither be carried out nor sent back.
+        if let Some(at) = message
+            .content
+            .iter()
+            .rposition(|block| block.kind() == "fallback")
+        {
+            let mut index = 0;
+            message.content.retain(|block| {
+                index += 1;
+                index > at || !matches!(block.kind(), "thinking" | "redacted_thinking" | "tool_use")
+            });
+        }
+        // Empty texts are refused when they are sent back.
+        message
+            .content
+            .retain(|block| !matches!(block, BetaContentBlock::Text(text) if text.text.is_empty()));
         match message.stop_reason {
             Some(BetaStopReason::Refusal) => Err(EngineError::code("ai_refused")),
             Some(BetaStopReason::MaxTokens) => Err(EngineError::code("ai_reply_cut")),
-            Some(BetaStopReason::EndTurn | BetaStopReason::StopSequence) => {
-                not_empty(message.text())
+            Some(BetaStopReason::EndTurn | BetaStopReason::StopSequence) => not_empty(Reply {
+                text: message.text(),
+                ..Reply::default()
+            }),
+            Some(BetaStopReason::ToolUse) => {
+                let calls = message.tool_uses().map(|call| Call {
+                    id: call.id.clone(),
+                    name: call.name.clone(),
+                    input: call.input.is_object().then(|| call.input.clone()),
+                });
+                let calls = calls.collect();
+                let text = message.text();
+                let said = serde_json::to_value(BetaMessageParam::from(message));
+                not_empty(Reply {
+                    text,
+                    calls,
+                    said: said.unwrap_or_default(),
+                })
             }
             other => Err(EngineError::new("ai_interrupted", format!("{other:?}"))),
         }

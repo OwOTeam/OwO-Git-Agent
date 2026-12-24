@@ -1,0 +1,18 @@
+{
+ "about": "Made once with openssl genrsa and openssl dgst -sha256 -sign. The private key was deleted. In pieces, because scanners would take the whole for a leaked token.",
+ "head": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImsxIiwidHlwIjoiSldUIn0",
+ "body": "eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZSIsImF1ZCI6WyJvYWlhcHBfMSJdLCJzdWIiOiJ1c2VyLTEiLCJlbWFpbCI6InNvbWVvbmVAZXhhbXBsZS5jb20iLCJub25jZSI6Im4tMSIsImlhdCI6OTAwLCJleHAiOjQ1MDB9",
+ "signature": "j3r-0BXM_tEroHQQIN8zHQFCAsyzyiyuEb7b_dxC_5hi-GYZSCrn3jTOD0fjSR4pxRGyjwaNIQdaMXFcFSHZ1l8mhLxsCZQX8V-bBh3Qeo0D_PHQsB8ca0ZmZdLdPqNf8oKcd0I8NVLh3dIfpyuBPJW9jGoNgJOYmFRuQEtTinC0QVU6pccZl7w8yPHhaVV7vEWHEdFnP66dh3mwciZugA_13l1euAmMiUbGUAcszqeRErSTiqbCNNtM3f6U8_MpYFMjjum_s2P2fgC42nDhTTfPsYb52U9MOkEuo0SchMPRLKDGzWVeG8MJFtHElLFdtK6KG3xi0aduNSpd5ZH10A",
+ "jwks": {
+  "keys": [
+   {
+    "kty": "RSA",
+    "kid": "k1",
+    "use": "sig",
+    "alg": "RS256",
+    "n": "0YGffwq0QX2gC16tljk5_3tFA7FUR4cxb8z8vO4XPnRT99MUjYnk4yNpMkWoUFIrmpRD1HAQdShavpLN-MAjSQC78rA20MN40l7H6PGS_SyKAhI5ApVQPn8UwdTdyMKiROBmwHu0gAEl6YUbgahIaHHH44eXu1HLRt8HXW2sWw02b1Aaf02yojpcE7uunjQlQ8zIp5wUhqiYUmutR_hAZRV0UTJ1S4cs8Dtga_7bWTiRd9-LLaOC5Uuq39hiZW8PUmpMsjy2Dlb_P-uBmUGpZtHQ27oASG_t1R8qKlPZYQUwLl3P-aXQHG-Ov1L_gAuELFrtHh4onQA1-dvfxvACpw",
+    "e": "AQAB"
+   }
+  ]
+ }
+}

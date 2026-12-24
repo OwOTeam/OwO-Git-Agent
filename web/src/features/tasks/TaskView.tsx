@@ -1,0 +1,213 @@
+import { Check, CircleStop, Send, Trash2, Undo2, X } from 'lucide-react';
+import type { Project, Task, TaskStep } from '../../api/types';
+import { useI18n } from '../../i18n';
+import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/tasks';
+import { useState } from 'react';
+import { useKit } from '../../parts/kit';
+import { Answer } from '../chats/Answer';
+import { RehearsalView } from '../rehearsal/RehearsalView';
+import { AGENT_NAMES, TaskMark } from './TasksView';
+
+/** The course of a task, its result, and what can be done with it. */
+export function TaskView({ project, id, onChanged }: { project: Project; id: string; onChanged: () => Promise<void> }) {
+  const { t, compact } = useI18n();
+  const { Button, Loading, Problem, names } = useKit();
+  const control = useTask(project, id, onChanged);
+  const { task, active, busy } = control;
+  if (!task.data) return task.error ? <Problem error={task.error} onRetry={task.reload} /> : <Loading />;
+  const { data } = task;
+  const closed = isClosed(data.state);
+  const used = data.tokens.input + data.tokens.cached + data.tokens.cache_write + data.tokens.output;
+  return (
+    <div className="task">
+      <header className="task__head">
+        <div className="task__title">
+          <h2>{data.title}</h2>
+          <TaskMark state={data.state} />
+        </div>
+        <p className={names.muted}>
+          {AGENT_NAMES[data.agent]} · {t(`task.permission_${data.permission}`)}
+          {data.tree && ` · ${data.tree.branch}`}
+          {used > 0 && ` · ${t('usage.tokens', { count: used, number: compact(used) })}`}
+        </p>
+        <div className={names.row}>
+          {active && (
+            <Button icon={CircleStop} busy={busy === 'stop'} onClick={() => void control.stop()}>
+              {t('task.stop')}
+            </Button>
+          )}
+          {!active && !closed && (
+            <>
+              <Button kind="primary" icon={Check} busy={busy === 'accept'} onClick={() => void control.accept()}>
+                {t('task.accept')}
+              </Button>
+              <Button icon={Undo2} busy={busy === 'discard'} onClick={() => void control.discard()}>
+                {t('task.discard')}
+              </Button>
+            </>
+          )}
+          {closed && (
+            <Button icon={Trash2} busy={busy === 'remove'} onClick={() => void control.remove()}>
+              {t('task.remove')}
+            </Button>
+          )}
+        </div>
+      </header>
+      <ol className="task__steps" aria-label={t('task.course')} aria-live="polite">
+        {data.steps.map((step, at) => (
+          <li key={at} className={`task__step task__step--${step.kind}`}>
+            <Step step={step} task={data} control={control} />
+          </li>
+        ))}
+      </ol>
+      {active && data.state === 'working' && <Loading label={t('task.working')} />}
+      {!closed && <Result project={project} task={data} control={control} />}
+      {!closed && !active && <Say control={control} />}
+    </div>
+  );
+}
+
+function Step({ step, task, control }: { step: TaskStep; task: Task; control: TaskControl }) {
+  const { t } = useI18n();
+  const { Button, Disclose, Note, Tag, names } = useKit();
+  switch (step.kind) {
+    case 'user':
+      return <p className="task__words">{step.text}</p>;
+    case 'agent':
+      return <Answer text={step.text} />;
+    case 'tool':
+      return (
+        <p className="task__tool">
+          <span className={names.muted}>{name(step.name, t)}</span>
+          <code title={step.about}>{step.about}</code>
+          {step.outcome !== 'done' && (
+            <Tag tone={step.outcome === 'running' ? 'plain' : 'warning'}>{t(`task.outcome_${step.outcome}`)}</Tag>
+          )}
+        </p>
+      );
+    case 'request': {
+      const open = step.allowed === null;
+      return (
+        <div className="task__request" role={open ? 'alert' : undefined}>
+          <p>
+            <strong>{t(open ? 'task.asks' : step.allowed ? 'task.allowed' : 'task.refused', { agent: AGENT_NAMES[task.agent] })}</strong>{' '}
+            <span className={names.muted}>{name(step.name, t)}</span>
+          </p>
+          <pre className={names.raw}>{step.about}</pre>
+          {open && (
+            <div className={names.row}>
+              <Button
+                kind="primary"
+                icon={Check}
+                busy={control.busy === `${step.id} true`}
+                onClick={() => void control.answer(step.id, true)}
+              >
+                {t('task.allow')}
+              </Button>
+              <Button icon={X} busy={control.busy === `${step.id} false`} onClick={() => void control.answer(step.id, false)}>
+                {t('task.refuse')}
+              </Button>
+            </div>
+          )}
+        </div>
+      );
+    }
+    case 'git':
+      return (
+        <RehearsalView
+          step={step}
+          agent={AGENT_NAMES[task.agent]}
+          busy={control.busy}
+          onAnswer={(allow) => void control.answer(step.id, allow)}
+        />
+      );
+    case 'check': {
+      const line = (
+        <>
+          {t('check.title')} <code>{step.command}</code>
+        </>
+      );
+      return (
+        <div className="task__check">
+          <p className="task__tool">
+            <span>{line}</span>
+            <Tag tone={step.outcome === 'failed' ? 'warning' : step.outcome === 'done' ? 'good' : 'plain'}>
+              {t(`check.${step.outcome}`)}
+            </Tag>
+          </p>
+          {step.output && (
+            <Disclose summary={t('check.output')}>
+              <pre className={names.raw}>{step.output}</pre>
+            </Disclose>
+          )}
+        </div>
+      );
+    }
+    case 'problem':
+      return (
+        <Note>
+          <strong>{t(`error.${step.code}`)}</strong>
+          {step.detail && <pre className={names.raw}>{step.detail}</pre>}
+        </Note>
+      );
+  }
+}
+
+/** Tools have names of their own. The usual ones are said in plain words. */
+function name(tool: string, t: (key: string) => string) {
+  const known: Record<string, string> = {
+    command: 'command', Bash: 'command', PowerShell: 'command',
+    edit: 'edit', Edit: 'edit', Write: 'edit', NotebookEdit: 'edit',
+    Read: 'read', Grep: 'search', Glob: 'search', web: 'web', WebSearch: 'web', WebFetch: 'web',
+  };
+  return known[tool] ? t(`task.tool_${known[tool]}`) : tool.replace(/^mcp__/, '').replace('__', ' · ');
+}
+
+function Result({ project, task, control }: { project: Project; task: Task; control: TaskControl }) {
+  const { t } = useI18n();
+  const { Card, Diff, Files, Problem, names } = useKit();
+  const [path, setPath] = useState<string | null>(null);
+  const { changes, active } = control;
+  const { file, diff } = useTaskDiff(project, task.id, changes.data, path);
+  if (changes.error && !changes.data) return <Problem error={changes.error} onRetry={changes.reload} />;
+  if (!changes.data) return null;
+  const { files } = changes.data;
+  if (!files.length) return active ? null : <p className={names.muted}>{t('task.no_changes')}</p>;
+  return (
+    <>
+      <Card title={t('task.changes', { count: files.length })}>
+        <Files label={t('task.changes', { count: files.length })} files={files} selected={file?.path ?? null} onSelect={(item) => setPath(item.path)} />
+      </Card>
+      {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
+      {diff.data && (
+        <>
+          {!active && <p className={names.muted}>{t('task.remark_hint')}</p>}
+          <Diff diff={diff.data} onRemark={active ? undefined : (line) => void control.remark(file!.path, line)} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Say({ control }: { control: TaskControl }) {
+  const { t } = useI18n();
+  const { Button, Field, names } = useKit();
+  return (
+    <form
+      className={names.stack}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void control.say();
+      }}
+    >
+      <Field label={t('task.say')}>
+        <textarea className={names.input} rows={3} value={control.words} onChange={(event) => control.setWords(event.target.value)} />
+      </Field>
+      <div className={names.row}>
+        <Button type="submit" icon={Send} busy={control.busy === 'say'} disabled={!control.words.trim()}>
+          {t('task.send')}
+        </Button>
+      </div>
+    </form>
+  );
+}
