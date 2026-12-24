@@ -44,11 +44,15 @@ Windows（PowerShell）：
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
+安装时会下载 Electron（约 120 到 160 MB），用来显示自己的窗口，装好约占 320 MB。不想要的话加上 `--no-window`（Windows 用 `-NoWindow`），界面就显示在已安装的浏览器里，功能一样。
+
+**Ubuntu 23.10 及以后的版本**默认不允许普通程序建立沙盒，自己的窗口因此打不开，会自动改用浏览器窗口。安装时会显示一条 `sudo` 命令，执行一次就可以了，它只添加一条针对这个窗口的 AppArmor 规则。程序不会为了绕过限制而关掉沙盒。
+
 之后可以从系统菜单打开“OwO! Git Agent”。更新时再运行一次同样的命令，然后在“设置 → 通用”里退出旧服务。安装只影响当前用户，不需要管理员权限。
 
 | 系统 | 程序位置 | 菜单 |
 | --- | --- | --- |
-| Linux | `~/.local/bin/owo-git-agent` | 应用菜单 |
+| Linux | `~/.local/bin/owo-git-agent`，窗口在 `~/.local/lib/owo-git-agent/` | 应用菜单 |
 | macOS | `~/Applications/OwO! Git Agent.app` | 启动台、聚焦搜索 |
 | Windows | `%LOCALAPPDATA%\Programs\OwO! Git Agent\` | 开始菜单 |
 
@@ -65,9 +69,14 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 | `owo-git-agent open --browser` | 用默认浏览器的标签页打开 |
 | `owo-git-agent serve` | 只运行服务，不打开窗口，适合没有桌面的机器 |
 | `owo-git-agent link` | 给正在运行的服务生成新的登录链接（10 分钟内有效，只能用一次） |
-| `owo-git-agent install`、`uninstall` | 加入或移出系统菜单，安装脚本会调用它 |
+| `owo-git-agent install`、`uninstall` | 加入或移出系统菜单，安装脚本会调用它。`install --shell 文件夹` 同时安装自己的窗口 |
 
-端口默认 7421，用 `--port` 或环境变量 `OWO_GIT_AGENT_PORT` 修改。独立窗口借用已安装的 Chrome、Chromium、Edge 或 Brave；都没有时改用默认浏览器。
+端口默认 7421，用 `--port` 或环境变量 `OWO_GIT_AGENT_PORT` 修改。没有安装自己的窗口，或者它打不开时，依次改用 Chrome、Chromium、Edge 或 Brave 的窗口；都没有时用默认浏览器。
+
+自己的窗口多出这些功能，都在“设置 → 通用 → 窗口和通知”里：
+
+- **托盘**：显示有几个项目需要处理，可以获取所有项目。第一次关闭窗口时会问是留在托盘还是退出。GNOME 要有 AppIndicator 扩展才显示托盘图标，Ubuntu 自带；没有也不影响，再次打开程序就会显示窗口。
+- **系统通知**：没在看窗口时，告诉你有新提交、当前项目的 CI 失败、操作完成或出错。三种可以分别关闭。
 
 服务只监听 127.0.0.1。要从别的电脑访问，请用 SSH 转发：`ssh -L 7421:127.0.0.1:7421 主机名`。
 
@@ -252,7 +261,7 @@ AI 能做四件事：写提交说明、解释 merge 与 rebase 的取舍、为�
 
 “设置 → 通用”里可以直接打开这些文件夹。
 
-| 系统 | 设置、提供商、自己填的模型价格 | 项目列表、看板、AI 对话、AI 用量、GitHub 的 wiki、登录令牌、日志、窗口配置 |
+| 系统 | 设置、提供商、自己填的模型价格 | 项目列表、看板、AI 对话、AI 用量、GitHub 的 wiki、登录令牌、日志、窗口的大小和缓存 |
 | --- | --- | --- |
 | Linux | `~/.config/owo-git-agent/` | `~/.local/share/owo-git-agent/` |
 | macOS | `~/Library/Application Support/owo-git-agent/` | 同左 |

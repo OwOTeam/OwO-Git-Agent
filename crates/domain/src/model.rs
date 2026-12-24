@@ -136,6 +136,12 @@ pub struct Settings {
     /// decided, and then nothing is read.
     pub read_claude: Option<bool>,
     pub read_codex: Option<bool>,
+    /// Closing the desktop window only hides it. `None` until the user decided.
+    pub keep_in_tray: Option<bool>,
+    /// Messages of the system while nobody looks at the window.
+    pub notify_commits: bool,
+    pub notify_ci: bool,
+    pub notify_done: bool,
 }
 
 impl Default for Settings {
@@ -152,6 +158,10 @@ impl Default for Settings {
             guide_done: false,
             read_claude: None,
             read_codex: None,
+            keep_in_tray: None,
+            notify_commits: true,
+            notify_ci: true,
+            notify_done: true,
         }
     }
 }

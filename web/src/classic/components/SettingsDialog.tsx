@@ -7,6 +7,7 @@ import { useProviderForm, useProviders, useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
+import { DesktopSettings } from '../../features/DesktopSettings';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { UsageSettings } from '../../features/usage/UsageSettings';
@@ -130,6 +131,7 @@ function General() {
         </label>
         <span className="field__hint">{t('settings.confirm_changes_hint')}</span>
       </div>
+      <DesktopSettings />
       <Folders />
       <div className="callout">
         <p>{t('settings.guide_hint')}</p>

@@ -1,0 +1,123 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { api } from '../api/client';
+import type { RunPage } from '../api/types';
+import { useI18n } from '../i18n';
+import { desktop, tellOutside, type Asked } from '../lib/desktop';
+import { freshCommits, freshFailures, waitingFor } from '../lib/news';
+import type { Workspace } from './Root';
+import { isOver } from './runs';
+import { useShell } from './shell';
+
+/** While the window is hidden, the usual lists stand still. */
+const HIDDEN_EVERY = 60_000;
+const RUNS_EVERY = 120_000;
+/** More than this at once is a list, not news. */
+const MOST = 3;
+
+/** Connects the page with the window around it: closing, the tray, and what happened meanwhile. */
+export function DesktopLink({ workspace }: { workspace: Workspace }) {
+  useWindow(workspace);
+  useNews(workspace);
+  useRunNews(workspace);
+  return null;
+}
+
+function useWindow({ projects, summaries, refresh, reload, select }: Workspace) {
+  const { t } = useI18n();
+  const { settings, saveSettings, ask } = useShell();
+  const { keep_in_tray: keep } = settings;
+  const asking = useRef(false);
+  useEffect(() => desktop?.setClosing(keep === null ? null : keep ? 'tray' : 'quit'), [keep]);
+
+  const waiting = waitingFor([...summaries.values()]);
+  useEffect(
+    () =>
+      desktop?.setTray({
+        show: t('desktop.show'),
+        fetch: t('desktop.fetch'),
+        quit: t('desktop.quit'),
+        state: waiting ? t('desktop.waiting', { count: waiting }) : t('desktop.calm'),
+        waiting,
+      }),
+    [waiting, t],
+  );
+
+  const answer = async (asked: Asked) => {
+    if (asked.type === 'open') {
+      await reload();
+      select(asked.project);
+    } else if (asked.type === 'fetch') {
+      await Promise.allSettled(projects.map((project) => api.post(`/projects/${project.id}/fetch`)));
+      await refresh();
+    } else if (!asking.current) {
+      asking.current = true;
+      const reply = await ask({
+        title: t('desktop.close_title'),
+        lines: [t('desktop.close_text')],
+        options: [
+          { id: 'tray', label: t('desktop.keep'), hint: t('desktop.keep_hint') },
+          { id: 'quit', label: t('desktop.quit'), hint: t('desktop.quit_hint') },
+        ],
+        confirm: t('desktop.close'),
+        easy: true,
+      });
+      asking.current = false;
+      if (!reply) return;
+      const tray = reply.option === 'tray';
+      await saveSettings({ keep_in_tray: tray });
+      desktop?.close(tray ? 'tray' : 'quit');
+    }
+  };
+  const latest = useRef(answer);
+  latest.current = answer;
+  useEffect(() => desktop?.onAsked((asked) => void latest.current(asked)), []);
+}
+
+/** Commits that arrived while nobody was looking. */
+function useNews({ projects, summaries, select, refresh }: Workspace) {
+  const { t } = useI18n();
+  const { settings } = useShell();
+  const before = useRef<Map<string, number> | null>(null);
+  useEffect(() => {
+    if (!summaries.size) return;
+    const list = [...summaries.values()];
+    const news = freshCommits(before.current, list);
+    before.current = new Map(list.map((item) => [item.id, item.behind]));
+    if (!settings.notify_commits || !news.length) return;
+    const nameOf = (id: string) => projects.find((project) => project.id === id)?.name ?? id;
+    if (news.length > MOST) return tellOutside(t('desktop.many_new', { count: news.length }));
+    for (const { id, count } of news) tellOutside(nameOf(id), t('desktop.new_commits', { count }), () => select(id));
+  }, [summaries, projects, select, settings.notify_commits, t]);
+
+  const hidden = useCallback(() => {
+    if (document.visibilityState === 'hidden') void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    const timer = setInterval(hidden, HIDDEN_EVERY);
+    return () => clearInterval(timer);
+  }, [hidden]);
+}
+
+/** Runs of GitHub Actions of the open project that fail. */
+function useRunNews({ project, standings }: Workspace) {
+  const { t } = useI18n();
+  const { settings } = useShell();
+  const id = project && standings.has(project.id) && settings.notify_ci ? project.id : null;
+  const name = project?.name ?? '';
+  useEffect(() => {
+    if (!id) return;
+    let unfinished = new Set<number>();
+    const look = async () => {
+      // Without a connection there is nothing to say, and the view of GitHub says why.
+      const page = await api.get<RunPage>(`/projects/${id}/github/runs`).catch(() => null);
+      if (!page) return;
+      for (const run of freshFailures(unfinished, page.runs)) {
+        tellOutside(t('desktop.run_failed', { name }), `${run.workflow} · ${run.title}`);
+      }
+      unfinished = new Set(page.runs.filter((run) => !isOver(run.state)).map((run) => run.id));
+    };
+    void look();
+    const timer = setInterval(() => void look(), RUNS_EVERY);
+    return () => clearInterval(timer);
+  }, [id, name, t]);
+}

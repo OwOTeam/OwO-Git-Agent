@@ -280,6 +280,12 @@ export interface Settings {
   /** Whether conversations may be read. `null` until the user decided. */
   read_claude: boolean | null;
   read_codex: boolean | null;
+  /** Closing the desktop window only hides it. Null: not decided yet. */
+  keep_in_tray: boolean | null;
+  /** Messages of the system while nobody looks at the window. */
+  notify_commits: boolean;
+  notify_ci: boolean;
+  notify_done: boolean;
 }
 
 export interface Provider {

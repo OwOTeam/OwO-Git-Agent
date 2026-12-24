@@ -1,0 +1,39 @@
+/**
+ * What the page and the window tell each other. The page has the same types in
+ * `web/src/lib/desktop.ts`. It is all the page can do: it cannot reach files,
+ * programs or other windows.
+ */
+
+/** Colours of the buttons that the window draws on top of the page. */
+export interface BarColours {
+  background: string;
+  symbols: string;
+}
+
+/** Words for the tray, in the language of the interface. */
+export interface TrayWords {
+  show: string;
+  fetch: string;
+  quit: string;
+  /** What waits, or that nothing does. Shown as a hint. */
+  state: string;
+  /** Projects that need a person. */
+  waiting: number;
+}
+
+export type Asked =
+  /** The user closed the window and has not said yet what that means. */
+  | { type: 'closing' }
+  | { type: 'fetch' }
+  | { type: 'open'; project: string };
+
+export type Closing = 'tray' | 'quit';
+
+export const CHANNELS = {
+  colours: 'owo:colours',
+  tray: 'owo:tray',
+  closing: 'owo:closing',
+  close: 'owo:close',
+  show: 'owo:show',
+  asked: 'owo:asked',
+} as const;

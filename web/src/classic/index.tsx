@@ -9,8 +9,9 @@ import './styles/preview.css';
 import './styles/board.css';
 import { FullProblem, SignedOut } from './components/ui';
 import { Main } from './Main';
+import { WindowBar } from '../parts/WindowBar';
 import '../parts/parts.css';
 
 /** OwO style: flat, bordered surfaces. Rules: `docs/DESIGN.md`, section 7. */
-const parts: InterfaceParts = { Main, SignedOut, Problem: FullProblem };
+const parts: InterfaceParts = { Main, SignedOut, Problem: FullProblem, WindowBar };
 export default parts;

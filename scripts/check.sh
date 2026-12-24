@@ -43,6 +43,8 @@ rust() {
 start rust rust
 start web-types npm --prefix web run --silent typecheck
 start web-units npm --prefix web test --silent
+# Only its rules. The window itself needs a screen, see desktop/README.md.
+start shell bash -c '[[ -d desktop/node_modules ]] || npm --prefix desktop ci --no-fund --no-audit --loglevel=error; npm --prefix desktop run --silent build && npm --prefix desktop test --silent'
 start translations python3 scripts/check_i18n.py web/src/i18n --baseline en
 start versions python3 scripts/check_versions.py
 start layers python3 scripts/check_layers.py

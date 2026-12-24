@@ -1,0 +1,24 @@
+{
+  "name": "owo-git-agent-desktop",
+  "productName": "OwO! Git Agent",
+  "version": "0.1.0",
+  "description": "The window of OwO! Git Agent",
+  "author": "OwOTeam",
+  "private": true,
+  "type": "commonjs",
+  "main": "dist/main.js",
+  "desktopName": "owo-git-agent.desktop",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "build": "tsc --project .",
+    "test": "tsc --project tsconfig.tests.json && node --test \"dist-tests/tests/*.test.js\"",
+    "pack": "npm run --silent build && node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.1",
+    "@types/node": "^22.0.0",
+    "electron": "45.8.2",
+    "typescript": "7.1.2"
+  }
+}

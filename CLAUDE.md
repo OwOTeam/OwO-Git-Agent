@@ -42,6 +42,7 @@ web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
 web/src/i18n    三种语言的文案，两套界面共用
+desktop/        自己的窗口（Electron），可选；只管窗口，没有业务
 ```
 
 只能 app → engine → domain，以及 界面 → features → logic → api / lib。`glass` 和 `classic` 互不引用。`scripts/check_layers.py` 会检查，也会检查单个文件不超过 400 行。
@@ -108,6 +109,8 @@ Git 和服务：
 - Office 文件的元素前缀不固定，用 `lib/office/package.ts` 的 `kid`、`all`、`attribute` 按名称查找，不要写死 `w:p` 这样的名字。
 - `xterm.js` 的版本固定。它要写样式，`features/terminal/styles.ts` 替它改写，其中一处用到库的内部结构；升级后先跑终端的测试。
 - 分支和标签的名称用 `parts/Labels.tsx` 显示，不要自己写。经典界面换行显示全名，玻璃界面只占一行并滚动，由 `e2e/names.spec.ts` 检查。其他可能放不下的文字要有 `text-overflow: ellipsis`，滚动显示是自动的。
+- 页面和窗口外壳之间的操作写在 `desktop/src/bridge.ts`、`desktop/src/preload.ts` 和 `web/src/lib/desktop.ts` 三处，由 `bridge.test` 比对。不要给页面加能读文件或启动程序的操作，也不要用 `--no-sandbox`。
+- 页面顶部的 36px 在桌面窗口里属于标题栏。要占满窗口的元素放在 `#root` 里，不要用 `100vh`。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
@@ -131,6 +134,8 @@ Git 和服务：
 | `ui-ux-design` 有更新 | `web/src/classic/styles/tokens.css`、`scripts/check_classic.py` |
 | 标志 `web/public/icon.svg` | 重新生成 `crates/app/assets` 的 256 和 512 像素 PNG |
 | 窗口的地址或浏览器列表（`window.rs`） | 菜单条目的 `StartupWMClass` 必须和窗口标识一致，见 `docs/DESIGN.md` 5.29 |
+| 窗口外壳 `desktop/` | `shell.spec`；在屏幕上跑 `electron.spec`，方法见 `desktop/README.md` |
+| Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
 | 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md` |

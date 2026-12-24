@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { argument, isColour, isOurs, mayOpenOutside, oneLine, originOf, placeOf, projectOf } from '../src/rules';
+
+test('only a link to the service on this computer is opened', () => {
+  assert.equal(originOf('http://127.0.0.1:7421/owo-git-agent#code=ab&project=1f'), 'http://127.0.0.1:7421');
+  for (const wrong of [
+    'https://127.0.0.1:7421/', // the service has no certificate
+    'http://127.0.0.1/',
+    'http://localhost:7421/',
+    'http://127.0.0.1.example.com:7421/',
+    'http://user:word@127.0.0.1:7421/',
+    'http://example.com:7421/#http://127.0.0.1:7421',
+    'file:///etc/passwd',
+    'nonsense',
+  ]) {
+    assert.equal(originOf(wrong), null, wrong);
+  }
+});
+
+test('finds the project a link asks for', () => {
+  assert.equal(projectOf('http://127.0.0.1:1/#code=ab&project=1f'), '1f');
+  assert.equal(projectOf('http://127.0.0.1:1/#code=ab'), null);
+  assert.equal(projectOf('http://127.0.0.1:1/#project=<b>'), null);
+});
+
+test('pages stay in the window only if they are ours', () => {
+  const origin = 'http://127.0.0.1:7421';
+  assert.ok(isOurs('http://127.0.0.1:7421/x?y#z', origin));
+  for (const other of ['http://127.0.0.1:7422/', 'http://127.0.0.1:7421.example.com/', 'about:blank', 'data:text/html,x', '']) {
+    assert.ok(!isOurs(other, origin), other);
+  }
+});
+
+test('nothing but web pages and mail is opened outside', () => {
+  assert.ok(['https://example.com', 'http://example.com', 'mailto:a@example.com'].every(mayOpenOutside));
+  for (const wrong of ['file:///etc/passwd', 'javascript:alert(1)', 'ms-msdt:/id', 'smb://host/x', 'ssh://host', '']) {
+    assert.ok(!mayOpenOutside(wrong), wrong);
+  }
+});
+
+test('reads the command line', () => {
+  const args = ['shell', '--link=http://127.0.0.1:1/#code=a=b', '--links=x'];
+  assert.equal(argument('link', args), 'http://127.0.0.1:1/#code=a=b');
+  assert.equal(argument('program', args), null);
+});
+
+test('takes only what it expects from the page', () => {
+  assert.ok(isColour('#fff0e1') && isColour('#fff0e180'));
+  assert.ok(!isColour('red') && !isColour('#fff') && !isColour(7));
+  assert.equal(oneLine(' two\n lines '), 'two lines');
+  assert.equal(oneLine({}), '');
+  assert.equal(oneLine('x'.repeat(500)).length, 200);
+});
+
+test('a window never opens where nobody can reach it', () => {
+  const screens = [{ x: 0, y: 0, width: 1920, height: 1080 }];
+  assert.deepEqual(placeOf({}, screens), { width: 1360, height: 860 });
+  assert.deepEqual(placeOf({ x: 100, y: 50, width: 900, height: 700 }, screens), { x: 100, y: 50, width: 900, height: 700 });
+  // The second screen is gone, or only a corner is left.
+  assert.deepEqual(placeOf({ x: 2500, y: 50, width: 900, height: 700 }, screens), { width: 900, height: 700 });
+  assert.deepEqual(placeOf({ x: 1850, y: 50, width: 900, height: 700 }, screens), { width: 900, height: 700 });
+  assert.deepEqual(placeOf({ x: 10, y: 1060, width: 900, height: 700 }, screens), { width: 900, height: 700 });
+  // Damaged values.
+  assert.deepEqual(placeOf({ x: 0, y: 0, width: 1, height: NaN }, screens), { x: 0, y: 0, width: 360, height: 860 });
+});

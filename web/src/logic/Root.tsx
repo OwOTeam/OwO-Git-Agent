@@ -3,12 +3,14 @@ import { api, type ApiError } from '../api/client';
 import type { Project, Settings, Standing, Summary } from '../api/types';
 import { browserLanguage, LanguageProvider } from '../i18n';
 import { applyAppearance } from '../lib/appearance';
+import { desktop } from '../lib/desktop';
 import { useChanged, useHostingChanged } from '../lib/changed';
 import { startMarquees } from '../lib/marquee';
 import { hasCommandKey } from '../lib/platform';
 import { useResource } from '../lib/useResource';
 import { windowTitle } from '../lib/version';
 import { Crash } from './Crash';
+import { DesktopLink } from './desktop';
 import { GuideProvider } from './guide';
 import { QuotaProvider } from './quota';
 import { MenuProvider } from './menu';
@@ -21,6 +23,8 @@ export interface InterfaceParts {
   Main: ComponentType<{ workspace: Workspace }>;
   SignedOut: ComponentType;
   Problem: ComponentType<{ error: ApiError; onRetry?: () => void }>;
+  /** The strip along the top of the desktop window. */
+  WindowBar: ComponentType;
 }
 
 export type DialogName = 'add' | 'switch';
@@ -59,9 +63,10 @@ export function Root({ parts, start, startProject }: Props) {
   useEffect(() => {
     if (settings) applyAppearance(settings);
   }, [settings]);
-  const { SignedOut, Problem } = parts;
+  const { SignedOut, Problem, WindowBar } = parts;
   return (
     <LanguageProvider language={settings?.language ?? browserLanguage()}>
+      {desktop && <WindowBar />}
       {settings ? (
         <Crash Problem={Problem}>
           <Loaded parts={parts} settings={settings} onSettings={setSettings} startProject={startProject} />
@@ -153,6 +158,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
           <GuideProvider>
             <Shortcuts project={project} onSwitch={() => setDialog('switch')}>
               <QuotaProvider>
+                {desktop && <DesktopLink workspace={workspace} />}
                 <Main workspace={workspace} />
               </QuotaProvider>
             </Shortcuts>

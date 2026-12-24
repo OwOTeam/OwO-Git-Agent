@@ -118,6 +118,18 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .graph > svg { flex: none; }
 .graph > .graph__rest { flex: 1; height: 0; }
 
+/* In a window of its own: the page begins below a strip that moves the window.
+   What is fixed in the page stays inside of `#root`. Questions lie on top of
+   everything, so they keep away from the strip themselves. */
+html[data-desktop] { --titlebar: 36px; }
+html[data-desktop] #root { position: fixed; inset: var(--titlebar) 0 0; height: auto; contain: layout; }
+html[data-desktop] :is(.app, .shell) { height: 100%; }
+html[data-desktop] .full { min-height: 100%; }
+html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-block-start: var(--titlebar); }
+.winbar { position: fixed; inset: 0 0 auto; display: flex; gap: 8px; align-items: center; height: var(--titlebar); padding-inline: calc(env(titlebar-area-x, 0px) + 12px) calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); font-size: 0.8125rem; user-select: none; app-region: drag; -webkit-app-region: drag; }
+.winbar > img { flex: none; }
+.winbar__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 @media (forced-colors: active) {
   .labels > *, .context-menu.context-menu { border: 1px solid; }
   input.switch.switch::before { background: ButtonText; }

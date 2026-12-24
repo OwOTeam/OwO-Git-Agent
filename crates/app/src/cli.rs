@@ -28,7 +28,11 @@ pub enum Command {
     /// Print a new sign-in link for the running service.
     Link,
     /// Add the program to the menu of the system, for the current user.
-    Install,
+    Install {
+        /// Folder with the desktop window, as `desktop/` builds it.
+        #[arg(long)]
+        shell: Option<PathBuf>,
+    },
     /// Remove the program from the menu. Settings and projects stay.
     Uninstall,
 }

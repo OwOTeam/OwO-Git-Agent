@@ -1,0 +1,81 @@
+/** Decisions without any window, so that they can be tested. */
+
+/** The service listens on this computer only. */
+const HOST = '127.0.0.1';
+const COLOUR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+const LONGEST = 200;
+
+/** Address of the service, from the link the program was started with. `null` if it is anything else. */
+export function originOf(link: string): string | null {
+  const url = parse(link);
+  if (!url || url.protocol !== 'http:' || url.hostname !== HOST || !url.port) return null;
+  return url.username || url.password ? null : url.origin;
+}
+
+/** The project a link asks for. */
+export function projectOf(link: string): string | null {
+  const project = new URLSearchParams(parse(link)?.hash.slice(1)).get('project');
+  return project && /^[0-9a-f]{1,64}$/.test(project) ? project : null;
+}
+
+/** Pages of the service stay in the window. */
+export const isOurs = (address: string, origin: string) => parse(address)?.origin === origin;
+
+/** Links that a browser or a mail program may open. Everything else could start a program. */
+export function mayOpenOutside(address: string): boolean {
+  const url = parse(address);
+  return url !== null && ['https:', 'http:', 'mailto:'].includes(url.protocol);
+}
+
+function parse(address: string): URL | null {
+  try {
+    return new URL(address);
+  } catch {
+    return null;
+  }
+}
+
+/** Reads a value such as `--link=…` from the command line. */
+export function argument(name: string, args: readonly string[]): string | null {
+  const start = `--${name}=`;
+  return args.find((arg) => arg.startsWith(start))?.slice(start.length) ?? null;
+}
+
+export const isColour = (value: unknown): value is string => typeof value === 'string' && COLOUR.test(value);
+
+/** One short line, whatever the page sent. */
+export const oneLine = (value: unknown): string =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, LONGEST) : '';
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Remembered extends Partial<Box> {
+  maximized?: boolean;
+}
+
+export const SMALLEST = { width: 360, height: 420 };
+const USUAL = { width: 1360, height: 860 };
+
+/**
+ * Where the window was. A place is used only if enough of it is on a screen
+ * that is still there; otherwise the system chooses one.
+ */
+export function placeOf(remembered: Remembered, screens: readonly Box[]): Partial<Box> & { width: number; height: number } {
+  const size = (wanted: unknown, lowest: number, usual: number) =>
+    typeof wanted === 'number' && Number.isFinite(wanted) ? Math.max(lowest, Math.round(wanted)) : usual;
+  const width = size(remembered.width, SMALLEST.width, USUAL.width);
+  const height = size(remembered.height, SMALLEST.height, USUAL.height);
+  const { x, y } = remembered;
+  if (typeof x !== 'number' || typeof y !== 'number') return { width, height };
+  const seen = screens.some((screen) => {
+    const across = Math.min(x + width, screen.x + screen.width) - Math.max(x, screen.x);
+    // The title bar has to be reachable.
+    return across >= 120 && y >= screen.y - 8 && y <= screen.y + screen.height - 60;
+  });
+  return seen ? { x: Math.round(x), y: Math.round(y), width, height } : { width, height };
+}

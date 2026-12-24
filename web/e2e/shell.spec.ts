@@ -1,0 +1,180 @@
+import type { Page } from '@playwright/test';
+import { check } from './checks';
+import { call, expect, open, test, type World } from './world';
+
+/** Stands for the window of `desktop/`, and remembers what the page told it. */
+interface Fake {
+  calls: [string, unknown][];
+  outside: string[];
+  focus: boolean;
+  tell: (asked: object) => void;
+}
+type Shelled = Window & { fake: Fake };
+
+async function inWindow(page: Page) {
+  await page.addInitScript(() => {
+    const calls: Fake['calls'] = [];
+    const listeners = new Set<(asked: object) => void>();
+    const note = (name: string) => (value?: unknown) => void calls.push([name, value]);
+    const fake: Fake = {
+      calls,
+      outside: [],
+      focus: true,
+      tell: (asked) => listeners.forEach((listen) => listen(asked)),
+    };
+    Object.assign(window, {
+      fake,
+      owoDesktop: {
+        platform: 'linux',
+        ...Object.fromEntries(
+          ['setColours', 'setTray', 'setClosing', 'close', 'show'].map((name) => [name, note(name)]),
+        ),
+        onAsked: (listen: (asked: object) => void) => {
+          listeners.add(listen);
+          return () => listeners.delete(listen);
+        },
+      },
+      Notification: class extends EventTarget {
+        constructor(title: string, { body = '' }: { body?: string } = {}) {
+          super();
+          fake.outside.push([title, body].filter(Boolean).join(' | '));
+        }
+      },
+    });
+    document.hasFocus = () => fake.focus;
+  });
+}
+
+const told = (page: Page, name: string) =>
+  page.evaluate(
+    (wanted) => (window as unknown as Shelled).fake.calls.filter(([call]) => call === wanted).map(([, value]) => value),
+    name,
+  );
+const outside = (page: Page) => page.evaluate(() => (window as unknown as Shelled).fake.outside);
+const tell = (page: Page, asked: object) =>
+  page.evaluate((value) => (window as unknown as Shelled).fake.tell(value), asked);
+const look = (page: Page, focus: boolean) =>
+  page.evaluate((value) => void ((window as unknown as Shelled).fake.focus = value), focus);
+
+function shared(world: World) {
+  const repo = world.repo('shop');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: start');
+  const remote = `${world.folder}/shop.git`;
+  repo.git('clone', '-q', '--bare', '.', remote);
+  repo.git('remote', 'add', 'origin', remote);
+  repo.git('fetch', '-q');
+  repo.git('branch', '-q', '--set-upstream-to=origin/main');
+  return { repo, remote };
+}
+
+test('without the window there is no strip and nothing to set', async ({ page, world }) => {
+  await open(page, world, [shared(world).repo]);
+  await expect(page.locator('.winbar')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await expect(page.getByText('Window and messages')).toHaveCount(0);
+});
+
+test('the strip carries the title, and everything else lies below it', async ({ page, world, ui }) => {
+  await inWindow(page);
+  await open(page, world, [shared(world).repo]);
+  const bar = page.locator('.winbar');
+  await expect(bar).toHaveText(/^shop - OwO! Git Agent/);
+  const looks = [
+    { width: 1360, height: 860 },
+    { width: 768, height: 860 },
+    { width: 390, height: 700 },
+  ];
+  for (const size of looks) {
+    await page.setViewportSize(size);
+    await check(page, `${ui}-window-${size.width}`);
+    const top = await page.locator('.app, .shell').evaluate((element) => element.getBoundingClientRect());
+    expect([top.top, Math.round(top.bottom)]).toEqual([36, size.height]);
+  }
+  // The buttons that the window draws follow the theme.
+  await page.setViewportSize(looks[0]!);
+  await page.reload();
+  const light = (await told(page, 'setColours')).at(-1);
+  expect(light).toMatchObject({
+    background: expect.stringMatching(/^#[0-9a-f]{6}$/),
+    symbols: expect.stringMatching(/^#[0-9a-f]{6}$/),
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(async () => (await told(page, 'setColours')).at(-1)).not.toEqual(light);
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByText('Window and messages').scrollIntoViewIfNeeded();
+  await check(page, `${ui}-window-settings`);
+});
+
+test('closing is asked for once and can be changed later', async ({ page, world, ui }) => {
+  await inWindow(page);
+  await open(page, world, [shared(world).repo]);
+  expect((await told(page, 'setClosing')).at(-1)).toBeNull();
+  const question = page
+    .getByRole('dialog')
+    .or(page.getByRole('alertdialog'))
+    .filter({ hasText: 'What should closing the window do?' });
+  await tell(page, { type: 'closing' });
+  await tell(page, { type: 'closing' });
+  await expect(question).toHaveCount(1);
+  await check(page, `${ui}-window-closing`);
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  expect(await told(page, 'close')).toEqual([]);
+  await tell(page, { type: 'closing' });
+  await question.getByRole('radio', { name: /Keep it in the tray/ }).check();
+  await question.getByRole('button', { name: 'Close window' }).click();
+  await expect.poll(() => told(page, 'close')).toEqual(['tray']);
+  expect((await told(page, 'setClosing')).at(-1)).toBe('tray');
+  expect((await call(page, 'GET', '/settings')).keep_in_tray).toBe(true);
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByLabel('When the window is closed').selectOption('Quit');
+  await expect.poll(async () => (await told(page, 'setClosing')).at(-1)).toBe('quit');
+});
+
+test('tells about news only while nobody is looking', async ({ page, world }) => {
+  await inWindow(page);
+  const { repo, remote } = shared(world);
+  const other = world.repo('other');
+  await open(page, world, [repo, other]);
+  await expect
+    .poll(async () => (await told(page, 'setTray')).at(-1))
+    .toMatchObject({ show: 'Show window', state: 'Nothing waits for you', waiting: 0 });
+
+  const push = (text: string) => {
+    const copy = `${world.folder}/copy-${text}`;
+    repo.git('clone', '-q', remote, copy);
+    repo.git(
+      '-C',
+      copy,
+      '-c',
+      'user.name=Bob',
+      '-c',
+      'user.email=bob@example.com',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      text,
+    );
+    repo.git('-C', copy, 'push', '-q');
+  };
+  push('one');
+  await tell(page, { type: 'fetch' });
+  await expect
+    .poll(async () => (await told(page, 'setTray')).at(-1))
+    .toMatchObject({ state: '1 project waits for you', waiting: 1 });
+  expect(await outside(page)).toEqual([]);
+
+  await look(page, false);
+  push('two');
+  await tell(page, { type: 'fetch' });
+  await expect.poll(() => outside(page)).toEqual(['shop | 2 new commits to pull']);
+  // What an action says in the window is said outside as well.
+  await page.getByRole('button', { name: /^Pull/ }).first().click();
+  await expect.poll(async () => (await outside(page)).length).toBe(2);
+
+  // A link that is opened again leads to its project.
+  const { projects } = await call(page, 'GET', '/projects');
+  await tell(page, { type: 'open', project: projects.find((item: { name: string }) => item.name === 'other').id });
+  await expect(page.locator('.winbar')).toHaveText(/^other - /);
+});

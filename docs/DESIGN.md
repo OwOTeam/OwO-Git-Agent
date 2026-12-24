@@ -92,6 +92,8 @@
 | FR-60 | 文件太大时写出大小、字节数和 MD5 | `engine/measure.rs`、`git/content.rs`、`features/files/TooLarge` | `files.rs`、`archives.rs`、`files.spec` |
 | FR-61 | 额度监控：显示每个云端服务商还剩多少，低于临界值时提醒 | `domain/quota.rs`、`ai/balance.rs`、`workspace/quota.rs`、`logic/quota.tsx`、`features/usage/Quotas` | `quota.rs`、`quota.test`、`usage.spec` |
 | FR-62 | GitHub 页面的首页显示 README | `github/readme.rs`、`features/github/Home` | `hosting.rs`、`hub.spec` |
+| FR-63 | 自己的桌面窗口：标题栏、任务栏图标、单实例、记住大小；打不开时退回浏览器窗口 | `desktop/`、`app/desktop.rs`、`parts/WindowBar`、`lib/desktop.ts` | `rules.test`、`bridge.test`、`shell.spec`、`electron.spec`、`desktop.rs` |
+| FR-64 | 托盘和系统通知，关闭窗口时询问一次 | `desktop/src/tray.ts`、`logic/desktop.tsx`、`lib/news.ts` | `news.test`、`shell.spec` |
 
 ### 质量
 
@@ -116,7 +118,7 @@
  界面 classic/┘   共用面板     共用行为        / NDJSON     │
  命令行 ────────────────────────────────────────────────────┤
                                                             ▼
- crates/app      接口、访问控制、日志、安装、内嵌界面、启动窗口
+ crates/app      接口、访问控制、日志、安装、内嵌界面、启动窗口 ─► desktop/（独立的程序，只有窗口）
       │
       ▼
  crates/engine   workspace（用例） → git、store、ai；gpg、github、skills、talks
@@ -384,9 +386,21 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 发给模型的是最近约 6 万个字符，更早的消息保留在文件里。
 - 回答用 `lib/markdown.ts` 处理，规则和预览仓库里的文件相同：不运行脚本，不加载网络图片。
 
-### 5.29 窗口的名称和图标
+### 5.29 窗口（FR-63、FR-64）
 
-Linux 的任务栏靠窗口标识找到对应的菜单条目。Chrome 在 Wayland 上忽略 `--class`，自己用地址和路径拼出标识（Chrome 159 上实测），所以窗口打开专用路径 `/owo-git-agent`，菜单条目的 `StartupWMClass` 写同一个标识。标题栏用 Chrome 自己的样式，只改这个程序专用的窗口配置。
+取舍见 ADR-0020。
+
+- **谁启动谁**：`owo-git-agent open` 找到或启动服务，取得登录链接，再启动 `desktop/` 里的外壳。外壳 2.5 秒内以非零状态退出，就说明这台电脑上用不了，改开浏览器窗口（`app/window.rs`）。外壳被系统直接启动时没有链接，它反过来调用 `owo-git-agent open`。
+- **外壳里没有业务**：看到的一切都是服务的网页。页面能用的只有 `desktop/src/bridge.ts` 里的几个操作：标题栏颜色、托盘文字、关闭的方式。文件、程序和别的窗口都碰不到。加操作时两边和 `bridge.test` 一起改。
+- **安全**：沙盒和上下文隔离都打开，页面没有 Node。只显示本机服务的地址，其他链接交给系统，并且只限 `https`、`http` 和 `mailto`。发送登录链接之前先确认端口上是本程序。权限只给通知、剪贴板和全屏。打包时关掉“当作 Node 运行”等开关。
+- **标题栏**：高 36px，由页面画（`parts/WindowBar`，两套界面各有样式）；上面的按钮由系统画，所以弹窗盖住页面时照样能用，样式和左右位置也跟随系统。页面的内容都在 `#root` 里，从标题栏下面开始；弹窗在最上层，自己避开标题栏。
+- **Wayland**：窗口不知道自己的位置，也不知道自己被最小化了。所以只记住大小；要显示窗口时，没有焦点就先隐藏再显示。
+- **任务栏图标**：`desktopName` 和菜单条目的文件名相同，桌面据此对应。菜单条目里的 `StartupWMClass` 仍然是浏览器窗口的标识，两种窗口都能认出来。
+- **关闭窗口**：第一次询问，选择保存在 `keep_in_tray`。留在托盘时窗口只是隐藏，页面继续工作，所以能发现新提交。页面卡死或崩溃时不询问，直接退出。
+- **系统通知**只在窗口没有焦点时发：新提交（和上次看到的比较，第一次不算）、当前项目 CI 的运行从未结束变成失败、以及界面里弹出的每条提示。
+- **Ubuntu 的限制**：不在 AppArmor 规则里的程序不能建沙盒，外壳会拒绝运行。安装时写好规则文件，由用户用 `sudo` 放到 `/etc/apparmor.d/`。不使用 `--no-sandbox`，因为窗口里会显示陌生人仓库的内容。这条规则指向用户自己能写的文件，所以能改这个文件的程序也能借用它；从 `/usr/lib` 安装的软件包没有这个问题，留到有安装包时再做。
+
+浏览器窗口作为退路：Chrome 在 Wayland 上忽略 `--class`，自己用地址和路径拼出标识（Chrome 159 上实测），所以打开专用路径 `/owo-git-agent`，菜单条目的 `StartupWMClass` 写同一个标识。标题栏用 Chrome 自己的样式，只改这个程序专用的窗口配置。
 
 标志属于 OwO! 系列：深色圆角底、猫头鹰、肚子上是产品的象征物。这里是珊瑚红，肚子上是分支图，站在树枝上。原图是 `web/public/icon.svg`，改动后要重新生成 `crates/app/assets` 里的两张 PNG。
 
@@ -455,7 +469,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | 文件 | 内容 |
 | --- | --- |
 | `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型 |
-| `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、改动是否先确认、引导是否看过、允许读取谁的对话 |
+| `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、三种系统通知 |
 | `providers.json` | 每个提供商的地址和模型 |
 | `prices.json` | 自己填的模型价格 |
 | `quotas.json` | 每个服务商的起始额度、临界值和上次查到的余额 |
@@ -464,6 +478,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过。没有版本号，读取时忽略不认识的字段 |
+| `desktop/`、`window/` | 自己的窗口、浏览器窗口的配置和缓存；大小在 `desktop/shell.json` |
 | `token` | 登录令牌，只有本人可读 |
 | `logs/*.jsonl` | 日志 |
 
@@ -529,7 +544,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 ## 8. 路线图
 
 1. 用真实账号验证三家模型；在 Windows 和 macOS 上实际运行。
-2. Tauri 桌面外壳：托盘、通知、全局快捷键。
+2. 桌面窗口：全局快捷键、自动更新、安装包和签名（[方案](plans/2026-12-24-desktop-shell.md)的第 9、10 步）。
 3. AI 工具调用：可以提出具体操作，由用户逐个确认。
 4. 上游影响分析：上游的新提交影响了我用到的哪些部分。
 5. 内网里两台设备同步同一个项目，用配对码建立信任：[方案](plans/2026-12-24-sync-between-devices.md)，尚未实现。
@@ -542,7 +557,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 差异只含改动附近的几行，从多行注释或多行文字中间开始时，前几行的颜色可能不对。没写语言、也没有明显特征的代码块按原样显示。
 - 不支持子模块管理。整理提交时不能拆分一个提交，也不能改动已经推送的提交。
 - 就地编辑没有补全，适合改几行，不代替编辑器。
-- 标题栏由 Chrome 绘制，只能换样式和颜色。要完全自己画，需要路线图里的桌面外壳。
+- 自己的窗口在 Windows 和 macOS 上还没有实际运行过，也没有签名。没有签名时，macOS 不显示系统通知。
+- 自己的窗口要跟着 Electron 升级：每个大版本大约维护半年。
 - 贡献者按行数统计，生成的文件和依赖清单也算在内，和 GitHub 一样。
 - Office 文件只对比内容，不还原版面；图表只显示数值，Excel 里图表和图片的变化只提示、不显示。
 - Git LFS 保存的文件不能预览，只提示它在 LFS 里。

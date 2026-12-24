@@ -25,6 +25,12 @@ jobs:
       - run: npm --prefix web ci
       # The image already contains Chrome, which the browser tests use.
       - run: scripts/check.sh
+      - name: The desktop window on a screen nobody sees
+        run: |
+          # The image does not let programs without a rule build a sandbox.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          (cd desktop && npx install-electron)
+          OWO_SHELL_TEST=1 xvfb-run -a npm --prefix web run e2e -- --project glass e2e/electron.spec.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: browser-tests, path: web/test-results, if-no-files-found: ignore }
@@ -46,11 +52,13 @@ jobs:
       - run: npm --prefix web run build
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked
+      - run: npm --prefix desktop ci && npm --prefix desktop run pack
+        shell: bash
       - name: Install, start, ask for a link, remove
         shell: bash
         run: |
           program=target/release/owo-git-agent
-          "$program" install
+          "$program" install --shell desktop/out/shell
           "$program" serve & service=$!
           for _ in $(seq 50); do "$program" link > /dev/null 2>&1 && break; sleep 0.2; done
           "$program" link | grep -q 'http://127.0.0.1'

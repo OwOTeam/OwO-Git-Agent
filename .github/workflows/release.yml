@@ -35,6 +35,7 @@ jobs:
       - run: npm --prefix web run build
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: npm --prefix desktop ci && npm --prefix desktop run pack -- --arch=${{ startsWith(matrix.target, 'x86_64') && 'x64' || 'arm64' }}
       - name: Pack
         run: |
           name="owo-git-agent-$GITHUB_REF_NAME-${{ matrix.target }}"
@@ -42,6 +43,8 @@ jobs:
           cp README.md docs/CHANGELOG.md "out/$name/"
           cp target/${{ matrix.target }}/release/owo-git-agent* "out/$name/" 2>/dev/null || true
           rm -f "out/$name/"*.d "out/$name/"*.pdb
+          # Links inside of the bundle for macOS have to stay links.
+          cp -a desktop/out/shell "out/$name/window"
           test -n "$(ls "out/$name" | grep '^owo-git-agent')"
           cd out
           if [[ "$RUNNER_OS" == Windows ]]; then 7z a "$name.zip" "$name" > /dev/null; else tar czf "$name.tar.gz" "$name"; fi

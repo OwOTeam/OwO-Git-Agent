@@ -13,6 +13,10 @@ fn bundle(folders: &Folders) -> PathBuf {
         .join(format!("{NAME}.app"))
 }
 
+pub fn program(folders: &Folders) -> PathBuf {
+    bundle(folders).join("Contents/MacOS/owo-git-agent")
+}
+
 pub fn install(program: &Path, folders: &Folders) -> Result<PathBuf> {
     let bundle = bundle(folders);
     let contents = bundle.join("Contents");

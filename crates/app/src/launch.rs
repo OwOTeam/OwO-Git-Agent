@@ -9,7 +9,7 @@ use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
 
 use crate::client::{self, Running};
-use crate::{logging, window};
+use crate::{desktop, logging, window};
 
 const START_TRIES: u32 = 100;
 const TRY_EVERY: Duration = Duration::from_millis(100);
@@ -23,6 +23,9 @@ pub async fn open(port: u16, path: Option<&Path>, browser_tab: bool) -> Result<(
         wait_for_service(port, &home).await?;
     }
     let url = client::link(port, &home, path.as_deref()).await?;
+    if !browser_tab && desktop::show(&url, &home).await {
+        return Ok(());
+    }
     window::show(&url, browser_tab, &home)
 }
 

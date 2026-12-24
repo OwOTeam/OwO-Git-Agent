@@ -32,3 +32,5 @@ MD5 由 `md-5`（MIT 或 Apache-2.0，RustCrypto）计算，GitHub 返回的 REA
 读取压缩包使用 `zip`（MIT，Copyright (c) 2014 Mathijs van de Nes）、`sevenz-rust2` 和 `lzma-rust2`（Apache-2.0）、`tar`、`flate2`、`bzip2`（MIT 或 Apache-2.0）、`encoding_rs`（Apache-2.0 或 MIT，数据部分 BSD-3-Clause）。各包的版本见 `Cargo.lock`。
 
 Apache-2.0 全文：<https://www.apache.org/licenses/LICENSE-2.0>
+
+自己的窗口是 [Electron](https://github.com/electron/electron) 45.8.2（MIT，Copyright (c) Electron contributors、2013-2020 GitHub Inc.），其中包含 Chromium、Node.js 和 FFmpeg（LGPL-2.1，作为单独的动态库）。它们的许可全文随窗口一起安装：`LICENSE` 和 `LICENSES.chromium.html`。

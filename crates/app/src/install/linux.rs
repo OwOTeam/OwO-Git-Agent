@@ -21,6 +21,10 @@ fn places(folders: &Folders) -> Places {
     }
 }
 
+pub fn program(folders: &Folders) -> PathBuf {
+    places(folders).program
+}
+
 pub fn install(program: &Path, folders: &Folders) -> Result<PathBuf> {
     let places = places(folders);
     replace_program(program, &places.program)?;

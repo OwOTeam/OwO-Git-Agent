@@ -49,9 +49,12 @@ def main() -> int:
             print(section)
             return 0
     lock = json.loads(text("web/package-lock.json"))
+    shell = json.loads(text("desktop/package-lock.json"))
     places = {
         "web/package.json": json.loads(text("web/package.json"))["version"],
         "web/package-lock.json": lock["version"],
+        "desktop/package.json": json.loads(text("desktop/package.json"))["version"],
+        "desktop/package-lock.json": shell["version"],
         "docs/api/openapi.json": json.loads(text("docs/api/openapi.json"))["info"]["version"],
         "README.md": first(r"当前版本 (\d+\.\d+\.\d+)", "README.md"),
     }

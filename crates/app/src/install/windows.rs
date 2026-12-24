@@ -19,7 +19,7 @@ const MAKE_SHORTCUT: &str = "$ErrorActionPreference = 'Stop'; \
 const REMOVE_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath('Programs'); \
     Remove-Item -ErrorAction SilentlyContinue (Join-Path $menu ($env:OWO_NAME + '.lnk'))";
 
-fn program(folders: &Folders) -> PathBuf {
+pub fn program(folders: &Folders) -> PathBuf {
     let folder = folders.data.join("Programs").join(NAME);
     folder.join("owo-git-agent.exe")
 }

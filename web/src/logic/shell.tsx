@@ -3,6 +3,7 @@ import { api, follow, toApiError, type ApiError } from '../api/client';
 import type { AiPolicy, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
 import { announceUsage } from '../lib/changed';
+import { tellOutside } from '../lib/desktop';
 
 export interface Notice {
   id: number;
@@ -128,12 +129,13 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   const notify = useCallback(
     (notice: Omit<Notice, 'id'>) => {
       const id = ++counter.current;
+      if (settings.notify_done) tellOutside(notice.title);
       // The same message twice says nothing new.
       setNotices((all) => [...all.filter((old) => old.title !== notice.title).slice(-2), { ...notice, id }]);
       // Problems stay until they are dismissed: they may need to be read twice.
       if (notice.tone !== 'problem') setTimeout(() => dismiss(id), notice.action ? 12_000 : 4_000);
     },
-    [dismiss],
+    [dismiss, settings.notify_done],
   );
 
   const fail = useCallback(

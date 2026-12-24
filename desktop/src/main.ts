@@ -1,0 +1,139 @@
+/**
+ * The window of OwO! Git Agent. The program `owo-git-agent` runs the service
+ * and starts this shell with a link to it. Everything the user sees is a page
+ * of the service; the shell only adds what a page cannot do.
+ */
+import { app, dialog, ipcMain, type BrowserWindow, type IpcMainEvent } from 'electron';
+import { spawn } from 'node:child_process';
+import type { Asked, Closing, TrayWords } from './bridge';
+import { CHANNELS } from './bridge';
+import { recall, remember } from './memory';
+import { setMenu } from './menu';
+import { argument, isColour, isOurs, oneLine, originOf, projectOf } from './rules';
+import { TrayIcon } from './tray';
+import { BAR, createWindow } from './window';
+
+const link = argument('link', process.argv);
+const program = argument('program', process.argv);
+const folder = argument('data', process.argv);
+// Before anything else: it decides which other window counts as the same one.
+if (folder) app.setPath('userData', folder);
+if (process.platform === 'win32') app.setAppUserModelId('team.owo.git-agent');
+
+const WAYLAND = process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY);
+
+let window: BrowserWindow | null = null;
+let tray: TrayIcon | null = null;
+let closing: Closing | null = null;
+let quitting = false;
+/** The page does not answer any more. */
+let hung = false;
+
+if (app.requestSingleInstanceLock({ link })) {
+  app.on('second-instance', (_event, _args, _folder, data) => {
+    show();
+    const wanted = (data as { link?: unknown }).link;
+    const project = typeof wanted === 'string' ? projectOf(wanted) : null;
+    if (project) ask({ type: 'open', project });
+  });
+  void app.whenReady().then(start, fail);
+} else {
+  app.quit();
+}
+
+async function start() {
+  const origin = link && originOf(link);
+  if (!link || !origin) return startThroughProgram();
+  if (program) remember({ program });
+  await checkService(origin);
+  setMenu(quit);
+  tray = new TrayIcon({ show, fetch: () => ask({ type: 'fetch' }), quit });
+  window = createWindow(origin);
+  window.on('close', (event) => {
+    if (quitting) return;
+    // A page that is broken cannot be asked, and must not keep the window open.
+    const broken = hung || window?.webContents.isCrashed() || !isOurs(window?.webContents.getURL() ?? '', origin);
+    if (broken) return quit();
+    event.preventDefault();
+    if (closing) return close(closing);
+    show();
+    ask({ type: 'closing' });
+  });
+  window.on('unresponsive', () => (hung = true));
+  window.on('responsive', () => (hung = false));
+  window.on('closed', () => (window = null));
+  listen(origin);
+  await window.loadURL(link);
+}
+
+/** Opened by the system itself, for example from the Dock: the program knows how to begin. */
+function startThroughProgram() {
+  const known = program ?? recall().program;
+  if (!known) throw new Error('Please start "owo-git-agent" instead. It opens this window.');
+  spawn(known, ['open'], { detached: true, stdio: 'ignore' }).unref();
+  app.exit(0);
+}
+
+/** Another program could listen on the port. It must not get the sign-in code. */
+async function checkService(origin: string) {
+  const answer = await fetch(`${origin}/api/v1/health`, { signal: AbortSignal.timeout(5000), redirect: 'error' });
+  const { app: name } = (await answer.json()) as { app?: unknown };
+  if (name !== 'owo-git-agent') throw new Error(`Another program answers at ${origin}.`);
+}
+
+function fail(error: unknown) {
+  dialog.showErrorBox('OwO! Git Agent', error instanceof Error ? error.message : String(error));
+  app.exit(1);
+}
+
+function listen(origin: string) {
+  /** Only the page itself, not something it might have embedded. */
+  const on = (channel: string, run: (value: unknown) => void) =>
+    ipcMain.on(channel, (event: IpcMainEvent, value: unknown) => {
+      const { senderFrame } = event;
+      if (senderFrame && senderFrame === window?.webContents.mainFrame && isOurs(senderFrame.url, origin)) run(value);
+    });
+  on(CHANNELS.colours, (value) => {
+    const { background, symbols } = (value ?? {}) as Record<string, unknown>;
+    if (process.platform === 'darwin' || !isColour(background) || !isColour(symbols)) return;
+    window?.setTitleBarOverlay({ color: background, symbolColor: symbols, height: BAR });
+  });
+  on(CHANNELS.tray, (value) => {
+    const words = (value ?? {}) as Partial<Record<keyof TrayWords, unknown>>;
+    const [show, fetch, quit, state] = [words.show, words.fetch, words.quit, words.state].map(oneLine);
+    const count = typeof words.waiting === 'number' ? Math.max(0, Math.trunc(words.waiting)) : 0;
+    if (show && fetch && quit) tray?.say({ show, fetch, quit, state: state ?? '', waiting: count });
+  });
+  on(CHANNELS.closing, (value) => (closing = value === 'tray' || value === 'quit' ? value : null));
+  on(CHANNELS.close, (value) => {
+    if (value === 'tray' || value === 'quit') close(value);
+  });
+  on(CHANNELS.show, show);
+}
+
+const ask = (asked: Asked) => window?.webContents.send(CHANNELS.asked, asked);
+
+function close(how: Closing) {
+  if (how === 'quit') quit();
+  else if (process.platform === 'darwin') app.hide();
+  else window?.hide();
+}
+
+function show() {
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  // Wayland does not say that a window is minimized, and showing it again does
+  // nothing. A window that was hidden always comes to the front.
+  if (WAYLAND && window.isVisible() && !window.isFocused()) window.hide();
+  window.show();
+  window.focus();
+}
+
+function quit() {
+  quitting = true;
+  app.quit();
+}
+
+app.on('before-quit', () => (quitting = true));
+app.on('activate', show);
+app.on('window-all-closed', () => app.quit());

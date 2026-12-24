@@ -5,6 +5,7 @@ mod api;
 mod assets;
 mod cli;
 mod client;
+mod desktop;
 mod install;
 mod launch;
 mod logging;
@@ -52,7 +53,7 @@ async fn main() -> ExitCode {
 async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> Result<()> {
     let options = match command {
         Some(Command::Link) => return link(port).await,
-        Some(Command::Install) => return install::install(),
+        Some(Command::Install { shell }) => return install::install(shell.as_deref()),
         Some(Command::Uninstall) => return install::uninstall(),
         Some(Command::Open(options)) => options,
         Some(Command::Serve) | None => default,

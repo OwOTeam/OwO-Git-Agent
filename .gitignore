@@ -6,3 +6,8 @@ node_modules/
 
 # Exported conversation. It contains the full transcript and local paths.
 /2026-12-23-owo-git-manager-*
+
+/desktop/dist/
+/desktop/dist-tests/
+/desktop/out/
+/desktop/assets/

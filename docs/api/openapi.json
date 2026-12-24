@@ -9763,7 +9763,11 @@
      "confirm_changes",
      "guide_done",
      "read_claude",
-     "read_codex"
+     "read_codex",
+     "keep_in_tray",
+     "notify_commits",
+     "notify_ci",
+     "notify_done"
     ],
     "properties": {
      "interface": {
@@ -9835,6 +9839,22 @@
        "null"
       ],
       "description": "Whether conversations of this agent may be read. `null` until the user decided"
+     },
+     "keep_in_tray": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Closing the desktop window only hides it. Null: not decided yet"
+     },
+     "notify_commits": {
+      "type": "boolean"
+     },
+     "notify_ci": {
+      "type": "boolean"
+     },
+     "notify_done": {
+      "type": "boolean"
      }
     }
    },

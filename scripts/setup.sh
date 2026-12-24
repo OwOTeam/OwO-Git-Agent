@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Builds OwO! Git Agent and installs it for the current user, on Linux and macOS.
 # Run it again to update.
-#   scripts/setup.sh           build and install
-#   scripts/setup.sh --remove  take the program away; settings and projects stay
+#   scripts/setup.sh              build and install
+#   scripts/setup.sh --no-window  without the desktop window (a download of about 120 MB);
+#                                 the installed browser shows the interface then
+#   scripts/setup.sh --remove     take the program away; settings and projects stay
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # rustup does not always add this folder to PATH.
 if ! command -v cargo > /dev/null && [[ -f "$HOME/.cargo/env" ]]; then . "$HOME/.cargo/env"; fi
 
+own_window=1
 case "${1:-}" in
   "") ;;
+  --no-window) own_window=0 ;;
   --remove)
     if [[ "$(uname)" == Darwin ]]; then
       program="$HOME/Applications/OwO! Git Agent.app/Contents/MacOS/owo-git-agent"
@@ -23,7 +27,7 @@ case "${1:-}" in
     exec "$program" uninstall
     ;;
   *)
-    sed -n '2,6s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+    sed -n '2,8s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
     exit 2
     ;;
 esac
@@ -44,10 +48,21 @@ need node 22 https://nodejs.org "$(version_of node --version)"
 need cargo 1.0 https://rustup.rs "$(version_of cargo --version)"
 if [[ $missing != 0 ]]; then exit 1; fi
 
-echo "1/3 Building the interface"
+echo "1/4 Building the interface"
 npm --prefix web ci --no-fund --no-audit --loglevel=error
 npm --prefix web run --silent build > /dev/null
-echo "2/3 Building the program (some minutes the first time)"
+echo "2/4 Building the program (some minutes the first time)"
 cargo build --release --locked --quiet
-echo "3/3 Installing"
-./target/release/owo-git-agent install
+options=()
+if [[ $own_window == 1 ]]; then
+  echo "3/4 Building the desktop window (a download of about 120 MB the first time)"
+  if npm --prefix desktop ci --no-fund --no-audit --loglevel=error &&
+    npm --prefix desktop run --silent pack > /dev/null; then
+    options=(--shell desktop/out/shell)
+  else
+    # Everything works without it, only in a window of the browser.
+    echo "The desktop window could not be built. The browser is used instead." >&2
+  fi
+fi
+echo "4/4 Installing"
+./target/release/owo-git-agent install "${options[@]}"
