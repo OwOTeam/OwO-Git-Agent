@@ -1,0 +1,163 @@
+//! The state of a project: numbers from 30000.
+
+use super::{Code, code};
+
+pub(super) const CODES: &[Code] = &[
+    code(30_001, "cancelled", "The request was cancelled"),
+    code(
+        30_002,
+        "cursor_expired",
+        "The history changed since the previous page",
+    ),
+    code(
+        30_003,
+        "no_sublime_merge",
+        "No project list from Sublime Merge was found",
+    ),
+    code(
+        30_004,
+        "bad_sublime_session",
+        "The project list of Sublime Merge could not be read",
+    ),
+    code(30_101, "git_failed", "Git reported a problem"),
+    code(
+        30_102,
+        "git_locked",
+        "Another Git program is working in this repository",
+    ),
+    code(30_103, "git_dirty", "There are uncommitted changes"),
+    code(
+        30_104,
+        "git_would_overwrite",
+        "Uncommitted changes would be overwritten",
+    ),
+    code(30_105, "git_diverged", "Both sides have new commits"),
+    code(
+        30_106,
+        "git_no_upstream",
+        "The branch does not follow a remote branch",
+    ),
+    code(30_107, "git_no_remote", "The repository has no remote"),
+    code(30_108, "git_detached", "HEAD is not on a branch"),
+    code(
+        30_109,
+        "git_no_identity",
+        "Git does not know the name of the user",
+    ),
+    code(30_110, "git_signing", "The commit could not be signed"),
+    code(
+        30_111,
+        "git_nothing_to_commit",
+        "There is nothing to commit or put aside",
+    ),
+    code(
+        30_112,
+        "git_branch_unmerged",
+        "The branch has commits that exist nowhere else",
+    ),
+    code(30_113, "git_exists", "The name already exists"),
+    code(
+        30_114,
+        "git_used_by_worktree",
+        "The branch is open in another worktree",
+    ),
+    code(
+        30_115,
+        "git_unsafe_owner",
+        "The folder belongs to another user",
+    ),
+    code(
+        30_116,
+        "git_not_a_repository",
+        "The folder is not a Git repository",
+    ),
+    code(
+        30_117,
+        "git_outdated_view",
+        "The file changed since it was shown",
+    ),
+    code(30_118, "git_hook_failed", "A hook stopped the command"),
+    code(30_119, "tag_unsigned", "The tag carries no signature"),
+    code(30_120, "gpg_failed", "GnuPG reported a problem"),
+    code(30_121, "key_unusable", "The key has expired or cannot sign"),
+    code(30_122, "not_on_github", "The remote is not on github.com"),
+    code(
+        30_123,
+        "github_signed_out",
+        "No GitHub account is connected",
+    ),
+    code(
+        30_201,
+        "operation_running",
+        "A merge or rebase is still in progress",
+    ),
+    code(30_202, "no_operation", "There is nothing to continue"),
+    code(30_203, "conflicts_left", "Some conflicts are still open"),
+    code(30_204, "empty_commit", "The commit has no changes left"),
+    code(
+        30_205,
+        "not_conflicted",
+        "The file has no conflict any more",
+    ),
+    code(30_206, "not_text", "The file cannot be edited as text"),
+    code(30_207, "file_changed", "The file changed in the meantime"),
+    code(
+        30_208,
+        "markers_left",
+        "The result still contains conflict markers",
+    ),
+    code(
+        30_209,
+        "markers_broken",
+        "The conflict markers are incomplete",
+    ),
+    code(
+        30_210,
+        "backup_other_branch",
+        "The backup belongs to another branch",
+    ),
+    code(30_301, "nothing_staged", "No file is staged"),
+    code(30_302, "ai_not_configured", "No model is set up"),
+    code(30_303, "ai_no_model", "No model is selected"),
+    code(30_304, "ai_key_missing", "The API key is missing"),
+    code(
+        30_305,
+        "ai_consent_needed",
+        "The project does not allow cloud models yet",
+    ),
+    code(
+        30_306,
+        "ai_local_only",
+        "The project allows only local models",
+    ),
+    code(
+        30_307,
+        "ai_sensitive_file",
+        "The file may contain secrets and is not sent",
+    ),
+    code(
+        30_401,
+        "skill_unreadable",
+        "The folder has no readable SKILL.md",
+    ),
+    code(
+        30_402,
+        "skill_settings_unreadable",
+        "The settings of the agent could not be read and were left unchanged",
+    ),
+    code(
+        30_403,
+        "skill_no_switch",
+        "The agent has no switch for this",
+    ),
+    code(
+        30_404,
+        "skill_exists",
+        "A skill with this name is already installed",
+    ),
+    code(
+        30_405,
+        "skill_changed",
+        "The skill changed since it was shown",
+    ),
+];

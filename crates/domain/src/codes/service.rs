@@ -1,0 +1,114 @@
+//! Another service: numbers from 40000.
+
+use super::{Code, code};
+
+pub(super) const CODES: &[Code] = &[
+    code(40_101, "git_auth_failed", "The server refused the sign-in"),
+    code(40_102, "git_host_key", "The key of the server is not known"),
+    code(40_103, "git_network", "The server cannot be reached"),
+    code(
+        40_104,
+        "git_remote_missing",
+        "The remote repository was not found",
+    ),
+    code(
+        40_105,
+        "git_lease_stale",
+        "Someone else pushed in the meantime",
+    ),
+    code(
+        40_106,
+        "git_push_rejected",
+        "The remote has commits that are missing here",
+    ),
+    code(
+        40_107,
+        "git_push_refused",
+        "The server does not allow this push",
+    ),
+    code(
+        40_108,
+        "git_tag_on_remote",
+        "The remote already has another tag with this name",
+    ),
+    code(40_301, "github_unreachable", "GitHub cannot be reached"),
+    code(
+        40_302,
+        "github_token_rejected",
+        "GitHub does not accept the sign-in",
+    ),
+    code(
+        40_303,
+        "github_permission_missing",
+        "The sign-in does not allow managing signing keys",
+    ),
+    code(40_304, "github_rate_limited", "Too many requests to GitHub"),
+    code(40_305, "github_failed", "GitHub reported a problem"),
+    code(
+        40_306,
+        "github_login_failed",
+        "The sign-in was not completed",
+    ),
+    code(
+        40_401,
+        "market_unreachable",
+        "The registry of skills cannot be reached",
+    ),
+    code(
+        40_402,
+        "market_failed",
+        "The registry of skills has a problem",
+    ),
+    code(
+        40_403,
+        "market_bad_answer",
+        "The answer of the registry could not be read",
+    ),
+    code(
+        40_404,
+        "market_rate_limited",
+        "Too many requests to the registry",
+    ),
+    code(
+        40_201,
+        "ai_key_rejected",
+        "The provider does not accept the key",
+    ),
+    code(40_202, "ai_no_credit", "The account has no credit left"),
+    code(
+        40_203,
+        "ai_not_found",
+        "The provider does not know the model or address",
+    ),
+    code(
+        40_204,
+        "ai_too_long",
+        "The request is too long for the model",
+    ),
+    code(40_205, "ai_rate_limited", "Too many requests"),
+    code(40_206, "ai_unavailable", "The provider has a problem"),
+    code(40_207, "ai_unreachable", "The model cannot be reached"),
+    code(40_208, "ai_timeout", "The model did not answer in time"),
+    code(
+        40_209,
+        "ai_interrupted",
+        "The answer stopped before it was complete",
+    ),
+    code(
+        40_210,
+        "ai_reply_cut",
+        "The answer was too long and was cut off",
+    ),
+    code(40_211, "ai_refused", "The model declined the request"),
+    code(40_212, "ai_empty_reply", "The model gave an empty answer"),
+    code(
+        40_213,
+        "ai_bad_reply",
+        "The answer of the model could not be read",
+    ),
+    code(
+        40_214,
+        "ai_bad_request",
+        "The provider did not accept the request",
+    ),
+];

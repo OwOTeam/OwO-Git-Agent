@@ -2,6 +2,7 @@ import { FileQuestion } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ChangeKind, DiffLine, FileChange, FileDiff, Hunk, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { FileIcon } from '../../parts/FileIcon';
 import { Btn, Empty } from '../kit';
 
 export interface PaneProps {
@@ -47,6 +48,7 @@ export function Files({ files, selected, onSelect, actions, label }: FilesProps)
               <abbr className={`kind ${file.kind}`} title={t(`change.${file.kind}`)}>
                 {LETTERS[file.kind]}
               </abbr>
+              <FileIcon path={file.path} />
               <span className="name">{file.path.slice(cut)}</span>
               <span className="place">{file.path.slice(0, cut)}</span>
             </button>

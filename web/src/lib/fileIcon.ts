@@ -1,0 +1,39 @@
+/** Icons by file ending. The names are those of the package material-icon-theme. */
+const ENDINGS: Record<string, string> = {
+  rust: 'rs', go: 'go', typescript: 'ts mts cts', javascript: 'js mjs cjs', react_ts: 'tsx', react: 'jsx',
+  python: 'py pyi pyw', jupyter: 'ipynb', java: 'java', kotlin: 'kt kts', swift: 'swift', c: 'c', h: 'h',
+  cpp: 'cpp cc cxx', hpp: 'hpp hh hxx', csharp: 'cs', fsharp: 'fs fsx', visualstudio: 'sln slnx vb', php: 'php', ruby: 'rb',
+  dart: 'dart', lua: 'lua', html: 'html htm', css: 'css', sass: 'scss sass', less: 'less', vue: 'vue',
+  svelte: 'svelte', astro: 'astro', json: 'json jsonc json5', yaml: 'yml yaml', toml: 'toml', xml: 'xml xaml',
+  markdown: 'md mdx', database: 'sql db sqlite', console: 'sh bash zsh fish', powershell: 'ps1 psm1', cmake: 'cmake',
+  gradle: 'gradle', perl: 'pl pm', r: 'r', julia: 'jl', scala: 'scala', haskell: 'hs', elixir: 'ex exs',
+  erlang: 'erl', clojure: 'clj cljs', zig: 'zig', nim: 'nim', ocaml: 'ml mli', assembly: 'asm s', solidity: 'sol',
+  graphql: 'graphql gql', proto: 'proto', terraform: 'tf tfvars', nix: 'nix', tex: 'tex', shader: 'glsl wgsl hlsl',
+  groovy: 'groovy', crystal: 'cr', prisma: 'prisma', settings: 'ini cfg conf env properties', 'objective-c': 'm',
+  'objective-cpp': 'mm', cuda: 'cu', vim: 'vim', webassembly: 'wasm wat', image: 'png jpg jpeg gif webp ico avif',
+  svg: 'svg', font: 'woff woff2 ttf otf', pdf: 'pdf', zip: 'zip gz tar 7z xz', video: 'mp4 webm mov',
+  audio: 'mp3 wav ogg flac', table: 'csv tsv xlsx', log: 'log', diff: 'diff patch', certificate: 'pem crt cer',
+  document: 'txt doc docx', lock: 'lock',
+};
+
+const NAMES = new Map(Object.entries({
+  dockerfile: 'docker', 'docker-compose.yml': 'docker', 'compose.yml': 'docker', 'compose.yaml': 'docker',
+  makefile: 'makefile', 'cmakelists.txt': 'cmake', 'cargo.toml': 'rust', 'cargo.lock': 'rust', 'go.mod': 'go',
+  'go.sum': 'go', 'package.json': 'nodejs', 'package-lock.json': 'nodejs', '.gitignore': 'git',
+  '.gitattributes': 'git', '.gitmodules': 'git', license: 'license', 'license.txt': 'license', 'license.md': 'license',
+  'readme.md': 'readme', 'tsconfig.json': 'tsconfig', '.env': 'settings', '.editorconfig': 'settings',
+  'vite.config.ts': 'vite', gemfile: 'ruby', jenkinsfile: 'groovy',
+}));
+
+const BY_ENDING = new Map(
+  Object.entries(ENDINGS).flatMap(([icon, endings]) => endings.split(' ').map((ending) => [ending, icon] as const)),
+);
+
+export const ICONS = [...new Set([...Object.keys(ENDINGS), ...NAMES.values(), 'file'])];
+
+/** Name of the icon for a path. Unknown files get a plain sheet. */
+export function fileIcon(path: string): string {
+  const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase();
+  const ending = name.slice(name.lastIndexOf('.') + 1);
+  return NAMES.get(name) ?? (name.startsWith('dockerfile.') ? 'docker' : undefined) ?? BY_ENDING.get(ending) ?? 'file';
+}

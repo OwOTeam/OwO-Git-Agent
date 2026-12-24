@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ChangeKind, FileChange } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { FileIcon } from '../../parts/FileIcon';
 
 const LETTERS: Record<ChangeKind, string> = {
   added: 'A',
@@ -37,6 +38,7 @@ export function FileList({ files, selected, onSelect, actions, label }: Props) {
               <abbr className={`kind kind--${file.kind}`} title={t(`change.${file.kind}`)}>
                 {LETTERS[file.kind]}
               </abbr>
+              <FileIcon path={file.path} />
               <span className="files__name">{file.path.slice(cut)}</span>
               <span className="files__folder">{file.path.slice(0, cut)}</span>
             </button>

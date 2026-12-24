@@ -18,6 +18,8 @@
   --danger:#e9152d; --on-danger:#fff; --danger-soft:#fdeeee; --danger-ink:#b81226;
   /* 差异里的新增和删除。只用在代码行和字母，不表示“正常”或“出错” */
   --add:#1c6b41; --add-soft:#e8f6ee; --del:#a3203f; --del-soft:#fdeef0;
+  /* 绿：只给签名的 Verified，所有者指定，和 GitHub 的习惯一致。不表示一般的“正常” */
+  --good:#1c6b41; --good-soft:#e8f6ee;
   /* 历史图里的线：压低鲜艳程度，只为分得开，不表示状态 */
   --lane-0:#5f6b80; --lane-1:#4f83d1; --lane-2:#a9743a; --lane-3:#3f8d73; --lane-4:#a0668f; --lane-5:#7a78b8;
   /* 来源：有依据的（原文、计算）用中性色，只有 AI 推断带颜色。没有 AI 内容的产品可以整组删掉 */
@@ -49,6 +51,10 @@
   /* 西文字体在前：用中文字体排英文和德文时，引号会变成全角 */
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","Ubuntu Sans","Noto Sans","PingFang SC","Microsoft YaHei UI","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;
   --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"JetBrains Mono","Ubuntu Sans Mono","Noto Sans Mono CJK SC",monospace;
+  /* src/parts/parts.css 使用的名字 */
+  --p-radius:var(--r1); --p-radius-small:var(--r0); --p-radius-button:var(--pill); --p-gap:var(--s2); --p-small:var(--f2); --p-mono:var(--mono);
+  --p-fill:var(--fill); --p-field:var(--field); --p-line:var(--line); --p-control:var(--strong); --p-control-height:var(--ctl); --p-muted:var(--muted);
+  --p-accent:var(--act); --p-on-accent:var(--on-act); --p-accent-soft:var(--act-soft); --p-accent-ink:var(--act-ink); --p-time:var(--fast);
   color-scheme:light;
 }
 :root[data-theme=dark] {
@@ -61,6 +67,7 @@
   --act:#1e6ef4; --act-hover:#1a63dd; --on-act:#fff; --act-soft:#273a53; --act-ink:#8cc4ff; --focus:#6fb1ff;
   --alarm:#f0934a; --on-alarm:#2b1000; --alarm-soft:#453526; --alarm-ink:#ffb77d;
   --danger:#ff6165; --on-danger:#2b0507; --danger-soft:#4a2d31; --danger-ink:#ff9a9c;
+  --good:#8fd9ae; --good-soft:#263f33;
   --add:#8fd9ae; --add-soft:#263f33; --del:#ffa9b4; --del-soft:#4a2d34;
   --lane-0:#a9b2c3; --lane-1:#7fabe8; --lane-2:#d3a26b; --lane-3:#76bfa3; --lane-4:#cf9bc0; --lane-5:#aaa7e2;
   --src:#c3c8d4; --src-soft:#2f323b; --calc:#c3c8d4; --calc-soft:#2f323b; --inf:#86d0dc; --inf-soft:#243d45;

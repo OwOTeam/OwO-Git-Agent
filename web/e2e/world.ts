@@ -1,9 +1,9 @@
 import { test as base, expect, type Page } from '@playwright/test';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { devNull, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { InterfaceId } from '../src/api/types';
 
@@ -24,7 +24,9 @@ export class Repo {
   }
 
   git(...args: string[]) {
-    return execFileSync('git', args, { cwd: this.path, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    // Independent of the settings of whoever runs the tests, such as signing.
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: devNull };
+    return execFileSync('git', args, { cwd: this.path, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
   }
 
   write(file: string, text: string) {
@@ -86,12 +88,18 @@ export class Model {
 export class World {
   readonly folder = mkdtempSync(join(tmpdir(), 'owo-e2e-'));
   readonly projects = join(this.folder, 'projects');
+  /** More variables for the program. */
+  readonly env: Record<string, string> = {};
   private service: ChildProcess | undefined;
 
   constructor(ui: InterfaceId) {
     mkdirSync(join(this.folder, 'home'), { recursive: true });
     const settings = { schema_version: 1, content: { interface: ui } };
     writeFileSync(join(this.folder, 'home/settings.json'), JSON.stringify(settings));
+    // The program can change settings for all repositories, and keys. It must
+    // never reach those of whoever runs the tests.
+    writeFileSync(join(this.folder, 'gitconfig'), '[user]\n\tname = Ann\n\temail = ann@example.com\n');
+    mkdirSync(join(this.folder, 'gnupg'), { mode: 0o700 });
   }
 
   repo(name: string) {
@@ -120,6 +128,9 @@ export class World {
       ...process.env,
       OWO_GIT_AGENT_HOME: join(this.folder, 'home'),
       XDG_CONFIG_HOME: join(this.folder, 'config'),
+      GIT_CONFIG_GLOBAL: join(this.folder, 'gitconfig'),
+      GNUPGHOME: join(this.folder, 'gnupg'),
+      ...this.env,
     };
     for (const name of Object.keys(env)) if (name.endsWith('_API_KEY')) delete env[name];
     const service = spawn(PROGRAM, ['serve', '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -138,6 +149,8 @@ export class World {
   stop() {
     this.service?.removeAllListeners('exit');
     this.service?.kill();
+    // Ends the helper of GnuPG that belongs to this folder.
+    spawnSync('gpgconf', ['--homedir', join(this.folder, 'gnupg'), '--kill', 'all']);
     rmSync(this.folder, { recursive: true, force: true });
   }
 }

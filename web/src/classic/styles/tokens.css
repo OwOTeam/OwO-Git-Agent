@@ -1,6 +1,14 @@
 /* OwO tokens with a blue-and-white theme. Names and steps follow the OwO design
    system; components use only these names. Dark is a tinted navy, never black. */
 :root {
+  /* Names used by src/parts/parts.css */
+  --p-radius: var(--radius-md); --p-radius-small: 4px; --p-radius-button: var(--radius-sm);
+  --p-gap: var(--space-sm); --p-small: var(--font-size-label); --p-mono: var(--font-mono);
+  --p-fill: var(--color-surface-raised); --p-field: var(--color-surface); --p-line: var(--color-border);
+  --p-control: var(--color-border-strong); --p-control-height: var(--control); --p-muted: var(--color-text-secondary);
+  --p-accent: var(--color-primary); --p-on-accent: var(--color-on-primary); --p-accent-soft: var(--color-primary-soft);
+  --p-accent-ink: var(--color-on-primary-soft); --p-time: var(--duration-fast);
+
   /* Brand */
   --color-primary: #1d5fd1;
   --color-primary-hover: #174fb0;

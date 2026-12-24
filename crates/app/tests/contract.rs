@@ -70,7 +70,7 @@ fn every_error_is_registered() {
     let mut used = 0;
     for start in ["EngineError::new(", "EngineError::code("] {
         for (name, _) in quoted_after(&code, start) {
-            assert_eq!(codes::find(name).name, name, "add it to codes.rs");
+            assert_eq!(codes::find(name).name, name, "add it to codes/");
             used += 1;
         }
     }

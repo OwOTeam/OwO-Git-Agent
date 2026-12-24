@@ -2,7 +2,9 @@ import { FolderGit2, FolderPlus, Menu } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import type { Workspace } from '../logic/Root';
+import { useLogoQuestion } from '../logic/logo';
 import { useShell } from '../logic/shell';
+import { KitProvider } from '../parts/kit';
 import { AddProjects } from './components/AddProjects';
 import { Notices } from './components/Notices';
 import { ProjectDialog } from './components/ProjectDialog';
@@ -10,6 +12,8 @@ import { QuickSwitcher } from './components/QuickSwitcher';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar } from './components/Sidebar';
 import { Button, Empty, IconButton, Loading, Problem } from './components/ui';
+import { LogoDialog } from './components/LogoDialog';
+import { kit } from './kit';
 import { ProjectView } from './views/ProjectView';
 
 const FOLDED_KEY = 'owo-sidebar-folded';
@@ -27,8 +31,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
   };
   const close = () => setDialog(null);
 
+  const logoQuestion = useLogoQuestion(project, workspace.refresh);
   return (
-    <>
+    <KitProvider value={kit}>
       <a className="skip-link" href="#main-content">
         {t('common.skip')}
       </a>
@@ -94,7 +99,8 @@ export function Main({ workspace }: { workspace: Workspace }) {
         />
       )}
       {section && <SettingsDialog section={section} onSection={openSettings} onClose={() => openSettings(null)} />}
+      {logoQuestion && !dialog && !edited && !section && <LogoDialog question={logoQuestion} />}
       <Notices />
-    </>
+    </KitProvider>
   );
 }

@@ -4,6 +4,7 @@ import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
+import { UnsignedHint } from '../../features/TagParts';
 import { DiffView } from '../components/DiffView';
 import { FileList } from '../components/FileList';
 import { Button, Empty, IconButton, Loading, Problem } from '../components/ui';
@@ -156,6 +157,7 @@ function CommitBox({ project, status, refresh }: Props) {
         {t('commit.amend')}
       </label>
       {form.amendsPublished && <p className="warning-text">{t('commit.amend_published')}</p>}
+      <UnsignedHint project={project} />
       <div className="inline">
         <Button icon={Sparkles} busy={form.busy === 'suggest'} disabled={!form.canSuggest} onClick={form.suggest}>
           {t('commit.suggest')}

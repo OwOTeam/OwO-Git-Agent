@@ -5,11 +5,16 @@
 mod assist;
 mod branches;
 mod changes;
+mod github;
 mod history;
 mod integration;
+mod logo;
 mod projects;
 mod settings;
+mod signing;
+mod skills;
 mod stream;
+mod tags;
 
 use std::sync::Arc;
 
@@ -70,6 +75,11 @@ pub fn router(app: App) -> Router {
         .merge(integration::routes())
         .merge(assist::routes())
         .merge(settings::routes())
+        .merge(signing::routes())
+        .merge(tags::routes())
+        .merge(github::routes())
+        .merge(logo::routes())
+        .merge(skills::routes())
         .route("/links", post(create_link))
         .route("/quit", post(quit))
         .layer(middleware::from_fn_with_state(app.clone(), replay))

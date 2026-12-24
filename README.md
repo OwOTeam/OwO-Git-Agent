@@ -91,6 +91,22 @@ AI 能做四件事：写提交说明、解释 merge 与 rebase 的取舍、为�
 - 没有保存密钥时，会读取 `ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`DEEPSEEK_API_KEY` 等环境变量。
 - Claude Opus 5.6 要求账号允许 30 天数据保留；不接受的话请换用 `claude-opus-5-5`。
 
+## 签名和标签
+
+打开“设置 → 签名”：选择已有的 GPG 密钥或新建一个，决定提交和标签是否默认签名，再登录 GitHub 把公钥加进账号。登录需要 [GitHub 命令行工具](https://cli.github.com)；没有时可以改用令牌，或复制公钥手动添加。
+
+- 历史、提交详情和标签列表用绿色 **Verified** 标出有效的签名。登录 GitHub 后，以 GitHub 的结论为准。
+- 创建或推送没有签名的标签前会先提醒。还没推送的旧标签可以补签；已经推送的不能，因为别人可能已经取走。
+- 签名设置写入 Git 的全局配置，在其他程序里同样生效。
+
+需要 GnuPG（在 2.4.8 上测试）。登录和上传用模拟的 GitHub 测试过，**还没有用真实账号走完整个流程**。
+
+## Skills
+
+“设置 → Skills”列出本机 Claude Code、Codex、GitHub Copilot CLI、Gemini CLI、Grok、Cursor、OpenCode 的 skills，说明开发者、用途、用法和触发方式。可以对所有项目或单个项目开关；agent 没有提供对应开关时会写明原因。
+
+“搜索市场”使用公开目录 [skills.sh](https://skills.sh)，搜索词会发送给它。skill 会指挥 agent 做事，安装前请先看内容和扫描结论。
+
 ## 安全网
 
 合并、变基、拉取、修改上一次提交、放弃改动、删除分支之前，都会自动备份当时的状态，在“分支与备份”里可以恢复。备份是仓库里的 `refs/owo-backup/…` 引用，普通的 `git push` 不会推送它们。放弃的新文件会移到 `.git/owo-trash/`，需要时手动取回或清理。
@@ -120,5 +136,6 @@ grep 编号 ~/.local/share/owo-git-agent/logs/*.jsonl
 - [设计](docs/DESIGN.md)、[接口](docs/API.md)、[决策记录](docs/adr/)、[变更记录](docs/CHANGELOG.md)
 - [给 Go 开发者的 Rust 导读](docs/guides/rust-for-go-developers.md)：用这个项目的代码学 Rust
 - [开发约定](CLAUDE.md)
+- [第三方内容和许可](docs/THIRD_PARTY.md)
 
 许可证尚未决定。

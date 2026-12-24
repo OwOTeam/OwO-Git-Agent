@@ -1,0 +1,332 @@
+import { ArrowLeft, Download, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { ApiError } from '../api/client';
+import type { MarketSkillDetail, Skill, SkillInfo } from '../api/types';
+import { useI18n } from '../i18n';
+import type { SkillGroup } from '../lib/skills';
+import { useSkillMarket, useSkills, type SkillsState } from '../logic/skills';
+import { useKit } from '../parts/kit';
+
+/** Installed skills with their switches, and the registry to find more. */
+export function SkillsSettings() {
+  const { t } = useI18n();
+  const { Card, Field, Views, names } = useKit();
+  const state = useSkills();
+  const [view, setView] = useState('installed');
+  return (
+    <>
+      <Card>
+        <Field label={t('skills.place')} hint={t(state.place ? 'skills.place_project_hint' : 'skills.place_all_hint')}>
+          <select className={names.input} value={state.place} onChange={(event) => state.setPlace(event.target.value)}>
+            <option value="">{t('skills.all_projects')}</option>
+            {state.projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Views
+          label={t('skills.view')}
+          value={view}
+          options={[
+            { id: 'installed', label: t('skills.view_installed') },
+            { id: 'market', label: t('skills.view_market') },
+          ]}
+          onChange={setView}
+        />
+      </Card>
+      {view === 'installed' ? <Installed state={state} /> : <MarketView state={state} />}
+    </>
+  );
+}
+
+function Installed({ state }: { state: SkillsState }) {
+  const { t, explain } = useI18n();
+  const { Card, Disclose, Loading, Problem, names } = useKit();
+  const { list, groups, query } = state;
+  if (list.error && !list.data) return <Problem error={list.error} onRetry={list.reload} />;
+  if (!list.data) return <Loading />;
+  return (
+    <>
+      <input
+        className={names.input}
+        type="search"
+        value={query}
+        placeholder={t('skills.filter')}
+        aria-label={t('skills.filter')}
+        onChange={(event) => state.setQuery(event.target.value)}
+      />
+      {groups.length === 0 && (
+        <p className={names.muted}>{t(query ? 'skills.no_hits' : 'skills.none', { query })}</p>
+      )}
+      <ul className="skills" aria-label={t('skills.view_installed')}>
+        {groups.map((group) => (
+          <li key={group.main.id}>
+            <Card>
+              <Group group={group} state={state} />
+            </Card>
+          </li>
+        ))}
+      </ul>
+      {list.data.problems.length > 0 && (
+        <Disclose summary={t('skills.problems', { count: list.data.problems.length })}>
+          <ul className={names.raw}>
+            {list.data.problems.map((problem) => (
+              <li key={problem.path}>
+                {problem.path}: {explain(new ApiError(problem.error))}
+              </li>
+            ))}
+          </ul>
+        </Disclose>
+      )}
+    </>
+  );
+}
+
+function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
+  const { t } = useI18n();
+  const { Disclose, Tag, names } = useKit();
+  const { main } = group;
+  return (
+    <>
+      <div className="skill-head">
+        <h3>{group.name}</h3>
+        <Tag>{t(`skills.from_${main.place}`)}</Tag>
+        <Tag>{t(`skills.trigger_${main.trigger}`)}</Tag>
+      </div>
+      <p className="skill-text">{main.description || t('skills.no_description')}</p>
+      <p className={names.muted}>{t('skills.by', { author: main.author ?? main.source ?? t('skills.unknown_author') })}</p>
+      <ul className="skill-agents" aria-label={t('skills.agents_of', { skill: group.name })}>
+        {group.members.map((skill) => (
+          <li key={skill.id}>
+            <Switch skill={skill} state={state} />
+          </li>
+        ))}
+      </ul>
+      <Details skill={main} state={state} />
+      {main.source && main.author && (
+        <Disclose summary={t('skills.source')}>
+          <p className={names.mono}>{main.source}</p>
+        </Disclose>
+      )}
+    </>
+  );
+}
+
+function Switch({ skill, state }: { skill: Skill; state: SkillsState }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  const possible = state.canSwitch(skill);
+  const agent = state.agentName(skill.agent);
+  const mode = skill.state.mode;
+  const special = mode && mode !== 'on' && mode !== 'off' ? mode : null;
+  return (
+    <>
+      <label className={names.check}>
+        <input
+          type="checkbox"
+          role="switch"
+          className="switch"
+          aria-label={t('skills.switch_label', { skill: skill.folder, agent })}
+          checked={skill.state.enabled}
+          disabled={!possible || state.busy !== null}
+          onChange={() => state.toggle(skill)}
+        />
+        <span>
+          {agent}
+          {special && <span className={names.muted}> · {t('skills.mode', { mode: special })}</span>}
+        </span>
+      </label>
+      {!possible && <span className={names.muted}>{state.reason(skill)}</span>}
+    </>
+  );
+}
+
+function Details({ skill, state }: { skill: Skill; state: SkillsState }) {
+  const { t } = useI18n();
+  const { Disclose, Loading, Problem, names } = useKit();
+  const [loaded, setLoaded] = useState<{ text: string; files: string[] } | ApiError | null>(null);
+  const load = () => {
+    if (!loaded) state.loadText(skill).then(setLoaded, (error) => setLoaded(error));
+  };
+  return (
+    <Disclose summary={t('skills.how_to_use')} onOpen={load}>
+      <Usage info={skill} name={skill.folder} />
+      <p className={`${names.mono} ${names.muted}`}>{skill.path}</p>
+      {!loaded && <Loading />}
+      {loaded instanceof Error && <Problem error={loaded} />}
+      {loaded && !(loaded instanceof Error) && <Content text={loaded.text} files={loaded.files} />}
+    </Disclose>
+  );
+}
+
+/** Facts from the head of the file. What is not given is left out. */
+function Usage({ info, name }: { info: SkillInfo; name: string }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  const call = `/${name}${info.argument_hint ? ` ${info.argument_hint}` : ''}`;
+  const facts: [string, string | null][] = [
+    ['trigger', t(`skills.trigger_${info.trigger}_text`)],
+    ['call', info.trigger === 'agent' ? null : call],
+    ['when', info.when_to_use],
+    ['paths', info.paths.join(', ')],
+    ['tools', info.allowed_tools.join(', ')],
+    ['version', info.version],
+    ['license', info.license],
+    ['needs', info.compatibility],
+  ];
+  return (
+    <dl className="facts">
+      {facts.map(
+        ([key, value]) =>
+          value && (
+            <div key={key}>
+              <dt>{t(`skills.fact_${key}`)}</dt>
+              <dd className={key === 'call' || key === 'tools' || key === 'paths' ? names.mono : undefined}>{value}</dd>
+            </div>
+          ),
+      )}
+    </dl>
+  );
+}
+
+function Content({ text, files }: { text: string; files: string[] }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  return (
+    <>
+      <p>
+        <strong>{t('skills.files', { count: files.length })}</strong>
+      </p>
+      <ul className={names.raw}>
+        {files.map((file) => (
+          <li key={file}>{file}</li>
+        ))}
+      </ul>
+      <p>
+        <strong>{t('skills.instructions')}</strong>
+      </p>
+      <pre className={names.raw} tabIndex={0}>
+        {text}
+      </pre>
+    </>
+  );
+}
+
+function MarketView({ state }: { state: SkillsState }) {
+  const { t, language } = useI18n();
+  const { Button, Card, Loading, Problem, names } = useKit();
+  const market = useSkillMarket();
+  const { found, detail } = market;
+  if (market.chosen) {
+    return (
+      <>
+        <div className={names.row}>
+          <Button kind="quiet" icon={ArrowLeft} onClick={() => market.choose(null)}>
+            {t('skills.back')}
+          </Button>
+        </div>
+        {detail.error && <Problem error={detail.error} onRetry={detail.reload} />}
+        {detail.loading && <Loading />}
+        {detail.data && <MarketDetail key={detail.data.id} skill={detail.data} state={state} />}
+      </>
+    );
+  }
+  const number = new Intl.NumberFormat(language, { notation: 'compact' });
+  return (
+    <>
+      <input
+        className={names.input}
+        type="search"
+        value={market.typed}
+        placeholder={t('skills.search')}
+        aria-label={t('skills.search')}
+        onChange={(event) => market.setTyped(event.target.value)}
+      />
+      <p className={names.muted}>{t('skills.search_hint')}</p>
+      {found.error && <Problem error={found.error} onRetry={found.reload} />}
+      {found.loading && <Loading />}
+      {found.data?.length === 0 && <p className={names.muted}>{t('skills.no_hits', { query: market.typed })}</p>}
+      <ul className="skills" aria-label={t('skills.view_market')} hidden={!found.data?.length}>
+        {(found.data ?? []).map((skill) => (
+          <li key={skill.id}>
+            <Card>
+              <div className="skill-head">
+                <h3>{skill.name}</h3>
+                <Button label={t('skills.show_label', { skill: skill.name })} onClick={() => market.choose(skill.id)}>
+                  {t('skills.show')}
+                </Button>
+              </div>
+              <p className={names.muted}>
+                {t('skills.by', { author: skill.source })} ·{' '}
+                {t('skills.installs', { number: number.format(skill.installs) })}
+              </p>
+            </Card>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Everything is shown before anything is copied: a skill steers an agent. */
+function MarketDetail({ skill, state }: { skill: MarketSkillDetail; state: SkillsState }) {
+  const { t } = useI18n();
+  const { Button, Card, Note, Tag, names } = useKit();
+  const [agents, setAgents] = useState<string[]>([]);
+  const toggle = (id: string) =>
+    setAgents(agents.includes(id) ? agents.filter((other) => other !== id) : [...agents, id]);
+  return (
+    <>
+      <Card title={skill.name}>
+        <p className="skill-text">{skill.description || t('skills.no_description')}</p>
+        <p className={names.muted}>
+          {t('skills.by', { author: skill.author ?? skill.source })} ·{' '}
+          <span className={names.mono}>{skill.source}</span>
+        </p>
+        <Usage info={skill} name={skill.name} />
+      </Card>
+      <Card title={t('skills.audits')}>
+        {skill.audits.length === 0 && <p className={names.muted}>{t('skills.no_audits')}</p>}
+        <ul className="audits">
+          {skill.audits.map((audit) => (
+            <li key={audit.scanner}>
+              <Tag tone={audit.passed ? 'plain' : 'warning'} icon={audit.passed ? ShieldCheck : ShieldAlert}>
+                {t(audit.passed ? 'skills.audit_passed' : 'skills.audit_failed')}
+              </Tag>
+              <span>
+                <strong>{audit.scanner}</strong> <span className={names.muted}>{audit.summary}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <Content text={skill.text} files={skill.files} />
+      </Card>
+      <Card title={t('skills.install')}>
+        <Note>{t('skills.install_warning')}</Note>
+        <fieldset className={names.stack}>
+          <legend>{t('skills.install_for')}</legend>
+          {state.agents.map((agent) => (
+            <label key={agent.id} className={names.check}>
+              <input type="checkbox" checked={agents.includes(agent.id)} onChange={() => toggle(agent.id)} />
+              {agent.name}
+            </label>
+          ))}
+          {state.agents.length === 0 && <p className={names.muted}>{t('skills.no_agents')}</p>}
+        </fieldset>
+        <div className={names.row}>
+          <Button
+            kind="primary"
+            icon={Download}
+            busy={state.busy === 'install'}
+            disabled={agents.length === 0}
+            onClick={() => void state.install(skill, agents)}
+          >
+            {t('skills.install')}
+          </Button>
+        </div>
+      </Card>
+    </>
+  );
+}

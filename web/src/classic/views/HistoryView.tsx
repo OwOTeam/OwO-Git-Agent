@@ -3,7 +3,9 @@ import type { Commit, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { GraphRow } from '../../lib/graph';
 import { useCommitDetail, useHistory } from '../../logic/history';
+import { useSignatures, type Checked } from '../../logic/signatures';
 import { Graph } from '../../parts/Graph';
+import { SignatureLine, SignatureMark } from '../../features/SignatureMark';
 import { DiffView } from '../components/DiffView';
 import { FileList } from '../components/FileList';
 import { Badge, Button, Empty, Loading, Problem } from '../components/ui';
@@ -12,6 +14,10 @@ export function HistoryView({ project, status }: { project: Project; status: Sta
   const { t } = useI18n();
   const history = useHistory(project, status);
   const { first, commits, graph, current } = history;
+  const signatures = useSignatures(
+    project,
+    commits.map((commit) => commit.id),
+  );
   return (
     <div className="split split--history">
       <div className="split__list">
@@ -41,6 +47,7 @@ export function HistoryView({ project, status }: { project: Project; status: Sta
             <CommitRow
               key={commit.id}
               commit={commit}
+              checked={signatures.get(commit.id)}
               row={graph?.[index]}
               current={commit.id === current}
               onSelect={() => history.select(commit.id)}
@@ -53,12 +60,20 @@ export function HistoryView({ project, status }: { project: Project; status: Sta
           </Button>
         )}
       </div>
-      <div className="split__detail">{current && <CommitView key={current} project={project} id={current} />}</div>
+      <div className="split__detail">{current && <CommitView key={current} project={project} id={current} checked={signatures.get(current)} />}</div>
     </div>
   );
 }
 
-function CommitRow({ commit, row, current, onSelect }: { commit: Commit; row?: GraphRow; current: boolean; onSelect: () => void }) {
+interface RowProps {
+  commit: Commit;
+  checked: Checked | undefined;
+  row?: GraphRow;
+  current: boolean;
+  onSelect: () => void;
+}
+
+function CommitRow({ commit, checked, row, current, onSelect }: RowProps) {
   const { ago, dateTime } = useI18n();
   return (
     <li className={current ? 'commits__current' : ''}>
@@ -74,6 +89,7 @@ function CommitRow({ commit, row, current, onSelect }: { commit: Commit; row?: G
                 {name.replace('HEAD -> ', '').replace('tag: ', '')}
               </Badge>
             ))}
+            <SignatureMark checked={checked} quiet />
             {commit.subject}
           </span>
           <span className="commits__meta">
@@ -89,7 +105,7 @@ function CommitRow({ commit, row, current, onSelect }: { commit: Commit; row?: G
   );
 }
 
-function CommitView({ project, id }: { project: Project; id: string }) {
+function CommitView({ project, id, checked }: { project: Project; id: string; checked: Checked | undefined }) {
   const { t, dateTime } = useI18n();
   const { detail, file, setPath, diff, subject, body } = useCommitDetail(project, id);
   if (detail.error) return <Problem error={detail.error} onRetry={detail.reload} />;
@@ -103,6 +119,7 @@ function CommitView({ project, id }: { project: Project; id: string }) {
           {detail.data.author} &lt;{detail.data.email}&gt; · {dateTime(detail.data.date)}
         </p>
         <p className="mono muted">{id}</p>
+        <SignatureLine checked={checked} />
       </header>
       {detail.data.files.length === 0 ? (
         <p className="hint commit__empty">{t('history.no_files')}</p>

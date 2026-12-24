@@ -22,6 +22,7 @@ export interface Project {
   group: string;
   pinned: boolean;
   ai_policy: AiPolicy;
+  logo: LogoChoice;
 }
 
 export type OperationKind = 'merge' | 'rebase' | 'cherry_pick' | 'revert';
@@ -270,3 +271,19 @@ export interface ChatMessage {
   speaker: 'user' | 'assistant';
   text: string;
 }
+
+/** Which picture stands for a project. */
+export type LogoChoice = { kind: 'auto' } | { kind: 'language' } | { kind: 'file'; path: string };
+
+export interface ProjectLogo {
+  /** Best first. */
+  candidates: string[];
+  path: string | null;
+  /** Several designs were found and nobody has chosen yet. */
+  undecided: boolean;
+  /** Most frequent file ending. */
+  language: string | null;
+}
+
+export type * from './signing';
+export type * from './skills';

@@ -6,21 +6,26 @@
 mod backup;
 mod branch;
 mod change;
+mod config;
 mod conflict;
 mod inspect;
 mod integrate;
 mod run;
+mod signature;
 mod sync;
+mod tag;
 
 use std::path::{Path, PathBuf};
 
 pub use backup::Backup;
 pub use branch::check_revision;
+pub use config::ConfigScope;
 pub use conflict::{ConflictFile, ConflictOverview, Resolution, Side, SideRole, WholeFile};
 pub use inspect::{CommitDetail, CommitRef, LogPage, LogQuery, Operation, OperationKind};
 pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
 pub use run::git_version;
 pub use sync::PushMode;
+pub use tag::NewTag;
 
 /// A handle on one repository. It holds no state besides the path, so it can
 /// be created for every request.

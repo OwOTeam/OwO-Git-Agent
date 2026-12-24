@@ -3,7 +3,9 @@ import type { InterfaceId, Language, Provider, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { useProviderForm, useProviders, useQuit } from '../../logic/models';
-import { useShell, type SettingsSection } from '../../logic/shell';
+import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
+import { SigningSettings } from '../../features/SigningSettings';
+import { SkillsSettings } from '../../features/SkillsSettings';
 import { Badge, Button, Dialog, Field, Loading, Problem } from './ui';
 
 interface Props {
@@ -17,7 +19,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
   return (
     <Dialog title={t('settings.title')} size="large" onClose={onClose}>
       <div className="tabs" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys}>
-        {(['general', 'models'] as const).map((name) => (
+        {SECTIONS.map((name) => (
           <button
             key={name}
             type="button"
@@ -31,7 +33,10 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
         ))}
       </div>
       <div role="tabpanel" aria-label={t(`settings.${section}`)} className="settings">
-        {section === 'general' ? <General /> : <Models />}
+        {section === 'general' && <General />}
+        {section === 'models' && <Models />}
+        {section === 'signing' && <SigningSettings />}
+        {section === 'skills' && <SkillsSettings />}
       </div>
     </Dialog>
   );

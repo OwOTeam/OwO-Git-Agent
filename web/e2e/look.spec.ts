@@ -92,7 +92,8 @@ for (const look of LOOKS) {
     await check(page, `${ui}-${prefix}-4-plan`);
     await merge.click();
     // The message about the conflicts would cover part of the picture.
-    await page.getByRole('status').getByRole('button').last().click();
+    // The bar of the waiting merge is a status, too, and it comes first.
+    await page.locator('.toast, .notice').getByRole('button').last().click();
     const file = page.getByRole('button', { name: /greeting\.txt/ }).first();
     await expect(file).toBeVisible();
     if (ui === 'glass' && look.width < 1024) await check(page, `${ui}-${prefix}-5-conflict-left`);

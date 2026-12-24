@@ -1,7 +1,9 @@
 import { FolderOpen, Trash2 } from 'lucide-react';
 import type { AiPolicy, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { useLogo } from '../../logic/logo';
 import { useProjectSettings } from '../../logic/projects';
+import { LogoChoices } from '../../features/pictures';
 import { Button, Dialog, Field } from './ui';
 
 interface Props {
@@ -14,6 +16,7 @@ interface Props {
 export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
   const { t } = useI18n();
   const { draft, change, valid, save, remove, openFolder, busy } = useProjectSettings(project, onChanged, onClose);
+  const logo = useLogo(project);
   return (
     <Dialog
       title={project.name}
@@ -52,6 +55,14 @@ export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
           <option key={group} value={group} />
         ))}
       </datalist>
+      {logo.data && logo.data.candidates.length > 0 && (
+        <LogoChoices
+          project={project}
+          candidates={logo.data.candidates}
+          value={draft.logo.kind === 'auto' ? { kind: 'file', path: logo.data.candidates[0]! } : draft.logo}
+          onChange={(choice) => change({ logo: choice })}
+        />
+      )}
       <label className="check">
         <input type="checkbox" checked={draft.pinned} onChange={(event) => change({ pinned: event.target.checked })} />
         {t('project.pinned')}

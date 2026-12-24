@@ -2,10 +2,14 @@ import { FolderGit2, FolderPlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { Workspace } from '../logic/Root';
+import { useLogoQuestion } from '../logic/logo';
 import { useShell } from '../logic/shell';
+import { KitProvider } from '../parts/kit';
 import { Alerts } from './Alerts';
 import { land } from './focus';
 import { Btn, Empty, Loading, Problem } from './kit';
+import { kit } from './partsKit';
+import { LogoAlert } from './LogoAlert';
 import { Notices } from './Notices';
 import { AddPanel } from './panels/AddPanel';
 import { ProjectPanel } from './panels/ProjectPanel';
@@ -72,8 +76,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
   const covered = covers || panel !== null;
   const sideToggle = <SideToggle ref={toggle} open={side} onToggle={() => changeSide(!side)} />;
   const shared = { covered, sideToggle };
+  const logoQuestion = useLogoQuestion(project, workspace.refresh);
   return (
-    <>
+    <KitProvider value={kit}>
       <a className="skip" href="#main">
         {t('common.skip')}
       </a>
@@ -157,7 +162,8 @@ export function Main({ workspace }: { workspace: Workspace }) {
       {dialog === 'switch' && (
         <Spot projects={projects} onSelect={workspace.select} onClose={() => setDialog(null)} />
       )}
+      {logoQuestion && !dialog && !panel && <LogoAlert question={logoQuestion} />}
       <Alerts />
-    </>
+    </KitProvider>
   );
 }

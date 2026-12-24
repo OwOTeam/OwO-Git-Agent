@@ -1,0 +1,46 @@
+/* Layout of the parts that both interfaces share. Colours, radii and spacing
+   come from variables that each interface sets for itself (--p-*). */
+.file-icon { flex: none; }
+.logo { display: inline-grid; flex: none; place-items: center; object-fit: contain; border-radius: var(--p-radius-small); }
+.logo--letters { background: var(--p-fill); font-size: 0.625rem; font-weight: 600; line-height: 1; text-transform: uppercase; }
+.logo-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; border: 0; }
+.logo-choice { display: grid; gap: var(--p-gap); justify-items: center; padding: var(--p-gap); border: 1px solid var(--p-line); border-radius: var(--p-radius); font-size: var(--p-small); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.logo-choice:has(:checked) { border-color: var(--p-accent); background: var(--p-accent-soft); color: var(--p-accent-ink); }
+.logo-choice__grounds { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border-radius: var(--p-radius-small); }
+/* Fixed on purpose: shows whether the picture can be seen in both themes. */
+.logo-choice__grounds > * { box-sizing: content-box; padding: 8px; border-radius: 0; background: #fff; }
+.logo-choice__grounds > :nth-child(2) { background: #1e2028; }
+.logo-choice__grounds--single { grid-template-columns: 1fr; }
+.logo-choice__grounds--single > * { background: none; }
+
+.signature { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; font-size: var(--p-small); overflow-wrap: anywhere; }
+.unsigned-hint { font-size: var(--p-small); }
+
+input.switch.switch { appearance: none; flex: none; position: relative; width: 40px; min-width: 40px; height: 24px; margin: 0; border: 2px solid var(--p-control); border-radius: 999px; background: var(--p-field); cursor: pointer; transition: background-color var(--p-time), border-color var(--p-time); }
+input.switch.switch::before { content: ''; position: absolute; inset-block: 2px; inset-inline-start: 2px; width: 16px; border-radius: 50%; background: var(--p-control); transition: transform var(--p-time), background-color var(--p-time); }
+input.switch.switch:checked { border-color: var(--p-accent); background: var(--p-accent); }
+input.switch.switch:checked::before { background: var(--p-on-accent); transform: translateX(16px); }
+input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.keys, .skills, .skill-agents, .audits { display: grid; gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.keys li, .audits li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
+.audits li { flex-wrap: nowrap; align-items: start; }
+.keys label { flex: 1 1 240px; min-width: 0; }
+.keys__text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.skill-head { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
+.skill-head h3 { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; overflow-wrap: anywhere; }
+.skill-text { overflow-wrap: anywhere; }
+.skill-agents li { display: flex; flex-wrap: wrap; gap: 0 var(--p-gap); align-items: center; }
+.facts { display: grid; gap: 4px; margin: 0; }
+.facts > div { display: grid; grid-template-columns: minmax(80px, 130px) minmax(0, 1fr); gap: var(--p-gap); }
+.facts dt { color: var(--p-muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.login-code { font-family: var(--p-mono); font-size: 1.75rem; font-weight: 600; letter-spacing: 0.08em; user-select: all; }
+.link-button { display: inline-flex; gap: var(--p-gap); align-items: center; min-height: var(--p-control-height); padding-inline: 16px; border-radius: var(--p-radius-button); background: var(--p-accent); color: var(--p-on-accent); font-weight: 600; text-decoration: none; }
+
+@media (forced-colors: active) {
+  input.switch.switch::before { background: ButtonText; }
+  input.switch.switch:checked::before { background: Highlight; }
+  .logo-choice:has(:checked) { outline: 2px solid Highlight; }
+}
+@media (prefers-reduced-motion: reduce) { input.switch.switch, input.switch.switch::before { transition: none; } }

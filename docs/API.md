@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，47 个路径、54 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，70 个路径、81 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -37,7 +37,7 @@
 | `3xxxx` | 项目当前的状态不允许 | 409 |
 | `4xxxx` | 模型等外部服务 | 502 |
 
-全部错误码在 `crates/domain/src/codes.rs`，编号的含义不再改变。Git 原文到错误码的对应在 `crates/domain/src/failure.rs`。
+全部错误码在 `crates/domain/src/codes/`，编号的含义不再改变。Git 原文到错误码的对应在 `crates/domain/src/failure.rs`。
 
 ## 重复请求
 
@@ -100,6 +100,45 @@
 | `POST /stashes/{index}/apply` | 取回 → `{ result }` |
 | `DELETE /stashes/{index}` | 删除，保留备份 |
 | `GET /backups`、`POST /backups/{backup}/restore` | 列表、恢复 |
+
+### 图标、标签和签名（前缀 `/projects/{id}`）
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /logo` | `{ candidates, path, undecided, language }` |
+| `GET /logo/picture?path` | 项目内的图片，最大 1 MB |
+| `GET`、`POST /tags` | 列表；创建 `{ name, target?, message?, sign }`，`sign` 必填 |
+| `GET /tags/remote` | 主要远程上的标签 `[{ name, id }]` |
+| `POST /tags/sign` | `{ name }`，换成同一提交、同一说明的签名标签 |
+| `POST /tags/delete`、`POST /tags/restore` | 删除返回 `{ name, id }`，原样传回即可恢复 |
+| `POST /tags/push` | `{ names, allow_unsigned? }`；有未签名的标签时返回 `tag_unsigned` |
+| `GET /signatures?ids` | 用本机密钥检查提交和标签，逗号分隔，最多 200 个 |
+| `GET /signatures/github?ids` | GitHub 的结论；没有签名或 GitHub 上没有的对象不返回 |
+
+## 签名与 GitHub
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET`、`PUT /signing?project` | 生效的设置；修改 `{ scope: "all" \| "project", key, sign_commits, sign_tags }` |
+| `POST /signing/keys` | `{ name, email, passphrase }` → `{ fingerprint }` |
+| `GET /signing/keys/{fingerprint}/public` | `{ public_key }` |
+| `GET /github` | 账号、权限、账号里的密钥、进行中的登录 |
+| `POST`、`DELETE /github/login` | 开始登录 → `{ code, url }`；取消 |
+| `PUT`、`DELETE /github/token` | 检查并保存令牌；删除 |
+| `POST /github/keys` | `{ fingerprint }`，把公钥添加到账号 |
+
+## Skills
+
+`project` 为空时表示所有项目。
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /skills?project` | `{ agents, skills, problems }` |
+| `GET /skills/{id}?project` | `{ text, files }` |
+| `PUT /skill-states?project` | `{ agent, skill, enabled }` → 新的列表 |
+| `GET /skill-market?q` | 搜索 skills.sh，至少两个字符 |
+| `GET /skill-market/detail?id` | 说明、全部文件、扫描结论、`hash` |
+| `POST /skill-market/install?project` | `{ id, hash, agents }`；内容有变化时返回 `skill_changed` |
 
 ## 模型
 

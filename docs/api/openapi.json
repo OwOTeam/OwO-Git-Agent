@@ -2712,6 +2712,1100 @@
      }
     }
    }
+  },
+  "/projects/{id}/logo": {
+   "get": {
+    "summary": "Logo of the project and the files to choose from",
+    "operationId": "getProjectsIdLogo",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectLogo"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/logo/picture": {
+   "get": {
+    "summary": "A picture inside the project, at most 1 MB",
+    "operationId": "getProjectsIdLogoPicture",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "image/*": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tags": {
+   "get": {
+    "summary": "Tags, newest first",
+    "operationId": "getProjectsIdTags",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Tag"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a tag",
+    "operationId": "postProjectsIdTags",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "sign"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "sign": {
+          "type": "boolean"
+         },
+         "target": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "message": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tags/remote": {
+   "get": {
+    "summary": "Tags of the main remote",
+    "operationId": "getProjectsIdTagsRemote",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TagObject"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tags/sign": {
+   "post": {
+    "summary": "Replace a tag by a signed one with the same commit and message",
+    "operationId": "postProjectsIdTagsSign",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tags/delete": {
+   "post": {
+    "summary": "Delete a tag here; the answer allows restoring it",
+    "operationId": "postProjectsIdTagsDelete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TagObject"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tags/restore": {
+   "post": {
+    "summary": "Restore a deleted tag",
+    "operationId": "postProjectsIdTagsRestore",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TagObject"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tags/push": {
+   "post": {
+    "summary": "Send tags; unsigned ones only if allowed",
+    "operationId": "postProjectsIdTagsPush",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "names"
+        ],
+        "properties": {
+         "names": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "allow_unsigned": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/signatures": {
+   "get": {
+    "summary": "Check signatures with the keys on this computer; ids separated by commas, at most 200",
+    "operationId": "getProjectsIdSignatures",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ids",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Signature"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/signatures/github": {
+   "get": {
+    "summary": "What GitHub says about signed commits and tags; ids separated by commas, at most 200",
+    "operationId": "getProjectsIdSignaturesGithub",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ids",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Verdict"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/signing": {
+   "get": {
+    "summary": "Signing settings in effect, for all projects or one",
+    "operationId": "getSigning",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Signing"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Choose the key and what is signed",
+    "operationId": "putSigning",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "scope",
+         "key",
+         "sign_commits",
+         "sign_tags"
+        ],
+        "properties": {
+         "scope": {
+          "type": "string",
+          "enum": [
+           "all",
+           "project"
+          ]
+         },
+         "key": {
+          "type": "string"
+         },
+         "sign_commits": {
+          "type": "boolean"
+         },
+         "sign_tags": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Signing"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/signing/keys": {
+   "post": {
+    "summary": "Create a signing key",
+    "operationId": "postSigningKeys",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "email",
+         "passphrase"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "email": {
+          "type": "string"
+         },
+         "passphrase": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "fingerprint"
+         ],
+         "properties": {
+          "fingerprint": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/signing/keys/{fingerprint}/public": {
+   "get": {
+    "summary": "Public part of a key",
+    "operationId": "getSigningKeysFingerprintPublic",
+    "parameters": [
+     {
+      "name": "fingerprint",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "public_key"
+         ],
+         "properties": {
+          "public_key": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/github": {
+   "get": {
+    "summary": "Account, keys and a running sign-in",
+    "operationId": "getGithub",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GitHub"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/github/login": {
+   "post": {
+    "summary": "Start to sign in through gh",
+    "operationId": "postGithubLogin",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoginCode"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Stop the running sign-in",
+    "operationId": "deleteGithubLogin",
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/github/token": {
+   "put": {
+    "summary": "Check and keep a token",
+    "operationId": "putGithubToken",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "token"
+        ],
+        "properties": {
+         "token": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Forget the token",
+    "operationId": "deleteGithubToken",
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/github/keys": {
+   "post": {
+    "summary": "Add a public key to the account",
+    "operationId": "postGithubKeys",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "fingerprint"
+        ],
+        "properties": {
+         "fingerprint": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AccountKey"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/skills": {
+   "get": {
+    "summary": "Skills of the agents on this computer, for all projects or one",
+    "operationId": "getSkills",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillList"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/skills/{id}": {
+   "get": {
+    "summary": "Instructions and files of a skill",
+    "operationId": "getSkillsId",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "text",
+          "files"
+         ],
+         "properties": {
+          "text": {
+           "type": "string"
+          },
+          "files": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/skill-states": {
+   "put": {
+    "summary": "Turn a skill on or off, for all projects or one",
+    "operationId": "putSkillStates",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "agent",
+         "skill",
+         "enabled"
+        ],
+        "properties": {
+         "agent": {
+          "type": "string"
+         },
+         "skill": {
+          "type": "string"
+         },
+         "enabled": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillList"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/skill-market": {
+   "get": {
+    "summary": "Search the registry skills.sh; at least two characters",
+    "operationId": "getSkillMarket",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MarketSkill"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/skill-market/detail": {
+   "get": {
+    "summary": "Everything about a skill in the registry",
+    "operationId": "getSkillMarketDetail",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarketSkillDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/skill-market/install": {
+   "post": {
+    "summary": "Copy a skill into the folders of agents; nothing is overwritten or run",
+    "operationId": "postSkillMarketInstall",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "hash",
+         "agents"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "hash": {
+          "type": "string"
+         },
+         "agents": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillList"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -2826,6 +3920,9 @@
        "local_only",
        "allow"
       ]
+     },
+     "logo": {
+      "$ref": "#/components/schemas/LogoChoice"
      }
     }
    },
@@ -4029,6 +5126,960 @@
      }
     },
     "description": "Says where the key is stored, never what it is."
+   },
+   "LogoChoice": {
+    "description": "Which picture stands for the project",
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "auto"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "language"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "path"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "file"
+        ]
+       },
+       "path": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   },
+   "ProjectLogo": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "candidates",
+     "path",
+     "undecided",
+     "language"
+    ],
+    "properties": {
+     "candidates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "undecided": {
+      "type": "boolean"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "SignatureKind": {
+    "type": "string",
+    "enum": [
+     "open_pgp",
+     "ssh",
+     "x509"
+    ]
+   },
+   "Signature": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "kind",
+     "state",
+     "signer",
+     "key"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SignatureKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "unsigned",
+       "good",
+       "expired",
+       "revoked",
+       "bad",
+       "unknown"
+      ]
+     },
+     "signer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Verdict": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "verified",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "verified": {
+      "type": "boolean"
+     },
+     "reason": {
+      "type": "string"
+     }
+    }
+   },
+   "Tag": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "id",
+     "commit",
+     "annotated",
+     "signature",
+     "date",
+     "subject"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "id": {
+      "type": "string"
+     },
+     "commit": {
+      "type": "string"
+     },
+     "annotated": {
+      "type": "boolean"
+     },
+     "signature": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SignatureKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "subject": {
+      "type": "string"
+     }
+    }
+   },
+   "TagObject": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "id"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "id": {
+      "type": "string"
+     }
+    }
+   },
+   "SigningKey": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "fingerprint",
+     "algorithm",
+     "created_at",
+     "expires_at",
+     "users",
+     "usable"
+    ],
+    "properties": {
+     "fingerprint": {
+      "type": "string"
+     },
+     "algorithm": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "users": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "name",
+        "email"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "email": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "usable": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Signing": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "gpg",
+     "format",
+     "name",
+     "email",
+     "keys",
+     "key",
+     "sign_commits",
+     "sign_tags",
+     "own_settings",
+     "ready"
+    ],
+    "properties": {
+     "gpg": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "format": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SigningKey"
+      }
+     },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sign_commits": {
+      "type": "boolean"
+     },
+     "sign_tags": {
+      "type": "boolean"
+     },
+     "own_settings": {
+      "type": "boolean"
+     },
+     "ready": {
+      "type": "boolean"
+     }
+    }
+   },
+   "LoginCode": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "code",
+     "url"
+    ],
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    }
+   },
+   "AccountKey": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "key_id",
+     "verified_emails"
+    ],
+    "properties": {
+     "key_id": {
+      "type": "string"
+     },
+     "verified_emails": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "GitHub": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "gh_installed",
+     "account",
+     "source",
+     "error",
+     "login",
+     "login_error",
+     "keys"
+    ],
+    "properties": {
+     "gh_installed": {
+      "type": "boolean"
+     },
+     "account": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "login",
+         "manages_keys"
+        ],
+        "properties": {
+         "login": {
+          "type": "string"
+         },
+         "manages_keys": {
+          "anyOf": [
+           {
+            "type": "boolean"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "gh",
+         "token"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "login": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LoginCode"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "login_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/AccountKey"
+      }
+     }
+    }
+   },
+   "SkillAgent": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "installed",
+     "user_switch",
+     "project_switch"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "installed": {
+      "type": "boolean"
+     },
+     "user_switch": {
+      "type": "boolean"
+     },
+     "project_switch": {
+      "type": "boolean"
+     }
+    }
+   },
+   "SkillState": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "enabled",
+     "mode",
+     "decided_by",
+     "user_switch",
+     "project_switch"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "decided_by": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "user",
+         "project",
+         "system"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "user_switch": {
+      "type": "boolean"
+     },
+     "project_switch": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Skill": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "agent",
+     "place",
+     "folder",
+     "path",
+     "origin",
+     "name",
+     "description",
+     "when_to_use",
+     "author",
+     "version",
+     "license",
+     "compatibility",
+     "trigger",
+     "paths",
+     "argument_hint",
+     "allowed_tools",
+     "source",
+     "state"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "agent": {
+      "type": "string"
+     },
+     "place": {
+      "type": "string",
+      "enum": [
+       "user",
+       "project",
+       "system"
+      ]
+     },
+     "folder": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "origin": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "when_to_use": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "author": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "license": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "compatibility": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "trigger": {
+      "type": "string",
+      "enum": [
+       "automatic",
+       "paths",
+       "user",
+       "agent"
+      ]
+     },
+     "paths": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "argument_hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "allowed_tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "$ref": "#/components/schemas/SkillState"
+     }
+    }
+   },
+   "SkillList": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agents",
+     "skills",
+     "problems"
+    ],
+    "properties": {
+     "agents": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SkillAgent"
+      }
+     },
+     "skills": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Skill"
+      }
+     },
+     "problems": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "error"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "error": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "MarketSkill": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "author",
+     "source",
+     "installs"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "author": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "installs": {
+      "type": "integer"
+     }
+    }
+   },
+   "MarketSkillDetail": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "source",
+     "name",
+     "description",
+     "when_to_use",
+     "author",
+     "version",
+     "license",
+     "compatibility",
+     "trigger",
+     "paths",
+     "argument_hint",
+     "allowed_tools",
+     "text",
+     "files",
+     "audits",
+     "hash"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "when_to_use": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "author": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "license": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "compatibility": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "trigger": {
+      "type": "string",
+      "enum": [
+       "automatic",
+       "paths",
+       "user",
+       "agent"
+      ]
+     },
+     "paths": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "argument_hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "allowed_tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "text": {
+      "type": "string"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "audits": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "scanner",
+        "passed",
+        "risk",
+        "summary"
+       ],
+       "properties": {
+        "scanner": {
+         "type": "string"
+        },
+        "passed": {
+         "type": "boolean"
+        },
+        "risk": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "summary": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "hash": {
+      "type": "string"
+     }
+    }
    }
   }
  }

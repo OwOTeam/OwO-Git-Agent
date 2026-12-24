@@ -18,6 +18,7 @@ import { filterProjects, groupProjects } from '../lib/filter';
 import { shortcut } from '../lib/platform';
 import { describeSummary, useClosedGroups } from '../logic/projects';
 import { useShell } from '../logic/shell';
+import { ProjectLogo } from '../features/pictures';
 import { Icon, IconBtn } from './kit';
 
 interface Props {
@@ -130,6 +131,7 @@ function Row({ project, summary, current, onSelect, onEdit }: RowProps) {
         title={project.path}
         onClick={onSelect}
       >
+        <ProjectLogo project={project} />
         <span className="who">
           <span>{project.name}</span>
           <small>{summary && describeSummary(summary, t)}</small>

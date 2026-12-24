@@ -12,9 +12,10 @@ LONG_FILES = {"scripts/check_ui.py"}
 
 # Folder of the interface -> folders it must not import from.
 WEB_RULES = {
-    "lib": ["logic", "classic", "glass", "parts"],
-    "logic": ["classic", "glass", "parts"],
-    "parts": ["logic", "classic", "glass"],
+    "lib": ["logic", "classic", "glass", "parts", "features"],
+    "logic": ["classic", "glass", "parts", "features"],
+    "parts": ["logic", "classic", "glass", "features"],
+    "features": ["classic", "glass"],
     "classic": ["glass"],
     "glass": ["classic"],
 }

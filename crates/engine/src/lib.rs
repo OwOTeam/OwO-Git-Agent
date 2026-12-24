@@ -8,6 +8,9 @@
 pub mod ai;
 pub mod error;
 pub mod git;
+pub mod github;
+pub mod gpg;
+pub mod skills;
 pub mod store;
 pub mod workspace;
 

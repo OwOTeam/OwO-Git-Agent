@@ -16,6 +16,21 @@ pub struct RepoEntry {
     pub pinned: bool,
     #[serde(default)]
     pub ai_policy: AiPolicy,
+    #[serde(default)]
+    pub logo: LogoChoice,
+}
+
+/// Which picture stands for a project.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum LogoChoice {
+    /// Not decided: a single logo is used, and several lead to a question.
+    #[default]
+    Auto,
+    /// No picture of the project; the icon of its language is shown.
+    Language,
+    /// Path inside the project.
+    File { path: String },
 }
 
 /// Whether code of a project may be sent to a cloud model.

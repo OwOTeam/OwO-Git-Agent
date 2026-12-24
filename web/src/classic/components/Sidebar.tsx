@@ -20,6 +20,7 @@ import { filterProjects, groupProjects } from '../../lib/filter';
 import { shortcut } from '../../lib/platform';
 import { describeSummary, useClosedGroups } from '../../logic/projects';
 import { useShell } from '../../logic/shell';
+import { ProjectLogo } from '../../features/pictures';
 import { Badge, IconButton } from './ui';
 
 interface Props {
@@ -163,7 +164,7 @@ function Row({ project, summary, current, folded, onSelect, onEdit }: RowProps) 
     return (
       <li className={`row ${current ? 'row--current' : ''}`}>
         <button {...main} className="row__initials" title={`${project.name}\n${state ?? ''}`} aria-label={project.name}>
-          {[...project.name].slice(0, 2).join('')}
+          <ProjectLogo project={project} />
           {attention && <TriangleAlert size={12} aria-hidden />}
         </button>
       </li>
@@ -172,6 +173,7 @@ function Row({ project, summary, current, folded, onSelect, onEdit }: RowProps) 
   return (
     <li className={`row ${current ? 'row--current' : ''}`}>
       <button {...main} className="row__main" title={project.path}>
+        <ProjectLogo project={project} />
         <span className="row__name">{project.name}</span>
         <span className="row__branch">{state}</span>
         {summary && !summary.error && (

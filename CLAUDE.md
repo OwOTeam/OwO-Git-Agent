@@ -4,7 +4,7 @@
 
 ## 动手之前
 
-1. 开发前加载 `software-engineering` skill，全项目都按它执行。
+1. 开发前加载 `software-engineering` skill，整个项目严格按它执行（所有者 2026-12-24 的要求）。确实不适用的条款写进下面的“差异”并说明理由，不能悄悄跳过。
 2. 涉及界面时，先看改的是哪一套，只加载对应的规范，**不要混用**：
 
    | 界面 | 文件夹 | skill |
@@ -37,12 +37,14 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
+web/src/features 两套界面共用的面板：签名、标签、skills、图标；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
 web/src/i18n    三种语言的文案，两套界面共用
 ```
 
-只能 app → engine → domain，以及 界面 → logic → api / lib。`glass` 和 `classic` 互不引用。`scripts/check_layers.py` 会检查，也会检查单个文件不超过 400 行。
+只能 app → engine → domain，以及 界面 → features → logic → api / lib。`glass` 和 `classic` 互不引用。`scripts/check_layers.py` 会检查，也会检查单个文件不超过 400 行。
 
 **新功能先写进 `logic/`，再在两套界面里都加上。** 浏览器测试对两套各跑一遍，缺一套就失败。
 
@@ -74,7 +76,9 @@ Git 和服务：
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
 - 改动仓库的接口必须用 `git_exclusive`；访问远程用 `remote_locks`，否则卡住的服务器会挡住提交。
 - 非 GET 请求在独立任务里执行完，关窗口也不会中断 Git（`finish_changes`）。AI 请求相反：断开就取消，避免继续计费。
-- 日志里不要写提交说明、代码、提示词和完整的命令参数。
+- 日志里不要写提交说明、代码、提示词和完整的命令参数。GitHub 令牌、GPG 密钥和口令也不行。
+- 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`）。
+- 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch.rs`）。
 
 界面：
 
@@ -84,7 +88,7 @@ Git 和服务：
 - 量位置或截图前先等动画结束，用 `e2e/checks.ts` 的 `settled`。
 - 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。
 
-错误码：先在 `crates/domain/src/codes.rs` 登记，再在三份译文里加 `error.<名称>`，否则测试失败。
+错误码：先在 `crates/domain/src/codes/` 登记（按首位数字分文件），再在三份译文里加 `error.<名称>`，否则测试失败。
 
 ## 改了什么就检查什么
 
@@ -94,6 +98,7 @@ Git 和服务：
 | 模块、数据结构、界面规则 | `docs/DESIGN.md` |
 | 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/types.ts`、三份译文 |
 | 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
+| 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
 | 重大取舍 | 新增 `docs/adr/` |

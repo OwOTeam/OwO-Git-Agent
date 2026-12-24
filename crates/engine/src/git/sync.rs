@@ -74,7 +74,7 @@ impl Git {
     }
 
     /// `origin`, or the only remote there is.
-    async fn default_remote(&self) -> Result<String> {
+    pub(super) async fn default_remote(&self) -> Result<String> {
         let remotes = self.line(&["remote"]).await?;
         let mut names = remotes.lines();
         if remotes.lines().any(|name| name == "origin") {

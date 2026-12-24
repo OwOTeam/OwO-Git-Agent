@@ -54,7 +54,7 @@ export function Alerts() {
   );
 }
 
-function Alert({ title, onCancel, children }: { title: string; onCancel: () => void; children: ReactNode }) {
+export function Alert({ title, onCancel, children }: { title: string; onCancel: () => void; children: ReactNode }) {
   const element = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useEffect(() => {

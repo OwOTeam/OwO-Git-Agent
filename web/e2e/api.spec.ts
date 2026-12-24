@@ -1,8 +1,9 @@
 import addFormats from 'ajv-formats';
 import Ajv, { type ValidateFunction } from 'ajv/dist/2020.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { diverged, expect, test, type World } from './world';
+import { test } from './outside';
+import { diverged, expect, type World } from './world';
 
 const contract = JSON.parse(readFileSync(join(import.meta.dirname, '../../docs/api/openapi.json'), 'utf8'));
 const ajv = new Ajv({ strict: false });
@@ -57,6 +58,10 @@ class Client {
     });
     const text = await response.text();
     const kind = response.headers.get('content-type') ?? '';
+    if (kind.startsWith('image/')) {
+      expect(contract.paths[path][method].responses[200].content).toHaveProperty(['image/*']);
+      return { status: response.status, data: null, headers: response.headers };
+    }
     const parts = kind.includes('ndjson') ? text.trim().split('\n') : text ? [text] : [];
     const validate = text ? schemaFor(method, path, response.status, kind) : undefined;
     if (text) expect(validate, `${method} ${path} ${response.status} ${kind}`).toBeDefined();
@@ -72,7 +77,7 @@ class Client {
 // The service is the same for both interfaces, so once is enough.
 test.skip(({ ui }) => ui !== 'classic', 'does not depend on the interface');
 
-test('answers as the contract says', async ({ world, model }) => {
+test('answers as the contract says', async ({ world, model, outside }) => {
   const repo = diverged(world);
   const spare = world.repo('spare');
   world.sublimeMerge([repo.path]);
@@ -146,6 +151,64 @@ test('answers as the contract says', async ({ world, model }) => {
   await on('post', '/fetch');
   await on('post', '/pull');
   await on('post', '/push', {}, { mode: 'normal' });
+
+  spare.write('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  spare.commit('feat: logo');
+  await on('get', '/logo', { id: added.data[1].repo.id });
+  const picture = await on('get', '/logo/picture', { id: added.data[1].repo.id, path: 'logo.svg' });
+  expect(picture.headers.get('content-type')).toBe('image/svg+xml');
+
+  const user = { name: 'Ann', email: 'ann@example.com' };
+  const { fingerprint } = (await api.call('post', '/signing/keys', {}, { ...user, passphrase: false })).data;
+  outside.keyId = fingerprint.slice(-16);
+  await api.call('get', '/signing/keys/{fingerprint}/public', { fingerprint });
+  await api.call('put', '/signing', {}, { scope: 'all', key: fingerprint, sign_commits: true, sign_tags: true });
+  // The repository has its own setting, and it wins until it is changed.
+  const signing = await api.call('get', '/signing', { project: id });
+  expect(signing.data).toMatchObject({ key: fingerprint, sign_commits: false, sign_tags: true, own_settings: true });
+  const own = { scope: 'project', key: fingerprint, sign_commits: true, sign_tags: true };
+  expect((await api.call('put', '/signing', { project: id }, own)).data.sign_commits).toBe(true);
+  await on('post', '/tags', {}, { name: 'v1', sign: false });
+  await on('post', '/tags/sign', {}, { name: 'v1' });
+  const tag = (await on('get', '/tags')).data[0];
+  expect(tag).toMatchObject({ name: 'v1', signature: 'open_pgp' });
+  const checked = await on('get', '/signatures', { ids: `${tag.id},${tag.commit}` });
+  expect(checked.data.map((item: { state: string }) => item.state)).toEqual(['good', 'unsigned']);
+  const deleted = await on('post', '/tags/delete', {}, { name: 'v1' });
+  await on('post', '/tags/restore', {}, deleted.data);
+  const remote = join(world.folder, 'remote.git');
+  repo.git('clone', '-q', '--bare', '.', remote);
+  repo.git('push', '-q', '--delete', remote, 'v1');
+  repo.git('remote', 'add', 'origin', remote);
+  expect((await on('post', '/tags/push', {}, { names: ['v1'] })).status).toBe(204);
+  expect((await on('get', '/tags/remote')).data).toEqual([{ name: 'v1', id: tag.id }]);
+
+  await api.call('get', '/github');
+  await api.call('post', '/github/login');
+  await api.call('delete', '/github/login');
+  await api.call('put', '/github/token', {}, { token: 'never-log-this-token' });
+  const keys = await api.call('post', '/github/keys', {}, { fingerprint });
+  expect(keys.data).toEqual([{ key_id: outside.keyId, verified_emails: ['ann@example.com'] }]);
+  repo.git('remote', 'set-url', 'origin', 'https://github.com/ann/shop.git');
+  repo.write('kept.txt', '3\n');
+  await on('post', '/stage', {}, { paths: ['kept.txt'] });
+  const signed = await on('post', '/commits', {}, { message: 'feat: signed' });
+  const verdicts = await on('get', '/signatures/github', { ids: signed.data.id });
+  expect(verdicts.data).toEqual([{ id: signed.data.id, verified: true, reason: 'valid' }]);
+  await api.call('delete', '/github/token');
+
+  const skill = join(world.folder, 'home/user/.claude/skills/notes');
+  mkdirSync(skill, { recursive: true });
+  writeFileSync(join(skill, 'SKILL.md'), '---\ndescription: Writes notes.\n---\n');
+  const skills = await api.call('get', '/skills', { project: id });
+  await api.call('get', '/skills/{id}', { id: skills.data.skills[0].id });
+  await api.call('put', '/skill-states', {}, { agent: 'claude', skill: 'notes', enabled: false });
+  await api.call('get', '/skill-market', { q: 'pdf' });
+  const found = await api.call('get', '/skill-market/detail', { id: 'bob/skills/pdf' });
+  await api.call('post', '/skill-market/install', {}, { id: found.data.id, hash: found.data.hash, agents: ['claude'] });
+  const logs = join(world.folder, 'home/logs');
+  const written = readdirSync(logs).map((file) => readFileSync(join(logs, file), 'utf8')).join('');
+  expect(written).not.toContain('never-log-this-token');
   await api.call('post', '/quit');
 
   // `/session` was used to sign in, and opening a folder would show a window.

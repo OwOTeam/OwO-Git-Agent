@@ -64,3 +64,11 @@
 .inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s2)} @container (max-width:22rem){.choice,.inline{grid-template-columns:minmax(0,1fr)}} .sheet-b{container:sheet/inline-size} @container sheet (max-width:26rem){.choice{grid-template-columns:minmax(0,1fr)}}
 @media (min-width:1024px){.narrow{display:none!important}} @media (max-width:649px){.wide{display:none!important}}
 @media (forced-colors:active){.letter,.kind,.version,.note,.alert,.spot,.notice,.way{border:1px solid} .diff .added .t{border-inline-start:3px solid} .diff .removed .t{border-inline-start:3px double}}
+
+/* 项目图标、签名和标签 */
+.top-line .tag{flex:none} .title .logo{align-self:center} fieldset legend{padding:0;font-weight:600} .card .logo-choices{padding-block:var(--s1)}
+.composer .unsigned-hint{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2)}
+.side-b .logo{flex:none} .card.stack>h2{padding-bottom:0} .card.stack>.choice+.choice{margin-top:0}
+/* 四个以上的选项在手机上放不下一行 */
+.seg:not(.glass){flex-wrap:wrap;border-radius:var(--r2)}
+.pick:has(.switch){grid-template-columns:auto minmax(0,1fr)}

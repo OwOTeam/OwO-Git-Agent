@@ -3,7 +3,11 @@
 
 mod assistant;
 mod fetching;
+mod github;
+mod logo;
 mod providers;
+mod signing;
+mod skills;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -14,7 +18,10 @@ use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 use tokio::sync::{OwnedMutexGuard, Semaphore};
 
+pub use github::{AccountSource, GitHubState};
+pub use logo::{Picture, ProjectLogo};
 pub use providers::{ProviderChange, ProviderView};
+pub use signing::{SigningChange, SigningState};
 
 use crate::error::{EngineError, Result};
 use crate::git::{Git, OperationKind, PushMode};
@@ -38,6 +45,10 @@ pub struct Workspace {
     /// must not keep the user from committing.
     remote_locks: Locks,
     fetches: Mutex<HashMap<String, FetchState>>,
+    github: github::Access,
+    skill_places: skills::SkillPlaces,
+    /// Settings files of agents are changed one at a time.
+    skill_lock: tokio::sync::Mutex<()>,
 }
 
 /// Locks by project id.
@@ -91,6 +102,9 @@ impl Workspace {
             locks: Locks::default(),
             remote_locks: Locks::default(),
             fetches: Mutex::default(),
+            github: github::Access::new(&home),
+            skill_places: skills::SkillPlaces::new(&home),
+            skill_lock: tokio::sync::Mutex::default(),
             home,
         })
     }

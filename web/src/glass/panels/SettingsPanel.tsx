@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import type { InterfaceId, Language, Motion, Provider, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { useProviderForm, useProviders, useQuit } from '../../logic/models';
-import { useShell, type SettingsSection } from '../../logic/shell';
+import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
+import { SigningSettings } from '../../features/SigningSettings';
+import { SkillsSettings } from '../../features/SkillsSettings';
 import { Btn, Field, Loading, Problem, Seg } from '../kit';
 
 export function SettingsPanel() {
@@ -15,14 +17,14 @@ export function SettingsPanel() {
         tabs="settings-panel"
         label={t('settings.title')}
         value={section ?? 'general'}
-        options={[
-          { id: 'general', label: t('settings.general') },
-          { id: 'models', label: t('settings.models') },
-        ]}
+        options={SECTIONS.map((id) => ({ id, label: t(`settings.${id}`) }))}
         onChange={openSettings}
       />
       <div id="settings-panel" role="tabpanel" aria-label={t(`settings.${section ?? 'general'}`)} className="stack">
-        {section === 'models' ? <Models /> : <General />}
+        {(section ?? 'general') === 'general' && <General />}
+        {section === 'models' && <Models />}
+        {section === 'signing' && <SigningSettings />}
+        {section === 'skills' && <SkillsSettings />}
       </div>
     </>
   );

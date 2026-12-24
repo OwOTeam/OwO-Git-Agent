@@ -15,6 +15,7 @@ import type { Project, Status, Summary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { useOperation, useProject, type Tab } from '../../logic/project';
+import { ProjectLogo } from '../../features/pictures';
 import { Assistant } from '../components/Assistant';
 import { IntegrateDialog } from '../components/IntegrateDialog';
 import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
@@ -47,6 +48,7 @@ export function ProjectView({ project, summary, onChanged, onMenu }: Props) {
       <div className="project__main">
         <header className="topbar">
           <IconButton icon={Menu} className="only-narrow" label={t('sidebar.open')} onClick={onMenu} />
+          <ProjectLogo project={project} size={28} />
           <h1 title={project.path}>{project.name}</h1>
           {data && (
             <button type="button" className="branch-button" onClick={() => setTab('branches')}>

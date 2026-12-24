@@ -2,6 +2,9 @@ import { Archive, ArrowDown, ArrowUp, GitBranchPlus, GitMerge, History, Trash2 }
 import type { Branch, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useBackups, useBranches, useStashes } from '../../logic/branches';
+import { useTags } from '../../logic/tags';
+import { SignatureMark } from '../../features/SignatureMark';
+import { TagActions, TagForm, TagPlaceLabel } from '../../features/TagParts';
 import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
 
 interface PartProps {
@@ -74,6 +77,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
         )}
       </section>
       <div className="stack">
+        <Tags {...part} />
         <Stashes {...part} />
         <Backups {...part} />
       </div>
@@ -136,6 +140,38 @@ function BranchRow({ branch, current, busy, canIntegrate, onSwitch, onIntegrate,
         </div>
       )}
     </li>
+  );
+}
+
+function Tags({ project, status, refresh }: PartProps) {
+  const { t, ago } = useI18n();
+  const state = useTags(project, status, refresh);
+  const { tags, all } = state;
+  return (
+    <section className="panel">
+      <h2>{t('tag.title')}</h2>
+      <TagForm state={state} />
+      {tags.error && <Problem error={tags.error} onRetry={tags.reload} />}
+      {tags.loading && <Loading />}
+      {tags.data?.length === 0 && <p className="hint">{t('tag.empty')}</p>}
+      <ul className="branches" aria-label={t('tag.title')} hidden={!all.length}>
+        {all.map((tag) => (
+          <li key={tag.name}>
+            <div className="branches__text">
+              <span className="branches__name mono">
+                {tag.name}
+                <SignatureMark checked={state.signatures.get(tag.id)} />
+                <TagPlaceLabel state={state} tag={tag} />
+              </span>
+              <span className="muted">
+                {tag.subject} · {ago(tag.date)}
+              </span>
+            </div>
+            <TagActions state={state} tag={tag} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

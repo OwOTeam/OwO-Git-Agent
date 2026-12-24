@@ -3,7 +3,9 @@ import type { Commit, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { GraphRow } from '../../lib/graph';
 import { useCommitDetail, useHistory } from '../../logic/history';
+import { useSignatures, type Checked } from '../../logic/signatures';
 import { Graph } from '../../parts/Graph';
+import { SignatureLine, SignatureMark } from '../../features/SignatureMark';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Empty, Icon, Loading, Problem } from '../kit';
@@ -14,6 +16,10 @@ export function HistoryPane({ project, status }: PaneProps) {
   const { showRight } = useFrame();
   const history = useHistory(project, status);
   const { first, commits, graph, current } = history;
+  const signatures = useSignatures(
+    project,
+    commits.map((commit) => commit.id),
+  );
   return (
     <Columns
       left={
@@ -44,6 +50,7 @@ export function HistoryPane({ project, status }: PaneProps) {
               <CommitRow
                 key={commit.id}
                 commit={commit}
+                checked={signatures.get(commit.id)}
                 row={graph?.[index]}
                 current={commit.id === current}
                 onSelect={() => {
@@ -61,7 +68,7 @@ export function HistoryPane({ project, status }: PaneProps) {
         </>
       }
       rightKey={current}
-      right={current ? <CommitDetails key={current} project={project} id={current} /> : <span />}
+      right={current ? <CommitDetails key={current} project={project} id={current} checked={signatures.get(current)} /> : <span />}
     />
   );
 }
@@ -69,7 +76,15 @@ export function HistoryPane({ project, status }: PaneProps) {
 /** More labels than this push the message out of sight. */
 const MAX_REFS = 2;
 
-function CommitRow({ commit, row, current, onSelect }: { commit: Commit; row?: GraphRow; current: boolean; onSelect: () => void }) {
+interface RowProps {
+  commit: Commit;
+  checked: Checked | undefined;
+  row?: GraphRow;
+  current: boolean;
+  onSelect: () => void;
+}
+
+function CommitRow({ commit, checked, row, current, onSelect }: RowProps) {
   const { ago, dateTime } = useI18n();
   const { refs } = commit;
   return (
@@ -88,6 +103,7 @@ function CommitRow({ commit, row, current, onSelect }: { commit: Commit; row?: G
                 +{refs.length - MAX_REFS}
               </span>
             )}
+            <SignatureMark checked={checked} quiet />
             <span className="name">{commit.subject}</span>
           </span>
           <span className="small muted">
@@ -102,7 +118,7 @@ function CommitRow({ commit, row, current, onSelect }: { commit: Commit; row?: G
   );
 }
 
-function CommitDetails({ project, id }: { project: Project; id: string }) {
+function CommitDetails({ project, id, checked }: { project: Project; id: string; checked: Checked | undefined }) {
   const { t, dateTime } = useI18n();
   const { detail, file, setPath, diff, subject, body } = useCommitDetail(project, id);
   if (detail.error) return <Problem error={detail.error} onRetry={detail.reload} />;
@@ -117,6 +133,7 @@ function CommitDetails({ project, id }: { project: Project; id: string }) {
           {'\n'}
           <span className="mono">{id}</span>
         </p>
+        <SignatureLine checked={checked} />
       </div>
       {detail.data.files.length === 0 ? (
         <p className="missing">{t('history.no_files')}</p>

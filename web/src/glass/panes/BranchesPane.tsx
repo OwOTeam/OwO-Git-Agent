@@ -7,9 +7,10 @@ import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Empty, Icon, Loading, Problem, Seg } from '../kit';
 import { Plan } from './Plan';
+import { Tags } from './TagsPart';
 import type { PaneProps } from './shared';
 
-type Part = 'branches' | 'stashes' | 'backups';
+type Part = 'branches' | 'tags' | 'stashes' | 'backups';
 
 interface Props extends PaneProps {
   banner?: ReactNode;
@@ -35,6 +36,7 @@ export function BranchesPane(props: Props) {
         value={part}
         options={[
           { id: 'branches', label: t('branch.title') },
+          { id: 'tags', label: t('tag.title') },
           { id: 'stashes', label: t('stash.short') },
           { id: 'backups', label: t('backup.title') },
         ]}
@@ -43,12 +45,13 @@ export function BranchesPane(props: Props) {
     </>
   );
   const shared = { ...props, head };
+  if (part === 'tags') return <Tags {...shared} />;
   if (part === 'stashes') return <Stashes {...shared} />;
   if (part === 'backups') return <Backups {...shared} />;
   return <Branches {...shared} />;
 }
 
-type PartProps = Props & { head: ReactNode };
+export type PartProps = Props & { head: ReactNode };
 
 function Branches({ project, status, refresh, source, onSource, head }: PartProps) {
   const { t } = useI18n();

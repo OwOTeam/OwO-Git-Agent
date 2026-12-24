@@ -1,0 +1,141 @@
+import { useMemo, useState } from 'react';
+import { api, toApiError } from '../api/client';
+import type { Project, Status, Tag, TagObject } from '../api/types';
+import { useI18n } from '../i18n';
+import { useResource } from '../lib/useResource';
+import { useSignatures } from './signatures';
+import { useProjectSigning } from './signing';
+import { useAction, useShell } from './shell';
+
+/** Where a tag is: `other` means the remote has a different one of this name. */
+export type TagPlace = 'here' | 'published' | 'other' | 'unknown';
+
+/** Tags of a project. No tag is made or sent without a signature by accident. */
+export function useTags(project: Project, status: Status, refresh: () => Promise<void>) {
+  const { t } = useI18n();
+  const { confirm, notify, fail } = useShell();
+  const { busy, run } = useAction();
+  const base = `/projects/${project.id}/tags`;
+  const tags = useResource(`${project.id}:${status.head}`, () => api.get<Tag[]>(base));
+  // Slow and not always possible, so the list does not wait for it.
+  const remote = useResource(project.id, () => api.get<TagObject[]>(`${base}/remote`));
+  const signing = useProjectSigning(project);
+  const all = tags.data ?? [];
+  const signatures = useSignatures(
+    project,
+    all.map((tag) => tag.id),
+  );
+  const remoteIds = useMemo(() => new Map((remote.data ?? []).map((tag) => [tag.name, tag.id])), [remote.data]);
+
+  const [name, setName] = useState('');
+  const [message, setMessage] = useState('');
+  const ready = signing.data?.ready ?? false;
+  const [wish, setSign] = useState<boolean | null>(null);
+  const [always, setAlways] = useState(true);
+  const sign = ready && (wish ?? true);
+  /** Signing works but is not the default: the reason tags get forgotten. */
+  const canBecomeDefault = ready && signing.data?.sign_tags === false;
+
+  const reload = async () => {
+    await Promise.all([tags.reload(), refresh()]);
+  };
+  const place = (tag: Tag): TagPlace => {
+    if (!remote.data) return 'unknown';
+    const known = remoteIds.get(tag.name);
+    return known === undefined ? 'here' : known === tag.id ? 'published' : 'other';
+  };
+  const create = () =>
+    run('create', async () => {
+      const label = name.trim();
+      if (!sign) {
+        const agreed = await confirm({
+          title: t('tag.unsigned_title', { tag: label }),
+          lines: [t('tag.unsigned_text'), t(ready ? 'tag.unsigned_turn_on' : 'tag.unsigned_set_up')],
+          confirm: t('tag.create_unsigned'),
+        });
+        if (!agreed) return;
+      }
+      await api.post(base, { name: label, message, sign });
+      setName('');
+      setMessage('');
+      setSign(null);
+      if (sign && canBecomeDefault && always && signing.data?.key) {
+        const { key, sign_commits } = signing.data;
+        await api.put('/signing', { scope: 'all', key, sign_commits, sign_tags: true });
+        await signing.reload();
+      }
+      await reload();
+      notify({ tone: 'ok', title: t(sign ? 'tag.created_signed' : 'tag.created', { tag: label }) });
+    });
+  const push = (tag: Tag) =>
+    run(`push:${tag.name}`, async () => {
+      const send = (allow: boolean) => api.post(`${base}/push`, { names: [tag.name], allow_unsigned: allow });
+      try {
+        await send(false);
+      } catch (reason) {
+        if (toApiError(reason).code !== 'tag_unsigned') throw reason;
+        const agreed = await confirm({
+          title: t('tag.push_unsigned_title', { tag: tag.name }),
+          lines: [t('tag.unsigned_text'), t(ready ? 'tag.push_sign_first' : 'tag.unsigned_set_up')],
+          confirm: t('tag.push_anyway'),
+          danger: true,
+        });
+        if (!agreed) return;
+        await send(true);
+      }
+      await remote.reload();
+      notify({ tone: 'ok', title: t('tag.pushed', { tag: tag.name }) });
+    });
+  return {
+    tags,
+    all,
+    signatures,
+    signing: signing.data,
+    place,
+    canPush: !(remote.error?.code === 'git_no_remote'),
+    /** A published tag must stay as it is: others may have it already. */
+    canSign: (tag: Tag) => ready && tag.signature === null && place(tag) !== 'published' && place(tag) !== 'other',
+    name,
+    setName,
+    message,
+    setMessage,
+    sign,
+    setSign,
+    always,
+    setAlways,
+    canBecomeDefault,
+    ready,
+    create,
+    push,
+    signTag: (tag: Tag) =>
+      run(`sign:${tag.name}`, async () => {
+        await api.post(`${base}/sign`, { name: tag.name });
+        await reload();
+        notify({ tone: 'ok', title: t('tag.signed', { tag: tag.name }) });
+      }),
+    remove: async (tag: Tag) => {
+      const agreed = await confirm({
+        title: t('tag.delete_title', { tag: tag.name }),
+        lines: [t('tag.delete_text')],
+        confirm: t('tag.delete'),
+        danger: true,
+      });
+      if (!agreed) return;
+      await run(`delete:${tag.name}`, async () => {
+        const deleted = await api.post<TagObject>(`${base}/delete`, { name: tag.name });
+        await reload();
+        notify({
+          tone: 'ok',
+          title: t('tag.deleted', { tag: tag.name }),
+          action: {
+            label: t('common.undo'),
+            run: () => void api.post(`${base}/restore`, deleted).then(reload).catch(fail),
+          },
+        });
+      });
+    },
+    busy,
+  };
+}
+
+export type Tags = ReturnType<typeof useTags>;

@@ -22,7 +22,8 @@ export interface Question {
   danger?: boolean;
 }
 
-export type SettingsSection = 'general' | 'models';
+export const SECTIONS = ['general', 'models', 'signing', 'skills'] as const;
+export type SettingsSection = (typeof SECTIONS)[number];
 
 interface Shell {
   settings: Settings;
@@ -57,8 +58,17 @@ export function useShell(): Shell {
   return value;
 }
 
-/** Fixed by the settings of the model, not by trying again. */
-const NEEDS_SETUP = ['ai_not_configured', 'ai_no_model', 'ai_key_missing', 'ai_key_rejected'];
+/** Fixed in the settings, not by trying again. */
+const NEEDS_SETUP: Record<string, SettingsSection> = {
+  ai_not_configured: 'models',
+  ai_no_model: 'models',
+  ai_key_missing: 'models',
+  ai_key_rejected: 'models',
+  git_signing: 'signing',
+  gpg_not_found: 'signing',
+  github_signed_out: 'signing',
+  github_permission_missing: 'signing',
+};
 
 /** Likely to work a moment later. */
 const PASSING = [
@@ -75,6 +85,10 @@ const PASSING = [
   'ai_interrupted',
   'ai_empty_reply',
   'ai_bad_reply',
+  'github_unreachable',
+  'github_rate_limited',
+  'market_unreachable',
+  'market_failed',
 ];
 
 interface Props {
@@ -110,8 +124,9 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       const error: ApiError = toApiError(reason);
       if (error.code === 'cancelled') return;
       const trace = error.traceId && t('common.trace', { id: error.traceId });
-      const action = NEEDS_SETUP.includes(error.code)
-        ? { label: t('ai.open_settings'), run: () => openSettings('models') }
+      const setup = NEEDS_SETUP[error.code];
+      const action = setup
+        ? { label: t(setup === 'models' ? 'ai.open_settings' : 'signing.open'), run: () => openSettings(setup) }
         : again && PASSING.includes(error.code)
           ? { label: t('common.retry'), run: again }
           : undefined;

@@ -76,6 +76,16 @@ export const api = {
   post: <T = void>(path: string, body: unknown = {}) => request<T>('POST', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   remove: <T = void>(path: string) => request<T>('DELETE', path),
+  /** As a `data:` address: an `<img>` cannot send the token itself. */
+  picture: async (path: string, query?: Query) => {
+    const blob = await (await send('GET', withQuery(path, query))).blob();
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  },
 };
 
 function withQuery(path: string, query: Query = {}): string {

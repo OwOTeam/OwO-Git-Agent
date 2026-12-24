@@ -143,3 +143,15 @@ circle.lane--5 { fill: var(--color-lane-5); }
   .options,
   .block__sides { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Logos, signatures, tags and skills */
+.choice-row { display: flex; gap: var(--space-md); align-items: center; justify-content: space-between; min-height: var(--row); }
+.choice-row > span { display: grid; min-width: 0; }
+.note-row { display: flex; gap: var(--space-sm); align-items: flex-start; }
+.note-row > svg { flex: none; margin-top: 3px; color: var(--color-warning); }
+.note-row > div { min-width: 0; overflow-wrap: anywhere; }
+.disclose > summary { min-height: var(--row); padding-block: var(--space-xs); color: var(--color-on-primary-soft); font-weight: var(--font-weight-semibold); cursor: pointer; }
+.settings .panel h2 { font-size: var(--font-size-body); }
+.settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.commits__subject .badge--success, .commits__subject .badge--warning { flex: none; }
+.dialog__body > .tabs { flex: none; min-height: calc(var(--row) + var(--space-sm)); overflow-y: hidden; }

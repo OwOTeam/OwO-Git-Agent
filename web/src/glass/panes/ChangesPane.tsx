@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
+import { UnsignedHint } from '../../features/TagParts';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Empty, IconBtn, Loading, Problem } from '../kit';
@@ -158,6 +159,7 @@ function CommitForm({ project, status, refresh }: PaneProps) {
         }}
       />
       {form.amendsPublished && <p className="small alarm-ink">{t('commit.amend_published')}</p>}
+      <UnsignedHint project={project} />
       <div className="row">
         <label className="pick">
           <input

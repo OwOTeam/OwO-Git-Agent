@@ -1,0 +1,95 @@
+//! This program, access and the request: numbers below 30000.
+
+use super::{Code, UNEXPECTED, code};
+
+pub(super) const CODES: &[Code] = &[
+    UNEXPECTED,
+    code(2, "io_failed", "A file could not be read or written"),
+    code(
+        3,
+        "bad_file",
+        "A data file is damaged and was left unchanged",
+    ),
+    code(
+        4,
+        "newer_file",
+        "A data file was written by a newer version",
+    ),
+    code(5, "no_home_folder", "The home folder was not found"),
+    code(6, "keyring_failed", "The system keyring did not answer"),
+    code(7, "no_random", "The system gave no random numbers"),
+    code(8, "port_in_use", "Another program uses the port"),
+    code(9, "already_running", "The service is already running"),
+    code(10, "not_running", "The service is not running"),
+    code(
+        11,
+        "request_failed",
+        "The running service gave an unexpected answer",
+    ),
+    code(12, "start_failed", "The service did not start in time"),
+    code(13, "install_failed", "The program could not be installed"),
+    code(
+        101,
+        "git_not_found",
+        "Git is not installed or not in the PATH",
+    ),
+    code(102, "git_timeout", "Git took too long and was stopped"),
+    code(
+        103,
+        "gpg_not_found",
+        "GnuPG is not installed or not in the PATH",
+    ),
+    code(
+        104,
+        "gh_not_found",
+        "The GitHub command line tool is not installed",
+    ),
+    // 1: access
+    code(10_001, "signed_out", "The request carries no valid token"),
+    code(
+        10_002,
+        "foreign_address",
+        "The request came from or for another address",
+    ),
+    // 2: the request
+    code(
+        20_001,
+        "bad_request",
+        "The request is incomplete or malformed",
+    ),
+    code(20_002, "bad_path", "The path is outside the project"),
+    code(
+        20_003,
+        "key_reused",
+        "The idempotency key belongs to another request",
+    ),
+    code(20_004, "empty_message", "The commit message is empty"),
+    code(20_005, "git_bad_name", "This is not a valid branch name"),
+    code(20_006, "ai_bad_url", "This is not a valid address"),
+    code(
+        20_007,
+        "ai_insecure_url",
+        "An unencrypted address is only allowed in a private network",
+    ),
+    code(
+        20_401,
+        "unknown_address",
+        "There is nothing at this address",
+    ),
+    code(20_402, "unknown_project", "The project is not on the list"),
+    code(20_403, "unknown_provider", "The provider is unknown"),
+    code(20_404, "folder_missing", "The folder was not found"),
+    code(
+        20_405,
+        "git_unknown_revision",
+        "The branch or commit does not exist",
+    ),
+    code(20_406, "backup_missing", "The backup no longer exists"),
+    code(20_407, "unknown_logo", "The picture does not exist"),
+    code(
+        20_408,
+        "unknown_key",
+        "The signing key is not on this computer",
+    ),
+    code(20_409, "unknown_skill", "The skill does not exist"),
+];

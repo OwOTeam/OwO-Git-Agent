@@ -22,6 +22,7 @@ const RULES: &[(&str, &str)] = &[
         "git_remote_missing",
     ),
     ("stale info", "git_lease_stale"),
+    ("(already exists)", "git_tag_on_remote"),
     ("[rejected]", "git_push_rejected"),
     ("[remote rejected]", "git_push_refused"),
     ("protected branch", "git_push_refused"),
@@ -85,6 +86,10 @@ mod tests {
             (
                 " ! [rejected]        main -> main (fetch first)",
                 "git_push_rejected",
+            ),
+            (
+                " ! [rejected]        v1 -> v1 (already exists)",
+                "git_tag_on_remote",
             ),
             (
                 " ! [rejected]        main -> main (stale info)",

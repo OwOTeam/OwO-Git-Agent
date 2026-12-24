@@ -5,6 +5,7 @@ import './styles/shell.css';
 import './styles/views.css';
 import { FullProblem, SignedOut } from './components/ui';
 import { Main } from './Main';
+import '../parts/parts.css';
 
 /** OwO style: flat, bordered surfaces. Rules: `docs/DESIGN.md`, section 7. */
 const parts: InterfaceParts = { Main, SignedOut, Problem: FullProblem };

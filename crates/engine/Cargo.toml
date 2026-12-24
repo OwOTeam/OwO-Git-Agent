@@ -9,7 +9,8 @@ publish.workspace = true
 [dependencies]
 owo-git-domain.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# Keeps the order in settings files of other programs.
+serde_json = { workspace = true, features = ["preserve_order"] }
 tokio.workspace = true
 tracing.workspace = true
 async-trait = "0.1.92"
@@ -17,6 +18,8 @@ directories = "6.0.0"
 getrandom = "0.4.4"
 keyring = "4.2.0"
 tempfile = "3.27.0"
+# Changes settings of agents without losing comments.
+toml_edit = "0.25.22"
 
 # Windows and macOS bring their own TLS, which also knows the certificates of
 # company networks and needs no C compiler. On Linux there is no such standard.
