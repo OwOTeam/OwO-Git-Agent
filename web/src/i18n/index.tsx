@@ -44,6 +44,8 @@ interface Localization {
   explain: (error: ApiError) => string;
   ago: (time: string | number) => string;
   dateTime: (time: string | number) => string;
+  /** `12.4 kB` */
+  size: (bytes: number) => string;
 }
 
 const Context = createContext<Localization | null>(null);
@@ -79,6 +81,12 @@ export function LanguageProvider({ language, children }: { language: Language; c
         return t('common.now');
       },
       dateTime: (time) => absolute.format(new Date(time)),
+      size: (bytes) => {
+        const steps = ['byte', 'kilobyte', 'megabyte', 'gigabyte'];
+        const step = Math.min(Math.floor(Math.log10(Math.max(bytes, 1)) / 3), steps.length - 1);
+        const options = { style: 'unit', unit: steps[step], unitDisplay: 'short', maximumFractionDigits: step ? 1 : 0 } as const;
+        return new Intl.NumberFormat(language, options).format(bytes / 1000 ** step);
+      },
     };
   }, [language]);
   return <Context value={value}>{children}</Context>;

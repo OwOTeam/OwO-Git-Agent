@@ -1,11 +1,44 @@
 import react from '@vitejs/plugin-react';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 const service = `http://127.0.0.1:${process.env.OWO_GIT_AGENT_PORT ?? 7421}`;
 
+/** What the PDF viewer fetches by name: letters, fonts and picture formats. */
+function pdfFiles(): Plugin {
+  const source = join(import.meta.dirname, 'node_modules/pdfjs-dist');
+  const files = ['cmaps', 'standard_fonts', 'wasm']
+    .flatMap((folder) => readdirSync(join(source, folder)).map((name) => `${folder}/${name}`))
+    // WebAssembly is not allowed here, so only its replacements are of use.
+    .filter((name) => !name.startsWith('wasm/') || /nowasm_fallback\.js$|LICENSE_(PDFJS_)?(JBIG2|OPENJPEG)$/.test(name));
+  return {
+    name: 'pdf-files',
+    generateBundle() {
+      for (const name of files) {
+        this.emitFile({ type: 'asset', fileName: `pdf/${name}`, source: readFileSync(join(source, name)) });
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use('/pdf', (request, response, next) => {
+        const name = request.url?.slice(1).replace(/\?.*$/, '') ?? '';
+        if (!files.includes(name)) return next();
+        if (name.endsWith('.js')) response.setHeader('content-type', 'text/javascript');
+        response.end(readFileSync(join(source, name)));
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
-  build: { target: 'es2023' },
+  plugins: [react(), pdfFiles()],
+  build: {
+    target: 'es2023',
+    // The diagram library has a way to run styles as code. It is off unless
+    // asked for, and the rules of the page forbid it anyway.
+    rolldownOptions: { checks: { eval: false } },
+  },
   server: {
     port: 5421,
     strictPort: true,

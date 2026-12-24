@@ -4,6 +4,7 @@ import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
+import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { DiffView } from '../components/DiffView';
 import { FileList } from '../components/FileList';
@@ -88,19 +89,22 @@ export function ChangesView({ project, status, refresh }: Props) {
         {selection && <h2 className="detail-title mono">{selection.path}</h2>}
         {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
         {diff.loading && <Loading />}
-        {diff.data && (
-          <DiffView
-            diff={diff.data}
-            hunkAction={
-              changes.canSplit
-                ? {
-                    label: t(selection?.staged ? 'changes.unstage_hunk' : 'changes.stage_hunk'),
-                    busy,
-                    run: changes.moveHunk,
-                  }
-                : undefined
-            }
-          />
+        {diff.data && changes.file && (
+          <FileContent project={project} file={changes.file}>
+            <DiffView
+              diff={diff.data}
+              editing={changes.editing}
+              hunkAction={
+                changes.canSplit
+                  ? {
+                      label: t(selection?.staged ? 'changes.unstage_hunk' : 'changes.stage_hunk'),
+                      busy,
+                      run: changes.moveHunk,
+                    }
+                  : undefined
+              }
+            />
+          </FileContent>
         )}
       </div>
     </div>

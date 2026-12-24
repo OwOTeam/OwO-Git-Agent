@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，70 个路径、81 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，72 个路径、83 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -77,6 +77,8 @@
 | --- | --- |
 | `GET /status` | 分支、上游、改动、冲突、进行中的操作 |
 | `GET /diff?path&staged&untracked` | 一个文件的差异 |
+| `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |
+| `POST /edit` | `{ path, first, old, new }`：把从第 `first` 行起的 `old` 换成 `new`，行内不含换行符。文件里不是 `old` 时返回 `file_changed` |
 | `POST /stage`、`POST /unstage` | `{ paths }` |
 | `POST /hunk` | `{ path, fingerprint, unstage }`；内容已变时返回 `git_outdated_view` |
 | `POST /discard` | `{ tracked, untracked }` → `{ moved_to }` |

@@ -5,6 +5,7 @@ import type { GraphRow } from '../../lib/graph';
 import { useCommitDetail, useHistory } from '../../logic/history';
 import { useSignatures, type Checked } from '../../logic/signatures';
 import { Graph } from '../../parts/Graph';
+import { FileContent } from '../../features/preview/FileContent';
 import { SignatureLine, SignatureMark } from '../../features/SignatureMark';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
@@ -120,7 +121,7 @@ function CommitRow({ commit, checked, row, current, onSelect }: RowProps) {
 
 function CommitDetails({ project, id, checked }: { project: Project; id: string; checked: Checked | undefined }) {
   const { t, dateTime } = useI18n();
-  const { detail, file, setPath, diff, subject, body } = useCommitDetail(project, id);
+  const { detail, file, changed, setPath, diff, subject, body } = useCommitDetail(project, id);
   if (detail.error) return <Problem error={detail.error} onRetry={detail.reload} />;
   if (!detail.data) return <Loading />;
   return (
@@ -149,7 +150,11 @@ function CommitDetails({ project, id, checked }: { project: Project; id: string;
       )}
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
       {diff.loading && file && <Loading />}
-      {diff.data && <Diff diff={diff.data} />}
+      {diff.data && changed && (
+        <FileContent project={project} file={changed}>
+          <Diff diff={diff.data} />
+        </FileContent>
+      )}
     </>
   );
 }

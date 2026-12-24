@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use owo_git_domain::edit::{EditError, replace_lines};
+
 use super::Git;
 use crate::error::{EngineError, Result};
 
@@ -33,6 +35,34 @@ impl Git {
         }
         args.push("-");
         self.run_with_input(&args, &patch).await?;
+        Ok(())
+    }
+
+    /// Replaces lines of a file in the working folder. `old` is what the user
+    /// saw there; if something else is there by now, nothing happens. The same
+    /// call with `old` and `new` exchanged takes the change back.
+    pub async fn edit_lines(
+        &self,
+        path: &str,
+        first: usize,
+        old: &[String],
+        new: &[String],
+    ) -> Result<()> {
+        let file = self.inside(path)?;
+        let info = tokio::fs::symlink_metadata(&file).await;
+        // A link would lead the change to another file, maybe outside.
+        if !info.is_ok_and(|info| info.is_file()) {
+            return Err(EngineError::new("file_changed", path));
+        }
+        let content = tokio::fs::read(&file).await?;
+        let edited = replace_lines(&content, first, old, new).map_err(|error| match error {
+            EditError::NotText => EngineError::new("not_text", path),
+            EditError::Outdated => EngineError::new("file_changed", path),
+            EditError::BadLine => EngineError::new("bad_request", "a line contains a line break"),
+        })?;
+        if edited != content {
+            tokio::fs::write(&file, edited).await?;
+        }
         Ok(())
     }
 

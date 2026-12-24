@@ -1,0 +1,119 @@
+//! Reading whole files for previews, and changing lines in place.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::TestRepo;
+use owo_git_engine::git::Place;
+
+fn lines(text: &[&str]) -> Vec<String> {
+    text.iter().map(|line| (*line).to_owned()).collect()
+}
+
+#[tokio::test]
+async fn reads_a_file_at_every_point() {
+    let repo = TestRepo::new();
+    repo.write("ä ö/图.svg", "one");
+    repo.commit("picture");
+    repo.write("ä ö/图.svg", "two");
+    repo.git(&["add", "--all"]);
+    repo.write("ä ö/图.svg", "three");
+    let git = repo.engine();
+    for (place, expected) in [
+        (Place::Commit("HEAD".to_owned()), "one"),
+        (Place::Staged, "two"),
+        (Place::Folder, "three"),
+    ] {
+        let content = git.content("ä ö/图.svg", &place).await.unwrap();
+        assert_eq!(content, expected.as_bytes());
+    }
+
+    // Any byte arrives as it is.
+    let bytes: Vec<u8> = (0..=255).collect();
+    std::fs::write(repo.path.join("raw.bin"), &bytes).unwrap();
+    repo.commit("bytes");
+    let head = Place::Commit("HEAD".to_owned());
+    assert_eq!(git.content("raw.bin", &head).await.unwrap(), bytes);
+}
+
+#[tokio::test]
+async fn says_why_a_file_cannot_be_read() {
+    let repo = TestRepo::new();
+    let git = repo.engine();
+    let code = async |path: &str, place: Place| git.content(path, &place).await.unwrap_err().code;
+    let before = Place::Commit("HEAD".to_owned());
+    assert_eq!(code("new.txt", before).await, "file_missing");
+    assert_eq!(code("new.txt", Place::Staged).await, "file_missing");
+    assert_eq!(code("new.txt", Place::Folder).await, "file_missing");
+    let nowhere = Place::Commit("nowhere".to_owned());
+    assert_eq!(code("file.txt", nowhere).await, "git_unknown_revision");
+    for path in ["../secret", "/etc/passwd", ".git/config", ""] {
+        assert_eq!(code(path, Place::Folder).await, "bad_path", "{path}");
+        assert_eq!(code(path, Place::Staged).await, "bad_path", "{path}");
+    }
+
+    let file = std::fs::File::create(repo.path.join("big.mp4")).unwrap();
+    file.set_len(200_000_000).unwrap();
+    assert_eq!(code("big.mp4", Place::Folder).await, "too_large");
+}
+
+#[tokio::test]
+async fn edits_what_the_user_saw_and_takes_it_back() {
+    let repo = TestRepo::new();
+    repo.write("file.txt", "a\nbug\nc\n");
+    let git = repo.engine();
+    let (old, new) = (lines(&["a", "bug"]), lines(&["a", "fix", "more"]));
+    git.edit_lines("file.txt", 1, &old, &new).await.unwrap();
+    assert_eq!(repo.read("file.txt"), "a\nfix\nmore\nc\n");
+    // Nothing was staged by it.
+    assert_eq!(repo.git(&["diff", "--cached"]), "");
+
+    let error = git.edit_lines("file.txt", 1, &old, &new).await.unwrap_err();
+    assert_eq!(error.code, "file_changed");
+    git.edit_lines("file.txt", 1, &new, &old).await.unwrap();
+    assert_eq!(repo.read("file.txt"), "a\nbug\nc\n");
+
+    repo.write("draft.txt", "new file");
+    let (old, new) = (lines(&["new file"]), lines(&["better"]));
+    git.edit_lines("draft.txt", 1, &old, &new).await.unwrap();
+    assert_eq!(repo.read("draft.txt"), "better");
+}
+
+#[tokio::test]
+async fn edits_only_files_of_the_project() {
+    let repo = TestRepo::new();
+    let git = repo.engine();
+    for path in ["../secret", ".git/config", ""] {
+        let error = git.edit_lines(path, 1, &[], &[]).await.unwrap_err();
+        assert_eq!(error.code, "bad_path", "{path}");
+    }
+    let gone = git.edit_lines("gone.txt", 1, &[], &[]).await.unwrap_err();
+    assert_eq!(gone.code, "file_changed");
+    #[cfg(unix)]
+    {
+        let outside = repo.path.with_file_name("outside.txt");
+        std::fs::write(&outside, "a\n").unwrap();
+        std::os::unix::fs::symlink(&outside, repo.path.join("link.txt")).unwrap();
+        let (old, new) = (lines(&["a"]), lines(&["b"]));
+        let error = git.edit_lines("link.txt", 1, &old, &new).await.unwrap_err();
+        assert_eq!(error.code, "file_changed");
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "a\n");
+    }
+}
+
+#[tokio::test]
+async fn the_version_follows_binary_files_too() {
+    let repo = TestRepo::new();
+    let picture = repo.path.join("p.png");
+    std::fs::write(&picture, b"\0one").unwrap();
+    repo.commit("picture");
+    let git = repo.engine();
+    let mut seen = Vec::new();
+    for content in [b"\0two", b"\0six"] {
+        std::fs::write(&picture, content).unwrap();
+        let diff = git.file_diff("p.png", false, false).await.unwrap();
+        assert!(diff.binary);
+        seen.push(diff.version);
+    }
+    assert_ne!(seen[0], seen[1]);
+}

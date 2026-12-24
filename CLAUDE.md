@@ -37,7 +37,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -87,6 +87,9 @@ Git 和服务：
 - 高度固定的网格里，带 `min-height` 的行会被压扁，内容溢出。用 `grid-auto-rows: max-content`。
 - 量位置或截图前先等动画结束，用 `e2e/checks.ts` 的 `settled`。
 - 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。
+- 页面的安全策略禁止内联样式：不要写 `style="…"` 的 HTML，也不要为了某个库放宽它。React 的 `style` 属性没有问题。
+- 仓库里的内容不可信。显示它时要么用 `<img>`，要么先经过 `lib/markdown.ts` 的 `buildBlock`；不要直接写 `innerHTML`。
+- 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 
 错误码：先在 `crates/domain/src/codes/` 登记（按首位数字分文件），再在三份译文里加 `error.<名称>`，否则测试失败。
 
@@ -101,6 +104,8 @@ Git 和服务：
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
+| 可预览的格式 | `lib/formats.ts`、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
+| 随程序分发的第三方内容 | `docs/THIRD_PARTY.md` |
 | 重大取舍 | 新增 `docs/adr/` |
 | 目录、命令、约定 | 本文件 |
 

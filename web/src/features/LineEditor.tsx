@@ -1,0 +1,66 @@
+import { Check } from 'lucide-react';
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useI18n } from '../i18n';
+import { hasCommandKey, shortcut } from '../lib/platform';
+import type { Editing } from '../logic/editing';
+import { useKit } from '../parts/kit';
+
+/** Takes the place of a part of the difference while its lines are edited. */
+export function LineEditor({ editing, first }: { editing: Editing; first: number }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const { cursor } = editing;
+  useLayoutEffect(() => {
+    field.current?.focus({ preventScroll: true });
+    field.current?.setSelectionRange(cursor, cursor);
+  }, [cursor]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (hasCommandKey(event) && (event.key === 'Enter' || event.key.toLowerCase() === 's')) {
+      event.preventDefault();
+      editing.save();
+    } else if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      event.stopPropagation();
+      // Nothing typed is thrown away by a single key.
+      if (editing.changed) event.currentTarget.closest('.editor')?.querySelector('button')?.focus();
+      else editing.cancel();
+    } else if (event.key === 'Tab' && !event.shiftKey) {
+      // Escape or Shift+Tab lead out, so the keyboard is never trapped.
+      event.preventDefault();
+      const spaces = editing.text.match(/^ {2,}(?=\S)/m)?.[0].length;
+      const indent = /^\t/m.test(editing.text) || !spaces ? '\t' : ' '.repeat(Math.min(spaces, 4));
+      // The only way that keeps "undo" of the field working.
+      document.execCommand('insertText', false, indent);
+    }
+  };
+  const lines = editing.text.split('\n').length;
+  return (
+    <div className="editor">
+      <div className="editor__field">
+        <pre className="editor__numbers" aria-hidden>
+          {Array.from({ length: lines }, (_, at) => first + at).join('\n')}
+        </pre>
+        <textarea
+          ref={field}
+          aria-label={t('edit.field')}
+          value={editing.text}
+          rows={lines}
+          wrap="off"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoComplete="off"
+          onChange={(event) => editing.change(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+      </div>
+      <div className="editor__actions">
+        <Button kind="primary" icon={Check} busy={editing.busy} disabled={!editing.changed} onClick={editing.save}>
+          {t('common.save')}
+        </Button>
+        <Button onClick={editing.cancel}>{t('common.cancel')}</Button>
+        <span className="editor__hint">{t('edit.keys', { save: shortcut('Enter') })}</span>
+      </div>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
+import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
@@ -113,19 +114,22 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
           {selection && <h2>{selection.path}</h2>}
           {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
           {diff.loading && <Loading />}
-          {diff.data && (
-            <Diff
-              diff={diff.data}
-              part={
-                changes.canSplit
-                  ? {
-                      label: t(selection?.staged ? 'changes.unstage_hunk' : 'changes.stage_hunk'),
-                      busy,
-                      run: changes.moveHunk,
-                    }
-                  : undefined
-              }
-            />
+          {diff.data && changes.file && (
+            <FileContent project={project} file={changes.file}>
+              <Diff
+                diff={diff.data}
+                editing={changes.editing}
+                part={
+                  changes.canSplit
+                    ? {
+                        label: t(selection?.staged ? 'changes.unstage_hunk' : 'changes.stage_hunk'),
+                        busy,
+                        run: changes.moveHunk,
+                      }
+                    : undefined
+                }
+              />
+            </FileContent>
           )}
         </>
       }

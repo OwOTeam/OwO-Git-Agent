@@ -1,0 +1,102 @@
+/* Layout of the previews and the line editor, shared by both interfaces.
+   Colours, radii and spacing are variables that each interface sets (--v-*). */
+.file-content, .compare, .md { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap); min-width: 0; container-type: inline-size; }
+.preview-bar { display: flex; flex-wrap: wrap; gap: var(--v-gap-small) var(--v-gap); align-items: center; min-width: 0; }
+.preview-note { margin: 0; color: var(--v-muted); font-size: var(--v-small); overflow-wrap: anywhere; }
+.preview-pick { display: inline-flex; gap: var(--v-gap-small); align-items: center; min-width: 0; }
+.preview-pick select { min-width: 0; max-width: 20ch; min-height: var(--v-control-height); padding-inline: var(--v-gap-small); border: 1px solid var(--v-control); border-radius: var(--v-radius-small); background: var(--v-field); color: inherit; }
+
+/* Two versions next to each other */
+.compare__sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap); }
+@container (min-width: 28rem) { .compare__sides[data-both] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.side-by { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap-small); align-content: start; margin: 0; }
+.side-by figcaption { display: flex; flex-wrap: wrap; gap: 0 var(--v-gap); align-items: baseline; justify-content: space-between; font-size: var(--v-small); }
+.side-by figcaption span { color: var(--v-muted); }
+.sight { overflow: auto; border: 1px solid var(--v-line); border-radius: var(--v-radius); overscroll-behavior: contain; }
+.sight img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+.sight--actual { max-height: 75vh; }
+.sight--actual img { max-width: none; }
+/* Fixed on purpose: paper is white in both themes, and a pattern shows what is see-through. */
+.sight--paper { background: #fff; }
+.sight--clear { background: repeating-conic-gradient(#c9ccd2 0 25%, #eceef1 0 50%) 0 0 / 16px 16px; }
+.compare audio, .compare__sides audio { width: 100%; }
+.compare__sides video { display: block; width: 100%; max-height: 70vh; border-radius: var(--v-radius); background: #000; }
+
+/* Two versions on top of each other */
+.compare__share { display: flex; gap: var(--v-gap-small); align-items: center; font-size: var(--v-small); }
+.compare__share input { flex: 1; min-width: 0; min-height: var(--v-control-height); accent-color: var(--v-accent); }
+.layers { display: grid; width: min(100%, var(--full)); margin-inline: auto; isolation: isolate; }
+.sight--actual .layers { width: var(--full); }
+.layers img { grid-area: 1 / 1; max-width: 100%; margin: 0; }
+.layers img:first-child { width: calc(100% * var(--before)); }
+.layers img:last-child { width: calc(100% * var(--after)); }
+/* The new version is uncovered from the right, as "Before – After" reads. */
+.layers[data-mode='slider'] img:first-child { clip-path: inset(0 0 0 var(--share)); }
+.layers[data-mode='slider'] img:last-child { clip-path: inset(0 calc(100% - var(--share)) 0 0); }
+.layers[data-mode='difference'] { background: #000; }
+.layers[data-mode='difference'] img:last-child { mix-blend-mode: difference; }
+
+/* What changed in a diagram, in words */
+.diagram-changes { display: grid; gap: var(--v-gap-small); }
+.diagram-changes ul { display: grid; gap: var(--v-gap-small); margin: 0; padding: 0; list-style: none; }
+.diagram-changes li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--v-gap-small); align-items: start; overflow-wrap: anywhere; }
+.change-what { color: var(--v-muted); }
+.change-sign { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--v-soft); font-weight: 700; line-height: 1; }
+.change-sign[data-type='added'] { background: var(--v-add-soft); color: var(--v-add); }
+.change-sign[data-type='removed'] { background: var(--v-del-soft); color: var(--v-del); }
+
+/* Written text. In a narrow space, what was replaced stands above its successor. */
+.md__page { min-width: 0; padding: var(--v-gap); border: 1px solid var(--v-line); border-radius: var(--v-radius); background: var(--v-ground); }
+.md-heads { display: none; }
+.md-row { outline-offset: 2px; }
+.md-row[data-type='same'] .md-cell--before { display: none; }
+.md-cell { min-width: 0; padding-inline: 12px; border-inline-start: 3px solid transparent; }
+.md-row[data-type='added'] .md-cell--before, .md-row[data-type='removed'] .md-cell--after { display: none; }
+.md-row:is([data-type='changed'], [data-type='removed']) .md-cell--before { border-inline-start: 3px dashed var(--v-del); background: var(--v-del-soft); }
+.md-row:is([data-type='changed'], [data-type='added']) .md-cell--after { border-inline-start-color: var(--v-add); background: var(--v-add-soft); }
+@container (min-width: 46rem) {
+  .md-heads, .md__page[data-both] .md-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-gap); }
+  .md-heads { padding: 0 12px var(--v-gap-small); font-size: var(--v-small); }
+  .md__page[data-both] .md-cell { display: block; }
+}
+.md mark { border-radius: 3px; background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.md-cell--before mark { text-decoration-line: line-through; }
+
+.md-text { padding-block: 6px; line-height: 1.6; overflow-wrap: anywhere; }
+.md-text > :first-child { margin-top: 0; }
+.md-text > :last-child { margin-bottom: 0; }
+.md-text :is(p, ul, ol, blockquote, pre) { margin: 0 0 0.6em; }
+.md-text :is(ul, ol) { padding-inline-start: 1.6em; }
+.md-text ul { list-style: disc; }
+.md-text ol { list-style: decimal; }
+.md-text [data-level] { margin: 0.4em 0; font-weight: 600; line-height: 1.3; }
+.md-text [data-level='1'] { font-size: 1.6em; }
+.md-text [data-level='2'] { font-size: 1.35em; }
+.md-text [data-level='3'] { font-size: 1.15em; }
+.md-text :is([data-level='4'], [data-level='5'], [data-level='6']) { font-size: 1em; }
+.md-text code { padding: 0.1em 0.35em; border-radius: 4px; background: var(--v-code); font-family: var(--v-mono); font-size: 0.9em; }
+.md-text pre { padding: 10px 12px; border-radius: var(--v-radius-small); background: var(--v-code); font-family: var(--v-mono); font-size: 0.9em; line-height: 1.5; white-space: pre-wrap; }
+.md-text pre code { padding: 0; background: none; font-size: 1em; }
+.md-text blockquote { padding-inline-start: 1em; border-inline-start: 3px solid var(--v-control); }
+.md-text hr { height: 1px; margin: 0.6em 0; border: 0; background: var(--v-control); }
+.md-text a[href] { color: var(--v-link); }
+.md-text img { max-width: 100%; height: auto; vertical-align: middle; }
+.md-text [data-external] { display: inline-block; padding: 0 0.5em; border: 1px dashed var(--v-control); border-radius: 4px; font-size: var(--v-small); }
+.md-text [data-table] { overflow-x: auto; }
+.md-text table { border-collapse: collapse; }
+.md-text :is(th, td) { padding: 4px 10px; border: 1px solid var(--v-control); text-align: start; }
+
+/* Lines being edited, in the place where they were shown */
+.editor { display: grid; border-block: 2px solid var(--v-accent); background: var(--v-ground); }
+.editor__field { display: grid; grid-template-columns: auto minmax(0, 1fr); max-height: 70vh; overflow-y: auto; }
+.editor__numbers, .editor textarea { margin: 0; padding: 6px 8px; border: 0; font: inherit; line-height: inherit; tab-size: 4; }
+.editor__numbers { min-width: 44px; border-inline-end: 1px solid var(--v-line); color: var(--v-muted); text-align: end; user-select: none; }
+.editor textarea { display: block; width: 100%; background: none; color: inherit; outline: 0; resize: none; overflow: auto hidden; white-space: pre; }
+.editor:has(textarea:focus-visible) { outline: 2px solid var(--v-accent); outline-offset: -2px; }
+.editor__actions { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; padding: var(--v-gap-small); border-top: 1px solid var(--v-line); font-family: var(--v-sans); }
+.editor__hint { color: var(--v-muted); font-size: var(--v-small); }
+
+@media (forced-colors: active) {
+  .md-row:not([data-type='same']) .md-cell, .change-sign { border: 1px solid; }
+  .sight { forced-color-adjust: none; }
+}

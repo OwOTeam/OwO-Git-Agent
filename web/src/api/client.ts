@@ -76,6 +76,7 @@ export const api = {
   post: <T = void>(path: string, body: unknown = {}) => request<T>('POST', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   remove: <T = void>(path: string) => request<T>('DELETE', path),
+  bytes: async (path: string, query?: Query) => (await send('GET', withQuery(path, query))).arrayBuffer(),
   /** As a `data:` address: an `<img>` cannot send the token itself. */
   picture: async (path: string, query?: Query) => {
     const blob = await (await send('GET', withQuery(path, query))).blob();

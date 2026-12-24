@@ -58,6 +58,10 @@ class Client {
     });
     const text = await response.text();
     const kind = response.headers.get('content-type') ?? '';
+    if (kind === 'application/octet-stream') {
+      expect(contract.paths[path][method].responses[200].content).toHaveProperty([kind]);
+      return { status: response.status, data: text, headers: response.headers };
+    }
     if (kind.startsWith('image/')) {
       expect(contract.paths[path][method].responses[200].content).toHaveProperty(['image/*']);
       return { status: response.status, data: null, headers: response.headers };
@@ -110,6 +114,13 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/status');
   const diff = await on('get', '/diff', { path: 'greeting.txt' });
   await on('get', '/diff', { path: 'new.txt', untracked: 'true' });
+  const old = await on('get', '/content', { path: 'greeting.txt', place: 'commit', commit: 'HEAD' });
+  expect(old.data).toContain('hello');
+  expect((await on('get', '/content', { path: 'new.txt', place: 'folder' })).data).toBe('1\n');
+  expect((await on('get', '/content', { path: 'new.txt', place: 'staged' })).data).toMatchObject({ code: '20410_file_missing' });
+  await on('post', '/edit', {}, { path: 'new.txt', first: 1, old: ['1'], new: ['2'] });
+  const stale = await on('post', '/edit', {}, { path: 'new.txt', first: 1, old: ['1'], new: ['3'] });
+  expect([stale.status, stale.data.code]).toEqual([409, '30207_file_changed']);
   await on('post', '/hunk', {}, { path: 'greeting.txt', fingerprint: diff.data.hunks[0].fingerprint, unstage: false });
   await on('post', '/unstage', {}, { paths: ['greeting.txt'] });
   await on('post', '/discard', {}, { tracked: ['greeting.txt'], untracked: ['new.txt'] });

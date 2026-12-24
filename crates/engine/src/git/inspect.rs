@@ -152,7 +152,8 @@ impl Git {
             let file = self.inside(path)?;
             let info = tokio::fs::symlink_metadata(&file).await?;
             if !info.is_file() || info.len() > MAX_FILE_BYTES {
-                return Ok(FileDiff::without_content(path, info.is_file()));
+                let version = format!("{}-{:?}", info.len(), info.modified().ok());
+                return Ok(FileDiff::without_content(path, info.is_file(), version));
             }
             return Ok(untracked_diff(path, &tokio::fs::read(&file).await?));
         }

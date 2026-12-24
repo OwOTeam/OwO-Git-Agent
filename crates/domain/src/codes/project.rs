@@ -116,6 +116,7 @@ pub(super) const CODES: &[Code] = &[
         "backup_other_branch",
         "The backup belongs to another branch",
     ),
+    code(30_211, "too_large", "The file is too large to be shown"),
     code(30_301, "nothing_staged", "No file is staged"),
     code(30_302, "ai_not_configured", "No model is set up"),
     code(30_303, "ai_no_model", "No model is selected"),

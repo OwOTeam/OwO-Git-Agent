@@ -3,6 +3,7 @@ import { api, toApiError } from '../api/client';
 import type { CommitDetail, CommitPage, FileDiff, Project, Status } from '../api/types';
 import { layoutGraph } from '../lib/graph';
 import { useResource } from '../lib/useResource';
+import { changedFile } from './content';
 import { useAction } from './shell';
 
 /** Commits page by page, with search and the lines of the graph. */
@@ -68,6 +69,16 @@ export function useCommitDetail(project: Project, id: string) {
   const diff = useResource(file ? `${id}:${file.path}` : null, () =>
     api.get<FileDiff>(`${base}/diff`, { path: file!.path, old_path: file!.old_path }),
   );
+  const parent = detail.data?.parents[0];
+  const changed =
+    file &&
+    diff.data &&
+    changedFile(
+      file,
+      parent ? { place: 'commit', commit: parent } : null,
+      { place: 'commit', commit: id },
+      diff.data.version,
+    );
   const [subject = '', ...rest] = (detail.data?.message ?? '').split('\n');
-  return { detail, file, setPath, diff, subject, body: rest.join('\n').trim() };
+  return { detail, file, changed, setPath, diff, subject, body: rest.join('\n').trim() };
 }

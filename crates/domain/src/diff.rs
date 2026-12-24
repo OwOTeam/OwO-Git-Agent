@@ -42,17 +42,20 @@ pub struct FileDiff {
     pub binary: bool,
     pub truncated: bool,
     pub hunks: Vec<Hunk>,
+    /// Changes whenever one of the two sides does, also for binary files.
+    pub version: String,
     #[serde(skip)]
     raw_header: Vec<u8>,
 }
 
 impl FileDiff {
     /// A file whose content is not shown, because it is no text or too large.
-    pub fn without_content(path: &str, too_large: bool) -> Self {
+    pub fn without_content(path: &str, too_large: bool, version: String) -> Self {
         FileDiff {
             path: path.to_owned(),
             binary: !too_large,
             truncated: too_large,
+            version,
             ..FileDiff::default()
         }
     }
@@ -72,6 +75,8 @@ impl FileDiff {
 pub fn parse_diff(path: &str, output: &[u8]) -> FileDiff {
     let mut file = FileDiff {
         path: path.to_owned(),
+        // For binary files, the header names both contents by their hash.
+        version: fingerprint(output),
         ..FileDiff::default()
     };
     let (mut old_no, mut new_no) = (0, 0);
@@ -129,6 +134,7 @@ pub fn untracked_diff(path: &str, content: &[u8]) -> FileDiff {
     let mut file = FileDiff {
         path: path.to_owned(),
         binary: is_binary(content),
+        version: fingerprint(content),
         ..FileDiff::default()
     };
     if file.binary || content.is_empty() {
@@ -171,7 +177,8 @@ pub fn fingerprint(bytes: &[u8]) -> String {
     format!("{hash:016x}")
 }
 
-fn display_text(raw_line: &[u8]) -> String {
+/// A line as it is shown: without its end, and always valid text.
+pub(crate) fn display_text(raw_line: &[u8]) -> String {
     String::from_utf8_lossy(raw_line)
         .trim_end_matches(['\n', '\r'])
         .to_owned()

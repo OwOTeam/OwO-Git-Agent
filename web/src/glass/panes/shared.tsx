@@ -1,7 +1,10 @@
-import { FileQuestion } from 'lucide-react';
+import { FileQuestion, Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ChangeKind, DiffLine, FileChange, FileDiff, Hunk, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { currentLines } from '../../lib/hunks';
+import type { Editing } from '../../logic/editing';
+import { LineEditor } from '../../features/LineEditor';
 import { FileIcon } from '../../parts/FileIcon';
 import { Btn, Empty } from '../kit';
 
@@ -66,9 +69,11 @@ interface DiffProps {
   diff: FileDiff;
   /** Label and action of the button on every part. */
   part?: { label: string; busy: string | null; run: (hunk: Hunk) => void };
+  /** Set where the lines can be changed right here. */
+  editing?: Editing;
 }
 
-export function Diff({ diff, part }: DiffProps) {
+export function Diff({ diff, part, editing }: DiffProps) {
   const { t } = useI18n();
   if (!diff.hunks.length) {
     const reason = diff.binary ? 'diff.binary' : diff.truncated ? 'diff.too_large' : 'diff.empty';
@@ -76,32 +81,50 @@ export function Diff({ diff, part }: DiffProps) {
   }
   return (
     <div className="card diff" tabIndex={0} role="region" aria-label={t('diff.label', { path: diff.path })}>
-      {diff.hunks.map((hunk) => (
+      {diff.hunks.map((hunk, at) => (
         <section key={hunk.fingerprint} className="part">
-          {(hunk.header || part) && (
+          {(hunk.header || part || editing) && (
             <div className="part-h">
               <span>{hunk.header}</span>
-              {part && (
-                <Btn small busy={part.busy === hunk.fingerprint} onClick={() => part.run(hunk)}>
-                  {part.label}
-                </Btn>
+              {/* One thing at a time: while editing, nothing else is offered. */}
+              {editing?.part == null && (
+                <div className="part-do">
+                  {editing && (
+                    <Btn small kind="quiet" icon={Pencil} title={t('edit.hint')} onClick={() => editing.start(at)}>
+                      {t('edit.start')}
+                    </Btn>
+                  )}
+                  {part && (
+                    <Btn small busy={part.busy === hunk.fingerprint} onClick={() => part.run(hunk)}>
+                      {part.label}
+                    </Btn>
+                  )}
+                </div>
               )}
             </div>
           )}
-          <table>
-            <tbody>
-              {hunk.lines.map((line, index) => (
-                <tr key={index} className={line.kind}>
-                  <td className="n">{line.old_no}</td>
-                  <td className="n">{line.new_no}</td>
-                  <td className="t">
-                    <span className="sign">{SIGNS[line.kind]}</span>
-                    {line.kind === 'no_newline' ? <em>{t('diff.no_newline')}</em> : line.text}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {editing?.part === at ? (
+            <LineEditor editing={editing} first={currentLines(hunk).first} />
+          ) : (
+            <table>
+              <tbody>
+                {hunk.lines.map((line, index) => (
+                  <tr
+                    key={index}
+                    className={line.kind}
+                    onDoubleClick={editing && line.kind !== 'removed' ? () => editing.start(at, index) : undefined}
+                  >
+                    <td className="n">{line.old_no}</td>
+                    <td className="n">{line.new_no}</td>
+                    <td className="t">
+                      <span className="sign">{SIGNS[line.kind]}</span>
+                      {line.kind === 'no_newline' ? <em>{t('diff.no_newline')}</em> : line.text}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
       ))}
       {diff.truncated && <p className="hint">{t('diff.truncated')}</p>}

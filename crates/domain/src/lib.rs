@@ -8,6 +8,7 @@ pub mod advice;
 pub mod codes;
 pub mod conflict;
 pub mod diff;
+pub mod edit;
 pub mod failure;
 pub mod history;
 pub mod logo;

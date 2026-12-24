@@ -2,19 +2,24 @@
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use owo_git_domain::diff::FileDiff;
 use owo_git_domain::status::Status;
-use owo_git_engine::git::Operation;
+use owo_git_engine::EngineError;
+use owo_git_engine::git::{Operation, Place};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{App, DONE, Done, Json, Reply, reply};
+use super::{ApiError, App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/projects/{id}/status", get(status))
         .route("/projects/{id}/diff", get(diff))
+        .route("/projects/{id}/content", get(content))
+        .route("/projects/{id}/edit", post(edit))
         .route("/projects/{id}/stage", post(stage))
         .route("/projects/{id}/unstage", post(unstage))
         .route("/projects/{id}/hunk", post(hunk))
@@ -53,6 +58,66 @@ async fn diff(
     let git = app.workspace.git(&id)?;
     let diff = git.file_diff(&query.path, query.staged, query.untracked);
     reply(diff.await?)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum PlaceName {
+    Folder,
+    Staged,
+    Commit,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContentQuery {
+    path: String,
+    place: PlaceName,
+    /// Only for the place `commit`.
+    commit: Option<String>,
+}
+
+/// The bytes of a file. The type is left open on purpose: a page from a
+/// repository must never run as a part of this interface.
+async fn content(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<ContentQuery>,
+) -> Result<Response, ApiError> {
+    let place = match (query.place, query.commit) {
+        (PlaceName::Folder, None) => Place::Folder,
+        (PlaceName::Staged, None) => Place::Staged,
+        (PlaceName::Commit, Some(commit)) => Place::Commit(commit),
+        _ => return Err(EngineError::new("bad_request", "place and commit").into()),
+    };
+    let git = app.workspace.git(&id)?;
+    let bytes = git.content(&query.path, &place).await?;
+    let headers = [
+        (header::CONTENT_TYPE, "application/octet-stream"),
+        (header::CACHE_CONTROL, "no-store"),
+    ];
+    Ok((headers, bytes).into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EditRequest {
+    path: String,
+    /// Number of the first line in `old`, counted from one.
+    first: usize,
+    old: Vec<String>,
+    new: Vec<String>,
+}
+
+async fn edit(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(body): Json<EditRequest>,
+) -> Done {
+    let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.edit_lines(&body.path, body.first, &body.old, &body.new)
+        .await?;
+    DONE
 }
 
 #[derive(Deserialize)]

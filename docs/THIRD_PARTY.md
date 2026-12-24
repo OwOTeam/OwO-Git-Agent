@@ -12,3 +12,14 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+预览功能使用下列组件，随界面一起分发：
+
+| 组件 | 版本 | 许可 |
+| --- | --- | --- |
+| [marked](https://github.com/markedjs/marked) | 18.4.4 | MIT，Copyright (c) 2018+ MarkedJS、2011-2018 Christopher Jeffrey，条款同上；其中 Markdown 的原始代码为 BSD 类许可，Copyright (c) 2004 John Gruber |
+| [DOMPurify](https://github.com/cure53/DOMPurify) | 3.5.2 | Apache-2.0 或 MPL-2.0，此处按 Apache-2.0 使用 |
+| [maxGraph](https://github.com/maxGraph/maxGraph) | 0.25.3 | Apache-2.0 |
+| [PDF.js](https://github.com/mozilla/pdf.js) | 6.5.438 | Apache-2.0；附带的字体和图片解码器各有许可，文件在程序的 `pdf/` 目录里 |
+
+Apache-2.0 全文：<https://www.apache.org/licenses/LICENSE-2.0>

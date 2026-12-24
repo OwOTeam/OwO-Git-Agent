@@ -3,6 +3,8 @@ import { api } from '../api/client';
 import type { FileChange, FileDiff, Hunk, Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
+import { changedFile } from './content';
+import { useEditing } from './editing';
 import { useAction, useShell } from './shell';
 
 interface Selection {
@@ -78,11 +80,31 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
       }),
     );
 
+  // What is staged can only be edited while the folder holds the same.
+  const alsoUnstaged = status.unstaged.some((item) => item.path === file?.path);
+  const { shown, editing } = useEditing({
+    project,
+    path: file?.path,
+    staged: Boolean(selection?.staged),
+    diff: diff.data,
+    allowed: Boolean(file) && !['deleted', 'type_changed'].includes(file!.kind) && !(selection!.staged && alsoUnstaged),
+    onSaved: () => Promise.all([refresh(), diff.reload()]),
+  });
+  const head = status.head ? { place: 'commit' as const, commit: status.head } : null;
+
   return {
     clean: !first,
     selection,
     select: (path: string, staged: boolean) => setChosen({ path, staged }),
-    diff,
+    diff: { ...diff, data: shown },
+    editing,
+    /** Both versions of the selected file, for previews. */
+    file:
+      file &&
+      shown &&
+      (selection!.staged
+        ? changedFile(file, head, { place: 'staged' }, shown.version)
+        : changedFile(file, { place: 'staged' }, { place: 'folder' }, shown.version)),
     busy,
     stage: (files: FileChange[]) => move(files, true),
     unstage: (files: FileChange[]) => move(files, false),

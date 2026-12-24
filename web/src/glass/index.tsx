@@ -3,6 +3,8 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/shell.css';
 import './styles/git.css';
+import '../features/preview/preview.css';
+import './styles/preview.css';
 import { FullProblem, SignedOut } from './kit';
 import { Main } from './Main';
 import '../parts/parts.css';

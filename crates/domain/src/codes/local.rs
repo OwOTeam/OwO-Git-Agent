@@ -92,4 +92,5 @@ pub(super) const CODES: &[Code] = &[
         "The signing key is not on this computer",
     ),
     code(20_409, "unknown_skill", "The skill does not exist"),
+    code(20_410, "file_missing", "The file does not exist there"),
 ];

@@ -109,6 +109,8 @@ export interface FileDiff {
   binary: boolean;
   truncated: boolean;
   hunks: Hunk[];
+  /** Changes whenever one of the two sides does. */
+  version: string;
 }
 
 export interface Commit {

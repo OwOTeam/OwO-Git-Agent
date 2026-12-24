@@ -661,6 +661,127 @@
     }
    }
   },
+  "/projects/{id}/content": {
+   "get": {
+    "summary": "Bytes of a file at one point",
+    "operationId": "getProjectsIdContent",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "folder",
+        "staged",
+        "commit"
+       ]
+      }
+     },
+     {
+      "name": "commit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {}
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/edit": {
+   "post": {
+    "summary": "Replace lines of a file in the working folder",
+    "operationId": "postProjectsIdEdit",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "first",
+         "old",
+         "new"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "first": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "old": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "new": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/stage": {
    "post": {
     "summary": "Stage files",
@@ -4260,7 +4381,8 @@
      "path",
      "binary",
      "truncated",
-     "hunks"
+     "hunks",
+     "version"
     ],
     "properties": {
      "path": {
@@ -4340,6 +4462,9 @@
         }
        }
       }
+     },
+     "version": {
+      "type": "string"
      }
     }
    },
