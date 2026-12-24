@@ -18,6 +18,7 @@ import { FileTree } from '../features/files/FileTree';
 import { describeSummary, useClosedGroups, useTreeOpen } from '../logic/projects';
 import { useShell } from '../logic/shell';
 import { useSidebarMenus } from '../logic/sidebarMenus';
+import { useUpdate } from '../logic/update';
 import { ProjectStates } from '../parts/ProjectStates';
 import { StandingMark } from '../parts/Standing';
 import { ProjectLogo } from '../features/pictures';
@@ -58,6 +59,7 @@ export function Side({
 }: Props) {
   const { t, language } = useI18n();
   const { openSettings } = useShell();
+  const { fresh } = useUpdate();
   const [query, setQuery] = useState('');
   const folded = useClosedGroups();
   const tree = useTreeOpen();
@@ -83,8 +85,9 @@ export function Side({
         <IconBtn icon={FolderPlus} label={t('sidebar.add')} onClick={onAdd} />
         <IconBtn
           icon={Settings2}
-          label={t('settings.title')}
+          label={fresh ? t('update.settings', { version: fresh }) : t('settings.title')}
           data-tour="settings"
+          data-news={fresh ?? undefined}
           onClick={() => openSettings('general')}
         />
         <IconBtn icon={X} label={t('sidebar.close')} className="narrow" onClick={onClose} />

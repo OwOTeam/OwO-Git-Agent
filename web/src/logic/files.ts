@@ -6,6 +6,7 @@ import { announce, useChanged } from '../lib/changed';
 import { fileLines, readText, stamp, unify } from '../lib/lines';
 import { buildTree, findFiles, foldersOf, visibleRows, type TreeRow } from '../lib/tree';
 import { useResource } from '../lib/useResource';
+import { keepsText } from '../lib/unsaved';
 import { readFile } from './content';
 import { useAction, useShell } from './shell';
 
@@ -80,6 +81,7 @@ interface Draft {
 /** Kept when something else is opened, so nothing typed is lost. */
 const drafts = new Map<string, Draft>();
 export const hasDraft = (key: string) => drafts.has(key);
+keepsText(() => drafts.size > 0);
 
 /** Large files are shown but not looked at again every few seconds. */
 const SMALL = 1_000_000;

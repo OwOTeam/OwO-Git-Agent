@@ -7,6 +7,7 @@ import { freshCommits, freshFailures, waitingFor } from '../lib/news';
 import type { Workspace } from './Root';
 import { isOver } from './runs';
 import { useShell } from './shell';
+import { useUpdate } from './update';
 
 /** While the window is hidden, the usual lists stand still. */
 const HIDDEN_EVERY = 60_000;
@@ -25,6 +26,7 @@ export function DesktopLink({ workspace }: { workspace: Workspace }) {
 function useWindow({ projects, summaries, refresh, reload, select }: Workspace) {
   const { t } = useI18n();
   const { settings, saveSettings, ask } = useShell();
+  const { fresh } = useUpdate();
   const { keep_in_tray: keep } = settings;
   const asking = useRef(false);
   useEffect(() => desktop?.setClosing(keep === null ? null : keep ? 'tray' : 'quit'), [keep]);
@@ -36,10 +38,15 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
         show: t('desktop.show'),
         fetch: t('desktop.fetch'),
         quit: t('desktop.quit'),
-        state: waiting ? t('desktop.waiting', { count: waiting }) : t('desktop.calm'),
+        state: [
+          waiting ? t('desktop.waiting', { count: waiting }) : t('desktop.calm'),
+          fresh && t('update.found', { version: fresh }),
+        ]
+          .filter(Boolean)
+          .join(' · '),
         waiting,
       }),
-    [waiting, t],
+    [waiting, fresh, t],
   );
 
   const answer = async (asked: Asked) => {

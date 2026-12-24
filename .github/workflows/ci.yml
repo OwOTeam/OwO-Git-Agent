@@ -55,6 +55,13 @@ jobs:
       - run: cargo build --release --locked
       - run: npm --prefix desktop ci && npm --prefix desktop run pack
         shell: bash
+      - name: An installed program updates itself, together with its window
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          OWO_TEST_MAY_INSTALL: 1
+          OWO_TEST_SHELL: ${{ github.workspace }}/desktop/out/shell
+        run: cargo test --locked -p owo-git-agent --test update
       - name: Install, start, ask for a link, remove
         shell: bash
         run: |

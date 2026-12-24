@@ -2,45 +2,58 @@
 //! terminal is free again and the next start is faster.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
 
+use crate::cli::OpenOptions;
 use crate::client::{self, Running};
 use crate::{desktop, logging, window};
 
 const START_TRIES: u32 = 100;
 const TRY_EVERY: Duration = Duration::from_millis(100);
 
-pub async fn open(port: u16, path: Option<&Path>, browser_tab: bool) -> Result<()> {
+pub async fn open(port: u16, options: &OpenOptions) -> Result<()> {
     // Relative to where the command was typed, not to where the service runs.
-    let path = path.map(std::path::absolute).transpose()?;
+    let path = options.path.as_deref().map(std::path::absolute);
+    let path = path.transpose()?;
     let home = Home::locate()?;
+    if options.wait {
+        // If it does not come, it is started below.
+        let _ = wait_for_service(port, &home).await;
+    }
     if matches!(client::find(port).await?, Running::No) {
-        start_service(port)?;
+        start(&std::env::current_exe()?, port)?;
         wait_for_service(port, &home).await?;
     }
     let url = client::link(port, &home, path.as_deref()).await?;
-    if !browser_tab && desktop::show(&url, &home).await {
+    let shown = !options.browser && desktop::show(&url, &home, options.in_tray).await;
+    if shown || options.in_tray {
         return Ok(());
     }
-    window::show(&url, browser_tab, &home)
+    window::show(&url, options.browser, &home)
 }
 
-/// Starts this program again as the service, independent of this process.
-fn start_service(port: u16) -> Result<()> {
-    let mut command = Command::new(std::env::current_exe()?);
+/// Starts a program as the service, independent of this process.
+pub fn start(program: &Path, port: u16) -> Result<Child> {
+    let mut command = Command::new(program);
+    command.args(["serve", "--port", &port.to_string()]);
+    detach(&mut command);
+    Ok(command.spawn()?)
+}
+
+/// For something that goes on after this process has ended.
+pub fn detach(command: &mut Command) {
     command
-        .args(["serve", "--port", &port.to_string()])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        // Ctrl+C in the terminal must not reach the service.
+        // Ctrl+C in the terminal must not reach it.
         command.process_group(0);
     }
     #[cfg(windows)]
@@ -51,8 +64,6 @@ fn start_service(port: u16) -> Result<()> {
         // Without this a console window would stay open.
         command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
-    command.spawn()?;
-    Ok(())
 }
 
 async fn wait_for_service(port: u16, home: &Home) -> Result<()> {

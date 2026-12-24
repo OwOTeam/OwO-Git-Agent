@@ -19,18 +19,39 @@ pub enum Running {
 
 /// Finds out who listens on the port. Another program there is an error.
 pub async fn find(port: u16) -> Result<Running> {
+    let version = version(port).await?;
+    Ok(version.map_or(Running::No, |_| Running::Yes))
+}
+
+/// Version of the service, if it runs.
+pub async fn version(port: u16) -> Result<Option<String>> {
     let request = client()?.get(format!("http://127.0.0.1:{port}/api/v1/health"));
     let response = match request.send().await {
         Ok(response) => response,
-        Err(error) if error.is_connect() => return Ok(Running::No),
+        Err(error) if error.is_connect() => return Ok(None),
         Err(error) => return Err(EngineError::new("port_in_use", error.to_string())),
     };
     let body: Value = response.json().await.unwrap_or_default();
     if body["app"] == APP_NAME {
-        Ok(Running::Yes)
+        Ok(Some(
+            body["version"].as_str().unwrap_or_default().to_owned(),
+        ))
     } else {
         Err(EngineError::new("port_in_use", port.to_string()))
     }
+}
+
+/// Asks the service to end. It finishes what it is doing first.
+#[cfg_attr(windows, allow(dead_code))]
+pub async fn quit(port: u16, home: &Home) -> Result<()> {
+    let token = read_token(home)?.ok_or_else(|| EngineError::code("signed_out"))?;
+    client()?
+        .post(format!("http://127.0.0.1:{port}/api/v1/quit"))
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|error| EngineError::new("not_running", error.to_string()))?;
+    Ok(())
 }
 
 pub async fn link(port: u16, home: &Home, path: Option<&Path>) -> Result<String> {

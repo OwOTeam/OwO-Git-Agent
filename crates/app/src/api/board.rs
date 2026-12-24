@@ -150,7 +150,7 @@ async fn summarize(
     Extension(trace): Extension<TraceId>,
     Json(body): Json<SummaryRequest>,
 ) -> Response {
-    stream(trace, async move |progress| {
+    stream(app.answers.clone(), trace, async move |progress| {
         let board = app.workspace.summarize_board(&id, body.language, &progress);
         board.await
     })

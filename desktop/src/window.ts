@@ -8,7 +8,7 @@ export const BAR = 36;
 const ALLOWED = ['notifications', 'clipboard-sanitized-write', 'clipboard-read', 'fullscreen'];
 
 /** The window with the interface, which may only show pages of the service. */
-export function createWindow(origin: string): BrowserWindow {
+export function createWindow(origin: string, hidden: boolean): BrowserWindow {
   const { window: before = {} } = recall();
   const wayland = process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY);
   // Wayland does not tell a window where it is, and does not let it choose.
@@ -39,8 +39,13 @@ export function createWindow(origin: string): BrowserWindow {
       spellcheck: false,
     },
   });
-  if (before.maximized) window.maximize();
-  window.once('ready-to-show', () => window.show());
+  if (hidden) {
+    // Maximizing would show it.
+    if (before.maximized) window.once('show', () => window.maximize());
+  } else {
+    if (before.maximized) window.maximize();
+    window.once('ready-to-show', () => window.show());
+  }
   keepPlace(window);
   keepInside(window, origin);
   return window;

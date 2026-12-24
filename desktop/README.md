@@ -17,6 +17,16 @@ npm run pack              # 打包到 out/shell
 OWO_SHELL_TEST=1 xvfb-run -a npm --prefix ../web run e2e -- --project=glass e2e/electron.spec.ts
 ```
 
+外壳由 `owo-git-agent` 启动，参数写在 `crates/app/src/desktop.rs`：
+
+| 参数 | 作用 |
+| --- | --- |
+| `--link=…` | 要显示的服务地址，带登录码 |
+| `--program=…` | 主程序的位置，从程序坞直接打开时用 |
+| `--data=…` | 窗口自己的数据文件夹 |
+| `--in-tray` | 只出现在托盘，开机自启时用 |
+| `--leave` | 让已打开的窗口退出，更新时用。退出码 3 表示刚才有窗口 |
+
 | 文件 | 内容 |
 | --- | --- |
 | `src/main.ts` | 启动、单实例、关闭和退出 |

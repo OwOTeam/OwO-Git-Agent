@@ -34,6 +34,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await api.call('post', '/links', {}, {});
   const settings = await api.call('get', '/settings');
   await api.call('put', '/settings', {}, { ...settings.data, default_provider: 'custom', fetch_minutes: 0 });
+  await useProgram(api, outside);
   const removed = await api.call('delete', '/projects/{id}', { id: added.data[1].repo.id });
   await api.call('post', '/projects/restore', {}, removed.data);
   await api.call('put', '/projects/{id}', { id }, { ...added.data[0].repo, pinned: true });
@@ -347,4 +348,18 @@ async function useGitHub(on: On, outside: Outside) {
   const old = await on('post', '/github/pulls/{number}/merge', { number: '13' }, { method: 'merge', commit: 'old' });
   expect(old.data).toMatchObject({ code: '30126_github_outdated' });
   await on('post', '/github/pulls/{number}/merge', { number: '13' }, { method: 'merge', commit: 'c0ffee', delete_branch: true });
+}
+
+/** New versions, and the start with the system. The program under test is not installed. */
+async function useProgram(api: Client, outside: Outside) {
+  expect((await api.call('get', '/update')).data).toMatchObject({ found: null, can_install: false });
+  outside.latest = { tag_name: 'v99.0.0', body: 'Better', published_at: '2026-12-24T09:00:00Z', assets: [] };
+  const { data } = await api.call('post', '/update/check');
+  expect(data).toMatchObject({ found: { version: '99.0.0', archive: null }, told: false, can_install: false });
+  await api.call('post', '/update/seen');
+  expect((await api.call('get', '/update')).data.told).toBe(true);
+  expect((await api.call('post', '/update/install')).data.code).toMatch(/_update_not_possible$/);
+  await api.call('delete', '/update/install');
+  expect((await api.call('get', '/autostart')).data).toEqual({ available: false, on: false });
+  expect((await api.call('put', '/autostart', {}, { on: true })).status).toBeGreaterThanOrEqual(400);
 }

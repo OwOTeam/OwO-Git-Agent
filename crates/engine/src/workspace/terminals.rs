@@ -88,6 +88,12 @@ impl Workspace {
         Ok(())
     }
 
+    /// Whether a shell still runs, in any project.
+    pub fn has_running_terminals(&self) -> bool {
+        let open = lock(&self.terminals.0);
+        open.values().any(|open| open.terminal.is_running())
+    }
+
     /// Before the service stops: it waits for open answers, and the output of a
     /// terminal has no end of its own.
     pub fn close_all_terminals(&self) {

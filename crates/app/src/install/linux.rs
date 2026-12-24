@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use owo_git_engine::Result;
 
+use super::autostart::{COMMAND, write_or_remove};
 use super::{Folders, NAME, icon, remove_file, replace_program, write};
 
 struct Places {
@@ -41,6 +42,37 @@ pub fn uninstall(folders: &Folders) -> Result<()> {
     Ok(())
 }
 
+/// As the desktops describe it: https://specifications.freedesktop.org/autostart-spec/
+pub fn start_entry(_home: &Path, config: &Path) -> PathBuf {
+    config.join("autostart/owo-git-agent.desktop")
+}
+
+/// Settings of a desktop turn an entry off without deleting it.
+pub fn starts(entry: &Path) -> Result<bool> {
+    let text = match std::fs::read_to_string(entry) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        text => text?,
+    };
+    let off = ["Hidden=true", "X-GNOME-Autostart-enabled=false"];
+    Ok(!text.lines().any(|line| off.contains(&line.trim())))
+}
+
+pub fn set_start(entry: &Path, program: Option<&PathBuf>) -> Result<()> {
+    let content = program.map(|program| {
+        format!(
+            "[Desktop Entry]\n\
+             Type=Application\n\
+             Name={NAME}\n\
+             Exec=\"{}\" {}\n\
+             Icon=owo-git-agent\n\
+             Terminal=false\n",
+            program.display(),
+            COMMAND.join(" ")
+        )
+    });
+    write_or_remove(entry, content)
+}
+
 fn menu_entry(program: &Path) -> String {
     format!(
         "[Desktop Entry]\n\
@@ -62,6 +94,27 @@ fn menu_entry(program: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn starts_with_the_system_until_it_is_turned_off() {
+        let folder = tempfile::tempdir().unwrap();
+        let entry = start_entry(Path::new("/"), folder.path());
+        assert!(!starts(&entry).unwrap());
+        let program = PathBuf::from("/home/my name/owo-git-agent");
+        set_start(&entry, Some(&program)).unwrap();
+        assert!(starts(&entry).unwrap());
+        let text = std::fs::read_to_string(&entry).unwrap();
+        assert!(text.contains("\nExec=\"/home/my name/owo-git-agent\" open --in-tray\n"));
+        // What the settings of GNOME add.
+        std::fs::write(&entry, text + "X-GNOME-Autostart-enabled=false\n").unwrap();
+        assert!(!starts(&entry).unwrap());
+        set_start(&entry, Some(&program)).unwrap();
+        assert!(starts(&entry).unwrap());
+        for _ in 0..2 {
+            set_start(&entry, None).unwrap();
+            assert!(!starts(&entry).unwrap());
+        }
+    }
 
     #[test]
     fn installs_updates_and_removes() {

@@ -9,6 +9,7 @@ import { ContextMenu } from '../features/ContextMenu';
 import { DropArea } from '../features/DropArea';
 import { Guide } from '../features/guide/Guide';
 import { Tools } from '../features/tools/Tools';
+import { Restart } from '../features/Restart';
 import { KitProvider } from '../parts/kit';
 import { AddProjects } from './components/AddProjects';
 import { Notices } from './components/Notices';
@@ -131,6 +132,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
       <Notices />
       <ContextMenu />
       <DropArea workspace={workspace} />
+      <Restart />
     </KitProvider>
   );
 }

@@ -14,14 +14,14 @@ use super::TestRepo;
 pub struct Answer {
     pub status: u16,
     pub headers: Vec<(&'static str, String)>,
-    pub body: String,
+    pub body: Vec<u8>,
 }
 
 pub fn answer(status: u16, body: Value) -> Answer {
     Answer {
         status,
         headers: Vec::new(),
-        body: body.to_string(),
+        body: body.to_string().into(),
     }
 }
 
@@ -63,8 +63,9 @@ impl FakeHub {
                 for (name, value) in headers {
                     head.push_str(&format!("{name}: {value}\r\n"));
                 }
-                let whole = format!("{head}connection: close\r\n\r\n{body}");
-                let _ = socket.write_all(whole.as_bytes()).await;
+                head.push_str("connection: close\r\n\r\n");
+                let whole = [head.into_bytes(), body].concat();
+                let _ = socket.write_all(&whole).await;
             }
         });
         FakeHub { url, seen }

@@ -127,4 +127,24 @@ pub(super) const CODES: &[Code] = &[
         "claude_failed",
         "The Claude app could not open the conversation",
     ),
+    code(
+        40_601,
+        "update_unreachable",
+        "The place with new versions cannot be reached",
+    ),
+    code(
+        40_602,
+        "update_failed",
+        "The new version could not be downloaded",
+    ),
+    code(
+        40_603,
+        "update_not_signed",
+        "The signature of the new version is missing or wrong",
+    ),
+    code(
+        40_604,
+        "update_incomplete",
+        "Something is missing in the new version",
+    ),
 ];

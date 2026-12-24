@@ -13,6 +13,7 @@ mod hosting;
 mod integration;
 mod logo;
 mod past;
+mod program;
 mod projects;
 mod remotes;
 mod rewrite;
@@ -36,6 +37,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Router, middleware};
+use owo_git_domain::release::own;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::Workspace;
 use serde::Deserialize;
@@ -48,6 +50,7 @@ use crate::access::{Access, check_address, require_token};
 use crate::client::APP_NAME;
 use crate::replay::{Replays, replay};
 use crate::trace::{status_of, trace};
+use crate::update::{Running, Updater};
 
 /// A resolved file is sent back as a whole.
 pub const MAX_BODY: usize = 16 * 1024 * 1024;
@@ -61,17 +64,29 @@ pub struct App {
     pub stop: Arc<Notify>,
     /// Changes that are being carried out.
     pub work: TaskTracker,
+    /// Answers of models that are being streamed.
+    pub answers: TaskTracker,
+    pub updater: Arc<Updater>,
     pub replays: Arc<Replays>,
 }
 
 impl App {
     pub fn new(workspace: Arc<Workspace>, access: Arc<Access>, port: u16) -> Self {
+        let stop: Arc<Notify> = Arc::default();
+        let (work, answers) = (TaskTracker::new(), TaskTracker::new());
+        let running = Running {
+            work: work.clone(),
+            answers: answers.clone(),
+            stop: Arc::clone(&stop),
+        };
         App {
+            updater: Arc::new(Updater::new(Arc::clone(&workspace), running)),
             workspace,
             access,
             port,
-            stop: Arc::default(),
-            work: TaskTracker::new(),
+            stop,
+            work,
+            answers,
             replays: Arc::default(),
         }
     }
@@ -84,6 +99,7 @@ pub fn router(app: App) -> Router {
         .merge(chats::routes())
         .merge(history::routes())
         .merge(past::routes())
+        .merge(program::routes())
         .merge(rewrite::routes())
         .merge(remotes::routes())
         .merge(talks::routes())
@@ -105,6 +121,7 @@ pub fn router(app: App) -> Router {
         .route("/links", post(create_link))
         .route("/quit", post(quit))
         .layer(middleware::from_fn_with_state(app.clone(), replay))
+        .layer(middleware::from_fn_with_state(app.clone(), notice_page))
         .layer(middleware::from_fn_with_state(app.clone(), require_token));
     let api = Router::new()
         .route("/health", get(health))
@@ -135,8 +152,17 @@ async fn finish_changes(State(app): State<App>, request: Request, next: Next) ->
     }
 }
 
+/// A page that somebody can see says so with every request. Meanwhile, no new
+/// version is installed by itself.
+async fn notice_page(State(app): State<App>, request: Request, next: Next) -> Response {
+    if request.headers().contains_key("x-owo-visible") {
+        app.updater.somebody_is_here();
+    }
+    next.run(request).await
+}
+
 async fn health() -> axum::Json<Value> {
-    axum::Json(json!({ "app": APP_NAME, "version": env!("CARGO_PKG_VERSION") }))
+    axum::Json(json!({ "app": APP_NAME, "version": own() }))
 }
 
 #[derive(Deserialize)]

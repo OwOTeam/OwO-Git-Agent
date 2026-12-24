@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { FileDiff, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { currentLines, offsetOf, toLines, type Part } from '../lib/hunks';
+import { keepsText } from '../lib/unsaved';
 import { useAgree } from './agree';
 import { useAction, useShell } from './shell';
 
@@ -19,6 +20,7 @@ interface Draft {
 
 /** Kept when another file or view is opened, so nothing typed is lost. */
 const drafts = new Map<string, Draft>();
+keepsText(() => drafts.size > 0);
 
 export interface Editing {
   /** The part being edited, by its place in the difference. */

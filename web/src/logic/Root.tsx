@@ -18,6 +18,7 @@ import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
 import { ShellProvider, useShell } from './shell';
 import { ToolsProvider, useTools } from './tools';
+import { UpdateProvider } from './update';
 
 /** What an interface has to provide. Everything else is shared. */
 export interface InterfaceParts {
@@ -158,12 +159,14 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
         <ToolsProvider>
           <GuideProvider>
             <Shortcuts project={project} onSwitch={() => setDialog('switch')}>
-              <QuotaProvider>
-                {desktop && <DesktopLink workspace={workspace} />}
-                <OpenFileProvider value={workspace.openFile}>
-                  <Main workspace={workspace} />
-                </OpenFileProvider>
-              </QuotaProvider>
+              <UpdateProvider>
+                <QuotaProvider>
+                  {desktop && <DesktopLink workspace={workspace} />}
+                  <OpenFileProvider value={workspace.openFile}>
+                    <Main workspace={workspace} />
+                  </OpenFileProvider>
+                </QuotaProvider>
+              </UpdateProvider>
             </Shortcuts>
           </GuideProvider>
         </ToolsProvider>

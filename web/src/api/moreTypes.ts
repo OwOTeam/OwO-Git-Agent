@@ -279,3 +279,47 @@ export interface QuotaChange {
   /** Counts from now on, for example after paying in. */
   restart: boolean;
 }
+
+export interface Candidate {
+  path: string;
+  added: boolean;
+}
+
+/** New versions of this program: tell me, install them by themselves, or do not look. */
+export type Updates = 'ask' | 'auto' | 'never';
+
+export interface NewVersion {
+  version: string;
+  /** Markdown */
+  notes: string;
+  page: string;
+  published_at: string | null;
+  archive: { package: string; name: string; url: string; signature_url: string; size: number } | null;
+}
+
+export type UpdateProgress =
+  | { stage: 'downloading'; received: number; total: number }
+  | { stage: 'waiting'; reasons: ('git' | 'answers' | 'terminals' | 'page')[] }
+  | { stage: 'restarting' };
+
+export interface Update {
+  /** Of the service that is running. */
+  version: string;
+  checked_at: string | null;
+  found: NewVersion | null;
+  /** The user knows of `found`. */
+  told: boolean;
+  /** How the last installation went. */
+  result: { version: string; succeeded: boolean; seen: boolean } | null;
+  /** Otherwise it has to be downloaded by hand. */
+  can_install: boolean;
+  progress: UpdateProgress | null;
+  /** Why the last try ended before anything was replaced. */
+  problem: { code: string; detail: string } | null;
+}
+
+export interface Autostart {
+  /** Only an installed program can be started by the system. */
+  available: boolean;
+  on: boolean;
+}

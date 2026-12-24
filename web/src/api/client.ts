@@ -1,3 +1,4 @@
+import { hasUnsavedText } from '../lib/unsaved';
 import type { ErrorBody } from './types';
 
 /** An error from the service. The interface translates `code`. */
@@ -48,6 +49,8 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers['content-type'] = 'application/json';
+  // Nothing is updated by itself while somebody looks at the page or has typed something.
+  if (document.visibilityState === 'visible' || hasUnsavedText()) headers['x-owo-visible'] = 'yes';
   if (method === 'POST') headers['idempotency-key'] = crypto.randomUUID();
   const options = { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal };
   let response: Response;

@@ -37,6 +37,8 @@ libbz2-rs-sys = { opt-level = 3 }
 lzma-rust2 = { opt-level = 3 }
 md-5 = { opt-level = 3 }
 miniz_oxide = { opt-level = 3 }
+minisign = { opt-level = 3 }
+minisign-verify = { opt-level = 3 }
 pbkdf2 = { opt-level = 3 }
 ppmd-rust = { opt-level = 3 }
 ruzstd = { opt-level = 3 }

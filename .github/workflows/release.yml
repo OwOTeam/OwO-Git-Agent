@@ -1,5 +1,6 @@
 # A tag such as v0.2.0 builds the program for all systems and prepares a draft
-# release with checksums. A person reads it and publishes it.
+# release with checksums. The owner signs it with `scripts/sign_release.sh`, reads
+# it and publishes it. Without the signature no installed program updates to it.
 name: Release
 on:
   push:

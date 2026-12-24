@@ -12,6 +12,7 @@ import { ProviderKeys } from '../../features/ProviderKeys';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { UsageSettings } from '../../features/usage/UsageSettings';
+import { UpdateSettings } from '../../features/UpdateSettings';
 import { Btn, Field, Loading, Problem, Seg } from '../kit';
 
 export function SettingsPanel() {
@@ -145,6 +146,7 @@ function General() {
         </Row>
       </div>
       <DesktopSettings />
+      <UpdateSettings />
       <div className="card">
         <Row label={t('settings.guide')} hint={t('settings.guide_hint')}>
           <Btn

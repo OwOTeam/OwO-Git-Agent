@@ -153,6 +153,7 @@ circle.lane--5 { fill: var(--color-lane-5); }
 .choice-row { display: flex; gap: var(--space-md); align-items: center; justify-content: space-between; min-height: var(--row); }
 .choice-row > span { display: grid; min-width: 0; }
 .choice-row > .button { flex: none; }
+.choice-row > select { flex: none; width: auto; max-width: 60%; }
 .note-row { display: flex; gap: var(--space-sm); align-items: flex-start; }
 .note-row > svg { flex: none; margin-top: 3px; color: var(--color-warning-ink); }
 .note-row > div { min-width: 0; overflow-wrap: anywhere; }

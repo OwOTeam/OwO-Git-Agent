@@ -1,0 +1,141 @@
+import { Download, RefreshCw, X } from 'lucide-react';
+import { ApiError, api } from '../api/client';
+import type { Autostart, NewVersion, Update, UpdateProgress, Updates } from '../api/types';
+import { useI18n } from '../i18n';
+import { useResource } from '../lib/useResource';
+import { useAction, useShell } from '../logic/shell';
+import { useUpdate } from '../logic/update';
+import { useKit } from '../parts/kit';
+import { OutLink } from '../parts/OutLink';
+import { Prose } from './preview/Prose';
+
+const MODES: Updates[] = ['ask', 'auto', 'never'];
+
+/** How the program starts, and how it gets newer. */
+export function UpdateSettings() {
+  const { t, ago } = useI18n();
+  const { settings, saveSettings } = useShell();
+  const { Button, Card, Choice, names } = useKit();
+  const { update, busy, check } = useUpdate();
+  if (!update) return null;
+  const { found, progress, checked_at: checked } = update;
+  const state = found
+    ? t('update.found', { version: found.version })
+    : checked
+      ? t('update.current', { ago: ago(checked) })
+      : t('update.never_checked');
+  return (
+    <Card title={t('update.title')}>
+      <Choice label={t('update.version', { version: update.version })} hint={<span role="status">{state}</span>}>
+        <Button icon={RefreshCw} busy={busy === 'check'} disabled={Boolean(progress)} onClick={check}>
+          {t('update.check')}
+        </Button>
+      </Choice>
+      {found && <Found found={found} update={update} />}
+      <Choice label={t('update.mode')} hint={t(`update.mode_${settings.updates}_hint`)}>
+        <select
+          className={names.input}
+          aria-label={t('update.mode')}
+          value={settings.updates}
+          onChange={({ target }) => void saveSettings({ updates: target.value as Updates })}
+        >
+          {MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {t(`update.mode_${mode}`)}
+            </option>
+          ))}
+        </select>
+      </Choice>
+      <StartsAlone />
+    </Card>
+  );
+}
+
+function Found({ found, update }: { found: NewVersion; update: Update }) {
+  const { t } = useI18n();
+  const { Button, Disclose, Problem, names } = useKit();
+  const { busy, install } = useUpdate();
+  const { problem, progress } = update;
+  return (
+    <div className="update-found">
+      {found.notes.trim() && (
+        <Disclose summary={t('update.notes')}>
+          <Prose text={found.notes} />
+        </Disclose>
+      )}
+      {problem && !progress && <Problem error={new ApiError(problem.code, problem.detail)} />}
+      {progress ? (
+        <Progress progress={progress} version={found.version} />
+      ) : update.can_install ? (
+        <div className={names.row}>
+          <Button kind="primary" icon={Download} busy={busy === 'install'} onClick={install}>
+            {t('update.install')}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <p className={names.muted}>{t('update.by_hand')}</p>
+          <div>
+            <OutLink href={found.page}>{t('update.page')}</OutLink>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Progress({ progress, version }: { progress: UpdateProgress; version: string }) {
+  const { t, size } = useI18n();
+  const { Button, names } = useKit();
+  const { busy, cancel } = useUpdate();
+  if (progress.stage === 'restarting') return null;
+  const loading = progress.stage === 'downloading';
+  const share = loading && progress.total ? Math.min(progress.received / progress.total, 1) : 1;
+  return (
+    <>
+      <p>{loading ? t('update.downloading', { version }) : t('update.waiting')}</p>
+      {loading ? (
+        <>
+          <progress className="update-bar" value={share} aria-label={t('update.downloading', { version })} />
+          <p className={names.muted}>
+            {size(progress.received)} / {size(progress.total)}
+          </p>
+        </>
+      ) : (
+        <ul className="update-reasons">
+          {progress.reasons.map((reason) => (
+            <li key={reason}>{t(`update.waits_${reason}`)}</li>
+          ))}
+        </ul>
+      )}
+      <div className={names.row}>
+        <Button icon={X} busy={busy === 'cancel'} onClick={cancel}>
+          {t('update.cancel')}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function StartsAlone() {
+  const { t } = useI18n();
+  const { names } = useKit();
+  const { busy, run } = useAction();
+  const { data, reload } = useResource('autostart', () => api.get<Autostart>('/autostart'));
+  if (!data?.available) return null;
+  return (
+    <div>
+      <label className={names.check}>
+        <input
+          type="checkbox"
+          checked={data.on}
+          disabled={busy !== null}
+          onChange={({ target }) => void run('autostart', () => api.put('/autostart', { on: target.checked })).finally(reload)}
+        />
+        {t('update.autostart')}
+      </label>
+      <p className={names.muted}>{t('update.autostart_hint')}</p>
+    </div>
+  );
+}
+

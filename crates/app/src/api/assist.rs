@@ -31,7 +31,7 @@ async fn commit_message(
     Extension(trace): Extension<TraceId>,
     Json(body): Json<MessageRequest>,
 ) -> Response {
-    stream(trace, async move |progress| {
+    stream(app.answers.clone(), trace, async move |progress| {
         let message = app
             .workspace
             .write_commit_message(&id, body.language, &progress);
@@ -52,7 +52,7 @@ async fn conflict(
     Extension(trace): Extension<TraceId>,
     Json(body): Json<ConflictRequest>,
 ) -> Response {
-    stream(trace, async move |progress| {
+    stream(app.answers.clone(), trace, async move |progress| {
         let suggestion =
             app.workspace
                 .suggest_resolution(&id, &body.path, body.language, &progress);
@@ -73,7 +73,7 @@ async fn integration(
     Extension(trace): Extension<TraceId>,
     Json(body): Json<IntegrationRequest>,
 ) -> Response {
-    stream(trace, async move |progress| {
+    stream(app.answers.clone(), trace, async move |progress| {
         let explanation =
             app.workspace
                 .explain_integration(&id, &body.source, body.language, &progress);
@@ -96,7 +96,7 @@ async fn chat(
     Extension(trace): Extension<TraceId>,
     Json(body): Json<ChatRequest>,
 ) -> Response {
-    stream(trace, async move |progress| {
+    stream(app.answers.clone(), trace, async move |progress| {
         let chat = body.chat.as_deref();
         app.workspace
             .ask_about(&id, chat, &body.text, body.language, &progress)

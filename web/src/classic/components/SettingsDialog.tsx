@@ -12,6 +12,7 @@ import { ProviderKeys } from '../../features/ProviderKeys';
 import { Folders } from '../../features/Folders';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { UsageSettings } from '../../features/usage/UsageSettings';
+import { UpdateSettings } from '../../features/UpdateSettings';
 import { Badge, Button, Dialog, Field, Loading, Problem } from './ui';
 
 interface Props {
@@ -133,6 +134,7 @@ function General() {
         <span className="field__hint">{t('settings.confirm_changes_hint')}</span>
       </div>
       <DesktopSettings />
+      <UpdateSettings />
       <Folders />
       <div className="callout">
         <p>{t('settings.guide_hint')}</p>

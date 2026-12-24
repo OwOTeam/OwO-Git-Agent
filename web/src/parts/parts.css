@@ -131,6 +131,23 @@ a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13
 .drop-area__card > svg { color: var(--p-accent-ink); }
 .drop-area__card > span { color: var(--p-muted); font-size: var(--p-small); }
 
+/* New versions of this program */
+[data-news] { position: relative; }
+[data-news]::after { content: ''; position: absolute; inset: 5px 5px auto auto; width: 8px; height: 8px; border-radius: 50%; background: var(--p-accent); }
+@media (forced-colors: active) { [data-news]::after { background: Highlight; } }
+.update-found { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.update-found > * { margin: 0; }
+.update-bar { appearance: none; display: block; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 4px; background: var(--p-fill); }
+.update-bar::-webkit-progress-bar { background: var(--p-fill); }
+.update-bar::-webkit-progress-value { border-radius: 4px; background: var(--p-accent); }
+.update-bar::-moz-progress-bar { border-radius: 4px; background: var(--p-accent); }
+.update-reasons { display: grid; gap: 4px; list-style: disc; padding-inline-start: 20px; color: var(--p-muted); }
+.restart { max-width: 26rem; margin: auto; padding: 24px 32px; border: 1px solid var(--p-line); border-radius: 16px; background: var(--p-field); color: var(--p-ink); box-shadow: var(--p-shadow); text-align: center; }
+.restart[open] { display: grid; gap: 8px; justify-items: center; }
+.restart::backdrop { background: var(--p-shade); }
+.restart > svg { color: var(--p-accent-ink); }
+.restart > [role='status'] { color: var(--p-muted); font-size: var(--p-small); }
+
 /* The lines of the history go on below, where names make a row higher */
 .graph { display: flex; flex: none; flex-direction: column; align-self: stretch; }
 .graph > svg { flex: none; }

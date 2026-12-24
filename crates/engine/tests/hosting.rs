@@ -35,7 +35,7 @@ async fn reads_runs_and_never_sends_the_token_to_the_place_of_the_log() {
     let storage = FakeHub::start(|_, _, _| Answer {
         status: 200,
         headers: Vec::new(),
-        body: "2026-12-24T07:00:00.0000000Z ##[group]Test\n##[error]It broke\n".to_owned(),
+        body: "2026-12-24T07:00:00.0000000Z ##[group]Test\n##[error]It broke\n".into(),
     })
     .await;
     let place = storage.url.clone();
@@ -51,7 +51,7 @@ async fn reads_runs_and_never_sends_the_token_to_the_place_of_the_log() {
         "GET /repos/ann/demo/actions/jobs/5/logs" => Answer {
             status: 302,
             headers: vec![("location", format!("{place}/log.txt?signature=1"))],
-            body: String::new(),
+            body: Vec::new(),
         },
         "POST /repos/ann/demo/actions/runs/7/cancel" => {
             answer(409, json!({ "message": "Cannot cancel a workflow run that is completed." }))

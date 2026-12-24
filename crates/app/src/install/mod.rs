@@ -1,6 +1,7 @@
 //! Puts the program where the system looks for programs, for this user only.
 //! No administrator rights are needed on any system.
 
+pub mod autostart;
 mod icon;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod linux;
@@ -23,6 +24,8 @@ use macos as system;
 use windows as system;
 
 pub const NAME: &str = "OwO! Git Agent";
+/// The desktop window in the folder of a download.
+pub const WINDOW: &str = "window";
 
 pub fn install(shell: Option<&Path>) -> Result<()> {
     let program = std::env::current_exe()?;
@@ -40,8 +43,60 @@ pub fn install(shell: Option<&Path>) -> Result<()> {
     Ok(())
 }
 
+/// Where an installed program lies, whether there is one or not.
+pub fn installed() -> Result<PathBuf> {
+    Ok(system::program(&folders()?))
+}
+
+/// Whether this process is the installed program, and not a build or a copy.
+pub fn is_installed() -> bool {
+    let own = std::env::current_exe().and_then(|own| own.canonicalize());
+    let installed = installed().map(|installed| installed.canonicalize());
+    matches!((own, installed), (Ok(own), Ok(Ok(installed))) if own == installed)
+}
+
+/// The window next to the installed program, if there is one.
+pub fn installed_shell() -> Option<PathBuf> {
+    let shell = shell_folder(&installed().ok()?);
+    desktop::program_in(&shell).is_file().then_some(shell)
+}
+
+/// Copies the installed program and its window, laid out like a download.
+pub fn keep(to: &Path) -> Result<()> {
+    remove_folder(to)?;
+    std::fs::create_dir_all(to)?;
+    let program = installed()?;
+    // Not a link: this copy will run, and Windows does not let go of the
+    // other names of a file that runs.
+    std::fs::copy(&program, to.join(file_name(&program)))?;
+    if let Some(shell) = installed_shell() {
+        copy_folder(&shell, &to.join(WINDOW), &link_or_copy)?;
+    }
+    Ok(())
+}
+
+/// The program in the folder of a download.
+pub fn program_in(folder: &Path) -> Result<PathBuf> {
+    Ok(folder.join(file_name(&installed()?)))
+}
+
+fn file_name(program: &Path) -> &std::ffi::OsStr {
+    program.file_name().unwrap_or(program.as_os_str())
+}
+
+/// The files of the window are never changed, only replaced. A second name
+/// for them costs nothing, a copy 270 MB.
+fn link_or_copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::hard_link(from, to).or_else(|_| copy(from, to))
+}
+
+fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::copy(from, to).map(|_| ())
+}
+
 pub fn uninstall() -> Result<()> {
     let folders = folders()?;
+    autostart::remove()?;
     remove_folder(&shell_folder(&system::program(&folders)))?;
     system::uninstall(&folders)?;
     println!("Removed. Settings and the project list are still there.");
@@ -108,7 +163,7 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
     let (new, old) = (to.with_extension("new"), to.with_extension("old"));
     remove_folder(&new)?;
     remove_folder(&old)?;
-    copy_folder(from, &new).map_err(failed)?;
+    copy_folder(from, &new, &copy).map_err(failed)?;
     if cfg!(target_os = "linux") {
         write(
             &new.join(desktop::RULE),
@@ -116,13 +171,25 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
         )?;
     }
     if to.exists() {
-        std::fs::rename(&to, &old).map_err(failed)?;
+        rename_patiently(&to, &old).map_err(failed)?;
     }
-    std::fs::rename(&new, &to).map_err(failed)?;
+    rename_patiently(&new, &to).map_err(failed)?;
     // On Windows, files of a window that is still open stay until the next time.
     let _ = std::fs::remove_dir_all(&old);
     println!("Desktop window: {}", to.display());
     Ok(())
+}
+
+/// On Windows, a window that was just closed holds its files a little longer.
+fn rename_patiently(from: &Path, to: &Path) -> std::io::Result<()> {
+    let tries = if cfg!(windows) { 20 } else { 1 };
+    for _ in 1..tries {
+        if std::fs::rename(from, to).is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    std::fs::rename(from, to)
 }
 
 /// Without `..`, because the path ends up in a rule of the system.
@@ -138,19 +205,21 @@ fn shell_folder(program: &Path) -> PathBuf {
     folder
 }
 
-fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+type CopyFile<'a> = &'a dyn Fn(&Path, &Path) -> std::io::Result<()>;
+
+fn copy_folder(from: &Path, to: &Path, file: CopyFile) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
         let (source, target) = (entry.path(), to.join(entry.file_name()));
         let kind = entry.file_type()?;
         if kind.is_dir() {
-            copy_folder(&source, &target)?;
+            copy_folder(&source, &target, file)?;
         } else if kind.is_symlink() {
             // Frameworks on macOS consist of links to their current version.
             link(&source, &target)?;
         } else {
-            std::fs::copy(&source, &target)?;
+            file(&source, &target)?;
         }
     }
     Ok(())
@@ -163,7 +232,7 @@ fn link(from: &Path, to: &Path) -> std::io::Result<()> {
 
 #[cfg(not(unix))]
 fn link(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::copy(from, to).map(|_| ())
+    copy(from, to)
 }
 
 fn remove_folder(folder: &Path) -> Result<()> {

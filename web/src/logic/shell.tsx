@@ -12,6 +12,8 @@ export interface Notice {
   title: string;
   detail?: string;
   action?: { label: string; run: () => void };
+  /** Until it is dismissed, as problems do. */
+  stays?: boolean;
 }
 
 export interface Question {
@@ -107,6 +109,8 @@ const PASSING = [
   'github_rate_limited',
   'market_unreachable',
   'market_failed',
+  'update_unreachable',
+  'update_incomplete',
 ];
 
 interface Props {
@@ -133,7 +137,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       // The same message twice says nothing new.
       setNotices((all) => [...all.filter((old) => old.title !== notice.title).slice(-2), { ...notice, id }]);
       // Problems stay until they are dismissed: they may need to be read twice.
-      if (notice.tone !== 'problem') setTimeout(() => dismiss(id), notice.action ? 12_000 : 4_000);
+      if (notice.tone !== 'problem' && !notice.stays) setTimeout(() => dismiss(id), notice.action ? 12_000 : 4_000);
     },
     [dismiss, settings.notify_done],
   );

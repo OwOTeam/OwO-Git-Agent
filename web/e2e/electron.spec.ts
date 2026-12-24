@@ -1,23 +1,27 @@
 import { _electron, type ElectronApplication } from '@playwright/test';
+import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type World } from './world';
 
 // The real window needs a screen. `desktop/README.md` says how to give it one.
 const SHELL = join(import.meta.dirname, '../../desktop');
+const PROGRAM = join(SHELL, 'node_modules/electron/dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
 test.skip(!process.env.OWO_SHELL_TEST, 'needs a screen');
 test.skip(({ ui }) => ui !== 'glass', 'does not depend on the interface');
 
-async function launch(world: World, link: string): Promise<ElectronApplication> {
+async function launch(world: World, link: string, ...more: string[]): Promise<ElectronApplication> {
   return _electron.launch({
-    executablePath: join(
-      SHELL,
-      'node_modules/electron/dist',
-      process.platform === 'win32' ? 'electron.exe' : 'electron',
-    ),
-    args: [SHELL, `--link=${link}`, `--data=${join(world.folder, 'window')}`],
+    executablePath: PROGRAM,
+    args: [SHELL, `--link=${link}`, `--data=${join(world.folder, 'window')}`, ...more],
   });
 }
+
+/** How the window's program ends, without anything watching it. */
+const run = (world: World, argument: string) =>
+  new Promise<number | null>((resolve) =>
+    spawn(PROGRAM, [SHELL, argument, `--data=${join(world.folder, 'window')}`], { stdio: 'ignore' }).on('exit', resolve),
+  );
 
 const visible = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
@@ -105,6 +109,23 @@ test('there is one window, which hides in the tray and comes back', async ({ wor
   await second?.waitForEvent('close').catch(() => undefined);
   await expect.poll(() => visible(app)).toEqual([true]);
   await app.evaluate(({ app: shell }) => shell.exit());
+});
+
+test('at the start of the system only the tray appears, and an update can close it', async ({ world }) => {
+  const link = await world.start();
+  const app = await launch(world, link, '--in-tray');
+  const page = await app.firstWindow();
+  await expect(page.locator('.winbar')).toHaveCount(1);
+  expect(await visible(app)).toEqual([false]);
+  // Starting it like that again does not bring it forward.
+  const again = await launch(world, link, '--in-tray').catch(() => null);
+  await again?.waitForEvent('close').catch(() => undefined);
+  expect(await visible(app)).toEqual([false]);
+  const ended = app.waitForEvent('close');
+  const leaving = await launch(world, link, '--leave').catch(() => null);
+  await leaving?.waitForEvent('close').catch(() => undefined);
+  await ended;
+  expect(await run(world, '--leave')).toBe(0);
 });
 
 test('another program on the port never gets the link', async ({ world }) => {

@@ -3,16 +3,22 @@
 //! works without it, so whatever goes wrong here ends in the other window.
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command};
 use std::time::Duration;
 
 use owo_git_engine::store::Home;
+use tokio::task::spawn_blocking;
+
+use crate::launch::detach;
 
 /// Other place of the shell, for development.
 const VARIABLE: &str = "OWO_GIT_AGENT_SHELL";
 /// A shell that cannot run ends at once.
 const TRIES: u32 = 50;
 const TRY_EVERY: Duration = Duration::from_millis(50);
+/// How the shell ends if it told another one to close (`desktop/src/main.ts`).
+const TOLD: i32 = 3;
+const LEAVES_WITHIN: Duration = Duration::from_millis(300);
 
 /// Where the shell lies, seen from the installed program.
 #[cfg(target_os = "linux")]
@@ -47,26 +53,18 @@ fn locate() -> Option<PathBuf> {
 }
 
 /// Opens the page in the shell. `false` if there is none or it does not run.
-pub async fn show(url: &str, home: &Home) -> bool {
-    let Some(program) = locate() else {
+pub async fn show(url: &str, home: &Home, in_tray: bool) -> bool {
+    let Some(shell) = locate() else {
         return false;
     };
-    let mut command = Command::new(&program);
-    command
-        .arg(format!("--link={url}"))
-        .arg(format!("--data={}", home.data.join("desktop").display()))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+    let mut command = command(&shell, home);
+    command.arg(format!("--link={url}"));
+    if in_tray {
+        command.arg("--in-tray");
+    }
     // Later, the system may start the shell by itself, for example from the Dock.
     if let Ok(own) = std::env::current_exe() {
         command.arg(format!("--program={}", own.display()));
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        // Ctrl+C in the terminal must not close the window.
-        command.process_group(0);
     }
     match command.spawn() {
         Ok(child) => stays(child).await,
@@ -75,6 +73,37 @@ pub async fn show(url: &str, home: &Home) -> bool {
             false
         }
     }
+}
+
+/// Closes the window, also one in the tray, and waits until it is gone.
+/// Returns whether there was one. `shell` is the folder of the installed one,
+/// because this may run in a copy of the program that lies elsewhere.
+pub async fn leave(shell: &Path, home: &Home) -> bool {
+    let program = program_in(shell);
+    let mut found = false;
+    for _ in 0..TRIES {
+        // The shell knows by itself whether another one runs, and ends at once.
+        let mut command = command(&program, home);
+        let Ok(mut child) = command.arg("--leave").spawn() else {
+            return found;
+        };
+        let status = spawn_blocking(move || child.wait()).await;
+        let told = matches!(status, Ok(Ok(status)) if status.code() == Some(TOLD));
+        if !told {
+            return found;
+        }
+        found = true;
+        tokio::time::sleep(LEAVES_WITHIN).await;
+    }
+    tracing::warn!("the desktop window does not close");
+    found
+}
+
+fn command(shell: &Path, home: &Home) -> Command {
+    let mut command = Command::new(shell);
+    detach(&mut command);
+    command.arg(format!("--data={}", home.data.join("desktop").display()));
+    command
 }
 
 /// Whether it still runs after a moment, or has passed the link on to a window

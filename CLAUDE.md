@@ -117,6 +117,8 @@ Git 和服务：
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
+- 旧版本更新时会调用新版本的 `install --shell`、`serve --port` 和 `open --wait --in-tray`，不要改名或改变意思（ADR-0022）。
+- 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 
 错误码：先在 `crates/domain/src/codes/` 登记（按首位数字分文件），再在三份译文里加 `error.<名称>`，否则测试失败。
@@ -134,6 +136,7 @@ Git 和服务：
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
+| 更新、安装、发布的压缩包 | `app/tests/update.rs`（真的替换一次）、`domain/release.rs` 与 `release.yml` 的文件名、`docs/DESIGN.md` 5.37、ADR-0022 |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
 | `ui-ux-design` 有更新 | `web/src/classic/styles/tokens.css`、`scripts/check_classic.py` |
 | 标志 `web/public/icon.svg` | 重新生成 `crates/app/assets` 的 256 和 512 像素 PNG |
@@ -152,4 +155,6 @@ Git 和服务：
 
 1. 把变更记录的 `[Unreleased]` 改成 `[版本号] - 日期`，各处版本号一致。
 2. `scripts/check.sh` 全部通过。
-3. 用户同意后打标签 `v版本号` 并推送。`release.yml` 会在三个系统上构建，生成带校验和的草稿，由人检查后发布。
+3. 用户同意后打标签 `v版本号` 并推送。`release.yml` 会在三个系统上构建，生成带校验和的草稿。
+4. 用户在自己的电脑上运行 `scripts/sign_release.sh v版本号`，给草稿里的压缩包签名。没有签名的版本只会提醒，不能自动安装。私钥和口令只属于用户，不读取、不要求发到对话里。
+5. 由人检查草稿后发布。

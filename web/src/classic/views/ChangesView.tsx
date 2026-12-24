@@ -148,6 +148,7 @@ function CommitBox({ project, status, refresh }: Props) {
         {t('commit.message')}
       </label>
       <textarea
+        data-kept
         id="commit-message"
         className="input"
         rows={4}

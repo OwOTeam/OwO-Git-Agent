@@ -13,6 +13,7 @@ use tokio_util::task::TaskTracker;
 
 use crate::access::Access;
 use crate::api::{self, App};
+use crate::update::Updater;
 
 /// Longest wait for a commit or rebase that is still running.
 const LAST_WORK: Duration = Duration::from_secs(60);
@@ -23,6 +24,7 @@ pub struct Server {
     stop: Arc<Notify>,
     work: TaskTracker,
     workspace: Arc<Workspace>,
+    updater: Arc<Updater>,
 }
 
 impl Server {
@@ -36,9 +38,14 @@ impl Server {
             listener,
             stop: Arc::clone(&app.stop),
             work: app.work.clone(),
+            updater: Arc::clone(&app.updater),
             workspace,
             router: api::router(app),
         })
+    }
+
+    pub fn updater(&self) -> Arc<Updater> {
+        Arc::clone(&self.updater)
     }
 
     /// Returns after Ctrl+C, a termination signal or "Quit" in the interface.

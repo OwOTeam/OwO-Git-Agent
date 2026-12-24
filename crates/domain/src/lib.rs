@@ -22,6 +22,7 @@ pub mod prompt;
 pub mod quota;
 pub mod redact;
 pub mod reflog;
+pub mod release;
 pub mod remote;
 pub mod signature;
 pub mod signing_key;

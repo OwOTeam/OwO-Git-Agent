@@ -14,6 +14,8 @@ export class Outside {
   readonly hub = new Hub();
   /** What GitHub knows about repositories, by `owner/name`. */
   standings: Record<string, object> = {};
+  /** The latest version of this program. */
+  latest: object | undefined;
   private readonly server = createServer((request, response) => {
     let body = '';
     request.on('data', (part) => (body += part));
@@ -46,6 +48,7 @@ export class Outside {
   }
 
   private answer(call: string, body: string): unknown {
+    if (call === 'GET /repos/OwOTeam/OwO-Git-Agent/releases/latest') return this.latest;
     if (call === 'GET /user') return { login: 'ann' };
     if (call === 'POST /user/gpg_keys') {
       expect(body).toContain('BEGIN PGP PUBLIC KEY BLOCK');

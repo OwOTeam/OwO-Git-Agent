@@ -18,6 +18,7 @@ mod signing;
 mod skills;
 mod talk;
 mod terminals;
+mod updates;
 mod usage;
 mod wiki;
 
@@ -43,6 +44,7 @@ pub use quota::{QuotaChange, QuotaView};
 pub use signing::{SigningChange, SigningState};
 pub use talk::TalkPage;
 pub use terminals::TerminalView;
+pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};
 
@@ -81,6 +83,7 @@ pub struct Workspace {
     terminals: terminals::Terminals,
     ledger: Ledger,
     quotas: quota::Quotas,
+    updates: updates::Updates,
 }
 
 /// Locks by project id.
@@ -150,6 +153,7 @@ impl Workspace {
             terminals: terminals::Terminals::default(),
             ledger: Ledger::open(&home)?,
             quotas: quota::Quotas::open(&home)?,
+            updates: updates::Updates::open(&home),
             home,
         })
     }

@@ -29,6 +29,11 @@ pub(super) const CODES: &[Code] = &[
     code(12, "start_failed", "The service did not start in time"),
     code(13, "install_failed", "The program could not be installed"),
     code(
+        14,
+        "update_not_possible",
+        "This copy of the program cannot replace itself",
+    ),
+    code(
         101,
         "git_not_found",
         "Git is not installed or not in the PATH",
@@ -96,6 +101,7 @@ pub(super) const CODES: &[Code] = &[
     ),
     code(20_409, "unknown_skill", "The skill does not exist"),
     code(20_410, "file_missing", "The file does not exist there"),
+    code(20_411, "no_update", "There is no newer version"),
     code(20_450, "unknown_card", "The card is not on the board"),
     code(20_451, "unknown_talk", "The conversation no longer exists"),
     code(20_452, "unknown_terminal", "The terminal was closed"),

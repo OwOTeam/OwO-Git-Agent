@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::replace::Order;
+
 const DEFAULT_PORT: u16 = 7421;
 
 /// A local Git client with a sidebar, conflict help and AI support.
@@ -35,6 +37,10 @@ pub enum Command {
     },
     /// Remove the program from the menu. Settings and projects stay.
     Uninstall,
+    /// Put another version in place of the installed one. The service calls
+    /// this itself.
+    #[command(hide = true)]
+    Replace(Order),
 }
 
 #[derive(Args)]
@@ -44,4 +50,10 @@ pub struct OpenOptions {
     /// Use a tab of the default browser instead of a separate window.
     #[arg(long)]
     pub browser: bool,
+    /// Stay next to the clock and show no window, as at the start of the system.
+    #[arg(long)]
+    pub in_tray: bool,
+    /// Give a service that is just starting a moment, instead of starting one.
+    #[arg(long, hide = true)]
+    pub wait: bool,
 }

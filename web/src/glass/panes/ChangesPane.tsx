@@ -160,6 +160,7 @@ function CommitForm({ project, status, refresh }: PaneProps) {
         {t('commit.message')}
       </label>
       <textarea
+        data-kept
         id="commit-message"
         rows={2}
         value={form.message}

@@ -16,6 +16,12 @@ import { BAR, createWindow } from './window';
 const link = argument('link', process.argv);
 const program = argument('program', process.argv);
 const folder = argument('data', process.argv);
+/** Only the icon next to the clock, as at the start of the system. */
+const inTray = process.argv.includes('--in-tray');
+/** Closes the window that is open, because its program is being replaced. */
+const leave = process.argv.includes('--leave');
+/** How this ends if there was one. The program knows it too (`desktop.rs`). */
+const TOLD = 3;
 // Before anything else: it decides which other window counts as the same one.
 if (folder) app.setPath('userData', folder);
 if (process.platform === 'win32') app.setAppUserModelId('team.owo.git-agent');
@@ -32,16 +38,20 @@ let quitting = false;
 /** The page does not answer any more. */
 let hung = false;
 
-if (app.requestSingleInstanceLock({ link })) {
+if (!app.requestSingleInstanceLock({ link, inTray, leave })) {
+  app.exit(leave ? TOLD : 0);
+} else if (leave) {
+  app.exit(0);
+} else {
   app.on('second-instance', (_event, _args, _folder, data) => {
+    const wanted = data as { link?: unknown; inTray?: unknown; leave?: unknown };
+    if (wanted.leave) return quit();
+    if (wanted.inTray) return;
     show();
-    const wanted = (data as { link?: unknown }).link;
-    const project = typeof wanted === 'string' ? projectOf(wanted) : null;
+    const project = typeof wanted.link === 'string' ? projectOf(wanted.link) : null;
     if (project) ask({ type: 'open', project });
   });
   void app.whenReady().then(start, fail);
-} else {
-  app.quit();
 }
 
 async function start() {
@@ -51,7 +61,7 @@ async function start() {
   await checkService(origin);
   setMenu(quit);
   tray = new TrayIcon({ show, fetch: () => ask({ type: 'fetch' }), quit });
-  window = createWindow(origin);
+  window = createWindow(origin, inTray);
   window.on('close', (event) => {
     if (quitting) return;
     // A page that is broken cannot be asked, and must not keep the window open.

@@ -17,6 +17,7 @@ pub mod skills;
 pub mod store;
 pub mod talks;
 mod terminal;
+pub mod update;
 pub mod workspace;
 
 pub use error::{EngineError, Result};

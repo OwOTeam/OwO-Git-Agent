@@ -58,6 +58,19 @@
 | `GET`、`PUT /settings` | 读取、整体保存设置 |
 | `GET /folders`、`POST /folders/{name}/open` | 数据和设置所在的文件夹；在文件管理器中打开 `data` 或 `settings` |
 
+### 程序本身
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /update` | 正在运行的版本、上次检查的时间、发现的新版本 `found`、上次安装的结果 `result`、能否自动安装 `can_install`、进度 `progress` 和没装成的原因 `problem` |
+| `POST /update/check` | 马上问一次 GitHub，返回同上 |
+| `POST /update/seen` | 用户已经看到新版本或安装结果，不再提醒 |
+| `POST /update/install` | 开始下载，等没有任务后替换并重启；马上返回，进度从 `GET /update` 读取。不能安装时返回 `update_not_possible` |
+| `DELETE /update/install` | 取消。已经开始替换时没有作用 |
+| `GET /autostart`、`PUT /autostart` | `{ available, on }`；请求是 `{ on }`。只有装好的程序才能设置 |
+
+`progress.stage` 依次是 `downloading`（`received`、`total`）、`waiting`（`reasons`：`git`、`answers`、`terminals`、`page`）和 `restarting`。之后连接会断开几秒。看得见的页面在请求里带 `x-owo-visible`，有人在看时不会自动安装。
+
 ## 项目
 
 | 方法与路径 | 内容 |

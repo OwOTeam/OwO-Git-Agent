@@ -16,13 +16,19 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::ReceiverStream;
+use tokio_util::task::TaskTracker;
 use tracing::Instrument;
 
 use crate::trace::{TraceId, envelope};
 
 /// Runs `work` and streams its progress. When the browser closes the
 /// connection, `work` is dropped and with it the request to the model.
-pub fn stream<T, F>(trace: TraceId, work: impl FnOnce(ProgressSender) -> F) -> Response
+/// `answers` counts what is running.
+pub fn stream<T, F>(
+    answers: TaskTracker,
+    trace: TraceId,
+    work: impl FnOnce(ProgressSender) -> F,
+) -> Response
 where
     T: Serialize + Send,
     F: Future<Output = Result<T>> + Send + 'static,
@@ -54,7 +60,7 @@ where
         };
         let _ = lines.send(last).await;
     };
-    tokio::spawn(task.in_current_span());
+    answers.spawn(task.in_current_span());
     let body = ReceiverStream::new(output)
         .map(|line| Ok::<_, Infallible>(Bytes::from(format!("{line}\n"))));
     let headers = [

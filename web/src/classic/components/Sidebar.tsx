@@ -20,6 +20,7 @@ import { FileTree } from '../../features/files/FileTree';
 import { describeSummary, useClosedGroups, useTreeOpen } from '../../logic/projects';
 import { useShell } from '../../logic/shell';
 import { useSidebarMenus } from '../../logic/sidebarMenus';
+import { useUpdate } from '../../logic/update';
 import { NAME } from '../../lib/version';
 import { ProjectStates } from '../../parts/ProjectStates';
 import { StandingMark } from '../../parts/Standing';
@@ -61,6 +62,7 @@ export function Sidebar({
 }: Props) {
   const { t, language } = useI18n();
   const { openSettings } = useShell();
+  const { fresh } = useUpdate();
   const [query, setQuery] = useState('');
   const groupsClosed = useClosedGroups();
   const tree = useTreeOpen();
@@ -82,7 +84,13 @@ export function Sidebar({
     />
   );
   const settings = (
-    <IconButton icon={Settings2} label={t('settings.title')} data-tour="settings" onClick={() => openSettings('general')} />
+    <IconButton
+      icon={Settings2}
+      label={fresh ? t('update.settings', { version: fresh }) : t('settings.title')}
+      data-tour="settings"
+      data-news={fresh ?? undefined}
+      onClick={() => openSettings('general')}
+    />
   );
 
   return (

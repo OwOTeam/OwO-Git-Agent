@@ -1,7 +1,7 @@
 // Mirrors `docs/api/openapi.json`. The browser tests check real answers
 // against that file.
 
-import type { AnswerSource, Label } from './moreTypes';
+import type { AnswerSource, Label, Updates } from './moreTypes';
 
 export interface ErrorBody {
   code: string;
@@ -255,11 +255,6 @@ export interface BlockSuggestion {
   confidence: 'high' | 'medium' | 'low';
 }
 
-export interface Candidate {
-  path: string;
-  added: boolean;
-}
-
 export interface ConflictSuggestion {
   summary: string;
   checks: string[];
@@ -286,6 +281,7 @@ export interface Settings {
   notify_commits: boolean;
   notify_ci: boolean;
   notify_done: boolean;
+  updates: Updates;
 }
 
 /** One of the keys for a provider. It says where the key is, never what it is. */

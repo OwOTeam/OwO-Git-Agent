@@ -89,6 +89,19 @@ pub enum Motion {
     Off,
 }
 
+/// What happens when there is a new version of this program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Updates {
+    /// Tell the user, who decides.
+    #[default]
+    Ask,
+    /// Install it while nobody uses the program.
+    Auto,
+    /// Do not even look.
+    Never,
+}
+
 /// Interface languages. The names on the wire are BCP 47 tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Language {
@@ -142,6 +155,8 @@ pub struct Settings {
     pub notify_commits: bool,
     pub notify_ci: bool,
     pub notify_done: bool,
+    /// New versions of this program.
+    pub updates: Updates,
 }
 
 impl Default for Settings {
@@ -162,6 +177,7 @@ impl Default for Settings {
             notify_commits: true,
             notify_ci: true,
             notify_done: true,
+            updates: Updates::Ask,
         }
     }
 }

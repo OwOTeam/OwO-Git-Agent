@@ -9,9 +9,11 @@ mod desktop;
 mod install;
 mod launch;
 mod logging;
+mod replace;
 mod replay;
 mod server;
 mod trace;
+mod update;
 mod window;
 
 use std::process::ExitCode;
@@ -32,6 +34,7 @@ async fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
         Some(Command::Serve) => serve(cli.port).await,
+        Some(Command::Replace(order)) => replace::run(cli.port, &order).await,
         other => {
             logging::to_console();
             run(other, cli.open, cli.port).await
@@ -56,16 +59,16 @@ async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> 
         Some(Command::Install { shell }) => return install::install(shell.as_deref()),
         Some(Command::Uninstall) => return install::uninstall(),
         Some(Command::Open(options)) => options,
-        Some(Command::Serve) | None => default,
+        Some(Command::Serve | Command::Replace(_)) | None => default,
     };
-    launch::open(port, options.path.as_deref(), options.browser).await
+    launch::open(port, &options).await
 }
 
 /// Starts up in stages. A stage that fails ends the program before the next
 /// one, and what was started is released in reverse order.
 async fn serve(port: u16) -> Result<()> {
     let home = Home::locate()?;
-    let _log = logging::to_console_and_file(&logging::folder(&home))?;
+    let log = logging::to_console_and_file(&logging::folder(&home))?;
     if matches!(client::find(port).await?, Running::Yes) {
         return Err(EngineError::new("already_running", port.to_string()));
     }
@@ -74,7 +77,7 @@ async fn serve(port: u16) -> Result<()> {
     let access = Arc::new(Access::load(&home)?);
     let server = Server::bind(port, Arc::clone(&workspace), Arc::clone(&access)).await?;
     tracing::info!(
-        version = env!("CARGO_PKG_VERSION"),
+        version = owo_git_domain::release::own(),
         port,
         git,
         config = %home.config.display(),
@@ -87,9 +90,17 @@ async fn serve(port: u16) -> Result<()> {
         "Open this link within 10 minutes (it works once):\n{}",
         access.link(port, None)?
     );
+    let updater = server.updater();
     let fetching = tokio::spawn(Arc::clone(&workspace).fetch_regularly());
+    let updating = tokio::spawn(Arc::clone(&updater).look_regularly());
     let result = server.run().await;
     fetching.abort();
+    updating.abort();
+    if let Some(order) = updater.take_order() {
+        // Writes the last lines, because this process may end here.
+        drop(log);
+        replace::hand_over(port, &order)?;
+    }
     result
 }
 
