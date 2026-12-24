@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use owo_git_domain::diff::fingerprint;
-use owo_git_domain::git_command::{Effect, Operation, effect, is_only_git, written};
+use owo_git_domain::git_command::{Effect, Operation, effect, only_git, written};
 use owo_git_domain::rehearsal::Rehearsal;
 use owo_git_domain::task::{Permission, State, Step};
 use tokio::sync::oneshot;
@@ -34,9 +34,13 @@ impl Workspace {
         let live = self.tasks.of_token(token);
         let live = live.ok_or_else(|| EngineError::code("signed_out"))?;
         live.is_guarded.store(true, Ordering::Relaxed);
-        let Effect::Does(operation) = effect(&wish.args) else {
-            return Ok(Verdict::Go);
+        let operation = match effect(&wish.args) {
+            Effect::Looks => return Ok(Verdict::Go),
+            Effect::Does(operation) => operation,
+            Effect::Unknown => Operation::Other,
         };
+        // Its question was left out, so this is the only one there will be.
+        let owed = live.settle(&wish.args);
         let task = live.task();
         if task.permission == Permission::Plan {
             return Ok(Verdict::No(
@@ -51,15 +55,18 @@ impl Workspace {
             None => self.repo(&live.project())?.path.into(),
         };
         let git = Git::new(folder);
-        if self.settings().rehearse.wants(operation) {
-            match self.ask_about_wish(&live, &git, operation, &wish).await? {
-                Some(Verdict::Go) => {}
-                Some(other) => return Ok(other),
-                // It is about another repository.
-                None => return Ok(Verdict::Go),
+        // What an agent does elsewhere, such as in the folder of a test, is not
+        // rehearsed. But nothing that was promised to be asked about is left out.
+        let here = git.is_meant_by(&wish).await;
+        if owed || (here && self.settings().rehearse.wants(operation)) {
+            let verdict = self.ask_about_wish(&live, &git, operation, &wish).await?;
+            if verdict != Verdict::Go {
+                return Ok(verdict);
             }
         }
-        git.keep_before(operation, &wish.args).await?;
+        if here {
+            git.keep_before(operation, &wish.args).await?;
+        }
         Ok(Verdict::Go)
     }
 
@@ -69,22 +76,24 @@ impl Workspace {
         git: &Git,
         operation: Operation,
         wish: &Wish,
-    ) -> Result<Option<Verdict>> {
+    ) -> Result<Verdict> {
         let id = name_of(wish);
         // The same command again: the answer may have come in between.
         if let Some(allowed) = live.take_decision(&id) {
-            return Ok(Some(verdict(allowed)));
+            return Ok(verdict(allowed));
         }
         let answer = match live.wait_again(&id) {
             Some(answer) => answer,
             None => {
-                let Some(rehearsal) = git.rehearse_wish(wish).await? else {
-                    return Ok(None);
-                };
+                let rehearsal = git.rehearse_wish(wish).await?;
+                let rehearsal = rehearsal.unwrap_or_else(|| Rehearsal {
+                    unknown: Some("elsewhere".to_owned()),
+                    ..Rehearsal::default()
+                });
                 live.ask_git(&id, operation, &written(&wish.args), rehearsal)?
             }
         };
-        Ok(Some(match tokio::time::timeout(PATIENCE, answer).await {
+        Ok(match tokio::time::timeout(PATIENCE, answer).await {
             Ok(Ok(allowed)) => {
                 live.take_decision(&id);
                 verdict(allowed)
@@ -92,7 +101,7 @@ impl Workspace {
             // The task was stopped.
             Ok(Err(_)) => Verdict::No("The user stopped the task."),
             Err(_) => Verdict::Wait,
-        }))
+        })
     }
 
     /// The question about a rehearsal says more than the one about a command,
@@ -102,14 +111,17 @@ impl Workspace {
         if !live.is_guarded.load(Ordering::Relaxed) {
             return false;
         }
-        let words = line
-            .split_whitespace()
-            .skip_while(|word| !word.ends_with("git"));
-        let args: Vec<String> = words.skip(1).map(str::to_owned).collect();
+        let Some(args) = only_git(line) else {
+            return false;
+        };
         let Effect::Does(operation) = effect(&args) else {
             return false;
         };
-        is_only_git(line) && self.settings().rehearse.wants(operation)
+        let later = self.settings().rehearse.wants(operation);
+        if later {
+            live.owe(args);
+        }
+        later
     }
 }
 
@@ -130,6 +142,18 @@ fn name_of(wish: &Wish) -> String {
 }
 
 impl Live {
+    /// A question about these words was left out, because this program asks as
+    /// soon as they arrive.
+    fn owe(&self, args: Vec<String>) {
+        lock(&self.owed).push(args);
+    }
+
+    fn settle(&self, args: &[String]) -> bool {
+        let mut owed = lock(&self.owed);
+        let at = owed.iter().position(|known| known == args);
+        at.map(|at| owed.remove(at)).is_some()
+    }
+
     fn ask_git(
         &self,
         id: &str,

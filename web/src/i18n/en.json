@@ -1915,6 +1915,7 @@
   "rehearse.unknown_starts_programs": "No preview: this command starts other programs or an editor. Look at it closely.",
   "rehearse.unknown_too_large": "No preview: the project has too many files for a trial run.",
   "rehearse.unknown_unfamiliar": "No preview: this command has options this program does not know, or it contacts another address. Look at it closely.",
+  "rehearse.unknown_elsewhere": "No preview: this command changes another repository, not this project. Look at it closely.",
   "looked.title_one": "Looked at {{count}} thing",
   "looked.title": "Looked at {{count}} things",
   "looked.ai": "The AI",

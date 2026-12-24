@@ -1915,6 +1915,7 @@
   "rehearse.unknown_starts_programs": "没有预演：这个命令会启动别的程序或编辑器，请仔细看清楚。",
   "rehearse.unknown_too_large": "没有预演：项目文件太多，来不及试跑。",
   "rehearse.unknown_unfamiliar": "没有预演：命令里有本程序没见过的写法，或者要连别的地址。请仔细看清楚。",
+  "rehearse.unknown_elsewhere": "没有预演：这个命令改的是另一个仓库，不是当前项目。请仔细看清楚。",
   "looked.title_one": "查了 {{count}} 处",
   "looked.title": "查了 {{count}} 处",
   "looked.ai": "AI",

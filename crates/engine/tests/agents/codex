@@ -24,6 +24,7 @@ if sys.argv[1:2] == ["mcp"]:
 waiting = None
 sandbox = None
 token = None
+holding = False
 for line in sys.stdin:
     message = json.loads(line)
     method, params = message.get("method"), message.get("params") or {}
@@ -43,11 +44,14 @@ for line in sys.stdin:
         if text.startswith("write"):
             waiting = item(id="f", type="fileChange", changes=[{"path": "hello.txt"}])
             send(id=99, method="item/fileChange/requestApproval", params={"itemId": "f"})
-        elif text.startswith("run "):
+        elif text.startswith(("run ", "hold ")):
             # Asks for a line of the shell, and tells the test its token.
             say(token)
-            waiting = item(id="r", type="commandExecution", command=text[4:])
-            send(id=99, method="item/commandExecution/requestApproval", params={"itemId": "r", "command": text[4:]})
+            verb, command = text.split(" ", 1)
+            # Goes on until it is stopped.
+            holding = verb == "hold"
+            waiting = item(id="r", type="commandExecution", command=command)
+            send(id=99, method="item/commandExecution/requestApproval", params={"itemId": "r", "command": command})
         elif text.startswith("wait"):
             item(id="c", type="commandExecution", command="sleep 100")
         elif text.startswith("push"):
@@ -74,6 +78,8 @@ for line in sys.stdin:
         if accepted:
             open("hello.txt", "w").write("hello\n")
         tell("item/completed", item={**waiting, "status": "completed" if accepted else "declined"})
+        if holding:
+            continue
         say("done" if accepted else "refused")
         end()
     elif "id" in message:

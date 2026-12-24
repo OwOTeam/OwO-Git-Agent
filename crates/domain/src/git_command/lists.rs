@@ -1,5 +1,38 @@
 //! Which words say that a command only looks, and which that it changes something.
 
+/// Options in front of the command that take the next word with them.
+pub(super) const WITH_VALUE: [&str; 7] = [
+    "-C",
+    "-c",
+    "--attr-source",
+    "--config-env",
+    "--git-dir",
+    "--namespace",
+    "--work-tree",
+];
+/// Options in front of the command that stand for themselves.
+pub(super) const ALONE: [&str; 20] = [
+    "-P",
+    "-h",
+    "-p",
+    "-v",
+    "--bare",
+    "--exec-path",
+    "--glob-pathspecs",
+    "--help",
+    "--html-path",
+    "--icase-pathspecs",
+    "--info-path",
+    "--literal-pathspecs",
+    "--man-path",
+    "--no-advice",
+    "--no-lazy-fetch",
+    "--no-optional-locks",
+    "--no-pager",
+    "--no-replace-objects",
+    "--paginate",
+    "--version",
+];
 pub(super) const BRANCH_LISTS: [&str; 12] = [
     "-l",
     "--list",
@@ -31,6 +64,19 @@ pub(super) const BRANCH_CHANGES: [&str; 7] = [
     "set-upstream-to",
     "unset-upstream",
 ];
+pub(super) const TAG_CHANGES: [&str; 11] = [
+    "annotate",
+    "cleanup",
+    "create-reflog",
+    "delete",
+    "edit",
+    "file",
+    "force",
+    "local-user",
+    "message",
+    "sign",
+    "trailer",
+];
 pub(super) const APPLY_LOOKS: [&str; 4] = ["--check", "--numstat", "--stat", "--summary"];
 pub(super) const SETTING_LOOKS: [&str; 8] = [
     "-l",
@@ -60,6 +106,7 @@ pub(super) const CHANGES: [&str; 16] = [
     "filter-branch",
     "gc",
     "maintenance",
+    "merge-file",
     "pack-refs",
     "prune",
     "prune-packed",
@@ -68,16 +115,16 @@ pub(super) const CHANGES: [&str; 16] = [
     "replace",
     "sparse-checkout",
     "subtree",
-    "symbolic-ref",
     "unpack-objects",
     "update-ref",
 ];
 /// Words after commands such as `worktree` that change nothing.
-pub(super) const LOOKING: [&str; 8] = [
-    "exists", "get-url", "list", "log", "show", "status", "summary", "view",
+pub(super) const LOOKING: [&str; 7] = [
+    "exists", "get-url", "list", "log", "show", "status", "summary",
 ];
 /// What they write is a file of its own or an object nothing leads to.
-pub(super) const LOOKS: [&str; 48] = [
+pub(super) const LOOKS: [&str; 64] = [
+    "annotate",
     "apply",
     "archive",
     "bisect",
@@ -88,6 +135,8 @@ pub(super) const LOOKS: [&str; 48] = [
     "check-attr",
     "check-ignore",
     "check-ref-format",
+    "cherry",
+    "column",
     "commit-tree",
     "config",
     "count-objects",
@@ -100,30 +149,43 @@ pub(super) const LOOKS: [&str; 48] = [
     "for-each-ref",
     "format-patch",
     "fsck",
+    "get-tar-commit-id",
     "grep",
     "hash-object",
     "help",
+    "interpret-trailers",
     "log",
     "ls-files",
     "ls-remote",
     "ls-tree",
     "merge-base",
-    "merge-file",
     "merge-tree",
     "name-rev",
     "notes",
+    "patch-id",
     "range-diff",
     "reflog",
     "remote",
+    "request-pull",
     "rev-list",
     "rev-parse",
     "shortlog",
     "show",
+    "show-branch",
+    "show-index",
     "show-ref",
+    "stash",
     "status",
+    "stripspace",
     "submodule",
+    "symbolic-ref",
     "tag",
+    "var",
+    "verify-commit",
+    "verify-pack",
+    "verify-tag",
     "version",
+    "whatchanged",
     "worktree",
     "write-tree",
 ];

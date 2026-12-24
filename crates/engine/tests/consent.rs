@@ -11,7 +11,7 @@ use std::time::Duration;
 use common::TestRepo;
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::AiPolicy;
-use owo_git_domain::task::{Permission, State, Step};
+use owo_git_domain::task::{Outcome, Permission, State, Step};
 use owo_git_engine::git::Wish;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{NewTask, Task, Verdict, Workspace};
@@ -93,35 +93,128 @@ fn questions(task: &Task) -> Vec<(&str, &str)> {
         .collect()
 }
 
-#[tokio::test]
-async fn a_command_is_only_let_through_when_all_of_it_is_asked_about_later() {
-    // A shell can find the real `git` first. Then nobody would ask later.
-    let all = begin("git add file.txt").await;
-    let asking = all.until(State::Asking).await;
-    assert_eq!(questions(&asking), [("99", "git add file.txt")]);
-
-    // Now the stand-in for `git` is heard of.
-    let token = asking.steps.iter().rev().find_map(|step| match step {
-        Step::Agent { text } => Some(text.clone()),
-        _ => None,
-    });
-    let looks = Wish {
-        args: vec!["status".to_owned()],
-        folder: all._kept.0.path.clone(),
+/// What the stand-in for `git` reports, with the folder it was called in.
+fn wish(folder: &Path, args: &[&str]) -> Wish {
+    Wish {
+        args: args.iter().map(|&word| word.to_owned()).collect(),
+        folder: folder.to_owned(),
         input: Vec::new(),
         editor: false,
-    };
-    let verdict = all.workspace.git_wish(&token.unwrap(), looks).await;
-    assert_eq!(verdict.unwrap(), Verdict::Go);
-    all.answers("99").await;
-    all.until(State::Ready).await;
+    }
+}
+
+impl Fixture {
+    /// The agent of the stand-in says it at the beginning of each turn.
+    fn token(&self) -> String {
+        let task = self.now();
+        let said = task.steps.iter().rev().find_map(|step| match step {
+            Step::Agent { text } => Some(text.clone()),
+            _ => None,
+        });
+        said.unwrap()
+    }
+
+    /// Has the stand-in for `git` heard of, and is ready for the next line.
+    async fn guarded() -> Self {
+        let all = begin("git add file.txt").await;
+        let asking = all.until(State::Asking).await;
+        // A shell can find the real `git` first. Then nobody would ask later.
+        assert_eq!(questions(&asking), [("99", "git add file.txt")]);
+        let looks = wish(&all._kept.0.path, &["status"]);
+        let verdict = all.workspace.git_wish(&all.token(), looks).await;
+        assert_eq!(verdict.unwrap(), Verdict::Go);
+        all.answers("99").await;
+        all.until(State::Ready).await;
+        all
+    }
+}
+
+#[tokio::test]
+async fn a_command_is_only_let_through_when_all_of_it_is_asked_about_later() {
+    let all = Fixture::guarded().await;
     all.says("git add file.txt").await;
     let ready = all.until(State::Ready).await;
     assert_eq!(questions(&ready).len(), 1, "{:?}", ready.steps);
 
     // The end of a long line counts as much as its beginning.
     let long = format!("git add file.txt{}; touch trap", " ".repeat(5_000));
-    all.says(&long).await;
+    for line in [
+        long.as_str(),
+        // The quotes only seem to belong together.
+        "bash -lc 'git commit -m \"a'; touch EVIL; echo '\"b'",
+        // The name of the command is inside of a setting.
+        "git -c \"alias.x=!touch commit EVIL\" x",
+        "git -c core.hooksPath=evil commit -m x",
+        "git commit -m x\ntouch EVIL",
+        // They count, although `--help` and `-n` are in them.
+        "git push --dry-run --no-dry-run origin main && touch EVIL",
+        "git unknown-command",
+    ] {
+        all.says(line).await;
+        let asking = all.until(State::Asking).await;
+        assert_eq!(questions(&asking).last().unwrap().1, line);
+        all.answers("99").await;
+        all.until(State::Ready).await;
+    }
+}
+
+#[tokio::test]
+async fn what_was_let_through_is_asked_about_also_elsewhere() {
+    let all = Fixture::guarded().await;
+    let other = TestRepo::new();
+    let folder = other.path.to_str().unwrap().to_owned();
+    let line = format!("hold git -C {folder} reset --hard");
+    let text = line.clone();
+    let said = all
+        .workspace
+        .say_to_task(&all.project, &all.task, &text)
+        .await;
+    said.unwrap();
+    // It was not asked about, because the stand-in is going to do that.
+    for _ in 0..1500 {
+        let steps = all.now().steps;
+        if matches!(steps.last(), Some(Step::Tool { outcome, .. }) if *outcome == Outcome::Done) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(questions(&all.now()).len(), 1);
+    let own = all._kept.0.path.clone();
+
+    // Another repository is none of our business, if nothing was promised.
+    let free = wish(&own, &["-C", &folder, "commit", "-m", "x"]);
+    let verdict = all.workspace.git_wish(&all.token(), free).await;
+    assert_eq!(verdict.unwrap(), Verdict::Go);
+
+    let owed = wish(&own, &["-C", &folder, "reset", "--hard"]);
+    let (workspace, token) = (Arc::clone(&all.workspace), all.token());
+    let waiting = tokio::spawn(async move { workspace.git_wish(&token, owed).await });
     let asking = all.until(State::Asking).await;
-    assert_eq!(questions(&asking).last().unwrap().1, long);
+    let Some(Step::Git { id, rehearsal, .. }) = asking.steps.last() else {
+        panic!("{:?}", asking.steps);
+    };
+    assert_eq!(rehearsal.unknown.as_deref(), Some("elsewhere"));
+    all.workspace
+        .answer_task(&all.project, &all.task, id, false)
+        .await
+        .unwrap();
+    assert!(matches!(waiting.await.unwrap().unwrap(), Verdict::No(_)));
+}
+
+#[tokio::test]
+async fn a_push_that_is_not_allowed_is_refused_however_it_is_written() {
+    let all = begin("git add file.txt").await;
+    all.until(State::Asking).await;
+    let folder = all._kept.0.path.clone();
+    // This task may not push. The words that make it look harmless are values.
+    for args in [
+        &["push", "--dry-run", "--no-dry-run", "origin", "main"] as &[&str],
+        &["push", "-o", "-n", "origin", "main"],
+    ] {
+        let verdict = all
+            .workspace
+            .git_wish(&all.token(), wish(&folder, args))
+            .await;
+        assert!(matches!(verdict.unwrap(), Verdict::No(_)), "{args:?}");
+    }
 }

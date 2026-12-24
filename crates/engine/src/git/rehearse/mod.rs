@@ -48,6 +48,12 @@ pub struct Wish {
 }
 
 impl Git {
+    /// Whether a command is about this repository and not about another one.
+    pub async fn is_meant_by(&self, wish: &Wish) -> bool {
+        let options = parts(&wish.args).map_or(&[][..], |parts| parts.options);
+        self.place_in(options, &wish.folder).await.is_some()
+    }
+
     /// `None` if the command is about another repository.
     pub async fn rehearse_wish(&self, wish: &Wish) -> Result<Option<Rehearsal>> {
         let Some(Parts {
@@ -83,7 +89,9 @@ impl Git {
                     .iter()
                     .any(|option| word.starts_with(option))
         };
-        let Some(others) = trial::words(name, rest).filter(|_| !wish.editor && !own_settings)
+        let Some(others) = trial::read(name, rest)
+            .map(|read| read.words)
+            .filter(|_| !wish.editor && !own_settings)
         else {
             let named = wish.editor || own_settings || programs || rest.iter().any(starts);
             return Ok(Some(still(if named {

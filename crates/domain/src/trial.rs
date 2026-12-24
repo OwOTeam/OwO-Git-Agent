@@ -6,19 +6,9 @@
 //! to start nothing and to stay inside of the project. Everything else is not
 //! tried out, also what a later version of Git adds.
 
-/// Several names or options stand in one text, with spaces between them.
-struct Known {
-    names: &'static str,
-    /// Letters after a single `-`, which can stand together.
-    letters: &'static str,
-    /// Letters that take the rest of the word, or the next one.
-    with_value: &'static str,
-    plain: &'static str,
-    /// They take what follows `=`, or the next word.
-    valued: &'static str,
-    /// They take a value only after `=`.
-    optional: &'static str,
-}
+mod known;
+
+use known::KNOWN;
 
 /// Any other name after `-s` is a program called `git-merge-<name>`.
 const STRATEGIES: [&str; 6] = ["octopus", "ort", "ours", "recursive", "resolve", "subtree"];
@@ -28,23 +18,43 @@ fn lists(all: &str, wanted: &str) -> bool {
     all.split(' ').any(|one| one == wanted)
 }
 
-/// The words of a command that are no options. `None` if there is anything in
-/// it that is not on the list.
-pub fn words<'a>(name: &str, rest: &'a [String]) -> Option<Vec<&'a str>> {
+/// A command of which every option is on the list.
+#[derive(Debug, Default)]
+pub struct Read<'a> {
+    /// What is no option: names of files, branches and remotes.
+    pub words: Vec<&'a str>,
+    pub options: Vec<&'a str>,
+    pub letters: String,
+}
+
+/// Whether nothing happens, because only a trial run is asked for. That is
+/// only certain if everything else is known: `-n` can be the value of another
+/// option, and `--no-dry-run` takes it back.
+pub fn is_dry(name: &str, rest: &[String]) -> bool {
+    // For `fetch` and others, `-n` means something else.
+    let short = matches!(name, "add" | "clean" | "mv" | "push" | "rm");
+    (short || name == "fetch")
+        && read(name, rest).is_some_and(|read| {
+            read.options.contains(&"--dry-run") || (short && read.letters.contains('n'))
+        })
+}
+
+/// `None` if there is anything in the command that is not on the list.
+pub fn read<'a>(name: &str, rest: &'a [String]) -> Option<Read<'a>> {
     let known = KNOWN.iter().find(|known| lists(known.names, name))?;
     if rest.len() > MOST_WORDS {
         return None;
     }
     let by_strategy = matches!(name, "merge" | "rebase");
-    let mut others = Vec::new();
+    let mut found = Read::default();
     let mut words = rest.iter().map(String::as_str);
     while let Some(word) = words.next() {
         if word == "--" {
-            others.extend(words);
+            found.words.extend(words);
             break;
         }
         if word == "-" || !word.starts_with('-') {
-            others.push(word);
+            found.words.push(word);
             continue;
         }
         if word.starts_with("--") {
@@ -52,6 +62,7 @@ pub fn words<'a>(name: &str, rest: &'a [String]) -> Option<Vec<&'a str>> {
                 Some((option, value)) => (option, Some(value)),
                 None => (word, None),
             };
+            found.options.push(option);
             let value = match value {
                 None if lists(known.plain, option) => continue,
                 None if lists(known.valued, option) => words.next()?,
@@ -66,6 +77,7 @@ pub fn words<'a>(name: &str, rest: &'a [String]) -> Option<Vec<&'a str>> {
             continue;
         }
         for (at, letter) in word.char_indices().skip(1) {
+            found.letters.push(letter);
             if known.letters.contains(letter) {
                 continue;
             }
@@ -82,7 +94,7 @@ pub fn words<'a>(name: &str, rest: &'a [String]) -> Option<Vec<&'a str>> {
             break;
         }
     }
-    Some(others)
+    Some(found)
 }
 
 /// Whether what Git wrote down about an unfinished rebase starts something as
@@ -93,214 +105,6 @@ pub fn goes_on_quietly(todo: &str, strategy: &str) -> bool {
     !todo.lines().any(starts) && (strategy.is_empty() || STRATEGIES.contains(&strategy))
 }
 
-const KNOWN: &[Known] = &[
-    Known {
-        names: "add stage",
-        letters: "AufNv",
-        with_value: "",
-        plain: "--all --no-all --update --force --intent-to-add --verbose --renormalize \
-            --refresh --ignore-errors --ignore-removal --no-ignore-removal --sparse",
-        valued: "--chmod --pathspec-from-file",
-        optional: "",
-    },
-    Known {
-        names: "update-index",
-        letters: "qz",
-        with_value: "",
-        plain: "--add --remove --force-remove --refresh --really-refresh --again --stdin \
-            --index-info --info-only --cacheinfo --verbose --assume-unchanged \
-            --no-assume-unchanged --skip-worktree --no-skip-worktree",
-        valued: "--chmod",
-        optional: "",
-    },
-    Known {
-        names: "mv",
-        letters: "fkv",
-        with_value: "",
-        plain: "--force --verbose --sparse",
-        valued: "",
-        optional: "",
-    },
-    Known {
-        names: "rm",
-        letters: "frq",
-        with_value: "",
-        plain: "--force --cached --ignore-unmatch --quiet --sparse",
-        valued: "--pathspec-from-file",
-        optional: "",
-    },
-    Known {
-        names: "commit",
-        letters: "aiqvnos",
-        with_value: "mFC",
-        plain: "--all --amend --no-edit --allow-empty --allow-empty-message --no-verify \
-            --signoff --no-signoff --quiet --verbose --only --include --reset-author \
-            --no-gpg-sign --no-post-rewrite --no-status",
-        valued: "--message --file --reuse-message --author --date --fixup --squash \
-            --trailer --cleanup --pathspec-from-file",
-        optional: "",
-    },
-    Known {
-        names: "merge",
-        letters: "nqv",
-        with_value: "mXFs",
-        plain: "--ff --no-ff --ff-only --squash --no-squash --commit --no-commit --no-edit \
-            --no-verify --stat --no-stat --quiet --verbose --allow-unrelated-histories \
-            --abort --continue --quit --no-gpg-sign --signoff --autostash \
-            --no-autostash",
-        valued: "--message --strategy --strategy-option --file --into-name --cleanup",
-        optional: "",
-    },
-    Known {
-        names: "rebase",
-        letters: "fmnqrv",
-        with_value: "XCs",
-        plain: "--continue --abort --quit --skip --keep-empty --no-keep-empty --autostash \
-            --no-autostash --autosquash --no-autosquash --force-rebase --no-ff --root \
-            --keep-base --fork-point --no-fork-point --rebase-merges \
-            --no-rebase-merges --update-refs --no-update-refs --reset-author-date \
-            --ignore-date --committer-date-is-author-date --ignore-whitespace \
-            --no-verify --no-gpg-sign --signoff --merge --apply --quiet --verbose \
-            --stat --no-stat --reapply-cherry-picks --no-reapply-cherry-picks",
-        valued: "--onto --strategy --strategy-option --empty",
-        optional: "--rebase-merges",
-    },
-    Known {
-        names: "am",
-        letters: "3ckmqsu",
-        with_value: "pC",
-        plain: "--3way --keep --keep-cr --no-keep-cr --scissors --no-scissors --signoff \
-            --quiet --no-verify --message-id --ignore-whitespace --reject --continue \
-            --resolved --skip --abort --quit --no-gpg-sign",
-        valued: "--patch-format --exclude --include --directory --whitespace",
-        optional: "",
-    },
-    Known {
-        names: "cherry-pick revert",
-        letters: "nsxr",
-        with_value: "mX",
-        plain: "--no-commit --no-edit --continue --abort --quit --skip --ff --allow-empty \
-            --allow-empty-message --keep-redundant-commits --signoff --no-gpg-sign \
-            --reference",
-        valued: "--mainline --strategy --strategy-option --cleanup --empty",
-        optional: "",
-    },
-    Known {
-        names: "reset",
-        letters: "qN",
-        with_value: "",
-        plain: "--soft --mixed --hard --merge --keep --quiet --intent-to-add --refresh \
-            --no-refresh",
-        valued: "--pathspec-from-file",
-        optional: "",
-    },
-    Known {
-        names: "restore",
-        letters: "SWqm",
-        with_value: "s",
-        plain: "--staged --worktree --quiet --ours --theirs --merge --ignore-unmerged \
-            --overlay --no-overlay --no-progress",
-        valued: "--source --conflict --pathspec-from-file",
-        optional: "",
-    },
-    Known {
-        names: "checkout switch",
-        letters: "dfqtlm",
-        with_value: "bBcC",
-        plain: "--detach --force --discard-changes --quiet --track --no-track --ours \
-            --theirs --merge --guess --no-guess --no-progress --ignore-other-worktrees \
-            --overlay --no-overlay",
-        valued: "--create --force-create --orphan --conflict --pathspec-from-file",
-        optional: "--track",
-    },
-    Known {
-        names: "branch",
-        letters: "adDmMcCflqrtv",
-        with_value: "u",
-        plain: "--delete --move --copy --force --track --no-track --unset-upstream --quiet \
-            --remotes --create-reflog",
-        valued: "--set-upstream-to",
-        optional: "--track",
-    },
-    Known {
-        names: "tag",
-        letters: "adf",
-        with_value: "mF",
-        plain: "--annotate --delete --force --no-sign --create-reflog",
-        valued: "--message --file --cleanup --trailer",
-        optional: "",
-    },
-    Known {
-        names: "stash",
-        letters: "ukqaS",
-        with_value: "m",
-        plain: "--include-untracked --keep-index --no-keep-index --quiet --all --staged \
-            --index",
-        valued: "--message --pathspec-from-file",
-        optional: "",
-    },
-    Known {
-        names: "clean",
-        letters: "fdxXq",
-        with_value: "e",
-        plain: "--force --quiet",
-        valued: "--exclude",
-        optional: "",
-    },
-    Known {
-        names: "apply",
-        letters: "3Rqvz",
-        with_value: "pC",
-        // Not `--unsafe-paths`, which writes outside of the project.
-        plain: "--index --cached --3way --reverse --recount --unidiff-zero \
-            --inaccurate-eof --verbose --quiet --reject --allow-empty \
-            --ignore-whitespace --ignore-space-change --ours --theirs --union",
-        valued: "--whitespace --directory --exclude --include",
-        optional: "",
-    },
-    Known {
-        names: "notes reflog remote replace symbolic-ref update-ref",
-        letters: "dfnqvz",
-        with_value: "mF",
-        plain: "--force --quiet --delete --no-deref --stdin --create-reflog --all \
-            --updateref --rewrite --stale-fix --add --push --allow-empty \
-            --ignore-missing",
-        valued: "--message --file --ref --expire --expire-unreachable",
-        optional: "",
-    },
-    Known {
-        names: "fetch",
-        letters: "apfntquvkP46",
-        with_value: "j",
-        plain: "--all --no-all --append --atomic --force --ipv4 --ipv6 --keep \
-            --no-progress --no-recurse-submodules --no-tags --prune --prune-tags \
-            --quiet --tags --unshallow --update-head-ok --verbose",
-        valued: "--deepen --depth --jobs --shallow-since",
-        optional: "",
-    },
-    Known {
-        names: "pull",
-        letters: "nqrv46",
-        with_value: "",
-        plain: "--ff --no-ff --ff-only --rebase --no-rebase --no-edit --quiet --verbose \
-            --stat --no-stat --tags --no-tags --prune --autostash --no-autostash \
-            --no-recurse-submodules",
-        valued: "",
-        optional: "",
-    },
-    Known {
-        names: "push",
-        letters: "dfnquv46",
-        with_value: "o",
-        plain: "--all --atomic --branches --delete --follow-tags --force \
-            --force-if-includes --force-with-lease --ipv4 --ipv6 --mirror \
-            --no-force-with-lease --no-progress --no-recurse-submodules --no-signed \
-            --no-verify --prune --quiet --set-upstream --tags --verbose",
-        valued: "--push-option",
-        optional: "--force-with-lease",
-    },
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,8 +113,8 @@ mod tests {
         let mut words = line.split_whitespace().map(str::to_owned);
         let name = words.next()?;
         let rest: Vec<String> = words.collect();
-        let others = super::words(&name, &rest)?;
-        Some(others.into_iter().map(str::to_owned).collect())
+        let found = super::read(&name, &rest)?;
+        Some(found.words.into_iter().map(str::to_owned).collect())
     }
 
     #[test]
@@ -348,6 +152,12 @@ mod tests {
             // Git carries these out, although only a rehearsal was asked for.
             "push --no-dry-run origin main",
             "fetch --no-dry-run",
+            // They cut the history of the project off, also with `--dry-run`.
+            "fetch --depth 1 origin",
+            "fetch --deepen=1",
+            "fetch --shallow-since=yesterday",
+            "fetch --unshallow",
+            "fetch -k origin",
             "fetch --upload-pack=evil origin",
             "fetch --upload-p evil origin",
             "push --receive-pack=evil origin",
@@ -377,6 +187,36 @@ mod tests {
             "worktree add /tmp/x",
         ] {
             assert_eq!(read(line), None, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_trial_run_has_to_be_certain() {
+        let dry = |line: &str| {
+            let words: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            is_dry(&words[0], &words[1..])
+        };
+        for line in [
+            "push --dry-run",
+            "push -n origin main",
+            "clean -nd",
+            "add -n .",
+            "fetch --dry-run",
+        ] {
+            assert!(dry(line), "{line}");
+        }
+        for line in [
+            "push --dry-run --no-dry-run origin main",
+            "push -o -n origin main",
+            "clean -f -e -n",
+            "clean -fe -n",
+            "push -- -n",
+            // Without tags, and without a commit.
+            "fetch -n origin",
+            "commit -n -m x",
+            "push origin main",
+        ] {
+            assert!(!dry(line), "{line}");
         }
     }
 

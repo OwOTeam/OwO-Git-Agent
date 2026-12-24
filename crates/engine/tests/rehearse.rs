@@ -16,6 +16,15 @@ fn wish(repo: &TestRepo, args: &[&str]) -> Wish {
     }
 }
 
+/// The names of the files Git keeps about a repository.
+fn kept(folder: &std::path::Path) -> Vec<String> {
+    let entries = std::fs::read_dir(folder).unwrap();
+    let names = entries.map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned());
+    let mut names: Vec<String> = names.filter(|name| name != "index.lock").collect();
+    names.sort();
+    names
+}
+
 /// Rehearses, and makes sure that the repository is the same afterwards.
 async fn rehearse(repo: &TestRepo, args: &[&str]) -> Rehearsal {
     let state = |repo: &TestRepo| {
@@ -24,6 +33,9 @@ async fn rehearse(repo: &TestRepo, args: &[&str]) -> Rehearsal {
             status,
             repo.git(&["for-each-ref"]),
             repo.git(&["stash", "list"]),
+            // Such as `shallow`, which cuts the history off.
+            kept(&repo.path.join(".git")),
+            repo.git(&["rev-list", "--all", "--count"]),
         )
     };
     let before = state(repo);
@@ -246,6 +258,10 @@ async fn a_rehearsal_of_a_push_never_pushes() {
             Some("unfamiliar"),
         ),
         (&["fetch", "--no-dry-run"], Some("unfamiliar")),
+        // They cut off the history here, although it is only a rehearsal.
+        (&["fetch", "--depth", "1", "origin"], Some("unfamiliar")),
+        (&["fetch", "--unshallow"], Some("unfamiliar")),
+        (&["fetch", "-p", "origin"], None),
         // An address could be anywhere.
         (&["push", elsewhere, "main"], Some("unfamiliar")),
         (&["fetch", elsewhere], Some("unfamiliar")),

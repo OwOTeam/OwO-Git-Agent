@@ -6,24 +6,17 @@ mod shell;
 
 use serde::{Deserialize, Serialize};
 
+use crate::trial;
+
 use lists::{
-    APPLY_LOOKS, BRANCH_CHANGES, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, SETTING_CHANGES,
-    SETTING_LOOKS, TAG_LISTS,
+    ALONE, APPLY_LOOKS, BRANCH_CHANGES, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, SETTING_CHANGES,
+    SETTING_LOOKS, TAG_CHANGES, TAG_LISTS, WITH_VALUE,
 };
-pub use shell::is_only_git;
+pub use shell::only_git;
 
-/// Options in front of the command that take the next word with them.
-const WITH_VALUE: [&str; 7] = [
-    "-C",
-    "-c",
-    "--git-dir",
-    "--work-tree",
-    "--namespace",
-    "--config-env",
-    "--exec-path",
-];
-
-const SHOWN_LETTERS: usize = 2_000;
+/// Whoever decides has to see all of it. This only keeps a file of a million
+/// letters from getting into the window.
+const SHOWN_LETTERS: usize = 100_000;
 
 /// Kinds of changes. The user decides for each whether it is rehearsed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -98,7 +91,10 @@ pub struct Parts<'a> {
 pub fn parts(args: &[String]) -> Option<Parts<'_>> {
     let mut at = 0;
     while let Some(word) = args.get(at) {
-        if !word.starts_with('-') {
+        let option = word.split('=').next().unwrap_or_default();
+        // An option that is not known could take the next word with it. Then
+        // the name of the command is not certain, and the option stands for it.
+        if !word.starts_with('-') || !(WITH_VALUE.contains(&option) || ALONE.contains(&option)) {
             let (options, rest) = (&args[..at], &args[at + 1..]);
             let name = word.as_str();
             return Some(Parts {
@@ -127,7 +123,11 @@ pub fn written(args: &[String]) -> String {
         }
     });
     let line = format!("git {}", words.collect::<Vec<_>>().join(" "));
-    line.chars().take(SHOWN_LETTERS).collect()
+    let mut shown: String = line.chars().take(SHOWN_LETTERS).collect();
+    if shown.len() < line.len() {
+        shown.push_str(" … [cut off]");
+    }
+    shown
 }
 
 pub fn effect(args: &[String]) -> Effect {
@@ -135,13 +135,28 @@ pub fn effect(args: &[String]) -> Effect {
         // `git --version` and the like.
         return Effect::Looks;
     };
+    // Only these are about help. Anywhere else, the word can be a value.
+    if rest.first().is_some_and(|word| word == "--help") || matches!(rest, [word] if word == "-h") {
+        return Effect::Looks;
+    }
+    if trial::is_dry(name, rest) {
+        return Effect::Looks;
+    }
+    match changes(name, rest) {
+        Some(operation) => Effect::Does(operation),
+        None if !LOOKS.contains(&name) => Effect::Unknown,
+        // Some of those can write a file or start a program.
+        None if does_more(name, rest) => Effect::Does(Operation::Other),
+        None => Effect::Looks,
+    }
+}
+
+/// `None` if the command only looks, or is not known.
+fn changes(name: &str, rest: &[String]) -> Option<Operation> {
     let has = |words: &[&str]| rest.iter().any(|word| words.contains(&word.as_str()));
     let first = rest.first().map(String::as_str);
     let named = rest.iter().any(|word| !word.starts_with('-'));
-    if has(&["-h", "--help"]) || (has(&["-n", "--dry-run"]) && takes_dry_run(name)) {
-        return Effect::Looks;
-    }
-    Effect::Does(match name {
+    Some(match name {
         "add" | "stage" | "update-index" => Operation::Stage,
         "mv" | "rm" => Operation::Files,
         "commit" => Operation::Commit,
@@ -156,8 +171,8 @@ pub fn effect(args: &[String]) -> Effect {
         "checkout" | "switch" => Operation::Switch,
         // `-d -r` deletes, although `-r` alone only lists.
         "branch" if changes_branches(rest) || (named && !has(&BRANCH_LISTS)) => Operation::Branch,
-        "tag" if has(&["-d", "--delete"]) || (named && !has(&TAG_LISTS)) => Operation::Tag,
-        "stash" if matches!(first, Some("list" | "show" | "create")) => return Effect::Looks,
+        "tag" if changes_tags(rest) || (named && !has(&TAG_LISTS)) => Operation::Tag,
+        "stash" if matches!(first, Some("list" | "show" | "create")) => return None,
         "stash" => Operation::Stash,
         "fetch" => Operation::Fetch,
         "pull" => Operation::Pull,
@@ -168,48 +183,80 @@ pub fn effect(args: &[String]) -> Effect {
         {
             Operation::Other
         }
-        "apply" if has(&["--apply"]) || !has(&APPLY_LOOKS) => Operation::Other,
+        // Further back, such a word could be the value of another option.
+        "apply" if has(&["--apply"]) || first.is_none_or(|word| !APPLY_LOOKS.contains(&word)) => {
+            Operation::Other
+        }
+        "symbolic-ref" if !shows_one_name(rest) => Operation::Other,
         "config" if changes_settings(rest) => Operation::Other,
         "bundle" if !matches!(first, None | Some("list-heads" | "verify")) => Operation::Other,
-        "merge-file" if !has(&["-p", "--stdout"]) => Operation::Other,
         _ if CHANGES.contains(&name) => Operation::Other,
         // What a short name stands for: a line for the shell.
         _ if name.starts_with('!') => Operation::Other,
-        _ if LOOKS.contains(&name) => return Effect::Looks,
-        _ => return Effect::Unknown,
+        _ => return None,
     })
 }
 
-/// Whether any of the letters is one that creates, renames or deletes.
-fn changes_branches(rest: &[String]) -> bool {
+/// Whether an option is there, in full or as one of several letters.
+fn has_option(rest: &[String], letters: &str, long: &[&str]) -> bool {
     rest.iter().any(|word| match word.strip_prefix("--") {
-        Some(long) => {
-            let long = long.split('=').next().unwrap_or_default();
-            BRANCH_CHANGES.contains(&long)
-        }
-        None => word.strip_prefix('-').is_some_and(|letters| {
-            let mut letters = letters.chars();
-            letters.any(|letter| "dDmMcCfu".contains(letter))
-        }),
+        Some(option) => long.contains(&option.split('=').next().unwrap_or_default()),
+        None => word
+            .strip_prefix('-')
+            .is_some_and(|word| word.chars().any(|letter| letters.contains(letter))),
     })
 }
 
-/// `config name` shows a setting, `config name value` writes it.
+/// Creates, renames or deletes one.
+fn changes_branches(rest: &[String]) -> bool {
+    has_option(rest, "dDmMcCfu", &BRANCH_CHANGES)
+}
+
+fn changes_tags(rest: &[String]) -> bool {
+    has_option(rest, "dmFasuf", &TAG_CHANGES)
+}
+
+/// `symbolic-ref HEAD` only says where it points.
+fn shows_one_name(rest: &[String]) -> bool {
+    let named = rest.iter().filter(|word| !word.starts_with('-')).count();
+    named == 1 && !has_option(rest, "dm", &["delete"])
+}
+
+/// `config name` shows a setting, `config name value` writes it. Behind the
+/// name, everything is a value, whatever it looks like.
 fn changes_settings(rest: &[String]) -> bool {
-    let words: Vec<&str> = rest.iter().map(String::as_str).collect();
-    let has = |list: &[&str]| words.iter().any(|word| list.contains(word));
-    let mut named = words.iter().filter(|word| !word.starts_with('-'));
-    let first = named.next().copied();
+    let at = rest.iter().position(|word| !word.starts_with('-'));
+    let (options, words) = rest.split_at(at.unwrap_or(rest.len()));
+    let has = |list: &[&str]| options.iter().any(|word| list.contains(&word.as_str()));
+    let first = words.first().map(String::as_str);
+    if has(&SETTING_CHANGES) {
+        return true;
+    }
     if has(&SETTING_LOOKS) || matches!(first, Some("get" | "list")) {
         return false;
     }
     let verbs = ["set", "unset", "edit", "rename-section", "remove-section"];
-    has(&SETTING_CHANGES) || first.is_some_and(|word| verbs.contains(&word)) || named.count() > 0
+    first.is_some_and(|word| verbs.contains(&word)) || words.len() > 1
 }
 
-/// For others, `-n` means something else, such as "without hooks".
-fn takes_dry_run(name: &str) -> bool {
-    matches!(name, "add" | "clean" | "fetch" | "mv" | "push" | "rm")
+/// Whether a command that looks is told to write a file or to start a program.
+/// Git understands options that are cut short.
+fn does_more(name: &str, rest: &[String]) -> bool {
+    let options = rest.iter().take_while(|word| *word != "--");
+    options.map(String::as_str).any(|word| {
+        let short =
+            |letter| !word.starts_with("--") && word.starts_with('-') && word.contains(letter);
+        let long = |start: &str| word.starts_with(start);
+        let output = word == "--output" || long("--output=");
+        output
+            || match name {
+                "archive" => short('o') || long("--ou") || long("--ex"),
+                "grep" => short('O') || long("--op"),
+                "ls-remote" => long("--up") || long("--exe"),
+                _ => false,
+            }
+    }) || (name == "format-patch" && !rest.iter().any(|word| word == "--stdout"))
+        || name == "difftool"
 }
 
 #[cfg(test)]
@@ -236,6 +283,13 @@ mod tests {
             "remote get-url origin",
             "push --dry-run",
             "clean -n",
+            "commit -h",
+            "symbolic-ref --short HEAD",
+            "tag -n3 --sort=-creatordate",
+            "log --oneline -5",
+            "grep -n Other",
+            "format-patch --stdout -1",
+            "stash show",
             "apply --check a.patch",
             "--version",
             "merge --help",
@@ -248,6 +302,12 @@ mod tests {
             assert_eq!(effect(&words(line)), Effect::Looks, "{line}");
         }
         assert_eq!(effect(&words("ci -m x")), Effect::Unknown);
+        // Whatever `x` is, it is not certain that `status` is the command.
+        assert_eq!(effect(&words("--new-option status push")), Effect::Unknown);
+        assert_eq!(
+            effect(&words("--attr-source status push")),
+            Effect::Does(Operation::Push)
+        );
         let line = ["!git push; rm x".to_owned()];
         assert_eq!(effect(&line), Effect::Does(Operation::Other));
     }
@@ -293,6 +353,28 @@ mod tests {
             ("checkout-index -a -f", Other),
             ("bundle create a.bundle HEAD", Other),
             ("apply --stat --apply a.patch", Other),
+            // These words are the values of others, or taken back.
+            ("tag -m -l v1", Tag),
+            ("apply --exclude --check a.patch", Other),
+            ("config user.name --list", Other),
+            ("bisect view reset --hard", Other),
+            ("merge-file -L -p a b c", Other),
+            ("symbolic-ref HEAD refs/heads/x", Other),
+            ("symbolic-ref -d refs/x", Other),
+            ("commit -m --help", Commit),
+            ("commit -am -h", Commit),
+            ("push --dry-run --no-dry-run origin main", Push),
+            ("push -o -n origin main", Push),
+            ("clean -f -e -n", Clean),
+            ("fetch -n origin", Fetch),
+            // They look, but these options write a file or start a program.
+            ("ls-remote --upload-pack=evil origin", Other),
+            ("grep -Oevil x", Other),
+            ("difftool -x evil", Other),
+            ("diff --output=file", Other),
+            ("log --output file", Other),
+            ("archive -o file HEAD", Other),
+            ("format-patch -1", Other),
         ] {
             assert_eq!(effect(&words(line)), Effect::Does(operation), "{line}");
         }

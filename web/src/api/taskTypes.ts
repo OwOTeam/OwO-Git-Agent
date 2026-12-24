@@ -70,7 +70,7 @@ export interface Rehearsal {
   files: TouchedFile[];
   conflicts: string[];
   fails: string | null;
-  unknown: 'starts_programs' | 'too_large' | 'unfamiliar' | null;
+  unknown: 'starts_programs' | 'too_large' | 'unfamiliar' | 'elsewhere' | null;
 }
 
 export interface Rehearsing {

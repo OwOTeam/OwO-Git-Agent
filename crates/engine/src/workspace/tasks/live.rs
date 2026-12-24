@@ -76,6 +76,8 @@ pub struct Live {
     place: Mutex<String>,
     /// Our stand-in for `git` has spoken, so the shell of the agent finds it.
     pub(super) is_guarded: AtomicBool,
+    /// Commands that were let through and still have to be asked about.
+    pub(super) owed: Mutex<Vec<Vec<String>>>,
     /// Set while the check runs. Ends it.
     checking: Mutex<Option<Arc<Notify>>>,
 }
@@ -91,6 +93,7 @@ impl Live {
             decided: Mutex::default(),
             place: Mutex::default(),
             is_guarded: AtomicBool::default(),
+            owed: Mutex::default(),
             checking: Mutex::default(),
         };
         live.change(|_| ())?;
@@ -115,6 +118,7 @@ impl Live {
             decided: Mutex::default(),
             place: Mutex::default(),
             is_guarded: AtomicBool::default(),
+            owed: Mutex::default(),
             checking: Mutex::default(),
         }))
     }
@@ -174,6 +178,7 @@ impl Live {
         *lock(&self.orders) = None;
         lock(&self.waiting).clear();
         lock(&self.decided).clear();
+        lock(&self.owed).clear();
     }
 
     pub async fn order(&self, order: Order) -> Result<()> {

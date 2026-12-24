@@ -61,9 +61,14 @@ pub async fn run() -> ExitCode {
         .map(|word| word.to_string_lossy().into_owned())
         .collect();
     let words = without_short_names(&git, words);
-    let Effect::Does(operation) = effect(&words) else {
-        greet();
-        return start(&git, &args, None, false);
+    let operation = match effect(&words) {
+        Effect::Looks => {
+            greet();
+            return start(&git, &args, None, false);
+        }
+        Effect::Does(operation) => operation,
+        // Whatever it is, somebody has to look at it.
+        Effect::Unknown => Operation::Other,
     };
     // Agents keep lists of files of their own, which are not the user's.
     let own_index = std::env::var_os("GIT_INDEX_FILE").is_some();
