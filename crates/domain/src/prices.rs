@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::usage::Tokens;
 
 /// Day on which the prices below were compared with the pages of the providers.
-pub const PRICES_CHECKED: &str = "2026-12-24";
+pub const PRICES_CHECKED: &str = "2026-12-25";
 
 const HOUR: i64 = 3600;
 const DAY: i64 = 24 * HOUR;
