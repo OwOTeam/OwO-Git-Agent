@@ -1,7 +1,9 @@
 //! What the options of a command say about it. Git also understands them cut
 //! short, several letters together, and as the value of another one.
 
-use super::lists::{BRANCH_CHANGES, SETTING_CHANGES, SETTING_LOOKS, TAG_CHANGES};
+use super::lists::{
+    APPLY_LOOKS, APPLY_READS, BRANCH_CHANGES, SETTING_CHANGES, SETTING_LOOKS, TAG_CHANGES,
+};
 
 /// Whether an option is there: in full, cut short as Git allows it, or as one
 /// of several letters.
@@ -26,6 +28,28 @@ pub(super) fn changes_branches(rest: &[String]) -> bool {
 
 pub(super) fn changes_tags(rest: &[String]) -> bool {
     has_option(rest, "dmFasuf", &TAG_CHANGES)
+}
+
+/// `--no-list` undoes `--list` in front of it. Whatever else is taken back, it
+/// is not certain any more what the command does. `known` are options of their own.
+pub(super) fn takes_back(rest: &[String], known: &[&str]) -> bool {
+    let harmless = ["--no-color", "--no-column", "--no-abbrev"];
+    let mut words = rest.iter().map(String::as_str);
+    words.any(|word| {
+        word.starts_with("--no-") && !known.contains(&word) && !harmless.contains(&word)
+    })
+}
+
+/// `git apply` carries out a patch, unless it is told only to describe it. One
+/// more option can change that again, so all of them have to be known.
+pub(super) fn only_reads_patch(rest: &[String]) -> bool {
+    let mut options = rest
+        .iter()
+        .map(String::as_str)
+        .filter(|word| word.starts_with('-'));
+    rest.first()
+        .is_some_and(|word| APPLY_LOOKS.contains(&word.as_str()))
+        && options.all(|word| APPLY_LOOKS.contains(&word) || APPLY_READS.contains(&word))
 }
 
 /// `symbolic-ref HEAD` only says where it points.
@@ -65,6 +89,8 @@ pub(super) fn does_more(name: &str, rest: &[String]) -> bool {
                 "archive" => short('o') || long("--ou") || long("--ex"),
                 "grep" => short('O') || long("--op"),
                 "ls-remote" => long("--up") || long("--exe"),
+                "interpret-trailers" => long("--in"),
+                "format-patch" => long("--no-st"),
                 _ => false,
             }
     }) || (name == "format-patch" && !rest.iter().any(|word| word == "--stdout"))

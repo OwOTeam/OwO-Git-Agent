@@ -78,6 +78,21 @@ pub(super) const TAG_CHANGES: [&str; 11] = [
     "trailer",
 ];
 pub(super) const APPLY_LOOKS: [&str; 4] = ["--check", "--numstat", "--stat", "--summary"];
+/// What may stand beside them, and only says how to read the patch.
+pub(super) const APPLY_READS: [&str; 12] = [
+    "-R",
+    "-p0",
+    "-p1",
+    "-p2",
+    "-v",
+    "-z",
+    "--cached",
+    "--index",
+    "--recount",
+    "--reverse",
+    "--unidiff-zero",
+    "--verbose",
+];
 pub(super) const SETTING_LOOKS: [&str; 8] = [
     "-l",
     "--list",

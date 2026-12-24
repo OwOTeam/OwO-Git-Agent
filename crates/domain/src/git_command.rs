@@ -9,8 +9,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::trial;
 
-use lists::{ALONE, APPLY_LOOKS, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, TAG_LISTS, WITH_VALUE};
-use options::{changes_branches, changes_settings, changes_tags, does_more, shows_one_name};
+use lists::{ALONE, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, TAG_LISTS, WITH_VALUE};
+use options::{
+    changes_branches, changes_settings, changes_tags, does_more, only_reads_patch, shows_one_name,
+    takes_back,
+};
 pub use shell::only_git;
 
 /// Whoever decides has to see all of it. This only keeps a file of a million
@@ -135,13 +138,19 @@ pub fn effect(args: &[String]) -> Effect {
         return Effect::Looks;
     };
     // Only these are about help. Anywhere else, the word can be a value.
-    if rest.first().is_some_and(|word| word == "--help") || matches!(rest, [word] if word == "-h") {
+    if rest.first().is_some_and(|word| word == "--help") {
+        return Effect::Looks;
+    }
+    let changed = changes(name, rest);
+    // Behind a short name, `-h` belongs to whatever that stands for.
+    let known = changed.is_some() || LOOKS.contains(&name);
+    if matches!(rest, [word] if word == "-h") && known && !name.starts_with('!') {
         return Effect::Looks;
     }
     if trial::is_dry(name, rest) {
         return Effect::Looks;
     }
-    match changes(name, rest) {
+    match changed {
         Some(operation) => Effect::Does(operation),
         None if !LOOKS.contains(&name) => Effect::Unknown,
         // Some of those can write a file or start a program.
@@ -169,8 +178,15 @@ fn changes(name: &str, rest: &[String]) -> Option<Operation> {
         "checkout" if has(&["--", ".", "--ours", "--theirs"]) => Operation::Restore,
         "checkout" | "switch" => Operation::Switch,
         // `-d -r` deletes, although `-r` alone only lists.
-        "branch" if changes_branches(rest) || (named && !has(&BRANCH_LISTS)) => Operation::Branch,
-        "tag" if changes_tags(rest) || (named && !has(&TAG_LISTS)) => Operation::Tag,
+        "branch"
+            if changes_branches(rest)
+                || (named && (!has(&BRANCH_LISTS) || takes_back(rest, &BRANCH_LISTS))) =>
+        {
+            Operation::Branch
+        }
+        "tag" if changes_tags(rest) || (named && (!has(&TAG_LISTS) || takes_back(rest, &[]))) => {
+            Operation::Tag
+        }
         "stash" if matches!(first, Some("list" | "show" | "create")) => return None,
         "stash" => Operation::Stash,
         "fetch" => Operation::Fetch,
@@ -182,10 +198,7 @@ fn changes(name: &str, rest: &[String]) -> Option<Operation> {
         {
             Operation::Other
         }
-        // Further back, such a word could be the value of another option.
-        "apply" if has(&["--apply"]) || first.is_none_or(|word| !APPLY_LOOKS.contains(&word)) => {
-            Operation::Other
-        }
+        "apply" if !only_reads_patch(rest) => Operation::Other,
         "symbolic-ref" if !shows_one_name(rest) => Operation::Other,
         "config" if changes_settings(rest) => Operation::Other,
         "bundle" if !matches!(first, None | Some("list-heads" | "verify")) => Operation::Other,
@@ -228,6 +241,9 @@ mod tests {
             "format-patch --stdout -1",
             "stash show",
             "apply --check a.patch",
+            "apply --stat --summary -p1 --reverse a.patch",
+            "branch --no-color --list v*",
+            "interpret-trailers --parse a.txt",
             "--version",
             "merge --help",
             "config user.name",
@@ -239,14 +255,17 @@ mod tests {
             assert_eq!(effect(&words(line)), Effect::Looks, "{line}");
         }
         assert_eq!(effect(&words("ci -m x")), Effect::Unknown);
+        // It can stand for `commit -m`.
+        assert_eq!(effect(&words("ci -h")), Effect::Unknown);
         // Whatever `x` is, it is not certain that `status` is the command.
         assert_eq!(effect(&words("--new-option status push")), Effect::Unknown);
         assert_eq!(
             effect(&words("--attr-source status push")),
             Effect::Does(Operation::Push)
         );
-        let line = ["!git push; rm x".to_owned()];
+        let line = ["!git push; rm x".to_owned(), "-h".to_owned()];
         assert_eq!(effect(&line), Effect::Does(Operation::Other));
+        assert_eq!(effect(&line[..1]), Effect::Does(Operation::Other));
     }
 
     #[test]
@@ -316,6 +335,12 @@ mod tests {
             ("log --output file", Other),
             ("archive -o file HEAD", Other),
             ("format-patch -1", Other),
+            ("format-patch --stdout --no-stdout -1", Other),
+            ("branch -l --no-list x", Branch),
+            ("tag -l --no-list x", Tag),
+            ("apply --stat --app a.patch", Other),
+            ("apply --stat --build-fake-ancestor=x a.patch", Other),
+            ("interpret-trailers --in-place a.txt", Other),
         ] {
             assert_eq!(effect(&words(line)), Effect::Does(operation), "{line}");
         }

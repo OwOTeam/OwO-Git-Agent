@@ -9,9 +9,11 @@ use std::process::{Command, Stdio};
 use owo_git_domain::git_command::{Effect, effect};
 use owo_git_domain::trial;
 
-const NAMES: [&str; 44] = [
+const NAMES: [&str; 47] = [
     "add",
     "am",
+    "apply",
+    "apply",
     "apply",
     "archive",
     "bisect",
@@ -31,6 +33,7 @@ const NAMES: [&str; 44] = [
     "format-patch",
     "gc",
     "grep",
+    "interpret-trailers",
     "log",
     "ls-remote",
     "merge",
@@ -55,7 +58,7 @@ const NAMES: [&str; 44] = [
     "tag",
     "tag",
 ];
-const WORDS: [&str; 84] = [
+const WORDS: [&str; 91] = [
     "--edi",
     "--del",
     "--uns",
@@ -109,6 +112,13 @@ const WORDS: [&str; 84] = [
     "--output",
     "--output=out",
     "--hard",
+    "--stdout",
+    "--summary",
+    "--numstat",
+    "--in-place",
+    "--trailer=x:y",
+    "--build-fake-ancestor=out",
+    "p.patch",
     "--cached",
     "--staged",
     "--onto",
@@ -152,6 +162,25 @@ impl Dice {
             .wrapping_add(1);
         ((self.0 >> 33) as usize) % sides
     }
+}
+
+/// A name and up to four words. Git also takes options that are cut short, and
+/// `--no-` in front of most of them.
+fn command(dice: &mut Dice) -> (&'static str, Vec<String>) {
+    let name = NAMES[dice.roll(NAMES.len())];
+    let count = 1 + dice.roll(4);
+    let mut word = || {
+        let word = WORDS[dice.roll(WORDS.len())];
+        match (word.strip_prefix("--"), dice.roll(8)) {
+            (Some(option), 0) if !option.is_empty() => format!("--no-{option}"),
+            (Some(option), 1) if option.len() > 3 && !option.contains('=') => {
+                format!("--{}", &option[..3 + dice.roll(option.len() - 3)])
+            }
+            _ => word.to_owned(),
+        }
+    };
+    let rest = (0..count).map(|_| word()).collect();
+    (name, rest)
 }
 
 struct Place {
@@ -207,6 +236,8 @@ impl Place {
         }
         std::fs::write(repo.join("a.txt"), "open").unwrap();
         std::fs::write(repo.join("untracked"), "x").unwrap();
+        let patch = "--- /dev/null\n+++ b/z.txt\n@@ -0,0 +1 @@\n+z\n";
+        std::fs::write(repo.join("p.patch"), patch).unwrap();
     }
 
     /// `calm`: without an editor, as this program starts Git. Agents start it as
@@ -286,10 +317,7 @@ fn what_is_rehearsed_starts_no_program() {
     let mut before = place.state();
     let mut played = 0;
     while played < rounds {
-        let name = NAMES[dice.roll(NAMES.len())];
-        let rest: Vec<String> = (0..1 + dice.roll(4))
-            .map(|_| WORDS[dice.roll(WORDS.len())].to_owned())
-            .collect();
+        let (name, rest) = command(&mut dice);
         if matches!(name, "fetch" | "push") || trial::read(name, &rest).is_none() {
             continue;
         }
@@ -315,10 +343,7 @@ fn what_is_called_harmless_changes_nothing() {
     let (mut looked, mut tried) = (0, 0);
     let mut wrong = Vec::new();
     while looked + tried < rounds {
-        let name = NAMES[dice.roll(NAMES.len())];
-        let rest: Vec<String> = (0..1 + dice.roll(4))
-            .map(|_| WORDS[dice.roll(WORDS.len())].to_owned())
-            .collect();
+        let (name, rest) = command(&mut dice);
         let mut args = vec![name.to_owned()];
         args.extend(rest.iter().cloned());
         let contacts = matches!(name, "fetch" | "push");
