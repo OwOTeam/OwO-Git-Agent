@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { check } from './checks';
+import { check, colourOf } from './checks';
 import { codexTalk, talk } from './talks';
 import { call, expect, open, openView, speak, test as base, type World } from './world';
 
@@ -64,6 +64,8 @@ test('a card says who works on it, and can be given to a conversation', async ({
   await expect(window.getByRole('listitem')).toHaveCount(3);
   await expect(window.getByRole('listitem').first()).toContainText('Single sign-on');
   await expect(window.getByRole('button', { name: 'Give', exact: true })).toBeDisabled();
+  // Nothing is chosen yet, and it must not look so.
+  expect(await colourOf(window.getByRole('radio').first())).toBe('grey');
   await check(page, `${ui}-claims-window`);
   await window.getByRole('textbox', { name: 'Find a conversation' }).fill('codex user');
   await expect(window.getByRole('listitem')).toHaveCount(1);
