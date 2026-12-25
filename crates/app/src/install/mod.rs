@@ -1,6 +1,7 @@
 //! Puts the program where the system looks for programs, for this user only.
 //! No administrator rights are needed on any system.
 
+mod aside;
 pub mod autostart;
 mod icon;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -30,14 +31,16 @@ pub const WINDOW: &str = "window";
 pub fn install(shell: Option<&Path>) -> Result<()> {
     let program = std::env::current_exe()?;
     let folders = folders()?;
+    // First, because it can be in use. Then nothing has been changed yet.
+    if let Some(shell) = shell {
+        install_shell(shell, &system::program(&folders))?;
+    }
     let installed = system::install(&program, &folders)?;
     println!("Installed: {}", installed.display());
-    if let Some(shell) = shell {
-        let program = system::program(&folders);
-        install_shell(shell, &program)?;
-        if let Some(hint) = desktop::hint(&program) {
-            println!("\n{hint}");
-        }
+    if shell.is_some()
+        && let Some(hint) = desktop::hint(&system::program(&folders))
+    {
+        println!("\n{hint}");
     }
     println!("You find it in the menu of your system as \"{NAME}\".");
     Ok(())
@@ -81,20 +84,31 @@ pub fn keep(to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Removes the old files of a program that ran while it was replaced, once it
-/// has ended. If that fails, the next installation does it.
-pub fn tidy() {
-    if let Ok(program) = installed() {
-        for name in system::BESIDE {
-            let _ = std::fs::remove_file(old(&program.with_file_name(name)));
+/// Removes what an installation moved out of the way, once nothing of it runs any
+/// more. Returns what is still in use. The next installation tries it again.
+pub fn tidy() -> Vec<PathBuf> {
+    let Ok(program) = installed() else {
+        return Vec::new();
+    };
+    let mut places = vec![shell_folder(&program), program.clone()];
+    places.extend(
+        system::BESIDE
+            .iter()
+            .map(|name| program.with_file_name(name)),
+    );
+    let mut left = Vec::new();
+    let _ = patiently(|| {
+        left = places
+            .iter()
+            .flat_map(|place| aside::clear(place))
+            .collect();
+        if left.is_empty() {
+            Ok(())
+        } else {
+            Err(std::io::ErrorKind::ResourceBusy.into())
         }
-        let _ = std::fs::remove_file(old(&program));
-    }
-}
-
-/// Where a program goes that runs while it is replaced.
-fn old(program: &Path) -> PathBuf {
-    program.with_extension("old")
+    });
+    left
 }
 
 /// The program in the folder of a download.
@@ -120,9 +134,12 @@ pub fn uninstall() -> Result<()> {
     let folders = folders()?;
     autostart::remove()?;
     let shell = shell_folder(&system::program(&folders));
-    // The other two are left if an installation was broken off.
-    for folder in [shell.clone(), shell.with_extension("new"), old(&shell)] {
+    // The other one is left if an installation was broken off.
+    for folder in [shell.with_extension("new"), shell] {
         patiently(|| gone(std::fs::remove_dir_all(&folder))).map_err(failed_at(&folder))?;
+    }
+    for place in tidy() {
+        println!("Still in use, so it stays: {}", place.display());
     }
     system::uninstall(&folders)?;
     println!("Removed. Settings and the project list are still there.");
@@ -157,8 +174,7 @@ fn replace_program(from: &Path, to: &Path) -> Result<()> {
     if let Some(folder) = to.parent() {
         std::fs::create_dir_all(folder).map_err(failed)?;
     }
-    let old = old(to);
-    remove_file(&old)?;
+    let old = aside::free_name(to);
     if to.exists() {
         std::fs::rename(to, &old).map_err(failed)?;
     }
@@ -186,9 +202,8 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
         EngineError::new("install_failed", format!("{}: {error}", to.display()))
     };
     // Complete before it takes the place of the old one, which may be running.
-    let (new, old) = (to.with_extension("new"), to.with_extension("old"));
+    let (new, old) = (to.with_extension("new"), aside::free_name(&to));
     remove_folder(&new)?;
-    remove_folder(&old)?;
     copy_folder(from, &new, &copy).map_err(failed)?;
     if cfg!(target_os = "linux") {
         write(
@@ -197,7 +212,14 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
         )?;
     }
     if to.exists() {
-        patiently(|| std::fs::rename(&to, &old)).map_err(failed)?;
+        // A folder, unlike a program, keeps its name while something in it runs.
+        patiently(|| std::fs::rename(&to, &old)).map_err(|error| {
+            let text = "Is a window still open? Close it and run this again.";
+            EngineError::new(
+                "install_failed",
+                format!("{}: {error}\n{text}", to.display()),
+            )
+        })?;
     }
     patiently(|| std::fs::rename(&new, &to)).map_err(failed)?;
     // On Windows, files of a window that is still open stay until the next time.
@@ -207,7 +229,7 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
 }
 
 /// On Windows, a program that has just ended holds its files a little longer.
-fn patiently(work: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
+fn patiently(mut work: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
     let tries = if cfg!(windows) { 20 } else { 1 };
     for _ in 1..tries {
         if work().is_ok() {

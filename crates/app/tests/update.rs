@@ -116,7 +116,12 @@ async fn installing_by_hand_ends_the_old_version_and_starts_the_new_one() {
     // The old one has ended by itself.
     let service = world.service.as_mut().unwrap();
     assert!(service.wait().unwrap().success());
-    assert!(!world.installed().with_extension("old").exists());
+    // The second installation had left the old version running under another
+    // name, and that must not have been in the way of the third.
+    let places = std::fs::read_dir(world.installed().parent().unwrap()).unwrap();
+    let names = places.map(|place| place.unwrap().file_name().into_string().unwrap());
+    let left: Vec<String> = names.filter(|name| name.contains(".old")).collect();
+    assert!(left.is_empty(), "{left:?}");
     if cfg!(unix) {
         world
             .wait("the window", async || {
