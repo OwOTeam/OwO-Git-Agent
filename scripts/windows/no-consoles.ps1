@@ -148,11 +148,13 @@ try {
         Start-Sleep -Seconds 4
     }
 
-    # A pin in the taskbar can know this file only.
+    # A pin in the taskbar can know this file only, and begins in its folder. The
+    # installation below has to replace that folder.
     Watch-Step 'From the file of the window' {
         [void](Invoke-Service 'Post' '/quit' @{})
         Wait-Until 'the end of the service' 30 { -not (Test-Service) }
-        Start-Process (Join-Path $folder 'window\owo-git-agent-window.exe')
+        $window = Join-Path $folder 'window'
+        Start-Process (Join-Path $window 'owo-git-agent-window.exe') -WorkingDirectory $window
         try { Wait-Until 'the service' 60 { Test-Service } } catch { [void]$wrong.Add('The file of the window does not start the program') }
         Start-Sleep -Seconds 4
     }
