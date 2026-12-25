@@ -156,7 +156,7 @@ test('a task that begins from a card is on the card', async ({ page, world, ui }
   const repo = shop(world);
   await open(page, world, [repo]);
   const { projects } = await call(page, 'GET', '/projects');
-  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
+  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy: 'allow' });
   await page.reload();
   await openView(page, 'Board');
   await menu(page, card(lane(page, 'Planned'), 'Export as a spreadsheet'), 'Give to an agent');

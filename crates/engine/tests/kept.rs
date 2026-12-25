@@ -48,8 +48,11 @@ async fn carry_out(git: &Git, plan: &Plan) {
             git.create_tag(&tag).await
         }
         Plan::SignTag { name } => git.renew_tag(name, false).await,
-        // These only add commits, and the last two only to a wiki.
-        Plan::PushTags { .. } | Plan::CommitWiki { .. } | Plan::SyncWiki => Ok(()),
+        // These only add commits, and two of them only to a wiki.
+        Plan::PushTags { .. }
+        | Plan::CommitFile { .. }
+        | Plan::CommitWiki { .. }
+        | Plan::SyncWiki => Ok(()),
     };
     done.unwrap();
 }

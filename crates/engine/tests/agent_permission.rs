@@ -31,6 +31,7 @@ fn new(agent: Agent) -> NewTask {
         model: None,
         text: "make it".to_owned(),
         check: None,
+        card: None,
     }
 }
 

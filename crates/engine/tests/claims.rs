@@ -12,7 +12,7 @@ use common::TestRepo;
 use owo_git_domain::board::claim::Worker;
 use owo_git_domain::board::lookup::Shown;
 use owo_git_domain::board::{Agent, Stage};
-use owo_git_domain::model::{AiPolicy, Settings};
+use owo_git_domain::model::{AgentPolicy, Settings};
 use owo_git_domain::task::{Permission, State};
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{BoardView, ClaimWish, NewTask, Workspace};
@@ -41,7 +41,7 @@ async fn fixture() -> Fixture {
     };
     workspace.save_settings(settings).unwrap();
     let mut entry = workspace.add(&repo.path).await.unwrap();
-    entry.ai_policy = AiPolicy::Allow;
+    entry.agent_policy = AgentPolicy::Allow;
     let id = workspace.update(entry).unwrap().id;
     Fixture {
         repo,
@@ -208,7 +208,10 @@ async fn a_task_takes_the_card_it_began_from() {
     while all.workspace.task(&all.id, &begun).unwrap().state != State::Stopped {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    let discarded = all.workspace.discard_task(&all.id, &begun, &[]).await;
+    let discarded = all
+        .workspace
+        .discard_task(&all.id, &begun, &Default::default())
+        .await;
     discarded.unwrap();
     all.workspace.remove_task(&all.id, &begun).unwrap();
     // Off the list, it is still known which conversation it was.
