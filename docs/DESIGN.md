@@ -151,6 +151,7 @@
 | FR-129 | 工位：一眼看出今天谁在做什么、做到哪一步、后台每一项的结果；PM 在主位，它派出的对话和子代理围着它，最多 6 个，其余收成一行 | `domain/work/desks`、`workspace/desks.rs`、`app/api/work.rs`、`logic/desks.ts`、`logic/deskWords.ts`、`lib/desks.ts`、`lib/seats.ts`、`features/desks` | `domain/work/desks/tests`、`tests/desks.rs`、`desks.test`、`desks.spec` |
 | FR-130 | 只有要用户处理的才标橙、才有编号；小卡片写着任务、最后的话、和 PM 的往来、分支和文件夹 | `domain/work/desks/needs.rs`、`domain/work/quotes.rs`、`features/desks/Needs.tsx`、`features/desks/DeskCard.tsx` | `desks/tests/around.rs`、`tests/desks.rs`、`desks.spec` |
 | FR-131 | 时间轴看得到今天谁什么时候在做、什么时候派活和合并；拖动或回放，整页显示那一刻的样子 | `domain/work/desks/events.rs`、`merges.rs`、`git/past.rs`、`lib/deskTimes.ts`、`logic/replay.ts`、`features/desks/Times.tsx`、`TimesTall.tsx` | `desks/tests`、`desks.test`、`desks.spec` |
+| FR-143 | 跟随外部智能体：它们的钩子每一步说一声，本程序算出每个对话现在的状态。规则、设置里的条目和内存里的状态已经有了，命令、接口和界面还没做 | `domain/follow`、`engine/follow`、`workspace/following.rs` | `domain/follow/tests.rs`、`engine/follow` 的单元测试、`following.rs` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
 | FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
@@ -1608,6 +1609,18 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **合并**（`merges.rs`、`Git::moves`）从分支的 reflog 看：某个工位的提交在哪一步进了带队的分支、常用分支或检出的分支，就是那时合并的，解决过冲突的和快进也认得出。每个提交只算第一次到达：`next` 已经有了，`main` 再快进不是另一次合并。有人在自己提交过的分支上合并，而带队的当时没有在跑命令，是他在跟上别人，不算。变基或压缩过的提交编号变了，认不出来，不显示。
 - 不是今天的时刻写上哪一天，例如“昨天 22:40”（`lib/moment.ts`）。
 
+### 5.104 跟随外部智能体（FR-143，还没有接上）
+
+取舍见 [ADR-0060](adr/0060-hear-agents-through-hooks.md)，核对过的事实和后面几步见[方案](plans/2026-12-25-follow-agents.md)。现在只有下面这些，没有命令和接口会用到它们。
+
+- **一步**（`domain/follow` 的 `Step`）：谁、什么时候、在哪个文件夹、发生了什么。`Deed` 只有工具的种类、改的文件、命令的类别和 Git 操作的种类，没有地方放原话。`engine/follow/event.rs` 把两家的消息变成它，用的名字和读记录时是同一份（`talks/log/tools.rs`）。
+- **状态**（`live.rs`）：在想、在做、等你、说完了、被打断、出错、不清楚。消息会晚到、乱序或丢失：结束先到的那一步不算；一轮结束后 0.5 秒内才到的开始算上一轮的；请求许可过 6 秒没有动静才算等你，提问和等着看的计划马上算；没有东西在做、10 分钟没消息就是不清楚。最多记 500 个对话和子代理，一天没消息就忘掉。
+- **设置里的条目**（`entry.rs`）：每个事件的最后一组，同一条命令。外面包一层 `/bin/sh`，程序不在、出错或被杀掉时都安静地成功。Codex 按位置记用户的确认，所以去掉时，后面有别人的就留一个空组。读不懂的文件不写；写之前再读一次，被别人改过就重来；缩进和换行照原来的。
+- **命令以后不能随便改**：改一个字，Codex 就要用户重新确认。改了 `entry.rs` 的 `line` 或 `limit`，要在更新记录里写明。
+- **钥匙**（`ear.rs`）：`ear.json` 里有端口和一把每次启动都换的钥匙，只有用户能读。没有要跟随的项目，或服务没开着时，就没有这个文件。
+- **同意**（`workspace/following.rs`）：要允许读取这个智能体的对话，并且打开这个项目的跟随。项目里面的另一个项目要自己的同意。从列表移除项目，同意也一起收回。文件写成工作树里的路径，项目外面的只留名字。
+- **只用来显示。** 同一个用户的程序都能编造一步，所以不能因为它执行、同意或发送任何东西。
+
 ### 5.74 看得见外部的智能体（FR-110）
 
 “外部的智能体”指不是从本程序派出去的：用户在终端里自己开的 Claude Code、Codex，或者别的能用 MCP 的程序。
@@ -1742,6 +1755,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `providers.json` | 每个提供商的地址和模型、各个密钥的别名、正在使用哪一个 |
 | `mcp.json` | 用户添加的 MCP 服务器：名称、命令或地址、是否使用、不再询问的工具 |
 | `outside-agents.json` | 外部的智能体是不是暂停了、要不要提示（5.74），哪个智能体在哪个项目不能再申请（5.77）。它们做过什么、正在等的申请只在内存里 |
+| `followed.json` | 在哪些项目里跟随外部智能体（5.104）。它们在做什么只在内存里 |
+| `ear.json` | 在数据文件夹里：服务的端口，和钩子用的钥匙（5.104）。每次启动都换，退出时删掉 |
 | `chatgpt.json` | 这台电脑在 OpenAI 那边的编号，上次登录的账号。没有令牌 |
 | `prices.json` | 自己填的模型价格 |
 | `quotas.json` | 每个密钥、每个币种的起始额度、临界值和上次查到的余额 |
