@@ -132,6 +132,8 @@ try {
         Wait-Until 'the service' 60 { Test-Service }
         foreach ($name in 'one', 'two') { [void](Invoke-Service 'Post' '/links' @{ path = (Join-Path $world $name) }) }
         [void](Invoke-Service 'Get' '/projects/summaries')
+        # Whoever has no keys yet: GnuPG starts a helper that needs its libraries.
+        try { [void](Invoke-Service 'Get' '/signing') } catch { [void]$wrong.Add("The keys for signing cannot be read: $($_.ErrorDetails.Message)") }
         # The stand-in says nothing, so this may be an error.
         try { [void](Invoke-Service 'Get' '/plans?refresh=true') } catch { Write-Host "Plans: $_" }
         # The entry has to be gone at the end.

@@ -3,6 +3,8 @@
 //! Secret keys and their passphrases never pass through this program. GnuPG
 //! keeps the keys and asks for passphrases in a window of its own.
 
+use std::ffi::OsString;
+use std::path::Path;
 use std::process::{Output, Stdio};
 use std::time::Duration;
 
@@ -126,6 +128,9 @@ impl Gpg {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+        if let Some(path) = with_own_folder(&self.program, std::env::var_os("PATH")) {
+            command.env("PATH", path);
+        }
         hide(command.as_std_mut());
         match tokio::time::timeout(limit, command.output()).await {
             Ok(Ok(output)) => Ok(output),
@@ -135,5 +140,31 @@ impl Gpg {
             Ok(Err(error)) => Err(error.into()),
             Err(_) => Err(EngineError::new("gpg_failed", "timeout")),
         }
+    }
+}
+
+/// Git for Windows keeps the helpers of GnuPG in one folder and the libraries
+/// they need in another, next to `gpg` itself. Git knows that, Windows does not:
+/// without it, nobody who has no keys yet can create one.
+fn with_own_folder(program: &str, path: Option<OsString>) -> Option<OsString> {
+    let folder = Path::new(program).parent()?;
+    if !cfg!(windows) || !folder.is_absolute() {
+        return None;
+    }
+    let others = path.unwrap_or_default();
+    let all = std::iter::once(folder.to_path_buf()).chain(std::env::split_paths(&others));
+    std::env::join_paths(all).ok()
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_libraries_next_to_the_program() {
+        let path = |program: &str| with_own_folder(program, Some(r"C:\one;C:\two".into()));
+        let wanted = r"C:\Git\usr\bin;C:\one;C:\two";
+        assert_eq!(path(r"C:\Git\usr\bin\gpg.exe"), Some(wanted.into()));
+        assert_eq!(path("gpg"), None);
     }
 }

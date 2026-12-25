@@ -80,7 +80,7 @@ Git 和服务：
 - Git 的输出会随系统语言变化。所有调用都经过 `git/run.rs`，它固定英文环境；不要在别处直接启动 `git`。
 - 启动任何命令行程序都要经过 `engine/hidden.rs` 的 `hide`，否则 Windows 每次都闪一个黑窗口。`check_layers.py` 会检查；确实不需要的写进它的 `VISIBLE` 并说明原因。Windows 上由系统启动的一律指向 `owo-git-agent-start.exe`（`app/src/bin`），不要指向主程序。
 - `cargo run` 和测试用的都是主程序；`app/src/bin` 里的小程序只装到 Windows 上。安装、更新、备份和卸载要一起处理的文件写在 `install/<系统>.rs` 的 `BESIDE`。
-- 在 Windows 上找 Git 附带的程序（`gpg`）用 `Git::finds_program`，不要只靠系统路径。
+- 在 Windows 上找 Git 附带的程序（`gpg`）用 `Git::finds_program`，不要只靠系统路径。启动它时把它的文件夹加进 `PATH`，否则它找不到自己的运行库。
 - `GIT_LITERAL_PATHSPECS` 只在命令含 `--` 时设置。全局设置会让 `git stash --include-untracked` 漏掉文件。
 - Git 报告的是文件夹的真实位置。拿它和自己记的路径比较之前，两边都先 `canonicalize`，否则路径里有链接时（macOS 的临时文件夹就是）会认不出来。
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
