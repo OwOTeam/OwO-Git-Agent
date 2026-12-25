@@ -16,6 +16,10 @@ pub enum Wish {
     },
     Plan,
     Permission,
+    /// The agent has asked in its own terminal, and may have the answer already.
+    Unanswered {
+        about: Box<Doing>,
+    },
     /// `what` failed, and `cause` says why, as far as it is known.
     Failed {
         cause: Why,
@@ -64,6 +68,9 @@ pub fn needs(
             Doing::Asks { text } => Wish::Question { text: text.clone() },
             Doing::ShowsPlan => Wish::Plan,
             Doing::WantsPermission => Wish::Permission,
+            Doing::AskedYou { about } => Wish::Unanswered {
+                about: about.clone(),
+            },
             Doing::Broke { why, what } if !has_chief || why.is_for_user() => Wish::Failed {
                 cause: *why,
                 what: what.clone(),

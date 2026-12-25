@@ -9,6 +9,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use owo_git_engine::store::Home;
+use owo_git_engine::workspace::remove_hooks;
 use owo_git_engine::{EngineError, Result};
 
 use crate::replace::wait_until_gone;
@@ -68,7 +69,13 @@ pub async fn uninstall(port: u16, force: bool) -> Result<()> {
         client::quit(port, &home).await?;
         wait_until_gone(port).await?;
     }
-    install::uninstall()
+    install::uninstall()?;
+    // It is still installed if that failed. A hook without a program is quiet on
+    // Linux and macOS, but on Windows Claude Code would complain at each step.
+    for folder in remove_hooks(&home) {
+        println!("The hook of this program is still in {}.", folder.display());
+    }
+    Ok(())
 }
 
 /// The files come first. If they cannot be replaced, the old service was never

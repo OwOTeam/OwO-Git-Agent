@@ -21,10 +21,12 @@ mod trace;
 mod update;
 mod window;
 
+use std::ffi::OsString;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser;
+use owo_git_engine::follow::answer_hook;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::Workspace;
 use owo_git_engine::{EngineError, Result};
@@ -34,8 +36,18 @@ use cli::{Cli, Command};
 use client::Running;
 use server::Server;
 
+/// An agent calls the program at each of its steps and may wait for it. So this
+/// comes before anything else is prepared, and is not among the commands.
+fn main() -> ExitCode {
+    let options: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if !guard::is_called_git() && answer_hook(&options) {
+        return ExitCode::SUCCESS;
+    }
+    run()
+}
+
 #[tokio::main]
-async fn main() -> ExitCode {
+async fn run() -> ExitCode {
     if guard::is_called_git() {
         return guard::run().await;
     }

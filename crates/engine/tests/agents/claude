@@ -13,6 +13,11 @@ value = lambda name: args[args.index(name) + 1] if name in args else None
 def send(**message):
     print(json.dumps(message), flush=True)
 
+if args == ["--version"]:
+    # A test can be older than the stand-in.
+    told = pathlib.Path("version-claude")
+    print(told.read_text() if told.exists() else "2.1.400 (Claude Code)")
+    sys.exit()
 if args[:2] == ["auth", "status"]:
     print(json.dumps({"loggedIn": True, "authMethod": "api_key" if KEY else "claude.ai"}, indent=2))
     sys.exit()

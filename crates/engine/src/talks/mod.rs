@@ -5,6 +5,7 @@
 //! megabytes, nearly all of it output of tools, so the readers skip what the
 //! board does not need and remember every file until it changes.
 
+mod begun;
 mod claude;
 mod codex;
 mod follow;
@@ -115,6 +116,8 @@ struct Known {
 pub struct Library {
     places: Places,
     known: Mutex<HashMap<PathBuf, Known>>,
+    /// Where each conversation was begun, by its file. That never changes.
+    begun: Mutex<HashMap<PathBuf, PathBuf>>,
     /// What the agents did, for the files somebody asked about.
     logs: Arc<log::Logs>,
     /// How far the board has read which file.
@@ -135,6 +138,7 @@ impl Library {
         Library {
             places: Places::locate(home),
             known: Mutex::default(),
+            begun: Mutex::default(),
             logs: Arc::default(),
             read: Arc::default(),
         }

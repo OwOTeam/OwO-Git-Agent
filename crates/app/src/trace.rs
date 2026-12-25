@@ -14,6 +14,9 @@ use tracing::Instrument;
 
 const HEADER: HeaderName = HeaderName::from_static("x-request-id");
 
+/// Where agents outside say each of their steps.
+const STEPS: &str = "/api/v1/agents/steps";
+
 /// Found in the log lines, the answer header and the body of an error.
 #[derive(Debug, Clone)]
 pub struct TraceId(pub String);
@@ -38,8 +41,8 @@ pub async fn trace(mut request: Request, next: Next) -> Response {
         Some(error) => {
             tracing::info!(%method, path, status, milliseconds, code = error.code, "refused");
         }
-        // Reading happens every few seconds and would bury the rest.
-        None if method == Method::GET => tracing::debug!(%method, path, status, milliseconds, "done"),
+        // Both happen every few seconds and would bury the rest.
+        None if method == Method::GET || path == STEPS => tracing::debug!(%method, path, status, milliseconds, "done"),
         None => tracing::info!(%method, path, status, milliseconds, "done"),
     });
     if let Some(error) = failure {

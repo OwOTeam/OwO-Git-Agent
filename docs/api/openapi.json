@@ -6802,6 +6802,91 @@
     }
    }
   },
+  "/projects/{id}/board/desks/{agent}/{actor}/answered": {
+   "post": {
+    "summary": "The user has answered an agent in its own terminal",
+    "operationId": "postProjectsIdBoardDesksAgentActorAnswered",
+    "description": "Agents do not say so. Nothing is sent to the agent, only its state is another one",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      }
+     },
+     {
+      "name": "actor",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "since"
+        ],
+        "properties": {
+         "since": {
+          "type": "integer",
+          "description": "Since when the question was shown, in seconds since 1970"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "answered"
+         ],
+         "properties": {
+          "answered": {
+           "type": "boolean",
+           "description": "`false` if it did not wait any more"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/cards": {
    "post": {
     "summary": "Write down a card",
@@ -14659,6 +14744,209 @@
     }
    }
   },
+  "/agents/steps": {
+   "post": {
+    "summary": "One step of an agent outside of this program, told by its hook",
+    "operationId": "postAgentsSteps",
+    "description": "Only the program of the hook calls this, with the key from `ear.json` as the bearer token. The token of the interface is not accepted, and the key opens nothing else. What arrives is only ever shown",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentStep"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/hooks": {
+   "get": {
+    "summary": "The hooks of this program in the settings of the agents, and the projects in which the user follows agents",
+    "operationId": "getAgentsHooks",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "agents",
+          "projects"
+         ],
+         "properties": {
+          "agents": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/AgentHook"
+           }
+          },
+          "projects": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "id",
+             "name"
+            ],
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/{agent}/hook": {
+   "put": {
+    "summary": "Put the hook into the settings of an agent, or take it out",
+    "operationId": "putAgentsAgentHook",
+    "description": "Exactly what `entries` says is added to `file`. Nothing is written if the version is too old or the file is not understood",
+    "parameters": [
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "on"
+        ],
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/news": {
+   "get": {
+    "summary": "Waits until something happens in a project that is followed",
+    "operationId": "getAgentsNews",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "description": "The last known number. The answer then comes as soon as an agent has made a step, or after 25 seconds",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "number",
+          "projects"
+         ],
+         "properties": {
+          "number": {
+           "type": "integer",
+           "description": "Goes up with every step"
+          },
+          "projects": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Ids of the projects in which something has happened since. Empty without `after`"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/lamps": {
+   "get": {
+    "summary": "The projects in which agents work, wait for the user, or have used up their plan",
+    "operationId": "getAgentsLamps",
+    "description": "From the records and the hooks, for all projects at once. A quiet project is not in the list",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ProjectLamp"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/agents/requests/{id}": {
    "post": {
     "summary": "Decide about a request. Only this makes the program carry it out",
@@ -15674,6 +15962,52 @@
         }
        }
       }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/follow": {
+   "put": {
+    "summary": "Follow the agents in a project, or stop it",
+    "operationId": "putProjectsIdFollow",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "on"
+        ],
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -25823,7 +26157,8 @@
      "doing",
      "end",
      "beside",
-     "totals"
+     "totals",
+     "hook"
     ],
     "properties": {
      "agent": {
@@ -25931,6 +26266,18 @@
      },
      "totals": {
       "$ref": "#/components/schemas/WorkTotals"
+     },
+     "hook": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "asks",
+       "goes",
+       null
+      ],
+      "description": "What its hook says: it has asked the user and nothing was heard since, or it is at work. `null` if it is not followed right now"
      }
     }
    },
@@ -30234,6 +30581,25 @@
         "description": "What failed. Empty if it has no name"
        }
       }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "It has asked in its own terminal, and nothing has been heard of the step since. The user may have answered",
+      "required": [
+       "kind",
+       "about"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "asked_you"
+       },
+       "about": {
+        "$ref": "#/components/schemas/DeskDoing",
+        "description": "What it wanted a permission for"
+       }
+      }
      }
     ]
    },
@@ -30364,8 +30730,8 @@
       ]
      },
      "beside": {
-       "type": "boolean",
-       "description": "`false` for a command that it waits for itself. It is only here because it waited in the line"
+      "type": "boolean",
+      "description": "`false` for a command that it waits for itself. It is only here because it waited in the line"
      },
      "line": {
       "anyOf": [
@@ -30426,7 +30792,8 @@
      "branch",
      "asked",
      "spells",
-     "items"
+     "items",
+     "live"
     ],
     "properties": {
      "agent": {
@@ -30504,6 +30871,10 @@
       "items": {
        "$ref": "#/components/schemas/DeskItem"
       }
+     },
+     "live": {
+      "type": "boolean",
+      "description": "Its hooks say at once what it does. Otherwise it is some seconds old"
      }
     }
    },
@@ -30767,6 +31138,40 @@
         "type": "string"
        }
       }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "who",
+       "from",
+       "to",
+       "why",
+       "about"
+      ],
+      "properties": {
+       "who": {
+        "type": "string"
+       },
+       "from": {
+        "type": "integer",
+        "description": "Seconds since 1970"
+       },
+       "to": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "`null` if it still has to be done"
+       },
+       "why": {
+        "type": "string",
+        "const": "unanswered"
+       },
+       "about": {
+        "$ref": "#/components/schemas/DeskDoing"
+       }
+      }
      }
     ]
    },
@@ -30776,7 +31181,8 @@
     "required": [
      "desks",
      "events",
-     "needs"
+     "needs",
+     "followed"
     ],
     "properties": {
      "desks": {
@@ -30799,6 +31205,10 @@
        "$ref": "#/components/schemas/DeskNeed"
       },
       "description": "Whoever waits longest comes first"
+     },
+     "followed": {
+      "type": "boolean",
+      "description": "The user follows agents in this project, so `/agents/news` has something to say"
      }
     }
    },
@@ -30862,6 +31272,434 @@
         }
        }
       }
+     }
+    }
+   },
+   "AgentDeed": {
+    "description": "What a tool does. There is no place for commands, words or contents",
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "reads",
+         "looks_up",
+         "hands_out",
+         "tells",
+         "plans",
+         "questions",
+         "shows_plan"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "files"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "edits"
+       },
+       "files": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "folder",
+          "path"
+         ],
+         "properties": {
+          "folder": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "path": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "category",
+       "operation"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "runs"
+       },
+       "category": {
+        "type": "string"
+       },
+       "operation": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "server",
+       "tool"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "calls"
+       },
+       "server": {
+        "type": "string"
+       },
+       "tool": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "skill"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "loads"
+       },
+       "skill": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "tool"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "uses"
+       },
+       "tool": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   },
+   "AgentStep": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "who",
+     "at",
+     "folder",
+     "what"
+    ],
+    "properties": {
+     "who": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "agent",
+       "talk",
+       "helper"
+      ],
+      "properties": {
+       "agent": {
+        "type": "string",
+        "enum": [
+         "claude",
+         "codex"
+        ]
+       },
+       "talk": {
+        "type": "string"
+       },
+       "helper": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     },
+     "at": {
+      "type": "integer",
+      "description": "Milliseconds since 1970, when the hook began"
+     },
+     "folder": {
+      "type": "string"
+     },
+     "what": {
+      "oneOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "asked",
+           "helper_began",
+           "helper_ended",
+           "stopped",
+           "left"
+          ]
+         }
+        }
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "id",
+         "deed"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "began"
+         },
+         "id": {
+          "type": "string"
+         },
+         "deed": {
+          "$ref": "#/components/schemas/AgentDeed"
+         }
+        }
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "id"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "ended"
+         },
+         "id": {
+          "type": "string"
+         }
+        }
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "deed"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "wants"
+         },
+         "deed": {
+          "$ref": "#/components/schemas/AgentDeed"
+         }
+        }
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "background"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "rested"
+         },
+         "background": {
+          "type": "integer"
+         }
+        }
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "why"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "broke"
+         },
+         "why": {
+          "type": "string",
+          "enum": [
+           "limit",
+           "login",
+           "service",
+           "unknown"
+          ]
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "AgentHook": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agent",
+     "installed",
+     "version",
+     "oldest",
+     "state",
+     "silenced",
+     "file",
+     "entries",
+     "obstacle"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "installed": {
+      "type": "boolean",
+      "description": "Whether the agent is on this computer"
+     },
+     "version": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "oldest": {
+      "type": "string",
+      "description": "The oldest version that can be followed"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "off",
+       "on",
+       "outdated"
+      ],
+      "description": "`outdated` leads to a program that was moved, or part of it is missing"
+     },
+     "silenced": {
+      "type": "boolean",
+      "description": "The user has switched off all hooks of this agent"
+     },
+     "file": {
+      "type": "string",
+      "description": "The one file that is changed"
+     },
+     "entries": {
+      "type": "string",
+      "description": "What is added to it, word by word"
+     },
+     "obstacle": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the error why it cannot be switched on"
+     }
+    }
+   },
+   "ProjectLamp": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "project",
+     "light",
+     "agent",
+     "id",
+     "doing",
+     "since",
+     "others",
+     "back_at"
+    ],
+    "properties": {
+     "project": {
+      "type": "string"
+     },
+     "light": {
+      "type": "string",
+      "enum": [
+       "waits",
+       "works",
+       "limit"
+      ],
+      "description": "Somebody waits for the user, somebody works, or nobody works because the plan is used up. The first that fits counts"
+     },
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "id": {
+      "type": "string",
+      "description": "Who waits longest, or has worked longest without a break"
+     },
+     "doing": {
+      "$ref": "#/components/schemas/DeskDoing"
+     },
+     "since": {
+      "type": "integer",
+      "description": "Seconds since 1970, without a break since then"
+     },
+     "others": {
+      "type": "integer",
+      "description": "So many others have the same light"
+     },
+     "back_at": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "When the plan is there again, if that is known"
      }
     }
    }

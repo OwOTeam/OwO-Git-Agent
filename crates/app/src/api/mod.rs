@@ -9,6 +9,7 @@ mod branches;
 mod cards;
 mod changes;
 mod chats;
+mod following;
 mod forecast;
 mod github;
 mod history;
@@ -120,6 +121,7 @@ pub fn router(app: App) -> Router {
         .merge(projects::routes())
         .merge(changes::routes())
         .merge(chats::routes())
+        .merge(following::routes())
         .merge(forecast::routes())
         .merge(leaks::routes())
         .merge(history::routes())
@@ -171,6 +173,8 @@ pub fn router(app: App) -> Router {
         .route("/session", post(sign_in))
         // Checks the token itself, as agents have one of their own.
         .merge(mcp::routes())
+        // The hooks of agents have another key again, which opens only this.
+        .merge(following::steps())
         .merge(private)
         .fallback(async || ApiError(EngineError::code("unknown_address")));
     Router::new()

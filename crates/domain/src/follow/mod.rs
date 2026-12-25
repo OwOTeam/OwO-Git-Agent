@@ -7,6 +7,7 @@
 //! for what is in a file, or for an answer. What cannot be held cannot get out.
 
 mod live;
+mod version;
 
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +15,8 @@ use crate::board::Agent;
 use crate::git_command::Operation;
 use crate::visits::tidy;
 use crate::work::category::Category;
-pub use live::{Live, Now, Seen};
+pub use live::{Live, Now, PATIENCE, Seen};
+pub use version::{is_new_enough, oldest, version_in};
 
 /// Longer ids are none.
 const LONGEST_ID: usize = 200;

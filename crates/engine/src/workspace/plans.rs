@@ -154,6 +154,12 @@ impl Workspace {
         Ok(AGENTS.map(view).to_vec())
     }
 
+    /// As it was asked for last. Nobody is asked for this.
+    pub(super) fn known_plan(&self, agent: Agent) -> Option<Plan> {
+        let (_, id, _) = AGENTS.iter().find(|(other, _, _)| *other == agent)?;
+        lock(&self.plans.all).get(*id).cloned()
+    }
+
     pub(super) async fn ask_plan_of(&self, agent: Agent) {
         let _one = self.plans.asking.lock().await;
         for (_, id, _) in AGENTS.iter().filter(|(other, _, _)| *other == agent) {

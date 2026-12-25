@@ -5,26 +5,26 @@
 //! gets into the log.
 
 mod around;
+mod seated;
 mod seen;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use owo_git_domain::board::{Agent, Stage, title};
+use owo_git_domain::board::{Agent, title};
 use owo_git_domain::time::seconds;
+use owo_git_domain::work::desks::Spell;
 use owo_git_domain::work::desks::events::{Event, passed, turned};
-use owo_git_domain::work::desks::items::{Habits, Item, items};
+use owo_git_domain::work::desks::items::Item;
 use owo_git_domain::work::desks::needs::{Need, needs};
-use owo_git_domain::work::desks::stays::stays;
-use owo_git_domain::work::desks::{Seat, Spell, State, spells};
 use owo_git_domain::work::links::How;
-use owo_git_domain::work::presence::Presence;
 use owo_git_domain::work::quotes::Quote;
 use owo_git_domain::work::scene::Played;
-use owo_git_domain::work::{Act, End, What};
+use owo_git_domain::work::{End, What};
 use serde::Serialize;
 
-use around::{chosen, watch_others};
+use around::chosen;
+use seated::Seated;
 pub(super) use seen::LastSeen;
 
 use super::board::now_seconds;
@@ -61,6 +61,8 @@ pub struct Desk {
     pub asked: Vec<i64>,
     pub spells: Vec<Spell>,
     pub items: Vec<Item>,
+    /// Its hooks say what it does at once. Otherwise it is some seconds old.
+    pub live: bool,
 }
 
 /// Times are seconds since 1970. Whoever began first comes first.
@@ -71,6 +73,8 @@ pub struct DesksView {
     pub events: Vec<Event>,
     /// Whoever waits longest comes first.
     pub needs: Vec<Need>,
+    /// The user wants to follow agents in this project, so there can be news.
+    pub followed: bool,
 }
 
 /// What was said at one desk. Every text is short and without secrets.
@@ -85,33 +89,6 @@ pub struct DeskPage {
     pub commits: Vec<NamedCommit>,
 }
 
-/// Somebody with everything that follows from the records.
-struct Seated<'a> {
-    played: &'a Played,
-    chief: Option<&'a str>,
-    is_open: Option<bool>,
-    spells: Vec<Spell>,
-    items: Vec<Item>,
-}
-
-impl Seated<'_> {
-    fn id(&self) -> &str {
-        &self.played.actor.id
-    }
-
-    fn is_helper(&self) -> bool {
-        self.id().contains(':')
-    }
-
-    /// It has not come to an end yet, however long ago it began.
-    fn is_going(&self) -> bool {
-        let last = self.spells.last();
-        last.is_some_and(|last| {
-            matches!(last.state, State::Working | State::InLine | State::YourTurn)
-        })
-    }
-}
-
 impl Workspace {
     /// Everybody who was at work since a moment.
     pub async fn desks(&self, id: &str, since: &str) -> Result<DesksView> {
@@ -120,37 +97,7 @@ impl Workspace {
         let played = Arc::new(self.lately_at_work(id, Lately::Week).await?.played);
         self.seen.keep(id, self.allowed_agents(), &played);
         let now = now_seconds();
-        let (tickets, runs) = self.line_of_work(now);
-        let acts = || {
-            let acts = played.iter();
-            acts.flat_map(|one| one.acts.iter().map(|act| (one.actor.agent, act)))
-        };
-        let stays = stays(acts(), &tickets, &runs);
-        let habits = Habits::new(acts().map(|(_, act)| act), &stays);
-        let asking = self.asking_conversations(id)?;
-        let calls: BTreeMap<&str, &Act> = acts().filter_map(|(_, act)| called(act)).collect();
-
-        let mut seated: Vec<Seated> = Vec::new();
-        for one in played.iter() {
-            let seat = Seat {
-                played: one,
-                call: calls.get(&one.actor.id[..]).copied(),
-                presence: presence(one, &played),
-                stays: &stays,
-                wants_permission: asking.contains(&one.actor.id),
-                is_marked_done: is_marked_done(&one.actor.title),
-                now,
-            };
-            seated.push(Seated {
-                played: one,
-                chief: chief(one),
-                is_open: one.actor.presence.is_open(one.actor.agent),
-                spells: spells(&seat),
-                items: items(&one.acts, &stays, &habits),
-            });
-        }
-        watch_others(&mut seated);
-        let seated = chosen(seated, since);
+        let seated = chosen(self.seat(id, &played)?, since);
 
         let mut events: Vec<Event> = Vec::new();
         let mut wanted: Vec<Need> = Vec::new();
@@ -190,6 +137,7 @@ impl Workspace {
             desks,
             events,
             needs: wanted,
+            followed: self.is_followed(&self.project_id(id)),
         })
     }
 
@@ -253,46 +201,11 @@ impl Workspace {
     }
 }
 
-/// The call that sent a helper, by the helper.
-fn called(act: &Act) -> Option<(&str, &Act)> {
-    match &act.what {
-        What::Started {
-            whom: Some(whom),
-            helper: true,
-            ..
-        } => Some((whom, act)),
-        _ => None,
-    }
-}
-
 /// Whom it works for. A copy works for nobody.
 fn chief(played: &Played) -> Option<&str> {
     let parent = played.actor.parent.as_ref();
     let parent = parent.filter(|parent| parent.how != How::Copy);
     parent.map(|parent| &parent.actor[..])
-}
-
-/// A helper has no file of its own that says whether it is open. If its call is
-/// not known, its conversation says at least whether it can still run.
-fn presence(one: &Played, all: &[Played]) -> Presence {
-    let actor = &one.actor;
-    let Some((talk, _)) = actor.id.split_once(':') else {
-        return actor.presence;
-    };
-    if one.end.is_some() {
-        return actor.presence;
-    }
-    let mut all = all.iter().map(|one| &one.actor);
-    let talk = all.find(|other| other.id == talk && other.agent == actor.agent);
-    match talk.map(|talk| talk.presence) {
-        Some(Presence::Quiet) | None => Presence::Quiet,
-        Some(_) => Presence::Recent,
-    }
-}
-
-fn is_marked_done(text: &str) -> bool {
-    let state = title::read(text).state;
-    state.is_some_and(|(stage, _)| stage == Stage::Done)
 }
 
 fn desk(
@@ -340,6 +253,7 @@ fn desk(
     });
     let is_new = |to: Option<i64>| to.is_none_or(|to| to >= since);
     Desk {
+        live: one.is_live,
         agent: actor.agent,
         id: actor.id.clone(),
         title: actor.title.clone(),

@@ -248,6 +248,11 @@ pub(super) const CODES: &[Code] = &[
         "This is not possible on this system yet",
     ),
     code(
+        20_995,
+        "hook_agent_too_old",
+        "This version of the agent does not say everything that is needed",
+    ),
+    code(
         20_880,
         "request_over",
         "The agent does not wait for an answer any more",

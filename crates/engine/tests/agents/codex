@@ -28,6 +28,11 @@ def say(text):
     tell("item/completed", item={"id": "m", "type": "agentMessage", "text": text})
 
 args = sys.argv[1:]
+if args == ["--version"]:
+    # A test can be older than the stand-in.
+    told = pathlib.Path("version-codex")
+    print(told.read_text() if told.exists() else "codex-cli 0.200.0")
+    sys.exit()
 if args[:1] == ["mcp"]:
     # Its settings are in the folder it is started in, as in a test of the program.
     entry, config = pathlib.Path("tools-codex"), pathlib.Path("agents/codex/config.toml")

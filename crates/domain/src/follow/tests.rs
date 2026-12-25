@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use super::*;
 
 /// Milliseconds since 1970, so that nothing begins at zero.
@@ -302,4 +304,53 @@ fn a_wrong_clock_and_strange_names_do_no_harm() {
         panic!("the step is gone")
     };
     assert_eq!(files.len(), 20);
+}
+
+#[test]
+fn the_user_can_say_that_a_question_was_answered() {
+    let wants = || Happened::Wants { deed: runs() };
+    let mut live = live(&[
+        (0, Happened::Asked),
+        (1000, began("1", runs())),
+        (1500, wants()),
+    ]);
+    let shown = now(&live, 9000);
+    assert_eq!(shown, (Now::Asks { deed: runs() }, 1500));
+    let since = (T + 1500) / 1000;
+    // Another project, another conversation, or a question from before.
+    assert!(!live.answered("other", &who(None), since));
+    assert!(!live.answered("shop", &who(Some("h")), since));
+    assert!(!live.answered("shop", &who(None), since - 1));
+    assert!(live.answered("shop", &who(None), since));
+    assert_eq!(now(&live, 9000), (Now::Does { deed: runs() }, 1000));
+    assert!(!live.answered("shop", &who(None), since));
+    // The same step asks once more, and waits again.
+    live.take("shop", step(20_000, wants()));
+    assert_eq!(now(&live, 27_000).0, Now::Asks { deed: runs() });
+}
+
+#[test]
+fn an_agent_without_a_hook_is_forgotten() {
+    let mut live = live(&[(0, Happened::Asked)]);
+    assert_eq!(live.projects(), BTreeSet::from(["shop"]));
+    live.forget_agent(Agent::Codex);
+    assert_eq!(live.projects().len(), 1);
+    live.forget_agent(Agent::Claude);
+    assert!(live.projects().is_empty());
+}
+
+#[test]
+fn versions_that_cannot_be_followed_are_known() {
+    let read = |said| version_in(said).unwrap_or_default();
+    assert_eq!(read("2.1.335 (Claude Code)\n"), "2.1.335");
+    assert_eq!(read("codex-cli 0.181.0-alpha.3"), "0.181.0");
+    assert_eq!(read("command not found, 12 tries in 1.5 s"), "");
+    assert!(is_new_enough(Agent::Claude, "2.1.335") && is_new_enough(Agent::Claude, "2.2.0"));
+    assert!(!is_new_enough(Agent::Claude, "2.1.334") && !is_new_enough(Agent::Claude, "1.99.999"));
+    assert!(is_new_enough(Agent::Codex, "0.150.0") && !is_new_enough(Agent::Codex, "0.149.9"));
+    assert!(!is_new_enough(Agent::Codex, ""));
+    assert_eq!(
+        (oldest(Agent::Claude), oldest(Agent::Codex)),
+        ("2.1.335".into(), "0.150.0".into())
+    );
 }

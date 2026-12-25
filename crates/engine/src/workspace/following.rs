@@ -1,6 +1,6 @@
 //! Following agents that the user has started elsewhere (ADR-0060): in which
-//! projects the user wants it, what their hooks say, and the switch for the
-//! hook itself.
+//! projects the user wants it, and what their hooks say. The switch for the hook
+//! itself is in `hooks.rs`.
 //!
 //! Every program of the user can say a step, also an agent that makes one up.
 //! So a step is only ever shown. Nothing is done, allowed or given out because
@@ -8,21 +8,20 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use owo_git_domain::board::Agent;
-use owo_git_domain::follow::{Deed, Happened, Live, Seen, Step};
+use owo_git_domain::follow::{Deed, Happened, Live, PATIENCE, Seen, Step, Who};
 use owo_git_domain::work::places::placed;
 use serde::{Deserialize, Serialize};
 
 use super::places::without_prefix;
 use super::{Workspace, lock};
-use crate::error::{EngineError, Result};
-use crate::follow::{Ear, HookView, look, set};
+use crate::error::Result;
+use crate::follow::{Ear, News, NewsView, now};
 use crate::git::Git;
 use crate::store::{Home, read_json, write_json};
-use crate::talks::folder_of;
 
 /// Agents begin new work trees while they work.
 const FRESH: Duration = Duration::from_secs(30);
@@ -34,6 +33,9 @@ pub(super) struct Following {
     live: Mutex<Live>,
     ear: Mutex<Hearing>,
     roots: tokio::sync::Mutex<Option<Roots>>,
+    pub(super) news: Arc<News>,
+    /// Projects whose lamp was on the last time somebody asked.
+    pub(super) lit: Mutex<BTreeSet<String>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -77,30 +79,14 @@ impl Following {
             live: Mutex::default(),
             ear: Mutex::default(),
             roots: tokio::sync::Mutex::default(),
+            news: Arc::default(),
+            lit: Mutex::default(),
             file,
         })
     }
 }
 
 impl Workspace {
-    /// The hook of an agent, as it stands in its settings.
-    pub fn agent_hook(&self, agent: Agent, program: &Path) -> Result<HookView> {
-        look(agent, &self.settings_folder(agent)?, program)
-    }
-
-    /// Puts the hook into the settings of the agent, or takes it out if there
-    /// is no `program`. The user has seen what is written and agreed to it.
-    pub async fn set_agent_hook(&self, agent: Agent, program: Option<&Path>) -> Result<()> {
-        let _alone = self.skill_lock.lock().await;
-        set(agent, &self.settings_folder(agent)?, program)?;
-        tracing::info!(?agent, on = program.is_some(), "hook of an agent changed");
-        Ok(())
-    }
-
-    fn settings_folder(&self, agent: Agent) -> Result<PathBuf> {
-        folder_of(&self.home, agent).ok_or_else(|| EngineError::code("no_home_folder"))
-    }
-
     pub fn is_followed(&self, id: &str) -> bool {
         lock(&self.following.rules).projects.contains(id)
     }
@@ -129,6 +115,7 @@ impl Workspace {
         if !on {
             lock(&self.following.live).forget(id);
         }
+        self.following.news.tell(id);
         self.listen_if_wanted()
     }
 
@@ -142,6 +129,7 @@ impl Workspace {
     pub fn stop_listening(&self) {
         let mut hearing = lock(&self.following.ear);
         hearing.port = None;
+        self.following.news.close();
         if let Some(ear) = hearing.ear.take() {
             ear.close(&self.home);
         }
@@ -190,19 +178,63 @@ impl Workspace {
         if let Happened::Began { deed, .. } | Happened::Wants { deed } = &mut step.what {
             put_in_place(deed, &own);
         }
+        let is_wish = matches!(step.what, Happened::Wants { .. });
         lock(&self.following.live).take(project, step);
+        self.following.news.tell(project);
+        if is_wish {
+            // It only counts after a while, and no message comes then.
+            let (news, project) = (Arc::clone(&self.following.news), project.clone());
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(PATIENCE.unsigned_abs())).await;
+                news.tell(&project);
+            });
+        }
         Heard::Kept
     }
 
     /// What everybody in a project does now, as far as their hooks say so.
-    pub fn followed_now(&self, id: &str) -> Result<Vec<Seen>> {
+    pub fn followed_now(&self, id: &str) -> Vec<Seen> {
+        lock(&self.following.live).seen(id, now())
+    }
+
+    /// The user has answered an agent in its own terminal. Nothing is told to
+    /// the agent, only the state is another one. `false` if it did not wait any
+    /// more. `since` are seconds since 1970, as they were shown.
+    pub fn was_answered(&self, id: &str, agent: Agent, actor: &str, since: i64) -> Result<bool> {
         let id = self.repo(id)?.id;
-        Ok(lock(&self.following.live).seen(&id, now()))
+        let mut live = lock(&self.following.live);
+        let is_it = |who: &Who| who.is_at(agent, actor);
+        let seen = live.seen(&id, now()).into_iter().map(|seen| seen.who);
+        let who = seen.into_iter().find(is_it);
+        let answered = who.is_some_and(|who| live.answered(&id, &who, since));
+        drop(live);
+        self.following.news.tell(&id);
+        Ok(answered)
+    }
+
+    /// Projects in which somebody was heard of.
+    pub(super) fn heard_projects(&self) -> BTreeSet<String> {
+        let live = lock(&self.following.live);
+        live.projects().into_iter().map(str::to_owned).collect()
+    }
+
+    /// The hook of an agent was taken out.
+    pub(super) fn stop_hearing(&self, agent: Agent) {
+        let projects = self.heard_projects();
+        lock(&self.following.live).forget_agent(agent);
+        for project in projects {
+            self.following.news.tell(&project);
+        }
+    }
+
+    /// Waits until something happens in a project that is followed.
+    pub async fn follow_news(&self, after: Option<u64>) -> NewsView {
+        self.following.news.after(after).await
     }
 
     /// All projects with their folders, and the further work trees of those
     /// that are followed.
-    async fn folders_of_projects(&self) -> Vec<(PathBuf, String)> {
+    pub(super) async fn folders_of_projects(&self) -> Vec<(PathBuf, String)> {
         let mut known = self.following.roots.lock().await;
         let repos = self.repos();
         let projects: Vec<String> = repos.iter().map(|repo| repo.id.clone()).collect();
@@ -259,13 +291,7 @@ fn put_in_place(deed: &mut Deed, roots: &[PathBuf]) {
 
 /// Git and the agents can name the same folder differently if a link leads
 /// there.
-fn real(path: &Path) -> PathBuf {
+pub(super) fn real(path: &Path) -> PathBuf {
     let real = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     without_prefix(real)
-}
-
-/// Milliseconds since 1970.
-fn now() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(0))
 }

@@ -191,7 +191,8 @@ impl Workspace {
         self.hear(agent, args).await.map(|_| ())
     }
 
-    async fn hear(&self, agent: Agent, args: &[&str]) -> Result<String> {
+    /// What the program of the agent prints.
+    pub(super) async fn hear(&self, agent: Agent, args: &[&str]) -> Result<String> {
         // Not in a project, which could have settings of its own.
         let folder = &self.home.data;
         std::fs::create_dir_all(folder)?;

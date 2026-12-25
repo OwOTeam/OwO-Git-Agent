@@ -1,0 +1,41 @@
+//! Which versions of the agents can be followed. Older ones do not say when the
+//! user breaks a turn off, so it would look as if they worked on.
+
+use crate::board::Agent;
+
+type Version = (u64, u64, u64);
+
+/// The first with `Interrupt` (checked on 2026-12-25).
+fn first(agent: Agent) -> Version {
+    match agent {
+        Agent::Claude => (2, 1, 335),
+        Agent::Codex => (0, 150, 0),
+    }
+}
+
+/// The oldest version that can be followed, for people.
+pub fn oldest(agent: Agent) -> String {
+    let (major, minor, patch) = first(agent);
+    format!("{major}.{minor}.{patch}")
+}
+
+/// Agents print other words around it, such as `codex-cli 0.180.0`. What follows
+/// the numbers of a test version does not count.
+pub fn version_in(said: &str) -> Option<String> {
+    let is_other = |letter: char| !letter.is_ascii_digit() && letter != '.';
+    let mut words = said.split(is_other);
+    let found = words.find_map(read)?;
+    Some(format!("{}.{}.{}", found.0, found.1, found.2))
+}
+
+/// `false` as well if the version is not known: what an older one does with
+/// settings that it does not understand is not known either.
+pub fn is_new_enough(agent: Agent, version: &str) -> bool {
+    read(version).is_some_and(|version| version >= first(agent))
+}
+
+fn read(word: &str) -> Option<Version> {
+    let mut parts = word.split('.').map(|part| part.parse().ok());
+    let version = (parts.next()??, parts.next()??, parts.next()??);
+    parts.next().is_none().then_some(version)
+}

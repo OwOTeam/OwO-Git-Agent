@@ -38,6 +38,10 @@ impl Server {
             .await
             .map_err(|error| EngineError::new("port_in_use", format!("{port}: {error}")))?;
         workspace.listens_at(format!("http://127.0.0.1:{port}"));
+        // Everything else works without it.
+        if let Err(error) = workspace.listen(port) {
+            tracing::warn!(code = error.code, "agents outside are not heard");
+        }
         let app = App::new(Arc::clone(&workspace), access, port);
         Ok(Server {
             listener,
@@ -68,6 +72,7 @@ impl Server {
                 () = stop.notified() => "quit",
             };
             tracing::info!(reason, "stopping");
+            workspace.stop_listening();
             workspace.close_all_terminals();
             workspace.stop_all_tasks();
             workspace.drop_questions();

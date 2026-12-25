@@ -5,8 +5,14 @@
 mod ear;
 mod entry;
 mod event;
+mod news;
+mod tell;
 
 pub use ear::Ear;
 pub use entry::{HookState, HookView};
-pub(crate) use entry::{look, set};
+pub(crate) use entry::{entries, look, refuse, set};
 pub use event::step;
+pub(crate) use news::News;
+pub use news::NewsView;
+pub use tell::answer_hook;
+pub(crate) use tell::now;

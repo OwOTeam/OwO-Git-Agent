@@ -1,18 +1,19 @@
 //! From messages to states. Hooks run beside the agent, so a message can come
 //! too late, twice, or never. Each rule here is about one of these.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use serde::Serialize;
 
 use super::{Deed, Happened, Reason, Step, Who};
+use crate::board::Agent;
 
 /// Milliseconds. A step that began so shortly after the end of a turn belongs
 /// to that turn: no model answers faster.
 const SETTLES: i64 = 500;
 /// Milliseconds. Many permissions are given at once, by the user or by a rule.
 /// Claude Code waits as long before it calls the user (2026-12-25).
-const PATIENCE: i64 = 6_000;
+pub const PATIENCE: i64 = 6_000;
 /// Milliseconds. As at the desks: without a sign for so long, in the middle of
 /// a turn and with nothing at work, nobody can say any more that it goes on.
 const LOST: i64 = 600_000;
@@ -156,6 +157,34 @@ impl Live {
     /// The user does not want this project to be followed any more.
     pub fn forget(&mut self, project: &str) {
         self.actors.retain(|_, actor| actor.project != project);
+    }
+
+    /// Its hook is gone, so nothing would ever end what it does now.
+    pub fn forget_agent(&mut self, agent: Agent) {
+        self.actors.retain(|who, _| who.agent != agent);
+    }
+
+    /// The user says that a question was answered. `since` is the one that was
+    /// shown, in seconds. A later one still waits, and so does the same step if
+    /// it asks again. Returns whether there was such a question.
+    pub fn answered(&mut self, project: &str, who: &Who, since: i64) -> bool {
+        let actor = self.actors.get_mut(who);
+        let Some(actor) = actor.filter(|actor| actor.project == project) else {
+            return false;
+        };
+        let was_shown = |asked: &mut i64| *asked / 1000 <= since;
+        let steps = actor.steps.values_mut();
+        let answered = steps.filter_map(|step| step.asks.take_if(was_shown));
+        let early = actor.early.take_if(|(_, asked)| was_shown(asked));
+        answered.count() + usize::from(early.is_some()) > 0
+    }
+
+    /// Where somebody was heard of.
+    pub fn projects(&self) -> BTreeSet<&str> {
+        self.actors
+            .values()
+            .map(|actor| &actor.project[..])
+            .collect()
     }
 
     /// Everybody in a project. `now` is in milliseconds.

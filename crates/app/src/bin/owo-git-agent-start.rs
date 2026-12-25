@@ -6,12 +6,16 @@
 //! other systems this is built, but not installed.
 //!
 //! Nobody sees what the program prints then, so this one shows why it failed.
+//!
+//! The hook of an agent leads here as well (ADR-0060). Then this one does all of
+//! it alone: at each step, a second program would cost time for nothing.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use std::ffi::OsString;
 use std::fs::File;
 use std::process::{Command, ExitCode};
 
+use owo_git_engine::follow::answer_hook;
 use owo_git_engine::hidden::hide;
 
 const TITLE: &str = "OwO! Git Agent";
@@ -22,6 +26,9 @@ const SHOW: &str = "[void](New-Object -ComObject WScript.Shell).Popup($env:OWO_T
 /// Waits for the other one, so that the pointer shows that something happens.
 fn main() -> ExitCode {
     let options: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if answer_hook(&options) {
+        return ExitCode::SUCCESS;
+    }
     let Err(why) = start(&options) else {
         return ExitCode::SUCCESS;
     };

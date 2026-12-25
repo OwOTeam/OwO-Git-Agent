@@ -16,7 +16,7 @@ use crate::skills::replace;
 /// `owo-git-agent agent-step claude`. It is in the settings of users, and Codex
 /// asks again when a single letter is different. So this never changes, nor
 /// does anything else in the entry without a good reason.
-const VERB: &str = "agent-step";
+pub(super) const VERB: &str = "agent-step";
 /// The way through a shell starts with this, and only ours does.
 const WRAPPER: &str = "/bin/sh -c '{ test -x \"$0\" && \"$0\" agent-step ";
 /// Seconds. The program itself gives up much earlier.
@@ -97,14 +97,27 @@ pub(crate) fn look(agent: Agent, folder: &Path, program: &Path) -> Result<HookVi
     })
 }
 
+/// An error if nothing may be written for this agent.
+pub(crate) fn refuse(agent: Agent, folder: &Path) -> Result<()> {
+    match agent {
+        Agent::Claude => Ok(()),
+        // How PowerShell hands the message on has to be tried there first.
+        Agent::Codex if cfg!(windows) => Err(EngineError::new("hooks_not_here", "Codex")),
+        Agent::Codex => refuse_two_places(folder),
+    }
+}
+
+/// What `set` adds to the file, for the user to read before.
+pub(crate) fn entries(agent: Agent, program: &Path) -> String {
+    let mut content = Map::new();
+    let text = edit(&mut content, agent, Some(program)).and_then(|()| written(&content, ""));
+    text.unwrap_or_default().trim_end().to_owned()
+}
+
 /// Puts the entry in, brings an older one up to date, or takes it out.
 pub(crate) fn set(agent: Agent, folder: &Path, program: Option<&Path>) -> Result<()> {
-    if program.is_some() && agent == Agent::Codex {
-        // How PowerShell hands the message on has to be tried there first.
-        if cfg!(windows) {
-            return Err(EngineError::new("hooks_not_here", "Codex"));
-        }
-        refuse_two_places(folder)?;
+    if program.is_some() {
+        refuse(agent, folder)?;
     }
     let file = file_of(agent, folder);
     for _ in 0..ATTEMPTS {
@@ -203,7 +216,7 @@ fn on_windows(agent: Agent, event: &str, program: &Path) -> Value {
     handler
 }
 
-fn name_of(agent: Agent) -> &'static str {
+pub(super) fn name_of(agent: Agent) -> &'static str {
     match agent {
         Agent::Claude => "claude",
         Agent::Codex => "codex",

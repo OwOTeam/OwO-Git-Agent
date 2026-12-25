@@ -23,18 +23,28 @@ pub fn files(root: &Path, wanted: &[Place]) -> Vec<Entry> {
         .iter()
         .map(|place| (folder_name(&place.folder), place.below));
     let names: Vec<(String, bool)> = names.collect();
+    list(root, |name| {
+        names.iter().any(|(start, below)| {
+            // A long name is cut, so it can only be compared by its start.
+            let open = *below || start.len() == NAME_CHARS;
+            name == *start || (open && name.starts_with(start))
+        })
+    })
+}
+
+/// The files of every folder.
+pub fn all_files(root: &Path) -> Vec<Entry> {
+    list(root, |_| true)
+}
+
+fn list(root: &Path, is_wanted: impl Fn(&str) -> bool) -> Vec<Entry> {
     let mut found = Vec::new();
     let Ok(projects) = std::fs::read_dir(root.join("projects")) else {
         return found;
     };
     for project in projects.flatten() {
         let name = project.file_name().to_string_lossy().into_owned();
-        let fits = |(start, below): &(String, bool)| {
-            // A long name is cut, so it can only be compared by its start.
-            let open = *below || start.len() == NAME_CHARS;
-            name == *start || (open && name.starts_with(start))
-        };
-        if !names.iter().any(fits) {
+        if !is_wanted(&name) {
             continue;
         }
         let Ok(sessions) = std::fs::read_dir(project.path()) else {

@@ -8,8 +8,10 @@
 mod doing;
 pub mod events;
 pub mod items;
+pub mod lamp;
 pub mod merges;
 pub mod needs;
+mod now;
 mod spells;
 pub mod stays;
 mod turns;
@@ -22,6 +24,7 @@ use serde::Serialize;
 use super::category::Category;
 use super::presence::Presence;
 use super::scene::Played;
+pub use now::follow;
 pub use spells::spells;
 pub use watch::watch;
 
@@ -102,6 +105,11 @@ pub enum Doing {
     ShowsPlan,
     /// A task of this program wants a permission.
     WantsPermission,
+    /// It has asked the user for a permission in its own terminal. Nothing has
+    /// been heard of the step since, and the user may have answered.
+    AskedYou {
+        about: Box<Doing>,
+    },
     /// Nothing has happened since then, in the middle of a step.
     Silent {
         since: i64,

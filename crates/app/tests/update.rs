@@ -142,6 +142,9 @@ async fn installing_by_hand_ends_the_old_version_and_starts_the_new_one() {
     assert!(!done && said.contains("text that is not saved"), "{said}");
     assert!(world.installed().exists());
     world.say_unsaved("no").await;
+    let settings = world.at("agent/agents/claude/settings.json");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(&settings, hooked()).unwrap();
     let window = if cfg!(windows) {
         world.installed().with_file_name("window")
     } else {
@@ -158,6 +161,7 @@ async fn installing_by_hand_ends_the_old_version_and_starts_the_new_one() {
         let (done, said) = world.try_uninstall(&[]);
         assert!(!done && said.contains("Is a window still open"), "{said}");
         assert_eq!(files(), before);
+        assert_eq!(std::fs::read_to_string(&settings).unwrap(), hooked());
         assert!(world.installed().exists());
         drop(used);
     }
@@ -166,9 +170,19 @@ async fn installing_by_hand_ends_the_old_version_and_starts_the_new_one() {
     assert_eq!(world.version().await, None);
     assert!(!world.installed().exists());
     assert!(!window.exists());
+    // Nothing else of the user is touched.
+    let left = std::fs::read_to_string(&settings).unwrap();
+    assert_eq!(left, "{\n  \"model\": \"opus\"\n}\n");
     if cfg!(windows) {
         assert!(!world.installed().parent().unwrap().exists());
     }
+}
+
+/// Settings of Claude Code with the hook of a program that is gone.
+fn hooked() -> String {
+    let line = r#"/bin/sh -c '{ test -x "$0" && "$0" agent-step claude || cat; } >/dev/null 2>&1; exit 0' '/x'"#;
+    let hook = json!([{ "hooks": [{ "type": "command", "command": line }] }]);
+    json!({ "model": "opus", "hooks": { "Stop": hook } }).to_string()
 }
 
 /// The settings cannot be copied to a safe place, for example because the disk
