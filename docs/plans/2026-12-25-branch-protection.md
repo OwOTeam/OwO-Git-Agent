@@ -12,12 +12,12 @@
 进度：
 
 - [x] 所有者定第 4 节的四件事
-- [ ] 动工前用空的测试仓库试第 7 节没查实的几条
+- [x] 动工前用空的测试仓库试第 7 节没查实的几条
 - [x] 第 1 步：只看
 - [x] 第 2 步：推送和合并前先说会不会被挡
-- [ ] 第 3 步：新建保护
-- [ ] 第 4 步：修改、停用、删除
-- [ ] 第 5 步：旧保护的出路
+- [x] 第 3 步：新建保护
+- [x] 第 4 步：修改、停用、删除
+- [x] 第 5 步：旧保护的出路
 
 两套同时存在时一起生效，所以只显示一套会误导。区别是：
 
@@ -200,12 +200,13 @@
 | 2026-08-11 起，网页上能把旧保护转成规则集，一条可能变成几个。没有找到旧保护的停用日期 | [公告](https://github.blog/changelog/2026-08-11-automatically-migrate-branch-protection-rules-to-repository-rulesets/)、[说明](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/converting-branch-protections-to-rulesets) |
 | 拉取请求的作者不能批准自己的 | [评审说明](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews) |
 
-**没查实的**（官方没有写，或只有第三方的说法）：
+**当时没查实、后来试过的**（2026-12-25，在一个公开的空仓库上，结果和用法见 [ADR-0047](../adr/0047-change-rulesets-in-their-own-text.md)）：
 
-- 修改时不写某个字段，是保持不变还是清空。第三方库的讨论说是保持不变（[讨论](https://github.com/google/go-github/issues/3891)），所以方案里一律写全。
-- 带上不认识的规则写回去，GitHub 是接受还是返回 422；REST 会不会漏掉它不列出的规则。
-- 免费套餐的私有仓库上接口返回什么。有用户说能建、但不生效（[讨论](https://github.com/orgs/community/discussions/184363)）。
-- `gh` 登录的令牌（`repo` 权限）能不能改规则集。按权限说明的字面应该可以，文档没有单独写。
-- 管理员角色的编号是 5，只见于第三方文档（[说明](https://github.com/integrations/terraform-provider-github/blob/main/docs/resources/repository_ruleset.md)）。
-- `GH013` 的原文只见于第三方文章；`GH006` 官方文档里有。
-- 例外名单里的管理员，用现在的合并接口时会不会自动放行。
+- 修改时不写某个字段：顶层的保持不变；`rules` 整份替换，规则里漏写的选项变回默认值。所以改成只发改过的顶层项，而不是一律写全。
+- 不认识的规则写回去：422，原来的不动。没有找到 REST 会漏掉的规则；用 GraphQL 的数目核对。
+- `gh` 登录的令牌（`repo` 权限）能改规则集。
+- 管理员角色的编号是 5。
+- `GH013` 和 `GH006` 的原文和已有的解析一致。
+- 例外名单里的管理员用合并接口时会自动放行，而且不提醒。
+
+**仍没查实的**：免费套餐的私有仓库上接口返回什么（有用户说能建、但不生效，[讨论](https://github.com/orgs/community/discussions/184363)）；组织的规则集；只有写权限的账号。

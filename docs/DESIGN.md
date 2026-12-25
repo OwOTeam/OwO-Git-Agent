@@ -135,6 +135,9 @@
 | FR-125 | 排队的命令：已经通过的不重做，空间不够先清理再等，分清是代码的问题还是别的原因 | `domain/queue` 的 `kind`、`record`、`space`、`surroundings`，`engine/queue` 的 `state`、`tools`、`builds`、`room`、`caches` | 同左，`app/tests/queue_results.rs` |
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
 | FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
+| FR-117 | 新建分支保护：推荐设置，逐项改，并排看现在和改后，同意才生效；会把自己挡在外面的先提醒 | `domain/branch_rules/wish.rs`、`github/ruleset_body.rs`、`github/ruleset_change.rs`、`workspace/rule_changes`、`logic/ruleChange.ts`、`lib/ruleTable.ts`、`features/github/RuleWindow` | `domain/branch_rules/wish.rs`、`github/ruleset_body.rs`、`tests/rule_changes.rs`、`ruleTable.test`、`rule-changes.spec` |
+| FR-118 | 修改、停用、启用、删除规则集；不认识的规则原样保留；别人改过就先显示新的；能恢复成之前的内容 | 同上，加 `workspace/kept_rules.rs` | 同上 |
+| FR-119 | 旧的分支保护：指出规则集里也有的要求，并打开网页上能转成规则集的那一页 | `domain/branch_rules/overlap.rs`、`features/github/Rules` | `domain/branch_rules/overlap.rs`、`rule-changes.spec` |
 | FR-100 | 接管还没有 Git 的文件夹：先说明会发生什么，同意后才 `git init`；接着建议忽略规则，准备第一次提交 | `domain/takeover.rs`、`git/init.rs`、`workspace/takeover.rs`、`api/takeover.rs`、`logic/takeover.tsx`、`logic/openTab.ts`、`features/takeover` | `domain/takeover.rs`、`tests/takeover.rs`、`rules.test`、`takeover.spec`、`ask.spec` |
 | FR-101 | 管理同一个仓库的其他工作目录（worktree）：列出、新建、切换过去、锁定、删除、清理不在了的 | `domain/worktree.rs`、`git/worktree.rs`、`workspace/trees`、`workspace/locks.rs`、`api/trees.rs`、`logic/trees.tsx`、`features/trees` | `domain/worktree.rs`、`tests/trees.rs`、`tests/trees_ending.rs`、`tests/trees_submodules.rs`、`trees.spec` |
 | FR-102 | 看见子模块在哪个提交、该在哪个提交，下载和更新到项目记录的提交；提交时不会误退 | `domain/submodule`、`git/submodule.rs`、`workspace/submodules`、`api/submodules.rs`、`logic/submodules.ts`、`features/submodules` | `domain/submodule`、`tests/submodules.rs`、`tests/submodule_addresses.rs`、`tests/submodule_commits.rs`、`submodules.test`、`submodules.spec` |
@@ -1291,7 +1294,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.79 看 GitHub 的分支规则（FR-115）
 
-取舍见 [ADR-0046](adr/0046-two-kinds-of-branch-rules.md)。只读，不改 GitHub 上的任何东西。
+取舍见 [ADR-0046](adr/0046-two-kinds-of-branch-rules.md)。这一节只读；新建和修改见 5.81 和 5.82。
 
 - **两套一起看**：规则集（`github/rulesets.rs`）和旧的分支保护（`github/classic.rs`）同时生效，读进来以后都写成 `domain/branch_rules` 的 `Demand`，后面的判断和界面只有一份。
 - **打开一个分支的规则要发的请求**：生效的规则、规则集的清单、分支本身、一次 GraphQL，再加每个生效的规则集一次（名称，以及这个账号能不能例外）。每一页 100 条，最多 10 页。
@@ -1302,7 +1305,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **还不存在的分支**：规则集照样能查；旧保护要读出全部规则，按名称比较（`name_pattern.rs`，和 GitHub 一样用 `fnmatch`，`*` 不跨 `/`）。写着完整名称的优先，其次是最早建立的，只有一条生效。不是管理员的看不到这份清单，记为只查到一部分。
 - 主分支没有保护时，只说谁都能强推；GitHub 不让任何人删除默认分支。
 - **套餐不支持**时返回 `branch_rules_plan`。GitHub 用 403 和一句英文说明，按原文识别；换了说法就显示为一般的“没有权限”。
-- **界面**：GitHub 页的“分支保护”。左边是分支，默认主分支，受保护的带盾牌；右边每个规则集一张卡片，旧保护单独一张，停用的放在最后。每条规则的说法只写在 `lib/ruleWords.ts`。
+- **界面**：GitHub 页的“分支保护”。左边是分支，默认主分支，受保护的带盾牌；右边每个规则集一张卡片，旧保护单独一张，停用的放在最后。分支列表的右键菜单里有“GitHub 上的保护”，直接打开那个分支（`logic/branchRules.ts` 的 `showRules`）。每条规则的说法只写在 `lib/ruleWords.ts`。
 - **每个“去网页”都是能点开的链接**：管理员打开的是能修改的那一页；没有权限的人写明要由谁来改，只给看得到的页面。旧保护的设置页只有管理员能打开，所以不给别人。
 - 分支列表里的标记按实际推送到的分支算：本机的 `main` 跟着 `origin/main`，两个都带。没查到时写一句话，不让没有标记看起来像没有保护；没登录、不在 GitHub 上或套餐不支持时不写。
 - 规则的内容和分支名来自 GitHub，只当文字显示，不写进日志。网页地址以 `https://github.com/` 开头才会变成链接。
@@ -1333,6 +1336,39 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **界面**：`ForecastView` 用 `Obstacles` 按三种说法分组，同一个规则集的几条放在一起，名称就是去 GitHub 的链接；打不开设置页的账号，旧保护只显示名称。需要 PR 时多一个“新建分支”（`Question.detour`），它从当前的提交开始。推送按钮一直能点。合并的预演里，merge 和 rebase 结果不同才写在各自的卡片里，相同就在下面写一次（`laterPush`）。
 - **没查到只说一次**：公开还是私有也没查到时，两件事合成一句。
 - **真的被拒绝后**（`domain/failure.rs` 的 `refused_by_github`）：`GH006`、`GH013` 变成 `git_push_rules`，只留下 GitHub 写的原因；`GH013` 里提到推送保护的是 `git_push_secrets`。
+
+### 5.81 新建分支保护（FR-117）
+
+取舍和在真的 GitHub 上试出来的结果见 [ADR-0047](adr/0047-change-rulesets-in-their-own-text.md)。只做规则集，不新建旧的分支保护。
+
+```
+ 选要求 ─► 重新读 GitHub ─► 现在 / 改后 + 提醒 ─► 同意 ─► 再读一次 ─► 发送一次 ─► 再读，核对
+                                                         └ 不一样：停下，显示新的比较
+```
+
+- **能选的要求**（`Wish`）：不能强推、不能删除、要通过 PR、几个人批准、讨论都解决、要通过的检查、要签名、不要合并提交。推荐设置只有前两项，日常习惯不变。
+- **名称**自动起一个没用过的。新的规则集写明分支的完整名称（`refs/heads/main`），只管这一个分支。
+- **检查的名称**从最近运行过的里勾选：分支上最新的提交，加最近更新的 5 个 PR，检查和状态都算。也能自己填；没运行过的在比较里提醒，因为打错一个字就谁都合并不了。没查到时写明，不当作“没有”。
+- **比较**（`lib/ruleTable.ts`）把对这个分支生效的**全部**规则合起来，以最严的为准，用“可以、不可以、2 个人”这样的话，不出现 GitHub 的规则名。强推、删除、直接推送总是写出来，其余的有一边要求才写。变了的一格加重。
+- **写明管谁**：默认也包括管理员自己；打开“仓库管理员可以例外”时写明管理员除外。规则集还管别的分支时，列出是哪些。
+- **先提醒**（`Warning`）：能推送的人不够批准的人数（自己不能批准自己的）；要求签名而项目没打开签名；要通过的检查最近没运行过；仓库是私有的，免费套餐可能不生效。只提醒，不拦。已经是这样的不再提醒。
+- **只发送一次，内容和预览一致**。退出和“返回”都不发送任何东西；返回以后填过的还在。
+- 发送以后最多看三次它有没有对这个分支生效；没有就写明“已保存，但 GitHub 没有让它生效”。
+
+### 5.82 修改、停用和删除规则集（FR-118）
+
+- **在读到的原文上改**（`github/ruleset_body.rs` 的 `change`）：只改动过的几项，不认识的规则和选项一字不差。只发送改过的顶层项；停用和启用只发 `enforcement`。
+- **这里不能改的规则**列出来，写明保持不变；例外名单里除管理员以外的只写有几个。
+- **别人刚改过**：`seen` 是原文和生效规则的摘要，保存前重新算。不一样返回 `branch_rules_changed`，什么也不写，窗口里换成新的比较。
+- **不让保存的三种**：读不到例外名单（`branch_rules_no_right`）、数目和 GraphQL 对不上（`branch_rules_incomplete`）、属于组织或企业（`branch_rules_elsewhere`）。都给网页的链接。没有管理权限的账号看不到这些按钮。
+- **停用和删除分开**。两个确认框都先显示比较；删除的焦点停在“取消”，并建议改用停用。
+- **原文先存在本机**（`workspace/kept_rules.rs`），再发送。改过的能“恢复成之前的内容”，删掉的列在页面最下面，能重新建立；GitHub 会给新的编号。重新建立成功后，这份记录就删掉。
+- **断线**：不重发，显示错误；重新打开就看得到有没有生效。
+
+### 5.83 旧的分支保护的出路（FR-119）
+
+- 旧保护不在这里改（ADR-0046）。旁边写明转成规则集后就能在这里改，链接打开仓库的分支设置页；转换由 GitHub 做，没有找到接口。
+- 旧保护和规则集都有的要求（`branch_rules/overlap.rs`）写在旧保护的卡片上：删掉旧的，这几条也不会变。只算对所有人都生效的规则集；有例外的不算，因为删掉旧的会让那些人绕过去。只提示，不代替用户删。
 
 ### 5.64 接管没有 Git 的文件夹（FR-100）
 
@@ -1590,6 +1626,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `not-secret.json` | 用户标为“不是密钥”的内容：摘要、文件、种类、时间，不含内容本身 |
 | `leaks/<项目 id>.json` | 历史里的密钥：摘要、种类、位置、处理结果，以及查到了哪里；不含内容本身。从列表移除项目后，下次启动时删除 |
 | `tags/<项目 id>.json` | 服务器上的标签：上次的回答、时间和远程的地址，不含密码。从列表移除项目后，下次启动时删除 |
+| `branch-rules/<项目 id>/<时间>-<编号>.json` | 规则集在这里被改掉或删掉之前的原文，每个项目最多 30 份。从列表移除项目后保留 |
 | `keys.json` | 仅在没有系统密钥环时使用，只有本人可读；包括 GitHub 令牌 |
 | `plans.json` | 每个订阅的提醒设置和上次查到的额度 |
 | `tasks/<项目 id>/<任务 id>.json` | 交给智能体的任务：设置、过程、用量，只有本人可读。不含智能体所运行命令的输出，但保留没通过的检查的最后 4000 个字符。从列表移除项目后保留 |
