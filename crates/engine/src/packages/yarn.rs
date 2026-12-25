@@ -15,7 +15,7 @@ use super::{Paper, text_of, unreadable, unsupported};
 
 /// Ends of lines and commas. A project with 10,000 packages has about 150,000.
 const MARKS: &[u8] = b"\n,";
-const MOST_MARKS: usize = 800_000;
+const MOST_MARKS: usize = 600_000;
 /// Yarn 2 began with 4, and Yarn 4 writes 8. The newest ones look the same.
 const NEWEST_FORMAT: u32 = 10;
 

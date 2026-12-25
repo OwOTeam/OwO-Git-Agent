@@ -5,6 +5,8 @@ use owo_git_domain::packages::files::join;
 
 use super::*;
 
+mod more;
+
 fn paper(path: &str, text: &str) -> Paper {
     Paper {
         path: path.to_owned(),
@@ -13,21 +15,28 @@ fn paper(path: &str, text: &str) -> Paper {
 }
 
 fn npm(folder: &str, manifest: &str, lock: Option<&str>) -> Found {
-    let lock = lock.map(|text| Lock::Paper(paper(&join(folder, "package-lock.json"), text)));
-    Found {
-        kind: Kind::Npm,
-        folder: folder.to_owned(),
-        manifest: paper(&join(folder, "package.json"), manifest),
-        lock,
-    }
+    found(Kind::Npm, folder, manifest, lock)
 }
 
 fn cargo(folder: &str, manifest: &str, lock: Option<&str>) -> Found {
-    let lock = lock.map(|text| Lock::Paper(paper(&join(folder, "Cargo.lock"), text)));
+    found(Kind::Cargo, folder, manifest, lock)
+}
+
+/// The files of a package manager with the names they always have.
+fn found(kind: Kind, folder: &str, manifest: &str, lock: Option<&str>) -> Found {
+    let (name, beside) = match kind {
+        Kind::Npm => ("package.json", "package-lock.json"),
+        Kind::Pnpm => ("package.json", "pnpm-lock.yaml"),
+        Kind::Yarn => ("package.json", "yarn.lock"),
+        Kind::Cargo => ("Cargo.toml", "Cargo.lock"),
+        Kind::Go => ("go.mod", "go.sum"),
+        Kind::Dart => ("pubspec.yaml", "pubspec.lock"),
+    };
+    let lock = lock.map(|text| Lock::Paper(paper(&join(folder, beside), text)));
     Found {
-        kind: Kind::Cargo,
+        kind,
         folder: folder.to_owned(),
-        manifest: paper(&join(folder, "Cargo.toml"), manifest),
+        manifest: paper(&join(folder, name), manifest),
         lock,
     }
 }
@@ -103,8 +112,8 @@ fn says_which_formats_it_cannot_read_yet() {
     let old = r#"{ "lockfileVersion": 1, "dependencies": { "react": { "version": "16.0.0" } } }"#;
     let mut other = npm("c", REACT, None);
     other.lock = Some(Lock::Other {
-        path: "c/yarn.lock".into(),
-        manager: "Yarn",
+        path: "c/bun.lock".into(),
+        manager: "Bun",
     });
     let found = vec![
         npm("a", REACT, Some(old)),
@@ -114,7 +123,7 @@ fn says_which_formats_it_cannot_read_yet() {
             Some("version = 9\n"),
         ),
         other,
-        // Part of a workspace of Yarn: it has no lock file of its own.
+        // Part of a workspace of Bun: it has no lock file of its own.
         npm("c/app", r#"{ "devDependencies": { "vite": "^8" } }"#, None),
         npm("d", REACT, None),
     ];
@@ -134,7 +143,7 @@ fn says_which_formats_it_cannot_read_yet() {
     );
     assert_eq!(
         trouble(&groups[2]),
-        ("c/yarn.lock", "packages_unsupported", "Yarn")
+        ("c/bun.lock", "packages_unsupported", "Bun")
     );
     assert_eq!(names(&groups[2].packages), ["react ?", "vite ?"]);
     assert_eq!(

@@ -1,0 +1,62 @@
+lockfileVersion: '6.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+dependencies:
+  debug:
+    specifier: ^4.3.4
+    version: 4.3.4(supports-color@8.1.1)
+
+devDependencies:
+  esbuild:
+    specifier: ^0.18.0
+    version: 0.18.20
+
+packages:
+
+  /@esbuild/linux-x64@0.18.20:
+    resolution: {integrity: sha512-A0==}
+    engines: {node: '>=12'}
+    cpu: [x64]
+    os: [linux]
+    requiresBuild: true
+    dev: true
+    optional: true
+
+  /debug@4.3.4(supports-color@8.1.1):
+    resolution: {integrity: sha512-A1==}
+    engines: {node: '>=6.0'}
+    peerDependencies:
+      supports-color: '*'
+    peerDependenciesMeta:
+      supports-color:
+        optional: true
+    dependencies:
+      ms: 2.1.2
+      supports-color: 8.1.1
+    dev: false
+
+  /esbuild@0.18.20:
+    resolution: {integrity: sha512-A2==}
+    engines: {node: '>=12'}
+    hasBin: true
+    requiresBuild: true
+    optionalDependencies:
+      '@esbuild/linux-x64': 0.18.20
+    dev: true
+
+  /has-flag@4.0.0:
+    resolution: {integrity: sha512-A3==}
+    engines: {node: '>=8'}
+
+  /ms@2.1.2:
+    resolution: {integrity: sha512-A4==}
+    dev: false
+
+  /supports-color@8.1.1:
+    resolution: {integrity: sha512-A5==}
+    engines: {node: '>=10'}
+    dependencies:
+      has-flag: 4.0.0

@@ -1,0 +1,173 @@
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies:
+      '@pnpm/plugin-better-defaults':
+        specifier: 0.2.1
+        version: 0.2.1
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.30.1
+        version: 12.30.1
+
+packages:
+
+  '@pnpm/plugin-better-defaults@0.2.1':
+    resolution: {integrity: sha512-A0==}
+
+  pnpm@12.30.1:
+    resolution: {integrity: sha512-A1==}
+    engines: {node: '>=22.13'}
+    hasBin: true
+
+snapshots:
+
+  '@pnpm/plugin-better-defaults@0.2.1': {}
+
+  pnpm@12.30.1: {}
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@shop/till':
+        specifier: '*'
+        version: link:packages/till
+      is-odd:
+        specifier: github:jonschlinkert/is-odd
+        version: https://codeload.github.com/jonschlinkert/is-odd/tar.gz/0000000000000000000000000000000000000001
+      old-lodash:
+        specifier: npm:lodash@^3.10.0
+        version: lodash@3.10.1
+      react:
+        specifier: ^19.0.0
+        version: 19.2.0
+    devDependencies:
+      chokidar:
+        specifier: ^3.6.0
+        version: 3.6.0
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
+  packages/till:
+    dependencies:
+      lodash:
+        specifier: ^4.17.21
+        version: 4.17.21
+      ms:
+        specifier: 2.0.0
+        version: 2.0.0
+      react:
+        specifier: '>=18'
+        version: 19.2.0
+
+packages:
+
+  '@esbuild/darwin-arm64@0.25.12':
+    resolution: {integrity: sha512-A2==}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@esbuild/win32-x64@0.25.12':
+    resolution: {integrity: sha512-A3==}
+    engines: {node: '>=18'}
+    cpu: [x64]
+    os: [win32]
+
+  chokidar@3.6.0:
+    resolution: {integrity: sha512-A4==}
+    engines: {node: '>= 8.10.0'}
+
+  esbuild@0.25.12:
+    resolution: {integrity: sha512-A5==}
+    engines: {node: '>=18'}
+    hasBin: true
+
+  fsevents@2.3.3:
+    resolution: {integrity: sha512-A6==}
+    engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
+    os: [darwin]
+
+  is-number@6.0.0:
+    resolution: {integrity: sha512-A7==}
+    engines: {node: '>=0.10.0'}
+
+  is-odd@https://codeload.github.com/jonschlinkert/is-odd/tar.gz/0000000000000000000000000000000000000001:
+    resolution: {tarball: https://codeload.github.com/jonschlinkert/is-odd/tar.gz/0000000000000000000000000000000000000001}
+    version: 3.0.1
+    engines: {node: '>=4'}
+
+  lodash@3.10.1:
+    resolution: {integrity: sha512-A8==}
+
+  lodash@4.17.21:
+    resolution: {integrity: sha512-A9==}
+
+  ms@2.0.0:
+    resolution: {integrity: sha512-B0==}
+
+  picomatch@2.3.1:
+    resolution: {integrity: sha512-B1==}
+    engines: {node: '>=8.6'}
+
+  react@19.2.0:
+    resolution: {integrity: sha512-B2==}
+    engines: {node: '>=0.10.0'}
+
+  readdirp@3.6.0:
+    resolution: {integrity: sha512-B3==}
+    engines: {node: '>=8.10.0'}
+
+snapshots:
+
+  '@esbuild/darwin-arm64@0.25.12':
+    optional: true
+
+  '@esbuild/win32-x64@0.25.12':
+    optional: true
+
+  chokidar@3.6.0:
+    dependencies:
+      readdirp: 3.6.0
+    optionalDependencies:
+      fsevents: 2.3.3
+
+  esbuild@0.25.12:
+    optionalDependencies:
+      '@esbuild/darwin-arm64': 0.25.12
+      '@esbuild/win32-x64': 0.25.12
+
+  fsevents@2.3.3:
+    optional: true
+
+  is-number@6.0.0: {}
+
+  is-odd@https://codeload.github.com/jonschlinkert/is-odd/tar.gz/0000000000000000000000000000000000000001:
+    dependencies:
+      is-number: 6.0.0
+
+  lodash@3.10.1: {}
+
+  lodash@4.17.21: {}
+
+  ms@2.0.0: {}
+
+  picomatch@2.3.1: {}
+
+  react@19.2.0: {}
+
+  readdirp@3.6.0:
+    dependencies:
+      picomatch: 2.3.1

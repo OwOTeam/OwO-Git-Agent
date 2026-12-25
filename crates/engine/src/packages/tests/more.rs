@@ -1,0 +1,240 @@
+//! The files of pnpm, Yarn, Go and Dart, above all the ones that are damaged,
+//! too new, or made to harm.
+
+use super::*;
+
+const PNPM: &str = include_str!("../../../tests/packages/pnpm-9.yaml");
+const PNPM_6: &str = include_str!("../../../tests/packages/pnpm-6.yaml");
+const YARN_1: &str = include_str!("../../../tests/packages/yarn-1.lock");
+const YARN_4: &str = include_str!("../../../tests/packages/yarn-4.lock");
+const GO: &str = include_str!("../../../tests/packages/go-shop.mod");
+const DART: &str = include_str!("../../../tests/packages/dart-shop.yaml");
+const DART_LOCK: &str = include_str!("../../../tests/packages/dart-shop.lock");
+const HTTP: &str = "dependencies:\n  http: ^1.6.0\n";
+
+/// All kinds with a manifest that asks for something, and their lock files.
+fn samples() -> [(Kind, &'static str, &'static str); 6] {
+    [
+        (Kind::Pnpm, REACT, PNPM),
+        (Kind::Pnpm, REACT, PNPM_6),
+        (Kind::Yarn, REACT, YARN_1),
+        (Kind::Yarn, REACT, YARN_4),
+        (Kind::Go, GO, "a.b/c v1.0.0 h1:x=\n"),
+        (Kind::Dart, DART, DART_LOCK),
+    ]
+}
+
+/// The only group of one manifest with its lock file.
+fn group(kind: Kind, manifest: &str, lock: Option<&str>) -> Group {
+    let (mut groups, _) = groups(vec![found(kind, "", manifest, lock)]);
+    assert_eq!(groups.len(), 1, "{groups:?}");
+    groups.remove(0)
+}
+
+#[test]
+fn says_which_formats_are_too_new_or_too_old() {
+    for (kind, lock, detail) in [
+        (
+            Kind::Pnpm,
+            "lockfileVersion: 5.4\n",
+            "pnpm, lockfileVersion 5.4",
+        ),
+        // The next format of pnpm, with one of today before it.
+        (
+            Kind::Pnpm,
+            "---\nlockfileVersion: '9.0'\n\n---\n{\n\t\"lockfileVersion\": \"13.0\",\n}\n",
+            "pnpm, lockfileVersion 13.0",
+        ),
+        (
+            Kind::Yarn,
+            "__metadata:\n  version: 11\n",
+            "Yarn, version 11",
+        ),
+        (
+            Kind::Yarn,
+            "{ \"__metadata\": { \"version\": 13 } }",
+            "Yarn 6",
+        ),
+    ] {
+        let group = group(kind, REACT, Some(lock));
+        assert_eq!(group.kind, kind);
+        let (_, code, said) = trouble(&group);
+        assert_eq!((code, said), ("packages_unsupported", detail));
+        // What the manifest says is still true.
+        assert_eq!(names(&group.packages), ["react ?"]);
+    }
+}
+
+#[test]
+fn a_damaged_file_names_its_line() {
+    for (kind, manifest, lock, path, line) in [
+        (
+            Kind::Pnpm,
+            REACT,
+            "lockfileVersion: '9.0'\na: &b c\n",
+            "pnpm-lock.yaml",
+            "2",
+        ),
+        (
+            Kind::Pnpm,
+            REACT,
+            "importers:\n  .: {}\n",
+            "pnpm-lock.yaml",
+            "1",
+        ),
+        (
+            Kind::Yarn,
+            REACT,
+            "react@^19:\n  version\n    odd\n",
+            "yarn.lock",
+            "3",
+        ),
+        (
+            Kind::Yarn,
+            REACT,
+            "__metadata:\n  version: 8\noops\n",
+            "yarn.lock",
+            "3",
+        ),
+        (
+            Kind::Dart,
+            HTTP,
+            "packages:\n  http: [\n",
+            "pubspec.lock",
+            "2",
+        ),
+        (
+            Kind::Dart,
+            "dependencies:\n  a: *b\n",
+            "",
+            "pubspec.yaml",
+            "2",
+        ),
+        (Kind::Dart, "- a\n", "", "pubspec.yaml", "1"),
+        (
+            Kind::Go,
+            "module a.b/c\nrequire (\n\ta.b/d\n)\n",
+            "",
+            "go.mod",
+            "3",
+        ),
+    ] {
+        let group = group(kind, manifest, Some(lock));
+        assert_eq!(
+            trouble(&group),
+            (path, "packages_unreadable", line),
+            "{manifest}{lock}"
+        );
+    }
+}
+
+#[test]
+fn a_new_wish_is_shown_before_it_is_locked() {
+    let empty = "# yarn lockfile v1\n\n\n";
+    let react = group(Kind::Yarn, REACT, Some(empty));
+    assert_eq!(names(&react.packages), ["react ?"]);
+    assert!(react.troubles.is_empty());
+    let react = group(Kind::Pnpm, REACT, Some("lockfileVersion: '9.0'\n"));
+    assert_eq!(names(&react.packages), ["react ?"]);
+    let http = group(Kind::Dart, HTTP, Some("packages: {}\n"));
+    assert_eq!(names(&http.packages), ["http ?"]);
+    let http = group(Kind::Dart, HTTP, None);
+    assert_eq!(trouble(&http), ("pubspec.yaml", "packages_no_lock", ""));
+}
+
+#[test]
+fn old_files_of_go_say_that_something_may_be_missing() {
+    let old = "module a.b/c\ngo 1.16\nrequire x.y/z v1.0.0\n";
+    let more = "x.y/z v1.0.0 h1:a=\nx.y/z v1.0.0/go.mod h1:b=\nx.y/more v1.0.0 h1:c=\n";
+    let partial = group(Kind::Go, old, Some(more));
+    assert_eq!(trouble(&partial), ("go.mod", "packages_incomplete", ""));
+    assert_eq!(partial.files, ["go.mod", "go.sum"]);
+    assert_eq!(names(&partial.packages), ["x.y/z v1.0.0"]);
+    let whole = group(Kind::Go, old, Some("x.y/z v1.0.0 h1:a=\n"));
+    assert!(whole.troubles.is_empty());
+    // A newer one names everything, so nothing else has to be read.
+    let new = old.replace("1.16", "1.26");
+    let new = group(Kind::Go, &new, Some(more));
+    assert!(new.troubles.is_empty());
+    assert_eq!(new.files, ["go.mod"]);
+}
+
+#[test]
+fn manifests_that_ask_for_nothing_are_only_counted() {
+    let (groups, bare) = groups(vec![
+        found(Kind::Go, "", "module a.b/c\n\ngo 1.26\n", None),
+        found(Kind::Dart, "app", "name: app\n", None),
+        found(Kind::Dart, "empty", "", None),
+    ]);
+    assert_eq!((groups.len(), bare), (0, 3));
+}
+
+#[test]
+fn a_part_belongs_to_the_nearest_lock_file_that_knows_it() {
+    let root = r#"{ "workspaces": ["apps/*"], "dependencies": { "react": "^19.0.0" } }"#;
+    let (groups, _) = groups(vec![
+        found(Kind::Yarn, "", root, Some(YARN_1)),
+        npm("apps/web", REACT, None),
+        npm("example", REACT, None),
+        found(Kind::Dart, "app", "workspace: [a]\n", Some(DART_LOCK)),
+        found(Kind::Dart, "app/a", "resolution: workspace\n", None),
+        found(Kind::Dart, "app/b", HTTP, None),
+    ]);
+    let files: Vec<_> = groups.iter().map(|group| group.files.join(" ")).collect();
+    assert_eq!(
+        files,
+        [
+            "package.json yarn.lock apps/web/package.json",
+            "app/pubspec.yaml app/pubspec.lock app/a/pubspec.yaml",
+            "app/b/pubspec.yaml",
+            "example/package.json",
+        ]
+    );
+}
+
+#[test]
+fn every_kind_survives_files_that_end_anywhere() {
+    for (kind, manifest, lock) in samples() {
+        for step in 0..150 {
+            let part = |text: &str| text[..text.len() * step / 150].to_owned();
+            let mut bent = part(lock);
+            bent.extend(lock.chars().rev().take(step));
+            let _ = groups(vec![
+                found(kind, "", manifest, Some(&part(lock))),
+                found(kind, "bent", manifest, Some(&bent)),
+                found(kind, "half", &part(manifest), Some(lock)),
+            ]);
+        }
+    }
+}
+
+/// None of them may crash the program or take for ever.
+#[test]
+fn every_kind_survives_files_that_are_made_to_harm() {
+    let start = "lockfileVersion: '9.0'\n";
+    let deep = format!("{start}a: {}", "[".repeat(1_000_000));
+    let items = format!("{start}a:\n  {}", "- ".repeat(1_000_000));
+    let steps: Vec<String> = (0..3000)
+        .map(|at| format!("{}a:", " ".repeat(at)))
+        .collect();
+    let steps = format!("{start}{}", steps.join("\n"));
+    let long = format!("{start}a: \"{}", "\n  b".repeat(500_000));
+    // A thousand packages that need each other.
+    let all: String = (0..1000)
+        .map(|at| format!("      p{at}: 1.0.0\n"))
+        .collect();
+    let ring: String = (0..500)
+        .map(|at| format!("  p{at}@1.0.0:\n    dependencies:\n{all}"))
+        .collect();
+    let ring = format!("{start}snapshots:\n{ring}");
+    let quotes = "\"".repeat(1_000_000);
+    let brackets = "(".repeat(1_000_000);
+    for text in [&deep, &items, &steps, &long, &ring, &quotes, &brackets] {
+        for kind in [Kind::Pnpm, Kind::Yarn, Kind::Go, Kind::Dart] {
+            let _ = groups(vec![
+                found(kind, "", REACT, Some(text)),
+                found(kind, "a", text, None),
+            ]);
+        }
+    }
+}

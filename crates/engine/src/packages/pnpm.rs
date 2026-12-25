@@ -14,7 +14,7 @@ use super::{Paper, text_of, unreadable, unsupported};
 
 /// Ends of lines and commas. A project with 10,000 packages has about 250,000.
 const MARKS: &[u8] = b"\n,";
-const MOST_MARKS: usize = 800_000;
+const MOST_MARKS: usize = 600_000;
 /// pnpm still reads files with number 12, which look like number 9.
 const FORMATS: [u32; 3] = [6, 9, 12];
 

@@ -191,14 +191,14 @@ async fn reads_a_workspace_of_cargo() {
 #[tokio::test]
 async fn names_what_it_cannot_read_yet() {
     let repo = TestRepo::new();
-    repo.write("go.mod", "module example.com/shop\n");
-    repo.write("tools/go.mod", "module example.com/tools\n");
-    repo.write("app/pubspec.yaml", "name: app\n");
+    repo.write("pyproject.toml", "[project]\nname = \"shop\"\n");
+    repo.write("tools/requirements.txt", "requests==2.32.5\n");
+    repo.write("app/Gemfile", "gem \"rake\"\n");
     repo.write(
         "web/package.json",
         r#"{ "dependencies": { "react": "^19.0.0" } }"#,
     );
-    repo.write("web/pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+    repo.write("web/bun.lock", "{ \"lockfileVersion\": 1 }\n");
     // The code of others, as `cargo vendor` puts it into a project.
     repo.write("vendor/itoa/.cargo-checksum.json", "{}");
     repo.write(
@@ -211,10 +211,13 @@ async fn names_what_it_cannot_read_yet() {
         .iter()
         .map(|one| (one.name, one.count))
         .collect();
-    assert_eq!(others, [("Dart", 1), ("Go", 2)]);
-    assert_eq!(view.others[1].files, ["go.mod", "tools/go.mod"]);
+    assert_eq!(others, [("Python", 2), ("Ruby", 1)]);
+    assert_eq!(
+        view.others[0].files,
+        ["pyproject.toml", "tools/requirements.txt"]
+    );
     assert_eq!(view.groups.len(), 1);
-    assert_eq!(view.groups[0].troubles[0].detail, "pnpm");
+    assert_eq!(view.groups[0].troubles[0].detail, "Bun");
     assert_eq!(view.groups[0].packages[0].asked, ["^19.0.0"]);
 }
 
