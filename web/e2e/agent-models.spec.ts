@@ -59,10 +59,11 @@ test('a task gets the chosen model, and the project can keep it', async ({ page,
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Codex' }).click();
   await page.getByRole('button', { name: 'Follow the settings again' }).click();
   await expect(shown(page)).toHaveText('What Codex takes by itself: gpt-5.5 · medium');
-  for (const language of ['de', 'zh-CN'] as const) {
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const [language, another] of [['de', 'Neue Aufgabe'], ['zh-CN', '新任务']] as const) {
     await speak(page, language);
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.getByRole('combobox').nth(0).scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: another }).first().click();
+    await page.locator('.model-fields').scrollIntoViewIfNeeded();
     await check(page, `${ui}-models-form-${language}`);
   }
 });
@@ -73,10 +74,11 @@ test('the settings have a model for each agent', async ({ page, world, ui }) => 
   await page.getByRole('tab', { name: 'AI services' }).click();
   const agent = page.getByRole('list', { name: 'Subscriptions' }).getByRole('listitem').filter({ hasText: 'Claude Code' });
   await agent.getByRole('button', { name: 'Set up' }).click();
-  await model(page).selectOption('opus');
-  await effort(page).selectOption('xhigh');
+  const dialog = page.getByRole('dialog').last();
+  await dialog.getByLabel(/^Model/).selectOption('opus');
+  await dialog.getByLabel(/^How hard it thinks/).selectOption('xhigh');
   await check(page, `${ui}-models-settings`);
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Save' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect.poll(async () => (await call(page, 'GET', '/settings')).agent_models).toEqual({
     claude: { model: 'opus', effort: 'xhigh' },
     codex: null,
@@ -114,7 +116,7 @@ test('shows the plan and the credits beside it', async ({ page, world, ui }) => 
   const list = page.getByRole('list', { name: 'Subscriptions' });
   const claude = list.getByRole('listitem').filter({ hasText: 'Claude Code' });
   await expect(claude).toContainText('Max');
-  await expect(claude).toContainText('$12.4 of $50 spent in this period');
+  await expect(claude).toContainText('$12.40 of $50.00 spent in this period');
   await expect(list.getByRole('listitem').filter({ hasText: 'Codex' })).toContainText('Credits beside it: 1,240 left');
   await expect(page.locator('.toast, .notice').filter({ hasText: 'only 15% left' })).toContainText('After that, credits pay');
   await page.getByRole('tab', { name: 'Usage' }).click();

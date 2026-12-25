@@ -110,8 +110,7 @@ function useWarnings(plans: Plan[] | undefined) {
       notify({
         tone: window.level === 'empty' ? 'problem' : 'attention',
         stays: true,
-        title: t(`plan.warn_${window.level}`, { name, left: window.left }),
-        detail: whatThen(plan, window) || undefined,
+        title: [t(`plan.warn_${window.level}`, { name, left: window.left }), whatThen(plan, window)].filter(Boolean).join(' · '),
         action: { label: t('quota.show'), run: () => openSettings('usage') },
       });
     }
