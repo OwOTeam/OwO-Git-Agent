@@ -133,11 +133,14 @@ test('cards are found by model and stand in groups', async ({ page, world, ui })
   // Moving stays inside of a group.
   const nobody = planned.getByRole('region', { name: 'Nobody yet' });
   await expect(titles(nobody)).toHaveText(['Export as a spreadsheet', 'Paging']);
+  const moves: string[] = [];
+  page.on('request', (request) => request.url().endsWith('/place') && moves.push(request.postData() ?? ''));
   await titles(nobody).first().focus();
   await page.keyboard.press('Alt+ArrowUp');
-  await expect(titles(nobody)).toHaveText(['Export as a spreadsheet', 'Paging']);
   await page.keyboard.press('Alt+ArrowDown');
   await expect(titles(nobody)).toHaveText(['Paging', 'Export as a spreadsheet']);
+  // Up would have led into the group above, so nothing was asked for.
+  expect(moves).toHaveLength(1);
 
   // Remembered for the project.
   await page.reload();

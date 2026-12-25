@@ -18,7 +18,7 @@ import { Window } from '../Window';
 export function CardPanel({ project, card, state }: { project: Project; card: Card; state: BoardState }) {
   const talk = useOpenTalk(project);
   const { t, dateTime } = useI18n();
-  const { draft, change, valid, save, drop, remove, close } = useCard(card, state);
+  const { draft, change, valid, save, drop, remove, leave, close } = useCard(card, state);
   const form = useId();
   const places = placesFor(card);
   return (
@@ -92,12 +92,12 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
         )}
         <section className="card">
           <h3>{t('board.kept')}</h3>
-          <CardPlace card={card} state={state} onLeave={close} />
+          <CardPlace card={card} state={state} leave={leave} />
         </section>
         {hasWorkers(card) && (
           <section className="card">
             <h3>{t('board.who')}</h3>
-            <CardWorkers project={project} card={card} state={state} />
+            <CardWorkers project={project} card={card} state={state} leave={leave} />
           </section>
         )}
         {card.open_steps.length > 0 && (
@@ -124,7 +124,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
                     <p className="prose">{source.quote}</p>
                   </div>
                   <span className="row">
-                    <SeeWork state={state} agent={source.agent} talk={source.talk} />
+                    <SeeWork state={state} agent={source.agent} talk={source.talk} leave={leave} />
                     <Btn icon={MessageSquare} onClick={() => void talk.open(source)}>
                       {t('talk.go_on')}
                     </Btn>

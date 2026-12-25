@@ -72,7 +72,7 @@ export function CardProgress({ card }: { card: Card }) {
 }
 
 /** Where a card stands in the files, with the way there. */
-export function CardFile({ card, onLeave }: { card: Card; onLeave: () => void }) {
+export function CardFile({ card, leave }: { card: Card; leave: () => Promise<boolean> }) {
   const { t } = useI18n();
   const { Button, names } = useKit();
   const show = useOpenFile();
@@ -86,10 +86,7 @@ export function CardFile({ card, onLeave }: { card: Card; onLeave: () => void })
       </span>
       <Button
         icon={FileText}
-        onClick={() => {
-          onLeave();
-          show(path);
-        }}
+        onClick={() => void leave().then((isSaved) => isSaved && show(path))}
       >
         {t('board.open_file')}
       </Button>

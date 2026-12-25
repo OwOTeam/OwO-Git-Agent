@@ -33,8 +33,16 @@ export function CardWho({ card, words }: { card: Card; words: string[] }) {
 /** Whether the window of a card says who works on it. For a conversation, it is that one. */
 export const hasWorkers = (card: Card) => canClaim(card) || card.workers.some((worker) => worker.claimed);
 
+interface CardWorkersProps {
+  project: Project;
+  card: Card;
+  state: BoardState;
+  /** Closes the window of the card, and keeps what was typed there. */
+  leave: () => Promise<boolean>;
+}
+
 /** In the window of a card: whom it was given to, and giving it to somebody. */
-export function CardWorkers({ project, card, state }: { project: Project; card: Card; state: BoardState }) {
+export function CardWorkers({ project, card, state, leave }: CardWorkersProps) {
   const { t, dateTime } = useI18n();
   const { Button, names } = useKit();
   const talk = useOpenTalk(project);
@@ -56,17 +64,14 @@ export function CardWorkers({ project, card, state }: { project: Project; card: 
                 {worker.task ? (
                   <Button
                     icon={Bot}
-                    onClick={() => {
-                      state.open(null);
-                      claims.showTask(worker.task!);
-                    }}
+                    onClick={() => void leave().then((isSaved) => isSaved && claims.showTask(worker.task!))}
                   >
                     {t('board.who_task')}
                   </Button>
                 ) : (
                   worker.talk && (
                     <>
-                      <SeeWork state={state} agent={worker.agent} talk={worker.talk} />
+                      <SeeWork state={state} agent={worker.agent} talk={worker.talk} leave={leave} />
                       <Button icon={MessageSquare} onClick={() => void talk.open(sourceOf(worker))}>
                         {t('talk.go_on')}
                       </Button>

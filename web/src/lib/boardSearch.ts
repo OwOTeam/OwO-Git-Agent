@@ -54,6 +54,13 @@ export function readQuery(text: string): Query {
   return query;
 }
 
+/** The text without this condition. Everything else in it stays as it was typed. */
+export const without = (text: string, condition: Condition) =>
+  text
+    .replace(PIECES, (piece) => (readQuery(piece).conditions.some((one) => sameCondition(one, condition)) ? '' : piece))
+    .replace(/\s+/g, ' ')
+    .trimStart();
+
 export const sameCondition = (one: Condition, other: Condition) =>
   one.kind === other.kind && plain(one.value) === plain(other.value);
 

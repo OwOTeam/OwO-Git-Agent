@@ -60,7 +60,10 @@ test('a card says what it is about, how far it got and which words it comes from
   await dialog.getByRole('textbox', { name: 'Title' }).fill('Export format');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
+  // A new conversation shows when the board has really been read again.
+  talk(world, repo, 'b', { title: '[done] Vouchers', request: 'Add vouchers', reply: 'Done.' });
   await page.getByRole('button', { name: 'Read again' }).click();
+  await expect(card(lane(page, 'Done'), 'Vouchers')).toBeVisible();
   await expect(card(ideas, 'Export format')).toContainText('CSV is the simplest');
   await expect(ideas.locator('.card-open')).toHaveCount(2);
 });

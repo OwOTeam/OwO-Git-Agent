@@ -28,14 +28,12 @@ import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
 import { NamingButton } from '../../features/board/Naming';
 import { TrashButton } from '../../features/board/Trash';
 import { Columns } from '../Columns';
-import { useFrame } from '../frame';
 import { CardPanel } from './CardPanel';
 import { Btn, Disclose, Empty, Icon, IconBtn, Loading, Problem, Statement } from '../kit';
 
 /** What was started, what is left and what was only mentioned. */
 export function BoardPane({ project }: { project: Project }) {
   const { t } = useI18n();
-  const { asking } = useFrame();
   const state = useBoard(project);
   const menu = useMenu();
   const entries = useCardMenu(project, state);
@@ -82,15 +80,6 @@ export function BoardPane({ project }: { project: Project }) {
             {parts && !isTalks && <Head project={project} state={state} />}
             {shown}
           </>
-        }
-        // While a conversation takes the left side, the board stays in view.
-        right={
-          asking ? (
-            <>
-              {parts}
-              {shown}
-            </>
-          ) : undefined
         }
       />
       {state.card && <CardPanel key={state.card.id} project={project} card={state.card} state={state} />}

@@ -45,7 +45,9 @@ export function CardFrame({ card, state, beside, className, onMenu, children }: 
         const by = event.altKey && ({ ArrowUp: -1, ArrowDown: 1 } as const)[event.key as 'ArrowUp'];
         if (!by) return;
         event.preventDefault();
-        void state.order.step(card, by);
+        const { currentTarget: item } = event;
+        // The browser lets go of the focus when it puts an element elsewhere.
+        void state.order.step(card, by).then(() => item.contains(document.activeElement) || item.querySelector<HTMLElement>('.card-open')?.focus());
       }}
     >
       <div className={`card-frame ${className}`}>

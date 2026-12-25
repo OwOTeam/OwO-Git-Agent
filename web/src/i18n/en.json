@@ -352,6 +352,7 @@
   "board.order_recent": "Latest first",
   "board.order_first": "Oldest first",
   "board.order_by_hand": "From now on, the board keeps your own order",
+  "board.order_replaced": "It replaces the order you made earlier. “Undo” brings that one back.",
   "board.order_adopt": "Use as my order",
   "board.order_adopted": "The proposed order is yours now",
   "board.group": "Groups",

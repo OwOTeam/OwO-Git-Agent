@@ -352,6 +352,7 @@
   "board.order_recent": "Neueste zuerst",
   "board.order_first": "Älteste zuerst",
   "board.order_by_hand": "Ab jetzt gilt deine eigene Reihenfolge",
+  "board.order_replaced": "Sie ersetzt deine frühere Reihenfolge. „Rückgängig“ holt sie zurück.",
   "board.order_adopt": "Als meine Reihenfolge übernehmen",
   "board.order_adopted": "Der Vorschlag ist jetzt deine Reihenfolge",
   "board.group": "Gruppen",

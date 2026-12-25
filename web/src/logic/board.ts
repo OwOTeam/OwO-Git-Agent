@@ -131,6 +131,13 @@ export function useBoard(project: Project) {
   const changes = { base, board: board ?? null, change, undo };
   const order = useBoardOrder(project, changes, matching);
   const { shown } = order;
+  /** One place up or down with the keyboard. A folded column opens before the card would leave its visible part. */
+  const step = (card: Card, by: 1 | -1) => {
+    const cards = shown.filter(({ stage, unsorted }) => stage === card.stage && unsorted === card.unsorted);
+    const last = cards.findIndex(({ id }) => id === card.id) + by;
+    if (last >= FIRST_CARDS && !all.includes(card.stage)) setAll([...all, card.stage]);
+    return order.step(card, by);
+  };
   const marks = useCardMarks(project, changes);
   const names = useCardNames(changes);
   const claims = useCardClaims(project, changes);
@@ -195,7 +202,8 @@ export function useBoard(project: Project) {
     const hasMarks = !sameLabels(draft.labels, card.labels);
     const hasWeight = draft.weight !== card.own_weight;
     const hasWords = title !== card.title || note !== card.note || stage !== placeOf(card);
-    if ((hasWords || !(hasMarks || hasWeight)) && !(await save(card, { title, note, stage }))) return false;
+    // Without a change, the card must not count as one that the user has edited.
+    if (hasWords && !(await save(card, { title, note, stage }))) return false;
     // Marks that were typed into the title are labels by now, and stay.
     const now = current.current?.cards.find(({ id }) => id === card.id) ?? card;
     const typedIn = hasWords ? now.labels.filter((label) => !card.labels.includes(label)) : [];
@@ -296,7 +304,7 @@ export function useBoard(project: Project) {
     marking: board?.cards.find((card) => card.id === marked),
     mark,
     marks,
-    order,
+    order: { ...order, step },
     finder,
     trash,
     names,
@@ -358,7 +366,14 @@ export function useCard(card: Card, state: BoardState) {
       if (await state.saveAll(card, draft)) close();
     },
     drop: async () => {
-      if (await state.save(card, { ...draft, stage: 'dropped' })) close();
+      if (await state.saveAll(card, { ...draft, stage: 'dropped' })) close();
+    },
+    /** Before something else is shown: what was typed is kept. `false` if that did not work. */
+    leave: async () => {
+      const title = draft.title.trim() ? draft.title : card.title;
+      const isSaved = await state.saveAll(card, { ...draft, title });
+      if (isSaved) close();
+      return isSaved;
     },
     remove: () => state.remove(card),
     close,

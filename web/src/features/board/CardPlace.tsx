@@ -26,13 +26,20 @@ export function KeptMark({ card }: { card: Card }) {
   );
 }
 
+interface Props {
+  card: Card;
+  state: BoardState;
+  /** Closes the window of the card, and keeps what was typed there. */
+  leave: () => Promise<boolean>;
+}
+
 /** In the window of a card: the exact place, and the way there. */
-export function CardPlace({ card, state, onLeave }: { card: Card; state: BoardState; onLeave: () => void }) {
+export function CardPlace({ card, state, leave }: Props) {
   const { t } = useI18n();
   const { names } = useKit();
   const kept = keptIn(card);
-  if (kept === 'file') return <CardFile card={card} onLeave={onLeave} />;
-  if (kept === 'program') return <InProgram card={card} state={state} onLeave={onLeave} />;
+  if (kept === 'file') return <CardFile card={card} leave={leave} />;
+  if (kept === 'program') return <InProgram card={card} state={state} leave={leave} />;
   return (
     <div className="card-place">
       {card.workers
@@ -47,7 +54,7 @@ export function CardPlace({ card, state, onLeave }: { card: Card; state: BoardSt
   );
 }
 
-function InProgram({ card, state, onLeave }: { card: Card; state: BoardState; onLeave: () => void }) {
+function InProgram({ card, state, leave }: Props) {
   const { t } = useI18n();
   const { Button, names } = useKit();
   const { busy, run } = useAction();
@@ -69,10 +76,7 @@ function InProgram({ card, state, onLeave }: { card: Card; state: BoardState; on
         {canMove(card) && (
           <Button
             icon={FolderInput}
-            onClick={() => {
-              onLeave();
-              state.storing.move([card.id]);
-            }}
+            onClick={() => void leave().then((isSaved) => isSaved && state.storing.move([card.id]))}
           >
             {t('storing.move')}
           </Button>

@@ -53,7 +53,7 @@ function usePlan(project: Project, wish: TaskWish | null) {
 /** New tasks and own cards, if they belong into a to-do list of the project. See ADR-0035. */
 export function useStoring(project: Project, { base, board, change }: Changes, typed: string, stage: Stage) {
   const { t, explain } = useI18n();
-  const { notify } = useShell();
+  const { notify, fail } = useShell();
   const check = useSecretCheck();
   const rehearse = useRehearsed(project);
   const [choice, setChoice] = useState(() => remembered(project));
@@ -151,7 +151,16 @@ export function useStoring(project: Project, { base, board, change }: Changes, t
     /** The new one is not in the list yet, and it is clear which list that is. */
     ready: !inFile || Boolean(placeOfPlan(capture.plan) && !(capture.fits && capture.plan?.same.length)),
     add: async () => {
-      const { plan } = capture;
+      let { plan } = capture;
+      if (!capture.fits) {
+        // Enter came before the preview of these words, and the old one says nothing about them.
+        try {
+          plan = await api.post<TaskPlan>(`${base}/tasks/preview`, { path, title, stage });
+        } catch (error) {
+          fail(error);
+          return false;
+        }
+      }
       const place = placeOfPlan(plan);
       if (!plan || !place) return false;
       const words = message?.trim() || wording([title], place.path);

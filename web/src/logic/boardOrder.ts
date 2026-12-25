@@ -35,18 +35,21 @@ export function useBoardOrder(project: Project, { base, board, change, undo }: C
   const rule = board?.order.rule ?? 'weight';
   const send = (next: BoardRule, mine: string[] | null = null) => api.put<Board>(`${base}/order`, { rule: next, mine });
 
+  /** An order that the user made earlier is gone by it, so the way back stays until it is closed. */
+  const replaced = (before: Board['order']) => ({
+    detail: before.mine?.length ? t('board.order_replaced') : undefined,
+    stays: Boolean(before.mine?.length),
+    action: undo(() => send(before.rule, before.mine)),
+  });
   const place = async (card: Card, beside: Beside) => {
     const before = board!.order;
     const { stage, unsorted } = card;
     const put = () => api.put<Board>(`${base}/cards/${card.id}/place`, { stage, unsorted, ...beside });
-    if (!(await change('place', put))) return;
-    if (before.rule === 'mine') return;
+    if (!(await change('place', put))) return false;
+    if (before.rule === 'mine') return true;
     // It was sorted by a rule until now, and other cards stay where the user saw them.
-    notify({
-      tone: 'info',
-      title: t('board.order_by_hand'),
-      action: undo(() => send(before.rule, before.mine)),
-    });
+    notify({ tone: 'info', title: t('board.order_by_hand'), ...replaced(before) });
+    return true;
   };
   /** The cards that can stand next to it in a column: those of its group, in their order. */
   const around = (card: Card, place: Place = placeOf(card)) =>
@@ -72,19 +75,14 @@ export function useBoardOrder(project: Project, { base, board, change, undo }: C
       if (!beside) return;
       const list = around(card);
       const at = list.findIndex(({ id }) => id === card.id) + by + 1;
-      await place(card, beside);
-      setSaid(t('board.stepped', { title: cardTitle(card, t), at, all: list.length }));
+      if (await place(card, beside)) setSaid(t('board.stepped', { title: cardTitle(card, t), at, all: list.length }));
     },
     said,
     /** Makes the proposal of a model the order of the user. */
     adopt: async () => {
       const before = board!.order;
       if (!(await change('order', () => send('mine', board!.cards.map(({ id }) => id))))) return;
-      notify({
-        tone: 'ok',
-        title: t('board.order_adopted'),
-        action: undo(() => send(before.rule, before.mine)),
-      });
+      notify({ tone: 'ok', title: t('board.order_adopted'), ...replaced(before) });
     },
   };
 }

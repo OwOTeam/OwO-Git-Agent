@@ -63,7 +63,7 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .finder__chip:hover { background: var(--p-hover); }
 .finder__count { margin: 0; font-size: var(--p-small); }
 .finder__count:empty { display: none; }
-@media (hover: none) { .card-label, .finder__chip { min-height: 32px; } .card-label > button { width: 32px; height: 32px; } }
+@media (hover: none) { .card-label, .finder__chip { min-height: 32px; } .label-kept > button { width: 44px; height: 44px; } }
 @media (forced-colors: active) { .card-label, .finder__chip { border-color: currentcolor; } li[data-drop]::before { background: Highlight; } }
 :is(.trash, .card-picks) { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 :is(.trash, .card-picks) > li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--p-line); }

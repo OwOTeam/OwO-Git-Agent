@@ -7,6 +7,7 @@ import {
   readQuery,
   sameCondition,
   search,
+  without,
   withoutLast,
   type Condition,
   wordsOf,
@@ -46,7 +47,12 @@ export function useFinder(project: Project, cards: Card[]) {
     const timer = setTimeout(() => {
       api.get<Mention[]>(`/projects/${project.id}/board/mentions`, { words }, undefined, controller.signal).then(
         (list) => setMentions({ words, list }),
-        (error) => controller.signal.aborted || fail(error),
+        (error) => {
+          if (controller.signal.aborted) return;
+          // Without an answer, the search is over, too.
+          setMentions({ words, list: [] });
+          fail(error);
+        },
       );
     }, 400);
     return () => {
@@ -66,6 +72,11 @@ export function useFinder(project: Project, cards: Card[]) {
   const clear = () => {
     setTyped('');
     setChosen([]);
+  };
+  const drop = (condition: Condition) => {
+    setChosen(chosen.filter((other) => !sameCondition(condition, other)));
+    // It may still be in the field.
+    setTyped(without(typed, condition));
   };
   // The browser would search the page, where folded cards are missing.
   useEffect(() => {
@@ -96,8 +107,8 @@ export function useFinder(project: Project, cards: Card[]) {
     },
     /** From a label on a card: the same label again takes it away. */
     toggle: (condition: Condition) => {
-      const rest = chosen.filter((other) => !sameCondition(condition, other));
-      setChosen(rest.length < chosen.length ? rest : [...chosen, condition]);
+      if (query.conditions.some((other) => sameCondition(condition, other))) drop(condition);
+      else setChosen([...chosen, condition]);
     },
     /** With Enter, typed conditions become small labels like the chosen ones. */
     settle: () => {
@@ -106,12 +117,7 @@ export function useFinder(project: Project, cards: Card[]) {
       setChosen(query.conditions);
       setTyped(wordsOf(typed));
     },
-    drop: (condition: Condition) => {
-      const stays = (other: Condition) => !sameCondition(condition, other);
-      setChosen(chosen.filter(stays));
-      // It may still be in the field.
-      if (readQuery(typed).conditions.some((other) => !stays(other))) setTyped(wordsOf(typed));
-    },
+    drop,
     clear,
     active,
     /** By the id of the card. `null` without a search. */

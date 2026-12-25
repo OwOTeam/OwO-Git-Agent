@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../src/api/types';
-import { pieces, propose, readQuery, search, withoutLast, wordsOf, type More } from '../src/lib/boardSearch';
+import { pieces, propose, readQuery, search, without, withoutLast, wordsOf, type More } from '../src/lib/boardSearch';
 import { cleanLabel, labelsOf, readCardLabel } from '../src/lib/cardLabels';
 
 const card = (id: string, part: Partial<Card>) =>
@@ -130,4 +130,11 @@ it('reads a label the way it can stand in a mark', () => {
   expect(cleanLabel(' [] ')).toBe('');
   expect(cleanLabel('用户')).toBe('用户');
   expect(cleanLabel('a'.repeat(40))).toHaveLength(24);
+});
+
+it('takes one condition out of the text and leaves the rest', () => {
+  const text = 'label:api sign "two words" label:web model:"Opus 5"';
+  expect(without(text, { kind: 'label', value: 'API' })).toBe('sign "two words" label:web model:"Opus 5"');
+  expect(without(text, { kind: 'model', value: 'opus 5' }).trim()).toBe('label:api sign "two words" label:web');
+  expect(without(text, { kind: 'label', value: 'sign' })).toBe(text);
 });
