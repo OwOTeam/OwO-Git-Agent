@@ -11,10 +11,12 @@ mod process;
 
 use std::path::{Path, PathBuf};
 
+use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
-use owo_git_domain::plan::Window;
+use owo_git_domain::plan::{Credits, Window};
 use owo_git_domain::task::{Outcome, Permission};
 use owo_git_domain::usage::{Paid, Tokens};
+use serde::Serialize;
 use tokio::sync::mpsc;
 
 pub use claude::subject;
@@ -29,7 +31,11 @@ pub struct Start {
     pub folder: PathBuf,
     pub permission: Permission,
     pub pushing: Pushing,
-    pub model: Option<String>,
+    /// What is empty in it, the agent decides.
+    pub model: AgentModel,
+    /// The subscription was used up when somebody last looked, and there are
+    /// credits beside it.
+    pub beyond: bool,
     /// Goes on with this conversation of the agent.
     pub resume: Option<String>,
     /// What was already written down of it, see `Used::total`.
@@ -61,6 +67,30 @@ pub struct Account {
     /// Only to compare accounts. Never written down or shown.
     pub email: Option<String>,
     pub windows: Vec<Window>,
+    /// Only if there are some that can be used now.
+    pub credits: Option<Credits>,
+}
+
+/// One model an agent offers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Offer {
+    /// What the agent is started with, such as "opus".
+    pub model: String,
+    pub name: String,
+    /// The full name behind a short one, if the agent says so.
+    pub means: Option<String>,
+    /// From little to much. Empty if there is nothing to choose.
+    pub efforts: Vec<String>,
+    /// The level it has without a choice. `None` if nobody says so.
+    pub effort: Option<String>,
+}
+
+/// The models of an agent, in its order.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Offers {
+    pub models: Vec<Offer>,
+    /// What it takes by itself. Empty where it does not say so.
+    pub own: AgentModel,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,7 +126,13 @@ pub enum Event {
         about: String,
     },
     Used(Used),
-    Limits(Vec<Window>),
+    /// What it really works with, as far as it says so.
+    Works(AgentModel),
+    Limits {
+        windows: Vec<Window>,
+        /// `None` if it did not say anything about them.
+        credits: Option<Option<Credits>>,
+    },
     Ended(End),
 }
 
@@ -148,6 +184,15 @@ pub async fn account(agent: Agent, program: &Path, folder: &Path) -> Result<Acco
     match agent {
         Agent::Claude => claude::plan(program, folder).await,
         Agent::Codex => codex::plan(program, folder).await,
+    }
+}
+
+/// The models an agent offers, and what it takes by itself in this folder.
+/// It is started for a moment, and no model hears of it.
+pub async fn offers(agent: Agent, program: &Path, calm: &Path, project: &Path) -> Result<Offers> {
+    match agent {
+        Agent::Claude => claude::offers(program, calm, project).await,
+        Agent::Codex => codex::offers(program, calm, project).await,
     }
 }
 

@@ -100,6 +100,7 @@ pub fn new_entry(root: &Path) -> RepoEntry {
         logo: LogoChoice::Auto,
         wiki: None,
         chat_model: None,
+        agent_models: owo_git_domain::agent_model::AgentModels::default(),
         check: None,
         skill_pack: None,
         path,

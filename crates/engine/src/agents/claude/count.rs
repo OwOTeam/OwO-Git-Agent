@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use owo_git_domain::plan::Payer;
 use owo_git_domain::usage::{Paid, Tokens};
 use serde_json::Value;
 use tokio::task::JoinHandle;
@@ -23,10 +24,8 @@ pub struct Counter {
     paid: Option<Paid>,
     /// Asks who is signed in while the agent works.
     login: Option<JoinHandle<Option<Paid>>>,
-    /// Beyond the subscription, use costs extra: now, and at some time since
-    /// the last numbers. Nobody says which requests that were.
-    beyond_now: bool,
-    beyond: bool,
+    /// Whether the subscription pays, or the credits beside it.
+    payer: Payer,
     /// The model that has answered since the last numbers.
     answered: Option<String>,
     /// Claude Code adds up over the whole process: tokens, and what they cost.
@@ -34,11 +33,12 @@ pub struct Counter {
 }
 
 impl Counter {
-    pub fn new(program: PathBuf, folder: PathBuf, gateway: bool) -> Self {
+    pub fn new(program: PathBuf, folder: PathBuf, gateway: bool, beyond: bool) -> Self {
         Counter {
             program,
             folder,
             gateway,
+            payer: Payer::new(beyond),
             ..Counter::default()
         }
     }
@@ -50,9 +50,8 @@ impl Counter {
             Some("result") => self.wait_for_login().await,
             Some("rate_limit_event") => {
                 let limits = &message["rate_limit_info"];
-                self.beyond_now =
-                    limits["isUsingOverage"] == true || limits["overageInUse"] == true;
-                self.beyond |= self.beyond_now;
+                let beyond = limits["isUsingOverage"] == true || limits["overageInUse"] == true;
+                self.payer.told(Some(beyond));
             }
             // Not a word of a model, but of Claude Code itself.
             Some("assistant") if message["message"]["model"] != "<synthetic>" => {
@@ -86,8 +85,12 @@ impl Counter {
 
     /// Who pays for what was used since the last time somebody asked.
     fn payer(&mut self) -> Option<Paid> {
-        let beyond = std::mem::replace(&mut self.beyond, self.beyond_now);
-        self.paid.filter(|_| !beyond)
+        let paid = self.payer.since_last();
+        if self.paid == Some(Paid::Plan) {
+            paid
+        } else {
+            self.paid
+        }
     }
 
     /// For a turn without a result: the connection broke, or it did not stop.
@@ -131,7 +134,8 @@ impl Counter {
                 model: model.clone(),
                 tokens,
                 paid,
-                cost: (paid == Some(Paid::Key) && known).then(|| cost.saturating_sub(old_cost)),
+                cost: (matches!(paid, Some(Paid::Key | Paid::Credits)) && known)
+                    .then(|| cost.saturating_sub(old_cost)),
                 total: None,
             }));
         }
@@ -203,8 +207,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn beyond_the_subscription_nobody_knows_the_cost() {
-        let mut counter = Counter::default();
+    async fn beyond_the_subscription_credits_pay() {
+        let mut counter = Counter {
+            payer: Payer::new(false),
+            ..Counter::default()
+        };
         let limits = |beyond: bool| json!({ "type": "rate_limit_event", "rate_limit_info": { "status": "allowed", "isUsingOverage": beyond } });
         hear(&mut counter, json!({ "subtype": "init" })).await;
         let used = |output: u64| json!({ "m": { "outputTokens": output, "costUSD": 0.1 } });
@@ -217,7 +224,12 @@ mod tests {
         // It goes on, although nobody says it again.
         hear(&mut counter, limits(true)).await;
         assert_eq!(paid(&counter.count(&used(4))), [None]);
-        assert_eq!(paid(&counter.count(&used(5))), [None]);
+        let after = counter.count(&json!({ "m": { "outputTokens": 5, "costUSD": 0.35 } }));
+        assert_eq!(paid(&after), [Some(Paid::Credits)]);
+        let Event::Used(used) = &after[0] else {
+            panic!("{after:?}");
+        };
+        assert_eq!(used.cost, Some(250_000_000));
     }
 
     #[tokio::test]

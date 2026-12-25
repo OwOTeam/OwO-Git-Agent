@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::pace::Outlook;
-use owo_git_domain::plan::{Plan, Window, is_personal};
+use owo_git_domain::plan::{Credits, Plan, Window, is_personal};
 use owo_git_domain::quota::Level;
 use owo_git_domain::time::rfc3339;
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,14 @@ impl Plans {
     }
 
     /// What a program has just told: all limits, or only some of them.
-    fn learn(&self, id: &str, windows: &[Window], is_all: bool) -> Result<()> {
+    /// `credits` is `None` if it did not say anything about them.
+    fn learn(
+        &self,
+        id: &str,
+        windows: &[Window],
+        credits: Option<&Option<Credits>>,
+        is_all: bool,
+    ) -> Result<()> {
         let now = now();
         self.paces.read(id, windows, is_all, now);
         self.change(id, |plan| {
@@ -67,6 +74,9 @@ impl Plans {
                 plan.windows = windows.to_vec();
             } else {
                 plan.update(windows);
+            }
+            if let Some(credits) = credits {
+                plan.credits.clone_from(credits);
             }
             plan.checked_at = now;
         })
@@ -106,6 +116,9 @@ pub struct PlanView {
     pub threshold: u8,
     pub own_threshold: bool,
     pub windows: Vec<WindowView>,
+    /// What pays once the subscription is used up. `None` if there is nothing,
+    /// or if nobody says so.
+    pub credits: Option<Credits>,
     pub checked_at: Option<String>,
     pub error: Option<&'static str>,
 }
@@ -184,19 +197,33 @@ impl Workspace {
             answer => answer,
         };
         if let Ok(account) = &answer {
-            self.plans.learn(id, &account.windows, true)?;
+            let credits = Some(&account.credits);
+            self.plans.learn(id, &account.windows, credits, true)?;
         }
         lock(&self.plans.accounts).insert(id.to_owned(), answer);
         Ok(())
     }
 
     /// Codex also tells while it works, but only the limit it has just used.
-    pub(super) fn see_plan(&self, agent: Agent, windows: &[Window]) {
+    pub(super) fn see_plan(
+        &self,
+        agent: Agent,
+        windows: &[Window],
+        credits: Option<&Option<Credits>>,
+    ) {
         for (_, id, _) in AGENTS.iter().filter(|(other, _, _)| *other == agent) {
-            if let Err(error) = self.plans.learn(id, windows, false) {
+            if let Err(error) = self.plans.learn(id, windows, credits, false) {
                 tracing::warn!(%error, "limits not written down");
             }
         }
+    }
+
+    /// Whether an agent would work with credits now, as far as this is known.
+    pub(super) fn is_beyond_plan(&self, agent: Agent) -> bool {
+        let of_agent = AGENTS.iter().find(|(other, _, _)| *other == agent);
+        let all = lock(&self.plans.all);
+        let plan = of_agent.and_then(|(_, id, _)| all.get(*id));
+        plan.is_some_and(|plan| plan.is_beyond(now()))
     }
 
     /// `chatgpt` is the address of the account whose plan answers questions.
@@ -232,6 +259,7 @@ impl Workspace {
             threshold: plan.threshold(),
             own_threshold: plan.threshold.is_some(),
             windows: windows.collect(),
+            credits: plan.credits,
             checked_at: (plan.checked_at > 0).then(|| rfc3339(plan.checked_at)),
             error: error.filter(|code| *code != "agent_not_found"),
         }

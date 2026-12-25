@@ -19,14 +19,18 @@ if args == ["--version"]:
     print(told.read_text() if told.exists() else "2.1.400 (Claude Code)")
     sys.exit()
 if args[:2] == ["auth", "status"]:
-    print(json.dumps({"loggedIn": True, "authMethod": "api_key" if KEY else "claude.ai"}, indent=2))
+    plan = {"authMethod": "api_key"} if KEY else {"authMethod": "claude.ai", "subscriptionType": "max"}
+    print(json.dumps({"loggedIn": True, **plan}, indent=2))
     sys.exit()
 if "/usage" in args:
     limits = [
         {"kind": "session", "group": "session", "percent": 36, "resets_at": "2100-01-01T00:00:00Z", "scope": None},
         {"kind": "weekly_all", "group": "weekly", "percent": 88, "resets_at": "2100-01-03T00:00:00Z", "scope": None},
     ]
-    send(type="assistant", message={"content": []}, usage_report={"rate_limits": {"limits": limits}})
+    # A file in the folder it is started in stands for usage credits.
+    extra = {"is_enabled": True, "monthly_limit": 5000, "used_credits": 1240, "utilization": 24.8, "currency": "USD"}
+    report = {"limits": limits, "extra_usage": extra if pathlib.Path("credits-claude").exists() else None}
+    send(type="assistant", message={"content": []}, usage_report={"rate_limits": report})
     sys.exit()
 if args[:1] == ["mcp"]:
     # Its settings: one file, in the folder it is started in.
@@ -54,7 +58,24 @@ if args[:1] == ["mcp"]:
         config.write_text(json.dumps(settings))
     sys.exit()
 
+MODELS = [
+    {"value": "default", "resolvedModel": "claude-opus-5-6", "displayName": "Default (recommended)"},
+    {"value": "opus", "resolvedModel": "claude-opus-5-6", "displayName": "Opus"},
+    {"value": "haiku", "resolvedModel": "claude-haiku-5-5", "displayName": "Haiku"},
+]
+for model in MODELS:
+    model.update(description="", supportsEffort=True, supportedEffortLevels=["low", "medium", "high", "xhigh", "max"])
+if "--mcp-config" not in args:
+    # Somebody only wants to know what it offers.
+    request = json.loads(sys.stdin.readline())
+    answer = {"commands": [], "models": MODELS, "account": {}}
+    send(type="control_response", response={"subtype": "success", "request_id": request["request_id"], "response": answer})
+    sys.exit()
+
 server = json.load(open(value("--mcp-config")))["mcpServers"]["owo"]
+wanted = value("--model")
+# An organisation does not allow "fable", so another one works.
+works = "claude-sonnet-5-6" if wanted == "fable" else next((m["resolvedModel"] for m in MODELS if m["value"] == wanted), wanted or "claude-test")
 
 def tool(name, **arguments):
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
@@ -62,7 +83,7 @@ def tool(name, **arguments):
     return json.load(urllib.request.urlopen(request))["result"]["content"][0]["text"]
 
 def say(*blocks):
-    send(type="assistant", message={"model": "claude-test", "content": list(blocks)})
+    send(type="assistant", message={"model": works, "content": list(blocks)})
 
 # Said with a subscription, too, though nobody pays it then.
 price = {"costUSD": 0.0125, "costBasis": "list", "provider": "firstParty"}
@@ -75,7 +96,15 @@ for line in sys.stdin:
         continue
     text = message["message"]["content"]
     source = "ANTHROPIC_API_KEY" if KEY else "none"
-    send(type="system", subtype="init", session_id=value("--resume") or "conversation", apiKeySource=source)
+    send(type="system", subtype="init", session_id=value("--resume") or "conversation", apiKeySource=source, model=works)
+    if wanted == "no-such-model":
+        send(type="assistant", error="model_not_found", message={"model": "<synthetic>", "content": []})
+        send(type="result", subtype="success", is_error=True, result="There's an issue with the selected model", modelUsage={})
+        continue
+    if text.startswith("which model"):
+        say({"type": "text", "text": f"{wanted} {value('--effort')}"})
+        send(type="result", subtype="success", is_error=False, result="", modelUsage={})
+        continue
     if text.startswith("offline"):
         for attempt in range(1, 5):
             send(type="system", subtype="api_retry", attempt=attempt, error_status=None)

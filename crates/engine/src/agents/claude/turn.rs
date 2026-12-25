@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use owo_git_domain::agent_model::{AgentModel, was_replaced};
 use owo_git_domain::task::Outcome;
 use serde_json::{Value, json};
 use tempfile::NamedTempFile;
@@ -21,13 +22,22 @@ pub struct Run {
     conversation: String,
     /// The user has ended the turn.
     stopping: bool,
+    /// The model the user has chosen.
+    wanted: Option<String>,
+    /// The model that works, as last reported.
+    works: String,
+    /// Claude Code itself would go on, but nothing good can come of it.
+    is_over: bool,
+    /// The provider does not have this model for the user.
+    refused: bool,
     counter: Counter,
 }
 
 impl Run {
-    pub fn new(counter: Counter) -> Self {
+    pub fn new(counter: Counter, wanted: Option<String>) -> Self {
         Run {
             counter,
+            wanted,
             ..Run::default()
         }
     }
@@ -82,8 +92,8 @@ impl Run {
                     self.counter.see_who_pays(&message).await;
                     let found = self.read(&message);
                     for event in found {
-                        if let Event::Ended(End::Failed { code: "agent_unreachable", detail }) = event {
-                            self.give_up(&events, End::failed("agent_unreachable", detail)).await;
+                        if self.is_over && let Event::Ended(end) = event {
+                            self.give_up(&events, end).await;
                             return;
                         }
                         if matches!(event, Event::Ended(_)) {
@@ -114,21 +124,36 @@ impl Run {
         let kind = message["type"].as_str().unwrap_or_default();
         match (kind, message["subtype"].as_str().unwrap_or_default()) {
             ("system", "init") => {
+                let mut events = Vec::new();
                 let id = message["session_id"].as_str().unwrap_or_default();
-                if id.is_empty() || id == self.conversation {
-                    return Vec::new();
+                if !id.is_empty() && id != self.conversation {
+                    self.conversation = id.to_owned();
+                    events.push(Event::Known(id.to_owned()));
                 }
-                self.conversation = id.to_owned();
-                vec![Event::Known(id.to_owned())]
+                events.extend(self.sees_model(&message["model"]));
+                self.is_over = self.is_replaced();
+                if self.is_over {
+                    let wanted = self.wanted.as_deref().unwrap_or_default();
+                    let detail = format!("{wanted} → {}", self.works);
+                    events.push(Event::Ended(End::failed("agent_model_refused", detail)));
+                }
+                events
             }
             // Without a status, not even an answer came.
             ("system", "api_retry")
                 if message["error_status"].is_null()
                     && message["attempt"].as_u64() >= Some(TRIES) =>
             {
+                self.is_over = true;
                 vec![Event::Ended(End::failed("agent_unreachable", ""))]
             }
-            ("assistant", _) => blocks(message).filter_map(said).collect(),
+            ("assistant", _) => {
+                self.refused |= message["error"] == "model_not_found";
+                // Another one can take over while the chosen one is busy.
+                let model = self.sees_model(&message["message"]["model"]);
+                let said = blocks(message).filter_map(said);
+                model.into_iter().chain(said).collect()
+            }
             ("user", _) => blocks(message).filter_map(returned).collect(),
             ("result", subtype) => {
                 let mut events = self.counter.count(&message["modelUsage"]);
@@ -139,6 +164,26 @@ impl Run {
         }
     }
 
+    /// Whether an organisation, say, does not allow the chosen model. Claude Code
+    /// only warns, and takes another one.
+    fn is_replaced(&self) -> bool {
+        let wanted = self.wanted.as_deref();
+        wanted.is_some_and(|wanted| was_replaced(wanted, &self.works))
+    }
+
+    fn sees_model(&mut self, model: &Value) -> Option<Event> {
+        let model = model.as_str().unwrap_or_default();
+        // What Claude Code says itself comes from "<synthetic>".
+        if model.is_empty() || model.starts_with('<') || model == self.works {
+            return None;
+        }
+        self.works = model.to_owned();
+        Some(Event::Works(AgentModel {
+            model: Some(self.works.clone()),
+            effort: None,
+        }))
+    }
+
     fn ended(&mut self, subtype: &str, message: &Value) -> End {
         if std::mem::take(&mut self.stopping) {
             return End::Stopped;
@@ -146,7 +191,9 @@ impl Run {
         if subtype == "success" && message["is_error"] != true {
             return End::Done;
         }
+        let refused = std::mem::take(&mut self.refused);
         let code = match message["api_error_status"].as_u64() {
+            _ if refused => "agent_model_refused",
             Some(401 | 403) => "agent_signed_out",
             Some(429) => "agent_limit_reached",
             _ => "agent_failed",
@@ -260,6 +307,51 @@ mod tests {
         let mut helper = message.clone();
         helper["parent_tool_use_id"] = json!("t");
         assert!(run.read(&helper).is_empty());
+    }
+
+    #[test]
+    fn does_not_work_with_another_model_than_the_chosen_one() {
+        let init = |model: &str| json!({ "type": "system", "subtype": "init", "session_id": "s", "model": model });
+        let works = |model: &str| {
+            Event::Works(AgentModel {
+                model: Some(model.into()),
+                effort: None,
+            })
+        };
+        let mut run = Run::new(Counter::default(), Some("opus".into()));
+        let events = run.read(&init("claude-opus-5-6"));
+        assert_eq!(events, [Event::Known("s".into()), works("claude-opus-5-6")]);
+        assert!(!run.is_over);
+        // Another one takes over later, which is shown and goes on.
+        let said = json!({ "type": "assistant", "message": { "model": "claude-sonnet-5-6", "content": [] } });
+        assert_eq!(run.read(&said), [works("claude-sonnet-5-6")]);
+        assert!(!run.is_over);
+
+        let mut run = Run::new(Counter::default(), Some("opus".into()));
+        let events = run.read(&init("claude-sonnet-5-6"));
+        assert!(run.is_over);
+        assert_eq!(
+            events[2],
+            Event::Ended(End::failed(
+                "agent_model_refused",
+                "opus → claude-sonnet-5-6"
+            ))
+        );
+    }
+
+    #[test]
+    fn says_that_the_model_does_not_exist() {
+        let mut run = Run::default();
+        run.read(&json!({ "type": "assistant", "error": "model_not_found",
+            "message": { "model": "<synthetic>", "content": [] } }));
+        let end = json!({ "type": "result", "subtype": "success", "is_error": true, "result": "no such model" });
+        assert_eq!(
+            run.read(&end),
+            [Event::Ended(End::failed(
+                "agent_model_refused",
+                "no such model"
+            ))]
+        );
     }
 
     #[test]

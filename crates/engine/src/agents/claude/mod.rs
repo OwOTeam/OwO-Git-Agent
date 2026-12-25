@@ -2,6 +2,7 @@
 //! for permission through a tool of this program, not here (ADR-0024).
 
 mod count;
+mod models;
 mod turn;
 
 use std::io::Write;
@@ -9,7 +10,7 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
-use owo_git_domain::plan::Window;
+use owo_git_domain::plan::{Credits, Window};
 use owo_git_domain::task::Permission;
 use owo_git_domain::time::seconds;
 use owo_git_domain::usage::Paid;
@@ -18,6 +19,7 @@ use tempfile::NamedTempFile;
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
+pub use self::models::offers;
 pub use self::turn::subject;
 
 use self::count::Counter;
@@ -48,8 +50,11 @@ pub fn start(start: Start) -> Result<Session> {
         let names: Vec<_> = names.map(|name| format!("mcp__owo__{name}")).collect();
         command.args(["--allowedTools", &names.join(",")]);
     }
-    if let Some(model) = &start.model {
+    if let Some(model) = &start.model.model {
         command.args(["--model", model]);
+    }
+    if let Some(effort) = &start.model.effort {
+        command.args(["--effort", effort]);
     }
     if let Some(conversation) = &start.resume {
         command.args(["--resume", conversation]);
@@ -58,8 +63,9 @@ pub fn start(start: Start) -> Result<Session> {
     let (orders, received) = mpsc::channel(8);
     let (sender, events) = mpsc::channel(64);
     let gateway = has_gateway(&start.folder);
-    let counter = Counter::new(start.program, start.folder, gateway);
-    tokio::spawn(Run::new(counter).run(talking, servers, received, sender));
+    let counter = Counter::new(start.program, start.folder, gateway, start.beyond);
+    let run = Run::new(counter, start.model.model);
+    tokio::spawn(run.run(talking, servers, received, sender));
     Ok(Session { orders, events })
 }
 
@@ -122,8 +128,11 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
         signed_in,
         subscription: by_login || (signed_in && !windows.is_empty()),
         gateway: has_gateway(folder),
+        // Such as "max". It does not say which of the two sizes of Max it is.
+        kind: status["subscriptionType"].as_str().map(str::to_owned),
+        email: None,
+        credits: limits.iter().find_map(credits),
         windows,
-        ..Account::default()
     })
 }
 
@@ -167,21 +176,39 @@ async fn lines(program: &Path, folder: &Path, args: &[&str]) -> Result<String> {
 /// whether there is one is of interest, never the key next to it.
 fn has_gateway(folder: &Path) -> bool {
     const NAME: &str = "ANTHROPIC_BASE_URL";
-    if std::env::var_os(NAME).is_some() {
-        return true;
-    }
+    let named = |settings: &Value| settings["env"][NAME].is_string();
+    std::env::var_os(NAME).is_some() || settings(folder).iter().any(named)
+}
+
+/// The files with settings that Claude Code reads in a folder. The first one
+/// that says something counts.
+fn settings(folder: &Path) -> Vec<Value> {
     let own = std::env::var_os("CLAUDE_CONFIG_DIR").map(std::path::PathBuf::from);
     let home = || directories::BaseDirs::new().map(|all| all.home_dir().join(".claude"));
     let project = folder.join(".claude");
     let files = [
-        own.or_else(home).map(|own| own.join("settings.json")),
-        Some(project.join("settings.json")),
         Some(project.join("settings.local.json")),
+        Some(project.join("settings.json")),
+        own.or_else(home).map(|own| own.join("settings.json")),
     ];
-    files.into_iter().flatten().any(|file| {
+    let read = |file| {
         let text = std::fs::read(file).unwrap_or_default();
-        let settings: Value = serde_json::from_slice(&text).unwrap_or_default();
-        settings["env"][NAME].is_string()
+        serde_json::from_slice(&text).unwrap_or_default()
+    };
+    files.into_iter().flatten().map(read).collect()
+}
+
+/// What Claude Code calls usage credits: spent and allowed in this period.
+/// They count only while they can pay for something.
+fn credits(limits: &Value) -> Option<Credits> {
+    let extra = &limits["extra_usage"];
+    // Amounts come with a fraction, though their unit is the smallest one.
+    let amount = |name: &str| extra[name].as_f64().filter(|amount| *amount >= 0.0);
+    (extra["is_enabled"] == true).then(|| Credits {
+        spent: amount("used_credits").map(|amount| amount.round() as u64),
+        cap: amount("monthly_limit").map(|amount| amount.round() as u64),
+        currency: extra["currency"].as_str().map(str::to_owned),
+        ..Credits::default()
     })
 }
 
@@ -255,5 +282,21 @@ mod tests {
             ]
         );
         assert!(windows(&Value::Null).is_empty());
+    }
+
+    #[test]
+    fn credits_count_only_while_they_can_pay() {
+        let limits = |on: bool| {
+            json!({ "extra_usage": { "is_enabled": on, "monthly_limit": null,
+                "used_credits": 1240.0, "utilization": null, "currency": "USD" } })
+        };
+        let expected = Credits {
+            spent: Some(1240),
+            currency: Some("USD".into()),
+            ..Credits::default()
+        };
+        assert_eq!(credits(&limits(true)), Some(expected));
+        assert_eq!(credits(&limits(false)), None);
+        assert_eq!(credits(&Value::Null), None);
     }
 }

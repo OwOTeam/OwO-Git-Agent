@@ -81,6 +81,8 @@ pub enum Paid {
     Plan,
     /// With a key for an API: each request is charged.
     Key,
+    /// The subscription is used up, and credits beside it pay for each request.
+    Credits,
 }
 
 /// The only key of most providers. Records without a key are from the time

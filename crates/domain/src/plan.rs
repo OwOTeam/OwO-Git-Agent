@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::quota::Level;
+use crate::usage::Paid;
 
 /// Without a choice of the user: warn when a fifth is left.
 const USUAL_THRESHOLD: u8 = 20;
@@ -37,6 +38,62 @@ impl Window {
     }
 }
 
+/// What can be used beside the subscription once it is used up. The providers
+/// say different things about it, and what is missing here is not known.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Credits {
+    pub unlimited: bool,
+    /// How many are left (Codex). They are not money: OpenAI gives no value.
+    pub left: Option<String>,
+    /// Spent in this period (Claude Code), in the smallest unit of `currency`.
+    pub spent: Option<u64>,
+    /// How much of it the user allows. Without it, nobody said so, which does
+    /// not mean that there is no limit.
+    pub cap: Option<u64>,
+    /// Such as `USD`.
+    pub currency: Option<String>,
+}
+
+/// Follows whether the subscription pays, or the credits beside it. For Go
+/// readers: `Option<bool>` is a `*bool`, and `None` means that nobody knows.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Payer {
+    /// Beyond the subscription, since the last numbers.
+    beyond: Option<bool>,
+    /// The agent itself has said so, not only the last look at the limits.
+    is_told: bool,
+    /// It has changed since, and nobody says at which request.
+    is_mixed: bool,
+}
+
+impl Payer {
+    /// `beyond` is what the last look at the limits said.
+    pub fn new(beyond: bool) -> Self {
+        Payer {
+            beyond: Some(beyond),
+            ..Payer::default()
+        }
+    }
+
+    pub fn told(&mut self, beyond: Option<bool>) {
+        self.is_mixed |= beyond != self.beyond;
+        self.beyond = beyond;
+        self.is_told = true;
+    }
+
+    /// Who paid for what was used since the last time somebody asked.
+    pub fn since_last(&mut self) -> Option<Paid> {
+        let mixed = std::mem::take(&mut self.is_mixed);
+        match self.beyond {
+            _ if mixed => None,
+            Some(true) if self.is_told => Some(Paid::Credits),
+            Some(false) => Some(Paid::Plan),
+            _ => None,
+        }
+    }
+}
+
 /// Whether a kind of subscription, as Codex calls it, belongs to one person. An
 /// organisation can give the same address limits of its own.
 pub fn is_personal(kind: &str) -> bool {
@@ -52,6 +109,8 @@ pub struct Plan {
     /// Percent that is left when the warning comes. Entered by the user.
     pub threshold: Option<u8>,
     pub windows: Vec<Window>,
+    /// Only if there are some that can be used now.
+    pub credits: Option<Credits>,
     /// Seconds since 1970, or zero.
     pub checked_at: i64,
 }
@@ -78,6 +137,13 @@ impl Plan {
             _ => Level::Ok,
         }
     }
+
+    /// Whether requests are paid with credits now, as far as this is known.
+    pub fn is_beyond(&self, now: i64) -> bool {
+        // A limit for one model says nothing about the others.
+        let all = self.windows.iter().filter(|window| window.scope.is_none());
+        self.credits.is_some() && all.into_iter().any(|window| window.left(now) == 0)
+    }
 }
 
 #[cfg(test)]
@@ -101,6 +167,38 @@ mod tests {
         assert_eq!(plan.level(&window(100, None), 0), Level::Empty);
         plan.threshold = Some(50);
         assert_eq!(plan.level(&window(50, None), 0), Level::Low);
+    }
+
+    #[test]
+    fn credits_pay_only_when_all_of_it_is_known() {
+        let mut payer = Payer::new(false);
+        assert_eq!(payer.since_last(), Some(Paid::Plan));
+        payer.told(Some(false));
+        assert_eq!(payer.since_last(), Some(Paid::Plan));
+        // Somewhere in between, it was used up.
+        payer.told(Some(true));
+        assert_eq!(payer.since_last(), None);
+        assert_eq!(payer.since_last(), Some(Paid::Credits));
+        payer.told(None);
+        assert_eq!((payer.since_last(), payer.since_last()), (None, None));
+        // An old look alone does not say that something was charged.
+        let mut payer = Payer::new(true);
+        assert_eq!(payer.since_last(), None);
+        payer.told(Some(true));
+        assert_eq!(payer.since_last(), Some(Paid::Credits));
+    }
+
+    #[test]
+    fn credits_follow_when_a_limit_for_everything_is_used_up() {
+        let mut plan = Plan {
+            windows: vec![window(100, Some(1_000))],
+            ..Plan::default()
+        };
+        assert!(!plan.is_beyond(0));
+        plan.credits = Some(Credits::default());
+        assert_eq!((plan.is_beyond(0), plan.is_beyond(1_000)), (true, false));
+        plan.windows[0].scope = Some("Opus".into());
+        assert!(!plan.is_beyond(0));
     }
 
     #[test]

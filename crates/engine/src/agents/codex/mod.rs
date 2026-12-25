@@ -2,18 +2,22 @@
 
 mod count;
 mod limits;
+mod models;
+mod reading;
 mod turn;
 
 use std::path::Path;
 use std::time::Duration;
 
+use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::task::Permission;
 use serde_json::{Value, json};
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
 use self::count::Counter;
-use self::limits::all_windows;
+use self::limits::{all_windows, credits};
+pub use self::models::offers;
 use self::turn::Run;
 use super::process::{Pushing, Talking, command, guard};
 use super::{Account, Session, Start};
@@ -35,13 +39,18 @@ pub async fn start(start: Start) -> Result<Session> {
         }
         None => "thread/start",
     };
-    let answer = server.call(method, params).await?;
+    let answer = server.call(method, params).await;
+    let answer = answer.map_err(|error| start.names_model(error))?;
     let thread = answer["thread"]["id"].as_str().unwrap_or_default();
     if thread.is_empty() {
         return Err(EngineError::new("agent_failed", "no conversation"));
     }
-    let counter = Counter::new(thread, &answer, paid, start.counted);
-    let run = Run::new(thread, counter);
+    let works = AgentModel {
+        model: answer["model"].as_str().map(str::to_owned),
+        effort: answer["reasoningEffort"].as_str().map(str::to_owned),
+    };
+    let counter = Counter::new(thread, &answer, paid, start.counted, start.beyond);
+    let run = Run::new(thread, counter, works);
     let (orders, received) = mpsc::channel(8);
     let (sender, events) = mpsc::channel(64);
     tokio::spawn(run.run(server, received, sender));
@@ -55,9 +64,9 @@ fn settings(start: &Start) -> Value {
         Permission::Auto => ("workspace-write", "on-request", "auto_review"),
         Permission::Full => ("danger-full-access", "never", "user"),
     };
-    json!({
+    let mut settings = json!({
         "cwd": start.folder,
-        "model": start.model,
+        "model": start.model.model,
         "sandbox": sandbox,
         "approvalPolicy": approval,
         "approvalsReviewer": reviewer,
@@ -66,7 +75,23 @@ fn settings(start: &Start) -> Value {
             "url": start.tools.url,
             "http_headers": { "Authorization": format!("Bearer {}", start.tools.token) },
         } },
-    })
+    });
+    if let Some(effort) = &start.model.effort {
+        settings["config"]["model_reasoning_effort"] = json!(effort);
+    }
+    settings
+}
+
+impl Start {
+    /// A refusal to begin that is about the chosen model or its level.
+    fn names_model(&self, error: EngineError) -> EngineError {
+        let AgentModel { model, effort } = &self.model;
+        let mut chosen = [model, effort].into_iter().flatten();
+        if error.code == "agent_failed" && chosen.any(|name| error.detail.contains(name.as_str())) {
+            return EngineError::new("agent_model_refused", error.detail);
+        }
+        error
+    }
 }
 
 /// Whether somebody is signed in, and what is left of the subscription.
@@ -80,11 +105,10 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
         let value = account[name].as_str().filter(|_| subscription);
         value.map(str::to_owned)
     };
-    let windows = if subscription {
-        let limits = server.call("account/rateLimits/read", json!({})).await?;
-        all_windows(&limits)
+    let limits = if subscription {
+        server.call("account/rateLimits/read", json!({})).await?
     } else {
-        Vec::new()
+        Value::Null
     };
     Ok(Account {
         signed_in: way.is_some(),
@@ -92,7 +116,8 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
         gateway: false,
         kind: told("planType"),
         email: told("email"),
-        windows,
+        windows: all_windows(&limits),
+        credits: credits(&limits["rateLimits"]),
     })
 }
 

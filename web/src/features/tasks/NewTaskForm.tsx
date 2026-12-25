@@ -3,13 +3,16 @@ import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
 import type { TasksState } from '../../logic/tasks';
 import { useKit } from '../../parts/kit';
+import { useProjectModel } from '../../logic/agentModels';
+import { ModelFields } from './ModelFields';
 
 const PERMISSIONS: TaskPermission[] = ['plan', 'manual', 'auto', 'full'];
 
 export function NewTaskForm({ state }: { state: TasksState }) {
   const { t } = useI18n();
   const { Button, Choice, Field, Note, Views, names } = useKit();
-  const { choice, change, check, text, setText, all } = state;
+  const { choice, change, check, text, setText, all, model, setModel } = state;
+  const kept = useProjectModel(state.project, choice.agent);
   return (
     <form
       className={names.stack}
@@ -39,6 +42,21 @@ export function NewTaskForm({ state }: { state: TasksState }) {
           onChange={(id) => change({ agent: id as Agent })}
         />
       </Choice>
+      <ModelFields key={choice.agent} agent={choice.agent} project={state.project} value={model} next={state.nextModel} onChange={setModel} />
+      {(model || kept.own) && (
+        <div className={names.row}>
+          {model && (
+            <Button busy={kept.busy} onClick={() => void kept.save(model).then(() => setModel(null))}>
+              {t('model.keep')}
+            </Button>
+          )}
+          {!model && kept.own && (
+            <Button busy={kept.busy} onClick={() => void kept.save(null)}>
+              {t('model.forget')}
+            </Button>
+          )}
+        </div>
+      )}
       <Choice label={t('task.permission')} hint={t(`task.permission_${choice.permission}_hint`)}>
         <Views
           label={t('task.permission')}

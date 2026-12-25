@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { Plan, PlanWindow } from '../api/types';
+import type { AgentModel, Plan, PlanWindow } from '../api/types';
 import { useI18n } from '../i18n';
 import { useUsageChanged } from '../lib/changed';
-import { planKind, planNews } from '../lib/plans';
+import { minorUnits, planKind, planNews } from '../lib/plans';
 import { sameContent, useResource, type Resource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -54,6 +54,44 @@ export function useKindName() {
   );
 }
 
+/** What is left of the credits beside a subscription, or what was spent, or that nobody says so. */
+export function useCreditsText() {
+  const { t, money, number } = useI18n();
+  return useCallback(
+    ({ credits }: Plan) => {
+      if (!credits) return null;
+      if (credits.unlimited) return t('plan.credits_unlimited');
+      if (credits.left !== null) {
+        const left = Number(credits.left);
+        return t('plan.credits_left', { number: Number.isFinite(left) ? number(left) : credits.left });
+      }
+      const { spent, cap, currency } = credits;
+      if (spent === null || !currency) return t('plan.credits_some');
+      const text = (amount: number | null) => {
+        const value = amount === null ? null : minorUnits(amount, currency);
+        return value === null ? null : money(value * 1e9, currency);
+      };
+      const [used, most] = [text(spent), text(cap)];
+      if (!used) return t('plan.credits_some');
+      return most ? t('plan.credits_spent_of', { spent: used, cap: most }) : t('plan.credits_spent', { spent: used });
+    },
+    [t, money, number],
+  );
+}
+
+/** What comes when a limit is used up. Nothing if nobody knows. */
+export function useWhatThen() {
+  const { t, dateTime } = useI18n();
+  return useCallback(
+    (plan: Plan, { level, resets_at }: PlanWindow) => {
+      if (level === 'ok') return null;
+      if (plan.credits) return t(level === 'empty' ? 'plan.on_credits' : 'plan.then_credits');
+      return resets_at && t('plan.then_wait', { time: dateTime(resets_at) });
+    },
+    [t, dateTime],
+  );
+}
+
 /** With both names if one subscription is used by both. */
 export const planName = (plan: Plan) => (plan.with_chatgpt ? `${plan.name} + ChatGPT` : plan.name);
 
@@ -62,6 +100,7 @@ function useWarnings(plans: Plan[] | undefined) {
   const { t } = useI18n();
   const { notify, openSettings } = useShell();
   const nameOf = useWindowName();
+  const whatThen = useWhatThen();
   useEffect(() => {
     if (!plans) return;
     const before = JSON.parse(localStorage.getItem(WARNED) ?? '{}') as Record<string, string>;
@@ -72,11 +111,12 @@ function useWarnings(plans: Plan[] | undefined) {
         tone: window.level === 'empty' ? 'problem' : 'attention',
         stays: true,
         title: t(`plan.warn_${window.level}`, { name, left: window.left }),
+        detail: whatThen(plan, window) || undefined,
         action: { label: t('quota.show'), run: () => openSettings('usage') },
       });
     }
     localStorage.setItem(WARNED, JSON.stringify(now));
-  }, [plans, notify, openSettings, nameOf, t]);
+  }, [plans, notify, openSettings, nameOf, whatThen, t]);
 }
 
 /** Asks the agents now, which starts them for a moment. */
@@ -94,19 +134,24 @@ export function useRefreshPlans() {
   return { refresh, busy: busy !== null };
 }
 
-/** When to warn. */
+/** When to warn, and the model for its tasks. */
 export function usePlanForm(plan: Plan, onDone: () => void) {
   const { t } = useI18n();
-  const { notify } = useShell();
+  const { notify, settings, saveSettings } = useShell();
   const { reload } = usePlans();
   const { busy, run } = useAction();
   const [threshold, setThreshold] = useState(plan.watched ? plan.threshold : 0);
+  const [model, setModel] = useState<AgentModel | null>(settings.agent_models[plan.agent]);
   return {
     threshold,
     setThreshold,
+    model,
+    setModel,
     busy: busy !== null,
     save: () =>
       run('save', async () => {
+        const before = settings.agent_models;
+        if (!sameContent(model, before[plan.agent])) await saveSettings({ agent_models: { ...before, [plan.agent]: model } });
         const watched = threshold > 0;
         await api.put(`/plans/${plan.agent}`, { watched, threshold: watched ? threshold : null });
         await reload();

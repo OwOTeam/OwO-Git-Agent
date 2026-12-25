@@ -3,14 +3,16 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::task::Outcome;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::super::{End, Event, Order, brief};
+use super::super::{End, Event, Order};
 use super::Server;
 use super::count::Counter;
-use super::limits::{text, windows};
+use super::limits::{credits, text, windows};
+use super::reading::{describe, ended};
 use crate::error::Result;
 
 /// After this, a turn that does not stop is ended with its process.
@@ -26,6 +28,8 @@ struct Waiting {
 pub struct Run {
     thread: String,
     counter: Counter,
+    /// The model it works with, and how hard that thinks.
+    works: AgentModel,
     turn: Option<String>,
     /// The user has ended the turn, maybe before Codex gave it a name.
     stopping: bool,
@@ -35,10 +39,11 @@ pub struct Run {
 }
 
 impl Run {
-    pub fn new(thread: &str, counter: Counter) -> Self {
+    pub fn new(thread: &str, counter: Counter, works: AgentModel) -> Self {
         Run {
             thread: thread.to_owned(),
             counter,
+            works,
             ..Run::default()
         }
     }
@@ -50,6 +55,7 @@ impl Run {
         events: mpsc::Sender<Event>,
     ) {
         let _ = events.send(Event::Known(self.thread.clone())).await;
+        let _ = events.send(Event::Works(self.works.clone())).await;
         let never = Duration::from_secs(u64::from(u32::MAX));
         let mut deadline = Box::pin(tokio::time::sleep(never));
         loop {
@@ -176,24 +182,40 @@ impl Run {
                 _ => Vec::new(),
             },
             "thread/tokenUsage/updated" | "model/rerouted" => {
-                let used = self.counter.count(params);
-                used.map(Event::Used).into_iter().collect()
+                let used = self.counter.count(params).map(Event::Used);
+                used.into_iter().chain(self.rerouted(params)).collect()
             }
             "account/rateLimits/updated" => {
-                let windows = windows(&params["rateLimits"]);
-                (!windows.is_empty())
-                    .then_some(Event::Limits(windows))
-                    .into_iter()
-                    .collect()
+                let limits = &params["rateLimits"];
+                self.counter.see_limits(limits);
+                let windows = windows(limits);
+                let told = limits["credits"].is_object();
+                let credits = told.then(|| credits(limits));
+                let limits = Event::Limits { windows, credits };
+                let said = !matches!(&limits, Event::Limits { windows, .. } if windows.is_empty());
+                said.then_some(limits).into_iter().collect()
             }
             "turn/completed" => {
                 self.turn = None;
                 self.stopping = false;
                 self.waiting.clear();
-                vec![Event::Ended(ended(&params["turn"]))]
+                vec![Event::Ended(ended(
+                    &params["turn"],
+                    self.works.model.as_deref(),
+                ))]
             }
             _ => Vec::new(),
         }
+    }
+
+    /// OpenAI has another model answer, for reasons of its own.
+    fn rerouted(&mut self, params: &Value) -> Option<Event> {
+        let model = params["toModel"].as_str()?;
+        if params["threadId"] != *self.thread {
+            return None;
+        }
+        self.works.model = Some(model.to_owned());
+        Some(Event::Works(self.works.clone()))
     }
 
     fn asked(&mut self, method: &str, id: &Value, params: &Value) -> (Vec<Event>, Option<Value>) {
@@ -254,43 +276,6 @@ fn answer(waiting: &Waiting, allow: bool) -> Value {
         json!({ "decision": word })
     };
     json!({ "id": waiting.id, "result": result })
-}
-
-/// Name and subject of what the agent does. `None` for what is not a tool.
-fn describe(item: &Value) -> Option<(String, String)> {
-    let (name, about) = match item["type"].as_str()? {
-        "commandExecution" => ("command".to_owned(), text(&item["command"])),
-        "fileChange" => {
-            let changes = item["changes"].as_array()?;
-            let paths: Vec<_> = changes.iter().filter_map(|c| c["path"].as_str()).collect();
-            ("edit".to_owned(), paths.join(", "))
-        }
-        "mcpToolCall" => (text(&item["server"]), text(&item["tool"])),
-        "webSearch" => ("web".to_owned(), text(&item["query"])),
-        _ => return None,
-    };
-    Some((name, brief(&about)))
-}
-
-fn ended(turn: &Value) -> End {
-    let error = &turn["error"];
-    match turn["status"].as_str() {
-        Some("completed") => End::Done,
-        Some("interrupted") => End::Stopped,
-        _ => {
-            let code = match error["codexErrorInfo"].as_str() {
-                Some("usageLimitExceeded" | "rateLimitExceeded" | "sessionBudgetExceeded") => {
-                    "agent_limit_reached"
-                }
-                Some("unauthorized") => "agent_signed_out",
-                _ if error["codexErrorInfo"]["httpConnectionFailed"].is_object() => {
-                    "agent_unreachable"
-                }
-                _ => "agent_failed",
-            };
-            End::failed(code, text(&error["message"]))
-        }
-    }
 }
 
 #[cfg(test)]
@@ -379,21 +364,5 @@ mod tests {
         let (events, answered) = Run::default().read(&request);
         assert!(events.is_empty());
         assert_eq!(answered.unwrap()["error"]["code"], -32601);
-    }
-
-    #[test]
-    fn says_why_it_failed() {
-        let turn = |info: Value| json!({ "status": "failed", "error": { "message": "m", "codexErrorInfo": info } });
-        let code = |info: Value| match ended(&turn(info)) {
-            End::Failed { code, .. } => code,
-            _ => "",
-        };
-        assert_eq!(code(json!("usageLimitExceeded")), "agent_limit_reached");
-        assert_eq!(code(json!("unauthorized")), "agent_signed_out");
-        assert_eq!(
-            code(json!({ "httpConnectionFailed": {} })),
-            "agent_unreachable"
-        );
-        assert_eq!(code(json!("other")), "agent_failed");
     }
 }

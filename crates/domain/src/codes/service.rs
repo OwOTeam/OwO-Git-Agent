@@ -240,6 +240,11 @@ pub(super) const CODES: &[Code] = &[
         "GitHub found a secret in the push and did not take it",
     ),
     code(
+        40_986,
+        "agent_model_refused",
+        "The agent cannot work with the chosen model",
+    ),
+    code(
         40_992,
         "push_unconfirmed",
         "The push was cut off, and the server does not say whether it has arrived",

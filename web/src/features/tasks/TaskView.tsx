@@ -6,11 +6,13 @@ import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/ta
 import { useState } from 'react';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS } from '../../parts/results';
+import { isAsChosen } from '../../lib/agentModels';
 import { Answer } from '../chats/Answer';
 import { ChangedFiles } from '../files/ChangedFiles';
 import { CheckWaits } from '../queue/CheckWaits';
 import { RehearsalView } from '../rehearsal/RehearsalView';
 import { Difference } from '../submodules/StepView';
+import { ModelFields } from './ModelFields';
 import { TaskMark } from './TasksView';
 
 /** The command that checks the work. Unlike a step of the agent it says whether all of it is right. */
@@ -39,6 +41,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
           {data.tree && ` · ${data.tree.branch}`}
           {used > 0 && ` · ${t('usage.tokens', { count: used, number: compact(used) })}`}
         </p>
+        <ModelLine task={data} />
         <div className={names.row}>
           {active && (
             <Button icon={CircleStop} busy={busy === 'stop'} onClick={() => void control.stop()}>
@@ -71,8 +74,24 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
       </ol>
       {active && data.state === 'working' && <Loading label={t('task.working')} />}
       {!closed && <Result project={project} task={data} control={control} />}
-      {!closed && !active && <Say control={control} />}
+      {!closed && !active && <Say project={project} task={data} control={control} />}
     </div>
+  );
+}
+
+/** The model that really works, and the chosen one if that is another. */
+function ModelLine({ task }: { task: Task }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  const works = task.works?.model ?? null;
+  const effort = task.works?.effort ?? task.effort;
+  const model = works ?? task.model;
+  if (!model && !effort) return null;
+  return (
+    <p className={names.muted} data-copyable>
+      {[model && t('model.works', { model }), effort && t('model.works_effort', { effort })].filter(Boolean).join(' · ')}
+      {!isAsChosen(task.model, works) && ` · ${t('model.not_chosen', { model: task.model ?? '' })}`}
+    </p>
   );
 }
 
@@ -228,9 +247,11 @@ function Result({ project, task, control }: { project: Project; task: Task; cont
   );
 }
 
-function Say({ control }: { control: TaskControl }) {
+function Say({ project, task, control }: { project: Project; task: Task; control: TaskControl }) {
   const { t } = useI18n();
-  const { Button, Field, names } = useKit();
+  const { Button, Disclose, Field, names } = useKit();
+  const { model, setModel } = control;
+  const before = { model: task.model, effort: task.effort ?? null };
   return (
     <form
       className={names.stack}
@@ -242,6 +263,15 @@ function Say({ control }: { control: TaskControl }) {
       <Field label={t('task.say')}>
         <textarea className={names.input} rows={3} value={control.words} onChange={(event) => control.setWords(event.target.value)} />
       </Field>
+      <Disclose summary={t('model.change')}>
+        <ModelFields
+          agent={task.agent}
+          project={project}
+          value={model ?? before}
+          onChange={(next) => setModel(next ?? { model: null, effort: null })}
+        />
+        <p className={names.muted}>{t('model.change_costs')}</p>
+      </Disclose>
       <div className={names.row}>
         <Button type="submit" icon={Send} busy={control.busy === 'say'} disabled={!control.words.trim()}>
           {t('task.send')}

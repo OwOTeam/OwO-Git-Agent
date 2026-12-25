@@ -2,13 +2,14 @@
 
 use std::collections::HashMap;
 
+use owo_git_domain::plan::Payer;
 use owo_git_domain::prices::official_price;
 use owo_git_domain::usage::{Paid, Tokens};
 use serde_json::{Value, json};
 
 use super::super::Used;
 use super::Server;
-use super::limits::tokens;
+use super::limits::{is_beyond, tokens};
 use crate::ledger::now;
 
 /// How the requests are paid. Codex goes to work even if it does not say so.
@@ -43,6 +44,10 @@ pub struct Counter {
     thread: String,
     model: String,
     paid: Option<Paid>,
+    /// Whether the subscription pays, or the credits beside it.
+    payer: Payer,
+    /// Credits have paid at some time since the agent began.
+    beyond: bool,
     /// Other speeds have prices of their own.
     standard: bool,
     /// What each conversation has used in total. Helpers have their own.
@@ -52,7 +57,13 @@ pub struct Counter {
 impl Counter {
     /// `begun` is the answer to `thread/start` or `thread/resume`, `counted`
     /// what was already written down of this conversation.
-    pub fn new(thread: &str, begun: &Value, paid: Option<Paid>, counted: Option<Tokens>) -> Self {
+    pub fn new(
+        thread: &str,
+        begun: &Value,
+        paid: Option<Paid>,
+        counted: Option<Tokens>,
+        beyond: bool,
+    ) -> Self {
         let counted = counted.map(|tokens| (thread.to_owned(), tokens));
         Counter {
             thread: thread.to_owned(),
@@ -60,7 +71,20 @@ impl Counter {
             paid: paid.filter(|_| begun["modelProvider"] == "openai"),
             standard: matches!(begun["serviceTier"].as_str(), None | Some("default")),
             counted: counted.into_iter().collect(),
+            payer: Payer::new(beyond),
+            beyond,
         }
+    }
+
+    /// Codex reports the limits when a request begins, before what it used.
+    pub fn see_limits(&mut self, limits: &Value) {
+        // A limit for one model says nothing about the others.
+        if limits["limitName"].is_string() {
+            return;
+        }
+        let beyond = is_beyond(limits, self.beyond);
+        self.beyond |= beyond == Some(true);
+        self.payer.told(beyond);
     }
 
     /// The same report comes again whenever the limits change, also before the
@@ -81,13 +105,24 @@ impl Counter {
         let before = total.and_then(|total| self.counted.insert(thread.to_owned(), total));
         let more = total.zip(before).and_then(|(now, old)| now.since(&old));
         let tokens = more.unwrap_or(last);
+        // The same report again: nothing was paid since the last one.
+        if tokens == Tokens::default() {
+            return None;
+        }
+        let beside = self.payer.since_last();
+        let paid = if self.paid == Some(Paid::Plan) {
+            beside
+        } else {
+            self.paid
+        };
         // The model of a helper is not known, so neither is its price.
-        let priced = self.paid == Some(Paid::Key) && self.standard && own;
+        let charged = matches!(paid, Some(Paid::Key | Paid::Credits));
+        let priced = charged && self.standard && own;
         let price = || official_price("openai", &self.model, &tokens, now());
-        (tokens != Tokens::default()).then(|| Used {
+        Some(Used {
             model: self.model.clone(),
             tokens,
-            paid: self.paid,
+            paid,
             cost: priced
                 .then(price)
                 .flatten()
@@ -114,7 +149,7 @@ mod tests {
             input,
             ..Tokens::default()
         });
-        Counter::new("a", &begun, paid, counted)
+        Counter::new("a", &begun, paid, counted, false)
     }
 
     fn input(counter: &mut Counter, params: &Value) -> Option<u64> {
@@ -151,12 +186,36 @@ mod tests {
         assert!(cost(counter(Some(Paid::Key), None)).is_some_and(|cost| cost > 0));
         assert_eq!(cost(counter(Some(Paid::Plan), None)), None);
         assert_eq!(cost(counter(None, None)), None);
-        let other = |begun: Value| Counter::new("a", &begun, Some(Paid::Key), None);
+        let other = |begun: Value| Counter::new("a", &begun, Some(Paid::Key), None, false);
         let fast =
             json!({ "model": "gpt-5.5", "modelProvider": "openai", "serviceTier": "priority" });
         assert_eq!(cost(other(fast)), None);
         let mut elsewhere = other(json!({ "model": "gpt-5.5", "modelProvider": "mine" }));
         assert_eq!(elsewhere.count(&report("a", 1, 1)).unwrap().paid, None);
+    }
+
+    #[test]
+    fn credits_cost_what_a_key_would() {
+        let limits = |used: u64| {
+            json!({ "primary": { "usedPercent": used },
+                "credits": { "hasCredits": true, "unlimited": false, "balance": "5" } })
+        };
+        let mut counter = counter(Some(Paid::Plan), None);
+        let paid = |counter: &mut Counter, total: u64| {
+            let used = counter.count(&report("a", total, 1000)).unwrap();
+            (used.paid, used.cost.is_some_and(|cost| cost > 0))
+        };
+        counter.see_limits(&limits(99));
+        assert_eq!(paid(&mut counter, 1000), (Some(Paid::Plan), false));
+        // This request used it up, and nobody says who paid for it.
+        counter.see_limits(&limits(100));
+        assert_eq!(counter.count(&report("a", 1000, 1000)), None);
+        assert_eq!(paid(&mut counter, 2000), (None, false));
+        counter.see_limits(&limits(100));
+        assert_eq!(paid(&mut counter, 3000), (Some(Paid::Credits), true));
+        // A limit for one model is another matter.
+        counter.see_limits(&json!({ "limitName": "Spark", "primary": { "usedPercent": 0 } }));
+        assert_eq!(paid(&mut counter, 4000), (Some(Paid::Credits), true));
     }
 
     #[test]

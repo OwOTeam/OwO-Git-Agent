@@ -1,5 +1,6 @@
 // Tasks for agents. Part of `types.ts`, which mirrors the contract.
 
+import type { AgentModel, Credits } from './agentModels';
 import type { PaceOutlook } from './pace';
 import type { Step, Unpushed } from './submodules';
 import type { Agent, FileChange } from './types';
@@ -31,7 +32,8 @@ export interface NewTask {
   /** Works in a new folder on a new branch. */
   tree: boolean;
   push: boolean;
-  model: string | null;
+  /** Null: the project and the settings decide. */
+  model: AgentModel | null;
   text: string;
   check: TaskCheck | null;
   /** The card of the board that it is about. */
@@ -121,7 +123,11 @@ export interface Task {
   agent: Agent;
   permission: TaskPermission;
   push: boolean;
+  /** What it is started with. Null: the agent decides. */
   model: string | null;
+  effort?: string;
+  /** What it really works with, as far as the agent says so. */
+  works?: AgentModel;
   state: TaskState;
   created_at: string;
   updated_at: string;
@@ -160,6 +166,8 @@ export interface Plan {
   threshold: number;
   own_threshold: boolean;
   windows: PlanWindow[];
+  /** Null: there are none, or nobody says so. */
+  credits: Credits | null;
   checked_at: string | null;
   error: string | null;
 }

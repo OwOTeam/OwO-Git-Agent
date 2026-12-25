@@ -23,14 +23,23 @@ export function planNews(plans: Plan[], before: Record<string, string>) {
   return { now, news };
 }
 
-const NAMES: Record<string, string> = { go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team' };
+// `max` is from Claude Code, which does not say whether it is the one with five or twenty times as much.
+const NAMES: Record<string, string> = { max: 'Max', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team' };
 const GROUPS: [RegExp, string][] = [
   [/business/, 'Business'],
   [/^ent/, 'Enterprise'],
   [/^edu/, 'Edu'],
 ];
 
-/** The name of a subscription, from the word Codex has for it. `free` is left to be translated, and `null` says nothing. */
+/** An amount in the smallest unit of a currency, such as cents, in the usual one. Null if there is no such currency. */
+export function minorUnits(amount: number, currency: string): number | null {
+  // Three letters are all that is needed. Anything else would be an error.
+  if (!/^[a-z]{3}$/i.test(currency)) return null;
+  const { maximumFractionDigits } = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions();
+  return amount / 10 ** (maximumFractionDigits ?? 2);
+}
+
+/** The name of a subscription, from the word the agent has for it. `free` is left to be translated, and `null` says nothing. */
 export function planKind(word: string | null): string | null {
   if (!word || word === 'free') return word || null;
   return NAMES[word] ?? GROUPS.find(([pattern]) => pattern.test(word))?.[1] ?? null;

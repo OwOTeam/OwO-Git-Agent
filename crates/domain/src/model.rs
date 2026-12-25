@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::agent_model::AgentModels;
 use crate::board::Agent;
 use crate::git_command::Rehearsing;
 use crate::task::Check;
@@ -33,6 +34,9 @@ pub struct RepoEntry {
     /// Runs after a task of an agent.
     #[serde(default)]
     pub check: Option<Check>,
+    /// Models of the agents here. Without a decision, that of the settings counts.
+    #[serde(default)]
+    pub agent_models: AgentModels,
     /// Whether the agents get the skill of this program here. `None` until the
     /// user decided. Without a yes, copies in the project are left alone.
     #[serde(default)]
@@ -175,6 +179,8 @@ pub struct Settings {
     pub default_provider: Option<String>,
     /// Agent that is offered first for a task.
     pub default_agent: Option<Agent>,
+    /// Models of the agents, where a project does not say anything else.
+    pub agent_models: AgentModels,
     /// Shows what an agent will do with Git, and asks before it happens.
     pub rehearse: Rehearsing,
     /// Asks before every action in the view of changes.
@@ -214,6 +220,7 @@ impl Default for Settings {
             fetch_minutes: 15,
             default_provider: None,
             default_agent: None,
+            agent_models: AgentModels::default(),
             rehearse: Rehearsing::default(),
             confirm_changes: true,
             guide_done: false,

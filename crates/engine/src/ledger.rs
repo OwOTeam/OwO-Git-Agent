@@ -108,7 +108,7 @@ impl Ledger {
             tokens: (used.tokens != Tokens::default()).then_some(used.tokens),
             cost: match used.paid {
                 Some(Paid::Plan) => Some(0),
-                Some(Paid::Key) => used.cost,
+                Some(Paid::Key | Paid::Credits) => used.cost,
                 None => None,
             },
             paid: used.paid,

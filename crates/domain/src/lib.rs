@@ -6,6 +6,7 @@
 
 pub mod address;
 pub mod advice;
+pub mod agent_model;
 pub mod blame;
 pub mod board;
 pub mod branch_rules;

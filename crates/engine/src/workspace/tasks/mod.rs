@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::{AgentPolicy, AiPolicy, RepoEntry};
 use owo_git_domain::task::{Check, Permission, State, branch, title};
@@ -83,7 +84,9 @@ pub struct NewTask {
     /// Works in a new folder on a new branch.
     pub tree: bool,
     pub push: bool,
-    pub model: Option<String>,
+    /// Chosen for this task. Without it, the project and the settings decide.
+    #[serde(default)]
+    pub model: Option<AgentModel>,
     pub text: String,
     pub check: Option<Check>,
     /// The card of the board that it is about.
@@ -171,6 +174,7 @@ impl Workspace {
         if !new.tree {
             self.is_free(&repo.id, new.permission)?;
         }
+        let model = self.model_for_task(&repo, new.agent, new.model)?;
         let task_id = fingerprint_now(text);
         let title = title(text);
         let (git, guard) = self.git_exclusive(id).await?;
@@ -206,7 +210,9 @@ impl Workspace {
             agent: new.agent,
             permission: new.permission,
             push: new.push,
-            model: new.model.filter(|model| !model.trim().is_empty()),
+            model: model.model,
+            effort: model.effort,
+            works: None,
             state: State::Working,
             created_at: now(),
             updated_at: now_exactly(),
@@ -336,7 +342,7 @@ impl Workspace {
         Ok(self.tasks.folder.join(self.project(id)?.id))
     }
 
-    fn live_task(&self, id: &str, task: &str) -> Result<Arc<Live>> {
+    pub(super) fn live_task(&self, id: &str, task: &str) -> Result<Arc<Live>> {
         let folder = self.task_folder(id)?;
         let unknown = || EngineError::new("unknown_task", task);
         if task.is_empty() || !task.chars().all(|c| c.is_ascii_hexdigit()) {

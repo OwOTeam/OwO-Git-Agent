@@ -248,6 +248,11 @@ pub(super) const CODES: &[Code] = &[
         "This is not possible on this system yet",
     ),
     code(
+        20_987,
+        "agent_model_invalid",
+        "This cannot be the name of a model or a level",
+    ),
+    code(
         20_995,
         "hook_agent_too_old",
         "This version of the agent does not say everything that is needed",

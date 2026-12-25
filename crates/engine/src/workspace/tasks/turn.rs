@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::task::{State, Step};
 use tokio::sync::mpsc;
@@ -93,7 +94,11 @@ impl Workspace {
             folder: folder.clone(),
             permission: task.permission,
             pushing,
-            model: task.model,
+            model: AgentModel {
+                model: task.model,
+                effort: task.effort,
+            },
+            beyond: self.is_beyond_plan(task.agent),
             resume: task.conversation,
             counted: task.counted,
             guard: self.tasks.guard.get().cloned(),
@@ -130,7 +135,9 @@ impl Workspace {
         while let Some(event) = events.recv().await {
             match &event {
                 Event::Used(used) => self.ledger.task(agent, project, used),
-                Event::Limits(windows) => self.see_plan(agent, windows),
+                Event::Limits { windows, credits } => {
+                    self.see_plan(agent, windows, credits.as_ref())
+                }
                 _ => {}
             }
             if let Event::Asks { id, name, about } = &event

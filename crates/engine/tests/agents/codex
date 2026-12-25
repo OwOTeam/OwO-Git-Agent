@@ -63,6 +63,17 @@ thread = None
 earlier = 0
 token = None
 holding = False
+model = None
+
+def offer(name, usual=False):
+    efforts = [{"reasoningEffort": effort, "description": ""} for effort in ("low", "medium", "high")]
+    return {"id": name, "model": name, "displayName": name.upper(), "description": "", "hidden": False,
+            "isDefault": usual, "defaultReasoningEffort": "medium", "supportedReasoningEfforts": efforts}
+
+# A file in the folder it is started in stands for credits. It says how much of the plan is used.
+beside = pathlib.Path("credits-codex")
+credits = {"hasCredits": True, "unlimited": False, "balance": "1240"}
+
 for line in sys.stdin:
     message = json.loads(line)
     method, params = message.get("method"), message.get("params") or {}
@@ -72,20 +83,36 @@ for line in sys.stdin:
     elif method == "config/read":
         send(id=message["id"], result={"config": {"model": None}, "origins": {}})
     elif method == "account/rateLimits/read":
-        window = {"usedPercent": 85, "windowDurationMins": 10080, "resetsAt": 4102444800}
-        send(id=message["id"], result={"rateLimits": {"primary": window, "secondary": None}})
+        used = int(beside.read_text()) if beside.exists() else 85
+        window = {"usedPercent": used, "windowDurationMins": 10080, "resetsAt": 4102444800}
+        limits = {"primary": window, "secondary": None, "credits": credits if beside.exists() else None}
+        send(id=message["id"], result={"rateLimits": limits})
+    elif method == "model/list":
+        # In two pages.
+        first = params.get("cursor") is None
+        page = [offer("gpt-5.5", True)] if first else [offer("gpt-5.5-mini")]
+        send(id=message["id"], result={"data": page, "nextCursor": "more" if first else None})
     elif method in ("thread/start", "thread/resume"):
         sandbox = params["sandbox"]
         token = params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"].split()[1]
         thread = params.get("threadId", "thread")
         earlier = 1 if method == "thread/resume" else 0
-        model = "gpt-5.5" if KEY else "test"
-        send(id=message["id"], result={"thread": {"id": thread}, "model": model, "modelProvider": "openai", "serviceTier": None})
+        model = params.get("model") or ("gpt-5.5" if KEY else "test")
+        effort = params["config"].get("model_reasoning_effort")
+        send(id=message["id"], result={"thread": {"id": thread}, "model": model, "modelProvider": "openai", "serviceTier": None, "reasoningEffort": effort})
     elif method == "turn/start":
         send(id=message["id"], result={})
         tell("turn/started", turn={"id": "turn"})
         text = params["input"][0]["text"]
-        if text.startswith("write"):
+        if model == "no-such-model":
+            words = f"The '{model}' model is not supported when using Codex with a ChatGPT account."
+            end("failed", error={"message": words, "codexErrorInfo": "badRequest"})
+        elif text.startswith("beyond"):
+            window = {"usedPercent": 100, "windowDurationMins": 10080, "resetsAt": 4102444800}
+            tell("account/rateLimits/updated", rateLimits={"primary": window, "secondary": None, "credits": credits})
+            use(1)
+            end()
+        elif text.startswith("write"):
             waiting = item(id="f", type="fileChange", changes=[{"path": "hello.txt"}])
             send(id=99, method="item/fileChange/requestApproval", params={"itemId": "f"})
         elif text.startswith(("run ", "hold ")):

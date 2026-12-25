@@ -2,6 +2,7 @@
 //! command line or, later, a desktop window.
 
 mod adding;
+mod agent_models;
 mod assistant;
 mod board;
 mod bonds;
@@ -70,6 +71,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use owo_git_domain::model::{RepoEntry, Settings};
 
 pub use adding::{AddResult, Candidate};
+pub use agent_models::AgentOffersView;
 pub use board::{BoardView, ClaimWish, NamingCost, OrderView, RemovedTalks, SeenTalk};
 pub use bonds::{TimeRow, Timeline};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
@@ -162,6 +164,7 @@ pub struct Workspace {
     quotas: quota::Quotas,
     updates: updates::Updates,
     plans: plans::Plans,
+    offers: agent_models::AgentOffers,
     tasks: tasks::Tasks,
     /// Questions of the model that wait for the user.
     questions: chats::Questions,
@@ -209,6 +212,7 @@ impl Workspace {
             quotas: quota::Quotas::open(&home)?,
             updates: updates::Updates::open(&home),
             plans: plans::Plans::open(&home)?,
+            offers: agent_models::AgentOffers::default(),
             tasks: tasks::Tasks::new(&home),
             questions: chats::Questions::default(),
             servers: servers::Servers::open(&home)?,
@@ -258,6 +262,7 @@ impl Workspace {
     }
 
     pub fn update(&self, entry: RepoEntry) -> Result<RepoEntry> {
+        agent_models::check_models(&entry.agent_models)?;
         if lock(&self.registry).get(&entry.id).is_err() {
             return self.update_parent(entry);
         }
@@ -298,6 +303,7 @@ impl Workspace {
     }
 
     pub fn save_settings(&self, settings: Settings) -> Result<Settings> {
+        agent_models::check_models(&settings.agent_models)?;
         let mut current = lock(&self.settings);
         write_json(&self.home.config.join("settings.json"), &settings)?;
         if !settings.online_pictures {

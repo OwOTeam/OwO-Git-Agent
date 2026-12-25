@@ -6,6 +6,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
 use owo_git_domain::rehearsal::Traces;
 use owo_git_domain::task::{
@@ -37,7 +38,13 @@ pub struct Task {
     pub agent: Agent,
     pub permission: Permission,
     pub push: bool,
+    /// What it is started with. Without a value, the agent decides.
     pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    /// What it really works with, as far as the agent says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<AgentModel>,
     pub state: State,
     pub created_at: String,
     pub updated_at: String,
@@ -318,6 +325,7 @@ impl Live {
                 task.tokens += used.tokens;
                 task.counted = used.total.or(task.counted);
             }
+            Event::Works(model) => task.works = Some(model),
             Event::Ended(end) => {
                 settle(&mut task.steps);
                 task.state = match end {
@@ -335,7 +343,7 @@ impl Live {
                 };
             }
             // Handled elsewhere.
-            Event::Asks { .. } | Event::Limits(_) => {}
+            Event::Asks { .. } | Event::Limits { .. } => {}
         }
         task.updated_at = now_exactly();
         if urgent || lock(&self.saved).elapsed() > PAUSE {

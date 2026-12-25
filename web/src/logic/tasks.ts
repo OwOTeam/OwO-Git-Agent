@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Loss } from '../api/submodules';
-import type { Card, IgnoredFiles, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
+import type { AgentModel, Card, IgnoredFiles, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
+import { inherited } from '../lib/agentModels';
 import { announce, announceUsage } from '../lib/changed';
 import { useKept } from '../lib/kept';
 import { sameContent, useResource } from '../lib/useResource';
@@ -14,16 +15,18 @@ import { useAction, useShell } from './shell';
 export const isActive = (state: TaskState) => state === 'working' || state === 'asking';
 export const isClosed = (state: TaskState) => state === 'accepted' || state === 'discarded';
 
-type Choice = Omit<NewTask, 'text' | 'check' | 'card'>;
+type Choice = Omit<NewTask, 'text' | 'check' | 'card' | 'model'>;
 
 /**
  * What was chosen last in a project. Pushing, and an agent that asks for
  * nothing, are decided anew for every task.
  */
-const USUAL = { permission: 'auto', tree: false, push: false, model: null } as const;
+const USUAL = { permission: 'auto', tree: false, push: false } as const;
 const remembered = (project: Project, agent: Choice['agent']): Choice => {
   const text = localStorage.getItem(`owo-task-${project.id}`);
-  const last: Choice = { ...USUAL, agent, ...(text ? (JSON.parse(text) as Partial<Choice>) : {}), push: false };
+  // Earlier versions have noted more.
+  const { agent: used, permission, tree } = { ...USUAL, agent, ...(text ? (JSON.parse(text) as Partial<Choice>) : {}) };
+  const last: Choice = { agent: used, permission, tree, push: false };
   return last.permission === 'full' ? { ...last, permission: USUAL.permission } : last;
 };
 
@@ -39,8 +42,12 @@ export function useTasks(project: Project) {
   const [writing, setWriting] = useState(text !== '');
   const usual = () => remembered(project, settings.default_agent ?? 'codex');
   const [choice, setChoice] = useState(usual);
+  /** Only for this task. What should count for longer is saved for the project. */
+  const [model, setModel] = useState<AgentModel | null>(null);
   const change = (part: Partial<Choice>) => {
     const next = { ...choice, ...part };
+    // Each agent has models of its own.
+    if (next.agent !== choice.agent) setModel(null);
     setChoice(next);
     localStorage.setItem(`owo-task-${project.id}`, JSON.stringify(next));
   };
@@ -65,13 +72,14 @@ export function useTasks(project: Project) {
     run('begin', async () => {
       if (lacksCheck) return;
       const wanted = checks && check.command.trim() ? check : null;
-      const task = await permit(project, () => api.post<Task>(base, { ...choice, text, check: wanted, card: draft.card?.id ?? null }));
+      const task = await permit(project, () => api.post<Task>(base, { ...choice, model, text, check: wanted, card: draft.card?.id ?? null }));
       if (!task) return;
       // From here on it exists. What follows can fail, but nobody should have a
       // reason to start it a second time.
       const given = draft.card;
       setDraft({ text: '', card: null });
       setChoice(usual());
+      setModel(null);
       setWriting(false);
       choose(task.id);
       await list.reload();
@@ -110,6 +118,10 @@ export function useTasks(project: Project) {
     setText: (text: string) => setDraft((old) => ({ ...old, text })),
     choice,
     change,
+    model,
+    setModel,
+    /** The model without a choice for this task. */
+    nextModel: inherited(choice.agent, project.agent_models, settings.agent_models),
     checks,
     setChecks,
     check,
@@ -141,6 +153,8 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   const active = state !== undefined && isActive(state);
   useEffect(() => setPace(active || state === undefined ? 1000 : 5000), [active, state]);
   const [words, setWords] = useKept(`words:${id}`, '');
+  /** Another model for what is said next. */
+  const [model, setModel] = useState<AgentModel | null>(null);
   const check = useSecretCheck();
 
   // The files are looked at when the agent rests, and shown to be final then.
@@ -304,9 +318,14 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
     busy,
     words,
     setWords,
+    model,
+    setModel,
     say: () =>
       act('say', async () => {
-        if (await permit(project, () => api.post<Task>(`${base}/say`, { text: words }))) setWords('');
+        if (model) await api.put<Task>(`${base}/model`, model);
+        if (!(await permit(project, () => api.post<Task>(`${base}/say`, { text: words })))) return;
+        setWords('');
+        setModel(null);
       }),
     answer: (request: string, allow: boolean) =>
       act(`${request} ${allow}`, () => api.post(`${base}/answer`, { request, allow })),

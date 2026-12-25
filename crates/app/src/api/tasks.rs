@@ -3,13 +3,14 @@
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post, put};
+use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
 use owo_git_domain::diff::FileDiff;
 use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
-    Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, RequestAnswer, RequestsView, Stopped,
-    Task, TaskChanges, TaskSummary, ToolsView, VisitsChange, VisitsView,
+    AgentOffersView, Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, RequestAnswer,
+    RequestsView, Stopped, Task, TaskChanges, TaskSummary, ToolsView, VisitsChange, VisitsView,
 };
 use serde::Deserialize;
 
@@ -22,6 +23,7 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/tasks/{task}/say", post(say))
         .route("/projects/{id}/tasks/{task}/answer", post(answer))
         .route("/projects/{id}/tasks/{task}/stop", post(stop))
+        .route("/projects/{id}/tasks/{task}/model", put(change_model))
         .route("/projects/{id}/tasks/{task}/changes", get(changes))
         .route("/projects/{id}/tasks/{task}/diff", get(diff))
         .route(
@@ -35,6 +37,7 @@ pub fn routes() -> Router<App> {
         .route("/plans", get(plans))
         .route("/plans/{agent}", put(change_plan))
         .route("/agents/tools", get(tools))
+        .route("/agents/{agent}/models", get(models))
         .route("/agents/{agent}/tools", put(connect).delete(disconnect))
         .route("/agents/visits", get(visits).put(change_visits))
         .route("/agents/visits/allow", post(let_ask))
@@ -96,6 +99,33 @@ async fn answer(
         .answer_task(&id, &task, &answer.request, answer.allow)
         .await?;
     DONE
+}
+
+/// For what the user says next.
+async fn change_model(
+    State(app): State<App>,
+    Path((id, task)): Place,
+    Json(model): Json<AgentModel>,
+) -> Reply<Task> {
+    reply(app.workspace.change_task_model(&id, &task, model)?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Asking {
+    /// Empty for the settings of the whole program.
+    #[serde(default)]
+    project: String,
+    refresh: bool,
+}
+
+async fn models(
+    State(app): State<App>,
+    Path(agent): Path<Agent>,
+    Query(asking): Query<Asking>,
+) -> Reply<AgentOffersView> {
+    let Asking { project, refresh } = asking;
+    reply(app.workspace.agent_offers(agent, &project, refresh).await?)
 }
 
 async fn stop(State(app): State<App>, Path((id, task)): Place) -> Done {

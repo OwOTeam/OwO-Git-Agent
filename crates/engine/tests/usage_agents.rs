@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::TestRepo;
+use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::AgentPolicy;
 use owo_git_domain::task::{Permission, State};
@@ -101,6 +102,51 @@ impl Fixture {
     fn usage(&self) -> UsageView {
         self.workspace.usage(1, 0, true).unwrap()
     }
+}
+
+#[tokio::test]
+async fn credits_beside_the_subscription_are_charged() {
+    let all = fixture(false).await;
+    let data = all.workspace.home().data.clone();
+    std::fs::create_dir_all(&data).unwrap();
+    let begin = async |all: &Fixture| {
+        let new = NewTask {
+            agent: Agent::Codex,
+            permission: Permission::Full,
+            tree: false,
+            push: false,
+            model: Some(AgentModel {
+                model: Some("gpt-5.5".into()),
+                effort: None,
+            }),
+            text: "beyond the plan".to_owned(),
+            check: None,
+            card: None,
+        };
+        let task = all.workspace.begin_task(&all.id, new).await.unwrap();
+        all.ready(&task.id).await;
+    };
+    let paid = |all: &Fixture| -> Vec<_> {
+        let models = all.usage().models.into_iter();
+        models
+            .map(|model| (model.paid, model.sum.cost > 0))
+            .collect()
+    };
+    // Nobody knew before that the plan was used up, so it is not said.
+    begin(&all).await;
+    assert_eq!(paid(&all), [(None, false)]);
+    std::fs::write(data.join("credits-codex"), "100").unwrap();
+    let plans = all.workspace.plans(true).await.unwrap();
+    let codex = plans
+        .iter()
+        .find(|plan| plan.agent == Agent::Codex)
+        .unwrap();
+    let credits = codex.credits.as_ref().unwrap();
+    assert_eq!(credits.left.as_deref(), Some("1240"));
+    begin(&all).await;
+    let mut found = paid(&all);
+    found.sort();
+    assert_eq!(found, [(None, false), (Some(Paid::Credits), true)]);
 }
 
 /// Without the cache, from the cache, and received.

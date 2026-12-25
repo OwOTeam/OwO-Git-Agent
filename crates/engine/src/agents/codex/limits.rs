@@ -1,6 +1,6 @@
 //! Reads values: what a request used, and what is left of the subscription.
 
-use owo_git_domain::plan::Window;
+use owo_git_domain::plan::{Credits, Window};
 use owo_git_domain::usage::Tokens;
 use serde_json::Value;
 
@@ -30,6 +30,27 @@ pub fn windows(limits: &Value) -> Vec<Window> {
         .collect()
 }
 
+/// Only if there are some. A number of them, not an amount of money.
+pub fn credits(limits: &Value) -> Option<Credits> {
+    let credits = &limits["credits"];
+    let unlimited = credits["unlimited"] == true;
+    (unlimited || credits["hasCredits"] == true).then(|| Credits {
+        unlimited,
+        left: credits["balance"].as_str().map(str::to_owned),
+        ..Credits::default()
+    })
+}
+
+/// Whether credits pay from now on. Once they did, a lower percentage alone
+/// does not say that the subscription pays again.
+pub fn is_beyond(limits: &Value, before: bool) -> Option<bool> {
+    let used_up = |name: &str| limits[name]["usedPercent"].as_u64() >= Some(100);
+    if (used_up("primary") || used_up("secondary")) && credits(limits).is_some() {
+        return Some(true);
+    }
+    (!before).then_some(false)
+}
+
 pub fn all_windows(answer: &Value) -> Vec<Window> {
     match answer["rateLimitsByLimitId"].as_object() {
         Some(limits) if !limits.is_empty() => limits.values().flat_map(windows).collect(),
@@ -46,6 +67,25 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn credits_pay_when_a_limit_is_reached() {
+        let limits = |used: u64, has: bool| {
+            json!({ "primary": { "usedPercent": used }, "secondary": null,
+                "credits": { "hasCredits": has, "unlimited": false, "balance": "12.5" } })
+        };
+        let found = credits(&limits(0, true)).unwrap();
+        assert_eq!(
+            (found.left.as_deref(), found.unlimited),
+            (Some("12.5"), false)
+        );
+        assert_eq!(credits(&limits(100, false)), None);
+        assert_eq!(credits(&Value::Null), None);
+        assert_eq!(is_beyond(&limits(100, true), false), Some(true));
+        assert_eq!(is_beyond(&limits(100, false), false), Some(false));
+        assert_eq!(is_beyond(&limits(40, true), false), Some(false));
+        assert_eq!(is_beyond(&limits(40, true), true), None);
+    }
 
     #[test]
     fn reads_limits_and_tokens() {
