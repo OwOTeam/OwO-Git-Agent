@@ -1,5 +1,6 @@
 // Tasks for agents. Part of `types.ts`, which mirrors the contract.
 
+import type { PaceOutlook } from './pace';
 import type { Step, Unpushed } from './submodules';
 import type { Agent, FileChange } from './types';
 import type { Tokens } from './usageTypes';
@@ -172,6 +173,8 @@ export interface PlanWindow {
   left: number;
   level: 'ok' | 'low' | 'empty';
   resets_at: string | null;
+  /** Whether it lasts until then. */
+  pace: PaceOutlook;
 }
 
 export interface ConnectedTools {

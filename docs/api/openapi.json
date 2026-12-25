@@ -22575,6 +22575,138 @@
      }
     }
    },
+   "PaceOutlook": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Whether a limit lasts until it comes back. It is worked out at the last reading, so it only changes with the next one",
+    "required": [
+     "mood",
+     "why",
+     "pressing",
+     "starts_at",
+     "resets_at",
+     "from_zero",
+     "readings",
+     "at_reset",
+     "runs_out_at",
+     "cut"
+    ],
+    "properties": {
+     "mood": {
+      "type": "string",
+      "enum": [
+       "unclear",
+       "enough",
+       "tight",
+       "short",
+       "empty"
+      ],
+      "description": "`short`: used up before the reset. `empty`: used up now"
+     },
+     "why": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "new",
+       "few",
+       "stale",
+       "no_reset",
+       null
+      ],
+      "description": "Why nobody can say. Only set with `unclear`"
+     },
+     "pressing": {
+      "type": "boolean",
+      "description": "90 percent are used, or it lasts for 10 minutes at most"
+     },
+     "starts_at": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Seconds since 1970"
+     },
+     "resets_at": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Seconds since 1970"
+     },
+     "from_zero": {
+      "type": "boolean",
+      "description": "Whether nothing was used at the beginning. `false` if it was given back before its time"
+     },
+     "readings": {
+      "type": "array",
+      "description": "Since the beginning of the period: seconds since 1970, and percent used",
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     "at_reset": {
+      "description": "Percent used at the reset, or more than there is",
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "low",
+         "about",
+         "high"
+        ],
+        "properties": {
+         "low": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "If it goes on calmly"
+         },
+         "about": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "At the speed of the last seventh of the period"
+         },
+         "high": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "If it goes on quickly"
+         }
+        }
+       }
+      ]
+     },
+     "runs_out_at": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Seconds since 1970. Only set with `short`"
+     },
+     "cut": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 5,
+      "maximum": 100,
+      "description": "Percent of the speed that is too much to last until the reset. Only set with `short`"
+     }
+    }
+   },
    "Plan": {
     "type": "object",
     "additionalProperties": false,
@@ -22651,7 +22783,8 @@
         "scope",
         "left",
         "level",
-        "resets_at"
+        "resets_at",
+        "pace"
        ],
        "properties": {
         "minutes": {
@@ -22687,6 +22820,9 @@
           "string",
           "null"
          ]
+        },
+        "pace": {
+         "$ref": "#/components/schemas/PaceOutlook"
         }
        }
       }

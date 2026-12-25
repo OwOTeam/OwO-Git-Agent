@@ -25,6 +25,7 @@ mod lists;
 mod locks;
 mod logo;
 mod lookups;
+mod paces;
 mod packages;
 mod papers;
 mod people;

@@ -4,11 +4,13 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use owo_git_domain::board::Agent;
+use owo_git_domain::pace::Outlook;
 use owo_git_domain::plan::{Plan, Window, is_personal};
 use owo_git_domain::quota::Level;
 use owo_git_domain::time::rfc3339;
 use serde::{Deserialize, Serialize};
 
+use super::paces::Paces;
 use super::{Workspace, lock};
 use crate::agents::{Account, account};
 use crate::error::{EngineError, Result};
@@ -25,6 +27,7 @@ const AGENTS: [(Agent, &str, &str); 2] = [
 pub(super) struct Plans {
     file: std::path::PathBuf,
     all: Mutex<BTreeMap<String, Plan>>,
+    paces: Paces,
     /// The last answer, or why there was none. Not kept over a restart.
     accounts: Mutex<BTreeMap<String, Result<Account>>>,
     /// The programs are asked once, however many windows want to know.
@@ -36,6 +39,7 @@ impl Plans {
         let file = home.data.join("plans.json");
         Ok(Plans {
             all: Mutex::new(read_json(&file)?.unwrap_or_default()),
+            paces: Paces::open(home),
             accounts: Mutex::default(),
             asking: tokio::sync::Mutex::default(),
             file,
@@ -49,6 +53,16 @@ impl Plans {
         write_json(&self.file, &next)?;
         *all = next;
         Ok(())
+    }
+
+    /// What a program has just told.
+    fn learn(&self, id: &str, windows: &[Window]) -> Result<()> {
+        let now = now();
+        self.paces.read(id, windows, now);
+        self.change(id, |plan| {
+            plan.windows = windows.to_vec();
+            plan.checked_at = now;
+        })
     }
 }
 
@@ -84,6 +98,8 @@ pub struct WindowView {
     pub left: u8,
     pub level: Level,
     pub resets_at: Option<String>,
+    /// Whether it lasts until then.
+    pub pace: Outlook,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -133,23 +149,16 @@ impl Workspace {
         std::fs::create_dir_all(folder)?;
         let answer = account(agent, self.program_of(agent), folder).await;
         if let Ok(account) = &answer {
-            self.plans.change(id, |plan| {
-                plan.windows.clone_from(&account.windows);
-                plan.checked_at = now();
-            })?;
+            self.plans.learn(id, &account.windows)?;
         }
         lock(&self.plans.accounts).insert(id.to_owned(), answer);
         Ok(())
     }
 
     /// Codex also tells while it works.
-    pub(super) fn see_plan(&self, agent: Agent, windows: Vec<Window>) {
+    pub(super) fn see_plan(&self, agent: Agent, windows: &[Window]) {
         for (_, id, _) in AGENTS.iter().filter(|(other, _, _)| *other == agent) {
-            let seen = self.plans.change(id, |plan| {
-                plan.windows = windows.clone();
-                plan.checked_at = now();
-            });
-            if let Err(error) = seen {
+            if let Err(error) = self.plans.learn(id, windows) {
                 tracing::warn!(%error, "limits not written down");
             }
         }
@@ -173,6 +182,7 @@ impl Workspace {
             left: window.left(now),
             level: plan.level(window, now),
             resets_at: window.resets_at.filter(|at| *at > now).map(rfc3339),
+            pace: self.plans.paces.outlook(id, window, now),
         });
         PlanView {
             agent,

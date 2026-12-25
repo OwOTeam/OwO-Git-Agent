@@ -130,7 +130,7 @@ impl Workspace {
         while let Some(event) = events.recv().await {
             match &event {
                 Event::Used(used) => self.ledger.task(agent, project, used),
-                Event::Limits(windows) => self.see_plan(agent, windows.clone()),
+                Event::Limits(windows) => self.see_plan(agent, windows),
                 _ => {}
             }
             if let Event::Asks { id, name, about } = &event
