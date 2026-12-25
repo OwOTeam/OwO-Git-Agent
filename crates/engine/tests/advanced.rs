@@ -365,3 +365,20 @@ async fn a_rebase_begun_elsewhere_has_a_way_back_too() {
     git.restore_backup(&backup.id).await.unwrap();
     assert_eq!(repo.head(), old);
 }
+
+#[tokio::test]
+async fn a_backup_that_cannot_be_restored_yet_stays_on_top() {
+    let repo = TestRepo::diverged();
+    let git = repo.engine();
+    let old = repo.head();
+    git.reset("HEAD~1", ResetMode::Mixed).await.unwrap();
+    let before = git.backups().await.unwrap();
+    // What the later commit had changed is in the way.
+    let error = git.restore_backup(&before[0].id).await.unwrap_err();
+    assert_eq!(error.code, "git_would_overwrite");
+    assert_eq!(git.backups().await.unwrap(), before);
+    git.stash("").await.unwrap();
+    let backup = &git.backups().await.unwrap()[0];
+    git.restore_backup(&backup.id).await.unwrap();
+    assert_eq!(repo.head(), old);
+}

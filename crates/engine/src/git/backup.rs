@@ -184,6 +184,13 @@ impl Git {
         Ok(text.lines().filter_map(parse_backup).collect())
     }
 
+    async fn forget_newest_backup(&self) -> Result<()> {
+        if let Some(newest) = self.backups().await?.first() {
+            self.run(&["update-ref", "-d", &newest.reference()]).await?;
+        }
+        Ok(())
+    }
+
     async fn remove_old_backups(&self) -> Result<()> {
         for backup in self.backups().await?.iter().skip(KEEP) {
             let name = backup.reference();
@@ -228,9 +235,11 @@ impl Git {
                 }
                 self.backup("restore").await?;
                 // `--keep` stops instead of overwriting uncommitted work.
-                self.run(&["reset", "--keep", &backup.commit])
-                    .await
-                    .map_err(|error| EngineError::new("git_would_overwrite", error.detail))?;
+                if let Err(error) = self.run(&["reset", "--keep", &backup.commit]).await {
+                    // Nothing moved. The wanted backup stays on top of the list.
+                    self.forget_newest_backup().await?;
+                    return Err(EngineError::new("git_would_overwrite", error.detail));
+                }
             }
         }
         Ok(())
