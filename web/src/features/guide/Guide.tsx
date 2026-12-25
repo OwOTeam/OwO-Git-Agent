@@ -6,6 +6,7 @@ import { PAGES, useGuide, useReadiness, type CheckState } from '../../logic/guid
 import { useAddProjects } from '../../logic/projects';
 import { useShell, type SettingsSection } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
+import { TakeoverOffer } from '../takeover/Entries';
 import { Tour } from './Tour';
 import './guide.css';
 
@@ -159,7 +160,8 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
           {t('add.search')}
         </Button>
       </form>
-      {add.found && (
+      {add.empty && <TakeoverOffer folder={add.empty} />}
+      {add.found && !add.empty && (
         <Card title={t('guide.found', { count: add.found.length })}>
           <ul className="guide-found">
             {add.found.map((item) => (

@@ -14,6 +14,7 @@ mod files;
 mod hide;
 mod hook;
 mod ignore;
+mod init;
 mod inner;
 mod inspect;
 mod integrate;
@@ -46,6 +47,7 @@ pub use conflict::{ConflictFile, ConflictOverview, Resolution, Side, SideRole, W
 pub use content::Place;
 pub use hook::{CHECKED, Hook, HookState};
 pub use ignore::{IgnoreRules, Ignored, RuleFile, RulePlace};
+pub(crate) use init::Around;
 pub use inspect::{CommitDetail, CommitRef, LogPage, LogQuery, Operation, OperationKind};
 pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
 pub use leaks::Reachable;

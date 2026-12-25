@@ -6,9 +6,11 @@ import type { Workspace } from '../logic/Root';
 import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
 import { useShell } from '../logic/shell';
+import { useTakeover } from '../logic/takeover';
 import { ContextMenu } from '../features/ContextMenu';
 import { DropArea } from '../features/DropArea';
 import { Guide } from '../features/guide/Guide';
+import { Takeover } from '../features/takeover/Takeover';
 import { Tools } from '../features/tools/Tools';
 import { LargeView } from '../features/preview/LargeView';
 import { Restart } from '../features/Restart';
@@ -31,6 +33,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
   const { t } = useI18n();
   const { section, openSettings } = useShell();
   const guide = useGuide();
+  const takeover = useTakeover();
   /** The project list as a drawer on narrow screens. */
   const [drawer, setDrawer] = useState(false);
   const covered = useMedia('(max-width: 860px)') && drawer;
@@ -123,7 +126,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
         />
       )}
       {section && <SettingsDialog section={section} onSection={openSettings} onClose={() => openSettings(null)} />}
-      {logoQuestion && !dialog && !edited && !section && !guide.page && <LogoDialog question={logoQuestion} />}
+      {logoQuestion && !dialog && !edited && !section && !guide.page && !takeover.current && <LogoDialog question={logoQuestion} />}
+      {/* What it opens, such as the check for secrets, lies above it and so comes after it. */}
+      <Takeover workspace={workspace} />
       <Tools />
       {workspace.loaded && (
         <Guide

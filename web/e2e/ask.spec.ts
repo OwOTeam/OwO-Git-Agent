@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
+import { drop } from './drop';
 import { expect, open, test, useModel, type World } from './world';
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
@@ -99,16 +100,6 @@ test('conversations are kept for each project and can be managed', async ({ page
   expect(repo.git('status', '--porcelain')).toBe('');
 });
 
-/** Lets go of real files over the window, as a file manager does. */
-async function drop(page: Page, ...files: string[]) {
-  const client = await page.context().newCDPSession(page);
-  const data = { items: [], files, dragOperationsMask: 1 };
-  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
-    await client.send('Input.dispatchDragEvent', { type, x: 600, y: 400, data });
-    if (type === 'dragOver') await expect(page.getByText('Let go to add it to the list')).toBeVisible();
-  }
-}
-
 test('folders and files that are dropped on the window become projects', async ({ page, world, ui }) => {
   const known = await start(page, world);
   const fresh = world.repo('fresh');
@@ -141,6 +132,8 @@ test('folders and files that are dropped on the window become projects', async (
 
   await drop(page, join(world.folder, 'gitconfig'));
   await expect(page.getByText('“gitconfig” does not belong to a Git repository')).toBeVisible();
+  // `takeover.spec` goes on from here.
+  await expect(page.getByRole('button', { name: 'Use Git for this folder' })).toBeVisible();
 
   // Somewhere the program does not look: it says so and offers the other way.
   await drop(page, join(import.meta.dirname, 'ask.spec.ts'));

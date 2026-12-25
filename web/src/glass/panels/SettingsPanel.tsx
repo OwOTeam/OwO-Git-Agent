@@ -13,6 +13,7 @@ import { DesktopSettings } from '../../features/DesktopSettings';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { Folders } from '../../features/Folders';
 import { QueueSettings } from '../../features/queue/QueueSettings';
+import { TakeoverSetting } from '../../features/takeover/Entries';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { AiServices } from '../../features/services/AiServices';
 import { UsageSettings } from '../../features/usage/UsageSettings';
@@ -191,6 +192,7 @@ function General() {
             {t('settings.guide_open')}
           </Btn>
         </Row>
+        <TakeoverSetting />
         <Folders />
         <Row label={t('settings.service')} hint={t('settings.quit_hint')}>
           <Btn onClick={quit}>{t('settings.quit')}</Btn>

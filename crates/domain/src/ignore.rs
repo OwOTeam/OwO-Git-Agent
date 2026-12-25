@@ -125,7 +125,7 @@ pub fn with_rule(text: &str, rule: &str) -> String {
 }
 
 /// Marks what would otherwise be a pattern.
-fn literal(name: &str) -> String {
+pub(crate) fn literal(name: &str) -> String {
     let mut text = String::new();
     for letter in name.chars() {
         match letter {

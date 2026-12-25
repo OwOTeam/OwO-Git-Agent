@@ -32,6 +32,7 @@ mod skill_pack;
 mod skills;
 mod stream;
 mod tags;
+mod takeover;
 mod talk;
 mod talks;
 mod tasks;
@@ -135,6 +136,7 @@ pub fn router(app: App) -> Router {
         .merge(github::routes())
         .merge(hosting::routes())
         .merge(ignore::routes())
+        .merge(takeover::routes())
         .merge(talk::routes())
         .merge(wiki::routes())
         .merge(logo::routes())

@@ -20,6 +20,7 @@ import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
 import { ShellProvider, useShell } from './shell';
 import { PackOffer } from './skillPack';
+import { TakeoverProvider } from './takeover';
 import { ToolsProvider, useTools } from './tools';
 import { UpdateProvider } from './update';
 
@@ -169,7 +170,9 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                     <PackOffer project={project} />
                     <OpenFileProvider value={workspace.openFile}>
                       <LargeViewProvider>
-                        <Main workspace={workspace} />
+                        <TakeoverProvider>
+                          <Main workspace={workspace} />
+                        </TakeoverProvider>
                       </LargeViewProvider>
                     </OpenFileProvider>
                   </PlanProvider>

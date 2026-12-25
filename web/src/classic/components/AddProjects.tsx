@@ -2,6 +2,7 @@ import { FolderSearch, Import } from 'lucide-react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useAddProjects } from '../../logic/projects';
+import { TakeoverOffer } from '../../features/takeover/Entries';
 import { Button, Dialog, Field } from './ui';
 
 interface Props {
@@ -12,13 +13,14 @@ interface Props {
 
 export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
   const { t } = useI18n();
-  const { folder, setFolder, found, chosen, toggle, scan, importSublime, add, busy } = useAddProjects(onAdded);
+  const { folder, setFolder, found, empty, chosen, toggle, scan, importSublime, add, busy } = useAddProjects(onAdded);
   return (
     <Dialog
       title={t('add.title')}
       onClose={onClose}
       footer={
-        found && (
+        found &&
+        !empty && (
           <>
             <Button onClick={onClose}>{t('common.cancel')}</Button>
             <Button tone="primary" disabled={!chosen.size} busy={busy === 'add'} onClick={add}>
@@ -59,7 +61,8 @@ export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
           </Button>
         </div>
       )}
-      {found && (
+      {empty && <TakeoverOffer folder={empty} />}
+      {found && !empty && (
         <fieldset className="checklist">
           <legend>{t('add.found', { count: found.length })}</legend>
           {found.map((item) => (

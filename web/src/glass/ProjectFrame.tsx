@@ -23,6 +23,7 @@ import { useAssistant } from '../logic/assistant';
 import { FileView } from '../features/files/FileView';
 import { GitHubView } from '../features/github/GitHubView';
 import { LeakBar } from '../features/leaks/LeakBar';
+import { FirstCommitHint } from '../features/takeover/Entries';
 import { TasksView } from '../features/tasks/TasksView';
 import { WikiView } from '../features/wiki/WikiView';
 import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/project';
@@ -170,7 +171,10 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
             )}
             {common && tab === 'conflicts' && <ConflictsPane {...common} />}
             {common && tab === 'changes' && (
-              <ChangesPane {...common} banner={common.status.operation && <Waiting {...common} />} />
+              <ChangesPane
+                {...common}
+                banner={common.status.operation ? <Waiting {...common} /> : <FirstCommitHint {...common} />}
+              />
             )}
             {common && tab === 'history' && <HistoryPane {...common} />}
             {common && tab === 'branches' && (

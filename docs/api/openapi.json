@@ -749,6 +749,102 @@
     }
    }
   },
+  "/takeover/look": {
+   "post": {
+    "summary": "What it would mean to make a repository of a folder. Changes nothing",
+    "operationId": "postTakeoverLook",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "folder"
+        ],
+        "properties": {
+         "folder": {
+          "type": "string",
+          "description": "A whole path. `~` stands for the folder of the user"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Outlook"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/takeover": {
+   "post": {
+    "summary": "Run `git init` in a folder and add it as a project. Commits nothing",
+    "operationId": "postTakeover",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "folder",
+         "branch"
+        ],
+        "properties": {
+         "folder": {
+          "type": "string",
+          "description": "A whole path. `~` stands for the folder of the user"
+         },
+         "branch": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Project"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/status": {
    "get": {
     "summary": "Branch, changes and conflicts",
@@ -7070,6 +7166,37 @@
            }
           }
          }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/first-commit": {
+   "get": {
+    "summary": "Rules for ignored files that are missing, and how much would be committed",
+    "operationId": "getProjectsIdFirstCommit",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Preparation"
         }
        }
       }
@@ -20531,6 +20658,139 @@
      }
     }
    },
+   "Outlook": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "obstacle",
+     "branch"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "obstacle": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "code",
+         "repositories"
+        ],
+        "properties": {
+         "code": {
+          "type": "string",
+          "enum": [
+           "takeover_known",
+           "takeover_inside",
+           "takeover_contains",
+           "takeover_git_folder",
+           "takeover_broken",
+           "takeover_too_wide",
+           "takeover_read_only"
+          ]
+         },
+         "repositories": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "The repositories that are in the way"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why the folder is better left alone"
+     },
+     "branch": {
+      "type": "string",
+      "description": "Suggested name of the first branch"
+     }
+    }
+   },
+   "Preparation": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "rules",
+     "suggestions",
+     "files",
+     "size",
+     "repositories"
+    ],
+    "properties": {
+     "rules": {
+      "type": "string",
+      "description": "What is in the `.gitignore` at the top"
+     },
+     "suggestions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "reason",
+        "name",
+        "rules",
+        "files",
+        "size"
+       ],
+       "properties": {
+        "reason": {
+         "type": "string",
+         "enum": [
+          "dependencies",
+          "output",
+          "private",
+          "large",
+          "system"
+         ]
+        },
+        "name": {
+         "type": "string",
+         "description": "A folder ends with `/`"
+        },
+        "rules": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "Lines for the `.gitignore`"
+        },
+        "files": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "size": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      }
+     },
+     "files": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Everything that would be in the commit now"
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "repositories": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Folders with a repository of their own. They are never taken in"
+     }
+    }
+   },
    "RuleException": {
     "enum": [
      "never",
@@ -21263,9 +21523,9 @@
      "state": {
       "type": "string",
       "description": "Identifies what was seen. Send it back unchanged to agree to the loss"
-      }
      }
-    },
+    }
+   },
    "Queue": {
     "type": "object",
     "additionalProperties": false,

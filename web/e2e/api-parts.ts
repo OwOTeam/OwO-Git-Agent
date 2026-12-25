@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Client, Method } from './client';
 import { rule, type HubRules } from './hub-rules';
@@ -157,6 +157,22 @@ export async function useIgnoreRules(on: On, repo: Repo) {
   expect((await on('get', '/ignore/reason', { path: 'kept.txt' })).data).toEqual({ reason: null });
   const untracked = await on('post', '/ignore/untrack', {}, { paths: ['kept.txt'], dry: true });
   expect(untracked.data).toMatchObject({ code: '30117_git_outdated_view' });
+}
+
+/** A folder without Git, on the way to its first commit. */
+export async function useTakeover(api: Client, folder: string) {
+  mkdirSync(join(folder, 'node_modules/one'), { recursive: true });
+  writeFileSync(join(folder, 'node_modules/one/index.js'), '1\n');
+  writeFileSync(join(folder, 'package.json'), '{}\n');
+  const look = await api.call('post', '/takeover/look', {}, { folder });
+  expect(look.data).toEqual({ path: folder, obstacle: null, branch: 'main' });
+  const project = (await api.call('post', '/takeover', {}, { folder, branch: 'trunk' })).data;
+  const first = await api.call('get', '/projects/{id}/first-commit', { id: project.id });
+  expect(first.data).toMatchObject({ files: 2, rules: '', suggestions: [{ name: 'node_modules/', files: 1 }] });
+  const again = await api.call('post', '/takeover', {}, { folder, branch: 'trunk' });
+  expect(again.data).toMatchObject({ code: '30840_takeover_known' });
+  expect((await api.call('post', '/takeover/look', {}, { folder })).data.obstacle).toMatchObject({ repositories: [folder] });
+  await api.call('delete', '/projects/{id}', { id: project.id });
 }
 
 /** What looks like a password stops a commit, until somebody says it is none. */

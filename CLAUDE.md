@@ -40,6 +40,7 @@ crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
 web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、终端、贡献者、占用空间、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、接管文件夹、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -152,7 +153,7 @@ Git 和服务：
 - 操作之后的提示用 `notify` 的 `tone` 表示含义：做成了 `ok`，什么都没做或刚开始 `info`，要接着决定 `attention`，失败 `problem`。颜色在 `parts/results.ts` 的 `MESSAGES`。
 - 界面文字默认不能选中（`parts/selection.css`）。显示用户的内容时用已有的 `prose`、`mono`、`raw`，或者写上 `data-copyable`，否则没法复制。
 - 指向外部网站的链接用 `parts/OutLink.tsx` 的 `GitHubLink` 或 `OutLink`，不要直接写 `<a>`。只有外观特殊的三处例外：登录按钮、仓库卡片、星标数；它们也要带 `target="_blank"` 和 `rel="noreferrer"`。
-- 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、解决冲突、加入 `.gitignore`、skill 的项目开关和安装、任务的撤回。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
+- 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、解决冲突、加入 `.gitignore`、接管文件夹（`git init` 和建议的忽略规则）、skill 的项目开关和安装、任务的撤回。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
 - 项目里的文件只能经过 `Git::media_file` 交给系统的程序打开，并且只限声音和影片，因为打开文件也可能是运行它。见 `docs/DESIGN.md` 5.13。
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
 - 看板的新内容只加在 `CardMore` 和 `BoardMore`，它们存在第二个文件里。给 `Card`、`Board` 或 `Stage` 直接加字段或取值，0.1.0 就打不开看板（ADR-0033）；`tests/board_files.rs` 用抄下来的旧类型检查。

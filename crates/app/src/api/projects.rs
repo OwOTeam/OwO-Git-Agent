@@ -9,7 +9,7 @@ use owo_git_domain::model::RepoEntry;
 use owo_git_engine::EngineError;
 use owo_git_engine::ai::find_provider;
 use owo_git_engine::store::{
-    Dropped, scan_for_repositories, sublime_merge_projects, sublime_session_exists,
+    Dropped, scan_for_repositories, sublime_merge_projects, sublime_session_exists, typed_folder,
 };
 use owo_git_engine::workspace::{AddResult, Place, ProjectStanding, RepoSummary};
 use serde::Deserialize;
@@ -91,17 +91,18 @@ async fn open_folder(State(app): State<App>, Path(id): Path<String>) -> Done {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ScanRequest {
-    folder: PathBuf,
+    folder: String,
 }
 
 async fn scan(State(app): State<App>, Json(body): Json<ScanRequest>) -> Reply<Vec<Value>> {
     const DEPTH: usize = 4;
-    if !body.folder.is_absolute() || !body.folder.is_dir() {
-        let folder = body.folder.display().to_string();
+    let folder = typed_folder(&body.folder);
+    if !folder.is_absolute() || !folder.is_dir() {
+        let folder = folder.display().to_string();
         return Err(EngineError::new("folder_missing", folder).into());
     }
     // Reading many folders would hold up other requests.
-    let found = tokio::task::spawn_blocking(move || scan_for_repositories(&body.folder, DEPTH))
+    let found = tokio::task::spawn_blocking(move || scan_for_repositories(&folder, DEPTH))
         .await
         .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
     reply(candidates(&app, found))

@@ -5,9 +5,11 @@ import type { Workspace } from '../logic/Root';
 import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
 import { useShell } from '../logic/shell';
+import { useTakeover } from '../logic/takeover';
 import { ContextMenu } from '../features/ContextMenu';
 import { DropArea } from '../features/DropArea';
 import { Guide } from '../features/guide/Guide';
+import { Takeover } from '../features/takeover/Takeover';
 import { Tools } from '../features/tools/Tools';
 import { LargeView } from '../features/preview/LargeView';
 import { Restart } from '../features/Restart';
@@ -47,6 +49,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
   const { t } = useI18n();
   const { section, openSettings } = useShell();
   const guide = useGuide();
+  const takeover = useTakeover();
   const narrow = useNarrow();
   const [side, setSide] = useState(WIDE.matches && localStorage.getItem(SIDE_KEY) !== 'off');
   const toggle = useRef<HTMLButtonElement>(null);
@@ -189,7 +192,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
       {dialog === 'switch' && (
         <Spot projects={projects} onSelect={workspace.select} onClose={() => setDialog(null)} />
       )}
-      {logoQuestion && !dialog && !panel && !guide.page && <LogoAlert question={logoQuestion} />}
+      {logoQuestion && !dialog && !panel && !guide.page && !takeover.current && <LogoAlert question={logoQuestion} />}
+      {/* What it opens, such as the check for secrets, lies above it and so comes after it. */}
+      <Takeover workspace={workspace} />
       <Tools />
       {workspace.loaded && (
         <Guide

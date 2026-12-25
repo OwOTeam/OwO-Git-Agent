@@ -58,6 +58,9 @@ const RULES: &[(&str, &str)] = &[
     ("already checked out at", "git_used_by_worktree"),
     ("detected dubious ownership", "git_unsafe_owner"),
     ("not a git repository", "git_not_a_repository"),
+    // A file `.git` that leads nowhere. Older versions say the line above.
+    ("gitfile does not point to", "git_not_a_repository"),
+    ("invalid gitfile format", "git_not_a_repository"),
     ("patch does not apply", "git_outdated_view"),
     ("patch failed", "git_outdated_view"),
     ("hook", "git_hook_failed"),

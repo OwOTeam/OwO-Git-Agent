@@ -127,6 +127,7 @@
 | FR-125 | 排队的命令：已经通过的不重做，空间不够先清理再等，分清是代码的问题还是别的原因 | `domain/queue` 的 `kind`、`record`、`space`、`surroundings`，`engine/queue` 的 `state`、`tools`、`builds`、`room`、`caches` | 同左，`app/tests/queue_results.rs` |
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
 | FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
+| FR-100 | 接管还没有 Git 的文件夹：先说明会发生什么，同意后才 `git init`；接着建议忽略规则，准备第一次提交 | `domain/takeover.rs`、`git/init.rs`、`workspace/takeover.rs`、`api/takeover.rs`、`logic/takeover.tsx`、`logic/openTab.ts`、`features/takeover` | `domain/takeover.rs`、`tests/takeover.rs`、`rules.test`、`takeover.spec`、`ask.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1085,6 +1086,26 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **界面**：`ForecastView` 用 `Obstacles` 按三种说法分组，同一个规则集的几条放在一起，名称就是去 GitHub 的链接；打不开设置页的账号，旧保护只显示名称。需要 PR 时多一个“新建分支”（`Question.detour`），它从当前的提交开始。推送按钮一直能点。合并的预演里，merge 和 rebase 结果不同才写在各自的卡片里，相同就在下面写一次（`laterPush`）。
 - **没查到只说一次**：公开还是私有也没查到时，两件事合成一句。
 - **真的被拒绝后**（`domain/failure.rs` 的 `refused_by_github`）：`GH006`、`GH013` 变成 `git_push_rules`，只留下 GitHub 写的原因；`GH013` 里提到推送保护的是 `git_push_secrets`。
+
+### 5.64 接管没有 Git 的文件夹（FR-100）
+
+```
+ 设置、添加项目、拖进窗口 ─► 检查文件夹 ─► 说明会发生什么 ─► git init ─► 建议忽略 ─► 列出文件 ─► 查密钥 ─► 提交
+                               │ 有障碍                      （同意后）    （可以跳过）
+                               ▼
+                       说明原因，能添加现有仓库时给按钮
+```
+
+- **检查**（`workspace/takeover.rs` 的 `obstacle`）按顺序看：整个磁盘、个人文件夹或包含它的文件夹；Git 自己存数据的文件夹；已经是仓库；在另一个仓库里面；有 `.git` 但 Git 读不懂；里面 12 层以内已经有仓库；不能写入。每一种都有自己的错误码 `takeover_…`，执行前再查一遍。
+- 外层仓库明确忽略了这个文件夹时不算障碍：有人用一个仓库保存整个个人文件夹的设置。
+- **能不能写入是试出来的**：建一个 `.owo-` 开头的空文件夹，马上删掉。只看权限位会判断错，尤其在 Windows 上。
+- `git init` 带上 `--initial-branch`，名称先由 Git 检查。建议的名称来自 `init.defaultBranch`，没有时用 `main`。加进列表失败时，把刚建的 `.git` 收回。
+- **不自动提交**，也不预先暂存。第一次提交走平时的路：`/stage`、`logic/secrets.ts` 的检查、`/commits`。取消检查时文件留在暂存区。
+- **建议忽略什么**（`domain/takeover.rs`）：依赖、生成的内容、可能有密码的文件、超过 50 MB 的文件、系统留下的文件。`build`、`target`、`dist` 这类常见的名字，要旁边有对应的工具文件才算，免得把用户自己的文件夹忽略掉。已有的规则不重复。写入用 5.50 的 `PUT /ignore`，不另写一份。
+- 里面有自己仓库的文件夹（接管之后才放进来的）不会一起提交，单独列出。
+- 窗口不放在 `Tool` 里：密钥检查自己就是一个 `Tool`，会把它换掉。`TakeoverProvider` 让两个窗口叠着显示。
+- 关掉窗口以后，只要还没有提交过，“改动”页上方一直有“准备第一次提交”。
+- **恢复原样**：从列表移除，再删掉 `.git`。程序只说明步骤和路径，不代删：里面可能已经有用户的历史。
 
 ## 6. 数据
 

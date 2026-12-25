@@ -1,11 +1,12 @@
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useAddProjects } from '../../logic/projects';
+import { TakeoverOffer } from '../../features/takeover/Entries';
 import { Btn, Field } from '../kit';
 
 export function AddPanel({ sublimeMerge, onAdded }: { sublimeMerge: boolean; onAdded: (projects: Project[]) => void }) {
   const { t } = useI18n();
-  const { folder, setFolder, found, chosen, toggle, scan, importSublime, add, busy } = useAddProjects(onAdded);
+  const { folder, setFolder, found, empty, chosen, toggle, scan, importSublime, add, busy } = useAddProjects(onAdded);
   return (
     <>
       {sublimeMerge && !found && (
@@ -39,7 +40,8 @@ export function AddPanel({ sublimeMerge, onAdded }: { sublimeMerge: boolean; onA
           </span>
         </Field>
       </form>
-      {found && (
+      {empty && <TakeoverOffer folder={empty} />}
+      {found && !empty && (
         <div className="card stack" role="group" aria-labelledby="found-title">
           <h3 id="found-title">{t('add.found', { count: found.length })}</h3>
           <div className="checks scroll">

@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
 import { useHandover } from './handover';
+import { useOpenTab } from './openTab';
 import { usePullOf } from './pull';
 import { usePush } from './push';
 import { useRehearsed } from './rehearsed';
@@ -69,6 +70,7 @@ export function useProject(
     if (hasConflicts) setTab('conflicts');
   }, [hasConflicts]);
   useHandover(project.id, useCallback(() => setTab('tasks'), []));
+  useOpenTab(project.id, setTab);
   // A file that is chosen in the tree is what the user wants to see.
   const fileAt = file?.at;
   useEffect(() => {

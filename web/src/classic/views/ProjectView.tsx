@@ -27,6 +27,7 @@ import { FileView } from '../../features/files/FileView';
 import { GitHubView } from '../../features/github/GitHubView';
 import { MoreViews } from '../../features/MoreViews';
 import { LeakBar } from '../../features/leaks/LeakBar';
+import { FirstCommitHint } from '../../features/takeover/Entries';
 import { TasksView } from '../../features/tasks/TasksView';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
@@ -158,6 +159,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           {status.error && !data && <Problem error={status.error} onRetry={status.reload} />}
           {status.loading && <Loading />}
           {data && tab === 'conflicts' && <ConflictsView project={project} status={data} refresh={refresh} />}
+          {data && tab === 'changes' && <FirstCommitHint project={project} status={data} />}
           {data && tab === 'changes' && <ChangesView project={project} status={data} refresh={refresh} />}
           {data && tab === 'history' && <HistoryView project={project} status={data} />}
           {data && tab === 'branches' && (

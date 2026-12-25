@@ -88,9 +88,11 @@
 | `DELETE /projects/{id}` | 从列表移除并返回该项；不碰文件夹 |
 | `POST /projects/restore` | 放回刚移除的项 |
 | `POST /projects/{id}/folder` | 在文件管理器中打开 |
-| `POST /discover/folder` | `{ folder }` → `[{ path, added }]` |
+| `POST /discover/folder` | `{ folder }` → `[{ path, added }]`。`folder` 可以用 `~` 开头 |
 | `POST /discover/dropped` | 拖进窗口的文件或文件夹在哪里：`{ name, folder, size?, modified?, children? }` → `[{ path, repository }]`。浏览器不提供路径，所以按名称、大小和修改时间查找，最多 4 秒 |
 | `GET /discover/sublime-merge` | 同上，来自 Sublime Merge |
+| `POST /takeover/look` | `{ folder }` → `{ path, obstacle, branch }`：能不能在这个文件夹里执行 `git init`，不改动它。`obstacle` 为 `null` 或 `{ code, repositories }`，`code` 是 `takeover_…` 之一；`branch` 是建议的默认分支名 |
+| `POST /takeover` | `{ folder, branch }` → 新的项目。重新检查一遍再执行 `git init`，不提交；有障碍时返回对应的 `takeover_…` |
 
 ## 仓库（前缀 `/projects/{id}`）
 
@@ -153,6 +155,7 @@
 | `GET /ignore/files?folder` | `{ paths, more }`：被忽略的文件；文件夹以 `/` 结尾，算一项。带 `folder` 时只列它的下一层 |
 | `GET /ignore/reason?path` | `{ reason: { path, source, line, rule } \| null }`：是哪条规则。文件夹的路径以 `/` 结尾 |
 | `GET /ignore/choices?path` | `[{ place, path, text, rules: [{ scope, folder, rule, text }] }]`：忽略一个新文件或文件夹（以 `/` 结尾）时可用的规则和可以写进的文件。外面的每层文件夹各有一条规则，从外到里，用 `folder` 区分。文件已跟踪，或文件夹里只有已跟踪的文件时，返回 `git_already_tracked` |
+| `GET /first-commit` | `{ rules, suggestions, files, size, repositories }`：第一次提交之前要决定的事。`rules` 是现有的 `.gitignore`，`suggestions` 是建议忽略的内容 `[{ reason, name, rules, files, size }]`，`files` 和 `size` 是现在提交会有多少，`repositories` 是里面自带仓库的文件夹 |
 | `POST /ignore/untrack` | `{ paths, dry }` → `{ paths }`：停止跟踪，本机文件保留。`dry` 为 `true` 时只演练。其中有不符合规则的文件时返回 `git_outdated_view` |
 | `POST /secrets/check` | `{ before, names?, place? }` → `{ findings, more, unread, failed }`：提交或推送前可能是密钥的内容，不改动任何东西。`before` 为 `commit`、`amend`、`push`、`push_tags`（带 `names`）、`commit_wiki`（带 `place`）或 `push_wiki`。只返回位置、种类和开头几个字符，不返回密钥 |
 | `GET·POST /secrets/marks` | 用户标为“不是密钥”的内容；`{ marks: [{ id, path, kind }] }` 增加 |

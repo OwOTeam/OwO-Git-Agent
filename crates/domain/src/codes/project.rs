@@ -299,6 +299,41 @@ pub(super) const CODES: &[Code] = &[
         "The task has to be accepted or thrown away first",
     ),
     code(
+        30_840,
+        "takeover_known",
+        "The folder is a Git repository already",
+    ),
+    code(
+        30_841,
+        "takeover_inside",
+        "The folder belongs to another repository",
+    ),
+    code(
+        30_842,
+        "takeover_contains",
+        "There are other repositories in the folder",
+    ),
+    code(
+        30_843,
+        "takeover_git_folder",
+        "The folder is a part of Git's own storage",
+    ),
+    code(
+        30_844,
+        "takeover_broken",
+        "There is a .git in the folder that Git cannot read",
+    ),
+    code(
+        30_845,
+        "takeover_too_wide",
+        "The folder is a whole disk or holds everything of the user",
+    ),
+    code(
+        30_846,
+        "takeover_read_only",
+        "Nothing can be written into the folder",
+    ),
+    code(
         30_856,
         "task_holds_repositories",
         "The folder of the task holds other Git repositories",

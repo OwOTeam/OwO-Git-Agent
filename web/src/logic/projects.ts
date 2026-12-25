@@ -12,8 +12,11 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
   const [folder, setFolder] = useState('');
   const [found, setFound] = useState<Candidate[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
+  /** Searched without a result, so it may become a repository itself. */
+  const [empty, setEmpty] = useState<string | null>(null);
 
-  const show = (candidates: Candidate[]) => {
+  const show = (candidates: Candidate[], searched?: string) => {
+    setEmpty(!candidates.length && searched ? searched : null);
     setFound(candidates);
     setChosen(new Set(candidates.filter((item) => !item.added).map((item) => item.path)));
   };
@@ -33,13 +36,18 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
     folder,
     setFolder,
     found,
+    empty,
     chosen,
     toggle: (path: string) => {
       const next = new Set(chosen);
       if (!next.delete(path)) next.add(path);
       setChosen(next);
     },
-    scan: () => run('scan', async () => show(await api.post('/discover/folder', { folder: folder.trim() }))),
+    scan: () =>
+      run('scan', async () => {
+        const searched = folder.trim();
+        show(await api.post('/discover/folder', { folder: searched }), searched);
+      }),
     importSublime: () => run('sublime', async () => show(await api.get('/discover/sublime-merge'))),
     add,
     busy,
