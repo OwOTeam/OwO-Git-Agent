@@ -6,7 +6,7 @@ import type { Transfer } from '../src/api/transfers';
 import { call, type Repo, type World } from './world';
 
 /** The stand-in for `ssh` that the tests of the engine use, too. It says what the options mean. */
-const LINE = join(import.meta.dirname, '../../crates/engine/tests/remotes/ssh');
+export const LINE = join(import.meta.dirname, '../../crates/engine/tests/remotes/ssh');
 export const MEGABYTE = 1024 * 1024;
 
 /** A new `origin` that is reached through a line with these options. Everything so far is there. */

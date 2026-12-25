@@ -14,6 +14,7 @@ import {
   useTasks,
   type On,
 } from './api-parts';
+import { useTransfers } from './api-transfers';
 import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
 import { diverged, expect } from './world';
@@ -292,6 +293,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const found = await api.call('get', '/skill-market/detail', { id: 'bob/skills/pdf' });
   await api.call('post', '/skill-market/install', {}, { id: found.data.id, hash: found.data.hash, agents: ['claude'] });
   await useSkillPack(api, id);
+  await useTransfers(api, world);
   const logs = join(world.folder, 'home/logs');
   const written = readdirSync(logs).map((file) => readFileSync(join(logs, file), 'utf8')).join('');
   expect(written).not.toMatch(/never-log-this/);
