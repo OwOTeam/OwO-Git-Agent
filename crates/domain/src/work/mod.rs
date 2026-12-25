@@ -3,11 +3,15 @@
 //! as the places of agents, use the same records, so nothing here is made for
 //! one page.
 
+pub mod apart;
+pub mod category;
 pub mod commits;
+pub mod line;
 pub mod links;
 pub mod names;
 pub mod places;
 pub mod presence;
+mod programs;
 pub mod record;
 pub mod scene;
 pub mod spent;
@@ -18,6 +22,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::board::Agent;
+use category::{Category, categorize};
 use links::Parent;
 use presence::Presence;
 use spent::Spent;
@@ -72,11 +77,16 @@ pub enum What {
         /// Inside of it, with `/` on every system.
         path: String,
     },
-    /// A command. Only what the agent says about it, because the command itself
-    /// can hold secrets.
+    /// A command, and what the agent says about it.
     Ran {
         note: String,
         background: bool,
+        category: Category,
+        /// It also waits for something, such as its turn.
+        waits: bool,
+        /// Without its secrets, and only shown when somebody asks for it.
+        #[serde(skip)]
+        command: String,
     },
     Committed {
         commit: String,
@@ -85,6 +95,7 @@ pub enum What {
     Started {
         title: String,
         whom: Option<String>,
+        helper: bool,
     },
     /// Wrote to another conversation. `None` if it is not clear to which.
     Told {
@@ -120,6 +131,23 @@ pub enum End {
 }
 
 impl What {
+    pub fn ran(note: &str, command: &str, background: bool) -> What {
+        let (category, waits) = categorize(command);
+        What::Ran {
+            note: note.to_owned(),
+            background,
+            category,
+            waits,
+            command: line::shown(command),
+        }
+    }
+
+    /// Belongs to the conversation, but goes on beside it. Another conversation
+    /// belongs to itself.
+    fn is_beside(&self) -> bool {
+        self.is_apart() && !matches!(self, What::Started { helper: false, .. })
+    }
+
     /// Goes on while the agent already talks about something else.
     fn is_apart(&self) -> bool {
         matches!(
@@ -188,9 +216,17 @@ pub(crate) mod tests {
         }
     }
 
+    pub fn started(whom: Option<&str>, helper: bool) -> What {
+        What::Started {
+            title: "Sort".to_owned(),
+            whom: whom.map(str::to_owned),
+            helper,
+        }
+    }
+
     fn ran(id: &str, background: bool) -> Act {
-        let note = "Run the tests".to_owned();
-        act(id, "2026-12-25T10:00:00Z", What::Ran { note, background })
+        let what = What::ran("Run the tests", "cargo test", background);
+        act(id, "2026-12-25T10:00:00Z", what)
     }
 
     #[test]

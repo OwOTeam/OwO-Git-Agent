@@ -191,11 +191,9 @@ impl Reader {
         }
         let server = payload["namespace"].as_str().unwrap_or_default();
         let what = if !command.is_empty() {
+            let what = What::ran("", &command, false);
             self.commands.insert(id.to_owned(), command);
-            What::Ran {
-                note: String::new(),
-                background: false,
-            }
+            what
         } else if let Some((server, tool)) =
             server_tool(name).or_else(|| server_tool(&format!("{server}__{name}")))
         {
@@ -246,7 +244,14 @@ impl Reader {
 fn words(command: &Value) -> Option<String> {
     if let Some(list) = command.as_array() {
         let words: Vec<&str> = list.iter().filter_map(Value::as_str).collect();
-        return (!words.is_empty()).then(|| words.join(" "));
+        // `bash -lc` with the whole line in one word.
+        return match words[..] {
+            [] => None,
+            [_, option, line] if option.starts_with('-') && option.ends_with('c') => {
+                Some(line.to_owned())
+            }
+            _ => Some(words.join(" ")),
+        };
     }
     command.as_str().map(str::to_owned)
 }

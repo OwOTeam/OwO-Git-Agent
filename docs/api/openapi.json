@@ -24158,6 +24158,40 @@
      }
     }
    },
+   "Beside": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "So many commands in the background and helpers, by their end. `unclear`: they began, and nothing says how they ended",
+    "required": [
+     "running",
+     "done",
+     "failed",
+     "stopped",
+     "unclear"
+    ],
+    "properties": {
+     "running": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "done": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "failed": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "stopped": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "unclear": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "WorkActor": {
     "type": "object",
     "additionalProperties": false,
@@ -24175,6 +24209,8 @@
      "active_at",
      "going",
      "doing",
+     "end",
+     "beside",
      "totals"
     ],
     "properties": {
@@ -24262,6 +24298,24 @@
        "null"
       ],
       "description": "The step or the command that runs"
+     },
+     "end": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "running",
+       "done",
+       "failed",
+       "stopped",
+       "unclear",
+       null
+      ],
+      "description": "How a helper came out, as far as its conversation says so. `null` for a conversation"
+     },
+     "beside": {
+      "$ref": "#/components/schemas/Beside"
      },
      "totals": {
       "$ref": "#/components/schemas/WorkTotals"
@@ -24472,6 +24526,8 @@
        "kind",
        "note",
        "background",
+       "category",
+       "waits",
        "end",
        "spent"
       ],
@@ -24502,6 +24558,22 @@
        },
        "background": {
         "type": "boolean"
+       },
+       "category": {
+        "type": "string",
+        "enum": [
+         "test",
+         "build",
+         "download",
+         "service",
+         "wait",
+         "other"
+        ],
+        "description": "What kind of work it is, by its programs"
+       },
+       "waits": {
+        "type": "boolean",
+        "description": "It also waits for something, such as its turn"
        },
        "end": {
         "type": "string",
@@ -24595,6 +24667,7 @@
        "kind",
        "title",
        "whom",
+       "helper",
        "end",
        "spent"
       ],
@@ -24628,6 +24701,10 @@
          "null"
         ],
         "description": "The helper or the conversation, if it is clear"
+       },
+       "helper": {
+        "type": "boolean",
+        "description": "Belongs to the conversation. Another conversation does not"
        },
        "end": {
         "type": "string",
@@ -24988,6 +25065,122 @@
      }
     }
    },
+   "WorkJob": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A command in the background",
+    "required": [
+     "id",
+     "note",
+     "category",
+     "waits",
+     "command",
+     "from",
+     "to",
+     "end",
+     "seconds"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string",
+      "description": "What the agent says about it. Empty if it says nothing"
+     },
+     "category": {
+      "type": "string",
+      "enum": [
+       "test",
+       "build",
+       "download",
+       "service",
+       "wait",
+       "other"
+      ],
+      "description": "What kind of work it is, by its programs"
+     },
+     "waits": {
+      "type": "boolean",
+      "description": "It also waits, and nobody can say for how long"
+     },
+     "command": {
+      "type": "string",
+      "description": "Without its secrets and the files written in it, at most 2000 characters"
+     },
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "end": {
+      "type": "string",
+      "enum": [
+       "running",
+       "done",
+       "failed",
+       "stopped",
+       "unclear"
+      ]
+     },
+     "seconds": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "`null` as long as it runs, and if nothing says when it ended"
+     }
+    }
+   },
+   "JobTime": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "How long the commands of one category took",
+    "required": [
+     "category",
+     "seconds",
+     "added",
+     "waits",
+     "unclear"
+    ],
+    "properties": {
+     "category": {
+      "type": "string",
+      "enum": [
+       "test",
+       "build",
+       "download",
+       "service",
+       "wait",
+       "other"
+      ]
+     },
+     "seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "What ran at the same time counts once"
+     },
+     "added": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "All of them one after the other"
+     },
+     "waits": {
+      "type": "boolean",
+      "description": "One of them also waits"
+     },
+     "unclear": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Began without an end. They are not counted in the times"
+     }
+    }
+   },
    "WorkPage": {
     "type": "object",
     "additionalProperties": false,
@@ -24997,6 +25190,8 @@
      "steps",
      "files",
      "commits",
+     "jobs",
+     "took",
      "acts",
      "total"
     ],
@@ -25069,6 +25264,21 @@
          "type": "string"
         }
        }
+      }
+     },
+     "jobs": {
+      "type": "array",
+      "maxItems": 200,
+      "description": "Commands in the background: what runs first, and then the latest",
+      "items": {
+       "$ref": "#/components/schemas/WorkJob"
+      }
+     },
+     "took": {
+      "type": "array",
+      "description": "How long all of them took, by category",
+      "items": {
+       "$ref": "#/components/schemas/JobTime"
       }
      },
      "acts": {

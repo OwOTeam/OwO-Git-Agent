@@ -3,130 +3,21 @@
 
 mod common;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use common::TestRepo;
+use common::talks::{ago, answer, find, fixture, result, user};
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::Settings;
-use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::links::How;
 use owo_git_domain::work::presence::Presence;
 use owo_git_domain::work::{End, What};
-use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{ActorView, WorkPage, WorkView, Workspace};
+use owo_git_engine::workspace::{WorkPage, WorkView};
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
 const BRIEF: &str =
     "Sort the list of customers by their last order. Write the tests first, then the code.";
 
 const LOOK: &str = "Look for every place where the list of customers is printed.";
-
-struct Fixture {
-    repo: TestRepo,
-    home: TempDir,
-    workspace: Workspace,
-    id: String,
-}
-
-async fn fixture() -> Fixture {
-    let repo = TestRepo::new();
-    let home = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
-    let settings = Settings {
-        read_claude: Some(true),
-        read_codex: Some(true),
-        ..Settings::default()
-    };
-    workspace.save_settings(settings).unwrap();
-    let id = workspace.add(&repo.path).await.unwrap().id;
-    Fixture {
-        repo,
-        home,
-        workspace,
-        id,
-    }
-}
-
-/// So many minutes ago.
-fn ago(minutes: i64) -> String {
-    let now = std::time::SystemTime::now();
-    let now = now.duration_since(std::time::UNIX_EPOCH).unwrap();
-    rfc3339(now.as_secs() as i64 - minutes * 60)
-}
-
-fn user(at: i64, content: Value) -> Value {
-    json!({ "parentUuid": null, "type": "user", "uuid": format!("u{at}"), "timestamp": ago(at),
-        "gitBranch": "main", "message": { "content": content } })
-}
-
-/// An answer with one tool, or with closing words if `tool` is empty.
-fn answer(at: i64, id: &str, tool: &str, input: Value) -> Value {
-    let block = match tool {
-        "" => json!({ "type": "text", "text": "Done." }),
-        _ => json!({ "type": "tool_use", "id": id, "name": tool, "input": input }),
-    };
-    json!({ "parentUuid": null, "type": "assistant", "timestamp": ago(at), "message": {
-        "id": format!("m-{id}"), "model": "claude-opus-5-6", "content": [block],
-        "stop_reason": if tool.is_empty() { "end_turn" } else { "tool_use" },
-        "usage": { "input_tokens": 10, "output_tokens": 1000 } } })
-}
-
-fn result(at: i64, id: &str, output: &str) -> Value {
-    user(
-        at,
-        json!([{ "type": "tool_result", "tool_use_id": id, "content": output }]),
-    )
-}
-
-impl Fixture {
-    fn write(&self, file: &Path, events: &[Value]) {
-        let file = self.home.path().join("agents").join(file);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        let text: String = events.iter().map(|event| format!("{event}\n")).collect();
-        std::fs::write(file, text).unwrap();
-    }
-
-    fn place(&self) -> PathBuf {
-        let special = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
-        let path = self.repo.path.to_string_lossy();
-        let name: String = path.chars().map(special).collect();
-        Path::new("claude/projects").join(name)
-    }
-
-    fn claude(&self, talk: &str, title: &str, events: &[Value]) {
-        let mut events = events.to_vec();
-        events[0]["cwd"] = json!(self.repo.path);
-        events.insert(0, json!({ "type": "custom-title", "customTitle": title }));
-        self.write(&self.place().join(format!("{talk}.jsonl")), &events);
-    }
-
-    fn open(&self, talk: &str, status: &str) {
-        let state = json!({ "sessionId": talk, "status": status });
-        let file = format!("claude/sessions/{talk}.json");
-        self.write(Path::new(&file), &[state]);
-    }
-
-    async fn work(&self) -> WorkView {
-        self.workspace.work(&self.id, false).await.unwrap()
-    }
-
-    async fn of(&self, actor: &str) -> WorkPage {
-        let page = self
-            .workspace
-            .work_of(&self.id, Agent::Claude, actor, None, 100);
-        page.await.unwrap()
-    }
-
-    fn file(&self, name: &str) -> PathBuf {
-        self.repo.path.join(name)
-    }
-}
-
-fn find<'a>(work: &'a WorkView, id: &str) -> &'a ActorView {
-    let mut actors = work.actors.iter();
-    actors.find(|view| view.actor.id == id).unwrap()
-}
 
 #[tokio::test]
 async fn shows_what_a_conversation_did() {

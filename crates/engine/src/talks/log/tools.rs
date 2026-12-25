@@ -1,6 +1,7 @@
 //! What a tool of Claude Code does, by its name.
 
 use owo_git_domain::work::What;
+use owo_git_domain::work::category::Category;
 use serde_json::Value;
 
 /// How messages to other conversations are sent. Other servers have tools of
@@ -21,6 +22,14 @@ pub fn starts_talk(name: &str) -> bool {
     name.ends_with("start_session")
 }
 
+/// The id of something in the background that a tool stops. The older name of
+/// the tool only knew commands.
+pub fn stops<'a>(name: &str, input: &'a Value) -> Option<&'a str> {
+    let is_stop = matches!(name, "TaskStop" | "KillShell");
+    let ids = [&input["task_id"], &input["shell_id"]];
+    ids.into_iter().find_map(Value::as_str).filter(|_| is_stop)
+}
+
 pub fn starts_helper(name: &str) -> bool {
     matches!(name, "Agent" | "Task")
 }
@@ -34,7 +43,11 @@ pub fn what(name: &str, input: &Value) -> What {
     }
     if starts_talk(name) {
         let title = text("title");
-        return What::Started { title, whom: None };
+        return What::Started {
+            title,
+            whom: None,
+            helper: false,
+        };
     }
     if let Some((server, tool)) = server_tool(name) {
         return What::Called { server, tool };
@@ -49,13 +62,22 @@ pub fn what(name: &str, input: &Value) -> What {
                 path: path.unwrap_or_default().to_owned(),
             }
         }
-        "Bash" | "PowerShell" | "Monitor" => What::Ran {
-            note: text("description"),
-            background: name == "Monitor" || input["run_in_background"].as_bool() == Some(true),
-        },
+        "Bash" | "PowerShell" => {
+            let background = input["run_in_background"].as_bool() == Some(true);
+            What::ran(&text("description"), &text("command"), background)
+        }
+        "Monitor" => {
+            let mut what = What::ran(&text("description"), &text("command"), true);
+            // Whatever it looks at, it waits for news.
+            if let What::Ran { category, .. } = &mut what {
+                *category = Category::Wait;
+            }
+            what
+        }
         _ if starts_helper(name) => What::Started {
             title: text("description"),
             whom: None,
+            helper: true,
         },
         "Skill" => What::Loaded {
             skill: text("skill"),
@@ -88,16 +110,22 @@ mod tests {
     }
 
     #[test]
-    fn a_command_is_known_by_its_description_only() {
+    fn a_command_keeps_its_secrets() {
         let input = json!({ "command": "TOKEN=x cargo test", "description": "Run the tests" });
-        let note = "Run the tests".to_owned();
-        assert_eq!(
-            what("Bash", &input),
-            What::Ran {
-                note,
-                background: false
-            }
-        );
+        let ran = What::ran("Run the tests", "TOKEN=••• cargo test", false);
+        assert_eq!(what("Bash", &input), ran);
+        // Without being asked, it is not told at all.
+        let told = serde_json::to_string(&ran).unwrap();
+        assert!(!told.contains("cargo"), "{told}");
+        let What::Ran {
+            category,
+            background,
+            ..
+        } = what("Monitor", &input)
+        else {
+            panic!()
+        };
+        assert_eq!((category, background), (Category::Wait, true));
         let named = What::Other {
             name: "Read".to_owned(),
         };

@@ -142,6 +142,7 @@
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`web/src/api/work.ts` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
+| FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1104,7 +1105,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - **状态不猜**（`presence.rs`）：Claude Code 开着的对话自己写着忙或闲，关掉的就是停了；Codex 没有这种记录，只看一小时内有没有动静。有开始、没有结束的事，对话还开着才算在运行，否则是“不清楚”。对话闲着时，只有后台命令和它派出去的还可能在跑。
 - **同一件事只算一次**（`settle`）：记录里会重复，按编号合成一条，用量取最大的那次。复制出来的对话带着同样的回答，合计时也只算一次（`totals.rs`）。
-- **命令只留智能体自己写的说明**，不留命令本身，因为里面可能有密钥。
+- **命令只留智能体自己写的说明**，不留命令本身，因为里面可能有密钥。只有在后台跑的留一份遮过密钥的，点开才看，见 5.62。
 - **用量分五个数**（`spent.rs`）：输入、输出、缓存读取、存 5 分钟的缓存写入、存 1 小时的缓存写入。存 1 小时按输入的两倍计价，5 分钟是 1.25 倍，加在一起就算不出费用。没有价格的模型写“未知”，不当作 0。
 - **派活的线**（`links.rs`）：派出的一方和新对话的第一条消息里有同一段说明。去掉空白后比前 300 个字，少于 40 个字的不比，新对话要在派活之后才开始；对上零个或几个都不连。正在跑的子代理也这样认：结果出来之前，记录里没有它的编号。没人接的提议不算派活，写“其他”。
 - **复制的线**：两个对话有同样的回答，较新的那个指向较旧的里相同最多的一个。复制出来的只算它自己后来做的，前面那段归原来的对话，否则同一次改动会算两遍。
@@ -1123,6 +1124,19 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **点提交**去历史（`logic/goto.ts`，和把任务交给智能体用同样的办法：先放好，再通知，那一页打开时来取）。那个提交不在当前列表里也能显示。窄窗口里直接显示详情。
 - **从卡片跳过来**只在这一次切到“对话”，不改记住的选择。
 - 每 10 秒重读一次，内容没变就不重画。费用按 API 价格估算，写明用订阅时不会另外收。
+
+### 5.62 在后台做什么（`domain/work/apart.rs`）
+
+后台命令和子代理都不挡着对话往下走。`GET /board/work` 给每个对话写上几个在跑、完成、失败、被停止、不清楚（`beside`），详情里还有后台命令的清单（`jobs`）和每一类用的时间（`took`）。另开的对话不算在内，它自己占一行。
+
+- **分类**（`category.rs`、`programs.rs`）：测试和检查、构建和安装、下载、服务、等待，认不出的是“其他”。看的是命令里的程序和参数，脚本看名字，例如 `scripts/check.sh`。一行里有几类时按这个顺序取第一个，因为时间多半花在它上面。只看程序的位置，所以 `echo cargo test` 不是测试。
+- **拆命令**用自己的 `line.rs`，不用 `git_command/shell.rs`：那边决定一条命令能不能执行，遇到 `$`、`*` 或第二条命令就放弃；这里分错了只是图标不对，所以尽量往下读。**不要把 `line.rs` 用在决定能不能执行的地方。**
+- **命令显示前先遮住密钥**（`line.rs` 的 `shown`）：名字像密钥的变量和选项的值、网址和 `curl -u` 里的密码、`domain/secrets` 认得出的内容，写在命令里的整个文件也不显示。遮盖在读记录时就做，原文不进接口和日志。它尽量多遮，但不保证遮全。
+- **时间**：同一类里同时跑的只算一次，另给各条相加的数，两个数的差就是并行省下的。没有结束时间的不算进去，只写有几条不清楚。
+- **等待**：`sleep`、`flock` 这类单独出现时归“等待”。一条命令里又等又跑、看不出等了多久时，照主要的类别算，标上 `waits`。
+- **被停止**：智能体用工具停掉一条后台命令后，记录里不一定有结束的通知，所以停止成功那一刻就算结束。
+- **子代理的子代理**归派出它的那个子代理，不归整个对话。
+- Codex 的记录看不出哪条命令在后台，所以只有子代理。
 
 ### 5.69 标签和服务器的比较（FR-105）
 

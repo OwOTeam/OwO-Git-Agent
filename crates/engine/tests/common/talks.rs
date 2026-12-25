@@ -1,0 +1,119 @@
+//! A project with invented conversations of agents.
+
+use std::path::{Path, PathBuf};
+
+use owo_git_domain::board::Agent;
+use owo_git_domain::model::Settings;
+use owo_git_domain::time::rfc3339;
+use owo_git_engine::store::Home;
+use owo_git_engine::workspace::{ActorView, WorkPage, WorkView, Workspace};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+use super::TestRepo;
+
+pub struct Fixture {
+    pub repo: TestRepo,
+    pub home: TempDir,
+    pub workspace: Workspace,
+    pub id: String,
+}
+
+pub async fn fixture() -> Fixture {
+    let repo = TestRepo::new();
+    let home = tempfile::tempdir().unwrap();
+    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let settings = Settings {
+        read_claude: Some(true),
+        read_codex: Some(true),
+        ..Settings::default()
+    };
+    workspace.save_settings(settings).unwrap();
+    let id = workspace.add(&repo.path).await.unwrap().id;
+    Fixture {
+        repo,
+        home,
+        workspace,
+        id,
+    }
+}
+
+/// So many minutes ago.
+pub fn ago(minutes: i64) -> String {
+    let now = std::time::SystemTime::now();
+    let now = now.duration_since(std::time::UNIX_EPOCH).unwrap();
+    rfc3339(now.as_secs() as i64 - minutes * 60)
+}
+
+pub fn user(at: i64, content: Value) -> Value {
+    json!({ "parentUuid": null, "type": "user", "uuid": format!("u{at}"), "timestamp": ago(at),
+        "gitBranch": "main", "message": { "content": content } })
+}
+
+/// An answer with one tool, or with closing words if `tool` is empty.
+pub fn answer(at: i64, id: &str, tool: &str, input: Value) -> Value {
+    let block = match tool {
+        "" => json!({ "type": "text", "text": "Done." }),
+        _ => json!({ "type": "tool_use", "id": id, "name": tool, "input": input }),
+    };
+    json!({ "parentUuid": null, "type": "assistant", "timestamp": ago(at), "message": {
+        "id": format!("m-{id}"), "model": "claude-opus-5-6", "content": [block],
+        "stop_reason": if tool.is_empty() { "end_turn" } else { "tool_use" },
+        "usage": { "input_tokens": 10, "output_tokens": 1000 } } })
+}
+
+pub fn result(at: i64, id: &str, output: &str) -> Value {
+    user(
+        at,
+        json!([{ "type": "tool_result", "tool_use_id": id, "content": output }]),
+    )
+}
+
+impl Fixture {
+    pub fn write(&self, file: &Path, events: &[Value]) {
+        let file = self.home.path().join("agents").join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let text: String = events.iter().map(|event| format!("{event}\n")).collect();
+        std::fs::write(file, text).unwrap();
+    }
+
+    pub fn place(&self) -> PathBuf {
+        let special = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
+        let path = self.repo.path.to_string_lossy();
+        let name: String = path.chars().map(special).collect();
+        Path::new("claude/projects").join(name)
+    }
+
+    pub fn claude(&self, talk: &str, title: &str, events: &[Value]) {
+        let mut events = events.to_vec();
+        events[0]["cwd"] = json!(self.repo.path);
+        events.insert(0, json!({ "type": "custom-title", "customTitle": title }));
+        self.write(&self.place().join(format!("{talk}.jsonl")), &events);
+    }
+
+    pub fn open(&self, talk: &str, status: &str) {
+        let state = json!({ "sessionId": talk, "status": status });
+        let file = format!("claude/sessions/{talk}.json");
+        self.write(Path::new(&file), &[state]);
+    }
+
+    pub async fn work(&self) -> WorkView {
+        self.workspace.work(&self.id, false).await.unwrap()
+    }
+
+    pub async fn of(&self, actor: &str) -> WorkPage {
+        let page = self
+            .workspace
+            .work_of(&self.id, Agent::Claude, actor, None, 100);
+        page.await.unwrap()
+    }
+
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.repo.path.join(name)
+    }
+}
+
+pub fn find<'a>(work: &'a WorkView, id: &str) -> &'a ActorView {
+    let mut actors = work.actors.iter();
+    actors.find(|view| view.actor.id == id).unwrap()
+}

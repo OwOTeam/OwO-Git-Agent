@@ -331,7 +331,7 @@
 
 `workers` 是谁在做这张卡片，最近的在前：`[{ agent, talk, task, title, model, at, claimed }]`。`claimed` 为真表示是指定的，可以取消；`task` 是本程序里的任务；`talk` 在智能体开始之前为 `null`；`model` 读不到时为 `null`。
 
-`/work` 里的 `actors` 是对话和它们的子代理：`{ agent, id, title, model, folder, branch, parent, presence, began_at, active_at, going, doing, totals }`。子代理的 `id` 是 `对话编号:自己的编号`。`presence` 是 `busy`、`idle`、`recent`（一小时内有动静，别的不知道）或 `quiet`。`parent` 是 `{ actor, how }`，`how` 是 `helper`（记录里写着）、`instructions`（两边有同一段说明）或 `copy`。`totals` 是 `{ files, commits, steps, spent, cost, unpriced }`，`steps` 是 `[做完的, 全部]`，`cost` 的单位是十亿分之一美元；读不到的是 `null`，不是 0。
+`/work` 里的 `actors` 是对话和它们的子代理：`{ agent, id, title, model, folder, branch, parent, presence, began_at, active_at, going, doing, end, beside, totals }`。子代理的 `id` 是 `对话编号:自己的编号`。`presence` 是 `busy`、`idle`、`recent`（一小时内有动静，别的不知道）或 `quiet`。`parent` 是 `{ actor, how }`，`how` 是 `helper`（记录里写着）、`instructions`（两边有同一段说明）或 `copy`。`totals` 是 `{ files, commits, steps, spent, cost, unpriced }`，`steps` 是 `[做完的, 全部]`，`cost` 的单位是十亿分之一美元；读不到的是 `null`，不是 0。`end` 是子代理的结果，对话是 `null`。`beside` 是后台命令和子代理的个数：`{ running, done, failed, stopped, unclear }`，`unclear` 是有开始、不知道怎么结束的。
 
 `acts` 里每条是一件事：`{ id, actor, from, to, kind, …, end, spent }`。`kind` 和它带的内容：`asked { by }`、`answered { model }`、`edited { folder, path }`、`ran { note, background }`、`committed { commit }`、`started { title, whom }`、`told { whom }`、`called { server, tool }`、`loaded { skill }`、`planned { done, all }`、`other { name }`。`end` 是 `running`、`done`、`failed`、`stopped` 或 `unclear`（有开始，不知道怎么结束的）。命令只有智能体自己写的说明，没有原文。`spent` 只有回答才有：`{ input, output, cache_read, cache_short, cache_long, estimated }`，`cache_short` 和 `cache_long` 是存 5 分钟和 1 小时的缓存写入。
 
@@ -367,7 +367,7 @@
 | `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话 |
 | `POST /talks/{agent}/{talk}/open` | 在 Claude 应用里打开，仅限 `claude` |
 | `GET /work?all` | 谁在这个项目里做过事，最近的在前：`{ actors, older, trashed }`。只列最近 7 天的，`older` 是更早的个数，`all=true` 时一起列；`trashed` 是垃圾桶里的个数。只读允许读取的对话 |
-| `GET /work/{agent}/{actor}?since&limit` | 其中一个做了什么：`{ actor, goal, steps, files, commits, acts, total }`。`files` 是 `[{ path, elsewhere }]`，在别的工作树里改的，`elsewhere` 写着那个文件夹，否则是 `null`；`commits` 是 `[{ id, subject }]`，`subject` 是提交说明的第一行。`acts` 按时间排，只给最近的 `limit` 条（默认 500，最多 5000），`total` 是全部条数。带 `since` 时只要那之后发生或结束的，以及还在跑的 |
+| `GET /work/{agent}/{actor}?since&limit` | 其中一个做了什么：`{ actor, goal, steps, files, commits, jobs, took, acts, total }`。`files` 是 `[{ path, elsewhere }]`，在别的工作树里改的，`elsewhere` 写着那个文件夹，否则是 `null`；`commits` 是 `[{ id, subject }]`，`subject` 是提交说明的第一行。`jobs` 是后台命令，在跑的在前，其余最近的在前，最多 200 条：`[{ id, note, category, waits, command, from, to, end, seconds }]`，`command` 已经遮住密钥；`took` 是每一类用的秒数：`[{ category, seconds, added, waits, unclear }]`，`seconds` 把同时跑的只算一次，`added` 是各条相加。`acts` 按时间排，只给最近的 `limit` 条（默认 500，最多 5000），`total` 是全部条数。带 `since` 时只要那之后发生或结束的，以及还在跑的 |
 
 ## 模型
 

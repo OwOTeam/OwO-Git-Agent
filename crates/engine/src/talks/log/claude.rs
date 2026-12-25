@@ -56,6 +56,8 @@ struct Reader {
     commands: HashMap<String, String>,
     /// Calls by the id of what they left running.
     background: HashMap<String, String>,
+    /// Calls that stop something in the background, with its id.
+    stops: HashMap<String, String>,
 }
 
 impl Reader {
@@ -194,6 +196,9 @@ impl Reader {
                 self.log.helpers.push(call);
             }
         }
+        if let Some(task) = tools::stops(name, input) {
+            self.stops.insert(id.to_owned(), task.to_owned());
+        }
         if let Some(command) = input["command"].as_str() {
             self.commands.insert(id.to_owned(), command.to_owned());
         }
@@ -234,6 +239,10 @@ impl Reader {
             }
         } else {
             self.acts.end(id, at, end);
+        }
+        let stopped = self.stops.remove(id).filter(|_| end == End::Done);
+        if let Some(call) = stopped.and_then(|task| self.background.get(&task).cloned()) {
+            self.acts.end(&call, at, End::Stopped);
         }
         if let Some(name) = local_name(&output)
             && self.log.dispatches.iter().any(|call| call.id == id)

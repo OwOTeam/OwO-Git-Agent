@@ -28,6 +28,39 @@ export interface WorkTotals {
   unpriced: number;
 }
 
+export type WorkEnd = 'running' | 'done' | 'failed' | 'stopped' | 'unclear';
+
+/** What kind of work a command is, by its programs. */
+export type JobCategory = 'test' | 'build' | 'download' | 'service' | 'wait' | 'other';
+
+/** A command in the background. */
+export interface WorkJob {
+  id: string;
+  /** What the agent says about it, or nothing. */
+  note: string;
+  category: JobCategory;
+  /** It also waits, and nobody can say for how long. */
+  waits: boolean;
+  /** Without its secrets. */
+  command: string;
+  from: string;
+  to: string | null;
+  end: WorkEnd;
+  /** `null` as long as it runs, and if nothing says when it ended. */
+  seconds: number | null;
+}
+
+export interface JobTime {
+  category: JobCategory;
+  /** What ran at the same time counts once. */
+  seconds: number;
+  /** All of them one after the other. */
+  added: number;
+  waits: boolean;
+  /** Began without an end, and not counted. */
+  unclear: number;
+}
+
 /** A conversation, or a helper of one. */
 export interface WorkActor {
   agent: Agent;
@@ -45,6 +78,10 @@ export interface WorkActor {
   going: boolean;
   /** The step or the command that runs. */
   doing: string | null;
+  /** How a helper came out, as far as its conversation says so. */
+  end: WorkEnd | null;
+  /** So many commands in the background and helpers, by their end. */
+  beside: Record<WorkEnd, number>;
   totals: WorkTotals;
 }
 
@@ -59,9 +96,9 @@ type Deed =
   | { kind: 'asked'; by: string | null }
   | { kind: 'answered'; model: string }
   | { kind: 'edited'; folder: string | null; path: string }
-  | { kind: 'ran'; note: string; background: boolean }
+  | { kind: 'ran'; note: string; background: boolean; category: JobCategory; waits: boolean }
   | { kind: 'committed'; commit: string }
-  | { kind: 'started'; title: string; whom: string | null }
+  | { kind: 'started'; title: string; whom: string | null; helper: boolean }
   | { kind: 'told'; whom: string | null }
   | { kind: 'called'; server: string; tool: string }
   | { kind: 'loaded'; skill: string }
@@ -75,7 +112,7 @@ export type WorkAct = Deed & {
   from: string;
   /** `null` if the record does not say when it ended. */
   to: string | null;
-  end: 'running' | 'done' | 'failed' | 'stopped' | 'unclear';
+  end: WorkEnd;
   spent: Spent | null;
 };
 
@@ -87,6 +124,10 @@ export interface WorkPage {
   /** One that was changed in two work trees is there twice. `elsewhere` is the other one. */
   files: { path: string; elsewhere: string | null }[];
   commits: { id: string; subject: string }[];
+  /** What runs comes first, and then the latest. At most 200. */
+  jobs: WorkJob[];
+  /** How long all of them took, by category. */
+  took: JobTime[];
   /** The latest ones, in the order of time. */
   acts: WorkAct[];
   total: number;

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
+use owo_git_domain::work::apart::{Job, Tally, Took, jobs, tally, took};
 use owo_git_domain::work::record::Record;
 use owo_git_domain::work::scene::{Played, scene};
 use owo_git_domain::work::totals::{Totals, totals};
@@ -21,6 +22,8 @@ use crate::git::Git;
 /// Older conversations are only counted, until somebody wants to see them.
 const SHOWN_DAYS: i64 = 7;
 const GOAL_CHARS: usize = 600;
+/// Commands in the background that are listed. All of them are counted.
+const SHOWN_JOBS: usize = 200;
 
 /// One conversation or helper, as it stands in a list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -31,6 +34,10 @@ pub struct ActorView {
     pub going: bool,
     /// The step or the command that runs. `None` if nothing says so.
     pub doing: Option<String>,
+    /// How a helper came out, as far as its conversation says so.
+    pub end: Option<End>,
+    /// Commands in the background and helpers.
+    pub beside: Tally,
     pub totals: Totals,
 }
 
@@ -70,6 +77,10 @@ pub struct WorkPage {
     /// One that was changed in two work trees is there twice.
     pub files: Vec<ChangedPath>,
     pub commits: Vec<NamedCommit>,
+    /// Commands in the background: what runs first, and then the latest.
+    pub jobs: Vec<Job>,
+    /// How long all of them took.
+    pub took: Vec<Took>,
     /// The latest ones, in the order of time.
     pub acts: Vec<Act>,
     /// How many there are, with those that were left out.
@@ -133,6 +144,9 @@ impl Workspace {
             .ok_or_else(unknown)?;
         let shown = view(&played);
         let files = changed(&played, &PathBuf::from(self.repo(id)?.path));
+        let mut jobs = jobs(&played.acts);
+        let took = took(&jobs);
+        jobs.truncate(SHOWN_JOBS);
         let is_later = |act: &Act| {
             let last = act.to.as_ref().unwrap_or(&act.from);
             since.is_none_or(|since| last.as_str() > since) || act.end == End::Running
@@ -158,6 +172,8 @@ impl Workspace {
             steps: steps.filter(|_| own).unwrap_or_default(),
             files,
             commits,
+            jobs,
+            took,
             acts,
             total,
         })
@@ -273,6 +289,8 @@ fn view(played: &Played) -> ActorView {
     ActorView {
         doing: played.step.clone().or(running).filter(|_| going),
         going,
+        end: played.end,
+        beside: tally(&played.acts),
         totals: totals(actor.agent, &played.acts),
         actor: actor.clone(),
     }

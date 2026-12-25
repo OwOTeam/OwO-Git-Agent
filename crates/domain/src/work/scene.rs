@@ -18,6 +18,9 @@ pub struct Played {
     pub acts: Vec<Act>,
     /// The step of the task list that is worked on.
     pub step: Option<String>,
+    /// How the call ended that started a helper. `None` for a conversation, and
+    /// if nobody knows the call.
+    pub end: Option<End>,
 }
 
 /// Everybody and what they did, whoever was active last first. `roots` are the
@@ -26,12 +29,14 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
     let ties = Ties::new(records);
     let mut played: Vec<Played> = Vec::new();
     // A helper runs as long as the call that started it.
-    let mut running: BTreeSet<String> = BTreeSet::new();
-    let (talks, helpers): (Vec<&Record>, Vec<&Record>) =
+    let mut ends: BTreeMap<String, End> = BTreeMap::new();
+    let (talks, mut helpers): (Vec<&Record>, Vec<&Record>) =
         records.iter().partition(|record| record.helps.is_none());
+    // A helper can have helpers of its own, and began before them.
+    helpers.sort_by(|a, b| a.log.began_at.cmp(&b.log.began_at));
     for record in talks.into_iter().chain(helpers) {
         let presence = match &record.helps {
-            Some(_) if running.contains(&record.id) => Presence::Busy,
+            Some(_) if ends.get(&record.id) == Some(&End::Running) => Presence::Busy,
             Some(_) => Presence::Quiet,
             None => presence(record.agent, record.open, &record.log.active_at, now),
         };
@@ -46,11 +51,11 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
                 (*folder, *path) = (Some(root), inside);
             }
         }
-        let still = acts.iter().filter(|act| act.end == End::Running);
-        running.extend(still.filter_map(|act| match &act.what {
-            What::Started { whom, .. } => whom.clone(),
+        ends.extend(acts.iter().filter_map(|act| match &act.what {
+            What::Started { whom, .. } => Some((whom.clone()?, act.end)),
             _ => None,
         }));
+        let end = ends.get(&record.id).copied();
         let known = |text: &String| (!text.is_empty()).then(|| text.clone());
         played.push(Played {
             actor: Actor {
@@ -67,6 +72,7 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
             },
             acts,
             step: record.log.step.clone(),
+            end: end.filter(|_| record.helps.is_some()),
         });
     }
     played.sort_by(|a, b| b.actor.active_at.cmp(&a.actor.active_at));
@@ -122,8 +128,9 @@ impl<'a> Ties<'a> {
             parents.insert(child.clone(), Parent { actor, how });
         }
         for record in records {
+            let caller = helped.get(&record.id).map(|start| &start.actor);
             let helps = record.helps.as_ref().map(|talk| Parent {
-                actor: talk.clone(),
+                actor: caller.unwrap_or(talk).clone(),
                 how: How::Helper,
             });
             if let Some(parent) = helps.or_else(|| record.log.parent.clone()) {
@@ -233,9 +240,8 @@ mod tests {
     }
 
     fn started(id: &str, whom: Option<&str>) -> Act {
-        let whom = whom.map(str::to_owned);
-        let title = "Sort".to_owned();
-        act(id, "2026-12-25T10:00:01Z", What::Started { title, whom })
+        let what = super::super::tests::started(whom, false);
+        act(id, "2026-12-25T10:00:01Z", what)
     }
 
     fn told(id: &str, to: &str) -> Act {
@@ -348,6 +354,11 @@ mod tests {
         let (first, second) = (of(&scene, "talk:h1"), of(&scene, "talk:h2"));
         assert_eq!(first.actor.presence, Presence::Busy);
         assert_eq!(second.actor.presence, Presence::Quiet);
+        assert_eq!(
+            (first.end, second.end),
+            (Some(End::Running), Some(End::Done))
+        );
+        assert_eq!(of(&scene, "talk").end, None);
         let parent = first.actor.parent.as_ref().unwrap();
         assert_eq!((&parent.actor[..], parent.how), ("talk", How::Helper));
         assert_eq!(target(&of(&scene, "talk").acts[0]), Some("talk:h1"));
