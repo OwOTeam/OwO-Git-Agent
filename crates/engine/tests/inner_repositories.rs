@@ -6,95 +6,15 @@
 mod common;
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::Arc;
-use std::time::Duration;
 
 use common::TestRepo;
-use owo_git_domain::board::Agent;
-use owo_git_domain::model::AiPolicy;
-use owo_git_domain::task::{Permission, State};
+use common::task_folder::{fixture, folder_of, git};
+use owo_git_domain::task::State;
 use owo_git_engine::EngineError;
 use owo_git_engine::git::Git;
-use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{NewTask, Task, Workspace};
+use owo_git_engine::workspace::Task;
 
 const HOLDS: &str = "task_holds_repositories";
-
-struct Fixture {
-    repo: TestRepo,
-    workspace: Arc<Workspace>,
-    id: String,
-    _home: tempfile::TempDir,
-}
-
-async fn fixture() -> Fixture {
-    let home = tempfile::tempdir().unwrap();
-    let codex = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents/codex");
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
-    let workspace = Arc::new(workspace.with_agents(Path::new("/no/claude"), &codex));
-    let repo = TestRepo::new();
-    let mut entry = workspace.add(&repo.path).await.unwrap();
-    entry.ai_policy = AiPolicy::Allow;
-    let id = workspace.update(entry).unwrap().id;
-    Fixture {
-        repo,
-        workspace,
-        id,
-        _home: home,
-    }
-}
-
-impl Fixture {
-    /// A task that made `made.txt` and has ended its turn.
-    async fn ready(&self, tree: bool) -> Task {
-        let new = NewTask {
-            agent: Agent::Codex,
-            permission: Permission::Auto,
-            tree,
-            push: false,
-            model: None,
-            text: "make it".to_owned(),
-            check: None,
-        };
-        let task = self.workspace.begin_task(&self.id, new).await.unwrap();
-        for _ in 0..1500 {
-            let now = self.workspace.task(&self.id, &task.id).unwrap();
-            if now.state == State::Ready {
-                return now;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-        panic!("{:?}", self.workspace.task(&self.id, &task.id));
-    }
-
-    async fn accept(&self, task: &Task) -> Result<Task, EngineError> {
-        let done = self
-            .workspace
-            .accept_task(&self.id, &task.id, "feat: make it", &[]);
-        done.await
-    }
-
-    async fn discard(&self, task: &Task, agreed: &[&str]) -> Result<Task, EngineError> {
-        let agreed: Vec<String> = agreed.iter().map(|name| (*name).to_owned()).collect();
-        let done = self.workspace.discard_task(&self.id, &task.id, &agreed);
-        done.await
-    }
-}
-
-fn git(folder: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(folder)
-        .args(["-c", "user.name=Agent", "-c", "user.email=a@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(["-c", "protocol.file.allow=always"])
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "git {args:?}: {output:?}");
-    String::from_utf8_lossy(&output.stdout).trim().to_owned()
-}
 
 /// Another repository with one file in it.
 fn other(folder: &Path, name: &str, committed: bool) -> PathBuf {
@@ -132,10 +52,6 @@ async fn one_that_is_just_being_made_does_not_hide_the_changes() {
         std::fs::remove_dir_all(place).unwrap();
     }
     assert!(failed.is_empty(), "{failed:?}");
-}
-
-fn folder_of(task: &Task) -> PathBuf {
-    task.tree.as_ref().unwrap().folder.clone()
 }
 
 fn refused(result: Result<Task, EngineError>, names: &str) {

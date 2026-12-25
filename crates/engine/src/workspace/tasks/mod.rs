@@ -22,7 +22,7 @@ use tokio_util::task::TaskTracker;
 use self::result::take_back;
 pub(super) use live::Live;
 pub use live::{Task, Tree};
-pub use result::TaskChanges;
+pub use result::{Agreed, TaskChanges};
 pub use wishes::Verdict;
 
 use super::board::{fingerprint_now, now};

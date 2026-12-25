@@ -266,14 +266,18 @@ async fn a_result_with_secrets_is_not_taken_over_unseen() {
     let tree = all.until(State::Ready).await.tree.unwrap();
     std::fs::write(tree.folder.join("app.ini"), "password = hunter2\n").unwrap();
     let (workspace, project, task) = (&all.workspace, &all.project, &all.task);
-    let accept = workspace.accept_task(project, task, "feat: x", &[]).await;
+    let accept = workspace
+        .accept_task(project, task, "feat: x", &[], &[])
+        .await;
     assert_eq!(accept.unwrap_err().code, "secrets_found");
     assert!(tree.folder.is_dir());
 
     let before = Before::Task { task: task.clone() };
     let found = workspace.look_for_secrets(project, &before).await.unwrap();
     let seen: Vec<String> = found.findings.into_iter().map(|one| one.id).collect();
-    let accept = workspace.accept_task(project, task, "feat: x", &seen).await;
+    let accept = workspace
+        .accept_task(project, task, "feat: x", &seen, &[])
+        .await;
     assert_eq!(accept.unwrap().state, State::Accepted);
     assert!(!tree.folder.exists());
 }

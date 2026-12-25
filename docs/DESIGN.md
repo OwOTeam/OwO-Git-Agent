@@ -101,7 +101,7 @@
 | FR-68 | 登录电脑后自动在后台启动 | `app/install/autostart.rs`、`linux.rs`、`macos.rs`、`windows.rs` | `linux.rs`、`macos.rs`、`app/tests/update.rs`、`updates.spec`、`electron.spec` |
 | FR-69 | 分析一个项目占用多少磁盘空间，是什么占的 | `domain/storage.rs`、`engine/space.rs`、`workspace/storage.rs`、`lib/storage.ts`、`logic/storage.ts`、`features/storage` | `domain/storage.rs`、`tests/storage.rs`、`storage.test`、`storage.spec` |
 | FR-71 | 把任务交给 Claude Code 或 Codex：四种权限模式，可选 worktree，看过程、批准、追问、停止 | `domain/task.rs`、`engine/agents`、`workspace/tasks`、`logic/tasks.ts`、`features/tasks` | `tasks.rs`、`pushing.rs`、`tasks.spec` |
-| FR-72 | 验收任务：看改动、在行上写意见退回、采用、整个撤回 | `git/snapshot.rs`、`git/inner.rs`、`workspace/tasks/result.rs`、`features/tasks/TaskView` | `snapshots.rs`、`tasks.rs`、`inner_repositories.rs`、`tasks.spec`、`task-repositories.spec` |
+| FR-72 | 验收任务：看改动、在行上写意见退回、采用、整个撤回 | `git/snapshot.rs`、`git/inner.rs`、`git/submodule_loss.rs`、`workspace/tasks/result.rs`、`features/tasks/TaskView` | `snapshots.rs`、`tasks.rs`、`inner_repositories.rs`、`task_submodules.rs`、`tasks.spec`、`task-repositories.spec` |
 | FR-73 | 智能体通过 MCP 使用本程序：状态、合并预演、冲突、看板、CI；用户自己开的 Claude Code 和 Codex 也能接上 | `workspace/tools.rs`、`workspace/connect.rs`、`app/api/mcp.rs`、`app/bridge.rs` | `tasks.rs`、`api/mcp.rs`、`tasks.spec` |
 | FR-74 | 订阅账号的额度、提醒和用量；设置里把订阅和 API 密钥分开 | `domain/plan.rs`、`workspace/plans.rs`、`logic/plans.tsx`、`features/services`、`features/usage/Plans` | `plan.rs`、`tasks.rs`、`tasks.spec` |
 | FR-75 | 智能体的 Git 操作先预演：动画对比执行前后，由用户决定；每种操作一个开关，另有总开关 | `domain/git_command.rs`、`domain/rehearsal.rs`、`git/rehearse`、`tasks/wishes.rs`、`app/guard.rs`、`features/rehearsal`、`lib/flip.ts` | `git_command`、`rehearsal`、`rehearse.rs`、`rehearsal.spec` |
@@ -661,7 +661,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
   - 采用：停下，请用户先移走，不能跳过。带着一条空的引用进分支，拿到分支的人也打不开它。
   - 撤回：列出来，用户同意后才删。请求里带着看过的那几个，多出来的重新问。
   - 直接在项目里做的任务不删文件夹：采用时原样留着，撤回时整个移到 `.git/owo-trash/`。
-  - 被忽略的不算，它们本来就进不了提交，例如下载的依赖。子模块也不算。
+  - 被忽略的不算，它们本来就进不了提交，例如下载的依赖。
+  - **子模块另外查**（`git/submodule_loss.rs`）：它的历史存在任务文件夹自己的 `modules/` 里，会一起删掉。没推送的提交、没提交的文件和备份，采用时要先推送或移走；只剩忽略的文件时列出来问一次，因为它们没法推送。撤回时全部列出来，同意后才删。同意的是看过的那个状态（`Loss.state`），变了就重新问。
 - 同一个文件夹里一次只有一个会改文件的任务。
 
 ### 5.41 给智能体的工具（FR-73）

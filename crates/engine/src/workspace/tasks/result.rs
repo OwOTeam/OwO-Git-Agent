@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use owo_git_domain::diff::FileDiff;
 use owo_git_domain::status::FileChange;
+use owo_git_domain::submodule::Loss;
 use owo_git_domain::task::State;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::super::{Before, Workspace, lock};
 use super::live::{Live, Task, Tree};
@@ -18,6 +19,16 @@ pub struct TaskChanges {
     /// The state that was compared. Differences of single files refer to it.
     pub now: String,
     pub files: Vec<FileChange>,
+}
+
+/// What the user has seen in the folder of a task and does not need any more.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Agreed {
+    /// Other repositories, by their folders.
+    pub repositories: Vec<String>,
+    /// As they were shown: more commits in one of them are another matter.
+    pub submodules: Vec<Loss>,
 }
 
 impl Workspace {
@@ -49,29 +60,42 @@ impl Workspace {
         others_in(self.open_task(id, task)?.tree.as_ref()).await
     }
 
+    /// The same for submodules: their history is in the folder of the task, and
+    /// goes with it. What was pushed can be downloaded again.
+    pub async fn task_submodules(&self, id: &str, task: &str) -> Result<Vec<Loss>> {
+        submodules_in(&self.open_task(id, task)?).await
+    }
+
     /// Takes the result over. In a folder of its own, everything is committed
     /// first; the branch can then be brought in like any other. In the project
-    /// itself, the changes are simply there.
+    /// itself, the changes are simply there. `agreed` are submodules with files
+    /// that Git ignores, of which the user knows that they are lost.
     pub async fn accept_task(
         &self,
         id: &str,
         task: &str,
         message: &str,
         accepted: &[String],
+        agreed: &[Loss],
     ) -> Result<Task> {
         let live = self.ended_task(id, task)?;
         let task = live.task();
         let tree = task.tree.as_ref();
-        // There is no way to agree to this: whoever gets the branch would find
-        // an empty folder. Asked first, because Git cannot even read the
-        // changes next to a repository without a commit.
-        nothing_unseen(tree, &[]).await?;
+        // Nobody can agree to lose other repositories and work in submodules:
+        // whoever gets the branch would miss them. Asked first, because Git
+        // cannot even read the changes next to a repository without a commit.
+        let ignored = agreed.iter().filter(|loss| loss.is_ignored_only());
+        let agreed = Agreed {
+            repositories: Vec::new(),
+            submodules: ignored.cloned().collect(),
+        };
+        nothing_unseen(&task, &agreed).await?;
         let before = Before::Task {
             task: task.id.clone(),
         };
         self.stop_secrets(id, &before, accepted).await?;
         let (git, _guard) = self.git_exclusive(id).await?;
-        nothing_unseen(tree, &[]).await?;
+        nothing_unseen(&task, &agreed).await?;
         if let Some(tree) = tree {
             let place = Git::new(&tree.folder);
             if place.status().await?.changed_files() > 0 {
@@ -88,11 +112,11 @@ impl Workspace {
     /// Puts everything back to how it was before the task. A backup stays, but
     /// without other repositories in the folder. `agreed` are those of which
     /// the user knows that they are lost.
-    pub async fn discard_task(&self, id: &str, task: &str, agreed: &[String]) -> Result<Task> {
+    pub async fn discard_task(&self, id: &str, task: &str, agreed: &Agreed) -> Result<Task> {
         let live = self.ended_task(id, task)?;
         let task = live.task();
         let (git, _guard) = self.git_exclusive(id).await?;
-        nothing_unseen(task.tree.as_ref(), agreed).await?;
+        nothing_unseen(&task, agreed).await?;
         if let Some(tree) = &task.tree {
             if tree.folder.is_dir() {
                 Git::new(&tree.folder).keep_for_later().await?;
@@ -170,18 +194,32 @@ async fn others_in(tree: Option<&Tree>) -> Result<Vec<String>> {
     }
 }
 
-/// Refuses to go on when a repository would be lost that the user has not
-/// seen. Changes nothing.
-async fn nothing_unseen(tree: Option<&Tree>, agreed: &[String]) -> Result<()> {
-    let mut found = others_in(tree).await?;
-    found.retain(|name| !agreed.contains(name));
-    if found.is_empty() {
-        return Ok(());
+async fn submodules_in(task: &Task) -> Result<Vec<Loss>> {
+    match &task.tree {
+        Some(tree) if tree.folder.is_dir() => {
+            let there = Git::new(&tree.folder);
+            there.submodule_losses(Some(&task.beginning.files)).await
+        }
+        _ => Ok(Vec::new()),
     }
-    Err(EngineError::new(
-        "task_holds_repositories",
-        found.join("\n"),
-    ))
+}
+
+/// Refuses to go on when something would be lost that the user has not seen.
+/// Changes nothing.
+async fn nothing_unseen(task: &Task, agreed: &Agreed) -> Result<()> {
+    let mut found = others_in(task.tree.as_ref()).await?;
+    found.retain(|name| !agreed.repositories.contains(name));
+    if !found.is_empty() {
+        let names = found.join("\n");
+        return Err(EngineError::new("task_holds_repositories", names));
+    }
+    let mut losses = submodules_in(task).await?;
+    losses.retain(|loss| !agreed.submodules.contains(loss));
+    if !losses.is_empty() {
+        let paths: Vec<String> = losses.into_iter().map(|loss| loss.path).collect();
+        return Err(EngineError::new("task_holds_submodules", paths.join("\n")));
+    }
+    Ok(())
 }
 
 /// Removes what was prepared for a task. Each part for itself: one that cannot

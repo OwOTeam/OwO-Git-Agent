@@ -67,7 +67,8 @@ export async function useTasks(api: Client, on: On, id: string) {
   await on('post', '/tasks/{task}/stop', { task });
   await until(task, 'stopped');
   await on('get', '/tasks/{task}/repositories', { task });
-  await on('post', '/tasks/{task}/discard', { task }, { repositories: [] });
+  expect((await on('get', '/tasks/{task}/submodules', { task })).data).toEqual([]);
+  await on('post', '/tasks/{task}/discard', { task }, { repositories: [], submodules: [] });
   await on('delete', '/tasks/{task}', { task });
   const second = await begin('make something');
   await until(second, 'ready');

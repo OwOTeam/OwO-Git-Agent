@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
+import type { Loss } from '../api/submodules';
 import type { Card, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, announceUsage } from '../lib/changed';
@@ -7,6 +8,7 @@ import { useKept } from '../lib/kept';
 import { sameContent, useResource } from '../lib/useResource';
 import { takeHandover, useHandover } from './handover';
 import { useSecretCheck } from './secrets';
+import { describeLoss } from '../lib/submodules';
 import { useAction, useShell } from './shell';
 
 export const isActive = (state: TaskState) => state === 'working' || state === 'asking';
@@ -115,6 +117,9 @@ export function useTasks(project: Project) {
 
 export type TasksState = ReturnType<typeof useTasks>;
 
+/** The path of something in a folder, in the way of that computer. */
+const inside = (folder: string, path: string) => [folder, ...path.split('/')].join(folder.includes('\\') ? '\\' : '/');
+
 /** One task: what happens, and what the user can do about it. */
 export function useTask(project: Project, id: string, onChanged: () => Promise<void>) {
   const { t } = useI18n();
@@ -168,23 +173,40 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
 
   /** Other repositories in the folder of the task. They go with it, and no branch or backup has them. */
   const others = async (): Promise<string[]> => (task.data?.tree ? api.get(`${base}/repositories`) : []);
+  /** The same for work in submodules that was not pushed. */
+  const losses = async (): Promise<Loss[]> => (task.data?.tree ? api.get(`${base}/submodules`) : []);
 
   const accept = () =>
     act('accept', async () => {
       const tree = task.data?.tree;
       let message = '';
       let accepted: string[] = [];
+      let ignored: Loss[] = [];
       if (tree) {
-        const divider = tree.folder.includes('\\') ? '\\' : '/';
         for (let found = await others(); found.length; found = await others()) {
           const moved = await confirm({
             title: t('task.others_title'),
             lines: [t('task.others_text'), t('task.others_way')],
             // The whole path, because the user has to go there.
-            items: found.map((name) => [tree.folder, ...name.split('/')].join(divider)),
+            items: found.map((name) => inside(tree.folder, name)),
             confirm: t('task.others_moved'),
           });
           if (!moved) return;
+        }
+        const shown = (loss: Loss) => describeLoss(t, { ...loss, path: inside(tree.folder, loss.path) });
+        for (let found = await losses(); found.length; found = await losses()) {
+          const open = found.filter((loss) => loss.commits || loss.files || loss.backups);
+          // Nobody can push what Git ignores, so this is only a question.
+          ignored = open.length ? [] : found;
+          const go = await confirm({
+            title: t(open.length ? 'task.submodules_title' : 'task.ignored_title'),
+            lines: open.length ? [t('task.submodules_text'), t('task.submodules_way')] : [t('task.ignored_text')],
+            items: (open.length ? open : found).map(shown),
+            confirm: t(open.length ? 'task.submodules_pushed' : 'task.ignored_go'),
+            danger: !open.length,
+          });
+          if (!go) return;
+          if (!open.length) break;
         }
         const seen = await check(project, { before: 'task', task: id });
         if (!seen) return;
@@ -199,30 +221,32 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
         if (!answer) return;
         message = answer.text;
       }
-      await api.post(`${base}/accept`, { message, accepted });
+      await api.post(`${base}/accept`, { message, accepted, submodules: ignored });
       announce(project.id);
       notify({ tone: 'ok', title: t(tree ? 'task.accepted_branch' : 'task.accepted', { branch: tree?.branch ?? '' }) });
     });
   /** Asks and takes everything back. `false` if there is something new to ask about. */
   const takeBack = async () => {
     const repositories = await others();
+    const submodules = await losses();
     const files = (changes.data?.files ?? []).map((file) => file.path).filter((path) => !repositories.includes(path));
     const lists = [
       { title: t('task.others_lost'), items: repositories },
+      { title: t('task.submodules_lost'), items: submodules.map((loss) => describeLoss(t, loss)) },
       { title: t('task.changes', { count: files.length }), items: files },
     ].filter(({ items }) => items.length);
     const agreed = await confirm({
       title: t('task.discard_title'),
       lines: [t(task.data?.tree ? 'task.discard_tree' : 'task.discard_text')],
-      ...(repositories.length ? { groups: lists } : { items: changes.data && files }),
+      ...(repositories.length || submodules.length ? { groups: lists } : { items: changes.data && files }),
       confirm: t('task.discard'),
       danger: true,
     });
     if (!agreed) return true;
     try {
-      await api.post(`${base}/discard`, { repositories });
+      await api.post(`${base}/discard`, { repositories, submodules });
     } catch (error) {
-      if (toApiError(error).code === 'task_holds_repositories') return false;
+      if (['task_holds_repositories', 'task_holds_submodules'].includes(toApiError(error).code)) return false;
       throw error;
     }
     announce(project.id);

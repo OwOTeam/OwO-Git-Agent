@@ -277,7 +277,8 @@
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求。没等到回答任务就结束的，`allowed` 是 `false`，`unanswered` 是 `true` |
 | `GET …/{task}/changes`、`…/diff` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
 | `GET …/{task}/repositories` | 任务自己的文件夹里别的 Git 仓库，不含被忽略的。它们进不了分支，也不在备份里 |
-| `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。撤回可以在 `repositories` 里带上用户同意丢掉的那几个，多出来的仍然拒绝 |
+| `GET …/{task}/submodules` | 任务自己的文件夹里，子模块有哪些内容别处没有：`[{ path, commits, files, backups, ignored, more_ignored, state }]`，也就是没推送的提交、没提交的文件、备份和忽略的文件。`state` 是看到的状态，同意丢掉时原样带回。没有就是空的 |
+| `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些 |
 | `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份 |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体有没有接上本程序的工具；接上；断开 |
 | `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答 |

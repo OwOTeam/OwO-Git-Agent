@@ -70,7 +70,7 @@ pub use signing::{SigningChange, SigningState};
 pub use skill_pack::{PackCheck, PackDone};
 pub use storage::{StorageView, Worktree};
 pub use talk::TalkPage;
-pub use tasks::{NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
+pub use tasks::{Agreed, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;
 pub use tools::{Caller, TOOLS, Tool, explain};
 pub use updates::{Outcome, UpdateNews};

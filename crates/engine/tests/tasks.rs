@@ -13,6 +13,7 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::model::{AgentPolicy, AiPolicy};
 use owo_git_domain::quota::Level;
 use owo_git_domain::task::{Check, Outcome, Permission, State, Step};
+use owo_git_engine::EngineError;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{NewTask, Task, Workspace};
 
@@ -61,6 +62,11 @@ impl Fixture {
         self.workspace.begin_task(&self.id, new).await.unwrap()
     }
 
+    async fn accept(&self, task: &str, message: &str) -> Result<Task, EngineError> {
+        let own = &self.workspace;
+        own.accept_task(&self.id, task, message, &[], &[]).await
+    }
+
     async fn until(&self, task: &str, state: State) -> Task {
         for _ in 0..1500 {
             let now = self.workspace.task(&self.id, task).unwrap();
@@ -100,7 +106,7 @@ async fn asks_before_it_writes_and_goes_on_later() {
     // Only one at a time in the same folder, and nothing is taken over yet.
     let second = all.workspace.begin_task(&all.id, new("again")).await;
     assert_eq!(second.unwrap_err().code, "task_running");
-    let early = all.workspace.accept_task(&all.id, &task.id, "", &[]).await;
+    let early = all.accept(&task.id, "").await;
     assert_eq!(early.unwrap_err().code, "task_running");
 
     let answer = all.workspace.answer_task(&all.id, &task.id, id, true);
@@ -191,7 +197,10 @@ async fn stops_and_takes_everything_back() {
     all.repo.write("file.txt", "by the agent\n");
     all.workspace.stop_task(&all.id, &task.id).await.unwrap();
     all.until(&task.id, State::Stopped).await;
-    let gone = all.workspace.discard_task(&all.id, &task.id, &[]).await;
+    let gone = all
+        .workspace
+        .discard_task(&all.id, &task.id, &Default::default())
+        .await;
     assert_eq!(gone.unwrap().state, State::Discarded);
     assert_eq!(all.repo.read("file.txt"), "a\nb\nc\n");
     assert_eq!(all.repo.read("mine.txt"), "mine\n");
@@ -222,10 +231,7 @@ async fn a_folder_of_its_own_becomes_a_branch() {
     assert!(!all.repo.path.join("made.txt").exists());
     let tree = ready.tree.unwrap();
     assert!(tree.branch.starts_with("task/make-it-"));
-    all.workspace
-        .accept_task(&all.id, &task.id, "feat: make it", &[])
-        .await
-        .unwrap();
+    all.accept(&task.id, "feat: make it").await.unwrap();
     assert!(!tree.folder.exists());
     assert_eq!(
         all.repo.git(&["log", "-1", "--format=%s", &tree.branch]),
@@ -251,10 +257,7 @@ async fn pushes_only_when_allowed() {
             })
             .await;
         assert_eq!(last_words(&all.until(&task.id, State::Ready).await), words);
-        all.workspace
-            .accept_task(&all.id, &task.id, "", &[])
-            .await
-            .unwrap();
+        all.accept(&task.id, "").await.unwrap();
     }
 }
 
@@ -350,7 +353,7 @@ async fn a_failed_check_sends_the_agent_back_but_not_for_ever() {
     // Only what the user said is shown as said by the user.
     let said = |step: &&Step| matches!(step, Step::User { .. });
     assert_eq!(ready.steps.iter().filter(said).count(), 1);
-    let accept = all.workspace.accept_task(&all.id, &task.id, "", &[]).await;
+    let accept = all.accept(&task.id, "").await;
     accept.unwrap();
 
     let task = all.begin(checked("go", "false", 1)).await;

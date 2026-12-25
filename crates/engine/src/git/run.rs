@@ -124,6 +124,11 @@ impl Git {
         if let Some(index) = &self.index {
             command.env("GIT_INDEX_FILE", index);
         }
+        if self.history {
+            command
+                .env("GIT_DIR", &self.path)
+                .env("GIT_WORK_TREE", &self.path);
+        }
         if self.cut_off {
             command
                 .env("GIT_ALLOW_PROTOCOL", "none")

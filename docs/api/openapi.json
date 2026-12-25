@@ -10592,11 +10592,54 @@
     }
    }
   },
+  "/projects/{id}/tasks/{task}/submodules": {
+   "get": {
+    "summary": "Work in submodules that would be lost with the task's own folder",
+    "operationId": "getProjectsIdTasksTaskSubmodules",
+    "description": "The history of a submodule is kept with the folder. Lists commits that were not pushed, files with changes, backups and ignored files. Empty if the task works in the project itself",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SubmoduleLoss"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/tasks/{task}/accept": {
    "post": {
     "summary": "Take the result over",
     "operationId": "postProjectsIdTasksTaskAccept",
-    "description": "With a folder of its own, the result is a branch afterwards and the folder is deleted. Refused with `task_holds_repositories` while another Git repository is in that folder",
+    "description": "With a folder of its own, the result is a branch afterwards and the folder is deleted. Refused with `task_holds_repositories` while another Git repository is in that folder, and with `task_holds_submodules` while a submodule there has work that was not pushed. Files that Git ignores in a submodule can be agreed to with `submodules`",
     "parameters": [
      {
       "name": "id",
@@ -10637,6 +10680,13 @@
            "type": "string"
           },
           "description": "Findings of the secret check that the user has seen and accepts"
+         },
+         "submodules": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/SubmoduleLoss"
+          },
+          "description": "Submodules in which only ignored files are lost, as they were shown"
          }
         }
        }
@@ -10664,7 +10714,7 @@
    "post": {
     "summary": "Put everything back to how it was before the task",
     "operationId": "postProjectsIdTasksTaskDiscard",
-    "description": "A backup stays, without other Git repositories in the task's own folder",
+    "description": "A backup stays, without other Git repositories and the history of submodules in the task's own folder",
     "parameters": [
      {
       "name": "id",
@@ -10701,6 +10751,13 @@
            "type": "string"
           },
           "description": "Other Git repositories in the task's own folder that the user has seen and agrees to lose. With any more than these, it is refused with `task_holds_repositories`"
+         },
+         "submodules": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/SubmoduleLoss"
+          },
+          "description": "Work in submodules that the user has seen and agrees to lose, as in `/submodules` of the task. With any more than this, it is refused with `task_holds_submodules`"
          }
         }
        }
@@ -19942,6 +19999,53 @@
        "type": "string"
       },
       "description": "Where copies with changes of the user are now"
+     }
+    }
+   },
+   "SubmoduleLoss": {
+    "type": "object",
+    "description": "What is lost together with the folder of a submodule, because it is nowhere else",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "commits",
+     "files",
+     "backups",
+     "ignored",
+     "more_ignored",
+     "state"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "commits": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Never pushed, as far as this computer knows"
+     },
+     "files": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "With changes, and new ones"
+     },
+     "backups": {
+      "type": "integer",
+      "description": "Backups that this program made of it, with something no server has"
+     },
+     "ignored": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "What Git ignores there. At most 20 names"
+     },
+     "more_ignored": {
+      "type": "boolean"
+     },
+     "state": {
+      "type": "string",
+      "description": "Identifies what was seen. Send it back unchanged to agree to the loss"
      }
     }
    }

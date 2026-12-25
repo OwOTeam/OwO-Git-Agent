@@ -42,6 +42,7 @@ pub mod skill;
 pub mod skill_pack;
 pub mod status;
 pub mod storage;
+pub mod submodule;
 pub mod task;
 pub mod tidy;
 pub mod time;

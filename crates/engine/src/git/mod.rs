@@ -29,6 +29,7 @@ mod search;
 mod signature;
 mod snapshot;
 mod submodule_conflict;
+mod submodule_loss;
 mod sync;
 mod tag;
 mod worktree;
@@ -65,6 +66,8 @@ pub struct Git {
     index: Option<PathBuf>,
     /// A copy for a trial: nothing may leave the computer or come from outside.
     cut_off: bool,
+    /// `path` is only the history. The folder that belongs to it can be gone.
+    history: bool,
 }
 
 impl Git {
@@ -73,6 +76,16 @@ impl Git {
             path: path.into(),
             index: None,
             cut_off: false,
+            history: false,
+        }
+    }
+
+    /// The history of a submodule, for what needs no files. By itself, Git
+    /// refuses to read one as long as its folder is missing.
+    pub fn of_history(storage: impl Into<PathBuf>) -> Self {
+        Git {
+            history: true,
+            ..Git::new(storage)
         }
     }
 

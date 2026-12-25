@@ -151,6 +151,9 @@ async fn a_task_with_its_own_folder_has_it_too() {
     assert!(!format!("{changes:?}").contains(NAME));
     // The link is not in the way when the folder goes, and leads to a copy
     // that others still need.
-    workspace.discard_task(id, &task.id, &[]).await.unwrap();
+    workspace
+        .discard_task(id, &task.id, &Default::default())
+        .await
+        .unwrap();
     assert!(!tree.exists() && copy.join("SKILL.md").is_file());
 }

@@ -152,4 +152,9 @@ pub(super) const CODES: &[Code] = &[
         "unknown_mcp_server",
         "The MCP server is not on the list",
     ),
+    code(
+        20_841,
+        "task_holds_submodules",
+        "Submodules in the folder of the task have commits or files that are nowhere else",
+    ),
 ];

@@ -92,3 +92,45 @@ test('another repository is deleted with a task only after it was shown', async 
   expect(existsSync(folder)).toBe(false);
   expect(repo.git('branch', '--list', 'task/*')).toBe('');
 });
+
+/** A task whose folder has a submodule. The folder of the server is on this computer. */
+async function withSubmodule(page: Page, world: World) {
+  const shown = await ready(page, world);
+  const server = join(world.folder, 'icons.git');
+  shown.repo.git('clone', '-q', '--bare', '.', server);
+  const git = (folder: string) => (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Agent', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', '-c', 'protocol.file.allow=always', ...args], { cwd: folder, encoding: 'utf8' }).trim();
+  git(shown.folder)('submodule', '--quiet', 'add', server, 'icons');
+  const place = join(shown.folder, 'icons');
+  return { ...shown, place, inside: git(place) };
+}
+
+test('work in a submodule is not lost with the folder of a task', async ({ page, world, ui }) => {
+  const { folder, place, inside, branch } = await withSubmodule(page, world);
+  inside('commit', '-q', '--allow-empty', '-m', 'mine');
+  writeFileSync(join(inside('rev-parse', '--absolute-git-dir'), 'info/exclude'), '.env\n');
+  writeFileSync(join(place, '.env'), 'KEY=1\n');
+  await page.getByRole('button', { name: 'Take back' }).click();
+  const question = page.getByRole('dialog', { name: 'Take back everything this task did?' });
+  const lost = question.getByRole('list', { name: /^Work in submodules .*not in the backup/ });
+  await expect(lost.getByRole('listitem')).toHaveText(['icons: 1 commit not pushed · ignored files: .env']);
+  await check(page, `${ui}-task-submodule-discard`);
+  await question.getByRole('button', { name: 'Cancel' }).click();
+
+  // Whoever takes the result over has to push it first.
+  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  const wait = page.getByRole('dialog', { name: 'Push the work in the submodules first' });
+  await expect(wait.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await check(page, `${ui}-task-submodule-accept`);
+  inside('push', '-q', 'origin', 'HEAD:refs/heads/mine');
+  await wait.getByRole('button', { name: 'Pushed, go on' }).click();
+  const ignored = page.getByRole('dialog', { name: 'Ignored files in submodules are deleted, too' });
+  await expect(ignored.getByRole('listitem')).toHaveText([`${place}: ignored files: .env`]);
+  await check(page, `${ui}-task-submodule-ignored`);
+  await ignored.getByRole('button', { name: 'Not needed, go on' }).click();
+  const last = page.getByRole('dialog', { name: 'Accept the result?' });
+  await last.getByRole('textbox').fill('feat: make something');
+  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.getByText(`The result is on ${branch}`)).toBeVisible();
+  expect(existsSync(folder)).toBe(false);
+});

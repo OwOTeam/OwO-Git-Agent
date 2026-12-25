@@ -14,6 +14,16 @@ use super::MOST_FILES;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 
+/// Stands for all that somebody has seen.
+pub(crate) fn stamp(seen: &[Vec<u8>]) -> String {
+    let mut digest = Sha256::new();
+    for part in seen {
+        digest.update((part.len() as u64).to_le_bytes());
+        digest.update(part);
+    }
+    URL_SAFE_NO_PAD.encode(digest.finalize())
+}
+
 impl Git {
     /// Stands for the state of the repository. It is another one as soon as a
     /// branch, a tag, a stash or the list of changed files is different.
@@ -27,12 +37,11 @@ impl Git {
         ];
         let status = ["status", "--porcelain=v2", "-z", "--branch"];
         let stashes = ["stash", "list", "--format=%H"];
-        let mut digest = Sha256::new();
+        let mut seen = Vec::new();
         for args in [&refs[..], &status, &stashes] {
-            digest.update(self.run(args).await?);
-            digest.update([0]);
+            seen.push(self.run(args).await?);
         }
-        Ok(URL_SAFE_NO_PAD.encode(digest.finalize()))
+        Ok(stamp(&seen))
     }
 
     /// Refuses if the user agreed to something in another state. Call it after

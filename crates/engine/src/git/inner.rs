@@ -85,7 +85,7 @@ fn others_in(root: &Path, submodules: &Path) -> Vec<String> {
 
 /// Where the repository of a folder is. A further folder and a submodule only
 /// have a file that says it.
-fn own_storage(folder: &Path) -> Option<PathBuf> {
+pub(super) fn own_storage(folder: &Path) -> Option<PathBuf> {
     let own = folder.join(".git");
     if own.is_dir() {
         return Some(own);

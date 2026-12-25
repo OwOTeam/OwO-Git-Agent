@@ -11,6 +11,8 @@ mod copy;
 mod moment;
 mod stage;
 
+pub(crate) use moment::stamp;
+
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::git_command::{Effect, Operation, Parts, effect, parts};

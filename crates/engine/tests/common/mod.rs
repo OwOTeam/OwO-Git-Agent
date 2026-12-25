@@ -5,6 +5,8 @@ pub mod asking;
 pub mod hub;
 pub mod pack;
 pub mod server;
+#[cfg(unix)]
+pub mod task_folder;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

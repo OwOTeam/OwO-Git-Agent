@@ -5,9 +5,10 @@ use axum::extract::{Path, Query, State};
 use axum::routing::{get, post, put};
 use owo_git_domain::board::Agent;
 use owo_git_domain::diff::FileDiff;
+use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
-    NewTask, PlanChange, PlanView, Task, TaskChanges, TaskSummary, ToolsView,
+    Agreed, NewTask, PlanChange, PlanView, Task, TaskChanges, TaskSummary, ToolsView,
 };
 use serde::Deserialize;
 
@@ -26,6 +27,7 @@ pub fn routes() -> Router<App> {
             "/projects/{id}/tasks/{task}/repositories",
             get(repositories),
         )
+        .route("/projects/{id}/tasks/{task}/submodules", get(submodules))
         .route("/projects/{id}/tasks/{task}/accept", post(accept))
         .route("/projects/{id}/tasks/{task}/discard", post(discard))
         .route("/plans", get(plans))
@@ -127,6 +129,9 @@ struct Acceptance {
     /// Findings the user has seen and accepts.
     #[serde(default)]
     accepted: Vec<String>,
+    /// Submodules with files that Git ignores, which the user can do without.
+    #[serde(default)]
+    submodules: Vec<Loss>,
 }
 
 async fn accept(
@@ -134,8 +139,14 @@ async fn accept(
     Path((id, task)): Place,
     Json(body): Json<Acceptance>,
 ) -> Reply<Task> {
-    let Acceptance { message, accepted } = body;
-    let done = app.workspace.accept_task(&id, &task, &message, &accepted);
+    let Acceptance {
+        message,
+        accepted,
+        submodules,
+    } = body;
+    let done = app
+        .workspace
+        .accept_task(&id, &task, &message, &accepted, &submodules);
     reply(done.await?)
 }
 
@@ -144,21 +155,16 @@ async fn repositories(State(app): State<App>, Path((id, task)): Place) -> Reply<
     reply(app.workspace.task_repositories(&id, &task).await?)
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Farewell {
-    /// Other repositories the user has seen and agrees to lose.
-    #[serde(default)]
-    repositories: Vec<String>,
+async fn submodules(State(app): State<App>, Path((id, task)): Place) -> Reply<Vec<Loss>> {
+    reply(app.workspace.task_submodules(&id, &task).await?)
 }
 
 async fn discard(
     State(app): State<App>,
     Path((id, task)): Place,
-    Json(body): Json<Farewell>,
+    Json(agreed): Json<Agreed>,
 ) -> Reply<Task> {
-    let done = app.workspace.discard_task(&id, &task, &body.repositories);
-    reply(done.await?)
+    reply(app.workspace.discard_task(&id, &task, &agreed).await?)
 }
 
 #[derive(Deserialize)]
