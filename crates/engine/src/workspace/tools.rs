@@ -1,5 +1,5 @@
 //! What agents may use of this program (ADR-0024). Everything only reads,
-//! except for `approve`, which asks the user.
+//! except for `approve` and `request_git`, which ask the user.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::assistant::facts;
 use super::lookups::{COMMITS, DISK_USAGE, LINE_HISTORY, SHOW_COMMIT};
+use super::requests::REQUEST;
 use super::tasks::Task;
 use super::{Workspace, lock};
 use crate::agents::subject;
@@ -37,6 +38,8 @@ pub enum Kind {
     Text,
     Number,
     Flag,
+    /// Several texts.
+    List,
 }
 
 pub(super) const PATH: &str = "Path from the top of the project, such as src/main.rs";
@@ -47,6 +50,15 @@ pub(super) const fn text(name: &'static str, about: &'static str, needed: bool) 
         about,
         kind: Kind::Text,
         needed,
+    }
+}
+
+pub(super) const fn list(name: &'static str, about: &'static str) -> Argument {
+    Argument {
+        name,
+        about,
+        kind: Kind::List,
+        needed: true,
     }
 }
 
@@ -103,8 +115,12 @@ impl Tool {
                 Kind::Text => "string",
                 Kind::Number => "integer",
                 Kind::Flag => "boolean",
+                Kind::List => "array",
             };
-            let field = json!({ "type": kind, "description": argument.about });
+            let mut field = json!({ "type": kind, "description": argument.about });
+            if argument.kind == Kind::List {
+                field["items"] = json!({ "type": "string" });
+            }
             (argument.name.to_owned(), field)
         });
         let needed = self.arguments.iter().filter(|argument| argument.needed);
@@ -188,7 +204,12 @@ impl Workspace {
         Some(Caller::Task(TaskCaller(live)))
     }
 
-    pub async fn use_tool(&self, caller: &Caller, name: &str, input: &Value) -> Result<String> {
+    pub async fn use_tool(
+        self: &Arc<Self>,
+        caller: &Caller,
+        name: &str,
+        input: &Value,
+    ) -> Result<String> {
         match caller {
             Caller::Task(TaskCaller(live)) if name == "approve" => self.approve(live, input).await,
             Caller::Task(TaskCaller(live)) => {
@@ -201,7 +222,18 @@ impl Workspace {
             Caller::Outside(visitor) => {
                 let folder = Path::new(input["folder"].as_str().unwrap_or_default());
                 let (repo, place) = self.place_around(folder).unzip();
-                let refused = self.refuses_outside(repo.as_ref());
+                let asks = name == REQUEST.name;
+                let refused = self.refuses_outside(repo.as_ref()).or_else(|| {
+                    let stopped = asks && !self.may_ask(repo.as_ref()?, visitor);
+                    stopped.then_some("agent_stopped")
+                });
+                if asks
+                    && refused.is_none()
+                    && let (Some(repo), Some(place)) = (&repo, &place)
+                {
+                    let git = Git::new(&place.path);
+                    return self.request_git(visitor, repo, git, input).await;
+                }
                 let call = self.note_visit(visitor, repo.as_ref(), name, refused);
                 let (repo, place) = match (repo.zip(place), refused) {
                     (Some(both), None) => both,

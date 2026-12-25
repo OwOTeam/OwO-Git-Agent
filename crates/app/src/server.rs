@@ -71,6 +71,7 @@ impl Server {
             workspace.close_all_terminals();
             workspace.stop_all_tasks();
             workspace.drop_questions();
+            workspace.close_requests();
             workspace.stop_looking_back();
             told.notify_one();
         });

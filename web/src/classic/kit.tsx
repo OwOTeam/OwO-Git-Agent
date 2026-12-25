@@ -19,7 +19,9 @@ const TONES = {
 
 /** The shared parts in OwO style. */
 export const kit: Kit = {
-  Button: ({ kind, label, ...rest }) => <Button tone={kind ?? 'plain'} aria-label={label} {...rest} />,
+  Button: ({ kind, label, first, ...rest }) => (
+    <Button tone={kind ?? 'plain'} aria-label={label} data-focus={first || undefined} {...rest} />
+  ),
   IconButton,
   Window: ({ wide, ...rest }) => <Dialog size={wide ? 'large' : 'medium'} {...rest} />,
   Empty,

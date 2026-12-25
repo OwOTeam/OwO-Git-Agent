@@ -33,6 +33,27 @@
   see in advance what it will do.
 - Commands that only look (`status`, `log`, `diff`, `show`) are never held.
 
+## Ask for a Git command with `request_git`
+
+With this tool the user sees a preview in the program, and the program carries the command out. Prefer it for what the
+user would want to see first: merge, rebase, push, reset, deleting a branch. Commits they have already allowed can stay
+plain Git.
+
+- One command per request, as a list of words without `git`: `["merge", "--no-ff", "topic"]`. No shell, and only common
+  commands and options. The answer says why something is not possible.
+- Do not change the project while you wait. If the result would be different, the user has to look again.
+
+| The answer begins with | It means | Do |
+| --- | --- | --- |
+| `Done. The user agreed.` | It is done | Go on. Do not run the command yourself |
+| `The user agreed, but Git could not do it.` | See `git_said` | Repair the cause, then ask again |
+| `The user looked at it and said no.` | Nothing was done | Follow the reason they wrote. Without one, talk to them first |
+| `Nobody answered in time.` | Nothing was done, and the request is over | Say what you wanted. Ask again only when they are there |
+| `The user does not want this agent to ask` | You were stopped in this project | Do not ask again, and do not do it another way |
+| No answer, or the connection broke off | It may have been done | Look at `project_status` before anything else |
+
+What was refused here must not be done in your own terminal either.
+
 ## Push, CI and releases
 
 - Push only when the user says so. Collect finished work and push once: every push starts CI.

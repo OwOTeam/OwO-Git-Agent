@@ -170,4 +170,8 @@ export interface ConnectedTools {
   /** Whether the agent is on this computer. */
   installed: boolean;
   connected: boolean;
+  /** Seconds the user has to answer a request of this agent. */
+  waits: number | null;
+  /** It gives up too early, and that can be changed. */
+  is_hasty: boolean;
 }

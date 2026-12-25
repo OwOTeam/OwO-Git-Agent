@@ -6,14 +6,25 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use owo_git_domain::board::Agent;
+use owo_git_domain::requests::{WANTED_LIMIT, patience};
+use owo_git_domain::visits::Visitor;
 use serde::Serialize;
+use serde_json::Value;
+use toml_edit::{DocumentMut, value};
 
 use super::Workspace;
 use crate::agents::{Pushing, command};
 use crate::error::{EngineError, Result};
+use crate::skills::replace;
+use crate::talks::folder_of;
 
 const NAME: &str = "owo-git-agent";
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// In the settings of Codex.
+const LIMIT: &str = "tool_timeout_sec";
+/// Claude Code waits for hours, but gives up after half an hour in which it
+/// hears nothing (documentation of 2026-12-25).
+const CLAUDE_GIVES_UP: u64 = 30 * 60;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ToolsView {
@@ -21,6 +32,10 @@ pub struct ToolsView {
     /// Whether the agent is on this computer.
     pub installed: bool,
     pub connected: bool,
+    /// Seconds the user has to answer a request of this agent.
+    pub waits: Option<u64>,
+    /// Its settings let it give up on a tool too early, and that can be changed.
+    pub is_hasty: bool,
 }
 
 impl Workspace {
@@ -28,10 +43,16 @@ impl Workspace {
         let ask = async |agent| {
             let known = self.tell(agent, &["mcp", "get", NAME]).await;
             let missing = |error: &EngineError| error.code == "agent_not_found";
+            let limit = match known.is_ok() {
+                true => Some(self.limit_of(agent).await),
+                false => None,
+            };
             ToolsView {
                 agent,
                 installed: !known.as_ref().is_err_and(missing),
                 connected: known.is_ok(),
+                waits: limit.map(patience),
+                is_hasty: limit.is_some_and(|limit| limit.is_none_or(|limit| limit < WANTED_LIMIT)),
             }
         };
         let (codex, claude) = tokio::join!(ask(Agent::Codex), ask(Agent::Claude));
@@ -48,7 +69,55 @@ impl Workspace {
             args.extend(["--scope", "user"]);
         }
         args.extend([NAME, "--", &program, "mcp"]);
-        self.tell(agent, &args).await
+        self.tell(agent, &args).await?;
+        if agent == Agent::Codex
+            && let Err(error) = self.wait_longer(agent).await
+        {
+            // It works, only with less time for the user to answer.
+            tracing::warn!(code = error.code, "the limit of an agent stays as it was");
+        }
+        Ok(())
+    }
+
+    /// How long an agent that calls itself this way waits for the user.
+    pub(super) async fn patience_with(&self, visitor: &Visitor) -> u64 {
+        patience(match visitor.name.as_deref() {
+            Some("Claude Code") => self.limit_of(Agent::Claude).await,
+            Some("Codex") => self.limit_of(Agent::Codex).await,
+            _ => None,
+        })
+    }
+
+    /// Seconds after which an agent gives up on a tool of this program. `None`
+    /// if it does not say.
+    async fn limit_of(&self, agent: Agent) -> Option<u64> {
+        if agent == Agent::Claude {
+            return Some(CLAUDE_GIVES_UP);
+        }
+        let said = self.hear(agent, &["mcp", "get", NAME, "--json"]).await;
+        let entry: Value = serde_json::from_str(&said.ok()?).ok()?;
+        entry[LIMIT].as_f64().map(|seconds| seconds as u64)
+    }
+
+    /// Codex gives up on a tool after a minute, and `codex mcp add` cannot say
+    /// otherwise. So this is the one line of its settings that is written here,
+    /// in the entry of this program.
+    pub async fn wait_longer(&self, agent: Agent) -> Result<()> {
+        let folder = folder_of(&self.home, agent);
+        let file = folder.filter(|_| agent == Agent::Codex);
+        let file = file.ok_or_else(|| EngineError::new("bad_request", "agent"))?;
+        let file = file.join("config.toml");
+        let _alone = self.skill_lock.lock().await;
+        let unreadable =
+            || EngineError::new("skill_settings_unreadable", file.display().to_string());
+        let before = std::fs::read_to_string(&file).map_err(|_| unreadable())?;
+        replace(&file, &with_limit(&before).ok_or_else(unreadable)?)?;
+        if self.limit_of(agent).await == Some(WANTED_LIMIT) {
+            return Ok(());
+        }
+        // With a value it does not understand, Codex would not start at all.
+        replace(&file, &before)?;
+        Err(EngineError::new("agent_failed", LIMIT))
     }
 
     pub async fn disconnect_tools(&self, agent: Agent) -> Result<()> {
@@ -61,6 +130,10 @@ impl Workspace {
     }
 
     async fn tell(&self, agent: Agent, args: &[&str]) -> Result<()> {
+        self.hear(agent, args).await.map(|_| ())
+    }
+
+    async fn hear(&self, agent: Agent, args: &[&str]) -> Result<String> {
         // Not in a project, which could have settings of its own.
         let folder = &self.home.data;
         std::fs::create_dir_all(folder)?;
@@ -68,7 +141,7 @@ impl Workspace {
         command
             .args(args)
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         let output = tokio::time::timeout(TIMEOUT, command.output()).await;
@@ -79,9 +152,51 @@ impl Workspace {
                 _ => EngineError::new("agent_failed", error.to_string()),
             })?;
         if output.status.success() {
-            return Ok(());
+            return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
         }
         let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         Err(EngineError::new("agent_failed", said))
+    }
+}
+
+/// Only the one line in the entry of this program is different. `None` if there
+/// is no such entry, or if the file cannot be read.
+fn with_limit(text: &str) -> Option<String> {
+    let mut content: DocumentMut = text.parse().ok()?;
+    let entry = content.get_mut("mcp_servers")?.get_mut(NAME)?;
+    let entry = entry.as_table_like_mut()?;
+    entry.insert(LIMIT, value(i64::try_from(WANTED_LIMIT).ok()?));
+    Some(content.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn changes_one_line_of_the_settings() {
+        let text = "# Mine\nmodel = \"x\" # why\n\n[mcp_servers.other]\ncommand = \"a\"\n\n\
+                    [mcp_servers.owo-git-agent]\ncommand = \"b\"\nargs = [\"mcp\"]\n\n[tui]\nx = 1\n";
+        let changed = with_limit(text).unwrap();
+        let expected = text.replace("[\"mcp\"]\n", "[\"mcp\"]\ntool_timeout_sec = 600\n");
+        assert_eq!(changed, expected);
+        // Once more, or over another value, there is still one line.
+        assert_eq!(with_limit(&changed).unwrap(), expected);
+        let other = expected.replace("= 600", "= 30.5");
+        assert_eq!(with_limit(&other).unwrap(), expected);
+        // In one line, as some people write it.
+        let short = "mcp_servers.owo-git-agent = { command = \"b\" }\n";
+        assert!(
+            with_limit(short)
+                .unwrap()
+                .contains("tool_timeout_sec = 600")
+        );
+    }
+
+    #[test]
+    fn leaves_what_it_does_not_understand() {
+        for text in ["", "a = ", "[mcp_servers.other]\n", "mcp_servers = 3\n"] {
+            assert_eq!(with_limit(text), None, "{text}");
+        }
     }
 }

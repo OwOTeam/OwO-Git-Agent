@@ -3,6 +3,8 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::TestRepo;
 use owo_git_domain::model::AiPolicy;
 use owo_git_domain::visits::Visitor;
@@ -14,7 +16,7 @@ use serde_json::json;
 async fn tools_see_only_the_project_they_are_used_in() {
     let repo = TestRepo::new();
     let home = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = Arc::new(Workspace::open(Home::isolated_in(home.path())).unwrap());
     let mut entry = workspace.add(&repo.path).await.unwrap();
     assert!(workspace.task_caller("").is_none());
     let user = Caller::Outside(Visitor::default());

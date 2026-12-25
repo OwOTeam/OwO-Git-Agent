@@ -65,7 +65,7 @@ use tokio::sync::Notify;
 use tokio_util::task::TaskTracker;
 use tracing::Instrument;
 
-pub use mcp::{CLIENT, CONNECTION, general, said};
+pub use mcp::{Audience, CLIENT, CONNECTION, general, said};
 
 use crate::access::{Access, check_address, require_token};
 use crate::client::APP_NAME;
@@ -183,8 +183,12 @@ pub fn router(app: App) -> Router {
 ///
 /// Normally a handler is dropped when the browser goes away, and Git would be
 /// killed in the middle of a commit or rebase.
+///
+/// The tools for agents outside only look at something, or wait for the user
+/// before Git gets a task of its own. If the agent goes, they have to end.
 async fn finish_changes(State(app): State<App>, request: Request, next: Next) -> Response {
-    if request.method() == Method::GET {
+    let is_tool = request.uri().path().ends_with("/mcp") && app.access.accepts(request.headers());
+    if request.method() == Method::GET || is_tool {
         return next.run(request).await;
     }
     match app.work.spawn(next.run(request).in_current_span()).await {

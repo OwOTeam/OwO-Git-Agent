@@ -93,6 +93,16 @@ pub(super) const CODES: &[Code] = &[
         "agents_paused",
         "The user has paused the tools for agents in OwO! Git Agent",
     ),
+    code(
+        10_881,
+        "agent_stopped",
+        "The user does not want this agent to ask for Git commands in this project again",
+    ),
+    code(
+        10_882,
+        "too_many_requests",
+        "Another request is still waiting for the user",
+    ),
     // 2: the request
     code(
         20_001,
@@ -216,5 +226,10 @@ pub(super) const CODES: &[Code] = &[
         20_951,
         "queue_not_yours",
         "The command belongs to another folder",
+    ),
+    code(
+        20_880,
+        "request_over",
+        "The agent does not wait for an answer any more",
     ),
 ];

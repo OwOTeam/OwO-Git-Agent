@@ -44,6 +44,15 @@ struct Places {
     codex: Option<PathBuf>,
 }
 
+/// Where an agent keeps its settings and conversations.
+pub(crate) fn folder_of(home: &Home, agent: Agent) -> Option<PathBuf> {
+    let places = Places::locate(home);
+    match agent {
+        Agent::Claude => places.claude,
+        Agent::Codex => places.codex,
+    }
+}
+
 impl Places {
     fn locate(home: &Home) -> Self {
         if home.isolated {

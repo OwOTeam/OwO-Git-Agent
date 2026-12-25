@@ -26,6 +26,7 @@ pub(super) struct Seen {
     /// Stands for everything the command depends on.
     basis: String,
     secrets: Option<Traces>,
+    branch: Option<String>,
     /// `None` if the user does not want to see it.
     pub rehearsal: Option<Box<Rehearsal>>,
 }
@@ -74,8 +75,18 @@ impl Proposal {
         }))
     }
 
+    pub fn args(&self) -> &[String] {
+        &self.wish.args
+    }
+
     pub fn written(&self) -> String {
         written(&self.wish.args)
+    }
+}
+
+impl Seen {
+    pub fn branch(&self) -> Option<&str> {
+        self.branch.as_deref()
     }
 }
 
@@ -102,6 +113,7 @@ impl Workspace {
         Ok(Seen {
             basis,
             secrets,
+            branch: git.status().await?.branch,
             rehearsal,
         })
     }

@@ -240,7 +240,8 @@ async fn tools_know_the_project_of_a_folder() {
     world.workspace.update(allowed).unwrap();
     let there = json!({ "folder": Path::new(&entry.path).join("deeper") });
     let agent = Caller::Outside(Visitor::default());
-    let status = world.workspace.use_tool(&agent, "project_status", &there);
+    let workspace = std::sync::Arc::new(world.workspace);
+    let status = workspace.use_tool(&agent, "project_status", &there);
     let status = status.await.unwrap();
     assert!(status.contains("\"branch\": \"tree\""), "{status}");
 }

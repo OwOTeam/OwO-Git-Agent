@@ -4,6 +4,7 @@
 mod common;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use common::TestRepo;
 use owo_git_domain::model::AiPolicy;
@@ -14,13 +15,13 @@ use serde_json::{Value, json};
 
 struct Fixture {
     repo: TestRepo,
-    workspace: Workspace,
+    workspace: Arc<Workspace>,
     id: String,
     home: tempfile::TempDir,
 }
 
-fn open(home: &Path) -> Workspace {
-    Workspace::open(Home::isolated_in(home)).unwrap()
+fn open(home: &Path) -> Arc<Workspace> {
+    Arc::new(Workspace::open(Home::isolated_in(home)).unwrap())
 }
 
 async fn fixture() -> Fixture {

@@ -1,4 +1,4 @@
-import { Check, Plug } from 'lucide-react';
+import { Check, Clock, Plug } from 'lucide-react';
 import type { AiPolicy } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
@@ -46,16 +46,16 @@ export function ToolsQuestion({ tools, policy }: { tools: ReturnType<typeof useT
 
 /** In the settings, next to the skill: the same for every project. */
 export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
-  const { t } = useI18n();
+  const { t, number } = useI18n();
   const { Button, Problem, Tag, names } = useKit();
-  const { agents, busy, error, reload, set } = useAgentTools();
+  const { agents, busy, error, reload, set, waitLonger } = useAgentTools();
   if (error && !agents) return <Problem error={error} onRetry={reload} />;
   if (!agents?.length) return null;
   return (
     <section aria-label={t('pack.tools')}>
       <h3 className="pack-title">{t('pack.tools')}</h3>
       <ul className="pack-places">
-        {agents.map(({ agent, connected }) => {
+        {agents.map(({ agent, connected, waits, is_hasty }) => {
           const name = AGENT_NAMES[agent];
           return (
             <li key={agent}>
@@ -77,6 +77,14 @@ export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
                   </Button>
                 </div>
               </div>
+              {is_hasty && (
+                <div className="pack-place">
+                  <span className={names.muted}>{t('pack.waits', { number: number(waits ?? 0), count: waits ?? 0 })}</span>
+                  <Button icon={Clock} disabled={busy !== null} onClick={() => void waitLonger(agent)}>
+                    {t('pack.wait_longer')}
+                  </Button>
+                </div>
+              )}
             </li>
           );
         })}

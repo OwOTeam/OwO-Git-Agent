@@ -30,13 +30,19 @@ impl Workspace {
         self.alarms(true)
     }
 
+    /// For words outside of the window.
+    pub(in super::super) fn language(&self) -> Language {
+        let set = self.settings().language;
+        let set = set.or(*lock(&self.leaks.language));
+        set.unwrap_or_else(of_system)
+    }
+
     fn alarms(&self, take: bool) -> Result<Vec<Alarm>> {
         let settings = self.settings();
         if !settings.notify_leaks {
             return Ok(Vec::new());
         }
-        let language = settings.language.or(*lock(&self.leaks.language));
-        let language = language.unwrap_or_else(of_system);
+        let language = self.language();
         let now = now();
         let mut alarms = Vec::new();
         for repo in self.repos() {

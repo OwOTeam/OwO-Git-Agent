@@ -40,6 +40,7 @@ pub mod rehearsal;
 pub mod release;
 pub mod remote;
 pub mod remote_tag;
+pub mod requests;
 pub mod rewriting;
 pub mod secrets;
 pub mod signature;

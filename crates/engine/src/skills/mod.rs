@@ -22,6 +22,7 @@ use agents::{AGENTS, Agent, find_agent};
 pub use market::{Audit, MARKET, Market, MarketSkill, MarketSkillDetail};
 pub use pack::{Pack, PackOrder, PackPlace, write_source};
 pub use switch::SkillState;
+pub(crate) use switch::replace;
 
 use crate::error::{EngineError, Result};
 

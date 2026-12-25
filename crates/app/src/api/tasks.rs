@@ -8,8 +8,8 @@ use owo_git_domain::diff::FileDiff;
 use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
-    Agreed, NewTask, PlanChange, PlanView, Task, TaskChanges, TaskSummary, ToolsView, VisitsChange,
-    VisitsView,
+    Agreed, NewTask, PlanChange, PlanView, RequestAnswer, RequestsView, Stopped, Task, TaskChanges,
+    TaskSummary, ToolsView, VisitsChange, VisitsView,
 };
 use serde::Deserialize;
 
@@ -36,6 +36,10 @@ pub fn routes() -> Router<App> {
         .route("/agents/tools", get(tools))
         .route("/agents/{agent}/tools", put(connect).delete(disconnect))
         .route("/agents/visits", get(visits).put(change_visits))
+        .route("/agents/visits/allow", post(let_ask))
+        .route("/agents/requests", get(requests))
+        .route("/agents/requests/{id}", post(answer_request))
+        .route("/agents/{agent}/tools/limit", put(wait_longer))
 }
 
 type Place = Path<(String, String)>;
@@ -200,6 +204,36 @@ async fn connect(State(app): State<App>, Path(agent): Path<Agent>) -> Done {
 async fn disconnect(State(app): State<App>, Path(agent): Path<Agent>) -> Done {
     app.workspace.disconnect_tools(agent).await?;
     DONE
+}
+
+async fn wait_longer(State(app): State<App>, Path(agent): Path<Agent>) -> Done {
+    app.workspace.wait_longer(agent).await?;
+    DONE
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct News {
+    after: Option<u64>,
+}
+
+/// With the last known version, it answers as soon as something is different,
+/// or after half a minute. Timers of a hidden page would be too slow.
+async fn requests(State(app): State<App>, Query(news): Query<News>) -> Reply<RequestsView> {
+    reply(app.workspace.requests(news.after).await)
+}
+
+async fn answer_request(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(answer): Json<RequestAnswer>,
+) -> Done {
+    app.workspace.answer_request(&id, &answer)?;
+    DONE
+}
+
+async fn let_ask(State(app): State<App>, Json(whom): Json<Stopped>) -> Reply<VisitsView> {
+    reply(app.workspace.let_ask(&whom)?)
 }
 
 async fn visits(State(app): State<App>) -> Reply<VisitsView> {

@@ -371,7 +371,7 @@ fn edit_toml(path: &Path, edit: impl FnOnce(&mut DocumentMut) -> Option<()>) -> 
 
 /// Writes next to the file and renames, so that a crash leaves either version.
 /// A link stays a link, and the permissions stay as they were.
-fn replace(path: &Path, text: &str) -> Result<()> {
+pub(crate) fn replace(path: &Path, text: &str) -> Result<()> {
     let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let folder = target
         .parent()

@@ -2,20 +2,27 @@
 //! service. So neither a key nor a port has to be in the settings of the
 //! agent, and the service learns who asks and in which folder it works.
 
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use owo_git_engine::store::Home;
+use owo_git_engine::workspace::REQUEST;
 use owo_git_engine::{EngineError, Result};
 use serde_json::{Map, Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Stdout};
+use tokio::sync::{Mutex, oneshot};
+use tokio::task::JoinSet;
 
 use crate::access::{random_hex, read_token};
-use crate::api::{CLIENT, CONNECTION, general, said};
+use crate::api::{Audience, CLIENT, CONNECTION, general, said};
 use crate::guard;
 
 /// Reading a log from GitHub can take a while.
 const TIMEOUT: Duration = Duration::from_secs(120);
+/// The user can take ten minutes, and a hook or a push some more.
+const LONG_TIMEOUT: Duration = Duration::from_secs(45 * 60);
 
 /// Who is at the other end, for the list of agents in the window.
 struct Introduction {
@@ -36,19 +43,30 @@ struct Service {
 pub async fn carry(port: u16) -> Result<()> {
     let folder = std::env::current_dir()?;
     let failed = |error: reqwest::Error| EngineError::new("request_failed", error.to_string());
-    let client = reqwest::Client::builder().timeout(TIMEOUT).no_proxy();
-    let service = Service::new(client.build().map_err(failed)?, port);
+    let client = reqwest::Client::builder().no_proxy();
+    let service = Arc::new(Service::new(client.build().map_err(failed)?, port));
+    let audience = match service.task {
+        Some(_) => Audience::InTask,
+        None => Audience::Outside,
+    };
     let mut introduction = Introduction {
         connection: random_hex()?,
         client: Value::Null,
     };
     let mut lines = BufReader::new(tokio::io::stdin()).lines();
-    let mut output = tokio::io::stdout();
+    let output = Arc::new(Mutex::new(tokio::io::stdout()));
+    // A tool can wait for the user. Meanwhile the agent may use others, or say
+    // that it does not want to wait any more.
+    let mut open: HashMap<String, Open> = HashMap::new();
+    let mut work = JoinSet::new();
     while let Some(line) = lines.next_line().await? {
         let Ok(mut message) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
         if message.get("id").is_none() {
+            if message["method"] == "notifications/cancelled" {
+                open.remove(&message["params"]["requestId"].to_string());
+            }
             continue;
         }
         if message["method"] == "initialize" {
@@ -56,23 +74,42 @@ pub async fn carry(port: u16) -> Result<()> {
         }
         // The introduction works without the service, so that an agent does
         // not report a broken server whenever the window is closed.
-        let answer = match general(&message, false) {
-            Some(answer) => answer,
-            None => {
-                let id = message["id"].clone();
-                introduction.sign(&mut message, &folder);
-                match service.ask(&message).await {
-                    Some(answer) => answer,
-                    None => {
-                        let text = "OwO! Git Agent is not running. Ask the user to open it.";
-                        json!({ "jsonrpc": "2.0", "id": id, "result": said(text, true) })
-                    }
-                }
-            }
-        };
-        output.write_all(format!("{answer}\n").as_bytes()).await?;
-        output.flush().await?;
+        if let Some(answer) = general(&message, audience) {
+            write(&output, &answer).await?;
+            continue;
+        }
+        introduction.sign(&mut message, &folder);
+        let (go_on, mut stopped) = oneshot::channel();
+        let asks = message["params"]["name"] == REQUEST.name;
+        open.retain(|_, request| !request.go_on.is_closed());
+        open.insert(message["id"].to_string(), Open { go_on, asks });
+        let (service, output) = (Arc::clone(&service), Arc::clone(&output));
+        work.spawn(async move {
+            let answer = tokio::select! {
+                biased;
+                _ = &mut stopped => return Ok(()),
+                answer = service.answer(&message, asks) => answer,
+            };
+            // Whoever stops it now gets the answer all the same.
+            write(&output, &answer).await
+        });
     }
+    // The agent has gone. Nobody would hear what became of a request.
+    open.retain(|_, request| !request.asks);
+    while work.join_next().await.is_some() {}
+    Ok(())
+}
+
+/// A tool at work. It ends as soon as this is dropped.
+struct Open {
+    go_on: oneshot::Sender<()>,
+    asks: bool,
+}
+
+async fn write(output: &Mutex<Stdout>, answer: &Value) -> Result<()> {
+    let mut output = output.lock().await;
+    output.write_all(format!("{answer}\n").as_bytes()).await?;
+    output.flush().await?;
     Ok(())
 }
 
@@ -109,13 +146,28 @@ impl Service {
         Service { client, url, task }
     }
 
-    async fn ask(&self, message: &Value) -> Option<Value> {
+    async fn answer(&self, message: &Value, asks: bool) -> Value {
+        let timeout = if asks { LONG_TIMEOUT } else { TIMEOUT };
+        if let Some(answer) = self.ask(message, timeout).await {
+            return answer;
+        }
+        let text = if asks {
+            "The connection to OwO! Git Agent broke off, or it is not running. \
+             Look at the project before you ask again: it may have been done."
+        } else {
+            "OwO! Git Agent is not running. Ask the user to open it."
+        };
+        json!({ "jsonrpc": "2.0", "id": message["id"], "result": said(text, true) })
+    }
+
+    async fn ask(&self, message: &Value, timeout: Duration) -> Option<Value> {
         let token = match &self.task {
             Some(token) => token.clone(),
             // Read every time: the service may have been started since.
             None => read_token(&Home::locate().ok()?).ok()??,
         };
-        let request = self.client.post(&self.url).bearer_auth(token).json(message);
+        let request = self.client.post(&self.url).timeout(timeout);
+        let request = request.bearer_auth(token).json(message);
         let answer: Value = request.send().await.ok()?.json().await.ok()?;
         answer["result"].is_object().then_some(answer)
     }

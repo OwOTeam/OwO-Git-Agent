@@ -79,6 +79,7 @@ export async function useTasks(api: Client, on: On, id: string) {
   await api.call('put', '/plans/{agent}', { agent: 'codex' }, { watched: true, threshold: 10 });
   await api.call('get', '/agents/tools');
   await api.call('put', '/agents/{agent}/tools', { agent: 'codex' });
+  await api.call('put', '/agents/{agent}/tools/limit', { agent: 'codex' });
   await api.call('delete', '/agents/{agent}/tools', { agent: 'codex' });
   const usage = await api.call('get', '/usage', { days: '7', offset: '0', agents: 'true' });
   await api.call('get', '/usage/day', { day: usage.data.to, offset: '0', agents: 'true' });
@@ -88,6 +89,10 @@ export async function useTasks(api: Client, on: On, id: string) {
   expect(visits).toMatchObject([{ name: null, project: null, tool: 'board', refused: 'unknown_project', now: true }]);
   expect((await api.call('put', '/agents/visits', {}, { paused: true })).data).toMatchObject({ paused: true, shown: true });
   await api.call('put', '/agents/visits', {}, { paused: false });
+  expect((await api.call('post', '/agents/visits/allow', {}, { project: 'gone', name: null })).data).toMatchObject({ stopped: [] });
+  expect((await api.call('get', '/agents/requests', {})).data).toMatchObject({ requests: [] });
+  const answer = { decision: 'agree', round: 1, reason: '' };
+  expect((await api.call('post', '/agents/requests/{id}', { id: 'gone' }, answer)).data).toMatchObject({ code: '20880_request_over' });
   const tools = await api.call('post', '/mcp', {}, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
   expect(tools.data.result.tools.length).toBeGreaterThan(3);
   // Only the agent of a running task may ask, and this is the token of the page.

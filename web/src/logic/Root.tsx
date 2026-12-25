@@ -21,6 +21,7 @@ import { LargeViewProvider } from './largeView';
 import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
 import { ShellProvider, useShell } from './shell';
+import { RequestOffer, RequestsProvider } from './requests';
 import { PackOffer } from './skillPack';
 import { TakeoverProvider } from './takeover';
 import { ToolsProvider, useTools } from './tools';
@@ -183,17 +184,20 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                 <UpdateProvider>
                   <QuotaProvider>
                     <PlanProvider>
-                      <VisitsProvider>
-                        {desktop && <DesktopLink workspace={workspace} />}
-                        <PackOffer project={project} />
-                        <OpenFileProvider value={workspace.openFile}>
-                          <LargeViewProvider>
-                            <TakeoverProvider>
-                              <Main workspace={workspace} />
-                            </TakeoverProvider>
-                          </LargeViewProvider>
-                        </OpenFileProvider>
-                      </VisitsProvider>
+                      <RequestsProvider>
+                        <VisitsProvider>
+                          {desktop && <DesktopLink workspace={workspace} />}
+                          <PackOffer project={project} />
+                          <RequestOffer />
+                          <OpenFileProvider value={workspace.openFile}>
+                            <LargeViewProvider>
+                              <TakeoverProvider>
+                                <Main workspace={workspace} />
+                              </TakeoverProvider>
+                            </LargeViewProvider>
+                          </OpenFileProvider>
+                        </VisitsProvider>
+                      </RequestsProvider>
                     </PlanProvider>
                   </QuotaProvider>
                 </UpdateProvider>

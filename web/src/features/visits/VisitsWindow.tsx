@@ -1,8 +1,10 @@
 import { Bot } from 'lucide-react';
+import type { RequestEnding } from '../../api/requests';
 import type { Visit } from '../../api/visits';
 import { useI18n } from '../../i18n';
 import { useVisits, useVisitWords } from '../../logic/visits';
 import { useKit } from '../../parts/kit';
+import { RESULTS, type Look } from '../../parts/results';
 import './visits.css';
 
 /** Which agents outside of this program used it, and for what. */
@@ -17,6 +19,7 @@ export function VisitsWindow({ onClose }: { onClose: () => void }) {
       {data && (
         <>
           <PauseSwitch />
+          <StoppedAgents />
           {data.visits.length === 0 ? (
             <Empty icon={Bot} title={t('visits.none')}>
               <p className={names.muted}>{t('visits.none_hint')}</p>
@@ -56,6 +59,50 @@ export function PauseSwitch() {
   );
 }
 
+/** Those that may not ask for Git commands any more, until the user takes it back here. */
+function StoppedAgents() {
+  const { t } = useI18n();
+  const { Button, names } = useKit();
+  const { data, busy, allow } = useVisits();
+  if (!data?.stopped.length) return null;
+  return (
+    <section aria-label={t('visits.stopped')}>
+      <h3 className="visits__title">{t('visits.stopped')}</h3>
+      <ul className="visits">
+        {data.stopped.map((stopped) => {
+          const name = stopped.name ?? t('visits.nameless');
+          return (
+            <li key={`${stopped.project}:${stopped.name}`}>
+              <span className="visits__text">
+                <strong>{name}</strong>
+                <span className={names.muted}>{t('visits.stopped_in', { project: stopped.project_name })}</span>
+              </span>
+              <Button
+                disabled={busy}
+                label={t('visits.allow_label', { name, project: stopped.project_name })}
+                onClick={() => void allow(stopped)}
+              >
+                {t('visits.allow')}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** How a request ended, in the colours of all other results. */
+const ENDINGS: Record<RequestEnding, Look> = {
+  waiting: RESULTS.approval,
+  done: RESULTS.passed,
+  failed: RESULTS.failed,
+  refused: RESULTS.cancelled,
+  expired: RESULTS.cancelled,
+  withdrawn: RESULTS.cancelled,
+  not_possible: RESULTS.cancelled,
+};
+
 function Line({ visit }: { visit: Visit }) {
   const { t, ago, dateTime, number } = useI18n();
   const { Tag, names } = useKit();
@@ -69,7 +116,9 @@ function Line({ visit }: { visit: Visit }) {
         <span className={names.muted}>{more.filter(Boolean).join(' · ')}</span>
       </span>
       <span className="visits__side">
-        {visit.refused ? (
+        {visit.ended ? (
+          <Tag {...ENDINGS[visit.ended]}>{t(`visits.ended_${visit.ended}`)}</Tag>
+        ) : visit.refused ? (
           <Tag tone="over">{t('visits.refused')}</Tag>
         ) : failed > 0 ? (
           <Tag tone="warning">{t('visits.failed', { count: failed })}</Tag>

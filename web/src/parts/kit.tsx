@@ -12,6 +12,8 @@ export interface ButtonProps {
   type?: 'button' | 'submit';
   busy?: boolean;
   disabled?: boolean;
+  /** Where the focus is when a window opens. */
+  first?: boolean;
   /** For a button whose words need the row around them. */
   label?: string;
   onClick?: () => void;

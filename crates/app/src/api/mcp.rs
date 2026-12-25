@@ -12,7 +12,7 @@ use axum::routing::post;
 use owo_git_domain::visits::Visitor;
 use owo_git_engine::EngineError;
 use owo_git_engine::git::Wish;
-use owo_git_engine::workspace::{Caller, TOOLS, Verdict, explain};
+use owo_git_engine::workspace::{Caller, REQUEST, TOOLS, Tool, Verdict, explain};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -36,8 +36,11 @@ async fn message(
         // A notice, such as "initialized". There is nothing to say to it.
         return Ok(StatusCode::ACCEPTED.into_response());
     };
-    let asks = matches!(caller, Caller::Task(_));
-    if let Some(answer) = general(&message, asks) {
+    let audience = match caller {
+        Caller::Task(_) => Audience::Task,
+        Caller::Outside(_) => Audience::Outside,
+    };
+    if let Some(answer) = general(&message, audience) {
         return Ok(axum::Json(answer).into_response());
     }
     let params = &message["params"];
@@ -110,8 +113,19 @@ pub fn said(text: &str, failed: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": failed })
 }
 
+/// Who gets to know which tools there are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Audience {
+    /// The agent of a task. It asks for its permissions here.
+    Task,
+    /// A program that the agent of a task has started.
+    InTask,
+    /// An agent the user started elsewhere.
+    Outside,
+}
+
 /// Answers what does not depend on a project. `None` for the use of a tool.
-pub fn general(message: &Value, asks: bool) -> Option<Value> {
+pub fn general(message: &Value, audience: Audience) -> Option<Value> {
     let id = &message["id"];
     let result = match message["method"].as_str().unwrap_or_default() {
         "tools/call" => return None,
@@ -121,7 +135,7 @@ pub fn general(message: &Value, asks: bool) -> Option<Value> {
             "serverInfo": { "name": "owo", "title": "OwO! Git Agent", "version": env!("CARGO_PKG_VERSION") },
         }),
         "ping" => json!({}),
-        "tools/list" => json!({ "tools": tools(asks) }),
+        "tools/list" => json!({ "tools": tools(audience) }),
         _ => {
             let error = json!({ "code": -32601, "message": "Unknown method" });
             return Some(json!({ "jsonrpc": "2.0", "id": id, "error": error }));
@@ -130,19 +144,18 @@ pub fn general(message: &Value, asks: bool) -> Option<Value> {
     Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
-fn tools(asks: bool) -> Vec<Value> {
+fn tools(audience: Audience) -> Vec<Value> {
     let mut tools: Vec<Value> = TOOLS
         .iter()
-        .map(|tool| {
-            json!({
-                "name": tool.name,
-                "description": tool.about,
-                "inputSchema": tool.schema(),
-                "annotations": { "readOnlyHint": true },
-            })
-        })
+        .map(|tool| described(tool, &json!({ "readOnlyHint": true })))
         .collect();
-    if asks {
+    if audience == Audience::Outside {
+        // Tasks have their own way: this program looks at every command there.
+        let hints = json!({ "readOnlyHint": false, "destructiveHint": true,
+            "idempotentHint": false, "openWorldHint": true });
+        tools.push(described(&REQUEST, &hints));
+    }
+    if audience == Audience::Task {
         tools.push(json!({
             "name": "approve",
             "description": "Asks the user for a permission. Used by the program and not by the model.",
@@ -154,6 +167,15 @@ fn tools(asks: bool) -> Vec<Value> {
         }));
     }
     tools
+}
+
+fn described(tool: &Tool, hints: &Value) -> Value {
+    json!({
+        "name": tool.name,
+        "description": tool.about,
+        "inputSchema": tool.schema(),
+        "annotations": hints,
+    })
 }
 
 pub fn routes() -> Router<App> {
@@ -169,21 +191,42 @@ mod tests {
     #[test]
     fn introduces_itself_and_lists_its_tools() {
         let ask = |method: &str| json!({ "id": 1, "method": method, "params": {} });
-        let hello = general(&ask("initialize"), false).unwrap();
+        let general = |method: &str, audience| general(&ask(method), audience);
+        let hello = general("initialize", Audience::Outside).unwrap();
         assert_eq!(hello["result"]["protocolVersion"], VERSION);
-        let names = |asks: bool| {
-            let answer = general(&ask("tools/list"), asks).unwrap();
+        let tools = |audience| {
+            let answer = general("tools/list", audience).unwrap();
             let tools = answer["result"]["tools"].as_array().unwrap().clone();
-            let names = tools
-                .iter()
-                .map(|tool| tool["name"].as_str().unwrap().to_owned());
-            names.collect::<Vec<_>>()
+            let name = |tool: &Value| tool["name"].as_str().unwrap().to_owned();
+            // Whether it says of itself that it only reads.
+            let reads = |tool: &Value| tool["annotations"]["readOnlyHint"] == true;
+            let of = |reading: bool| {
+                let tools = tools.iter().filter(|tool| reads(tool) == reading);
+                tools.map(name).collect::<Vec<_>>()
+            };
+            assert_eq!(of(true).len(), TOOLS.len());
+            of(false)
         };
-        assert_eq!(names(false).len(), TOOLS.len());
-        // Only an agent with a task has somebody to ask.
-        assert!(!names(false).contains(&"approve".to_owned()));
-        assert!(names(true).contains(&"approve".to_owned()));
-        assert_eq!(general(&ask("x"), false).unwrap()["error"]["code"], -32601);
-        assert_eq!(general(&ask("tools/call"), false), None);
+        // Only an agent with a task has somebody to ask, and only one without
+        // needs the program to carry something out.
+        assert_eq!(tools(Audience::Task), ["approve"]);
+        assert_eq!(tools(Audience::Outside), ["request_git"]);
+        assert!(tools(Audience::InTask).is_empty());
+        let unknown = general("x", Audience::Outside).unwrap();
+        assert_eq!(unknown["error"]["code"], -32601);
+        assert_eq!(general("tools/call", Audience::Outside), None);
+    }
+
+    #[test]
+    fn a_request_is_a_list_of_words() {
+        let answer = general(
+            &json!({ "id": 1, "method": "tools/list" }),
+            Audience::Outside,
+        );
+        let answer = answer.unwrap();
+        let tools = answer["result"]["tools"].as_array().unwrap();
+        let schema = &tools.last().unwrap()["inputSchema"];
+        assert_eq!(schema["properties"]["args"]["items"]["type"], "string");
+        assert_eq!(schema["required"], json!(["args"]));
     }
 }

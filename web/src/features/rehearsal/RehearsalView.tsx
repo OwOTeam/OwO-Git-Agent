@@ -36,9 +36,7 @@ export function RehearsalView({ step, agent, busy, onAnswer }: Props) {
   const body = (
     <>
       <pre className={names.raw}>{command}</pre>
-      {rehearsal?.secrets && <Secrets traces={rehearsal.secrets} />}
-      {rehearsal && <Facts rehearsal={rehearsal} fetches={operation === 'fetch'} />}
-      {hasPictures(rehearsal) && <Pictures rehearsal={rehearsal!} live={open} />}
+      <WhatItDoes rehearsal={rehearsal} operation={operation} live={open} />
     </>
   );
   // What is decided is only of interest if somebody wants to look it up.
@@ -58,6 +56,18 @@ export function RehearsalView({ step, agent, busy, onAnswer }: Props) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Secrets first, then what changes. Nothing if the user does not want to see it. */
+export function WhatItDoes({ rehearsal, operation, live }: { rehearsal: Rehearsal | null; operation: GitOperation; live: boolean }) {
+  if (!rehearsal) return null;
+  return (
+    <>
+      {rehearsal.secrets && <Secrets traces={rehearsal.secrets} />}
+      <Facts rehearsal={rehearsal} fetches={operation === 'fetch'} />
+      {hasPictures(rehearsal) && <Pictures rehearsal={rehearsal} live={live} />}
+    </>
   );
 }
 

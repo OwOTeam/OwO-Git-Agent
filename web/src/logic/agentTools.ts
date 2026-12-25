@@ -25,6 +25,13 @@ export function useAgentTools() {
         await tools.reload();
         notify({ tone: 'ok', title: t(on ? 'plan.tools_on' : 'plan.tools_off', { name: AGENT_NAMES[agent] }) });
       }),
+    /** Gives the user ten minutes to answer, instead of what the agent does by itself. */
+    waitLonger: (agent: Agent) =>
+      run(agent, async () => {
+        await api.put(`/agents/${agent}/tools/limit`, {});
+        await tools.reload();
+        notify({ tone: 'ok', title: t('pack.waits_longer', { name: AGENT_NAMES[agent] }) });
+      }),
   };
 }
 

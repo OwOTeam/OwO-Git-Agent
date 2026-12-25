@@ -13,3 +13,11 @@
 .visits > li:first-child { border-top: 0; }
 .visits__text { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .visits__side { display: grid; flex: none; gap: 2px; justify-items: end; font-size: var(--p-small); text-align: end; }
+.visits__title { margin: 0; padding: 0; font-size: inherit; }
+.visit-notice[data-asks] > svg { color: var(--p-alarm); }
+
+.request__where { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin: 0; overflow-wrap: anywhere; }
+.request__warnings { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.request__warnings > li { display: flex; gap: 8px; align-items: start; }
+.request__warnings svg { flex: none; margin-top: 3px; color: var(--p-alarm); }
+.request__warnings > li[data-final] { font-weight: 600; }

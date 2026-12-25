@@ -3,6 +3,9 @@
 
 use std::collections::VecDeque;
 
+use crate::git_command::Operation;
+use crate::requests::Ending;
+
 /// More lines would only make the list longer, not clearer.
 const MOST_LINES: usize = 200;
 /// Longer names are nothing but noise, or meant to push something aside.
@@ -75,6 +78,8 @@ pub struct Use {
     pub tool: Option<&'static str>,
     /// The error with which it was turned away.
     pub refused: Option<&'static str>,
+    /// Only for a request to change something with Git.
+    pub operation: Option<Operation>,
 }
 
 /// The same thing done once or several times in a row. Times are seconds since
@@ -87,6 +92,8 @@ pub struct Visit {
     pub count: u32,
     pub failed: u32,
     running: u32,
+    /// Only for a request.
+    pub ended: Option<Ending>,
     pub first: i64,
     pub last: i64,
 }
@@ -114,12 +121,17 @@ impl Visits {
         // Others may have done something in between.
         let last = self.lines.iter_mut().rev().find(own);
         let running = u32::from(what.refused.is_none());
-        if let Some(line) = last.filter(|line| line.what == what) {
+        if let Some(line) = last.filter(|line| line.what == what && line.ended.is_none()) {
             line.count += 1;
             line.running += running;
             line.last = now;
             return line.id;
         }
+        self.add(what, now)
+    }
+
+    fn add(&mut self, what: Use, now: i64) -> u64 {
+        let running = u32::from(what.refused.is_none());
         if self.lines.len() == MOST_LINES {
             self.lines.pop_front();
         }
@@ -131,10 +143,40 @@ impl Visits {
             count: 1,
             failed: 0,
             running,
+            ended: None,
             first: now,
             last: now,
         });
         id
+    }
+
+    /// A request to change something. Each one has a line of its own.
+    pub fn request(&mut self, what: Use, ended: Ending, now: i64) -> u64 {
+        let id = self.add(what, now);
+        if let Some(line) = self.lines.back_mut() {
+            line.running = u32::from(ended == Ending::Waiting);
+            line.ended = Some(ended);
+        }
+        id
+    }
+
+    /// How a request ended. The agent may have gone while Git was at work, and
+    /// what Git did counts more.
+    pub fn settle(&mut self, id: u64, ending: Ending, now: i64) {
+        let Some(line) = self.lines.iter_mut().find(|line| line.id == id) else {
+            return;
+        };
+        let by_git = matches!(ending, Ending::Done | Ending::Failed);
+        let open = match line.ended {
+            Some(Ending::Waiting) => true,
+            Some(Ending::Withdrawn) => by_git,
+            _ => false,
+        };
+        if open {
+            line.ended = Some(ending);
+            line.running = 0;
+            line.last = now;
+        }
     }
 
     /// It has an answer. The line can be gone by now.
@@ -168,6 +210,7 @@ mod tests {
             project: Some("shop".into()),
             tool: Some("board"),
             refused: None,
+            operation: None,
         }
     }
 
@@ -257,5 +300,30 @@ mod tests {
         assert_eq!(visits.latest().len(), MOST_LINES);
         visits.end(first, true, 2);
         assert!(visits.latest().iter().all(|line| line.failed == 0));
+    }
+
+    #[test]
+    fn every_request_has_a_line_and_one_ending() {
+        let mut visits = Visits::default();
+        let request = || Use {
+            operation: Some(Operation::Push),
+            ..board("one")
+        };
+        let first = visits.request(request(), Ending::Waiting, 0);
+        let second = visits.request(request(), Ending::Waiting, 1);
+        assert_ne!(first, second);
+        visits.settle(first, Ending::Refused, 2);
+        // Whatever comes later does not change it.
+        visits.settle(first, Ending::Withdrawn, 3);
+        // The agent goes, and then Git is ready.
+        visits.settle(second, Ending::Withdrawn, 3);
+        visits.settle(second, Ending::Done, 4);
+        visits.settle(second, Ending::Withdrawn, 5);
+        let ended: Vec<_> = visits.latest().iter().map(|line| line.ended).collect();
+        assert_eq!(ended, [Some(Ending::Done), Some(Ending::Refused)]);
+        assert!(!visits.latest()[0].is_now(100));
+        // What it looks at next is not part of the request.
+        visits.begin(board("one"), 6);
+        assert_eq!(visits.latest().len(), 3);
     }
 }

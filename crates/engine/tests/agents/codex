@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pretends to be `codex app-server`. The text of a turn decides what happens.
 Under a name that ends in `-key`, it works with an API key."""
-import json, os, pathlib, subprocess, sys
+import json, os, pathlib, re, subprocess, sys, tomllib
 
 # The file beside it stands for somebody who signs in with a key later on.
 KEY = sys.argv[0].endswith("-key") or os.path.exists(sys.argv[0] + ".signed-in-with-a-key")
@@ -29,16 +29,27 @@ def say(text):
 
 args = sys.argv[1:]
 if args[:1] == ["mcp"]:
-    # Its settings: one file, in the folder it is started in.
-    entry = pathlib.Path("tools-codex")
+    # Its settings are in the folder it is started in, as in a test of the program.
+    entry, config = pathlib.Path("tools-codex"), pathlib.Path("agents/codex/config.toml")
     if args[1] != "get" and pathlib.Path("unreadable-codex").exists():
         sys.exit("the settings cannot be read")
+    text = config.read_text() if config.exists() else ""
+    try:
+        servers = tomllib.loads(text).get("mcp_servers", {})
+    except tomllib.TOMLDecodeError:
+        sys.exit("Error: failed to load bootstrap configuration")
     if args[1] == "add":
         entry.write_text(" ".join(args))
-    elif not entry.exists():
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(text + f"[mcp_servers.{args[2]}]\ncommand = {json.dumps(args[4])}\nargs = [\"mcp\"]\n")
+    elif args[2] not in servers:
         sys.exit(1)
     elif args[1] == "remove":
-        entry.unlink()
+        entry.unlink(missing_ok=True)
+        config.write_text(re.sub(rf"(?ms)^\[mcp_servers\.{args[2]}\]\n.*?(?=^\[|\Z)", "", text))
+    elif "--json" in args:
+        limit = None if pathlib.Path("stubborn-codex").exists() else servers[args[2]].get("tool_timeout_sec")
+        print(json.dumps({"name": args[2], "enabled": True, "tool_timeout_sec": limit and float(limit)}))
     sys.exit()
 
 waiting = None

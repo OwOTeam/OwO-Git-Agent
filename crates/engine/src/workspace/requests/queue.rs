@@ -1,0 +1,156 @@
+//! The requests that wait, and who hears of a change. Whatever comes first, an
+//! answer, the end of the time or the end of the agent, counts, and that is
+//! decided under one lock.
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use tokio::sync::{oneshot, watch};
+use tokio::time::{Instant, timeout_at};
+
+use super::super::lock;
+use super::super::proposals::Seen;
+use super::RequestView;
+use crate::error::{EngineError, Result};
+
+/// More questions than this at once are no help to anybody.
+const MOST_OPEN: usize = 5;
+/// A window that can be seen asks every few seconds.
+pub(super) const AROUND: Duration = Duration::from_secs(8);
+pub(in crate::workspace) struct Requests {
+    pub(super) open: Mutex<Vec<Open>>,
+    /// Goes up with every change, for windows that wait for one.
+    pub(super) news: watch::Sender<u64>,
+    /// When a window last asked.
+    pub(super) looked: Mutex<Option<Instant>>,
+    /// The service ends.
+    is_closed: AtomicBool,
+}
+
+impl Default for Requests {
+    fn default() -> Self {
+        Requests {
+            open: Mutex::default(),
+            news: watch::Sender::new(1),
+            looked: Mutex::default(),
+            is_closed: AtomicBool::new(false),
+        }
+    }
+}
+
+pub(super) struct Open {
+    pub view: RequestView,
+    connection: String,
+    pub ends: Instant,
+    /// `None` while it is prepared, and after an answer.
+    pub answer: Option<oneshot::Sender<Decision>>,
+}
+
+pub(super) enum Decision {
+    Agree,
+    No { reason: String, never: bool },
+    Withdrawn,
+}
+
+impl Requests {
+    pub(super) fn change<T>(&self, change: impl FnOnce(&mut Vec<Open>) -> T) -> T {
+        let result = change(&mut lock(&self.open));
+        self.news.send_modify(|version| *version += 1);
+        result
+    }
+
+    /// Only one of an agent, and not too many together.
+    pub(super) fn insert(
+        &self,
+        view: RequestView,
+        connection: &str,
+        ends: Instant,
+    ) -> Result<Waiting<'_>> {
+        let id = view.id.clone();
+        self.change(|open| {
+            let own = |request: &Open| request.connection == connection;
+            if open.len() >= MOST_OPEN || open.iter().any(own) {
+                return Err(EngineError::code("too_many_requests"));
+            }
+            open.push(Open {
+                view,
+                connection: connection.to_owned(),
+                ends,
+                answer: None,
+            });
+            Ok(())
+        })?;
+        Ok(Waiting {
+            requests: self,
+            id,
+            ends,
+        })
+    }
+
+    pub(super) fn is_closed(&self) -> bool {
+        self.is_closed.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn close(&self) {
+        self.is_closed.store(true, Ordering::Relaxed);
+        self.withdraw_all();
+    }
+
+    /// Whether a window will show a new request.
+    pub(super) fn is_watched(&self) -> bool {
+        let looked = lock(&self.looked).is_some_and(|at| at.elapsed() < AROUND);
+        looked || self.news.receiver_count() > 0
+    }
+
+    /// Nobody can agree any more.
+    pub(in crate::workspace) fn withdraw_all(&self) {
+        self.change(|open| {
+            for request in open {
+                if let Some(answer) = request.answer.take() {
+                    let _ = answer.send(Decision::Withdrawn);
+                }
+            }
+        });
+    }
+}
+
+/// One request. It is gone as soon as nobody waits for it any more.
+pub(super) struct Waiting<'a> {
+    requests: &'a Requests,
+    pub id: String,
+    ends: Instant,
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        let gone = |open: &mut Vec<Open>| open.retain(|request| request.view.id != self.id);
+        self.requests.change(gone);
+    }
+}
+
+impl Waiting<'_> {
+    /// `None` if nobody answered in time.
+    pub async fn ask(&self, seen: &Seen, changed: bool) -> Option<Decision> {
+        let (sender, mut answer) = oneshot::channel();
+        self.requests.change(|open| {
+            let request = open.iter_mut().find(|request| request.view.id == self.id)?;
+            request.answer = Some(sender);
+            request.view.rehearsal.clone_from(&seen.rehearsal);
+            request.view.round += 1;
+            request.view.branch = seen.branch().map(str::to_owned);
+            request.view.changed = changed;
+            request.view.working = false;
+            Some(())
+        });
+        if let Ok(decision) = timeout_at(self.ends, &mut answer).await {
+            return decision.ok();
+        }
+        // The answer may have come at the last moment.
+        let late = self.requests.change(|open| {
+            let request = open.iter_mut().find(|request| request.view.id == self.id);
+            request.and_then(|request| request.answer.take()).is_some()
+        });
+        if late { None } else { answer.await.ok() }
+    }
+}

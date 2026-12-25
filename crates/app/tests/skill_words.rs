@@ -27,6 +27,28 @@ fn tools_have_words_in_the_window() {
     }
 }
 
+/// How an agent recognizes what became of its request.
+#[test]
+fn answers_to_a_request_are_the_real_ones() {
+    let git = include_str!("../../../skills/work-with-owo-git-agent/references/git.md");
+    let words = include_str!("../../engine/src/workspace/requests/words.rs");
+    let local = include_str!("../../domain/src/codes/local.rs");
+    assert!(SKILL.contains("`request_git`") && git.contains("`request_git`"));
+    for message in [
+        "Done. The user agreed.",
+        "The user agreed, but Git could not do it.",
+        "The user looked at it and said no.",
+        "Nobody answered in time.",
+        "The user does not want this agent to ask",
+    ] {
+        assert!(git.contains(&format!("| `{message}` |")), "{message}");
+        assert!(
+            words.contains(message) || local.contains(message),
+            "{message}"
+        );
+    }
+}
+
 #[test]
 fn messages_are_the_real_ones() {
     let guard = include_str!("../src/guard.rs");

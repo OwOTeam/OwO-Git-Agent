@@ -120,6 +120,10 @@ impl Workspace {
     }
 
     /// Another program in place of the one that shows messages, for tests.
+    pub(super) fn speaker(&self) -> &Speaker {
+        &self.leaks.speaker
+    }
+
     pub fn with_speaker(mut self, program: &Path) -> Self {
         self.leaks.speaker = Speaker::through(program);
         self

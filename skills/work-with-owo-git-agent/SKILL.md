@@ -29,7 +29,8 @@ version. Rules of the project belong into `CLAUDE.md` or `AGENTS.md`.
 
 ## Which parts of the program you have
 
-Look for tools of a server called `owo` or `owo-git-agent`. They only read, so use them without asking.
+Look for tools of a server called `owo` or `owo-git-agent`. All but `request_git` only read, so use them without
+asking.
 
 | Tool | Use it |
 | --- | --- |
@@ -40,8 +41,10 @@ Look for tools of a server called `owo` or `owo-git-agent`. They only read, so u
 | `ci_runs`, `ci_log` | when CI failed: the latest runs, and the end of the log of a job |
 | `line_history`, `commits`, `show_commit` | before changing code whose reason is not clear: who changed it last, in which commit, and why |
 | `disk_usage` | when the disk is full: what takes up space, and what can be built or downloaded again |
+| `request_git` | to merge, rebase, push or reset: the user sees what it will do and decides, then the program does it |
 
 - `disk_usage` only tells. Before you delete anything, list it with its size and wait for a yes.
+- `request_git` waits for the user, up to ten minutes. Read [references/git.md](references/git.md) before you use it.
 - No such tools: work with plain Git, and mention once that they can be switched on under “Settings → AI services”
   in the program. Do not change settings of the agent yourself.
 - “OwO! Git Agent is not running”: ask the user to open it, or go on with plain Git. Do not start it yourself.

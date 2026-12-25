@@ -46,7 +46,9 @@ export type Tool =
   /** The line of heavy work, of all projects and of programs in a terminal. */
   | { kind: 'queue' }
   /** Which agents outside of the program use it. For all projects. */
-  | { kind: 'visits' };
+  | { kind: 'visits' }
+  /** One of them wants a Git command, and somebody has to decide. */
+  | { kind: 'request'; id: string };
 
 interface Tools {
   tool: Tool | null;

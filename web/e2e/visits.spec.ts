@@ -1,35 +1,9 @@
 import type { Page } from '@playwright/test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { join } from 'node:path';
-import { createInterface } from 'node:readline';
+import { connect, stopAgents } from './agents';
 import { check } from './checks';
-import { call, expect, open, PROGRAM, Repo, test, type World } from './world';
+import { call, expect, open, Repo, test, type World } from './world';
 
-const agents: ChildProcess[] = [];
-test.afterEach(() => {
-  for (const agent of agents.splice(0)) agent.kill();
-});
-
-/** Speaks like an agent in a terminal: starts the real command and writes one message per line. */
-function connect(page: Page, world: World, folder: string) {
-  const env = { ...process.env, OWO_GIT_AGENT_HOME: join(world.folder, 'home') };
-  const { port } = new URL(page.url());
-  const program = spawn(PROGRAM, ['mcp', '--port', port], { cwd: folder, env, stdio: ['pipe', 'pipe', 'ignore'] });
-  agents.push(program);
-  const answers = createInterface({ input: program.stdout! })[Symbol.asyncIterator]();
-  let id = 0;
-  const say = async (method: string, params: object) => {
-    program.stdin!.write(`${JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params })}\n`);
-    return JSON.parse((await answers.next()).value).result;
-  };
-  return {
-    introduce: (clientInfo?: object) => say('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo }),
-    use: async (name: string, more: object = {}) => {
-      const { content, isError } = await say('tools/call', { name, arguments: {}, ...more });
-      return { text: content[0].text as string, failed: isError as boolean };
-    },
-  };
-}
+test.afterEach(stopAgents);
 
 async function begin(page: Page, world: World, policy = 'allow') {
   const repo = world.repo('shop');

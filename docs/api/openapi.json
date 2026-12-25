@@ -14038,7 +14038,9 @@
           "required": [
            "agent",
            "installed",
-           "connected"
+           "connected",
+           "waits",
+           "is_hasty"
           ],
           "properties": {
            "agent": {
@@ -14054,6 +14056,17 @@
            },
            "connected": {
             "type": "boolean"
+           },
+           "waits": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "description": "Seconds the user has to answer a request of this agent. Null if it is not connected"
+           },
+           "is_hasty": {
+            "type": "boolean",
+            "description": "It gives up on a tool too early, and that can be changed"
            }
           }
          }
@@ -14133,6 +14146,168 @@
     }
    }
   },
+  "/agents/visits/allow": {
+   "post": {
+    "summary": "Let an agent ask for Git commands in a project again",
+    "operationId": "postAgentsVisitsAllow",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "project",
+         "name"
+        ],
+        "properties": {
+         "project": {
+          "type": "string"
+         },
+         "name": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "What the agent calls itself"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Visits"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/requests": {
+   "get": {
+    "summary": "Git commands that agents outside of this program ask for, and that wait for the user",
+    "operationId": "getAgentsRequests",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "description": "The last known version. The answer then comes as soon as something is different, or after 25 seconds",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "requests"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "description": "Goes up with every change"
+          },
+          "requests": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/GitRequest"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/requests/{id}": {
+   "post": {
+    "summary": "Decide about a request. Only this makes the program carry it out",
+    "operationId": "postAgentsRequestsId",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "decision",
+         "round"
+        ],
+        "properties": {
+         "decision": {
+          "type": "string",
+          "enum": [
+           "agree",
+           "no",
+           "never"
+          ],
+          "description": "`never`: and the agent may not ask again in this project"
+         },
+         "round": {
+          "type": "integer",
+          "description": "Which showing it is about. An older one is refused"
+         },
+         "reason": {
+          "type": "string",
+          "description": "For the agent, at most 500 characters"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/agents/{agent}/tools": {
    "put": {
     "summary": "Give an agent of the user the tools of this program",
@@ -14167,6 +14342,38 @@
    "delete": {
     "summary": "Take the tools away again",
     "operationId": "deleteAgentsAgentTools",
+    "parameters": [
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/{agent}/tools/limit": {
+   "put": {
+    "summary": "Let an agent wait up to ten minutes for a tool of this program, in its own settings. Only for Codex",
+    "operationId": "putAgentsAgentToolsLimit",
+    "description": "The agent changes its own settings",
     "parameters": [
      {
       "name": "agent",
@@ -24039,6 +24246,7 @@
     "required": [
      "paused",
      "shown",
+     "stopped",
      "visits"
     ],
     "properties": {
@@ -24047,6 +24255,33 @@
      },
      "shown": {
       "type": "boolean"
+     },
+     "stopped": {
+      "type": "array",
+      "description": "Who may not ask for Git commands any more, and where",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "project",
+        "project_name",
+        "name"
+       ],
+       "properties": {
+        "project": {
+         "type": "string"
+        },
+        "project_name": {
+         "type": "string"
+        },
+        "name": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      }
      },
      "visits": {
       "type": "array",
@@ -24067,6 +24302,8 @@
      "project",
      "tool",
      "refused",
+     "operation",
+     "ended",
      "count",
      "failed",
      "now",
@@ -24108,6 +24345,34 @@
       ],
       "description": "Name of the error with which it was turned away"
      },
+     "operation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GitOperation"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only for a request to change something with Git"
+     },
+     "ended": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "waiting",
+       "done",
+       "failed",
+       "refused",
+       "expired",
+       "withdrawn",
+       "not_possible",
+       null
+      ],
+      "description": "How a request stands"
+     },
      "count": {
       "type": "integer"
      },
@@ -24123,6 +24388,109 @@
       "format": "date-time"
      },
      "last": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "GitRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Only in memory. It is over after ten minutes at the latest",
+    "required": [
+     "id",
+     "visit",
+     "name",
+     "project",
+     "project_name",
+     "branch",
+     "tree",
+     "operation",
+     "command",
+     "warnings",
+     "rehearsal",
+     "round",
+     "changed",
+     "working",
+     "ends"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "visit": {
+      "type": "integer",
+      "description": "Its line in `/agents/visits`, which says how it ended"
+     },
+     "name": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "What the agent calls itself. Nobody has checked it"
+     },
+     "project": {
+      "type": "string"
+     },
+     "project_name": {
+      "type": "string"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "tree": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the work tree, if it is not the main folder"
+     },
+     "operation": {
+      "$ref": "#/components/schemas/GitOperation"
+     },
+     "command": {
+      "type": "string"
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "published",
+        "overwrites",
+        "deletes_there",
+        "discards",
+        "final"
+       ]
+      }
+     },
+     "rehearsal": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Rehearsal"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null if the user does not want to see it"
+     },
+     "round": {
+      "type": "integer",
+      "description": "Counts how often it was shown"
+     },
+     "changed": {
+      "type": "boolean",
+      "description": "The project changed after the user agreed, so this is another question"
+     },
+     "working": {
+      "type": "boolean",
+      "description": "The user agreed, and it is being carried out"
+     },
+     "ends": {
       "type": "string",
       "format": "date-time"
      }

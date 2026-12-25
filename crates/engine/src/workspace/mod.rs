@@ -28,6 +28,7 @@ mod plans;
 mod proposals;
 mod providers;
 mod quota;
+mod requests;
 mod rewrite;
 mod screening;
 mod servers;
@@ -78,6 +79,7 @@ pub use people::CommitCount;
 pub use plans::{PlanChange, PlanView};
 pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
+pub use requests::{Decided, REQUEST, RequestAnswer, RequestView, RequestsView};
 pub use rewrite::{Rewriting, Rewritten};
 pub use screening::{Before, Finding, Mark, Screening};
 pub use servers::{Reach, ServerChange, ServerView, ToolServer};
@@ -98,7 +100,7 @@ pub use tools::{Caller, TOOLS, Tool, explain};
 pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, TreeSize, TreeView};
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
-pub use visits::{VisitsChange, VisitsView};
+pub use visits::{Stopped, VisitsChange, VisitsView};
 pub use wiki::{WikiPlace, WikiView};
 pub use work::{ActorView, ChangedPath, Lately, NamedCommit, WorkPage, WorkView};
 
@@ -150,6 +152,7 @@ pub struct Workspace {
     /// The line of heavy work. Programs without this service wait in it, too.
     pub queue: Line,
     outside: visits::Outside,
+    requests: requests::Requests,
     pictures: crate::pictures::OnlinePictures,
 }
 
@@ -195,6 +198,7 @@ impl Workspace {
             leaks: leaks::Leaks::new(&home),
             queue: Line::of(&home),
             outside: visits::Outside::open(&home)?,
+            requests: requests::Requests::default(),
             pictures: crate::pictures::OnlinePictures::new(None),
             home,
         })
