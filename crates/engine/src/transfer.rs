@@ -162,7 +162,11 @@ impl Transfer {
         }
         if matches!(progress.work, Work::Writing | Work::Receiving) {
             state.moving = progress.bytes.or(state.moving);
-            state.sent = Handed::Part;
+            // Counted after it was written.
+            state.sent = match progress.total == Some(progress.done) {
+                true => Handed::All,
+                false => Handed::Part,
+            };
         }
     }
 
