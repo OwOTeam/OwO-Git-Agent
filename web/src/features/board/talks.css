@@ -51,3 +51,12 @@ button.actor-thing:hover { color: var(--p-accent-ink); text-decoration-color: cu
 .chore-kinds svg, .chore > svg { margin-top: 3px; color: var(--p-muted); }
 .chore { padding-block: 10px; border-top: 1px solid var(--p-line); }
 .chore > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+/* Who else changes the same */
+.clash-line { display: flex; gap: 6px; align-items: baseline; min-width: 0; color: var(--p-alarm); font-weight: 600; }
+.clash-line > svg { flex: none; align-self: center; }
+.bond { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 1.5); justify-items: start; }
+.bond > p { margin: 0; }
+.bond-reasons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 2px 0 6px; padding: 0; font-size: var(--p-small); list-style: none; }
+.actor-things .bond-reasons { padding-inline-start: 24px; }
+.bond-reasons > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.bond-reasons svg { margin-top: 3px; color: var(--p-muted); }

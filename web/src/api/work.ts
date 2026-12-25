@@ -88,11 +88,29 @@ export interface WorkActor {
   totals: WorkTotals;
 }
 
+/** What two conversations have in common although no record says so. */
+export interface WorkBond {
+  between: [WorkEndpoint, WorkEndpoint];
+  /** Both are worked on now, and one can spoil what the other one does. */
+  clash: boolean;
+  /** Changed by both in the same folder. */
+  files: string[];
+  /** Changed by each of them in a work tree of its own. */
+  apart: string[];
+  branch: string | null;
+  /** The ids of cards. */
+  cards: string[];
+}
+
+type WorkEndpoint = Pick<WorkActor, 'agent' | 'id'>;
+
 /** Whose work is read: with news within an hour, within a week, or everybody's. */
 export type Lately = 'now' | 'week' | 'all';
 
 export interface WorkView {
   actors: WorkActor[];
+  /** Those that disturb each other come first, then those with the most in common. */
+  bonds: WorkBond[];
   /** Conversations without news for longer, which are not in the list. */
   older: number;
   trashed: number;

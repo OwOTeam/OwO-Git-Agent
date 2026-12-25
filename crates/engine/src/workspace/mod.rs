@@ -3,6 +3,7 @@
 
 mod assistant;
 mod board;
+mod bonds;
 mod branch_rules;
 mod cards;
 mod chatgpt;

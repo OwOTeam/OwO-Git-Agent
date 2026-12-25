@@ -4,6 +4,7 @@ import { talkName } from '../../logic/cardWords';
 import { useActorLine, type Conversations } from '../../logic/conversations';
 import { useKit } from '../../parts/kit';
 import { BesideLine } from './Background';
+import { ClashLines } from './Bonds';
 import { Features } from './Features';
 import { Presence } from './Presence';
 import './talks.css';
@@ -34,6 +35,7 @@ function Tile({ actor, talks, onOpen }: { actor: WorkActor; talks: Conversations
       </span>
       {about && <p className="actor__about">{about}</p>}
       {actor.doing && <span className="actor__doing">{t('talks.now', { what: actor.doing })}</span>}
+      <ClashLines actor={actor} talks={talks} />
       <Features names={talks.features(actor)} />
       <BesideLine actor={actor} />
       <span className={names.muted}>{line(actor, talks.helpers(actor))}</span>

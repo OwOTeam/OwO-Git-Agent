@@ -14,6 +14,7 @@ import { useOpenTalk } from '../../logic/talk';
 import { placeOf } from '../../lib/places';
 import { useKit } from '../../parts/kit';
 import { Background, Branches } from './Background';
+import { Related } from './Bonds';
 import { Presence } from './Presence';
 import { Thing, Things } from './Things';
 import './talks.css';
@@ -94,6 +95,7 @@ function Details({ page, project, state, talks }: Omit<Props, 'id'> & { page: Wo
           <Branches branches={branches} onOpen={parts.open} />
         </Card>
       )}
+      <Related actor={actor} state={state} talks={talks} />
       <Card title={t('talks.files_title', { count: files.length })}>
         {files.length > 0 && (
           <Things>

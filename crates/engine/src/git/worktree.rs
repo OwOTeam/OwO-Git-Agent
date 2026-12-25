@@ -44,6 +44,26 @@ impl Git {
         Ok(all.into_iter().map(|one| one.path.into()).collect())
     }
 
+    /// The branch that everybody starts from: the one that the remote names, or
+    /// else `main` or `master`. `None` if nobody can say.
+    pub async fn usual_branch(&self) -> Option<String> {
+        let named = [
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ];
+        if let Ok(name) = self.line(&named).await {
+            return name.strip_prefix("origin/").map(str::to_owned);
+        }
+        for name in ["main", "master"] {
+            if self.resolve(&format!("refs/heads/{name}")).await.is_ok() {
+                return Some(name.to_owned());
+            }
+        }
+        None
+    }
+
     /// Makes a folder. If that fails, no new branch is left behind.
     pub async fn add_worktree(&self, folder: &Path, start: &Start) -> Result<()> {
         if let Some(parent) = folder.parent() {

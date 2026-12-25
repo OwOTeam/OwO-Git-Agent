@@ -25050,6 +25050,7 @@
     "additionalProperties": false,
     "required": [
      "actors",
+     "bonds",
      "older",
      "trashed"
     ],
@@ -25060,6 +25061,13 @@
        "$ref": "#/components/schemas/WorkActor"
       }
      },
+     "bonds": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/WorkBond"
+      },
+      "description": "What two of the conversations have in common. Those that disturb each other come first, then those with the most reasons"
+     },
      "older": {
       "type": "integer",
       "minimum": 0,
@@ -25069,6 +25077,78 @@
       "type": "integer",
       "minimum": 0,
       "description": "Conversations in the trash. They are never in the list"
+     }
+    }
+   },
+   "WorkBond": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "What two conversations have in common although no record says so. At least one of the lists is filled, or the branch is named",
+    "required": [
+     "between",
+     "clash",
+     "files",
+     "apart",
+     "branch",
+     "cards"
+    ],
+    "properties": {
+     "between": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "agent",
+        "id"
+       ],
+       "properties": {
+        "agent": {
+         "type": "string",
+         "enum": [
+          "claude",
+          "codex"
+         ]
+        },
+        "id": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "clash": {
+      "type": "boolean",
+      "description": "Both are worked on now, and one can spoil what the other one does"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Changed by both in the same folder"
+     },
+     "apart": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Changed by each of them in a work tree of its own, which can lead to a conflict when merging"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Both are on it. The branch that everybody starts from is only named in a clash"
+     },
+     "cards": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The ids of cards that both work on"
      }
     }
    },

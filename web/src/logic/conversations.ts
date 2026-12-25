@@ -3,9 +3,11 @@ import { api } from '../api/client';
 import type { Agent, Card, Project, WorkActor, WorkPage, WorkView } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { branchesOf, byAgent, cardsOf, featuresOf, helpersOf, isSame, runningBehind, type ActorId } from '../lib/actors';
+import { drawnOf } from '../lib/bonds';
 import { modelName } from '../lib/modelName';
 import { sameContent, useResource } from '../lib/useResource';
 import type { BoardState } from './board';
+import { tiesOf } from './bonds';
 import { talkName } from './cardWords';
 
 /** A new look at who is at work. Only files that changed are read again. */
@@ -81,6 +83,7 @@ export function useConversations(project: Project, state: BoardState) {
   if (found.data) last.current = found.data;
   const view = found.data ?? last.current;
   const actors = view?.actors ?? [];
+  const bonds = view?.bonds ?? [];
   const cards = state.board?.cards ?? [];
   return {
     found,
@@ -91,6 +94,9 @@ export function useConversations(project: Project, state: BoardState) {
     showAll: () => setAll(true),
     named: (id: ActorId) => actors.find((actor) => isSame(actor, id)),
     branches: (id: ActorId) => branchesOf(actors, id),
+    ties: (id: ActorId) => tiesOf(bonds, actors, id),
+    /** The lines of a map that no record names. */
+    drawn: drawnOf(bonds, actors),
     helpers: (id: ActorId) => helpersOf(actors, id).length,
     cards: (id: ActorId) => cardsOf(cards, id),
     /** What it is about, in the words of its own card. */

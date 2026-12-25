@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::apart::{Job, Tally, Took, jobs, tally, took};
+use owo_git_domain::work::bonds::Bond;
 use owo_git_domain::work::presence::STILL_GOING;
 use owo_git_domain::work::record::Record;
 use owo_git_domain::work::scene::{Played, scene};
@@ -68,6 +69,9 @@ pub struct ActorView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WorkView {
     pub actors: Vec<ActorView>,
+    /// What two conversations have in common. Those that disturb each other
+    /// come first.
+    pub bonds: Vec<Bond>,
     /// Conversations without news for longer, which are not in the list.
     pub older: usize,
     /// Conversations in the trash. They are never in the list.
@@ -122,14 +126,17 @@ impl Workspace {
             .collect();
         let older = known - talks.len();
         let played = self.play(id, &talks).await?;
+        let bonds = self.bonds(id, &played).await?;
         tracing::info!(
             talks = talks.len(),
             actors = played.len(),
+            bonds = bonds.len(),
             older,
             "work read"
         );
         Ok(WorkView {
             actors: played.iter().map(view).collect(),
+            bonds,
             older,
             trashed,
         })

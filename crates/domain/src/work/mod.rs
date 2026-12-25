@@ -4,6 +4,7 @@
 //! one page.
 
 pub mod apart;
+pub mod bonds;
 pub mod category;
 pub mod commits;
 pub mod line;

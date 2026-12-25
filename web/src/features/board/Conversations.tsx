@@ -16,6 +16,7 @@ import {
 } from '../../logic/conversations';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
+import { ClashLines } from './Bonds';
 import { Conversation } from './Conversation';
 import { Features } from './Features';
 import { BesideLine } from './Background';
@@ -72,7 +73,7 @@ export function Conversations({ project, state }: { project: Project; state: Boa
           <p>{t('talks.none_text')}</p>
         </Empty>
       )}
-      {way === 'map' && groups.length > 0 && <TalkMap project={project} talks={talks} onOpen={open} />}
+      {way === 'map' && groups.length > 0 && <TalkMap project={project} state={state} talks={talks} />}
       <div className={`actors__groups actors__groups--${way}`}>
         {way !== 'map' && groups.map(({ agent, talks: members }) => (
           <section key={agent} className="actors__group" aria-label={AGENT_NAMES[agent]}>
@@ -119,6 +120,7 @@ function Line({ actor, talks, onOpen }: { actor: WorkActor; talks: State; onOpen
         <Presence actor={actor} />
       </span>
       {actor.doing && <span className="actor__doing">{t('talks.now', { what: actor.doing })}</span>}
+      <ClashLines actor={actor} talks={talks} />
       <Features names={talks.features(actor)} />
       <BesideLine actor={actor} />
       <span className={names.muted}>{line(actor, talks.helpers(actor))}</span>

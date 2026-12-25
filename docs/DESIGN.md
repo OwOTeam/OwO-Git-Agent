@@ -143,6 +143,7 @@
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`web/src/api/work.ts` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
+| FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
@@ -1113,6 +1114,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **消息发给了谁**（`names.rs`）：记录里写的是桌面程序的编号，不是对话编号。同一条消息两边都有，由此知道那个编号是谁；派活的结果里也写着。认不出就空着，不把编号显示出来。
 - **文件属于哪个工作树**（`places.rs`）：取最里面的那个，已经删掉的工作树也算。项目外面的文件不计入“改了几个文件”。
 - **提交**（`commits.rs`）取自 `git commit` 的回答，例如 `[main 1a2b3c4]`。方括号前面的字会被翻译，所以只看最后的编号；到仓库里核对过、换成完整编号的才留下，别的项目的提交不算。
+- **推出来的关系**（`bonds.rs`，取材在 `workspace/bonds.rs`）：两个对话改过同一个文件、在同一个分支上、属于同一张卡片。子代理改的算它所属对话的。五个以上对话都有的文件或分支不算，否则变更记录会把谁都连在一起；默认分支（远程写明的，没有就取 `main` 或 `master`）也不算。
+- **撞车**：两个都在进行，并且在同一个文件夹里改过同一个文件，或者在同一个分支、同一个文件夹里都改过东西。各在自己的工作树里的不算，只写“合并时可能冲突”。这时五个以上和默认分支的限制不适用，因为真的会互相覆盖。用命令改的文件看不到，所以没有提醒不等于没有撞上。
 - **读取**是单独的一遍，不和看板的读取合在一起：看板跳过工具的结果，这里需要它们。只读最近 7 天的和点开的那个，文件变了才重读，内容只留在内存里。用来比较的原文（派活的说明、消息）不进接口和日志。
 - **两家读得到的不一样**：Claude Code 的后台命令和子代理结束时有通知；Codex 的命令没有说明，也看不出是不是在后台。Codex 的用量是累计数，同一个数会重复出现，只算一次。
 - 开着的对话由 `talks/opened.rs` 判断，删除对话前的检查也用它。文件的格式没有公开，只认“忙”和“闲”两个词，别的词当作“开着，不知道在做什么”。
@@ -1128,6 +1131,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **关系图**（`TalkMap.tsx`、`map.css`）是从左到右的树：项目、智能体、对话、它派出的对话。上级不在列表里的放在最上一层；记录说不通、绕成圈时也不会漏掉谁（`lib/actors.ts` 的 `treeOf`）。子代理先收起，写着个数。
 - 树就是一层套一层的列表，方框由浏览器排，线是边框。所以文字放大、换行都不会错位，键盘和读屏软件也能逐个走到。试过先用 `@maxgraph/core` 算位置：它的排法要先建一整张自己的图，还要事先知道每个方框多大，画一棵树用不上。
 - 拖动空白处移动，按钮或 `Ctrl+滚轮` 缩放（`logic/sheet.ts`）；触屏直接滑动。
+- **图上的虚线**（`MapLines.tsx`、`lib/routes.ts`）是推出来的关系，橙色是撞车。浏览器排好方框之后再量位置画线，方框变了就重新量。线中间有一个按钮，点线或按钮都能看到依据，键盘也到得了。每个对话最多画三条，留依据最多的；撞车一定画；已经有实线的不再画虚线。全部关系在详情的“有关的对话”里。
+- **撞车提醒**在列表、平铺、图和详情里都写成一句话，例如“和‘登录’同时在改 `auth.rs`”，配三角图标，不只靠颜色。
 - 每 10 秒重读一次，内容没变就不重画。费用按 API 价格估算，写明用订阅时不会另外收。
 
 ### 5.62 在后台做什么（`domain/work/apart.rs`）
