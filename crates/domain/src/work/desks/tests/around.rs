@@ -150,8 +150,50 @@ fn the_usual_time_needs_a_reason() {
     let habits = Habits::new(known.iter(), &none);
     let running = [ran("now", 0, None, End::Running, true)];
     let items = items(&running, &none, &habits);
-    let long = |chief, now| needs("a", chief, true, &[], &items, at(now));
+    let long = |chief, now| needs("a", chief, Some(true), &[], &items, at(now));
     assert!(long(false, 800).is_empty() && long(true, 1000).is_empty());
     let what = "Test it".to_owned();
     assert_eq!(long(false, 1000)[0].wish, Wish::Long { what });
+}
+
+#[test]
+fn a_command_in_the_foreground_stands_in_the_line_too() {
+    let stay = Stay {
+        from: at(60),
+        to: None,
+        is_full: false,
+    };
+    let stays = BTreeMap::from([("t".to_owned(), stay)]);
+    let habits = Habits::default();
+    let acts = [ran("t", 60, None, End::Running, false)];
+    let items = items(&acts, &stays, &habits);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].line, Some((at(60), None)));
+    assert!(!items[0].beside);
+}
+
+#[test]
+fn a_used_up_quota_counts_as_long_as_nobody_says_that_it_is_closed() {
+    let broke = |why| Spell {
+        from: at(60),
+        to: None,
+        state: State::Failed,
+        doing: Doing::Broke {
+            why,
+            what: String::new(),
+        },
+        step: None,
+        steps: None,
+    };
+    let counts =
+        |why, is_open| !needs("a", false, is_open, &[broke(why)], &[], at(9000)).is_empty();
+    let said = [Some(true), None, Some(false)];
+    assert_eq!(
+        said.map(|open| counts(Why::Limit, open)),
+        [true, true, false]
+    );
+    assert_eq!(
+        said.map(|open| counts(Why::Unknown, open)),
+        [true, false, false]
+    );
 }

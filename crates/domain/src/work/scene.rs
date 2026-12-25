@@ -9,7 +9,7 @@ use super::links::{Dispatch, How, Opening, Parent, Said, Start, copied, dispatch
 use super::names::names;
 use super::places::placed;
 use super::presence::{Presence, presence};
-use super::record::{Ending, Record, Words, named_helpers};
+use super::record::{Ending, Log, Record, Words, named_helpers};
 use super::{Act, Actor, End, What, settle};
 
 /// An actor with everything it did.
@@ -38,17 +38,26 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
     let ties = Ties::new(records);
     let mut played: Vec<Played> = Vec::new();
     // A helper runs as long as the call that started it.
-    let mut ends: BTreeMap<String, End> = BTreeMap::new();
+    let mut ends: BTreeMap<String, (End, Option<String>)> = BTreeMap::new();
     let (talks, mut helpers): (Vec<&Record>, Vec<&Record>) =
         records.iter().partition(|record| record.helps.is_none());
     // A helper can have helpers of its own, and began before them.
     helpers.sort_by(|a, b| a.log.began_at.cmp(&b.log.began_at));
     for record in talks.into_iter().chain(helpers) {
+        let known = |of: &Record| presence(of.agent, of.open, &of.log.active_at, now);
+        let call = ends.get(&record.id);
+        let is_back = call.is_some_and(|(_, to)| is_back(&record.log, to.as_deref()));
         let presence = match &record.helps {
-            Some(_) if ends.get(&record.id) == Some(&End::Running) => Presence::Busy,
+            Some(_) if call.is_some_and(|(end, _)| *end == End::Running) => Presence::Busy,
+            // Its conversation says at least whether it can still go on.
+            Some(talk) if is_back => match ties.records.get(&talk[..]).map(|talk| known(talk)) {
+                Some(Presence::Quiet) | None => Presence::Quiet,
+                Some(_) => Presence::Recent,
+            },
             Some(_) => Presence::Quiet,
-            None => presence(record.agent, record.open, &record.log.active_at, now),
+            None => known(record),
         };
+        let end = call.map(|(end, _)| *end).filter(|_| !is_back);
         let mut acts = settle(record.log.acts.clone(), presence);
         let copied_until = ties.cut_history(record, &mut acts);
         for act in &mut acts {
@@ -61,10 +70,9 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
             }
         }
         ends.extend(acts.iter().filter_map(|act| match &act.what {
-            What::Started { whom, .. } => Some((whom.clone()?, act.end)),
+            What::Started { whom, .. } => Some((whom.clone()?, (act.end, act.to.clone()))),
             _ => None,
         }));
-        let end = ends.get(&record.id).copied();
         let known = |text: &String| (!text.is_empty()).then(|| text.clone());
         played.push(Played {
             actor: Actor {
@@ -93,6 +101,16 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
     }
     played.sort_by(|a, b| b.actor.active_at.cmp(&a.actor.active_at));
     played
+}
+
+/// Whether a helper goes on after its call has ended, because somebody wrote to
+/// it. Its own record says when it comes to rest again.
+fn is_back(log: &Log, ended: Option<&str>) -> bool {
+    let latest = log.acts.iter().map(|act| &act.from[..]).max();
+    let (Some(latest), Some(ended)) = (latest, ended) else {
+        return false;
+    };
+    latest > ended && !log.endings.iter().any(|ending| *ending.at >= *latest)
 }
 
 /// What connects the records.

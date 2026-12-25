@@ -60,16 +60,18 @@ fn close(turns: &mut [Turn], ending: &Ending) {
     }
 }
 
-/// The call of a helper knows best how it ended.
+/// The call of a helper knows best how it ended. Whoever sends it a message
+/// later makes it go on, and of that the call says nothing.
 fn returned(turns: &mut [Turn], call: &Act) {
     let Some(last) = turns.last_mut() else { return };
     let at = call.to.as_deref().and_then(seconds);
+    let at = at.filter(|at| *at >= last.from);
     let how = match call.end {
         End::Done | End::Failed if last.to.is_none() => Closing::Said { question: None },
         End::Stopped => Closing::Stopped,
         _ => return,
     };
     if let Some(at) = at {
-        last.to = Some((at.max(last.from), how));
+        last.to = Some((at, how));
     }
 }

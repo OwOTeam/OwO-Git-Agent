@@ -10,7 +10,7 @@ import { ItemMark } from './Marks';
 export function Line({ desks, state, words }: { desks: Desk[]; state: DesksState; words: DeskWords }) {
   const { t } = useI18n();
   const inLine = desks.flatMap((desk) =>
-    state.look(desk).items.flatMap(({ item, state: its }) => (item.line && (its === 'running' || its === 'waiting') ? [{ desk, item, its, since: item.line[0] }] : [])),
+    state.look(desk).lined.map(({ item, state: its }) => ({ desk, item, its, since: item.line![0] })),
   );
   inLine.sort((a, b) => a.its.localeCompare(b.its) || a.since - b.since);
   const merged = state.events.filter(({ kind }) => kind === 'merged').length;

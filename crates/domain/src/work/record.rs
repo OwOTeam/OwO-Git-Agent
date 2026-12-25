@@ -87,7 +87,7 @@ pub struct Record {
     pub open: Option<Open>,
     /// As in [`crate::board::trash::Course`].
     pub answers: BTreeSet<String>,
-    pub log: Log,
+    pub log: Arc<Log>,
 }
 
 /// The helpers whose ids stand in the answers to the calls that sent them, and

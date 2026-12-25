@@ -75,6 +75,8 @@ struct Scene {
     now: i64,
     marked: bool,
     permission: bool,
+    /// What sent it, if it is a helper.
+    call: Option<Act>,
 }
 
 impl Scene {
@@ -109,6 +111,7 @@ impl Scene {
             now: 3600,
             marked: false,
             permission: false,
+            call: None,
         }
     }
 
@@ -119,7 +122,7 @@ impl Scene {
     fn spells(&self) -> Vec<Spell> {
         spells(&Seat {
             played: &self.played,
-            call: None,
+            call: self.call.as_ref(),
             presence: self.presence,
             stays: &self.stays,
             wants_permission: self.permission,

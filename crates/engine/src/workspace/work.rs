@@ -263,7 +263,7 @@ impl Workspace {
                     id: found.id,
                     helps: found.helps,
                     open: found.open,
-                    log: found.log.as_ref().clone(),
+                    log: found.log,
                 }
             })
             .collect();

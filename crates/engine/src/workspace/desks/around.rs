@@ -10,7 +10,7 @@ use owo_git_domain::time::seconds;
 use owo_git_domain::work::What;
 use owo_git_domain::work::bonds::bonds;
 use owo_git_domain::work::desks::events::{Event, merged};
-use owo_git_domain::work::desks::merges::merges;
+use owo_git_domain::work::desks::merges::{Made, Span, Target, merges};
 use owo_git_domain::work::desks::needs::{Need, Wish};
 use owo_git_domain::work::desks::{Spell, watch};
 use owo_git_domain::work::scene::Played;
@@ -50,63 +50,48 @@ impl Workspace {
     }
 
     /// When the commits of those who work for somebody came into a branch that
-    /// none of them works on.
+    /// work is merged into. Whoever leads, but works for somebody else, is a
+    /// part of that team.
     pub(super) async fn merged(
         &self,
         git: &Git,
         seated: &[Seated<'_>],
+        played: &[Played],
         branches: &BTreeSet<String>,
         since: i64,
     ) -> Result<Vec<Event>> {
+        let ids: BTreeSet<&str> = seated.iter().map(Seated::id).collect();
         let mut found: Vec<Event> = Vec::new();
         for lead in seated {
-            let team: Vec<&Seated> = team(seated, lead.id());
-            let commits = team.iter().flat_map(|one| {
-                let acts = one.played.acts.iter();
-                acts.filter_map(|act| match &act.what {
-                    What::Committed { commit, branch } => Some((one.id(), commit, branch)),
-                    _ => None,
-                })
-            });
-            let commits: Vec<_> = commits.collect();
-            if commits.is_empty() {
+            if lead.chief.is_some_and(|chief| ids.contains(chief)) {
                 continue;
             }
-            let own: BTreeSet<&String> = commits
+            let made: BTreeMap<String, Made> = team(seated, lead.id())
                 .iter()
-                .filter_map(|(_, _, on)| on.as_ref())
+                .flat_map(|one| commits(one.played))
+                .map(|(whose, commit, on)| {
+                    let (whose, on) = (whose.to_owned(), on.clone());
+                    (commit.clone(), Made { whose, on })
+                })
                 .collect();
-            let made: BTreeMap<String, String> = commits
-                .iter()
-                .map(|(whose, commit, _)| ((*commit).clone(), (*whose).to_owned()))
-                .collect();
-            let checkouts = git.checkouts().await?.into_iter();
-            let checked_out = checkouts.filter_map(|one| one.branch);
-            let mut targets: Vec<String> = Vec::new();
-            for name in lead
-                .played
-                .actor
-                .branch
-                .clone()
-                .into_iter()
-                .chain(git.usual_branch().await)
-                .chain(checked_out)
-            {
-                if branches.contains(&name) && !own.contains(&name) && !targets.contains(&name) {
-                    targets.push(name);
-                }
+            if made.is_empty() {
+                continue;
             }
+            let commits: Vec<&str> = made.keys().map(String::as_str).collect();
+            let mut targets = targets(git, lead.played, played, branches).await?;
             targets.truncate(MOST_TARGETS);
-            let mut arrived: BTreeMap<(String, i64), Event> = BTreeMap::new();
-            for branch in &targets {
-                let (steps, parents) = git.moves(branch, since).await?;
-                for event in merged(lead.id(), merges(&steps, &parents, &made)) {
-                    arrived
-                        .entry((event.from.clone(), event.at))
-                        .or_insert(event);
+            for target in &mut targets {
+                (target.steps, target.parents) = git.moves(&target.branch, since).await?;
+                let first = target.steps.last();
+                let first = first.filter(|step| seconds(&step.date) < Some(since));
+                // A branch on which others work has commits that were not
+                // handed in anywhere.
+                if let Some(first) = first.filter(|_| target.others.is_empty()) {
+                    target.before = git.holds(&first.commit, &commits).await?;
                 }
             }
-            found.extend(arrived.into_values());
+            let merges = merges(&targets, &made, &ran(lead.played));
+            found.extend(merged(lead.id(), merges));
         }
         Ok(found)
     }
@@ -163,6 +148,60 @@ impl Workspace {
     }
 }
 
+/// Where work can be merged to: the branches of the one who leads, the usual
+/// one, and what else is checked out, first of all where nobody else works.
+async fn targets(
+    git: &Git,
+    lead: &Played,
+    played: &[Played],
+    branches: &BTreeSet<String>,
+) -> Result<Vec<Target>> {
+    let checkouts = git.checkouts().await?.into_iter();
+    let mut names: Vec<String> = lead.actor.branch.clone().into_iter().collect();
+    names.extend(commits(lead).filter_map(|(_, _, on)| on.clone()));
+    names.extend(git.usual_branch().await);
+    let own = names.len();
+    names.extend(checkouts.filter_map(|one| one.branch));
+    let mut targets: Vec<Target> = Vec::new();
+    for (at, branch) in names.into_iter().enumerate() {
+        if !branches.contains(&branch) || targets.iter().any(|known| known.branch == branch) {
+            continue;
+        }
+        let works_there = |one: &&Played| {
+            one.actor.id != lead.actor.id
+                && commits(one).any(|(_, _, on)| on.as_ref() == Some(&branch))
+        };
+        let others = played.iter().filter(|_| at >= own).filter(works_there);
+        targets.push(Target {
+            others: others.flat_map(ran).collect(),
+            branch,
+            ..Target::default()
+        });
+    }
+    // The order stays otherwise.
+    targets.sort_by_key(|target| !target.others.is_empty());
+    Ok(targets)
+}
+
+/// Whose they are, the commits, and the branches they were made on.
+fn commits(played: &Played) -> impl Iterator<Item = (&str, &String, &Option<String>)> {
+    played.acts.iter().filter_map(|act| match &act.what {
+        What::Committed { commit, branch } => Some((&played.actor.id[..], commit, branch)),
+        _ => None,
+    })
+}
+
+/// When it waited for a command.
+fn ran(played: &Played) -> Vec<Span> {
+    let acts = played.acts.iter().filter_map(|act| match &act.what {
+        What::Ran {
+            background: false, ..
+        } => Some((seconds(&act.from)?, act.to.as_deref().and_then(seconds)?)),
+        _ => None,
+    });
+    acts.collect()
+}
+
 /// Everybody who works for somebody, directly or through others.
 fn team<'a, 'b>(seated: &'a [Seated<'b>], lead: &str) -> Vec<&'a Seated<'b>> {
     let mut known: BTreeSet<&str> = [lead].into();
@@ -182,20 +221,33 @@ fn team<'a, 'b>(seated: &'a [Seated<'b>], lead: &str) -> Vec<&'a Seated<'b>> {
     }
 }
 
-/// Whoever started conversations waits for them. What helpers do stands in the
-/// record of the one who sent them, so nothing has to be added for them.
+/// Whoever started conversations waits for them, and for whoever those wait for
+/// in turn. What helpers do stands in the record of the one who sent them, so
+/// only those are added that were called again later.
 pub(super) fn watch_others(seated: &mut [Seated]) {
-    let mut others: BTreeMap<String, Vec<Vec<Spell>>> = BTreeMap::new();
-    for one in seated.iter().filter(|one| !one.is_helper()) {
-        if let Some(chief) = one.chief {
-            let spells = others.entry(chief.to_owned()).or_default();
-            spells.push(one.spells.clone());
-        }
-    }
-    for one in seated {
-        if let Some(others) = others.get(one.id()) {
+    let chiefs: BTreeMap<String, String> = seated
+        .iter()
+        .filter_map(|one| Some((one.id().to_owned(), one.chief?.to_owned())))
+        .collect();
+    let depth = |id: &str| {
+        let above = std::iter::successors(chiefs.get(id), |chief| chiefs.get(&chief[..]));
+        // Two that started each other would never end.
+        above.take(chiefs.len()).count()
+    };
+    let mut order: Vec<usize> = (0..seated.len()).collect();
+    // From below, so that what is above sees what became of it.
+    order.sort_by_key(|at| std::cmp::Reverse(depth(seated[*at].id())));
+    for at in order {
+        let id = seated[at].id();
+        let counts = |one: &&Seated| !one.is_helper() || one.played.end.is_none() && one.is_going();
+        let others = seated.iter().filter(|one| one.chief == Some(id));
+        let others: Vec<Vec<Spell>> = others
+            .filter(counts)
+            .map(|one| one.spells.clone())
+            .collect();
+        if !others.is_empty() {
             let others: Vec<&[Spell]> = others.iter().map(Vec::as_slice).collect();
-            one.spells = watch(std::mem::take(&mut one.spells), &others);
+            seated[at].spells = watch(std::mem::take(&mut seated[at].spells), &others);
         }
     }
 }

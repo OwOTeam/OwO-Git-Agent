@@ -29822,6 +29822,7 @@
      "from",
      "to",
      "end",
+     "beside",
      "line",
      "usual",
      "helper"
@@ -29870,6 +29871,10 @@
        "stopped",
        "unclear"
       ]
+     },
+     "beside": {
+       "type": "boolean",
+       "description": "`false` for a command that it waits for itself. It is only here because it waited in the line"
      },
      "line": {
       "anyOf": [

@@ -49,6 +49,8 @@ export interface DeskItem {
   from: number;
   to: number | null;
   end: WorkEnd;
+  /** `false` for a command that it waits for itself. It is only here because of the line. */
+  beside: boolean;
   /** It waited in the line of this program, from and until. */
   line: [number, number | null] | null;
   /** Seconds it usually takes. */

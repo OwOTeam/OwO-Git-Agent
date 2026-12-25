@@ -42,11 +42,13 @@ pub struct Need {
 }
 
 /// `has_chief`: it works for somebody. `is_open`: somebody can still go on
-/// with it. What failed in a conversation that was closed waits for nobody.
+/// with it, or `None` if nobody can say. What failed in a conversation that was
+/// closed waits for nobody. If that is not known, only what the user has to
+/// repair in any case still counts, such as a quota that is used up.
 pub fn needs(
     who: &str,
     has_chief: bool,
-    is_open: bool,
+    is_open: Option<bool>,
     spells: &[Spell],
     items: &[Item],
     now: i64,
@@ -68,7 +70,11 @@ pub fn needs(
             },
             _ => return None,
         };
-        let is_over = spell.to.is_none() && spell.state == State::Failed && !is_open;
+        let counts = is_open.unwrap_or(match &spell.doing {
+            Doing::Broke { why, .. } => why.is_for_user(),
+            _ => false,
+        });
+        let is_over = spell.to.is_none() && spell.state == State::Failed && !counts;
         (!is_over).then(|| need(spell.from, spell.to, wish))
     };
     let of_item = |item: &Item| {

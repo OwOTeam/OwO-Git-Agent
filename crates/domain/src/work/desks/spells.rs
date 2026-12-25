@@ -164,12 +164,13 @@ impl Making<'_> {
     fn go_on(&mut self, from: i64, until: Option<i64>, now: &Doing) {
         let seat = self.seat;
         let is_last = until.is_none();
-        let Some(since) = self.signs.last() else {
-            return self.add(from, until, State::Working, now.clone());
-        };
+        // First of all: a command has already begun when it waits for the user.
         if is_last && seat.wants_permission {
             return self.add(from, None, State::YourTurn, Doing::WantsPermission);
         }
+        let Some(since) = self.signs.last() else {
+            return self.add(from, until, State::Working, now.clone());
+        };
         if is_last && seat.presence == Presence::Quiet {
             self.add(from, Some(since), State::Working, now.clone());
             return self.add(from.max(since), None, State::Unclear, Doing::CutOff);
@@ -268,7 +269,12 @@ impl Making<'_> {
             Closing::Stopped => return (State::Halted, Doing::Stopped),
             Closing::Said { question } => question,
         };
-        if self.seat.call.is_some_and(|call| call.end == End::Failed) && is_last {
+        // What came of the call says nothing about what it was asked for later.
+        let call = self.seat.call.filter(|call| {
+            let to = call.to.as_deref().and_then(seconds);
+            to.is_some_and(|to| to >= turn.from)
+        });
+        if call.is_some_and(|call| call.end == End::Failed) && is_last {
             return broke(Why::Unknown, "");
         }
         let is_marked = self.seat.is_marked_done && is_last;
@@ -290,8 +296,8 @@ impl Making<'_> {
         }
     }
 
-    /// What ended last beside it since the turn began, if it failed and did not
-    /// pass later.
+    /// What ended last beside it since the turn began, if it failed and the same
+    /// command did not pass later, beside it or not.
     fn failed(&self, turn: &Turn, at: i64) -> Option<&Act> {
         let end = |act: &Act| act.to.as_deref().and_then(seconds);
         let over = beside(self.seat).filter(|act| {
@@ -299,7 +305,17 @@ impl Making<'_> {
             ended.is_some_and(|ended| (turn.from..=at).contains(&ended))
         });
         let last = over.max_by_key(|act| end(act))?;
-        (last.end == End::Failed).then_some(last)
+        let command = |act: &Act| match &act.what {
+            What::Ran { command, .. } if !command.is_empty() => Some(command.clone()),
+            _ => None,
+        };
+        let failed = command(last);
+        let mut later = self.seat.played.acts.iter().filter(|act| {
+            let passed = act.end == End::Done && end(act) <= Some(at);
+            passed && end(act) >= end(last)
+        });
+        let is_repaired = failed.is_some() && later.any(|act| command(act) == failed);
+        (last.end == End::Failed && !is_repaired).then_some(last)
     }
 }
 

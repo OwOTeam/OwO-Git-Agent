@@ -1,7 +1,7 @@
 //! Looks back: where a commit is, who wrote a line, what HEAD did, and how two
 //! branches differ.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use owo_git_domain::blame::{Blame, parse_blame};
 use owo_git_domain::contributors::{CONTRIBUTORS_FORMAT, Contributors, gather};
@@ -21,6 +21,7 @@ const MAX_STEPS: &str = "--max-count=200";
 const MAX_COMMITS: u32 = 200;
 /// A branch can jump to something that has nothing to do with it.
 const MOST_NEW: &str = "--max-count=5000";
+const MOST_COMMITS: usize = 5000;
 /// A commit at the beginning of a project is in every branch.
 const MAX_BRANCHES: &str = "--count=200";
 
@@ -128,9 +129,27 @@ impl Git {
         counted.map_err(|error| EngineError::new("io_failed", error.to_string()))
     }
 
+    /// Which of these commits belong to a revision.
+    pub async fn holds(&self, revision: &str, commits: &[&str]) -> Result<BTreeSet<String>> {
+        let mut wanted = vec![format!("^{revision}")];
+        wanted.extend(commits.iter().map(|commit| (*commit).to_owned()));
+        let args = ["rev-list", "--ignore-missing", MOST_NEW, "--stdin"];
+        let output = self
+            .run_with_input(&args, wanted.join("\n").as_bytes())
+            .await?;
+        let text = String::from_utf8_lossy(&output);
+        let missing: BTreeSet<&str> = text.lines().collect();
+        if missing.len() >= MOST_COMMITS {
+            // The rest was cut off, so nobody knows.
+            return Ok(BTreeSet::new());
+        }
+        let held = commits.iter().filter(|commit| !missing.contains(*commit));
+        Ok(held.map(|commit| (*commit).to_owned()).collect())
+    }
+
     /// What happened to a branch since a moment: its steps, newest first and
     /// with the one before, and the parents of every commit that is new since
-    /// then. Empty if there is no such branch, or nothing happened.
+    /// then. Empty if there is no such branch, or nobody wrote anything down.
     pub async fn moves(
         &self,
         branch: &str,
@@ -156,7 +175,7 @@ impl Git {
         let new = new.min(steps.len().saturating_sub(1));
         steps.truncate(new + 1);
         let (Some(before), true) = (steps.get(new), new > 0) else {
-            return Ok(Default::default());
+            return Ok((steps, HashMap::new()));
         };
         let mut wanted: Vec<&str> = steps[..new].iter().map(|step| &step.commit[..]).collect();
         let before = format!("^{}", before.commit);

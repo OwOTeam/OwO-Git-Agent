@@ -25,7 +25,7 @@ const desk = (id: string, more: Partial<Desk> = {}): Desk => ({
   ...more,
 });
 
-const item = (id: string, more: Partial<DeskItem>): DeskItem => ({ id, name: id, category: 'test', from: 100, to: null, end: 'running', line: null, usual: null, helper: null, ...more });
+const item = (id: string, more: Partial<DeskItem>): DeskItem => ({ id, name: id, category: 'test', from: 100, to: null, end: 'running', beside: true, line: null, usual: null, helper: null, ...more });
 const event = (more: Partial<DeskEvent>): DeskEvent => ({ id: 'x', at: 100, kind: 'told', from: 'a', to: 'lead', title: '', ...more });
 
 test('a moment looks the same from both directions', () => {
@@ -46,7 +46,7 @@ test('a moment looks the same from both directions', () => {
   expect(backwards).toEqual(forwards);
   // The end belongs to what comes next.
   expect(spellAt(one.spells, 200)?.state).toBe('in_line');
-  expect(lookAt(one, [], 50)).toEqual({ state: 'absent', spell: null, items: [], need: null });
+  expect(lookAt(one, [], 50)).toEqual({ state: 'absent', spell: null, items: [], lined: [], need: null });
 });
 
 test('every item has a result of its own, and it does not know the future', () => {
@@ -103,8 +103,8 @@ test('the day begins at midnight, or twelve hours ago', () => {
   expect(rangeOf([desk('a')], 300, 1000)).toEqual({ from: 300, to: 1000 });
 });
 
-const busy = (): DeskLook => ({ state: 'working', spell: null, items: [], need: null });
-const rested = (): DeskLook => ({ state: 'done', spell: null, items: [], need: null });
+const busy = (): DeskLook => ({ state: 'working', spell: null, items: [], lined: [], need: null });
+const rested = (): DeskLook => ({ state: 'done', spell: null, items: [], lined: [], need: null });
 
 test('teams are around those that lead, and helpers alone make no team', () => {
   const lead = desk('lead', { leads: true });
@@ -171,4 +171,15 @@ test('lines run through the gaps', () => {
   expect(left).toMatch(/V174Q8 184 18 184H24$/);
   // In one column, they run down at the side of the first one.
   expect(wire({ x: 0, y: 0, width: 320, height: 80 }, { x: 26, y: 100, width: 294, height: 90 }, 12, 320)).toBe('M12 80V134Q12 144 22 144H26');
+});
+
+test('counts a command in the foreground in the line, and not beside', () => {
+  const lined = item('own', { from: 420, beside: false, line: [420, 440] });
+  const own = desk('a', { asked: [400], spells: [spell(400, null, 'working')], items: [lined, item('other', { from: 430 })] });
+  const names = (at: number) => {
+    const look = lookAt(own, [], at);
+    return [look.items, look.lined].map((some) => some.map(({ item: one, state }) => `${one.id} ${state}`));
+  };
+  expect(names(435)).toEqual([['other running'], ['own waiting']]);
+  expect(names(450)).toEqual([['other running'], ['own running']]);
 });

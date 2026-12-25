@@ -53,6 +53,15 @@ impl Presence {
         self != Presence::Quiet && is_recent(active_at, now)
     }
 
+    /// Whether the conversation can go on as it is. Codex does not write down
+    /// when one is closed, so after a while nobody can say.
+    pub fn is_open(self, agent: Agent) -> Option<bool> {
+        match (self, agent) {
+            (Presence::Quiet, Agent::Codex) => None,
+            _ => Some(self != Presence::Quiet),
+        }
+    }
+
     /// Whether something without an end can still run. `apart` means that the
     /// agent does not wait for it.
     pub(super) fn lets_run(self, apart: bool) -> bool {

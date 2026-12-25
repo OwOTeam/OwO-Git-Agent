@@ -1,5 +1,5 @@
 //! What goes on beside an actor, each with its own result, and how long the
-//! same command usually takes.
+//! same command usually takes. Commands in the line are here in any case.
 
 use std::collections::BTreeMap;
 
@@ -28,6 +28,9 @@ pub struct Item {
     pub from: i64,
     pub to: Option<i64>,
     pub end: End,
+    /// `false` for a command that the agent waits for itself. It is only in
+    /// here because it was in the line.
+    pub beside: bool,
     /// It waited in the line of this program, from and until.
     pub line: Option<(i64, Option<i64>)>,
     /// Seconds it usually takes once it runs.
@@ -99,7 +102,9 @@ fn begin(from: i64, stay: Option<&Stay>) -> Option<i64> {
 /// In the order in which they began.
 pub fn items(acts: &[Act], stays: &BTreeMap<String, Stay>, habits: &Habits) -> Vec<Item> {
     let item = |act: &Act| {
-        if !act.what.is_beside() {
+        let stay = stays.get(&act.id);
+        let beside = act.what.is_beside();
+        if !beside && stay.is_none() {
             return None;
         }
         let (name, category, helper) = match &act.what {
@@ -108,9 +113,8 @@ pub fn items(acts: &[Act], stays: &BTreeMap<String, Stay>, habits: &Habits) -> V
             _ => return None,
         };
         let from = seconds(&act.from)?;
-        let stay = stays.get(&act.id);
         let began = begin(from, stay);
-        let alarm = habits.alarm(&act.what).zip(began);
+        let alarm = habits.alarm(&act.what).filter(|_| beside).zip(began);
         Some(Item {
             id: act.id.clone(),
             name,
@@ -118,6 +122,7 @@ pub fn items(acts: &[Act], stays: &BTreeMap<String, Stay>, habits: &Habits) -> V
             from,
             to: act.to.as_deref().and_then(seconds),
             end: act.end,
+            beside,
             line: stay.map(|stay| (stay.from, stay.to)),
             usual: habits.usual(&act.what),
             helper,

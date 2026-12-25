@@ -203,11 +203,11 @@ fn an_error_instead_of_an_answer_is_a_failure() {
         let scene = Scene::new(Presence::Idle, vec![asked(0)], endings);
         assert_eq!(scene.last(), broke(why, ""));
         let spells = scene.spells();
-        let need = |chief| needs("a", chief, true, &spells, &[], at(3600)).len();
+        let need = |chief| needs("a", chief, Some(true), &spells, &[], at(3600)).len();
         assert_eq!(need(false), 1);
         // The one it works for looks after everything but this.
         assert_eq!(need(true), usize::from(why != Why::Service));
-        assert!(needs("a", false, false, &spells, &[], at(3600)).is_empty());
+        assert!(needs("a", false, Some(false), &spells, &[], at(3600)).is_empty());
     }
 }
 
@@ -268,4 +268,47 @@ fn a_new_request_forgets_a_list_that_is_done() {
     let spells = scene.spells();
     assert_eq!(spells[0].steps, Some((3, 3)));
     assert_eq!(spells.last().unwrap().steps, None);
+}
+
+#[test]
+fn a_command_that_waits_for_a_permission_is_for_the_user() {
+    let wants = (State::YourTurn, Doing::WantsPermission);
+    let runs = ran("t", 60, None, End::Running, false);
+    let mut scene = Scene::new(Presence::Recent, vec![asked(0), runs], vec![]);
+    scene.permission = true;
+    assert_eq!(scene.last(), wants);
+    // Something else goes on in the background meanwhile.
+    let runs = ran("t", 60, None, End::Running, true);
+    let mut scene = Scene::new(Presence::Recent, vec![asked(0), runs, edited(90)], vec![]);
+    scene.permission = true;
+    assert_eq!(scene.last(), wants);
+}
+
+#[test]
+fn what_passes_later_has_not_failed_wherever_it_runs() {
+    let scene = |command: &str| {
+        let mut later = ran("2", 200, Some(300), End::Done, false);
+        later.what = What::ran("Again", command, false);
+        let failed = ran("1", 60, Some(100), End::Failed, true);
+        let acts = vec![asked(0), planned(10, 1, None), failed, later];
+        Scene::new(Presence::Idle, acts, vec![said(400)])
+    };
+    let left = (State::Halted, Doing::Left { steps: 2 });
+    assert_eq!(scene("owo-git-agent queue -- cargo test").last(), left);
+    assert_eq!(scene("ls").last(), broke(Why::Unknown, "Test it"));
+}
+
+#[test]
+fn a_helper_that_was_called_again_is_not_done() {
+    let started = What::Started {
+        title: String::new(),
+        whom: Some("h".to_owned()),
+        helper: true,
+    };
+    let acts = vec![asked(0), edited(60), asked(1800), edited(3500)];
+    let mut scene = Scene::new(Presence::Recent, acts, vec![said(100)]);
+    scene.call = Some(act("c", 0, Some(110), End::Failed, started));
+    assert_eq!(scene.last().0, State::Working);
+    scene.played.endings.push(said(3550));
+    assert_eq!(scene.last(), (State::Done, Doing::Finished));
 }

@@ -17,13 +17,17 @@ fn record(id: &str, active_at: &str, acts: Vec<Act>) -> Record {
         helps: None,
         open: Some(Open::Busy),
         answers: BTreeSet::new(),
-        log: Log {
+        log: Arc::new(Log {
             began_at: "2026-12-25T10:00:00Z".to_owned(),
             active_at: active_at.to_owned(),
             acts,
             ..Log::default()
-        },
+        }),
     }
+}
+
+fn log(record: &mut Record) -> &mut Log {
+    Arc::make_mut(&mut record.log)
 }
 
 fn started(id: &str, whom: Option<&str>) -> Act {
@@ -56,13 +60,13 @@ fn a_started_conversation_is_tied_to_its_parent() {
         "3",
         vec![started("c1", None), told("c2", "local_b")],
     );
-    lead.log.dispatches.push(Dispatch {
+    log(&mut lead).dispatches.push(Dispatch {
         id: "c1".to_owned(),
         actor: "lead".to_owned(),
         at: "2026-12-25T09:59:00Z".to_owned(),
         instructions: BRIEF.to_owned(),
     });
-    lead.log
+    log(&mut lead)
         .started
         .insert("c1".to_owned(), "local_b".to_owned());
     let letter = |actor: &str, other: &str| Letter {
@@ -72,15 +76,15 @@ fn a_started_conversation_is_tied_to_its_parent() {
     };
     let by = Some("local_b".to_owned());
     let asked = act("c4", "2026-12-25T10:00:03Z", What::Asked { by });
-    lead.log.acts.push(asked);
-    lead.log.received.push(letter("lead", "local_b"));
+    log(&mut lead).acts.push(asked);
+    log(&mut lead).received.push(letter("lead", "local_b"));
     let mut child = record(
         "child",
         "4",
         vec![told("c3", "local_a"), told("c5", "nobody")],
     );
-    child.log.opening = format!("From another session:\n{BRIEF}");
-    child.log.sent.push(letter("child", "local_a"));
+    log(&mut child).opening = format!("From another session:\n{BRIEF}");
+    log(&mut child).sent.push(letter("child", "local_a"));
 
     let scene = scene(&[lead, child], &[], 0);
     // Whoever was active last comes first.
@@ -97,7 +101,7 @@ fn a_started_conversation_is_tied_to_its_parent() {
 fn a_proposal_started_nothing() {
     let mut lead = record("lead", "3", vec![started("c1", None), started("c2", None)]);
     for id in ["c1", "c2"] {
-        lead.log.dispatches.push(Dispatch {
+        log(&mut lead).dispatches.push(Dispatch {
             id: id.to_owned(),
             actor: "lead".to_owned(),
             at: "1".to_owned(),
@@ -105,7 +109,7 @@ fn a_proposal_started_nothing() {
         });
     }
     // The second one began, but its record is not here.
-    lead.log
+    log(&mut lead)
         .started
         .insert("c2".to_owned(), "local_x".to_owned());
     let scene = scene(&[lead], &[], 0);
@@ -123,7 +127,7 @@ fn a_helper_runs_as_long_as_its_call() {
     // The id of the third one is not known before it is done.
     let acts = vec![started("c1", Some("h1")), ended, started("c3", None)];
     let mut talk = record("talk", "3", acts);
-    talk.log.helpers.push(Dispatch {
+    log(&mut talk).helpers.push(Dispatch {
         id: "c3".to_owned(),
         actor: "talk".to_owned(),
         at: "2026-12-25T09:59:00Z".to_owned(),
@@ -135,7 +139,7 @@ fn a_helper_runs_as_long_as_its_call() {
         ..record(id, "2", Vec::new())
     };
     let mut third = helper("talk:h3");
-    third.log.opening = BRIEF.to_owned();
+    log(&mut third).opening = BRIEF.to_owned();
     let scene = scene(&[helper("talk:h1"), helper("talk:h2"), third, talk], &[], 0);
     assert_eq!(of(&scene, "talk:h3").actor.presence, Presence::Busy);
     let (first, second) = (of(&scene, "talk:h1"), of(&scene, "talk:h2"));

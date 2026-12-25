@@ -18,7 +18,10 @@ export interface ItemLook {
 export interface DeskLook {
   state: SeatState;
   spell: DeskSpell | null;
+  /** What goes on beside it. */
   items: ItemLook[];
+  /** What waits in the line or had its turn there and still runs, also if it waits for it itself. */
+  lined: ItemLook[];
   /** Its place among what the user has to do, from 1. */
   need: number | null;
 }
@@ -66,7 +69,15 @@ export const eventsUntil = (events: DeskEvent[], at: number) => events.filter((e
 export function lookAt(desk: Desk, needs: DeskNeed[], at: number): DeskLook {
   const spell = spellAt(desk.spells, at);
   const need = needs.findIndex(({ who }) => who === desk.id);
-  return { state: spell?.state ?? 'absent', spell, items: spell ? itemsAt(desk, at) : [], need: need < 0 ? null : need + 1 };
+  const all = spell ? itemsAt(desk, at) : [];
+  const goesOn = ({ state }: ItemLook) => state === 'running' || state === 'waiting';
+  return {
+    state: spell?.state ?? 'absent',
+    spell,
+    items: all.filter(({ item }) => item.beside),
+    lined: all.filter((one) => one.item.line && goesOn(one)),
+    need: need < 0 ? null : need + 1,
+  };
 }
 
 /** How far something is on its way from one desk to the other, from 0 to 1, that takes `long` seconds. */
