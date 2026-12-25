@@ -32,6 +32,16 @@ async function settings(page: Page, words: { settings: string; section: string }
   await page.getByRole('tab', { name: words.section }).click();
 }
 
+/** It moves only when the service has agreed, so `check` would complain. */
+async function follow(page: Page, label: string, on: boolean) {
+  const knob = page.getByRole('switch', { name: label });
+  await knob.click();
+  await expect(knob).toBeChecked({ checked: on });
+}
+
+/** A question only counts after 6 seconds: most permissions are given at once. */
+const ASKED = { timeout: 15_000 };
+
 const ENGLISH = { settings: 'Settings', section: 'AI services' };
 
 test('nothing is written before the user has seen it, and all of it goes again', async ({ page, world }) => {
@@ -63,7 +73,7 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   await desks(page, world);
   const typo = desk(page, 'Repair a typing error');
   await expect(typo).not.toContainText('Live');
-  await page.getByRole('switch', { name: 'Follow live' }).check();
+  await follow(page, 'Follow live', true);
   // Nobody tells anything yet, and the page says so.
   await expect(page.getByRole('button', { name: 'Connect an agent' })).toBeVisible();
   await call(page, 'PUT', '/agents/claude/hook', { on: true });
@@ -73,7 +83,7 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   // Sooner than the page reads by itself.
   await expect(typo).toContainText('Live', { timeout: 4_000 });
   hook(world, 'PermissionRequest');
-  await expect(typo).toContainText('Asked you, and nothing has been heard since');
+  await expect(typo).toContainText('Asked you, and nothing has been heard since', ASKED);
   expect(await colourOf(typo.locator('.desk__top .tag, .desk__top .badge'))).toBe('orange');
   const wish = needs(page).getByRole('listitem').filter({ hasText: 'Repair a typing error' });
   await wish.getByRole('button', { name: 'I have answered' }).click();
@@ -82,7 +92,7 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   hook(world, 'Stop');
   await expect(typo).toContainText('Done', { timeout: 4_000 });
 
-  await page.getByRole('switch', { name: 'Follow live' }).uncheck();
+  await follow(page, 'Follow live', false);
   await expect(typo).not.toContainText('Updated seconds ago');
 });
 
@@ -107,8 +117,8 @@ test('the list of agents outside names who tells something, and ends it', async 
 });
 
 const WORDS = {
-  'zh-CN': { settings: '设置', section: 'AI 服务', connect: '接上 Claude Code…', codex: '接上 Codex…', write: '写入并接上', on: '已接上', follow: '实时跟随', asked: '问过你', typo: 'Repair a typing error', list: '看清单' },
-  de: { settings: 'Einstellungen', section: 'KI-Dienste', connect: 'Claude Code verbinden …', codex: 'Codex verbinden …', write: 'Schreiben und verbinden', on: 'Verbunden', follow: 'Live folgen', asked: 'Hat dich gefragt', typo: 'Repair a typing error', list: 'Übersicht zeigen' },
+  'zh-CN': { settings: '设置', section: 'AI 服务', connect: '接上 Claude Code…', codex: '接上 Codex…', write: '写入并接上', on: '已接上', follow: '实时跟随', asked: '问过你', typo: 'Repair a typing error', list: '看清单', visits: '使用本程序的智能体' },
+  de: { settings: 'Einstellungen', section: 'KI-Dienste', connect: 'Claude Code verbinden …', codex: 'Codex verbinden …', write: 'Schreiben und verbinden', on: 'Verbunden', follow: 'Live folgen', asked: 'Hat dich gefragt', typo: 'Repair a typing error', list: 'Übersicht zeigen', visits: 'Agenten, die dieses Programm nutzen' },
 };
 
 for (const { language, scheme, width } of [
@@ -137,7 +147,7 @@ for (const { language, scheme, width } of [
     const { projects } = await call(page, 'GET', '/projects');
     await call(page, 'PUT', `/projects/${projects[0].id}/follow`, { on: true });
     await page.getByRole('button', { name: words.list }).click();
-    await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByRole('dialog', { name: words.visits }).getByRole('listitem')).toHaveCount(3);
     await check(page, name('list'));
   });
 
@@ -148,12 +158,11 @@ for (const { language, scheme, width } of [
     await desks(page, world, language);
     await page.setViewportSize({ width, height: 860 });
     await call(page, 'PUT', '/agents/claude/hook', { on: true });
-    await page.getByRole('switch', { name: words.follow }).check();
-    await expect(page.getByRole('switch', { name: words.follow })).toBeChecked();
+    await follow(page, words.follow, true);
     await check(page, name('project'));
     hook(world, 'PreToolUse');
     hook(world, 'PermissionRequest');
-    await expect(desk(page, words.typo)).toContainText(words.asked, { timeout: 15_000 });
+    await expect(desk(page, words.typo)).toContainText(words.asked, ASKED);
     await check(page, name('waits'));
     await desk(page, words.typo).getByRole('button').first().click();
     await expect(page.getByRole('dialog', { name: words.typo })).toContainText(words.asked);

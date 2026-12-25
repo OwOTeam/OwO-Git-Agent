@@ -9,7 +9,8 @@ export async function useFollowing(api: Client, on: On) {
   expect(hooks.projects).toHaveLength(1);
   expect(hooks.agents).toMatchObject([
     { agent: 'codex', state: 'off', obstacle: null },
-    { agent: 'claude', installed: false, obstacle: 'agent_not_found' },
+    // It is no program that says a version, and not on every system the same.
+    { agent: 'claude', state: 'off', obstacle: expect.any(String) },
   ]);
   await api.call('put', '/agents/{agent}/hook', { agent: 'codex' }, { on: true });
   await api.call('put', '/agents/{agent}/hook', { agent: 'codex' }, { on: false });
