@@ -27778,7 +27778,8 @@
      "ran",
      "expected",
      "ahead",
-     "starts_in"
+     "starts_in",
+     "overdue"
     ],
     "properties": {
      "id": {
@@ -27859,6 +27860,10 @@
        "null"
       ],
       "description": "Seconds. null if nobody can tell"
+     },
+     "overdue": {
+      "type": "boolean",
+      "description": "It has waited for two hours, so it goes before the others of the same importance"
      }
     }
    }

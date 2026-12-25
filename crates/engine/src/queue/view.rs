@@ -40,6 +40,9 @@ pub struct Entry {
     pub ahead: usize,
     /// Seconds. `None` if nobody can tell.
     pub starts_in: Option<i64>,
+    /// It has waited for two hours, so it goes before the others of the same
+    /// importance.
+    pub overdue: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -76,6 +79,7 @@ impl Line {
             entries.push(Entry {
                 ahead: one.ahead,
                 starts_in: one.starts_in,
+                overdue: one.overdue,
                 ..Entry::of(ticket, state, now)
             });
         }
@@ -91,7 +95,7 @@ impl Line {
             return Err(EngineError::new("bad_request", "places"));
         }
         self.change(|queue| {
-            queue.paused = paused;
+            queue.pause(paused, now());
             queue.at_once = places;
             Ok(())
         })
@@ -118,6 +122,7 @@ impl Entry {
             expected: ticket.expected,
             ahead: 0,
             starts_in: None,
+            overdue: false,
         }
     }
 }

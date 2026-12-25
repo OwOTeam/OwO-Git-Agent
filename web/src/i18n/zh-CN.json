@@ -3582,6 +3582,7 @@
   "queue.level_asked": "你要先跑的",
   "queue.level_blocking": "别人在等它",
   "queue.level_later": "不急",
+  "queue.overdue": "等满 2 小时了，排在同样急的前面",
   "queue.moment": "不到 1 分钟",
   "queue.minutes_one": "{{count}} 分钟",
   "queue.minutes": "{{count}} 分钟",

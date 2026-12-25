@@ -82,9 +82,10 @@ impl Line {
         let mut lack: Option<Lack> = None;
         let mut needs = ticket.needs;
         let mut watched = Watched::default();
+        let mut waited = Awake::since(Instant::now());
         let (mut cleaned, mut lacked) = (false, false);
         loop {
-            let seen = self.visit(held);
+            let seen = self.visit(held, &mut waited);
             // Somebody who did the same has ended.
             let before = twins;
             twins = seen.as_ref().map_or(before, |seen| seen.twins);
@@ -149,10 +150,10 @@ impl Line {
                     // Not every second: agents pay for every line they read.
                     if let Some(outlook) = outlook
                         && lack.is_none()
-                        && told != Some(outlook.ahead)
+                        && told != Some((outlook.ahead, outlook.overdue))
                     {
                         tell(Notice::Waits(&outlook));
-                        told = Some(outlook.ahead);
+                        told = Some((outlook.ahead, outlook.overdue));
                     }
                 }
                 Err(error) => {

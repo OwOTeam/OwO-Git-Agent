@@ -1,6 +1,6 @@
 //! What the line says to people, on the standard error and in the list.
 
-use owo_git_engine::queue::{Bytes, End, HOLDS, Notice, Outlook};
+use owo_git_engine::queue::{Bytes, End, HOLDS, LONG_WAIT, Notice, Outlook};
 
 pub(super) const GB: f64 = 1e9;
 
@@ -18,9 +18,10 @@ pub(super) fn said(notice: &Notice) -> String {
         }
         Notice::Inside => "already has its turn, running at once".to_owned(),
         Notice::Waits(outlook) => format!(
-            "number {} in the queue, {}",
+            "number {} in the queue, {}{}",
             outlook.id,
-            prospect(outlook, "waiting for")
+            prospect(outlook, "waiting for"),
+            reason(outlook)
         ),
         Notice::Starts { waited } => format!("starting after {}", length(*waited)),
         Notice::Passed { ago, took } => format!(
@@ -100,6 +101,17 @@ pub(super) fn prospect(outlook: &Outlook, waits_for: &str) -> String {
         Some(0) => format!("{others}, starts soon"),
         Some(seconds) => format!("{others}, about {}", length(seconds)),
         None => format!("{others}, the queue is paused"),
+    }
+}
+
+/// Why it goes before others that are shorter, or nothing.
+pub(super) fn reason(outlook: &Outlook) -> String {
+    match outlook.overdue {
+        true => format!(
+            ". It has waited for {} hours, so it goes before others as important",
+            LONG_WAIT / 3600
+        ),
+        false => String::new(),
     }
 }
 

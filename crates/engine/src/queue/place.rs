@@ -83,6 +83,8 @@ impl Line {
             who: request.who,
             importance: request.importance,
             asked_at: now(),
+            counted: 0,
+            counted_at: None,
             jumped_at: None,
             called_at: None,
             lacks_space: false,

@@ -15,7 +15,7 @@ use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
 use tokio::process::Command;
 
-use words::{GB, length, prospect, said};
+use words::{GB, length, prospect, reason, said};
 
 #[derive(Args)]
 #[command(args_conflicts_with_subcommands = true)]
@@ -181,7 +181,7 @@ fn table(queue: &Queue, outlook: &[Outlook], now: i64) -> String {
         if ticket.gave_way {
             state.push_str(", the others no longer wait for it");
         }
-        text.push_str(&entry(ticket, &state));
+        text.push_str(&entry(ticket, &state, ""));
     }
     for one in outlook {
         if let Some(ticket) = queue.find(one.id) {
@@ -189,13 +189,13 @@ fn table(queue: &Queue, outlook: &[Outlook], now: i64) -> String {
                 true => "waits for space on the disk".to_owned(),
                 false => prospect(one, "waits for"),
             };
-            text.push_str(&entry(ticket, &state));
+            text.push_str(&entry(ticket, &state, &reason(one)));
         }
     }
     text
 }
 
-fn entry(ticket: &Ticket, state: &str) -> String {
+fn entry(ticket: &Ticket, state: &str, reason: &str) -> String {
     let place = match &ticket.branch {
         Some(branch) => format!("{} ({branch})", ticket.project),
         None => ticket.project.clone(),
@@ -213,7 +213,7 @@ fn entry(ticket: &Ticket, state: &str) -> String {
         Importance::Later => ", later",
     };
     format!(
-        "{:>4}  {state}{level}\n      {}\n      {place}, {who}\n",
+        "{:>4}  {state}{level}{reason}\n      {}\n      {place}, {who}\n",
         ticket.id, ticket.command
     )
 }
@@ -259,11 +259,47 @@ fn now() -> i64 {
 
 #[cfg(test)]
 mod tests {
+    use owo_git_domain::queue::{Bytes, outlook};
+
     use super::*;
 
     #[test]
     fn an_empty_line_is_no_empty_answer() {
         let text = table(&Queue::default(), &[], 0);
         assert_eq!(text, "Nothing runs and nothing waits.\n");
+    }
+
+    #[test]
+    fn says_why_a_long_one_is_before_a_short_one() {
+        let ticket = |command: &str, asked_at, expected| Ticket {
+            id: 0,
+            command: command.to_owned(),
+            digest: String::new(),
+            project: "shop".to_owned(),
+            folder: "/shop".to_owned(),
+            branch: None,
+            who: Who::Terminal,
+            importance: Importance::Normal,
+            asked_at,
+            counted: 0,
+            counted_at: None,
+            expected: Some(expected),
+            jumped_at: None,
+            called_at: None,
+            lacks_space: false,
+            needs: Bytes::default(),
+            started_at: None,
+            gave_way: false,
+            process: None,
+            cancelled: false,
+        };
+        let mut queue = Queue::default();
+        queue.enter(ticket("long", 0, 3600));
+        queue.enter(ticket("short", 7000, 60));
+        let text = table(&queue, &outlook(&queue, 7200, 1), 7200);
+        let lines: Vec<&str> = text.lines().collect();
+        let reason = "It has waited for 2 hours, so it goes before others as important";
+        assert_eq!(lines[0], format!("   1  next, starts soon. {reason}"));
+        assert_eq!(lines[3], "   2  waits for 1 other, about 1 h 0 min");
     }
 }

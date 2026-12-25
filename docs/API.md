@@ -397,7 +397,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /queue` | `{ paused, places, entries }`。`entries` 先是正在跑的，再按开始的先后列出等着的；`state` 是 `running`、`gave_way`（跑满两小时，别的不再等它）、`ending`（已取消，正在结束）、`waiting` 或 `lacks_space`（等磁盘空间）。时间都是秒数，不是时刻；说不准时 `starts_in` 为 `null` |
+| `GET /queue` | `{ paused, places, entries }`。`entries` 先是正在跑的，再按开始的先后列出等着的；`state` 是 `running`、`gave_way`（跑满两小时，别的不再等它）、`ending`（已取消，正在结束）、`waiting` 或 `lacks_space`（等磁盘空间）。时间都是秒数，不是时刻；说不准时 `starts_in` 为 `null`；`overdue` 表示等满两小时，所以排在同样重要的前面 |
 | `PUT /queue` | `{ paused, places }`：暂停后，正在跑的继续，新的不开始；`places` 是最多同时跑几个，1 到 8 |
 | `POST /queue/{number}/jump` | 插到所有等着的前面，重要程度变成 `asked`（点名要的）。命令行不能设这一级 |
 | `POST /queue/{number}/cancel` | 取消；正在跑的由排队的那个程序自己结束 |

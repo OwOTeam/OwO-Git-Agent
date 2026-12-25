@@ -131,7 +131,7 @@
 | FR-99 | 看得出每件事是谁在做：智能体、模型和对话；卡片能指定给某个对话，任务自动认领；按智能体、模型或对话筛选和分组 | `domain/board/claim.rs`、`workspace/board/claims.rs`、`lib/cardGroups.ts`、`lib/modelName.ts`、`logic/cardClaims.ts`、`features/board/CardWorkers` | `claim.rs`、`tests/claims.rs`、`cardGroups.test`、`claims.spec` |
 | FR-105 | 每个标签写明是不是和服务器一致，列出服务器独有的，勾选后一起推送和取回；两边不一样的只说明，不移动 | `domain/remote_tag.rs`、`git/tag.rs`、`workspace/tags.rs`、`api/tags.rs`、`lib/tagSync.ts`、`logic/tags.ts`、`features/TagSync` | `domain/remote_tag.rs`、`tests/tags.rs`、`forecast.rs`、`tagSync.test`、`tag-sync.spec` |
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
-| FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
+| FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，等满两小时的优先，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
 | FR-125 | 排队的命令：已经通过的不重做，空间不够先清理再等，分清是代码的问题还是别的原因 | `domain/queue` 的 `kind`、`record`、`space`、`surroundings`，`engine/queue` 的 `state`、`tools`、`builds`、`room`、`caches` | 同左，`app/tests/queue_results.rs` |
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
 | FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
@@ -1217,7 +1217,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - **一个数据文件夹一条队伍**（`<数据文件夹>/queue`）。同一个用户平时只有一条；用 `OWO_GIT_AGENT_HOME` 指到别处就是另一条，两条互相看不见。测试都用临时的文件夹，碰不到真实的。
 - **最高的一级“点名要的”命令行不收**：每个智能体都觉得自己最急。只有界面上的“让它先跑”能设。
-- **先后**（`domain/queue/order.rs`）：插队的 → 重要程度 → （已等时间 + 预计用时）÷ 预计用时，大的先 → 先来的。用整数交叉相乘比较，不会有舍入。每个对话做完一条才排下一条时，长的最多等到自己用时的“其他对话数”倍；短的来得比做得完的还快时没有上限，因为等久了的短命令比值也在涨。
+- **先后**（`domain/queue/order.rs`）：插队的 → 重要程度 → 等满两小时的，等得最久的先 → （已等时间 + 预计用时）÷ 预计用时，大的先 → 先来的。用整数交叉相乘比较，不会有舍入。
+- **等满两小时**（`LONG_WAIT`）是给长命令的保底：短的来得比做得完的还快时，它们的比值也在涨，只看比值长的会一直轮不到。（每个对话做完一条才排下一条时用不到它：长的最多等到自己用时的“其他对话数”倍。）它不打断在跑的，也不越过更重要的一级，所以“不急”的仍然可能等很久。插过队的已经在最前面，不再写这个原因。预计时间按同一套规则往后推，会算上“等到那时就满两小时”的。
+- **已等时间**只算本来能轮到它的时间（`Ticket::waited`），比值和两小时都用它：
+  - 电脑睡眠、改时钟、排队的程序被 Ctrl+Z 停住：不算。排队的程序自己数（`awake.rs`，和下面的“跑满两小时”一样每步最多算 5 秒），和按时钟算的差 30 秒以上才写进队伍，所以平时不多写文件。
+  - 暂停队伍：不算，否则暂停一晚上后大家都满两小时，变成先来先做。暂停和继续时由 `Queue::pause` 结清。
+  - 等磁盘空间：算，它确实在等，别的先走了。但空间不够时它不能开始，所以那时不排到前面。
 - **预计用时**：同一个仓库、同一个子文件夹、同一条命令最近五次通过的中间值；从没通过时取失败里最长的；没有记录按 10 分钟。
 - **改队伍**都经过 `Line::change`：锁住 `lock`，读文件，清掉已经不在的，改，有变化才写。文件整个替换，所以只读的人不用锁。
 - **还在不在**只看锁，不看心跳。轮到了 15 秒还没来的（例如被 Ctrl+Z 停住）先跳过，回来时位置还在。

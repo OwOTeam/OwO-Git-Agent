@@ -33,4 +33,6 @@ export interface QueueEntry {
   ahead: number;
   /** Null if nobody can tell. */
   starts_in: number | null;
+  /** It has waited for two hours, so it goes before the others of the same importance. */
+  overdue: boolean;
 }

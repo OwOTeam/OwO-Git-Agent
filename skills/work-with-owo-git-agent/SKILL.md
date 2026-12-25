@@ -112,6 +112,8 @@ Never edit the files in which the program keeps the board. Tick a box only when 
   and do something else meanwhile. Exit code 125 means that it was not run, 124 that its own `--limit` was over:
   neither says anything about the code. After a full disk, a timeout or an interruption, a check or a build is tried
   once more, and the standard error says so.
+- Among equally important commands the short ones go first, but whoever has waited for two hours goes before them. Do
+  not cancel a command to ask for it again: the time it has waited would be lost.
 - A check that has passed on this commit within a day is left out: exit code 0 and "not run: it passed". Report it as
   that. Commit first, because it is not left out with changes. `--again` runs it anyway, for example after a change to
   a file that Git ignores.

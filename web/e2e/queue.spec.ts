@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import type { QueueView } from '../src/api/queue';
 import { check, colourOf, settled } from './checks';
 import { agree, call, expect, open, openView, speak, test, type World } from './world';
 
@@ -79,8 +80,25 @@ test('shows who waits, and lets them jump, wait or leave', async ({ page, world,
   await expect(mark(page)).toHaveCount(0, patient);
 });
 
+/** Two hours are too long for a test, and a program that waits does not believe a file that says so. */
+async function secondIsOverdue(page: Page) {
+  await page.route('**/api/v1/queue', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    const view: QueueView = await response.json();
+    const entries = view.entries.map((entry, at) => ({ ...entry, overdue: at === 1 }));
+    return route.fulfill({ response, json: { ...view, entries } });
+  });
+}
+
 test('reads well in every size, colour and language', async ({ page, world, ui }) => {
   await lineUp(page, world);
+  await secondIsOverdue(page);
+  const reasons = {
+    en: 'Waited 2 hours, so it goes before others as important',
+    de: 'Wartet seit 2 Stunden, daher vor allen gleich wichtigen',
+    'zh-CN': '等满 2 小时了，排在同样急的前面',
+  };
   const looks = [
     { width: 1360, scheme: 'dark', language: 'en' },
     { width: 860, scheme: 'light', language: 'de' },
@@ -103,9 +121,13 @@ test('reads well in every size, colour and language', async ({ page, world, ui }
     await expect(button).toBeInViewport();
     await check(page, `${ui}-queue-side-${width}-${scheme}`);
     await button.click();
-    await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3);
+    const items = page.getByRole('dialog').getByRole('listitem');
+    await expect(items).toHaveCount(3);
+    await expect(items.filter({ hasText: reasons[language] })).toHaveCount(1);
+    await expect(items.nth(1)).toContainText(reasons[language]);
     await check(page, `${ui}-queue-${width}-${scheme}`);
   }
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 /** Two hours are too long for a test, so the start is put back. */

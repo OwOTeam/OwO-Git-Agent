@@ -3582,6 +3582,7 @@
   "queue.level_asked": "Von dir vorgezogen",
   "queue.level_blocking": "Andere brauchen es",
   "queue.level_later": "Eilt nicht",
+  "queue.overdue": "Wartet seit 2 Stunden, daher vor allen gleich wichtigen",
   "queue.moment": "weniger als eine Minute",
   "queue.minutes_one": "{{count}} Minute",
   "queue.minutes": "{{count}} Minuten",

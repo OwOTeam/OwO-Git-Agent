@@ -21,6 +21,11 @@ impl Awake {
         }
     }
 
+    /// What has passed since the last look does not count.
+    pub(super) fn skip(&mut self, now: Instant) {
+        self.last = now;
+    }
+
     pub(super) fn at(&mut self, now: Instant) -> Duration {
         self.sum += now.saturating_duration_since(self.last).min(STEP);
         self.last = now;
@@ -41,5 +46,7 @@ mod tests {
         assert_eq!(awake.at(after(3)), Duration::from_secs(3));
         assert_eq!(awake.at(after(8 * 3600)), Duration::from_secs(8));
         assert_eq!(awake.at(after(8 * 3600 + 1)), Duration::from_secs(9));
+        awake.skip(after(8 * 3600 + 3));
+        assert_eq!(awake.at(after(8 * 3600 + 4)), Duration::from_secs(10));
     }
 }

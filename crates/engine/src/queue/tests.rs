@@ -7,6 +7,7 @@ use owo_git_domain::queue::{Importance, Who};
 use tokio::process::Command;
 use tokio::sync::Notify;
 
+use super::awake::Awake;
 use super::room::Room;
 use super::wait::{Over, Waiting};
 use super::*;
@@ -104,11 +105,55 @@ async fn the_others_notice_that_a_halted_one_runs_for_too_long() {
     let request = world.request("true");
     let work = world.line.work(&request, &room, None).await.unwrap();
     let halted = world.line.enter(work.ticket).unwrap();
-    assert_eq!(world.line.visit(&halted).unwrap().turn, Turn::Go);
+    let mut waited = Awake::since(Instant::now());
+    let seen = world.line.visit(&halted, &mut waited).unwrap();
+    assert_eq!(seen.turn, Turn::Go);
     let next = world.run("true", &Arc::default()).await;
     assert_eq!(next.code, 0);
     let (queue, _) = world.line.look().unwrap();
     assert!(queue.find(halted.id).unwrap().gave_way);
+}
+
+/// A night of sleep would put everybody in front.
+#[tokio::test]
+async fn only_the_time_in_which_it_was_awake_counts() {
+    let world = World::new();
+    let room = Room::of(world.folder.path());
+    let request = world.request("true");
+    let mut work = world.line.work(&request, &room, None).await.unwrap();
+    world.line.set(true, 1).unwrap();
+    work.ticket.asked_at -= 5 * HOLDS;
+    let held = world.line.enter(work.ticket).unwrap();
+    let overdue = || world.line.view().unwrap().entries[0].overdue;
+    let start = Instant::now();
+    let mut waited = Awake::since(start);
+    // Nothing counts in a paused line. It starts from here when that is over.
+    world.line.visit(&held, &mut waited).unwrap();
+    world.line.set(false, 1).unwrap();
+    assert!(!overdue());
+
+    // Another one runs, so it still waits.
+    let first = world.line.work(&request, &room, None).await.unwrap();
+    let mut first = first.ticket;
+    first.started_at = Some(now());
+    let _first = world.line.enter(first).unwrap();
+    let waits = |entry: &Entry| entry.state == State::Waiting;
+    let overdue = || {
+        let entries = world.line.view().unwrap().entries;
+        entries.iter().find(|entry| waits(entry)).unwrap().overdue
+    };
+    // It was awake for two hours, whatever the clock says.
+    for seconds in (0..=LONG_WAIT.unsigned_abs()).step_by(5) {
+        waited.at(start + Duration::from_secs(seconds));
+    }
+    assert!(!overdue());
+    let seen = world.line.visit(&held, &mut waited).unwrap();
+    assert_eq!(seen.turn, Turn::Wait);
+    assert!(seen.outlook.unwrap().overdue && overdue());
+    // The clock was put forward, or the computer slept: that is taken back.
+    let mut waited = Awake::since(start);
+    world.line.visit(&held, &mut waited).unwrap();
+    assert!(!overdue());
 }
 
 /// Between two looks at the line, nobody listens.

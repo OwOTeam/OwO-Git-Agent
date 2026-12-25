@@ -1,5 +1,7 @@
 use super::*;
 
+mod order;
+
 const MINUTE: i64 = 60;
 
 fn ticket(name: &str, asked_at: i64, expected: i64) -> Ticket {
@@ -13,6 +15,8 @@ fn ticket(name: &str, asked_at: i64, expected: i64) -> Ticket {
         who: Who::Terminal,
         importance: Importance::Normal,
         asked_at,
+        counted: 0,
+        counted_at: None,
         expected: (expected > 0).then_some(expected),
         jumped_at: None,
         called_at: None,
@@ -62,116 +66,6 @@ fn only_one_runs_at_a_time() {
     assert_eq!(queue.visit(second, 1, 2), Turn::Go);
     queue.leave(first);
     assert_eq!(queue.visit(first, 2, 1), Turn::Lost);
-}
-
-#[test]
-fn importance_comes_before_everything_else() {
-    let mut queue = Queue::default();
-    for (name, importance) in [
-        ("later", Importance::Later),
-        ("normal", Importance::Normal),
-        ("asked", Importance::Asked),
-        ("blocking", Importance::Blocking),
-    ] {
-        // The more important ones are longer and came later.
-        let mut one = ticket(name, importance as i64 * -MINUTE, 60);
-        one.expected = Some(600 - 60 * importance as i64);
-        one.importance = importance;
-        queue.enter(one);
-    }
-    let names = order(&mut queue, 0);
-    assert_eq!(names, ["asked", "blocking", "normal", "later"]);
-}
-
-#[test]
-fn the_short_one_comes_first_until_the_long_one_has_waited() {
-    let mut queue = Queue::default();
-    queue.enter(ticket("long", 0, 20 * MINUTE));
-    queue.enter(ticket("short", 60, MINUTE));
-    // 1.05 against 1.
-    assert_eq!(next(&mut queue.clone(), 60).unwrap(), "long");
-    // 1.1 against 2.
-    assert_eq!(next(&mut queue.clone(), 120).unwrap(), "short");
-    // Somebody new starts at 1 again.
-    queue.leave(2);
-    queue.enter(ticket("new", 10 * MINUTE, MINUTE));
-    assert_eq!(next(&mut queue, 10 * MINUTE).unwrap(), "long");
-}
-
-#[test]
-fn a_command_without_a_record_counts_as_a_long_one() {
-    let mut queue = Queue::default();
-    queue.enter(ticket("unknown", 0, 0));
-    queue.enter(ticket("known", 0, MINUTE));
-    assert_eq!(order(&mut queue, 30), ["known", "unknown"]);
-}
-
-/// Short ones come without end: each of the others asks for the next one as
-/// soon as its last one is done.
-#[test]
-fn a_long_one_gets_its_turn_in_the_end() {
-    const LONG: i64 = 20 * MINUTE;
-    for others in [2, 5] {
-        let mut queue = Queue::default();
-        for _ in 0..others {
-            queue.enter(ticket("short", 0, 30));
-        }
-        queue.enter(ticket("long", 0, LONG));
-        let mut now = 0;
-        while next(&mut queue, now).unwrap() != "long" {
-            let ran = queue.tickets.iter().find(|one| one.runs()).unwrap().id;
-            now += 30;
-            queue.leave(ran);
-            queue.enter(ticket("short", now, 30));
-            assert!(now < others * LONG, "it waits for ever");
-        }
-        // Others really were first.
-        assert!(now > 5 * MINUTE, "{now}");
-    }
-}
-
-/// The reason for this order: shorter waiting than "first come, first served".
-#[test]
-fn waiting_gets_shorter_on_average() {
-    let lengths = [900, 40, 300, 1200, 60, 45, 600, 30, 90, 480, 50, 700];
-    let mut queue = Queue::default();
-    for (index, length) in lengths.iter().enumerate() {
-        queue.enter(ticket(&index.to_string(), index as i64 * 60, *length));
-    }
-    let start = lengths.len() as i64 * 60;
-    let waited = |order: &[usize]| {
-        let mut now = start;
-        let mut sum = 0;
-        for index in order {
-            sum += now - *index as i64 * 60;
-            now += lengths[*index];
-        }
-        sum / order.len() as i64
-    };
-    let order: Vec<usize> = order(&mut queue, start)
-        .iter()
-        .map(|name| name.parse().unwrap())
-        .collect();
-    let in_turn: Vec<usize> = (0..lengths.len()).collect();
-    assert_eq!(order.len(), in_turn.len());
-    let (ours, simple) = (waited(&order), waited(&in_turn));
-    assert!(ours * 10 < simple * 8, "{ours} against {simple}");
-}
-
-#[test]
-fn the_user_can_put_one_in_front() {
-    let mut queue = Queue::default();
-    let mut asked = ticket("asked", 0, 60);
-    asked.importance = Importance::Asked;
-    queue.enter(asked);
-    let one = queue.enter(ticket("one", 0, 600));
-    let two = queue.enter(ticket("two", 0, 600));
-    assert!(queue.jump(one, 5));
-    assert!(queue.jump(two, 5));
-    assert_eq!(queue.find(one).unwrap().importance, Importance::Asked);
-    // The last click counts.
-    assert_eq!(order(&mut queue, 5), ["two", "one", "asked"]);
-    assert!(!queue.jump(one, 6));
 }
 
 #[test]
@@ -234,12 +128,12 @@ fn nothing_starts_while_paused() {
     let running = queue.enter(ticket("running", 0, 60));
     assert_eq!(queue.visit(running, 0, 1), Turn::Go);
     let waiting = queue.enter(ticket("waiting", 0, 60));
-    queue.paused = true;
+    queue.pause(true, 0);
     assert_eq!(queue.visit(running, 1, 1), Turn::Go);
     queue.leave(running);
     assert_eq!(queue.visit(waiting, 1, 1), Turn::Wait);
     assert_eq!(outlook(&queue, 1, 1)[0].starts_in, None);
-    queue.paused = false;
+    queue.pause(false, 2);
     assert_eq!(queue.visit(waiting, 2, 1), Turn::Go);
 }
 
@@ -259,28 +153,6 @@ fn a_cancelled_one_hears_of_it() {
     queue.leave(running);
     assert_eq!(queue.visit(new, 1, 1), Turn::Go);
     assert!(!queue.cancel(99));
-}
-
-#[test]
-fn says_how_long_it_will_take() {
-    let mut queue = Queue::default();
-    let running = queue.enter(ticket("running", 0, 300));
-    assert_eq!(queue.visit(running, 0, 1), Turn::Go);
-    let long = queue.enter(ticket("long", 0, 1200));
-    let short = queue.enter(ticket("short", 0, 60));
-    let of = |id, ahead, starts_in| Outlook {
-        id,
-        ahead,
-        starts_in: Some(starts_in),
-    };
-    assert_eq!(
-        outlook(&queue, 100, 1),
-        [of(short, 1, 200), of(long, 2, 260)]
-    );
-    // Two at once: one of them can start now.
-    assert_eq!(outlook(&queue, 100, 2), [of(short, 1, 0), of(long, 2, 60)]);
-    // It takes longer than expected, and nobody knows how long.
-    assert_eq!(outlook(&queue, 900, 1)[0], of(short, 1, 30));
 }
 
 #[test]

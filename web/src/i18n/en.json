@@ -3582,6 +3582,7 @@
   "queue.level_asked": "You put it first",
   "queue.level_blocking": "Others need it",
   "queue.level_later": "Not urgent",
+  "queue.overdue": "Waited 2 hours, so it goes before others as important",
   "queue.moment": "less than a minute",
   "queue.minutes_one": "{{count}} minute",
   "queue.minutes": "{{count}} minutes",

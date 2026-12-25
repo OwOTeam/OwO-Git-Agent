@@ -60,9 +60,10 @@ function Item({ entry, queue, first }: { entry: QueueEntry; queue: ReturnType<ty
   const { t } = useI18n();
   const { Button, IconButton, Tag, names } = useKit();
   const course = useQueueCourse();
-  const { id, command, state, importance } = entry;
+  const { id, command, state, importance, overdue } = entry;
   const level = importance !== 'normal' && t(`queue.level_${importance}`);
-  const about = [entry.project, entry.branch, t(`queue.who_${entry.who}`), level].filter(Boolean).join(' · ');
+  const reason = overdue && t('queue.overdue');
+  const about = [entry.project, entry.branch, t(`queue.who_${entry.who}`), level, reason].filter(Boolean).join(' · ');
   return (
     <li className="queue__item">
       <div className="queue__head">

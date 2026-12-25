@@ -36,6 +36,11 @@ const PATIENCE: i64 = 15;
 /// it. Ending it could destroy the work of many hours, and one that hangs must
 /// not stop everybody else.
 pub const HOLDS: i64 = 2 * 60 * 60;
+/// Whoever has waited for so long goes before the others of the same
+/// importance. Otherwise short commands could keep a long one waiting for ever.
+pub const LONG_WAIT: i64 = 2 * 60 * 60;
+/// The file is not written again for less than this.
+const CLOSE_ENOUGH: i64 = 30;
 
 /// The first comes first.
 #[derive(
@@ -89,6 +94,13 @@ pub struct Ticket {
     pub importance: Importance,
     /// Seconds since 1970, as all times here.
     pub asked_at: i64,
+    /// Seconds it had waited at `counted_at`. The clock alone cannot tell: the
+    /// computer may have slept, or the line was paused.
+    #[serde(default)]
+    pub counted: i64,
+    /// `None` as long as it is simply the time since `asked_at`.
+    #[serde(default)]
+    pub counted_at: Option<i64>,
     /// Seconds. `None` if it has never run.
     pub expected: Option<i64>,
     /// The user has put it in front of all others.
@@ -130,6 +142,12 @@ impl Ticket {
         self.waits() && !self.lacks_space
     }
 
+    /// Seconds in which it could have had its turn. Not for a paused line.
+    fn waited(&self, now: i64) -> i64 {
+        // The clock can be put back meanwhile.
+        self.counted + (now - self.counted_at.unwrap_or(self.asked_at)).max(0)
+    }
+
     /// Seconds it will take, as far as known.
     fn length(&self) -> i64 {
         self.expected.unwrap_or(UNKNOWN).max(1)
@@ -164,6 +182,30 @@ impl Queue {
         ticket.id = self.last_id;
         self.tickets.push(ticket);
         self.last_id
+    }
+
+    /// Pauses the line, or lets it go on. Nobody is let ahead meanwhile, so that
+    /// time is no waiting: a long pause would put everybody in front.
+    pub fn pause(&mut self, paused: bool, now: i64) {
+        let stood = self.paused;
+        for ticket in self.tickets.iter_mut().filter(|one| one.waits()) {
+            if !stood {
+                ticket.counted = ticket.waited(now);
+            }
+            ticket.counted_at = Some(now);
+        }
+        self.paused = paused;
+    }
+
+    /// The program that waits has counted for how long, and knows it better than
+    /// the clock. Mostly both agree, and then nothing changes.
+    pub fn count(&mut self, id: u64, waited: i64, now: i64) {
+        if let Some(ticket) = self.change(id)
+            && (ticket.waited(now) - waited).abs() > CLOSE_ENOUGH
+        {
+            ticket.counted = waited;
+            ticket.counted_at = Some(now);
+        }
     }
 
     pub fn find(&self, id: u64) -> Option<&Ticket> {

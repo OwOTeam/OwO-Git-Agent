@@ -1,14 +1,16 @@
-//! Who comes next: first by importance, then by the highest response ratio.
+//! Who comes next: first by importance, then whoever has waited for very long,
+//! then by the highest response ratio.
 //!
 //! The ratio is (time waited + time needed) / time needed. A short command gets
 //! ahead quickly, and a long one does in the end: its ratio grows as long as it
-//! waits, while everybody who has just come starts at 1.
+//! waits, while everybody who has just come starts at 1. That is not enough if
+//! short ones come faster than they can be done, so there is a limit.
 
 use std::cmp::Ordering;
 
 use serde::Serialize;
 
-use super::{HOLDS, Queue, Ticket};
+use super::{HOLDS, LONG_WAIT, Queue, Ticket};
 
 pub(super) fn first<'a>(waiting: impl Iterator<Item = &'a Ticket>, now: i64) -> Option<&'a Ticket> {
     waiting.min_by(|one, other| compare(one, other, now))
@@ -17,7 +19,10 @@ pub(super) fn first<'a>(waiting: impl Iterator<Item = &'a Ticket>, now: i64) -> 
 fn compare(one: &Ticket, other: &Ticket, now: i64) -> Ordering {
     // The latest jump is the first. `None` is smaller than any time.
     let jump = other.jumped_at.cmp(&one.jumped_at);
+    // The longest wait is the first, and again `None` is the smallest.
+    let long = |ticket: &Ticket| Some(ticket.waited(now)).filter(|waited| *waited >= LONG_WAIT);
     jump.then(one.importance.cmp(&other.importance))
+        .then_with(|| long(other).cmp(&long(one)))
         .then_with(|| ratio(other, one, now).cmp(&ratio(one, other, now)))
         .then(one.asked_at.cmp(&other.asked_at))
         .then(one.id.cmp(&other.id))
@@ -25,9 +30,7 @@ fn compare(one: &Ticket, other: &Ticket, now: i64) -> Ordering {
 
 /// Both ratios times both lengths, so that nothing is rounded.
 fn ratio(of: &Ticket, against: &Ticket, now: i64) -> i64 {
-    // The clock can be put back meanwhile.
-    let waited = (now - of.asked_at).max(0);
-    (waited + of.length()).saturating_mul(against.length())
+    (of.waited(now) + of.length()).saturating_mul(against.length())
 }
 
 /// What somebody who waits wants to know.
@@ -39,14 +42,20 @@ pub struct Outlook {
     /// Seconds, roughly. `None` while the line is paused, or if there is no
     /// room for its files.
     pub starts_in: Option<i64>,
+    /// It has waited for so long that it goes before the others of the same
+    /// importance.
+    pub overdue: bool,
 }
 
 /// Plays through what will happen if nobody else comes and every command takes
 /// as long as expected. In the order in which they will start.
 pub fn outlook(queue: &Queue, now: i64, at_once: usize) -> Vec<Outlook> {
-    let running = queue.tickets.iter().filter(|ticket| ticket.holds());
+    // As if a paused line went on now.
+    let mut line = queue.clone();
+    line.pause(false, now);
+    let running = line.tickets.iter().filter(|ticket| ticket.holds());
     let mut ends: Vec<i64> = running.map(|ticket| now + rest(ticket, now)).collect();
-    let ready = queue.tickets.iter().filter(|one| one.can_start());
+    let ready = line.tickets.iter().filter(|one| one.can_start());
     let mut waiting: Vec<&Ticket> = ready.collect();
     let before = ends.len();
     let mut at = now;
@@ -65,6 +74,8 @@ pub fn outlook(queue: &Queue, now: i64, at_once: usize) -> Vec<Outlook> {
             id: next.id,
             ahead: before + result.len(),
             starts_in: (!queue.paused).then_some(at - now),
+            // Whoever has jumped is in front because of that.
+            overdue: next.jumped_at.is_none() && next.waited(now) >= LONG_WAIT,
         });
     }
     let stuck = queue
@@ -76,6 +87,7 @@ pub fn outlook(queue: &Queue, now: i64, at_once: usize) -> Vec<Outlook> {
         id: ticket.id,
         ahead: ahead + index,
         starts_in: None,
+        overdue: false,
     }));
     result
 }

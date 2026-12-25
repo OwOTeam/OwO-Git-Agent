@@ -29,12 +29,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use owo_git_domain::queue::{Queue, Run, Ticket, Turn, outlook, places};
 
-pub use owo_git_domain::queue::{Bytes, End, HOLDS, Outlook};
+pub use owo_git_domain::queue::{Bytes, End, HOLDS, LONG_WAIT, Outlook};
 pub use place::Request;
 pub use program::program;
 pub use run::{Ending, INSIDE, Notice, Reuse, Wishes};
 pub use signals::Caller;
 pub use view::{Entry, State, View};
+
+use awake::Awake;
 
 use crate::error::{EngineError, Result};
 use crate::journal::Journal;
@@ -162,8 +164,16 @@ impl Line {
         })
     }
 
-    fn visit(&self, held: &Held) -> Result<Seen> {
+    /// `waited`: how long the program that asks has waited.
+    fn visit(&self, held: &Held, waited: &mut Awake) -> Result<Seen> {
         self.change(|queue| {
+            match queue.paused {
+                true => waited.skip(Instant::now()),
+                false => {
+                    let waited = waited.at(Instant::now()).as_secs() as i64;
+                    queue.count(held.id, waited, now());
+                }
+            }
             let places = at_once(queue);
             let turn = queue.visit(held.id, now(), places);
             let mut all = outlook(queue, now(), places).into_iter();
