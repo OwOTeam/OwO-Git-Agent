@@ -138,8 +138,14 @@ impl Git {
     /// Carries out a command that `proposal::check` allows. Returns whether Git
     /// was content, and what it said.
     pub async fn carry_out(&self, args: &[String]) -> Result<(bool, String)> {
-        let words: Vec<&str> = args.iter().map(String::as_str).collect();
+        let mut words: Vec<&str> = args.iter().map(String::as_str).collect();
         let contact = matches!(words.first(), Some(&("fetch" | "pull" | "push")));
+        let alone;
+        if words.first() == Some(&"push") {
+            // As in the preview the user has agreed to.
+            alone = format!("--recurse-submodules={}", self.submodules_on_push().await?);
+            words.insert(1, &alone);
+        }
         let network = if contact {
             Network::Foreground
         } else {

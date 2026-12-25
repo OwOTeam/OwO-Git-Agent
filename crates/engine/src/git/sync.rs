@@ -112,8 +112,21 @@ impl Git {
         Ok(words)
     }
 
+    /// The value of `--recurse-submodules` for every push. A setting of the
+    /// user can make Git push submodules along, and no preview would say so.
+    /// With `check`, Git only makes sure that they were pushed before. That
+    /// protects the user, so it stays.
+    pub async fn submodules_on_push(&self) -> Result<&'static str> {
+        let own = self.config("push.recurseSubmodules").await?;
+        Ok(match own.as_deref() {
+            Some("check") => "check",
+            _ => "no",
+        })
+    }
+
     pub(super) async fn send(&self, words: &[String]) -> Result<()> {
-        let mut args = vec!["push", "--quiet"];
+        let alone = format!("--recurse-submodules={}", self.submodules_on_push().await?);
+        let mut args = vec!["push", "--quiet", &alone];
         args.extend(words.iter().map(String::as_str));
         self.run_network(&args, Network::Foreground).await?;
         Ok(())

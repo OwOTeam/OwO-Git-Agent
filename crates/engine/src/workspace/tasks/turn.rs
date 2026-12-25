@@ -79,10 +79,11 @@ impl Workspace {
         let task = live.task();
         let address = self.tasks.address.get().cloned().unwrap_or_default();
         let token = super::super::terminals::random_id()? + &super::super::terminals::random_id()?;
+        let git = Git::new(&repo.path);
         let pushing = if task.push {
-            Pushing::Allowed
+            Pushing::Alone(git.submodules_on_push().await?)
         } else {
-            let (remotes, push_only) = Git::new(&repo.path).raw_addresses().await?;
+            let (remotes, push_only) = git.raw_addresses().await?;
             Pushing::Refused { remotes, push_only }
         };
         let own = || PathBuf::from(&repo.path);

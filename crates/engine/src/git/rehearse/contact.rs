@@ -25,7 +25,8 @@ impl Git {
     ) -> Result<(Moment, String, Option<EngineError>)> {
         // The last word counts, so ours come after those of the agent. Hooks of
         // the project are programs, too.
-        let mut args = vec!["push", "--porcelain"];
+        let alone = format!("--recurse-submodules={}", self.submodules_on_push().await?);
+        let mut args = vec!["push", "--porcelain", &alone];
         let end = rest
             .iter()
             .position(|word| word == "--")

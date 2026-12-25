@@ -148,6 +148,9 @@ mod tests {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pushing {
     Allowed,
+    /// Allowed, but Git does not push submodules along: the preview does not
+    /// show them. The value is that of `push.recurseSubmodules`.
+    Alone(&'static str),
     /// Git refuses it, for every way to call it. Fetching still works. An agent
     /// that removes the variables on purpose is not stopped.
     Refused {
@@ -167,28 +170,43 @@ pub fn command(program: &Path, folder: &Path, pushing: &Pushing) -> Command {
     for name in MARKS {
         command.env_remove(name);
     }
-    if let Pushing::Refused { remotes, push_only } = pushing {
-        // The longest address wins. So the whole ones come first, or a rule in
-        // the settings of the user could be longer. The empty one is for all
-        // other addresses. Git ignores these rules where an address is only
-        // for pushing, but not the ones that count for everything.
-        let mut rules: Vec<(&str, &str)> = Vec::new();
-        rules.extend(remotes.iter().map(|url| ("pushInsteadOf", url.as_str())));
-        rules.extend(push_only.iter().map(|url| ("insteadOf", url.as_str())));
-        rules.push(("pushInsteadOf", ""));
-        let before = std::env::var("GIT_CONFIG_COUNT").ok();
-        let before: usize = before.and_then(|count| count.parse().ok()).unwrap_or(0);
-        for (index, (name, address)) in rules.iter().enumerate() {
-            let index = before + index;
-            command.env(
-                format!("GIT_CONFIG_KEY_{index}"),
-                format!("{NOWHERE}.{name}"),
-            );
-            command.env(format!("GIT_CONFIG_VALUE_{index}"), address);
+    let mut rules: Vec<(String, &str)> = Vec::new();
+    match pushing {
+        Pushing::Allowed => {}
+        Pushing::Alone(submodules) => {
+            rules.push(("push.recurseSubmodules".to_owned(), submodules));
         }
-        command.env("GIT_CONFIG_COUNT", (before + rules.len()).to_string());
+        Pushing::Refused { remotes, push_only } => {
+            // The longest address wins. So the whole ones come first, or a rule
+            // in the settings of the user could be longer. The empty one is for
+            // all other addresses. Git ignores these rules where an address is
+            // only for pushing, but not the ones that count for everything.
+            let rule = |name: &str| format!("{NOWHERE}.{name}");
+            let for_pushing = remotes.iter().map(|url| (rule("pushInsteadOf"), url));
+            let for_all = push_only.iter().map(|url| (rule("insteadOf"), url));
+            let all = for_pushing.chain(for_all);
+            rules.extend(all.map(|(name, url)| (name, url.as_str())));
+            rules.push((rule("pushInsteadOf"), ""));
+        }
     }
+    add_settings(&mut command, &rules);
     command
+}
+
+/// Settings for every `git` that the program starts. They count more than those
+/// in files, and come after the ones that are there already.
+fn add_settings(command: &mut Command, settings: &[(String, &str)]) {
+    if settings.is_empty() {
+        return;
+    }
+    let before = std::env::var("GIT_CONFIG_COUNT").ok();
+    let before: usize = before.and_then(|count| count.parse().ok()).unwrap_or(0);
+    for (index, (name, value)) in settings.iter().enumerate() {
+        let index = before + index;
+        command.env(format!("GIT_CONFIG_KEY_{index}"), name);
+        command.env(format!("GIT_CONFIG_VALUE_{index}"), value);
+    }
+    command.env("GIT_CONFIG_COUNT", (before + settings.len()).to_string());
 }
 
 /// Puts the stand-in for `git` in front of the real one, and tells it whom to
