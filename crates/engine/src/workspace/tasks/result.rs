@@ -1,6 +1,6 @@
 //! What a task changed, and what becomes of it.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use owo_git_domain::diff::FileDiff;
@@ -13,7 +13,6 @@ use super::super::{Before, Workspace, lock};
 use super::live::{Live, Task, Tree};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, stamp};
-use crate::store::is_generated;
 
 /// Names of ignored files that are given to the user.
 const MOST_NAMES: usize = 20;
@@ -233,8 +232,7 @@ async fn ignored_in(tree: Option<&Tree>) -> Result<IgnoredFiles> {
     let Some(folder) = tree.map(|tree| &tree.folder).filter(|it| it.is_dir()) else {
         return Ok(IgnoredFiles::default());
     };
-    let mut paths = Git::new(folder).ignored_files().await?;
-    paths.retain(|path| !is_replaceable(folder, path));
+    let mut paths = Git::new(folder).only_here().await?;
     if paths.is_empty() {
         return Ok(IgnoredFiles::default());
     }
@@ -246,15 +244,6 @@ async fn ignored_in(tree: Option<&Tree>) -> Result<IgnoredFiles> {
         total,
         state,
     })
-}
-
-/// Folders of what was built or downloaded, and links: what a link leads to
-/// stays where it is.
-fn is_replaceable(root: &Path, path: &str) -> bool {
-    match path.strip_suffix('/') {
-        Some(folder) => is_generated(folder.rsplit('/').next().unwrap_or(folder)),
-        None => root.join(path).is_symlink(),
-    }
 }
 
 /// Refuses to go on when something would be lost that the user has not seen.

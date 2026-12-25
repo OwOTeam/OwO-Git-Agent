@@ -28,6 +28,7 @@ mod screen;
 mod search;
 mod signature;
 mod snapshot;
+mod spare;
 mod submodule_conflict;
 mod submodule_loss;
 mod sync;

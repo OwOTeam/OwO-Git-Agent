@@ -2,15 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
+use owo_git_domain::ignore::is_generated;
+
 const MAX_FOUND: usize = 500;
-/// Folders that hold generated or downloaded files.
-pub(super) const SKIPPED: [&str; 6] = ["node_modules", "target", "vendor", "dist", "build", "venv"];
-
-/// Whether a folder with this name can be made again, as far as names tell.
-pub(crate) fn is_generated(name: &str) -> bool {
-    SKIPPED.contains(&name)
-}
-
 /// Searches a few levels deep. A repository is not searched any further, so
 /// submodules and vendored sources do not show up as projects.
 pub fn scan_for_repositories(root: &Path, depth: usize) -> Vec<PathBuf> {
@@ -36,7 +30,7 @@ pub fn scan_for_repositories(root: &Path, depth: usize) -> Vec<PathBuf> {
             let name = name.to_string_lossy();
             // `file_type` does not follow links, which rules out loops.
             let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-            if is_folder && !name.starts_with('.') && !SKIPPED.contains(&name.as_ref()) {
+            if is_folder && !name.starts_with('.') && !is_generated(&name) {
                 waiting.push((entry.path(), depth - 1));
             }
         }
