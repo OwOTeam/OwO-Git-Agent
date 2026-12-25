@@ -92,7 +92,7 @@ async fn serve(port: u16) -> Result<()> {
     }
     let server = Server::bind(port, Arc::clone(&workspace), Arc::clone(&access)).await?;
     tracing::info!(
-        version = owo_git_domain::release::own(),
+        version = assets::version(),
         port,
         git,
         config = %home.config.display(),

@@ -19,6 +19,7 @@ jobs:
       actions: read
     outputs:
       passed: ${{ steps.look.outputs.passed }}
+      build: ${{ steps.look.outputs.build }}
     steps:
       - id: look
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -26,6 +27,8 @@ jobs:
           passed="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
             --branch main --event push --status success --limit 1 --json databaseId --jq length)"
           echo "passed=$passed" | tee -a "$GITHUB_OUTPUT"
+          # One number for all systems, in UTC. See buildNumber in web/vite.config.ts.
+          echo "build=$(date -u +%Y%m%d%H%M)-${GITHUB_SHA::8}" | tee -a "$GITHUB_OUTPUT"
 
   ci:
     needs: checked
@@ -48,6 +51,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: { run: { shell: bash } }
+    env: { OWO_BUILD: "${{ needs.checked.outputs.build }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -70,7 +74,7 @@ jobs:
         with: { name: "${{ matrix.target }}", path: out/*, if-no-files-found: error }
 
   draft:
-    needs: build
+    needs: [checked, build]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     name: Draft release
     runs-on: ubuntu-24.04
@@ -82,8 +86,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: out, merge-multiple: true }
       - name: Checksums and draft
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", OWO_BUILD: "${{ needs.checked.outputs.build }}" }
         run: |
           (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           python3 scripts/check_versions.py --notes > notes.md
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md out/*
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME (build ${OWO_BUILD%-*})" --notes-file notes.md out/*

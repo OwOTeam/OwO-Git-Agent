@@ -187,7 +187,7 @@ async fn notice_page(State(app): State<App>, request: Request, next: Next) -> Re
 }
 
 async fn health() -> axum::Json<Value> {
-    axum::Json(json!({ "app": APP_NAME, "version": own() }))
+    axum::Json(json!({ "app": APP_NAME, "version": own(), "build": crate::assets::build() }))
 }
 
 #[derive(Deserialize)]

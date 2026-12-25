@@ -30,7 +30,8 @@
          "additionalProperties": false,
          "required": [
           "app",
-          "version"
+          "version",
+          "build"
          ],
          "properties": {
           "app": {
@@ -38,6 +39,10 @@
           },
           "version": {
            "type": "string"
+          },
+          "build": {
+           "type": "string",
+           "description": "When this build was made, and from which commit, such as `202612251708-6f8c721c`. With `+` at the end if there were changes without a commit"
           }
          }
         }

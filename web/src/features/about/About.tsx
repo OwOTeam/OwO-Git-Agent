@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
-import { NAME, version } from '../../lib/version';
+import { FULL_VERSION, NAME } from '../../lib/version';
 import { DEVELOPER, REPOSITORY, useAbout, type Component } from '../../logic/about';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
@@ -20,7 +20,7 @@ export function About() {
           <img src="/icon.svg" width={64} height={64} alt="" />
           <div>
             <h3 className="about-name">{NAME}</h3>
-            <p className={names.muted}>{t('about.version', { version })}</p>
+            <p className={names.muted}>{t('about.version', { version: FULL_VERSION })}</p>
           </div>
         </div>
         <p>{t('about.intro')}</p>
