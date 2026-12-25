@@ -281,15 +281,15 @@ async fn offers_rules_for_a_folder_and_those_around_it() {
 #[tokio::test]
 async fn folders_may_have_any_name() {
     let repo = TestRepo::new();
-    // Windows allows few of these letters.
-    let path = if cfg!(windows) {
-        "#a [1]/!b/"
+    // Windows allows few of these letters, and no space at the end. The other
+    // one would fit as well if a letter of the names counted as a pattern.
+    let (path, other) = if cfg!(windows) {
+        ("#a [1]/!b/", "#a 1/!b/other")
     } else {
-        "#a* [1]/!b?\n\\/ c /"
+        ("#a* [1]/!b?\n\\/ c /", "#ab 1/!bcde/ c /other")
     };
     repo.write(&format!("{path}new"), "x\n");
-    // Would fit as well if a letter of the names counted as a pattern.
-    repo.write("#ab 1/!bcde/ c /other", "x\n");
+    repo.write(other, "x\n");
     let git = repo.engine();
     let choice = git.rule_choices(path).await.unwrap().remove(0);
     assert_eq!(choice.rules.len(), path.matches('/').count());

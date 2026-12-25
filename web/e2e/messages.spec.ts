@@ -97,6 +97,7 @@ test('a message covers no button of a window or a narrow page', async ({ page, w
     await leavesButtonsFree(page, /./);
   }
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Tall enough for a free place somewhere, also with the widest letters.
+  await page.setViewportSize({ width: 390, height: 1040 });
   await leavesButtonsFree(page, /./);
 });

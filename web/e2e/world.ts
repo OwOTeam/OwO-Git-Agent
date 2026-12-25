@@ -334,9 +334,11 @@ export const test = base.extend<Options & { world: World; model: Model }>({
 export async function openView(page: Page, name: string) {
   // Some views say how much there is, such as "Changes 2".
   const tab = page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) });
-  await expect(page.getByRole('tab').first()).toBeVisible();
+  // What fits, and whether there are conflicts, is known a moment later.
+  const more = page.locator('.more-views > button');
+  await expect(tab.or(more).filter({ visible: true }).first()).toBeVisible();
   if (await tab.isVisible()) return tab.click();
-  await page.locator('.more-views > button').click();
+  await more.click();
   await page.getByRole('menuitemradio', { name, exact: true }).click();
 }
 
