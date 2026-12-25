@@ -137,6 +137,7 @@ Git 和服务：
 - 测试用的压缩包在 `crates/engine/tests/archives`，由 7-Zip 和 Info-ZIP 生成，不要用自己的代码重新生成。
 - 定时刷新的数据每次都是新对象，由它算出的内容会跟着重画，表现为闪烁。内容可能很长或要在后台计算时，给 `useResource` 传 `same`；测试用 `e2e/checks.ts` 的 `movedMeanwhile`。
 - 网络图片只经过 `engine/pictures.rs`，它挡住本机和局域网的地址；不要另外发请求，也不要把地址写进日志。`useOnlinePictures` 只给项目自己的文字用，**不要给 AI 的回答用**：模型能把读到的内容写进图片地址（ADR-0032）。
+- 图和公式只用 `features/preview/figures.tsx`，由显示文字的部件主动传入 `figures`；**不要给 AI 的回答用**。Mermaid 画出的 SVG 只能放进 `<img>`，不要插进页面；公式只经过 `lib/figures/mathml.ts` 的允许清单（ADR-0053）。
 - 显示代码一律用 `features/code.tsx`，不要直接写文字；它负责语言、后台上色和“太长”的说明。
 - 经典界面的颜色只写在 `classic/styles/tokens.css`，数值以 `ui-ux-design` 为准，由 `scripts/check_classic.py` 比对。
 - 代码编辑器在 shadow root 里，外面的样式进不去，颜色用 `--code-*` 变量传入（ADR-0015）。
@@ -208,6 +209,7 @@ Git 和服务：
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
 | 可预览的格式 | `lib/formats.ts`、`lib/fileIcon.ts`、声音和影片还有 `domain/media.rs`（由测试比对）、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
+| Mermaid、Temml 的版本 | 先看安全公告；`figures.test`、`figures.spec`，并看一遍截图；`docs/THIRD_PARTY.md`、ADR-0053 里的体积 |
 | 任何依赖的增减和升级 | 运行 `scripts/third_party.py`，更新“关于”页的清单 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进不可商用的程序，不能是 GPL 或 AGPL（ADR-0028） |
 | 重大取舍 | 新增 `docs/adr/` |

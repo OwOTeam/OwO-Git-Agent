@@ -143,6 +143,7 @@
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx`、`TreeMap.tsx`、`SharedMap.tsx`、`FreeMap.tsx`、`TalkTimeline.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`timeline.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 | FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
+| FR-128 | md 文件、GitHub 首页的 README 和 Wiki 直接显示 Mermaid 图和公式，写错的显示源码并说明错在哪里 | `lib/formulas.ts`、`lib/figures/`、`features/preview/figures.tsx`、`features/preview/Drawing.tsx`、`parts/useNear.ts` | `figures.test`、`figures.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -296,7 +297,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 不跟随符号链接，否则会改到项目外面的文件。
 - 颜色由输入框后面的一层显示：输入框的字透明，两层的文字、字体和位置完全相同，由测试比对。输入时每个字母都要重新上色，所以超过 6 万个字符就按普通文字显示，并写明原因。
 
-### 5.13 预览和对比（FR-26 到 FR-28、FR-32、FR-83、FR-84、FR-89）
+### 5.13 预览和对比（FR-26 到 FR-28、FR-32、FR-83、FR-84、FR-89、FR-128）
 
 选型和安全规则见 ADR-0010。差异带有 `version`，任何一侧变化它就变，预览据此决定是否重新读取。
 
@@ -331,6 +332,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 只用于 md 文件、Wiki 和 GitHub 首页的 README。显示文字的部件要主动传入 `useOnlinePictures` 才会获取，所以新的地方默认是不获取。
 - 由服务获取：`domain/picture.rs` 判断地址和内容，`engine/pictures.rs` 负责连接。每次跳转都重新检查，只连接检查过的地址。获取不到的显示名称和“没有加载成功”。
 - 页面同时最多要 3 张。浏览器和服务之间只有 6 条连接，网站迟迟不回答时不能全被占住。
+
+**图和公式（FR-128）**：Markdown 里的 Mermaid 图和公式直接显示，见 5.92。
 
 **交给系统播放器（FR-84）**
 
@@ -1433,6 +1436,21 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 退回 0.1.0 后，旧版本不认识 `reached`，会把没有到达模型的失败也算进请求次数；费用是 0，不受影响。
 - 在终端里接着用同一个对话时，那部分用量会算进下一轮，两边都分不开。
 
+### 5.92 图和公式（FR-128）
+
+取舍和试验结果见 [ADR-0053](adr/0053-diagrams-and-formulas.md)。
+
+- **写法和 GitHub 一样**：图是 `mermaid` 代码块；公式是 `$…$`、`` $`…`$ ``、`$$…$$` 和 `math` 代码块。
+- **什么算公式**只写在 `lib/formulas.ts`。开头的 `$` 前面不能是字母或数字，后面不能是空格；结尾的 `$` 前面不能是空格，后面不能是字母或数字；数字后面跟着单词、又没有公式才有的符号时当作价格。所以“$5 到 $10”和 `$HOME` 都是普通文字。超过 5000 个字符的不算。
+- **只给项目自己的文字**：显示文字的部件要主动传入 `figures`，默认只显示源码。AI 的回答不传。
+- **都在后台画**（`lib/figures/drawer.ts`）：一次一个，图最多 8 秒，公式最多 2 秒，超时就停掉 worker，下一个用新的。worker 没加载成时重试三次。画好的留在内存里（60 张图、2000 个公式），新图加载好才换掉旧的。各段的名字在编辑时不变（`Blocks` 的 `useNames`），所以在上面插入一行，下面的图不动。
+- **图是图片**：`<img>` 显示 SVG，脚本、链接和网络图片由浏览器挡住。`securityLevel`、主题、字体和上限只有程序能设，图里的 `%%{init}%%` 改不了。
+- **公式是 MathML**：`lib/figures/mathml.ts` 按允许清单逐个抄成元素。样式的值不能带括号，所以写不进地址、变量和函数。放公式的那一段会裁掉伸到外面的内容。
+- **颜色**来自各界面的 `--v-*`（`lib/figures/colours.ts`），分类用历史图的六种线色 `--v-lanes`。主题或对比度变了就重画，画好之前保留旧的。
+- **太长的图**（源码超过 1 万个字符）先显示源码，点“画出来”才画。快要滚动到的图才开始画。
+- **写错时**显示源码，用一句话写明第几行、哪几个字，其他内容照常。编辑时公式马上跟着变，图停顿 0.4 秒才重画；新的画好之前都保留旧的，所以不闪。
+- **宽的图**在自己的框里滚动，点一下放大（5.13）。下面能展开和复制源码。对比时最多缩到一半，尽量看全；两张图看不出改了哪里，所以有改动的直接列出源码并标出不同的词，公式用下划线标出。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -1589,7 +1607,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - Office 文件只对比内容，不还原版面；图表只显示数值，Excel 里图表和图片的变化只提示、不显示。
 - Git LFS 保存的文件不能预览，只提示它在 LFS 里。
 - 压缩包不支持 rar、分卷和压缩包里的压缩包；有些旧程序写的文件名会显示成乱码，常用中文除外。
-- 不支持 Mermaid、Excalidraw、HTML（Wiki 的页面除外）、OpenDocument 和旧版 Office 格式（`.doc`、`.ppt`、`.xls`）的预览。视频和音频能否播放取决于浏览器的解码器：MKV 里的 H.264 可以，H.265 多半不行；AVI、WMV、MPEG、WMA、AIFF 和 MIDI 完全不行，只能交给系统播放器。
+- 不支持 Excalidraw、HTML（Wiki 的页面除外）、OpenDocument 和旧版 Office 格式（`.doc`、`.ppt`、`.xls`）的预览。视频和音频能否播放取决于浏览器的解码器：MKV 里的 H.264 可以，H.265 多半不行；AVI、WMV、MPEG、WMA、AIFF 和 MIDI 完全不行，只能交给系统播放器。
 - SSH 密钥有口令时要先 `ssh-add`；程序不会弹出口令输入框。
 - 路径不是 UTF-8 的文件无法操作。
 - 看板只读取本机的 Claude Code 和 Codex 对话，读不到网页版和云端的。按固定的词识别没做完的事，换了说法会漏掉。项目改名或移动后，旧文件夹的对话不会跟过来。
@@ -1598,7 +1616,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - PR 只能从同一个仓库的分支发起，不支持从 fork 向上游提交；没有逐行评审和改动文件的列表。
 - 工作流需要输入项时要到网页上启动。评论只显示最近 50 条。
 - 代码编辑器没有补全、跳转和错误检查。没保存的内容在关闭窗口后丢失。文件树不能新建、改名和删除文件。
-- Wiki 改名不会更新其他页面里的链接；不画 Mermaid 图和公式。
+- Wiki 改名不会更新其他页面里的链接。
+- Mermaid 图里的字不能直接选中，要从源码里复制；图上的 HTML 标签按原样显示，图标库里的图标不显示，图里写的主题不用。单独的 `.mmd` 文件、AI 的回答、Issue、PR 和发布说明里只显示源码。公式的画法在 Firefox 和 Safari 上没有试过。
 - 插件带来的 skills 不显示；已安装的 skill 可以关闭，不能在这里删除，本程序自带的除外。
 
 ## 10. 变更影响
