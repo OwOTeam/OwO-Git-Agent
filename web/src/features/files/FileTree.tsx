@@ -9,6 +9,7 @@ import { useMenu } from '../../logic/menu';
 import { useTreeMenu } from '../../logic/menus';
 import { FileIcon, FolderIcon } from '../../parts/FileIcon';
 import { useKit } from '../../parts/kit';
+import { useFirst } from '../../parts/useFirst';
 
 const LETTERS: Record<ChangeKind, string> = {
   added: 'A',
@@ -29,11 +30,12 @@ interface Props {
 /** The files of a project, with the marks that Git gives them. */
 export function FileTree({ project, opened, onOpen }: Props) {
   const { t } = useI18n();
-  const { IconButton, Loading, Problem, names } = useKit();
+  const { Button, IconButton, Loading, Problem, names } = useKit();
   const state = useFiles(project, opened);
   const menu = useMenu();
   const entries = useTreeMenu(project, onOpen);
-  const { rows, list, searching, ignored } = state;
+  const { list, searching, ignored } = state;
+  const { first: rows, left, more } = useFirst(state.rows, state.rows.findIndex((row) => row.path === opened) + 1);
   const box = useRef<HTMLDivElement>(null);
   /** The row the keyboard is at. Only this one can be reached with Tab. */
   const [at, setAt] = useState<string | null>(null);
@@ -116,6 +118,7 @@ export function FileTree({ project, opened, onOpen }: Props) {
           />
         ))}
       </div>
+      {left > 0 && <Button onClick={more}>{t('files.more', { count: left })}</Button>}
       {ignored.more && <p className={names.muted}>{t('tree.ignored_more')}</p>}
       {list.data?.truncated && <p className={names.muted}>{t('tree.truncated')}</p>}
     </div>

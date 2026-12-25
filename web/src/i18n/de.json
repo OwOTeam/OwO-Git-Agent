@@ -219,6 +219,7 @@
   "changes.clean_hint": "Der Ordner entspricht dem letzten Commit.",
   "changes.stage_all": "Alle vormerken",
   "changes.unstage_all": "Alle zurücknehmen",
+  "files.more": "Mehr anzeigen, noch {{count}}",
   "changes.stage_file": "{{path}} vormerken",
   "changes.unstage_file": "{{path}} zurücknehmen",
   "changes.stage_hunk": "Diesen Teil vormerken",

@@ -4,6 +4,8 @@ import { useI18n } from '../../i18n';
 import type { MenuEntry } from '../../lib/menu';
 import { useMenu } from '../../logic/menu';
 import { FileIcon } from '../../parts/FileIcon';
+import { useFirst } from '../../parts/useFirst';
+import { Button } from './ui';
 
 const LETTERS: Record<ChangeKind, string> = {
   added: 'A',
@@ -24,7 +26,19 @@ interface Props {
   label: string;
 }
 
-export function FileList({ files, selected, onSelect, actions, menu, label }: Props) {
+/** A long list is drawn in parts. */
+export function FileList(props: Props) {
+  const { t } = useI18n();
+  const { first, left, more } = useFirst(props.files);
+  return (
+    <>
+      <Rows {...props} files={first} />
+      {left > 0 && <Button onClick={more}>{t('files.more', { count: left })}</Button>}
+    </>
+  );
+}
+
+function Rows({ files, selected, onSelect, actions, menu, label }: Props) {
   const { t } = useI18n();
   const { open } = useMenu();
   return (

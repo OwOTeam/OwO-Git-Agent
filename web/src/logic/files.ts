@@ -5,7 +5,7 @@ import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { fileLines, readText, stamp, unify } from '../lib/lines';
 import { buildTree, findFiles, foldersOf, visibleRows, type TreeRow } from '../lib/tree';
-import { useResource } from '../lib/useResource';
+import { sameContent, useResource } from '../lib/useResource';
 import { keepsText } from '../lib/unsaved';
 import { readFile } from './content';
 import { useIgnoredFiles } from './ignored';
@@ -17,8 +17,13 @@ const OPEN_KEY = 'owo-tree:';
 /** The files of a project for the tree next to it. */
 export function useFiles(project: Project, opened: string | undefined) {
   const base = `/projects/${project.id}`;
-  const list = useResource(project.id, () => api.get<{ files: string[]; truncated: boolean }>(`${base}/files`), 15_000);
-  const status = useResource(project.id, () => api.get<Status>(`${base}/status`), 8000);
+  const list = useResource(
+    project.id,
+    () => api.get<{ files: string[]; truncated: boolean }>(`${base}/files`),
+    15_000,
+    sameContent,
+  );
+  const status = useResource(project.id, () => api.get<Status>(`${base}/status`), 8000, sameContent);
   useChanged(project.id, () => Promise.all([list.reload(), status.reload()]));
   const key = OPEN_KEY + project.id;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(JSON.parse(localStorage.getItem(key) ?? '[]')));

@@ -219,6 +219,7 @@
   "changes.clean_hint": "文件夹和上一次提交一致。",
   "changes.stage_all": "全部暂存",
   "changes.unstage_all": "全部取消暂存",
+  "files.more": "显示更多，还有 {{count}} 个",
   "changes.stage_file": "暂存 {{path}}",
   "changes.unstage_file": "取消暂存 {{path}}",
   "changes.stage_hunk": "暂存这一段",

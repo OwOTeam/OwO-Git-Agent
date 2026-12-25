@@ -219,6 +219,7 @@
   "changes.clean_hint": "The folder matches the last commit.",
   "changes.stage_all": "Stage all",
   "changes.unstage_all": "Unstage all",
+  "files.more": "Show more, {{count}} left",
   "changes.stage_file": "Stage {{path}}",
   "changes.unstage_file": "Unstage {{path}}",
   "changes.stage_hunk": "Stage this part",

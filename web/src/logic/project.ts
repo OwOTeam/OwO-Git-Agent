@@ -4,7 +4,7 @@ import type { OperationStep } from '../api/forecast';
 import type { Outcome, Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
-import { useResource } from '../lib/useResource';
+import { sameContent, useResource } from '../lib/useResource';
 import { useHandover } from './handover';
 import { usePullOf } from './pull';
 import { usePush } from './push';
@@ -45,7 +45,7 @@ export function useProject(
   /** Branch whose merge or rebase is being considered. */
   const [source, setSource] = useState<string | null>(null);
   const base = `/projects/${project.id}`;
-  const status = useResource(project.id, () => api.get<Status>(`${base}/status`), 4000);
+  const status = useResource(project.id, () => api.get<Status>(`${base}/status`), 4000, sameContent);
   const { reload } = status;
   useChanged(
     project.id,

@@ -10,6 +10,7 @@ import { CodeRows, Pieces, PlainNote, useDiffColours } from '../../features/code
 import { LineEditor } from '../../features/LineEditor';
 import { LineNumber } from '../../features/LineNumber';
 import { FileIcon } from '../../parts/FileIcon';
+import { useFirst } from '../../parts/useFirst';
 import { Btn, Empty } from '../kit';
 
 export interface PaneProps {
@@ -37,8 +38,20 @@ interface FilesProps {
   label: string;
 }
 
+/** A long list is drawn in parts. */
+export function Files(props: FilesProps) {
+  const { t } = useI18n();
+  const { first, left, more } = useFirst(props.files);
+  return (
+    <>
+      <Rows {...props} files={first} />
+      {left > 0 && <Btn onClick={more}>{t('files.more', { count: left })}</Btn>}
+    </>
+  );
+}
+
 /** The whole row can be clicked; buttons for one file are at its end. */
-export function Files({ files, selected, onSelect, actions, menu, label }: FilesProps) {
+function Rows({ files, selected, onSelect, actions, menu, label }: FilesProps) {
   const { t } = useI18n();
   const { open } = useMenu();
   return (

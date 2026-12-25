@@ -64,3 +64,37 @@ test('a message about a failure goes when the same action works', async ({ page,
   await expect(page.getByRole('button', { name: 'Unstage all' })).toBeVisible();
   await expect(failed).toBeHidden();
 });
+
+test('thousands of new files do not stop the window', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.commit('init');
+  for (let at = 0; at < 3000; at++) repo.write(`bulk/${at}.txt`, 'x\n');
+  await open(page, world, [repo]);
+  const list = page.getByRole('list', { name: 'Not staged' });
+  await expect(list.getByRole('listitem')).toHaveCount(500);
+  await page.getByRole('button', { name: 'Show more, 2500 left' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(1000);
+
+  // Nothing has changed, so nothing is drawn again.
+  const row = list.getByRole('listitem').first();
+  await row.evaluate((element) => {
+    new MutationObserver(() => (element.dataset.touched = 'yes')).observe(element.parentElement!, { childList: true, subtree: true, attributes: true });
+  });
+  await page.waitForResponse((answer) => answer.url().endsWith('/status'));
+  await page.waitForResponse((answer) => answer.url().endsWith('/status'));
+  await expect(row).not.toHaveAttribute('data-touched');
+
+  // All of them, and not only those that are shown.
+  await page.getByRole('button', { name: 'Stage all' }).click({ timeout: 5000 });
+  await expect(page.getByRole('button', { name: 'Commit 3000 files' })).toBeVisible({ timeout: 15_000 });
+
+  // The same in the tree. What is found by its name is there, however far down it is.
+  const tree = page.getByRole('tree', { name: 'Files of code' });
+  await tree.getByRole('treeitem', { name: 'bulk' }).click();
+  await expect(tree.getByRole('treeitem')).toHaveCount(500);
+  await page.getByRole('searchbox', { name: 'Find a file' }).fill('bulk/2999');
+  await tree.getByRole('treeitem', { name: 'bulk/2999.txt' }).click();
+  await page.getByRole('searchbox', { name: 'Find a file' }).fill('');
+  await expect(tree.getByRole('treeitem', { name: '2999.txt', selected: true })).toBeVisible();
+});
