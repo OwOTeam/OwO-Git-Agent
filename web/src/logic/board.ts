@@ -15,6 +15,7 @@ import { useCardNames } from './cardNames';
 import { cardTitle, hasOpenBox } from './cardWords';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
+import { useStoring } from './storing';
 import { useOpenTalk } from './talk';
 import { useTalkSources } from './talkSources';
 
@@ -131,12 +132,13 @@ export function useBoard(project: Project) {
   const names = useCardNames(changes);
   const talk = useOpenTalk(project);
   const trash = useBoardTrash(changes, finder, talk.read);
+  const storing = useStoring(project, changes, typed, target);
 
   const add = async () => {
     const title = typed.trim();
-    if (title && (await change('add', () => api.post(`${base}/cards`, { title, note: '', stage: target })))) {
-      setTyped('');
-    }
+    if (!title) return;
+    const note = () => change('add', () => api.post(`${base}/cards`, { title, note: '', stage: target }));
+    if (await (storing.inFile ? storing.add() : note())) setTyped('');
   };
   /** Changes one box in a file of the project. The card follows the file. */
   const tick = async (card: Card, ticked: boolean) => {
@@ -296,6 +298,7 @@ export function useBoard(project: Project) {
     finder,
     trash,
     names,
+    storing,
     /** Opens the conversation at the words a card is based on. */
     readWords: (source: CardSource) => talk.read(source, true),
     save,

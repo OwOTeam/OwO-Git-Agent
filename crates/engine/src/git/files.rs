@@ -107,8 +107,8 @@ impl Git {
         Ok(())
     }
 
-    /// Commits everything inside a folder and leaves other staged changes as
-    /// they are. The empty name is the whole project.
+    /// Commits everything inside a folder, or one file, and leaves other staged
+    /// changes as they are. The empty name is the whole project.
     pub async fn commit_folder(&self, folder: &str, message: &str) -> Result<String> {
         if message.trim().is_empty() {
             return Err(EngineError::code("empty_message"));
@@ -127,7 +127,8 @@ impl Git {
         self.resolve("HEAD").await
     }
 
-    /// Paths below a folder that differ from the last commit.
+    /// Paths below a folder that differ from the last commit. For a file, only
+    /// itself.
     pub async fn changed_in(&self, folder: &str) -> Result<Vec<String>> {
         let status = self.status().await?;
         let start = format!("{folder}/");
@@ -137,12 +138,20 @@ impl Git {
             .chain(&status.unstaged)
             .flat_map(|file| [Some(&file.path), file.old_path.as_ref()])
             .flatten()
-            .filter(|path| folder.is_empty() || path.starts_with(&start))
+            .filter(|path| folder.is_empty() || *path == folder || path.starts_with(&start))
             .cloned()
             .collect();
         paths.sort();
         paths.dedup();
         Ok(paths)
+    }
+
+    /// Whether there is a file inside the project, and no link leads to it.
+    pub async fn has_file(&self, path: &str) -> bool {
+        match self.writable(path).await {
+            Ok(file) => is_file(&file).await,
+            Err(_) => false,
+        }
     }
 
     /// Where to write a file of the project. A link in its place could lead the

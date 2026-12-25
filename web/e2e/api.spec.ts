@@ -7,6 +7,7 @@ import {
   useHelpers,
   useIgnoreRules,
   useLeaks,
+  useLists,
   useNames,
   useQueue,
   useSecretCheck,
@@ -187,16 +188,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/assist/board', {}, { language: 'en' });
   model.reply = 'ok';
   await on('delete', '/board/summary');
-  repo.write('TODO.md', '- [ ] Write the manual\n');
-  const planned = (await on('post', '/board/scan', {}, { files: { 'TODO.md': true } })).data;
-  expect(planned.files).toContainEqual({ path: 'TODO.md', used: true });
-  const box = planned.cards.find((item: { origin: string }) => item.origin === 'file');
-  expect(box).toMatchObject({ title: 'Write the manual', file: { path: 'TODO.md', line: 1 }, stage: 'planned' });
-  await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: true });
-  expect(repo.read('TODO.md')).toBe('- [x] Write the manual\n');
-  rmSync(join(repo.path, 'TODO.md'));
-  const gone = await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: false });
-  expect(gone.status).toBeGreaterThanOrEqual(400);
+  await useLists(on, repo);
   await on('delete', '/board/cards/{card}', { card });
   await on('post', '/fetch');
   await on('post', '/pull');

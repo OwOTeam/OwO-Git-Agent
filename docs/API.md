@@ -61,7 +61,7 @@
 | `POST /quit` | 停止服务 |
 | `GET`、`PUT /settings` | 读取、整体保存设置 |
 | `GET /online-picture?address` | 文档里的一张网络图片，最大 10 MB，只放在内存里。`online_pictures` 没有打开时返回 `pictures_off`；本机和局域网的地址返回 `picture_refused` |
-| `GET /folders`、`POST /folders/{name}/open` | 数据和设置所在的文件夹；在文件管理器中打开 `data` 或 `settings` |
+| `GET /folders`、`POST /folders/{name}/open` | 数据和设置所在的文件夹；在文件管理器中打开 `data`、`settings` 或 `boards`（看板所在的文件夹） |
 
 ### 程序本身
 
@@ -120,6 +120,8 @@
 | `POST /fetch`、`POST /pull` | pull 只快进，两边都有新提交时返回 `git_diverged` |
 | `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
 | `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，一个地址一项：`{ remote, url, branches, github, public, rules }`，不推送时为空；`public` 为 `null` 表示查不到。`rules` 是 GitHub 的规则会怎样，每个分支一项：`{ branch, told, obstacles }`，标签的 `branch` 为空。每一条的 `verdict` 为 `blocked`、`maybe` 或 `excepted`；`told` 为 `nothing` 表示 4 秒内没有查到，`part` 表示这个账号看不全。只是提醒，不影响执行。演练里的 `submodules` 是之后会换提交的子模块，`unpushed` 是别人还下载不到的子模块提交；后者在关掉推送的演练时也会给 |
+| `GET /readers` | 谁看得到从这个项目推送的内容：`local`（没有远程）、`private`、`unknown`（查不到）或 `public` |
+| `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，`public` 为 `null` 表示查不到 |
 | `GET /integrate?source` | 预演 merge 和 rebase，也返回 `seen` |
 | `GET /integrate/rules?source` | 之后推送时，GitHub 的分支规则会不会挡：`{ branch, told, merge, rebase }`，后两项各是一份 `obstacles`，和 `/forecast` 的相同；快进看 `merge`。推送不去 GitHub 时为 `null`。要问 GitHub，所以和预演分开 |
 | `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
@@ -178,7 +180,7 @@
 | `GET /ignore/choices?path` | `[{ place, path, text, rules: [{ scope, folder, rule, text }] }]`：忽略一个新文件或文件夹（以 `/` 结尾）时可用的规则和可以写进的文件。外面的每层文件夹各有一条规则，从外到里，用 `folder` 区分。文件已跟踪，或文件夹里只有已跟踪的文件时，返回 `git_already_tracked` |
 | `GET /first-commit` | `{ rules, suggestions, files, size, repositories }`：第一次提交之前要决定的事。`rules` 是现有的 `.gitignore`，`suggestions` 是建议忽略的内容 `[{ reason, name, rules, files, size }]`，`files` 和 `size` 是现在提交会有多少，`repositories` 是里面自带仓库的文件夹 |
 | `POST /ignore/untrack` | `{ paths, dry }` → `{ paths }`：停止跟踪，本机文件保留。`dry` 为 `true` 时只演练。其中有不符合规则的文件时返回 `git_outdated_view` |
-| `POST /secrets/check` | `{ before, names?, place? }` → `{ findings, more, unread, failed }`：提交或推送前可能是密钥的内容，不改动任何东西。`before` 为 `commit`、`amend`、`push`、`push_tags`（带 `names`）、`commit_wiki`（带 `place`）或 `push_wiki`。只返回位置、种类和开头几个字符，不返回密钥 |
+| `POST /secrets/check` | `{ before, names?, place?, path? }` → `{ findings, more, unread, failed }`：提交或推送前可能是密钥的内容，不改动任何东西。`before` 为 `commit`、`amend`、`push`、`push_tags`（带 `names`）、`commit_wiki`（带 `place`）、`push_wiki` 或 `commit_file`（带 `path`）。只返回位置、种类和开头几个字符，不返回密钥 |
 | `GET·POST /secrets/marks` | 用户标为“不是密钥”的内容；`{ marks: [{ id, path, kind }] }` 增加 |
 | `POST /secrets/marks/remove` | `{ ids }`：以后重新提醒 |
 | `GET·PUT /secrets/hook` | `{ state, path }`；`{ on }` 写入或删除 Git 钩子。已有别的钩子时返回 `hook_taken`，不覆盖 |
@@ -321,11 +323,13 @@
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup`、`/mentions`、`/labels/preview` 和 `/trash` 下的两个 `POST` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash }`，卡片按 `order.rule` 排好。
+除 `/lookup`、`/mentions`、名为 `preview` 的、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, kept_in }`，卡片按 `order.rule` 排好。
 
 `labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
 
 `trash` 是分拣出去的对话：`[{ agent, talk, title, opening, cause, newer?, at, bytes }]`。`cause` 是 `limit`、`login`、`failed`、`interrupted`、`command`、`unanswered` 或 `copy`；只有 `copy` 带 `newer`，它是取代这个对话的编号。
+
+`away` 是写在别的分支上的任务：`[{ branch, path, count }]`，它们现在不在 `cards` 里。`kept_in` 是本程序保存看板的文件。
 
 | 方法与路径 | 内容 |
 | --- | --- |
@@ -341,6 +345,11 @@
 | `PUT /cards/{card}/weight` | `{ weight }`，0 到 3，`null` 表示按标记算 |
 | `PUT /cards/{card}/place` | `{ stage, unsorted?, before?, after? }`，放进一栏，并排在另一张卡片的上面或下面。带 `before` 或 `after` 时，看板从此按用户的顺序显示 |
 | `PUT /order` | `{ rule, mine? }`，选排序规则；带 `mine` 时换掉用户自己的顺序 |
+| `POST /names/preview` | `{ cards, language }` → `{ provider, model, local, plan, cards, characters, cost }`：让模型起标题会发送什么、大约多少钱，不发送任何内容。`cost` 为 `null` 表示价格未知 |
+| `PUT /names` | `{ names: [{ card, title, note }] }`，换掉卡片的标题和说明，用于采用模型的建议和撤销 |
+| `POST /tasks/preview` | `{ path, stage, title?, cards?, merge? }` → `{ places, path, branch, line, under, lines, same, pending, hinder }`：把新任务（`title`）或自己记的卡片（`cards`）写进待办文件会加哪几行，不写任何内容。`path` 为 `null` 时取第一个能写的文件。`same` 是文件里已经有的，`pending` 是文件里原有的、没提交的改动，`hinder` 是不能提交的原因：`operation`、`detached`、`ignored` 或 `null` |
+| `POST /tasks` | 同样的内容，写进文件，返回 `{ board, path, branch, cards }`。`path` 必须是预览里 `places` 的一个。`merge` 是同意合并的卡片；文件里已经有同一件事而没同意时返回 `task_known`，超过看板能逐条读取的数量时返回 `list_full`，文件都不变 |
+| `POST /files/commit` | `{ path, message, accepted? }` → `{ id }`：只提交这一个待办或计划文件，不推送。支持 `X-Rehearsed`。不在任何分支上时返回 `git_detached` |
 | `PUT /trash` | `{ talks, back }`，把垃圾桶里的对话放回看板，以后不再自动收走；`back` 为假时重新按规则判断 |
 | `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, refused, files_stay }]`。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`failed`，可以删时为 `null`。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
 | `POST /trash/delete` | `{ talks: [{ talk, bytes }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，和现在的对不上就不删 |
@@ -398,6 +407,7 @@
 | `/chat` | `{ chat?, text, language }` | `{ chat, text, source, used }`。`used` 是查过和做过什么。不写 `chat` 时开始新对话；有回答后才保存。`source` 是回答的模型、用量和费用。用哪个模型由项目的 `chat_model` 决定，为 `null` 时用默认模型 |
 | `/rewrite` | `{ path, before, text, after, wish }` | `{ text, diff }`，不写文件。三段文字合起来是编辑器里的内容，只有 `text` 会变 |
 | `/board` | `{ language }` | 整个看板。先重新读取对话；没有对话时返回 `no_conversations` |
+| `/names` | `{ cards, language }`，来自对话的卡片，最多 40 张 | 建议的标题和说明：`[{ card, title, note }]`。不改看板，同意后用 `PUT /board/names` 换掉 |
 
 回答是 `application/x-ndjson`，每行一个 JSON：
 

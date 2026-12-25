@@ -19,7 +19,12 @@ export const talkName = ({ title }: CardSource, t: Translate): string =>
 export const cardTitle = (card: Card, t: Translate): string =>
   card.finished.length ? t('board.finished', { count: card.finished.length }) : card.title;
 
-/** The quiet line below a title: where the card comes from and what is left. */
+/** What holds a card: a file of the project, this program, or only a conversation. */
+export type Kept = 'file' | 'program' | 'talk';
+
+export const keptIn = ({ origin }: Card): Kept => (origin === 'file' ? 'file' : origin === 'manual' ? 'program' : 'talk');
+
+/** The quiet line below a title, after where the card is kept: its file or agent, and what is left. */
 export function cardLine(card: Card, t: Translate): string {
   if (card.finished.length) return card.title;
   if (card.file) {
@@ -29,7 +34,7 @@ export function cardLine(card: Card, t: Translate): string {
     return [rest, path.slice(path.lastIndexOf('/') + 1)].filter(Boolean).join(' · ');
   }
   if (card.open_steps.length) return t('board.steps_left', { count: card.open_steps.length });
-  if (card.origin === 'manual') return t('board.by_manual');
+  if (card.origin === 'manual') return '';
   // Conversations explain themselves; leftovers say who left them.
   if (card.origin === 'leftover' && card.reason) return t(`board.reason_${card.reason}`);
   return [...new Set(card.sources.map((source) => AGENTS[source.agent]))].join(', ');

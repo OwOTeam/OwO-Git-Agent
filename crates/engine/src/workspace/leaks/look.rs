@@ -244,7 +244,7 @@ impl Workspace {
     }
 
     /// `None` if GitHub could not be asked now, and what was known stays.
-    async fn readers_of(&self, address: &str) -> Option<Reach> {
+    pub(in crate::workspace) async fn readers_of(&self, address: &str) -> Option<Reach> {
         let Some(place) = github_repository(address) else {
             let folder = remote_host(address).is_empty();
             return Some(if folder {

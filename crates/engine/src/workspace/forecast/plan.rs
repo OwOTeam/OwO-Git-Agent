@@ -85,6 +85,11 @@ pub enum Plan {
         message: String,
     },
     SyncWiki,
+    /// Only this file.
+    CommitFile {
+        path: String,
+        message: String,
+    },
 }
 
 impl Plan {
@@ -121,7 +126,7 @@ impl Plan {
                 Operation::Push
             }
             Plan::SyncWiki => Operation::Push,
-            Plan::CommitWiki { .. } => Operation::Commit,
+            Plan::CommitWiki { .. } | Plan::CommitFile { .. } => Operation::Commit,
             Plan::Switch { .. } => Operation::Switch,
             Plan::Branch { .. } | Plan::DeleteBranch { .. } => Operation::Branch,
             Plan::Prune { .. } | Plan::FetchTags { .. } => Operation::Fetch,
@@ -171,6 +176,7 @@ impl Plan {
             }
             Plan::SignTag { name } => git.renew_tag(name, false).await?,
             Plan::CommitWiki { message, .. } => drop(git.commit_folder(folder, message).await?),
+            Plan::CommitFile { path, message } => drop(git.commit_folder(path, message).await?),
             Plan::SyncWiki => {}
             // Tried with the remote itself.
             Plan::Push { .. }

@@ -77,11 +77,29 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .card-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--p-accent); }
 .card-file { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: space-between; }
 .card-file > span { display: grid; min-width: 0; }
+.card-place { display: grid; gap: 6px; min-width: 0; }
+.card-place__row { display: flex; flex-wrap: wrap; gap: var(--p-gap); margin-top: 4px; }
+.card-kept { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.card-kept > svg { flex: none; }
+/* Where a new task goes: the file, the branch, and the very lines */
+.store { display: grid; gap: var(--p-gap); min-width: 0; padding: 12px 14px; border-radius: var(--p-radius); background: var(--p-fill); }
+.store > p { margin: 0; }
+.store__place { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; min-width: 0; }
+.store__branch { display: inline-flex; gap: 4px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.store__branch > svg, .store__same > svg, .store__public > svg, .store__away svg { flex: none; }
+.store__lines { margin: 0; padding: 8px 12px; border: 1px solid var(--p-line); border-radius: var(--p-radius-small); background: var(--p-ground); color: var(--p-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.store__same { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.store__same > span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.store__public { display: flex; gap: 8px; align-items: center; color: var(--p-alarm); font-weight: 600; }
+.store__merge { display: grid; flex: 1 1 100%; gap: 2px; margin-inline-start: 28px; overflow-wrap: anywhere; }
+.store__away { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.store__away li { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .board-rules { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.2em; list-style: disc; }
-.capture-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--p-gap); }
-.capture-line > select { width: auto; }
+.capture { container: capture / inline-size; }
+.capture-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--p-gap); }
+.capture-line > select { width: auto; min-width: 0; }
+@container capture (max-width: 38rem) { .capture-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .capture-line > input { grid-column: 1 / -1; } .capture-line > select { width: 100%; } }
 .lane-title { display: flex; gap: 4px; align-items: center; justify-content: space-between; width: 100%; }
-@container board (max-width: 30rem) { .capture-line { grid-template-columns: minmax(0, 1fr) auto; } .capture-line > input { grid-column: 1 / -1; } }
 .drop-target { position: relative; }
 /* Why a card cannot go there. It covers the place, so that nothing moves meanwhile */
 .drop-note > span { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 100%; padding: 8px 12px; border: 1px dashed var(--p-control); border-radius: var(--p-radius); background: var(--p-ground); color: var(--p-ink); pointer-events: none; }

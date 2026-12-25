@@ -43,6 +43,10 @@ pub enum Before {
         place: WikiPlace,
     },
     PushWiki,
+    /// Only this file.
+    CommitFile {
+        path: String,
+    },
     /// Taking over what a task did in a folder of its own.
     Task {
         task: String,
@@ -108,6 +112,7 @@ impl Workspace {
                 let shelf = self.shelf(id, *place).await?;
                 shelf.git.screen_folder(&shelf.folder).await
             }
+            Before::CommitFile { path } => self.git(id)?.screen_folder(path).await,
             Before::PushWiki => {
                 let shelf = self.shelf(id, WikiPlace::Github).await?;
                 // The first time, it only comes from there.

@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Board, BoardMore, Card, CardMore, Stage, is_default};
+use super::more::is_default;
+use super::{Board, BoardMore, Card, CardMore, Stage};
 
 /// The second file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

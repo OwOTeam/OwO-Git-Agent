@@ -6,19 +6,23 @@
 //! recognises what was there before, and [`summary`] lets a model tidy up.
 //! [`rest`] keeps the file readable for version 0.1.0. [`labels`] and [`order`]
 //! are what the user decides about the cards. [`trash`] keeps conversations
-//! away that came to nothing.
+//! away that came to nothing. [`writing`] puts tasks into a file of the project,
+//! and [`away`] remembers those on other branches.
 
 mod advice;
+pub mod away;
 pub mod find;
 mod finished;
 mod given;
 mod heading;
+pub mod insertion;
 pub mod labels;
 pub mod leftover;
 pub mod likeness;
 pub mod lookup;
 pub mod mention;
 pub mod merge;
+mod more;
 pub mod naming;
 mod open;
 pub mod order;
@@ -34,14 +38,14 @@ pub mod title;
 pub mod transcript;
 pub mod trash;
 mod wording;
+pub mod writing;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use labels::LabelEdit;
-use order::{Rule, Suggestion};
-use trash::{Course, Trashed};
+pub use more::{BoardMore, CardMore};
+use trash::Course;
 
 /// The program a conversation was held with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -282,39 +286,6 @@ pub struct Card {
     pub more: CardMore,
 }
 
-/// What came after version 0.1.0. See ADR-0033.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct CardMore {
-    /// When it was put into the archive. Later news is worth a hint.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub archived_at: Option<String>,
-    /// Something happened since then.
-    #[serde(skip_serializing_if = "is_default")]
-    pub news: bool,
-    /// The board saw it open before it was ticked, so it keeps its own card.
-    #[serde(skip_serializing_if = "is_default")]
-    pub watched: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub finished: Vec<Entry>,
-    /// How important the marks say it is, apart from the labels.
-    #[serde(skip_serializing_if = "is_default")]
-    pub marked: u8,
-    /// How important the user says it is.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub weight: Option<u8>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub labels: Option<LabelEdit>,
-    /// Its words by the rules, once the user or a model changed something.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub given: Option<Entry>,
-}
-
-/// Keeps empty things out of the file.
-fn is_default<T: Default + PartialEq>(value: &T) -> bool {
-    *value == T::default()
-}
-
 /// What a model wrote about the project as a whole.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -343,28 +314,6 @@ pub struct Board {
     /// Not part of the first file, like that of a card.
     #[serde(skip)]
     pub more: BoardMore,
-}
-
-/// What came after version 0.1.0. See ADR-0033.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct BoardMore {
-    /// The rules the last scan went by, see [`merge::RULES`].
-    pub rules: u32,
-    /// How the cards are sorted.
-    #[serde(skip_serializing_if = "is_default")]
-    pub order: Rule,
-    /// Ids in the order of the user. New cards are missing until they are moved.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub mine: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub suggested: Option<Suggestion>,
-    /// Conversations that came to nothing, as the last scan saw them.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub trash: Vec<Trashed>,
-    /// Conversations the user took out of the trash. They stay out.
-    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    pub put_back: BTreeSet<String>,
 }
 
 /// A file the board can read, and whether it does.

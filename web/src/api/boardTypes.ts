@@ -1,5 +1,7 @@
 // What the board shows. See `docs/api/openapi.json`.
 
+import type { FileDiff } from './types';
+
 export type Stage = 'idea' | 'planned' | 'doing' | 'review' | 'done' | 'archived' | 'dropped';
 export type Agent = 'claude' | 'codex';
 /** How important something is: as many exclamation marks. */
@@ -80,7 +82,50 @@ export interface Board {
   order: { rule: BoardRule; mine: string[]; suggested_at: string | null };
   /** Conversations that came to nothing, newest first. */
   trash: Trashed[];
+  /** Tasks in files of other branches. They are not on the board now. */
+  away: { branch: string; path: string; count: number }[];
+  /** The file of this program with the board. */
+  kept_in: string;
 }
+
+/** Something new or cards of this program, for a to-do list of the project. */
+export interface TaskWish {
+  /** `null` takes the first list there is. */
+  path: string | null;
+  title?: string;
+  stage: Stage;
+  cards?: string[];
+  /** Those that become one with the line that says the same. */
+  merge?: string[];
+}
+
+/** What writing them would change. */
+export interface TaskPlan {
+  /** The lists there are, or where one can be created. */
+  places: { path: string; exists: boolean; used: boolean }[];
+  path: string;
+  branch: string | null;
+  line: number;
+  /** The heading above it. */
+  under: string;
+  lines: string[];
+  /** What the list has already. `card` is `null` for the new one. */
+  same: { card: string | null; there: string; line: number; title: string; loses_note: boolean }[];
+  /** What else is not committed in the file. */
+  pending: FileDiff[];
+  /** Why the file cannot be committed now. */
+  hinder: 'operation' | 'detached' | 'ignored' | null;
+}
+
+export interface WrittenTasks {
+  board: Board;
+  path: string;
+  branch: string | null;
+  cards: string[];
+}
+
+/** Who can read what is pushed. */
+export type Readers = 'local' | 'private' | 'unknown' | 'public';
 
 /** A conversation that has no card, because nobody answered it or a newer copy has everything. */
 export interface Trashed {

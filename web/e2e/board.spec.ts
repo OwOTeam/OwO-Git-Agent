@@ -90,7 +90,7 @@ test('a new idea says when it is not new', async ({ page, world }) => {
   await input.fill('[paper] Print shipping labels');
   await expect(page.getByText('Something like this came up before')).toBeHidden();
   await input.press('Enter');
-  await expect(card(page, 'Ideas', 'Print shipping labels')).toContainText('Noted by you');
+  await expect(card(page, 'Ideas', 'Print shipping labels')).toContainText('This program');
   await expect(input).toHaveValue('');
 
   // With the mouse it can be dragged, otherwise the dialog moves it.

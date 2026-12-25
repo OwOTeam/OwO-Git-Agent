@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use owo_git_domain::board::away::{Away, Branches};
 use owo_git_domain::board::find::{Context, find};
 use owo_git_domain::board::lookup::{Hit, Shown, lookup};
 use owo_git_domain::board::order::Rule;
@@ -26,7 +27,7 @@ use super::papers::read_papers;
 use super::{Workspace, lock};
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
 use crate::error::{EngineError, Result};
-use crate::git::LogQuery;
+use crate::git::{Git, LogQuery};
 use crate::store::Home;
 use crate::talks::Library;
 
@@ -74,6 +75,31 @@ pub struct BoardView {
     pub order: OrderView,
     /// Conversations that came to nothing.
     pub trash: Vec<Trashed>,
+    /// Tasks in files of other branches, by branch and file.
+    pub away: Vec<AwayView>,
+    /// The file of this program with the board.
+    pub kept_in: String,
+}
+
+/// How many tasks this program wrote there. They are not on the board now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AwayView {
+    pub branch: String,
+    pub path: String,
+    pub count: usize,
+}
+
+fn away_view(away: &[Away]) -> Vec<AwayView> {
+    let mut count: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    for task in away {
+        *count.entry((&task.branch, &task.path)).or_default() += 1;
+    }
+    let views = count.into_iter().map(|((branch, path), count)| AwayView {
+        branch: branch.to_owned(),
+        path: path.to_owned(),
+        count,
+    });
+    views.collect()
 }
 
 /// How the cards are sorted, with all that is needed to go back to it.
@@ -94,7 +120,7 @@ pub struct AboveView {
 }
 
 impl BoardView {
-    fn new(board: &Board, project: &Path) -> Self {
+    fn new(board: &Board, project: &Path, file: &Path) -> Self {
         let name = project.parent().and_then(Path::file_name);
         BoardView {
             above: (board.above.talks > 0).then(|| AboveView {
@@ -108,6 +134,8 @@ impl BoardView {
             overview: board.overview.clone(),
             files: board.shelf.clone(),
             trash: board.more.trash.clone(),
+            away: away_view(&board.more.away),
+            kept_in: file.display().to_string(),
             order: OrderView {
                 rule: board.more.order,
                 mine: board.more.mine.clone(),
@@ -120,7 +148,8 @@ impl BoardView {
 impl Workspace {
     pub fn board(&self, id: &str) -> Result<BoardView> {
         let project = PathBuf::from(self.project(id)?.path);
-        Ok(BoardView::new(&self.load_board(id)?, &project))
+        let file = self.board_file(id)?;
+        Ok(BoardView::new(&self.load_board(id)?, &project, &file))
     }
 
     /// Reads the conversations about a project and its plans, and brings the
@@ -173,13 +202,16 @@ impl Workspace {
             files = papers.len(),
             "board"
         );
+        let branches = branches(&git).await?;
         findings.open.extend(papers);
         self.change_board(id, |board| {
             board.above = folder;
             board.files = choices;
             board.shelf = shelf;
             board.more.trash = trash;
+            board.leave(&findings.open, &branches);
             board.merge(findings, decided.then_some(talks.len()), &rfc3339(seconds));
+            board.come_back(&rfc3339(seconds));
             Ok(())
         })
     }
@@ -264,8 +296,21 @@ impl Workspace {
         if board != before {
             write_board(file, &board)?;
         }
-        Ok(BoardView::new(&board, &project))
+        Ok(BoardView::new(&board, &project, file))
     }
+}
+
+async fn branches(git: &Git) -> Result<Branches> {
+    let found = git.branches().await?;
+    let here = found.into_iter().filter(|branch| !branch.remote);
+    let mut branches = Branches::default();
+    for branch in here {
+        if branch.current {
+            branches.current = Some(branch.name.clone());
+        }
+        branches.all.push(branch.name);
+    }
+    Ok(branches)
 }
 
 fn since_1970() -> std::time::Duration {

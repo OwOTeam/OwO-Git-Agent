@@ -7,6 +7,7 @@ import {
   CircleCheck,
   CircleSlash,
   FileText,
+  FolderInput,
   Hammer,
   MessageSquare,
   SquareArrowRight,
@@ -25,6 +26,7 @@ import type { BoardState } from './board';
 import { hasOpenBox, placeName } from './cardWords';
 import { useWork } from './handover';
 import { useOpenFile } from './openFile';
+import { canMove } from './storing';
 import { useOpenTalk } from './talk';
 
 /** A card can come from many conversations. The latest are the useful ones. */
@@ -75,6 +77,7 @@ export function useCardMenu(project: Project, state: BoardState) {
       })),
       null,
       ...(card.file ? [{ label: t('board.open_file'), icon: FileText, run: () => show(card.file!.path) }] : []),
+      ...(canMove(card) ? [{ label: t('storing.move'), icon: FolderInput, run: () => state.storing.move([card.id]) }] : []),
       ...(hasOpenBox(card) ? [{ label: t('board.tick'), icon: SquareCheck, run: () => void state.tick(card, true) }] : []),
       null,
       // Seen, and left where it is.

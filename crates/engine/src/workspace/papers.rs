@@ -1,12 +1,12 @@
 //! Plans and to-do lists in the files of a project, for its board. They are only
 //! read, except for the box that the user asks to tick and the labels that they
-//! ask to write down.
+//! ask to write down. New tasks are written by `lists`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use owo_git_domain::blame::Blame;
-use owo_git_domain::board::shelf::candidates;
+use owo_git_domain::board::shelf::{Candidate, candidates};
 use owo_git_domain::board::{Finding, Listed, paper};
 use owo_git_domain::time::rfc3339;
 use serde::Serialize;
@@ -34,20 +34,38 @@ pub struct LabelChange {
     pub card: String,
 }
 
+/// The plans and lists of a project, and whether the board reads them.
+pub(super) async fn shelf_of(
+    git: &Git,
+    choices: &BTreeMap<String, bool>,
+) -> Result<Vec<(Candidate, bool)>> {
+    let (mut paths, _) = git.files("", LISTED).await?;
+    // Nobody looks for files that Git ignores, but the user can choose one.
+    for (path, used) in choices {
+        if *used && !paths.contains(path) && git.has_file(path).await {
+            paths.push(path.clone());
+        }
+    }
+    let found = candidates(&paths).into_iter().map(|file| {
+        let used = *choices.get(&file.path).unwrap_or(&file.usual);
+        (file, used)
+    });
+    Ok(found.collect())
+}
+
 /// Everything the chosen files say.
 pub(super) async fn read_papers(
     git: &Git,
     choices: &BTreeMap<String, bool>,
 ) -> Result<(Vec<Listed>, Vec<Finding>)> {
-    let (paths, _) = git.files("", LISTED).await?;
-    let found = candidates(&paths);
-    let shelf = found.iter().map(|file| Listed {
+    let found = shelf_of(git, choices).await?;
+    let shelf = found.iter().map(|(file, used)| Listed {
         path: file.path.clone(),
-        used: *choices.get(&file.path).unwrap_or(&file.usual),
+        used: *used,
     });
     let shelf: Vec<Listed> = shelf.collect();
     let mut findings = Vec::new();
-    let used = found.iter().zip(&shelf).filter(|(_, listed)| listed.used);
+    let used = found.iter().filter(|(_, used)| *used);
     for (file, _) in used.take(MOST) {
         // A file that is no text is none of the user's plans.
         let Ok((text, changed)) = read_text(&git.path().join(&file.path)).await else {
@@ -77,7 +95,7 @@ fn written(blame: Option<&Blame>, line: Option<usize>) -> Option<String> {
 }
 
 /// The text of a small file and the time of its last change.
-async fn read_text(file: &Path) -> Result<(String, String)> {
+pub(super) async fn read_text(file: &Path) -> Result<(String, String)> {
     let info = tokio::fs::symlink_metadata(file).await?;
     if !info.is_file() || info.len() > LARGEST {
         return Err(EngineError::code("not_text"));

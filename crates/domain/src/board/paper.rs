@@ -7,7 +7,7 @@ use super::shelf::{Candidate, Kind};
 use super::{Finding, Origin, Paper, Reason, Stage, shorten, title};
 use crate::diff::fingerprint;
 
-const TITLE_CHARS: usize = 60;
+pub(super) const TITLE_CHARS: usize = 60;
 const NOTE_CHARS: usize = 400;
 const STEP_CHARS: usize = 160;
 /// Steps of a plan that are named. The numbers say how many there are.
@@ -70,7 +70,7 @@ pub fn items(text: &str) -> Vec<Item> {
 }
 
 /// `- [ ] text`, `* [x] text` or `1. [ ] text`.
-fn tick_box(line: &str) -> Option<(bool, &str)> {
+pub(super) fn tick_box(line: &str) -> Option<(bool, &str)> {
     let digits = line.bytes().take_while(u8::is_ascii_digit).count();
     let rest = match digits {
         0 => line.strip_prefix(['-', '*', '+'])?,

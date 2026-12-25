@@ -55,12 +55,13 @@ async fn folders(State(app): State<App>) -> Reply<Value> {
 async fn open_folder(State(app): State<App>, Path(name): Path<String>) -> Done {
     let home = app.workspace.home();
     let folder = match name.as_str() {
-        "data" => &home.data,
-        "settings" => &home.config,
+        "data" => home.data.clone(),
+        "settings" => home.config.clone(),
+        "boards" => home.data.join("boards"),
         _ => return Err(EngineError::new("bad_request", name).into()),
     };
     // Nothing may have been saved yet.
-    std::fs::create_dir_all(folder).map_err(EngineError::from)?;
+    std::fs::create_dir_all(&folder).map_err(EngineError::from)?;
     open::that_detached(folder)
         .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
     DONE

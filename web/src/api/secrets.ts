@@ -29,6 +29,7 @@ export type Before =
   | { before: 'commit' | 'amend' | 'push' | 'push_wiki' }
   | { before: 'push_tags'; names: string[]; remote?: string }
   | { before: 'commit_wiki'; place: 'project' | 'github' }
+  | { before: 'commit_file'; path: string }
   | { before: 'task'; task: string };
 
 /** Stands among the accepted ids if nothing could be checked. */

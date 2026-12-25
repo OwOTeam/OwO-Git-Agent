@@ -262,6 +262,12 @@ pub(super) const CODES: &[Code] = &[
         "secrets_unchecked",
         "It was not possible to look for secrets",
     ),
+    code(
+        30_820,
+        "list_full",
+        "The list has too many boxes for another card",
+    ),
+    code(30_821, "task_known", "The list already has this task"),
     code(30_803, "hook_taken", "There is another hook in its place"),
     code(
         30_804,

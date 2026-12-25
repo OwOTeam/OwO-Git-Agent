@@ -160,6 +160,7 @@ Git 和服务：
 - 指向外部网站的链接用 `parts/OutLink.tsx` 的 `GitHubLink` 或 `OutLink`，不要直接写 `<a>`。只有外观特殊的三处例外：登录按钮、仓库卡片、星标数；它们也要带 `target="_blank"` 和 `rel="noreferrer"`。
 - 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、解决冲突、加入 `.gitignore`、接管文件夹（`git init` 和建议的忽略规则）、子模块的条目和地址（`.gitmodules`，只经过 `git/submodule_edit.rs`，有没暂存的改动就停下）、skill 的项目开关和安装、任务的撤回。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
 - 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选和写回标签、解决冲突、加入 `.gitignore`、skill 的项目开关和安装、任务的撤回。看板勾选和写标签前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
+- 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、写回标签和写入新任务、解决冲突、加入 `.gitignore`、skill 的项目开关和安装、任务的撤回。看板勾选和写标签前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。写入新任务和移动卡片只经过 `workspace/lists`：任何时候只有一份，出错要能去掉刚写的行（ADR-0035）。
 - 项目里的文件只能经过 `Git::media_file` 交给系统的程序打开，并且只限声音和影片，因为打开文件也可能是运行它。见 `docs/DESIGN.md` 5.13。
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
 - 看板卡片的标题和说明只通过 `Card::change`（用户改的）和 `Board::name`（用户同意的 AI 标题）来换。直接写 `card.title`，下次读取对话时会被规则换回去（设计文档 5.57、5.58）。
@@ -167,7 +168,7 @@ Git 和服务：
 - 打开模态弹窗用 `lib/windows.ts` 的 `showWindow`，不要直接调用 `showModal`，否则提示会被挡在后面。
 - 显示浮在最上面的东西用 `lib/windows.ts` 的 `showOnTop`，不要直接调用 `showPopover`：它所在的弹窗可能正好关掉，浏览器会报错，整个窗口跟着出错。
 - 设置改了，页面马上就变，服务要过一会儿才知道。一改设置就向服务要东西的（例如网络图片），先等 `lib/inTurn.ts` 的 `allSaved`。
-- 被忽略的文件只由 `ignore` 开头的接口列出，不要并进 `Git::files`：看板、Wiki 和 AI 都用它。
+- 被忽略的文件只由 `ignore` 开头的接口列出，不要并进 `Git::files`：看板、Wiki 和 AI 都用它。唯一的例外是用户自己选的待办文件，由 `papers.rs` 的 `shelf_of` 单独加进去。
 - 经典界面里盖住页面的部分用 `classic/cover.ts` 的 `useCover`，它负责焦点和 Esc；弹窗用各界面的 `Window` 或 `Dialog`，按钮放在 `footer`，不要放进会滚动的内容里。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。

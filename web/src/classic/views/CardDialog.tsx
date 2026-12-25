@@ -6,9 +6,9 @@ import { AGENTS } from '../../logic/agents';
 import { useCard, type BoardState } from '../../logic/board';
 import { cardReason, cardTitle, placeName } from '../../logic/cardWords';
 import { useOpenTalk } from '../../logic/talk';
+import { CardPlace } from '../../features/board/CardPlace';
 import { LabelField, WeightField } from '../../features/board/CardMarks';
 import { Finished } from '../../features/board/Finished';
-import { CardFile } from '../../features/board/Papers';
 import { Button, Dialog, Field } from '../components/ui';
 
 /** One card with its words, where it comes from and what is left. */
@@ -82,12 +82,10 @@ export function CardDialog({ project, card, state }: { project: Project; card: C
           <Finished card={card} />
         </section>
       )}
-      {card.file && (
-        <section className="stack board__part">
-          <h3>{t('board.from_file')}</h3>
-          <CardFile card={card} onLeave={close} />
-        </section>
-      )}
+      <section className="stack board__part">
+        <h3>{t('board.kept')}</h3>
+        <CardPlace card={card} state={state} onLeave={close} />
+      </section>
       {card.open_steps.length > 0 && (
         <section className="stack board__part">
           <h3>{t('board.open_steps')}</h3>

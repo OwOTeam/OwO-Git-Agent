@@ -20,6 +20,7 @@ export type Plan =
   | { does: 'tag'; name: string; target: string | null; message: string }
   | { does: 'push_tags' | 'fetch_tags'; names: string[]; remote?: string }
   | { does: 'commit_wiki'; place: WikiPlace; message: string }
+  | { does: 'commit_file'; path: string; message: string }
   | { does: 'sync_wiki' };
 
 /** Where something is sent. */

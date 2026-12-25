@@ -127,6 +127,7 @@
 | FR-95 | 看板的垃圾桶：分拣出没有得到回答的对话和旧副本，可以放回；用户看过清单并确认后永久删除对话文件 | `domain/board/trash.rs`、`talks/removal.rs`、`workspace/board/trash.rs`、`logic/boardTrash.ts`、`features/board/Trash` | `trash.rs`、`tests/trash.rs`、`trash.spec` |
 | FR-96 | 对话卡片的标题说清是哪件事，带一两行说明；没做完的事写明来自哪个对话，点一下看到原话；用户改过的标题和说明不覆盖 | `domain/board/wording.rs`、`domain/board/heading.rs`、`domain/board/reply.rs`、`domain/board/given.rs`、`lib/talkSpot.ts`、`features/board/CardLine` | `wording.rs`、`heading.rs`、`reply.rs`、`given.rs`、`talkSpot.test`、`titles.spec` |
 | FR-97 | 让 AI 起标题：选卡片，先看发给谁、发多少、大约多少钱，再逐条对照和修改，同意后才换，换了能撤销 | `domain/board/naming.rs`、`workspace/board/names.rs`、`logic/cardNames.ts`、`features/board/Naming` | `naming.rs`、`tests/names.rs`、`naming.spec` |
+| FR-98 | 新任务可以写进项目的待办文件，写之前看到文件、分支和要加的行，可选马上只提交这个文件；本程序里的卡片可以移过去；卡片写明存在哪；写在别的分支上的有提示 | `domain/board/insertion.rs`、`domain/board/writing.rs`、`domain/board/away.rs`、`workspace/lists/`、`logic/storing.ts`、`features/board/Storing`、`features/board/CardPlace` | `insertion.rs`、`writing.rs`、`away.rs`、`tests/lists.rs`、`storing.spec` |
 | FR-105 | 每个标签写明是不是和服务器一致，列出服务器独有的，勾选后一起推送和取回；两边不一样的只说明，不移动 | `domain/remote_tag.rs`、`git/tag.rs`、`workspace/tags.rs`、`api/tags.rs`、`lib/tagSync.ts`、`logic/tags.ts`、`features/TagSync` | `domain/remote_tag.rs`、`tests/tags.rs`、`forecast.rs`、`tagSync.test`、`tag-sync.spec` |
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
@@ -1053,6 +1054,33 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **换了标题，卡片照常更新**：只换文字，不算“用户动过”，所以状态、标签和步骤仍然跟着对话走。规则给的文字记在 `CardMore.given`；撤销就是写回旧文字，写回的和规则给的一样时，又跟着规则走。
 - 用量记在“看板”这一项（`Feature::Board`）。没有另设一项，因为 0.1.0 读不懂新的取值。
 
+### 5.59 任务存在哪里（FR-98）
+
+取舍见 [ADR-0035](adr/0035-write-tasks-into-files.md)。每张卡片只存在一处，图标和短文字写明是哪一处：
+
+| 存在哪 | 哪些卡片 | 点开看到 |
+| --- | --- | --- |
+| 项目文件 | 来自计划和待办文件的（`file`） | 路径和行号，打开文件 |
+| 本程序 | 自己记的（`manual`） | `boards/<项目>.json` 的完整路径，复制、打开文件夹、移到项目文件 |
+| AI 对话 | 从对话读到的（`talk`、`leftover`、`model`） | 哪个智能体的哪个对话 |
+
+**新任务**默认存在本程序。选了“写进项目文件”才显示写进哪个文件、哪个分支、第几行、哪个标题下面，以及要加的那几行。每个项目记住上次的选择（浏览器里的 `owo-new-tasks:<项目>`）。
+
+- **写进哪个文件**：只有待办清单（`Kind::List`）能写，因为计划里的方框是步骤。看板已经在读的排在前面；选了没在读的，写完就开始读。一个都没有时，由用户选新建在根目录还是 `docs/`，没选之前不能添加。
+- **写在哪一行**（`insertion.rs`）：最后一件没做完的事和它下面的内容之后，缩进和项目符号照着它；都做完了就放在最后一件后面；没有清单就放在文件末尾。换行符沿用文件的。
+- **怎么写**（`writing.rs`）：`- [ ] [!!-api] **标题**：说明`。标签和重要程度写成标记；放在“完成”或“归档”的直接打勾；其他栏目不写进文件，由看板记住。说明的换行变成空格。
+- **写之前先算一遍**：把加了新行的内容交给 `paper.rs`，每一行都必须读成一张卡片，否则返回 `list_full`（超过 150 个方框的文件只算一个计划）。
+
+**移动**（`workspace/lists/`）的顺序是：写进文件，重新读取并核对，再用 `Board::settle` 让文件里的卡片接手栏目、标签、重要程度和位置，同时去掉原来那张。中间出错就由 `Undo` 去掉刚写的几行，原来的卡片不动。只有自己记的、不在“不做了”里的卡片能移动。
+
+**同一件事不写第二行**：标题相同（大小写和标点不算）的未勾选任务算同一件事。新任务遇到时不能添加，可以打开那张卡片。移动时由用户逐张决定要不要合并，默认不合并、留在本程序里；说明会丢掉时先写明。没得到同意的一律返回 `task_known`。
+
+**提交是另一步**，只提交这一个文件，不推送：先查密钥（`Before::CommitFile`），再演练（`Plan::CommitFile`），同意后 `POST /board/files/commit`。取消或失败时内容还在，提示里能再试一次。文件里原有的、没提交的改动会一起提交，所以先列出来。合并或变基没做完、不在任何分支上、文件被忽略时不提供提交，写明原因。仓库是公开的，或者查不到是不是公开的，都会提醒（`GET /readers`，看的是默认远程）。
+
+**换了分支**：写进文件的卡片记着分支（`CardMore.branch`）。换到没有那一行的分支，卡片从看板上消失，`Board::leave` 把编号、文件、分支、栏目、标签和重要程度记在 `BoardMore.away`，看板写明“还有几项任务写在哪个分支的哪个文件里”。换回来后 `Board::come_back` 放回原处。分支删掉了、这一行在原来的分支上也没了，就不再记。
+
+**被忽略的文件**只在用户选了它以后才读，由 `shelf_of` 单独加进来，不进 `Git::files`。
+
 ### 5.69 标签和服务器的比较（FR-105）
 
 - **一个名称一行**，状态由 `lib/tagSync.ts` 的 `compareTags` 判断：
@@ -1311,7 +1339,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `bin/git` | 指向本程序的替身，只给任务里的智能体用 |
 | `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。结构停在 0.1.0，见 ADR-0033。从列表移除项目后保留 |
-| `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、规则给的标题和说明、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |
+| `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、规则给的标题和说明、写在别的分支上的任务、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过。没有版本号，读取时忽略不认识的字段 |

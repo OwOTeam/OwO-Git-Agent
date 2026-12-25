@@ -16,6 +16,7 @@ mod hosting;
 mod ignore;
 mod integration;
 mod leaks;
+mod lists;
 mod logo;
 mod mcp;
 mod names;
@@ -128,6 +129,7 @@ pub fn router(app: App) -> Router {
         .merge(talks::routes())
         .merge(tasks::routes())
         .merge(terminals::routes())
+        .merge(lists::routes())
         .merge(names::routes())
         .merge(trash::routes())
         .merge(usage::routes())

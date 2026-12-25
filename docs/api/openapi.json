@@ -308,7 +308,8 @@
        "type": "string",
        "enum": [
         "data",
-        "settings"
+        "settings",
+        "boards"
        ]
       }
      }
@@ -6176,6 +6177,198 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/NamingCost"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/tasks": {
+   "post": {
+    "summary": "Write a new task or own cards into a to-do list of the project. Nothing is committed",
+    "operationId": "postProjectsIdBoardTasks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaskWish"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WrittenTasks"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/tasks/preview": {
+   "post": {
+    "summary": "What writing them would change. Nothing is written",
+    "operationId": "postProjectsIdBoardTasksPreview",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaskWish"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskPlan"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/files/commit": {
+   "post": {
+    "summary": "Commit one to-do list and nothing else",
+    "operationId": "postProjectsIdBoardFilesCommit",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "message"
+        ],
+        "properties": {
+         "path": {
+          "type": "string",
+          "description": "A plan or list that the board can read"
+         },
+         "message": {
+          "type": "string"
+         },
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids of findings the user has seen and accepted"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "id"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/readers": {
+   "get": {
+    "summary": "Who can read what is pushed from this project",
+    "operationId": "getProjectsIdReaders",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Readers"
         }
        }
       }
@@ -17543,7 +17736,9 @@
      "above",
      "files",
      "order",
-     "trash"
+     "trash",
+     "away",
+     "kept_in"
     ],
     "properties": {
      "cards": {
@@ -17676,6 +17871,35 @@
        "$ref": "#/components/schemas/TrashedTalk"
       },
       "description": "Conversations that came to nothing, newest first"
+     },
+     "away": {
+      "type": "array",
+      "description": "Tasks in files of other branches. They are not on the board now",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "branch",
+        "path",
+        "count"
+       ],
+       "properties": {
+        "branch": {
+         "type": "string"
+        },
+        "path": {
+         "type": "string"
+        },
+        "count": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      }
+     },
+     "kept_in": {
+      "type": "string",
+      "description": "The file of this program with the board"
      }
     }
    },
@@ -22105,6 +22329,7 @@
        "push_tags",
        "commit_wiki",
        "push_wiki",
+       "commit_file",
        "task"
       ]
      },
@@ -22126,6 +22351,10 @@
        "null"
       ],
       "description": "For push_tags. The main one if none is named"
+     },
+     "path": {
+      "type": "string",
+      "description": "For commit_file"
      }
     }
    },
@@ -22798,6 +23027,29 @@
         "type": "string"
        }
       }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "path",
+       "message"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "commit_file"
+        ]
+       },
+       "path": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      }
      }
     ]
    },
@@ -23225,6 +23477,215 @@
        "type": "string"
       },
       "description": "Where copies with changes of the user are now"
+     }
+    }
+   },
+   "Readers": {
+    "type": "string",
+    "enum": [
+     "local",
+     "private",
+     "unknown",
+     "public"
+    ],
+    "description": "local: there is no remote. unknown: nobody could be asked"
+   },
+   "TaskWish": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "stage"
+    ],
+    "properties": {
+     "path": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The file. null takes the first of the places, only for a preview"
+     },
+     "title": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Something new"
+     },
+     "stage": {
+      "$ref": "#/components/schemas/Stage"
+     },
+     "cards": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Ids of cards that only this program has"
+     },
+     "merge": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Those of them that become one with the line that says the same"
+     }
+    }
+   },
+   "TaskPlan": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "places",
+     "path",
+     "branch",
+     "line",
+     "under",
+     "lines",
+     "same",
+     "pending",
+     "hinder"
+    ],
+    "properties": {
+     "places": {
+      "type": "array",
+      "description": "The lists there are, or where one can be created",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "exists",
+        "used"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "exists": {
+         "type": "boolean"
+        },
+        "used": {
+         "type": "boolean",
+         "description": "The board reads it already"
+        }
+       }
+      }
+     },
+     "path": {
+      "type": "string"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "line": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The number of the first new line"
+     },
+     "under": {
+      "type": "string",
+      "description": "The heading above it, or empty"
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "What is written, line by line"
+     },
+     "same": {
+      "type": "array",
+      "description": "What the list has already",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "card",
+        "there",
+        "line",
+        "title",
+        "loses_note"
+       ],
+       "properties": {
+        "card": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "null for the new one"
+        },
+        "there": {
+         "type": "string",
+         "description": "The card that stands for the line"
+        },
+        "line": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "title": {
+         "type": "string"
+        },
+        "loses_note": {
+         "type": "boolean",
+         "description": "The note of the card is not in the list"
+        }
+       }
+      }
+     },
+     "pending": {
+      "type": "array",
+      "description": "What else is not committed in the file, and would be with it",
+      "items": {
+       "$ref": "#/components/schemas/FileDiff"
+      }
+     },
+     "hinder": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "operation",
+       "detached",
+       "ignored",
+       null
+      ],
+      "description": "Why the file cannot be committed now"
+     }
+    },
+    "description": "What writing tasks would change"
+   },
+   "WrittenTasks": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "board",
+     "path",
+     "branch",
+     "cards"
+    ],
+    "properties": {
+     "board": {
+      "$ref": "#/components/schemas/Board"
+     },
+     "path": {
+      "type": "string"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "cards": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The cards that stand for them now"
      }
     }
    },

@@ -20,6 +20,7 @@ import { DropNote } from '../../features/board/DropNote';
 import { FindCards } from '../../features/board/FindCards';
 import { CardProgress, PaperChoice } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
+import { AwayNote, MoveWindow, StorePanel, StorePick } from '../../features/board/Storing';
 import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
 import { NamingButton } from '../../features/board/Naming';
 import { TrashButton } from '../../features/board/Trash';
@@ -84,6 +85,7 @@ export function BoardView({ project }: { project: Project }) {
         {board.talks > 0 && !board.overview && !state.summarizing && (
           <p className="muted board__hint">{t('board.summarize_hint')}</p>
         )}
+        <AwayNote state={state} />
         {state.summarizing && <Loading label={t('board.summarizing')} />}
         {board.overview && (
           <Claim label={t('board.by_model')}>
@@ -127,6 +129,7 @@ export function BoardView({ project }: { project: Project }) {
       )}
       {state.card && <CardDialog key={state.card.id} project={project} card={state.card} state={state} />}
       {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}
+      <MoveWindow project={project} state={state} />
     </div>
   );
 }
@@ -135,7 +138,7 @@ function Capture({ state }: { state: BoardState }) {
   const { t, ago } = useI18n();
   return (
     <form
-      className="board__capture"
+      className="board__capture capture"
       onSubmit={(event) => {
         event.preventDefault();
         void state.add();
@@ -151,10 +154,12 @@ function Capture({ state }: { state: BoardState }) {
           onChange={(event) => state.setTyped(event.target.value)}
         />
         <StagePick className="input" state={state} />
-        <Button type="submit" tone="primary" icon={Plus} busy={state.busy === 'add'} disabled={!state.typed.trim()}>
+        <StorePick className="input" state={state} />
+        <Button type="submit" tone="primary" icon={Plus} busy={state.busy === 'add' || state.busy === 'store'} disabled={!state.typed.trim() || !state.storing.ready}>
           {t('board.add')}
         </Button>
       </div>
+      <StorePanel state={state} />
       <div role="status">
         {state.hits.length > 0 && (
           <div className="callout board__hits">

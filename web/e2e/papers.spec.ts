@@ -20,7 +20,7 @@ test('shows plans and lists of the project, and ticks a box when asked to', asyn
   const repo = planned(world);
   await open(page, world, [repo]);
   await openView(page, 'Board');
-  await expect(card(lane(page, 'Planned'), 'Export as a spreadsheet')).toContainText('1 step open · TODO.md');
+  await expect(card(lane(page, 'Planned'), 'Export as a spreadsheet')).toContainText('Project file · 1 step open · TODO.md');
   await expect(card(lane(page, 'In progress'), 'Paging')).toContainText('api');
   await expect(card(lane(page, 'Done'), 'Sort by name')).toBeVisible();
   // Nobody can tell how far a plan without boxes is, so the user says it.
@@ -85,7 +85,7 @@ test('shows plans and lists of the project, and ticks a box when asked to', asyn
 
   // The card says where it comes from, and leads there.
   await plan.getByRole('button').click();
-  const details = page.getByRole('dialog').filter({ hasText: 'From a file' });
+  const details = page.getByRole('dialog').filter({ hasText: 'Where it is kept' });
   await expect(details).toContainText('Close it');
   await check(page, `${ui}-papers-card`);
   await details.getByRole('button', { name: 'Open the file' }).click();
