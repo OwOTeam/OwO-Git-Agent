@@ -1,5 +1,6 @@
 //! Files that Git ignores are in no commit and no backup. They go with the
 //! folder of a task only after the user has seen them.
+#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
