@@ -54,6 +54,10 @@ pub struct Account {
     pub subscription: bool,
     /// The user sends the requests to another address than the provider's.
     pub gateway: bool,
+    /// Which subscription, in the words of the provider, such as "plus".
+    pub kind: Option<String>,
+    /// Only to compare accounts. Never written down or shown.
+    pub email: Option<String>,
     pub windows: Vec<Window>,
 }
 

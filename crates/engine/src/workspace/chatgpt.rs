@@ -268,6 +268,15 @@ impl Workspace {
         session.filter(|session| !session.is_over())
     }
 
+    /// The address of the account whose plan answers questions.
+    pub(super) async fn chatgpt_payer(&self) -> Option<String> {
+        self.chatgpt_session()
+            .await
+            .filter(|session| session.plan)?;
+        let known = self.remembered().ok()?.known?;
+        Some(known.email).filter(|email| !email.is_empty())
+    }
+
     /// Also one that is over.
     async fn kept_session(&self) -> Option<Session> {
         let (text, _) = self.secrets.get(ID, None).await?;

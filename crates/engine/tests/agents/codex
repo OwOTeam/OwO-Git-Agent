@@ -29,7 +29,7 @@ for line in sys.stdin:
     message = json.loads(line)
     method, params = message.get("method"), message.get("params") or {}
     if method == "account/read":
-        send(id=message["id"], result={"account": {"type": "chatgpt", "planType": "plus"}})
+        send(id=message["id"], result={"account": {"type": "chatgpt", "planType": "plus", "email": "Someone@example.com"}})
     elif method == "account/rateLimits/read":
         window = {"usedPercent": 85, "windowDurationMins": 10080, "resetsAt": 4102444800}
         send(id=message["id"], result={"rateLimits": {"primary": window, "secondary": None}})

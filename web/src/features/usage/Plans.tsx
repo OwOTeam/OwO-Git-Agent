@@ -3,9 +3,9 @@ import { useState } from 'react';
 import type { Plan } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { tier } from '../../lib/quota';
-import { usePlans, useWindowName } from '../../logic/plans';
+import { planName, useKindName, usePlans, useWindowName } from '../../logic/plans';
 import { useKit } from '../../parts/kit';
-import { AgentWindow } from '../services/AiServices';
+import { AgentWindow } from '../services/Subscriptions';
 
 /** What is left of the subscriptions, one line for each limit. */
 export function Plans() {
@@ -13,6 +13,7 @@ export function Plans() {
   const { Card, IconButton, Tag, names } = useKit();
   const plans = usePlans();
   const nameOf = useWindowName();
+  const kindOf = useKindName();
   const [editing, edit] = useState<Plan | null>(null);
   const rows = (plans.data ?? []).flatMap((plan) => plan.windows.map((window) => ({ plan, window })));
   if (!rows.length) return null;
@@ -22,11 +23,13 @@ export function Plans() {
         {rows.map(({ plan, window }) => {
           const bad = plan.watched && window.level !== 'ok';
           const name = nameOf(window);
+          const kind = kindOf(plan);
           return (
             <li key={`${plan.agent} ${window.minutes} ${window.scope}`}>
               <span className="usage-list__text">
                 <span className="usage-list__name">
-                  <strong>{plan.name}</strong>
+                  <strong>{planName(plan)}</strong>
+                  {kind && <Tag>{kind}</Tag>}
                   <span className={names.muted}>{name}</span>
                   {bad && (
                     <Tag tone={window.level === 'empty' ? 'problem' : 'warning'} icon={CircleAlert}>

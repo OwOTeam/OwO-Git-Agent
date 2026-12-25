@@ -190,16 +190,38 @@ test('ChatGPT answers with the plan of the user', async ({ page, world, ui }) =>
     await expect(dialog.getByText('Signed in as someone@example.com')).toBeVisible();
     await expect(dialog.getByLabel('Model')).toHaveValue('gpt-first');
     await dialog.getByLabel('Model').selectOption('gpt-second');
+    // Codex is signed in with the same account, and it is told what is left.
+    await expect(dialog.getByText(/^15% left · /)).toBeVisible();
+    await expect(dialog.getByText('Nothing yet')).toHaveCount(2);
     await checkBoth(page, `${ui}-chatgpt`);
+    await page.keyboard.press('Escape');
+    const accounts = page.getByRole('list', { name: 'Subscriptions' }).getByRole('listitem');
+    for (const name of ['ChatGPT', 'Codex']) {
+      const account = accounts.filter({ has: page.getByText(name, { exact: true }) });
+      await expect(account.getByText('Plus', { exact: true })).toBeVisible();
+      await expect(account).toContainText('Week: 15% left');
+    }
+    await checkBoth(page, `${ui}-chatgpt-row`);
+    await page.getByRole('tab', { name: 'Usage' }).click();
+    await expect(page.getByText('Codex + ChatGPT')).toBeVisible();
     await page.reload();
     await ask(page, 'Why?');
     await expect(page.locator('.answer')).toContainText('Because.');
     await expect(page.getByText(/Included in your ChatGPT plan/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Using ChatGPT plan' })).toBeVisible();
     await check(page, `${ui}-chatgpt-answer`);
+    // Now with Codex in another account.
+    await page.route(/\/api\/v1\/plans\?/, async (route) => {
+      const plans = (await (await route.fetch()).json()) as object[];
+      await route.fulfill({ json: plans.map((plan) => ({ ...plan, kind: 'free', with_chatgpt: false })) });
+    });
     await page.reload();
     await openServices(page);
     await page.getByRole('button', { name: 'Set up ChatGPT' }).click();
+    await expect(dialog.getByText('signed in with another account or plan')).toBeVisible();
+    // Today and in the last days: one to look things up, one to answer.
+    await expect(dialog.getByText('2 requests · 12 tokens')).toHaveCount(2);
+    await checkBoth(page, `${ui}-chatgpt-other`);
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByText('Signed out of ChatGPT')).toBeVisible();
   } finally {

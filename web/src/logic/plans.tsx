@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { Agent, ConnectedTools, Plan, PlanWindow } from '../api/types';
 import { useI18n } from '../i18n';
 import { useUsageChanged } from '../lib/changed';
+import { planKind } from '../lib/plans';
 import { sameContent, useResource, type Resource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -41,6 +42,21 @@ export function useWindowName() {
   );
 }
 
+/** Such as "Pro", or nothing if it is not known. */
+export function useKindName() {
+  const { t } = useI18n();
+  return useCallback(
+    (plan: Plan) => {
+      const kind = planKind(plan.kind);
+      return kind === 'free' ? t('plan.free') : kind;
+    },
+    [t],
+  );
+}
+
+/** With both names if one subscription is used by both. */
+export const planName = (plan: Plan) => (plan.with_chatgpt ? `${plan.name} + ChatGPT` : plan.name);
+
 /** Once for each period, and at once when it gets worse. */
 function useWarnings(plans: Plan[] | undefined) {
   const { t } = useI18n();
@@ -56,7 +72,7 @@ function useWarnings(plans: Plan[] | undefined) {
         const key = `${plan.agent} ${window.minutes} ${window.scope ?? ''}`;
         now[key] = `${window.level} ${window.resets_at?.slice(0, 13)}`;
         if (before[key] === now[key]) continue;
-        const name = [plan.name, nameOf(window)].filter(Boolean).join(' · ');
+        const name = [planName(plan), nameOf(window)].filter(Boolean).join(' · ');
         notify({
           tone: window.level === 'empty' ? 'problem' : 'attention',
           stays: true,

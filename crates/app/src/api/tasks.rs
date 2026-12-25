@@ -154,7 +154,7 @@ async fn change_plan(
     Path(agent): Path<Agent>,
     Json(change): Json<PlanChange>,
 ) -> Reply<PlanView> {
-    reply(app.workspace.change_plan(agent, &change)?)
+    reply(app.workspace.change_plan(agent, &change).await?)
 }
 
 async fn tools(State(app): State<App>) -> Reply<Vec<ToolsView>> {

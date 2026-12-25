@@ -276,7 +276,7 @@
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求 |
 | `GET …/{task}/changes`、`…/diff` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
 | `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回 |
-| `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒 |
+| `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份 |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体有没有接上本程序的工具；接上；断开 |
 | `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use owo_git_domain::board::Agent;
-use owo_git_domain::plan::{Plan, Window};
+use owo_git_domain::plan::{Plan, Window, is_personal};
 use owo_git_domain::quota::Level;
 use owo_git_domain::time::rfc3339;
 use serde::{Deserialize, Serialize};
@@ -60,6 +60,11 @@ pub struct PlanView {
     pub signed_in: bool,
     /// Signed in with a subscription, and not with a key for an API.
     pub subscription: bool,
+    /// Which one, in the words of the provider, such as "plus".
+    pub kind: Option<String>,
+    /// The ChatGPT account that answers questions is the same one. OpenAI does
+    /// not tell other programs what is left, so this is how to know it.
+    pub with_chatgpt: bool,
     /// The user sends the requests to another address.
     pub gateway: bool,
     pub watched: bool,
@@ -108,7 +113,9 @@ impl Workspace {
             }
         };
         tokio::try_join!(ask(AGENTS[0]), ask(AGENTS[1]))?;
-        Ok(AGENTS.map(|agent| self.plan_view(agent)).to_vec())
+        let chatgpt = self.chatgpt_payer().await;
+        let view = |agent| self.plan_view(agent, chatgpt.as_deref());
+        Ok(AGENTS.map(view).to_vec())
     }
 
     pub(super) async fn ask_plan_of(&self, agent: Agent) {
@@ -148,7 +155,12 @@ impl Workspace {
         }
     }
 
-    fn plan_view(&self, (agent, id, name): (Agent, &str, &'static str)) -> PlanView {
+    /// `chatgpt` is the address of the account whose plan answers questions.
+    fn plan_view(
+        &self,
+        (agent, id, name): (Agent, &str, &'static str),
+        chatgpt: Option<&str>,
+    ) -> PlanView {
         let plan = lock(&self.plans.all).get(id).cloned().unwrap_or_default();
         let answer = lock(&self.plans.accounts).get(id).cloned();
         let error = answer.as_ref().and_then(|answer| answer.as_ref().err());
@@ -168,6 +180,8 @@ impl Workspace {
             installed: error != Some("agent_not_found"),
             signed_in: account.signed_in,
             subscription: account.subscription,
+            with_chatgpt: is_same(&account, chatgpt),
+            kind: account.kind,
             gateway: account.gateway,
             watched: !plan.off,
             threshold: plan.threshold(),
@@ -178,7 +192,7 @@ impl Workspace {
         }
     }
 
-    pub fn change_plan(&self, agent: Agent, change: &PlanChange) -> Result<PlanView> {
+    pub async fn change_plan(&self, agent: Agent, change: &PlanChange) -> Result<PlanView> {
         if change.threshold.is_some_and(|percent| percent > 99) {
             return Err(EngineError::new("bad_request", "threshold"));
         }
@@ -188,6 +202,34 @@ impl Workspace {
             plan.off = !change.watched;
             plan.threshold = change.threshold;
         })?;
-        Ok(self.plan_view(known))
+        let chatgpt = self.chatgpt_payer().await;
+        Ok(self.plan_view(known, chatgpt.as_deref()))
+    }
+}
+
+/// Whether both use the same limits. Who works for an organisation can have a
+/// plan of their own with the same address.
+fn is_same(account: &Account, chatgpt: Option<&str>) -> bool {
+    let kind = account.kind.as_deref().unwrap_or_default();
+    let email = account.email.as_deref().zip(chatgpt);
+    is_personal(kind) && email.is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn takes_only_the_same_account_for_the_same() {
+        let account = |kind: &str| Account {
+            kind: Some(kind.to_owned()),
+            email: Some("Me@example.com".to_owned()),
+            ..Account::default()
+        };
+        assert!(is_same(&account("pro"), Some("me@example.com")));
+        assert!(!is_same(&account("pro"), Some("you@example.com")));
+        assert!(!is_same(&account("pro"), None));
+        assert!(!is_same(&account("business"), Some("me@example.com")));
+        assert!(!is_same(&Account::default(), Some("me@example.com")));
     }
 }

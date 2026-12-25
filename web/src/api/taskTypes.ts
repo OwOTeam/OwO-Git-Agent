@@ -121,6 +121,10 @@ export interface Plan {
   installed: boolean;
   signed_in: boolean;
   subscription: boolean;
+  /** Which one, in the words of the provider, such as `plus`. */
+  kind: string | null;
+  /** The ChatGPT account that answers questions is the same one. */
+  with_chatgpt: boolean;
   /** The user sends the requests to another address. */
   gateway: boolean;
   watched: boolean;

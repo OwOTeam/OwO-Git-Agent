@@ -73,6 +73,37 @@ async fn sign_in(workspace: &Arc<Workspace>, other: bool, more: &str) -> String 
 }
 
 #[tokio::test]
+async fn codex_knows_what_is_left_if_it_uses_the_same_account() {
+    let openai = OpenAi::start().await;
+    let home = tempfile::tempdir().unwrap();
+    let codex = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/agents/codex");
+    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = workspace
+        .with_chatgpt(&openai.url)
+        .with_agents("/no/claude".as_ref(), codex.as_ref());
+    let workspace = Arc::new(workspace);
+    let codex = async |refresh| {
+        let plans = workspace.plans(refresh).await.unwrap();
+        // The address is only there to compare.
+        let shown = serde_json::to_string(&plans).unwrap();
+        assert!(!shown.contains("example.com"), "{shown}");
+        plans.into_iter().find(|plan| plan.name == "Codex").unwrap()
+    };
+    let before = codex(true).await;
+    assert_eq!(before.kind.as_deref(), Some("plus"));
+    assert!(!before.with_chatgpt);
+
+    sign_in(&workspace, false, "").await;
+    // Known at once, without starting Codex again.
+    let after = codex(false).await;
+    assert!(after.with_chatgpt);
+    assert_eq!(after.windows[0].left, 15);
+
+    workspace.chatgpt_sign_out().await.unwrap();
+    assert!(!codex(false).await.with_chatgpt);
+}
+
+#[tokio::test]
 async fn signs_in_asks_with_the_plan_and_signs_out() {
     let openai = OpenAi::start().await;
     let home = tempfile::tempdir().unwrap();

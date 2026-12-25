@@ -108,7 +108,7 @@
 | FR-76 | “问 AI”自己查文件、代码、历史和 CI；提议的 Git 操作先预演，同意后才执行；回答附上查过什么 | `ai/tools.rs`、`workspace/chats`、`domain/proposal.rs`、`features/chats/Looked`、`features/chats/Progress` | `asking.rs`、`proposal.rs`、`helpers.spec` |
 | FR-77 | “问 AI”使用用户添加的 MCP 服务器，每个工具第一次用时询问 | `engine/mcp`、`workspace/servers.rs`、`features/services/ToolServers` | `asking.rs`、`helpers.spec` |
 | FR-78 | 选中几行让 AI 改，对比之后再用 | `domain/rewriting.rs`、`workspace/rewrite.rs`、`features/Rewrite` | `rewriting.rs`、`models.rs`、`helpers.spec` |
-| FR-79 | 用 ChatGPT 账号登录，使用订阅额度 | `engine/chatgpt`、`workspace/chatgpt.rs`、`features/services/ChatGptAccount` | `chatgpt.rs`、`helpers.spec` |
+| FR-79 | 用 ChatGPT 账号登录，使用订阅额度；Codex 登录同一个账号时显示还剩多少 | `engine/chatgpt`、`workspace/chatgpt.rs`、`features/services/ChatGptAccount` | `chatgpt.rs`、`helpers.spec` |
 | FR-80 | 从失败的 CI、Issue 和看板卡片直接交给智能体；做完后运行检查，没通过就退回再改 | `logic/handover.ts`、`workspace/tasks/check.rs` | `tasks.rs`、`helpers.spec` |
 | FR-81 | “关于”页：简介、版本、仓库、开发者、许可证、技术栈和第三方组件 | `logic/about.ts`、`features/about`、`scripts/third_party.py` | `about.test`、`about.spec` |
 | FR-82 | 内置的通用技能包：按项目询问，用链接装进项目或用户文件夹，有全局开关，随程序更新，改过的不覆盖 | `skills/work-with-owo-git-agent`、`domain/skill_pack.rs`、`skills/pack.rs`、`skills/pack_files.rs`、`git/hide.rs`、`workspace/skill_pack.rs`、`logic/skillPack.ts`、`features/pack` | `skill_pack.rs`（规则和文件各一份）、`skill_words.rs`、`pack.spec` |
@@ -649,7 +649,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 ### 5.42 订阅的额度（FR-74）
 
 - 订阅是一段时间里的百分比，会自己恢复，所以和余额（5.34）分开。Codex 来自 `account/rateLimits/read`；Claude Code 来自 `/usage` 附带的数据，它还没有用真实的订阅验证过。
-- 查询要启动那两个程序，所以只在打开设置、或在这里用过任务之后才查，最多 10 分钟一次。
+- 查询要启动那两个程序，所以只在打开设置、或在这里用过任务之后才查，最多 10 分钟一次。在终端里换了账号的，点订阅列表下面的“重新查询”。
+- **是哪种订阅**：Codex 的 `account/read` 给出 `planType`，`lib/plans.ts` 换成人们熟悉的名称，不认识的不显示。Claude Code 没有接。
 - 任务的用量记在同一个账本里，`feature` 是 `task`，没有费用。统计时和 API 分开。
 
 ### 5.43 预演智能体的 Git 操作（FR-75）
@@ -702,6 +703,11 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 [ADR-0027](adr/0027-sign-in-with-chatgpt.md)。
 
 - 提供商 `chatgpt` 的 `plan` 是真：不能填密钥和地址，不出现在 API 密钥的列表里，也没有余额可查。
+- **剩余额度**：OpenAI 不给这种登录方式任何查询的办法，通行证、回答和响应头里都没有，只在用完时报错（2026-12-25 核对[令牌](https://developers.openai.com/siwc/token-sharing-open-source/token-reference)和[错误](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)两页）。但是订阅的额度和 Codex 共用，而 Codex 查得到。所以两边是同一个账号时，把 Codex 的额度也显示在 ChatGPT 这里，并写明来源（`Plan.with_chatgpt`）。
+  - 同一个账号：邮箱相同（不分大小写），并且是个人的订阅。组织可以给同一个邮箱另一份额度，所以团队、企业和教育版不算。
+  - 邮箱只在内存里比较，不写进文件、日志和接口。
+  - 不是同一个账号，或者没有 Codex，就说明原因和怎么办，不猜。
+- **本程序的用量**：窗口里显示今天和最近 7 天的次数和 token，来自自己的账本（5.32）。
 - **账号的条件**：OpenAI 写的是“符合条件的 Plus 和 Pro 用户”。订阅不支持的账号（例如免费版）也能在浏览器里点同意，到换取通行证时才被拒绝，只回 `invalid_grant`，不说原因（2026-12-25 核对，来自别的项目的实测）。
 - **第一次登录被拒绝**（`chatgpt_refused`）：按 OpenAI 的要求留下这次得到的登记编号，下一次登录用它，OpenAI 的页面这时会写明原因。只用一次，再被拒绝就从头登记，不会卡在一个编号上。
 - **接收浏览器的回答时同时处理几个连接**。浏览器会提前打开不说话的连接，一个一个处理会让真正的回答等上 10 秒。
@@ -988,7 +994,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - Windows 和 macOS 的程序没有签名，首次打开时系统可能提示来源不明。
 - 0.1.0 是第一个版本，所以自己更新只在测试里走过完整的一遍，还没有从一个发布过的版本更新过。
 - 更新时下载整包，约 120 MB。macOS 上只提醒，不自动安装。真实登录后的自动启动没有在三个系统上逐一试过，自动测试只检查写入的内容。
-- “问 AI”的工具用本机的 Qwen3.5-9B 实际试过；Claude、OpenAI、DeepSeek 和 ChatGPT 登录只用替身测试过。
+- “问 AI”的工具用本机的 Qwen3.5-9B 实际试过；Claude、OpenAI 和 DeepSeek 只用替身测试过。ChatGPT 用真实的 Pro 账号登录成功过（2026-12-25），提问和从 Codex 查剩余额度还没有用真实的同一个账号核对过。
 - MCP 服务器只支持令牌，不支持网页登录。
 - 智能体任务只在 Linux 上实际运行过。Codex 用真实账号试过手动模式；Claude Code 用真程序加本地假模型试过四种模式，它的自动审查、额度和真实账号都没有验证。
 - 历史里的密钥只查本机有的内容：远程上已经删除的分支、没有获取的提交、别人的 fork、GitHub 的拉取请求和 wiki 都查不到。没有窗口时的系统通知只在 Linux 上试过，Windows 和 macOS 的没有实际运行过。

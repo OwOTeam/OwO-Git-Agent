@@ -17620,6 +17620,8 @@
      "installed",
      "signed_in",
      "subscription",
+     "kind",
+     "with_chatgpt",
      "gateway",
      "watched",
      "threshold",
@@ -17648,6 +17650,17 @@
      "subscription": {
       "type": "boolean",
       "description": "Signed in with a subscription, and not with a key for an API"
+     },
+     "kind": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Which subscription, in the words of the provider, such as plus"
+     },
+     "with_chatgpt": {
+      "type": "boolean",
+      "description": "The ChatGPT account that answers questions is the same one, so its limits are the same"
      },
      "gateway": {
       "type": "boolean",

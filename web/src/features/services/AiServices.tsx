@@ -1,15 +1,14 @@
-import { Check, Copy, Plus, RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Check, Plus, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 import { GIT_OPERATIONS } from '../../api/taskTypes';
-import type { Agent, GitOperation, Plan, Provider } from '../../api/types';
+import type { Agent, GitOperation, Provider } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useProviderForm, useProviders } from '../../logic/models';
-import { useAgentTools, usePlanForm, usePlans, useRefreshPlans, useWindowName } from '../../logic/plans';
 import { useQuotas } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { ProviderKeys } from '../ProviderKeys';
-import { ChatGptAccount } from './ChatGptAccount';
+import { Subscriptions } from './Subscriptions';
 import { ToolServers } from './ToolServers';
 import '../usage/usage.css';
 
@@ -100,107 +99,6 @@ function Rehearsing() {
         </fieldset>
       )}
     </Card>
-  );
-}
-
-function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown> }) {
-  const { t } = useI18n();
-  const { Button, Card, Loading, Problem, Tag, names } = useKit();
-  const plans = usePlans();
-  const { refresh, busy } = useRefreshPlans();
-  const [editing, edit] = useState<Plan | null>(null);
-  const nameOf = useWindowName();
-  // Whoever looks here wants to know, although nothing was used yet.
-  const unknown = plans.data?.some((plan) => !plan.checked_at && !plan.error && plan.installed);
-  useEffect(() => {
-    if (unknown) void refresh();
-  }, [unknown, refresh]);
-  return (
-    <Card title={t('services.subscriptions')}>
-      {!plans.data && (plans.error ? <Problem error={plans.error} onRetry={plans.reload} /> : <Loading />)}
-      <ul className="usage-list" aria-label={t('services.subscriptions')}>
-        {plans.data?.map((plan) => {
-          const missing = !plan.installed ? 'missing' : busy ? 'asking' : plan.gateway ? 'gateway' : !plan.signed_in ? 'signed_out' : null;
-          const left = plan.windows.map((window) => t('plan.left_in', { name: nameOf(window), left: window.left }));
-          return (
-            <li key={plan.agent}>
-              <span className="usage-list__text">
-                <span className="usage-list__name">
-                  <strong>{plan.name}</strong>
-                  {plan.installed && !plan.signed_in && !busy && !plan.gateway && <Tag tone="warning">{t('plan.signed_out')}</Tag>}
-                </span>
-                <span className={names.muted}>
-                  {missing ? t(`plan.${missing}_text`) : left.length ? left.join(' · ') : t(plan.subscription ? 'plan.no_limits' : 'plan.with_key')}
-                </span>
-              </span>
-              {plan.installed && <Button onClick={() => edit(plan)}>{t('services.set_up')}</Button>}
-            </li>
-          );
-        })}
-        <ChatGptAccount onChanged={onAccount} />
-      </ul>
-      {editing && <AgentWindow plan={editing} onClose={() => edit(null)} />}
-    </Card>
-  );
-}
-
-const SIGN_IN = { claude: 'claude auth login', codex: 'codex login' } as const;
-
-export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void }) {
-  const { t } = useI18n();
-  const { Button, Choice, Field, Window, names } = useKit();
-  const { notify } = useShell();
-  const form = usePlanForm(plan, onClose);
-  const tools = useAgentTools(plan.agent);
-  const steps = [...new Set([0, 10, 20, 30, 50, form.threshold])].sort((a, b) => a - b);
-  return (
-    <Window
-      title={plan.name}
-      onClose={onClose}
-      footer={
-        <Button kind="primary" busy={form.busy} onClick={() => void form.save()}>
-          {t('common.save')}
-        </Button>
-      }
-    >
-      {!plan.signed_in && !plan.gateway && (
-        <>
-          <p>{t('plan.sign_in')}</p>
-          <div className={names.row}>
-            <code className={names.mono}>{SIGN_IN[plan.agent]}</code>
-            <Button
-              icon={Copy}
-              onClick={() => {
-                void navigator.clipboard.writeText(SIGN_IN[plan.agent]).then(() => notify({ tone: 'ok', title: t('plan.copied') }));
-              }}
-            >
-              {t('plan.copy')}
-            </Button>
-          </div>
-        </>
-      )}
-      <Field label={t('plan.warn_at')}>
-        <select className={names.input} value={form.threshold} onChange={(event) => form.setThreshold(Number(event.target.value))}>
-          {steps.map((percent) => (
-            <option key={percent} value={percent}>
-              {percent ? t('plan.percent', { percent }) : t('quota.off')}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {/* Counts at once, unlike what is saved below. */}
-      <Choice label={t('plan.tools', { name: plan.name })} hint={t('plan.tools_text')}>
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          aria-label={t('plan.tools', { name: plan.name })}
-          checked={tools.connected ?? false}
-          disabled={tools.busy}
-          onChange={(event) => void tools.set(event.target.checked)}
-        />
-      </Choice>
-    </Window>
   );
 }
 

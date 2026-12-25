@@ -114,6 +114,7 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
         subscription: signed_in && (method == "claude.ai" || !windows.is_empty()),
         gateway: has_gateway(),
         windows,
+        ..Account::default()
     })
 }
 

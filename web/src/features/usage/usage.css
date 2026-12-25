@@ -7,6 +7,9 @@
 .usage-list__text { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .usage-list__name { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .usage-list__cost { flex: none; max-width: 40%; font-variant-numeric: tabular-nums; text-align: end; }
+/* In the window of an account: what is left, and what was used */
+.plan-facts { display: grid; gap: 4px; }
+.plan-facts h3 { margin: 0; color: inherit; font-size: inherit; font-weight: 600; }
 
 /* A year of days. The rows are as high as the columns are wide, and where a
    year does not fit, the days are larger and scroll by themselves */

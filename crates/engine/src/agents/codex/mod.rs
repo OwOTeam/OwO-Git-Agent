@@ -70,8 +70,13 @@ fn settings(start: &Start) -> Value {
 pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
     let mut server = Server::open(command(program, folder, &Pushing::Allowed)).await?;
     let answer = server.call("account/read", json!({})).await?;
-    let kind = answer["account"]["type"].as_str();
-    let subscription = kind == Some("chatgpt");
+    let account = &answer["account"];
+    let way = account["type"].as_str();
+    let subscription = way == Some("chatgpt");
+    let told = |name: &str| {
+        let value = account[name].as_str().filter(|_| subscription);
+        value.map(str::to_owned)
+    };
     let windows = if subscription {
         let limits = server.call("account/rateLimits/read", json!({})).await?;
         all_windows(&limits)
@@ -79,9 +84,11 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
         Vec::new()
     };
     Ok(Account {
-        signed_in: kind.is_some(),
+        signed_in: way.is_some(),
         subscription,
         gateway: false,
+        kind: told("planType"),
+        email: told("email"),
         windows,
     })
 }

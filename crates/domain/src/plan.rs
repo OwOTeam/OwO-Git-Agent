@@ -32,6 +32,12 @@ impl Window {
     }
 }
 
+/// Whether a kind of subscription, as Codex calls it, belongs to one person. An
+/// organisation can give the same address limits of its own.
+pub fn is_personal(kind: &str) -> bool {
+    matches!(kind, "free" | "go" | "plus" | "pro" | "prolite" | "promax")
+}
+
 /// What is kept about one subscription.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -80,6 +86,13 @@ mod tests {
         assert_eq!(plan.level(&window(100, None), 0), Level::Empty);
         plan.threshold = Some(50);
         assert_eq!(plan.level(&window(50, None), 0), Level::Low);
+    }
+
+    #[test]
+    fn knows_which_subscriptions_belong_to_one_person() {
+        assert!(["free", "plus", "pro"].into_iter().all(is_personal));
+        let shared = ["team", "business", "edu_plus", "unknown", ""];
+        assert!(!shared.into_iter().any(is_personal));
     }
 
     #[test]
