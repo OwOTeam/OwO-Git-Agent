@@ -3,7 +3,11 @@
 .rule-table > [role='row'] { display: contents; }
 .rule-table > [role='row'] > * { min-width: 0; padding: 8px 12px 8px 0; border-top: 1px solid var(--p-line); font-weight: 400; overflow-wrap: anywhere; text-align: start; }
 .rule-table > [role='row']:first-child > * { border-top: 0; font-weight: 600; }
-.rule-table > [role='row'][data-changed] > :last-child { color: var(--p-accent-ink); font-weight: 600; }
+/* Blue would look like a link. What changes is bold with an arrow in front, and the rest steps back */
+.rule-table > [role='row'] > :last-child { padding-inline: 20px 0; }
+.rule-table > [role='row']:not(:first-child, [data-changed]) > * { color: var(--p-muted); }
+.rule-table > [data-changed] > :last-child { position: relative; font-weight: 600; }
+.rule-table > [data-changed] svg { position: absolute; inset-inline-start: 0; height: 1lh; }
 .rule-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .rule-pick > legend { padding-block-end: 8px; font-weight: 600; }
 /* The box stands next to the first line, however many follow */

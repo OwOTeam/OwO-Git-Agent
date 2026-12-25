@@ -37,6 +37,8 @@ test('protects a branch after showing both states, and sends it once', async ({ 
   await expect(line(page, 'Force push')).toHaveText('Force pushAllowedNot allowed');
   await expect(line(page, 'Delete')).toHaveText('DeleteAllowedNot allowed');
   await expect(line(page, 'Push directly')).toHaveText('Push directlyAllowedAllowed');
+  await expect(line(page, 'Force push').getByRole('img', { name: 'changed' })).toBeVisible();
+  await expect(line(page, 'Push directly').getByRole('img')).toHaveCount(0);
   await expect(dialog(page)).toContainText('including you');
   await check(page, `${ui}-rule-compare`);
   // Leaving sends nothing, and going back keeps what was filled in.

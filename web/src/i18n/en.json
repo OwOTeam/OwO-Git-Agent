@@ -2379,6 +2379,7 @@
   "rule_change.table": "Rules for {{branch}}: now and afterwards",
   "rule_change.now": "Now",
   "rule_change.then": "Afterwards",
+  "rule_change.changed": "changed",
   "rule_change.force_push": "Force push",
   "rule_change.push": "Push directly",
   "rule_change.approvals": "Approvals",

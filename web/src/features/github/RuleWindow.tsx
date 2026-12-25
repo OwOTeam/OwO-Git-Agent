@@ -198,7 +198,10 @@ function Comparison({ preview, branch, takes }: { preview: RulesPreview; branch:
           <div key={what} role="row" data-changed={changed || undefined}>
             <span role="rowheader">{what}</span>
             <span role="cell">{before}</span>
-            <span role="cell">{then}</span>
+            <span role="cell">
+              {changed && <ArrowRight size={14} role="img" aria-label={t('rule_change.changed')} />}
+              {then}
+            </span>
           </div>
         ))}
       </div>
