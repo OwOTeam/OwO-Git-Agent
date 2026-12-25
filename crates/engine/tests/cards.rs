@@ -104,8 +104,8 @@ async fn labels_and_importance_stay_when_the_board_is_read_again() {
     it.workspace.label_card(&it.id, sign_in, &labels).unwrap();
     it.workspace.label_card(&it.id, export, &[]).unwrap();
     it.workspace.weigh_card(&it.id, export, Some(3)).unwrap();
-    // The conversation goes on, and the service starts anew.
-    it.talk("a", "[review-api] Sign-in", "02", "Add a sign-in", "Done.");
+    // The same conversation with another mark, and the service starts anew.
+    it.talk("a", "[review-api] Sign-in", "01", "Add a sign-in", "Done.");
     let workspace = Workspace::open(Home::isolated_in(it.home.path())).unwrap();
     let board = workspace.scan_board(&it.id, None, None).await.unwrap();
     let shown = card(&board, "Sign-in");

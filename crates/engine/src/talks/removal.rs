@@ -309,7 +309,7 @@ fn delete(removal: &mut Removal) {
         }
     }
     for folder in &removal.folders {
-        let parts = attached(folder).try_for_each(|part| std::fs::remove_dir_all(part));
+        let parts = attached(folder).try_for_each(std::fs::remove_dir_all);
         // With something unknown in it, the folder stays.
         let _ = std::fs::remove_dir(folder).or_else(ignore_full);
         if let Err(error) = parts {
