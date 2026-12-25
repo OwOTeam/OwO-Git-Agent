@@ -153,8 +153,31 @@ test('what is changed inside a submodule is not staged or thrown away outside', 
   await undo.click();
   await expect(dialog(page)).toContainText('Goes 1 commit back');
   await agree(page, 'Update 1');
-  await expect(page.getByText('1 submodule updated').first()).toBeVisible();
-  expect(inside.git('rev-parse', 'HEAD')).toBe(versions[0]);
+  // The message about the download can still be there, with the same words.
+  await expect.poll(() => inside.git('rev-parse', 'HEAD')).toBe(versions[0]);
+});
+
+test('discarding a folder asks about its files first, and then about the submodule in it', async ({ page, world }) => {
+  const { repo, versions, inside } = shop(world);
+  await open(page, world, [repo]);
+  await download(page);
+  inside.git('checkout', '-q', versions[1]!);
+  const folder = PLACE.split('/')[0]!;
+  repo.write(`${folder}/note.txt`, 'mine\n');
+  await openView(page, 'Changes');
+  await page.getByRole('button', { name: 'Folders', exact: true }).click();
+  const row = page.getByRole('tree', { name: 'Not staged' }).getByRole('treeitem', { name: new RegExp(`^${folder}`) }).first();
+  await expect(row).toContainText('2', { timeout: 15_000 });
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Discard changes' }).click();
+  await expect(dialog(page)).toContainText('Discard the changes in 1 file?');
+  await expect(dialog(page)).toContainText('1 submodule is in there as well. You are asked about it afterwards.');
+  await agree(page, 'Discard changes');
+  await expect(dialog(page)).toContainText('Goes 1 commit back');
+  expect(() => repo.read(`${folder}/note.txt`)).toThrow();
+  expect(inside.git('rev-parse', 'HEAD')).toBe(versions[1]);
+  await agree(page, 'Update 1');
+  await expect.poll(() => inside.git('rev-parse', 'HEAD')).toBe(versions[0]);
 });
 
 test('is in the menu of a project that has some', async ({ page, world }) => {

@@ -19,16 +19,18 @@
 /* What is not staged and what is: one switch for both, and each can be folded */
 .change-head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .change-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
-.change-part__head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; min-height: var(--v-control-height); }
+.change-part__head { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; min-height: var(--v-control-height); }
 .change-part__head > h2 { flex: 1 1 auto; min-width: 0; margin: 0; }
-.change-part__fold { display: inline-flex; gap: 4px; align-items: center; max-width: 100%; min-height: var(--v-tree-row); margin-inline-start: -4px; padding: 0 8px 0 4px; border: 0; border-radius: var(--v-radius-tag); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.change-part__fold { display: inline-flex; gap: 2px; align-items: center; max-width: 100%; min-height: var(--v-tree-row); margin-inline-start: -8px; padding: 0 4px; border: 0; border-radius: var(--v-radius-tag); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .change-part__fold:hover { background: var(--v-hover); }
 .change-part__fold[aria-current] { background: var(--v-pick); }
 .change-part__fold > svg { flex: none; color: var(--v-muted); transition: transform var(--v-time); }
 .change-part__fold > [data-open] { transform: rotate(90deg); }
 .change-part__count { color: var(--v-muted); font-variant-numeric: tabular-nums; }
 .change-part .changed-tree { --v-tree-row: var(--v-tree-row-acts); }
-.change-part .tree-row { padding-inline-end: 0; }
+/* Hundreds of rows: only those in sight are laid out and painted. The ring around a button in one still shows */
+.change-part :is(.tree-row, li) { content-visibility: auto; contain-intrinsic-block-size: auto 36px; overflow-clip-margin: 8px; }
+.change-part .tree-row { padding-inline-end: 0; contain-intrinsic-block-size: auto var(--v-tree-row); }
 .tree-row__actions { display: flex; flex: none; }
 .tree-row { display: flex; gap: 6px; align-items: center; min-width: 0; min-height: var(--v-tree-row); padding-inline: calc(var(--depth, 0) * 12px + 4px) 8px; border-radius: var(--v-radius-tag); cursor: pointer; user-select: none; }
 .tree-row:hover { background: var(--v-hover); }

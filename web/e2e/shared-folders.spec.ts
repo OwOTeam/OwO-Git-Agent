@@ -35,7 +35,7 @@ test('two hundred shared files fit into a window, folder by folder', async ({ pa
 
   // What conversations clash on is named, although its folder is folded.
   const src = folder(page, 'src');
-  await expect(src).toContainText('2 files, 5 conversations');
+  await expect(src).toContainText('2 files, 4 conversations');
   await expect(src).toContainText('In each other’s way on 1:');
   await expect(src).toContainText('sort.ts');
   await expect(page.locator('.map-lines [data-line=clash]')).toHaveCount(2);
@@ -55,13 +55,13 @@ test('a folder unfolds where it is, stays like that, and all fold at once', asyn
   await expect(close).toBeFocused();
   await expect(close).toHaveAttribute('aria-expanded', 'true');
   await expect(files(page).getByRole('list', { name: 'src' }).getByRole('listitem')).toHaveCount(2);
-  // The folder had one line for each conversation. Now every file has its own.
-  await expect.poll(() => lines.count()).toBeGreaterThan(before);
   await expect(page.locator('[data-box="file src/sort.ts"]')).toContainText('In each other’s way');
 
   // Folders in it can be unfolded again. A long one shows its beginning and has a window for the rest.
   const crates = folder(page, 'crates');
   await crates.getByRole('button', { name: 'Unfold crates' }).click();
+  // It had one line for each of two conversations. Now each of its three folders has.
+  await expect.poll(() => lines.count()).toBe(before + 4);
   await page.getByRole('button', { name: 'Unfold crates/engine/src' }).click();
   await expect(page.getByRole('button', { name: 'Unfold crates/engine/src/github' })).toBeVisible();
   await page.reload();

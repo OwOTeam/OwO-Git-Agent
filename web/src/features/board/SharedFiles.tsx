@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { keyOf } from '../../lib/bonds';
-import { filesIn, findFiles } from '../../lib/tree';
+import { byName, filesIn, findFiles } from '../../lib/tree';
 import { talkName } from '../../logic/cardWords';
 import { useShowChange } from '../../logic/changes';
 import type { MapState } from '../../logic/talkMap';
@@ -29,7 +29,7 @@ export function SharedFiles({ project, map, folder }: Props) {
   const all = map.files.files.map((file) => ({ ...file, path: file.id }));
   const mine = folder ? filesIn(folder, all) : all;
   // First those that somebody has to look at.
-  const sorted = [...mine].sort((one, other) => Number(other.clashing.length > 0) - Number(one.clashing.length > 0) || one.path.localeCompare(other.path));
+  const sorted = [...mine].sort((one, other) => Number(other.clashing.length > 0) - Number(one.clashing.length > 0) || byName(one.path, other.path));
   const hits = new Set(findFiles(mine.map(({ path }) => path), query, mine.length));
   const { first, left, more } = useFirst(sorted.filter(({ path }) => hits.has(path)));
   const people = new Map(map.talks.actors.map((actor) => [keyOf(actor), talkName(actor, t)]));

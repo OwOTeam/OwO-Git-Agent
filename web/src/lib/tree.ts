@@ -21,7 +21,7 @@ export interface TreeRow {
 export const rowId = ({ path, folder }: TreeRow) => (folder ? `${path}/` : path);
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
+export const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
 
 /** `ignored` are further files, and folders that end with a slash. */
 export function buildTree(files: string[], ignored: string[] = []): Folder {

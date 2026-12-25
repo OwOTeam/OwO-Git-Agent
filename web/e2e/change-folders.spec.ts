@@ -46,7 +46,7 @@ test('each part of the changes can be folded, and every project remembers it', a
   await expect(part(page, 'Not staged')).toHaveAttribute('aria-expanded', 'false');
 
   // The button for all files works without unfolding them.
-  await page.getByRole('button', { name: 'Stage all' }).click();
+  await page.getByRole('button', { name: 'Stage all', exact: true }).click();
   await expect(list(page, 'Staged').getByRole('listitem')).toHaveCount(6);
   await expect(part(page, 'Not staged')).toHaveText('Not staged 0');
   await page.getByRole('button', { name: 'Unstage all' }).click();
@@ -139,7 +139,7 @@ test('the keyboard reaches the buttons, and goes on after a file has left', asyn
   await expect(row(page, /^util/)).toHaveAttribute('aria-expanded', 'false');
   // From there, with one press of Tab, the button for the whole folder.
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Stage everything in src/main/util' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Stage everything in src/main/util', exact: true })).toBeFocused();
 });
 
 test('says how many files are in conflict, and in which folder', async ({ page, world }) => {
@@ -183,7 +183,6 @@ test('hundreds of files stay quick, and the message for the commit stays in sigh
       return performance.now() - start;
     }, name);
   const times = [await took('Folders'), await took('Fold all folders'), await took('Unfold all folders'), await took('List'), await took('Folders')];
-  console.log(`500 files: ${times.map(Math.round).join(', ')} ms`);
   expect(Math.max(...times)).toBeLessThan(1000);
   await expect(tree(page).getByRole('treeitem').first()).toBeVisible();
 

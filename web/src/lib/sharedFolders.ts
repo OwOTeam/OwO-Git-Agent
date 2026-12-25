@@ -1,6 +1,6 @@
 import type { Folds } from './folds';
 import type { Shared } from './shared';
-import { buildTree, type Folder } from './tree';
+import { buildTree, byName, type Folder } from './tree';
 
 /** With more boxes than this in their column, nobody sees all of them at once. */
 const MOST_BOXES = 8;
@@ -112,7 +112,7 @@ export function foldShared(files: Shared[], folds: Folds): FolderBox {
       talks: [...new Set(mine.flatMap(({ talks }) => talks))],
       clashing: [...new Set(mine.flatMap(({ clashing }) => clashing))],
       clashes: mine.filter(({ clashing }) => clashing.length > 0),
-      inside: all.filter((box) => kept.has(box)).sort((one, other) => place(one) - place(other) || one.id.localeCompare(other.id)),
+      inside: all.filter((box) => kept.has(box)).sort((one, other) => place(one) - place(other) || byName(one.id, other.id)),
       unshown: all.length - kept.size,
     };
   };
