@@ -13,6 +13,7 @@ use common::TestRepo;
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::AgentPolicy;
 use owo_git_domain::task::{Check, Permission, State};
+use owo_git_engine::git::Git;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{NewTask, Workspace};
 
@@ -119,6 +120,37 @@ async fn a_folder_behind_a_link_goes_as_well() {
     assert_eq!(gone.unwrap().state, State::Discarded);
     assert!(!folder.exists());
     assert_eq!(all.repo.git(&["branch", "--list", "task/*"]), "");
+}
+
+/// Git still knows the folder of the task, and another one that is on a stick.
+#[tokio::test]
+async fn the_end_of_a_task_forgets_no_other_folder() {
+    let home = tempfile::tempdir().unwrap();
+    let (real, link) = (home.path().join("real"), home.path().join("link"));
+    std::fs::create_dir(&real).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let all = fixture_in(home, &link).await;
+    let stick = all.repo.path.with_file_name("stick");
+    let git = Git::new(&all.repo.path);
+    git.add_worktree(&stick, "stick").await.unwrap();
+    std::fs::remove_dir_all(&stick).unwrap();
+    let task = all.workspace.begin_task(&all.id, new(true, None)).await;
+    let task = task.unwrap();
+    while all.workspace.task(&all.id, &task.id).unwrap().state != State::Ready {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    // Somebody deleted it by hand.
+    std::fs::remove_dir_all(task.tree.unwrap().folder).unwrap();
+    let nothing = Default::default();
+    let gone = all.workspace.discard_task(&all.id, &task.id, &nothing);
+    assert_eq!(gone.await.unwrap().state, State::Discarded);
+    assert_eq!(all.repo.git(&["branch", "--list", "task/*"]), "");
+
+    git.remove_worktree(&stick.with_file_name("unknown"))
+        .await
+        .unwrap();
+    let known = all.repo.git(&["worktree", "list", "--porcelain"]);
+    assert_eq!(known.matches("worktree ").count(), 2, "{known}");
 }
 
 #[tokio::test]

@@ -41,12 +41,11 @@ impl Git {
         let known = self.worktrees().await?;
         // Git writes where a folder really is. Ours may lead through a link, as
         // everything in the temporary folder of macOS does.
-        let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let own = real(folder);
-        // The first one is the project itself.
+        // The first one is the project itself. If Git does not know the folder,
+        // there is nothing to do. `git worktree prune` would also forget others,
+        // such as one on a stick that is not plugged in.
         if !known.iter().skip(1).any(|other| real(other) == own) {
-            // Somebody removed it by hand. Git only has to forget it.
-            self.run(&["worktree", "prune"]).await?;
             return Ok(());
         }
         let folder = folder.to_string_lossy();
@@ -54,4 +53,15 @@ impl Git {
             .await?;
         Ok(())
     }
+}
+
+/// Where a folder really is. It can be gone, and what is above it can still lead
+/// through a link.
+fn real(path: &Path) -> PathBuf {
+    for place in path.ancestors() {
+        if let (Ok(whole), Ok(rest)) = (place.canonicalize(), path.strip_prefix(place)) {
+            return whole.components().chain(rest.components()).collect();
+        }
+    }
+    path.to_path_buf()
 }
