@@ -1,6 +1,8 @@
 //! What agents may use of this program (ADR-0024). Everything only reads,
 //! except for `approve` and `request_git`, which ask the user.
 
+mod shape;
+
 use std::path::Path;
 use std::sync::Arc;
 
@@ -11,6 +13,9 @@ use owo_git_domain::task::Permission;
 use owo_git_domain::visits::Visitor;
 use serde_json::{Value, json};
 
+pub use self::shape::Tool;
+use self::shape::check_call;
+pub(super) use self::shape::{Input, PATH, flag, list, number, text};
 use super::assistant::facts;
 use super::lookups::{COMMITS, DISK_USAGE, LINE_HISTORY, SHOW_COMMIT};
 use super::requests::REQUEST;
@@ -19,116 +24,6 @@ use super::{Workspace, lock};
 use crate::agents::subject;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
-
-pub struct Tool {
-    pub name: &'static str,
-    pub about: &'static str,
-    pub arguments: &'static [Argument],
-}
-
-pub struct Argument {
-    pub name: &'static str,
-    pub about: &'static str,
-    pub kind: Kind,
-    pub needed: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Text,
-    Number,
-    Flag,
-    /// Several texts.
-    List,
-}
-
-pub(super) const PATH: &str = "Path from the top of the project, such as src/main.rs";
-
-pub(super) const fn text(name: &'static str, about: &'static str, needed: bool) -> Argument {
-    Argument {
-        name,
-        about,
-        kind: Kind::Text,
-        needed,
-    }
-}
-
-pub(super) const fn list(name: &'static str, about: &'static str) -> Argument {
-    Argument {
-        name,
-        about,
-        kind: Kind::List,
-        needed: true,
-    }
-}
-
-pub(super) const fn number(name: &'static str, about: &'static str) -> Argument {
-    Argument {
-        name,
-        about,
-        kind: Kind::Number,
-        needed: false,
-    }
-}
-
-pub(super) const fn flag(name: &'static str, about: &'static str) -> Argument {
-    Argument {
-        name,
-        about,
-        kind: Kind::Flag,
-        needed: false,
-    }
-}
-
-/// The arguments an agent or a model has written.
-#[derive(Clone, Copy)]
-pub(super) struct Input<'a>(pub &'a Value);
-
-impl<'a> Input<'a> {
-    /// `None` if it is missing or empty.
-    pub fn text(self, name: &str) -> Option<&'a str> {
-        self.0[name].as_str().filter(|text| !text.is_empty())
-    }
-
-    pub fn need(self, name: &str) -> Result<&'a str> {
-        self.text(name)
-            .ok_or_else(|| EngineError::new("bad_request", name))
-    }
-
-    /// Some models write numbers as text.
-    pub fn whole(self, name: &str) -> Option<usize> {
-        let value = &self.0[name];
-        let number = value.as_u64().map(|number| number as usize);
-        number.or_else(|| value.as_str()?.parse().ok())
-    }
-
-    pub fn flag(self, name: &str) -> bool {
-        self.0[name] == true
-    }
-}
-
-impl Tool {
-    /// What the arguments look like, as a JSON schema.
-    pub fn schema(&self) -> Value {
-        let fields = self.arguments.iter().map(|argument| {
-            let kind = match argument.kind {
-                Kind::Text => "string",
-                Kind::Number => "integer",
-                Kind::Flag => "boolean",
-                Kind::List => "array",
-            };
-            let mut field = json!({ "type": kind, "description": argument.about });
-            if argument.kind == Kind::List {
-                field["items"] = json!({ "type": "string" });
-            }
-            (argument.name.to_owned(), field)
-        });
-        let needed = self.arguments.iter().filter(|argument| argument.needed);
-        let needed: Vec<&str> = needed.map(|argument| argument.name).collect();
-        json!({ "type": "object", "properties": fields.collect::<serde_json::Map<_, _>>(),
-            "required": needed, "additionalProperties": false })
-    }
-}
 
 /// Those an agent may use without asking, because they change nothing.
 pub(super) const FREE_TOOLS: [&str; 10] = [
@@ -377,28 +272,6 @@ impl Workspace {
             Ok(refuse("The user said no."))
         }
     }
-}
-
-/// Tells an agent what to repair in its call.
-fn check_call(name: &str, input: &Value) -> Result<()> {
-    let wrong = |why: String| Err(EngineError::new("bad_request", why));
-    let Some(tool) = TOOLS.iter().find(|tool| tool.name == name) else {
-        let names: Vec<&str> = TOOLS.iter().map(|tool| tool.name).collect();
-        return wrong(format!(
-            "there is no tool \"{name}\", only {}",
-            names.join(", ")
-        ));
-    };
-    for argument in tool.arguments.iter().filter(|argument| argument.needed) {
-        let given = &input[argument.name];
-        if given.is_null() || given == "" {
-            return wrong(format!(
-                "\"{}\" is missing: {}",
-                argument.name, argument.about
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// For a model or an agent. Contains no secrets.
