@@ -128,9 +128,12 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
                 <span className="usage-list__name">
                   <strong>{item.name}</strong>
                   {state.isUsed(item) && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
+                  <span className="usage-list__end">
+                    <Where provider={item} />
+                  </span>
                 </span>
                 <span className={names.muted}>
-                  {[item.current_model, alias(item), item.local ? t(where(item)) : credit && t('services.left', { left: credit })]
+                  {[item.current_model, alias(item), credit && t('services.left', { left: credit })]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -152,6 +155,13 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
   );
 }
 
+/** Whether what is sent leaves this computer. */
+function Where({ provider }: { provider: Provider }) {
+  const { t } = useI18n();
+  const { Tag } = useKit();
+  return <Tag>{t(where(provider))}</Tag>;
+}
+
 function ProviderWindow({ all, first, state, onClose }: { all: Provider[]; first: string; state: ReturnType<typeof useProviders>; onClose: () => void }) {
   const { t } = useI18n();
   const { Field, Window, names } = useKit();
@@ -164,13 +174,16 @@ function ProviderWindow({ all, first, state, onClose }: { all: Provider[]; first
       </option>
     ));
   return (
-    <Window title={first ? provider.name : t('services.add')} onClose={onClose}>
+    <Window title={first ? provider.name : t('services.add')} mark={first && <Where provider={provider} />} onClose={onClose}>
       {!first && (
         <Field label={t('models.provider')}>
-          <select className={names.input} value={id} onChange={(event) => choose(event.target.value)}>
-            <optgroup label={t('models.main')}>{options(all.filter((item) => item.primary))}</optgroup>
-            <optgroup label={t('models.other')}>{options(all.filter((item) => !item.primary))}</optgroup>
-          </select>
+          <span className="card-title">
+            <select className={names.input} aria-label={t('models.provider')} value={id} onChange={(event) => choose(event.target.value)}>
+              <optgroup label={t('models.main')}>{options(all.filter((item) => item.primary))}</optgroup>
+              <optgroup label={t('models.other')}>{options(all.filter((item) => !item.primary))}</optgroup>
+            </select>
+            <Where provider={provider} />
+          </span>
         </Field>
       )}
       <ProviderForm key={id} provider={provider} onSaved={state.providers.reload} />
@@ -192,11 +205,12 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
         void form.save();
       }}
     >
-      <div className={names.row}>
-        <span className={names.muted}>{t(where(provider))}</span>
-        {inUse && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
-        {!provider.primary && <Tag tone="open">{t('models.untested')}</Tag>}
-      </div>
+      {(inUse || !provider.primary) && (
+        <div className={names.row}>
+          {inUse && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
+          {!provider.primary && <Tag tone="open">{t('models.untested')}</Tag>}
+        </div>
+      )}
       {!form.hasKeys && (
         <Field label={t('models.key')} hint={form.keyHint}>
           <input

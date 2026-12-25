@@ -103,12 +103,9 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
       {offers.error && <Problem error={offers.error} onRetry={offers.reload} />}
       {offers.loading && <Loading label={t('model.loading')} />}
       {shown.map(({ provider, models, error, refused, passedOn, refuses }) => (
-        <Card key={provider.id} title={provider.name}>
-          <p className="model-list__about">
-            <Tag>{t(provider.local ? 'models.local' : 'models.cloud')}</Tag>
-            {refused && <span className={names.muted}>{t('model.refused')}</span>}
-            {error && <span className={names.muted}>{t('model.no_list', { reason: explain(error) })}</span>}
-          </p>
+        <Card key={provider.id} title={provider.name} mark={<Tag>{t(provider.local ? 'models.local' : 'models.cloud')}</Tag>}>
+          {refused && <p className={names.muted}>{t('model.refused')}</p>}
+          {error && <p className={names.muted}>{t('model.no_list', { reason: explain(error) })}</p>}
           <div className="model-list" role="radiogroup" aria-label={provider.name}>
             {models.map((model) =>
               option({ provider: provider.id, model }, model, passedOn(model) ? t('model.passed_on') : null, refuses(model)),

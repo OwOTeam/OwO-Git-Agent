@@ -1,4 +1,5 @@
 import { TriangleAlert } from 'lucide-react';
+import { CardTitle } from '../parts/CardTitle';
 import { iconFor, type Kit } from '../parts/kit';
 import { Columns, Whole } from './Columns';
 import { useFrame } from './frame';
@@ -36,9 +37,9 @@ export const kit: Kit = {
       {hint && <p className="small muted">{hint}</p>}
     </div>
   ),
-  Card: ({ title, children }) => (
+  Card: ({ title, mark, children }) => (
     <section className="card stack">
-      {title && <h2>{title}</h2>}
+      {title && <CardTitle title={title} mark={mark} />}
       {children}
     </section>
   ),

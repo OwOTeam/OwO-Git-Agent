@@ -48,6 +48,8 @@ export interface Kit {
     wide?: boolean;
     /** A click beside it does not close it: it warns, came up by itself, or is at work. */
     stays?: boolean;
+    /** A label at the end of the line of the title. */
+    mark?: ReactNode;
     onClose: () => void;
     footer?: ReactNode;
     children: ReactNode;
@@ -69,7 +71,8 @@ export interface Kit {
   Field: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;
   /** A name on the left and a control on the right. */
   Choice: ComponentType<{ label: string; hint?: ReactNode; children: ReactNode }>;
-  Card: ComponentType<{ title?: string; children: ReactNode }>;
+  /** `mark` is a label at the end of the line of the title. A long title gives way to it. */
+  Card: ComponentType<{ title?: string; mark?: ReactNode; children: ReactNode }>;
   Tag: ComponentType<{ tone?: Tone; icon?: LucideIcon; title?: string; children: ReactNode }>;
   /** What a model wrote and somebody has to check: light yellow, with "≈". */
   Claim: ComponentType<{ children: ReactNode }>;

@@ -37,11 +37,13 @@ interface DialogProps {
   size?: 'small' | 'medium' | 'wide' | 'large';
   /** A click beside it does not close it: it warns, came up by itself, or is at work. */
   stays?: boolean;
+  /** A label at the end of the line of the title. */
+  mark?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-export function Dialog({ title, onClose, size = 'medium', stays, footer, children }: DialogProps) {
+export function Dialog({ title, onClose, size = 'medium', stays, mark, footer, children }: DialogProps) {
   const { t } = useI18n();
   const heading = useId();
   const modal = useModal({ onClose, stays, saves: Boolean(footer) });
@@ -49,6 +51,7 @@ export function Dialog({ title, onClose, size = 'medium', stays, footer, childre
     <dialog {...modal} className={`dialog dialog--${size}`} aria-labelledby={heading}>
       <header className="dialog__header">
         <h2 id={heading}>{title}</h2>
+        {mark}
         <IconButton icon={X} label={t('common.close')} onClick={onClose} />
       </header>
       <div className="dialog__body">{children}</div>

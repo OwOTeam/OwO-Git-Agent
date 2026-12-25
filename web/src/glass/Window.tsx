@@ -11,13 +11,15 @@ interface Props {
   middle?: boolean;
   /** A click beside it does not close it: it warns, came up by itself, or is at work. */
   stays?: boolean;
+  /** A label at the end of the line of the title. */
+  mark?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
   children: ReactNode;
 }
 
 /** In the middle of the screen. The head and the buttons stay, the rest scrolls. */
-export function Window({ title, wide, middle, stays, onClose, footer, children }: Props) {
+export function Window({ title, wide, middle, stays, mark, onClose, footer, children }: Props) {
   const { t } = useI18n();
   const modal = useModal({ onClose, stays, saves: Boolean(footer) });
   const heading = useId();
@@ -31,6 +33,7 @@ export function Window({ title, wide, middle, stays, onClose, footer, children }
         <h2 id={heading} tabIndex={-1}>
           {title}
         </h2>
+        {mark}
         <IconBtn icon={X} label={t('common.close')} onClick={onClose} />
       </header>
       <div className="window-b scroll stack">{children}</div>

@@ -1,4 +1,5 @@
 import { Info } from 'lucide-react';
+import { CardTitle } from '../parts/CardTitle';
 import { iconFor, type Kit } from '../parts/kit';
 import { DiffView } from './components/DiffView';
 import { FileList } from './components/FileList';
@@ -34,9 +35,9 @@ export const kit: Kit = {
       {children}
     </div>
   ),
-  Card: ({ title, children }) => (
+  Card: ({ title, mark, children }) => (
     <section className="panel">
-      {title && <h2>{title}</h2>}
+      {title && <CardTitle title={title} mark={mark} />}
       {children}
     </section>
   ),
