@@ -146,6 +146,7 @@
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx`、`TreeMap.tsx`、`SharedMap.tsx`、`FreeMap.tsx`、`TalkTimeline.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`timeline.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 | FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
+| FR-126 | 看清项目用了哪些别人的包：直接用的和带进来的、版本、许可、是不是只在开发时用、安装时会不会运行脚本；没有写的是“未知”，不支持的和读不懂的写明原因。现在有 npm 和 Cargo | `domain/packages`、`engine/packages`、`workspace/packages.rs`、`api/packages.rs`、`lib/packages.ts`、`logic/packages.ts`、`features/packages` | `domain/packages`、`engine/packages/tests.rs`、`tests/packages.rs`、`packages.test`、`packages.spec` |
 | FR-128 | md 文件、GitHub 首页的 README 和 Wiki 直接显示 Mermaid 图和公式，写错的显示源码并说明错在哪里 | `lib/formulas.ts`、`lib/figures/`、`features/preview/figures.tsx`、`features/preview/Drawing.tsx`、`parts/useNear.ts` | `figures.test`、`figures.spec` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
@@ -180,7 +181,7 @@
  crates/app      接口、访问控制、日志、安装、内嵌界面、启动窗口 ─► desktop/（独立的程序，只有窗口）
       │
       ▼
- crates/engine   workspace（用例） → git、store、ai；gpg、github、skills、talks、archive、terminal、ledger、journal、measure、space、queue、update
+ crates/engine   workspace（用例） → git、store、ai；gpg、github、skills、talks、archive、terminal、ledger、journal、measure、space、packages、queue、update
       │                               │     │     └─ 模型提供商
       ▼                               │     └─ 配置文件、系统密钥环
  crates/domain   纯规则               └─ git 进程
@@ -1499,6 +1500,43 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 退回 0.1.0 后，旧版本不认识 `reached`，会把没有到达模型的失败也算进请求次数；费用是 0，不受影响。
 - 在终端里接着用同一个对话时，那部分用量会算进下一轮，两边都分不开。
 
+### 5.90 依赖包：看清用了哪些（FR-126）
+
+取舍见 [ADR-0052](adr/0052-read-lists-of-packages.md)，后面几步见[方案](plans/2026-12-25-packages.md)。现在做好的是名单：npm 和 Cargo。
+
+**名单从哪里来**
+
+- `Git::files_where` 列出认识的文件名（`domain/packages/files.rs`），再读旁边的锁文件，被忽略的也读。`node_modules` 里面的和 `cargo vendor` 放进来的（旁边有 `.cargo-checksum.json`）不算项目自己的。
+- 一个锁文件一组。没有锁文件的清单，归到上层最近的、锁文件里有它名字的那一组；Cargo 的工作区没有锁文件时按位置归。都不是就自成一组，并写明旁边没有锁文件。
+- **npm**：读第 2、3 版格式。谁是直接用的，按 Node 的办法从清单所在的文件夹逐层往上找 `node_modules/<名称>`。许可、只在开发时用、安装脚本和系统，锁文件里都有；没写安装脚本就是没有。
+- **Cargo**：锁文件不分用途。从各个清单的普通依赖和构建依赖出发，能走到的都算“要用到”；只从开发依赖走得到的，才是“只在开发时用”。走到项目自己的另一部分就停，它有自己的清单。少了清单时写“未知”。同一个包有几个版本时，用清单里写的要求（`version.rs` 的 `fits`）区分是哪一个。
+- 同一个包、同一个版本、同一个来源，不管放在几处都算一个。项目自己的部分不进名单，只写有几个。
+- 改过名的包显示真名，详情里写项目叫它什么。清单里写的是网址时不显示，里面可能有密码。
+
+**怎么显示**
+
+- 先说结论：“直接用了多少个，它们又带来多少个”，再说包是什么、为什么值得知道。每组先列直接用的；带进来的收起来，点开才看。每行只有名称、版本、许可和特别之处，点一下才有整句的说明。
+- **不知道的写“未知”**。整组都查不到的（Cargo 的许可）在名单下面说一次，不在每行重复。没读全时写明实际可能更多。
+- **不支持的不能像“没有”**：别的语言单独一张卡片；pnpm、Yarn、Bun 和第 1 版 npm 锁文件仍列出清单里直接写的包，并说明为什么没有版本。
+- 坏文件只影响自己那一组，写出文件和行号。
+- 窗口最下面写明没有联网，也没有发出任何东西。
+
+**上限**
+
+| 什么 | 多少 |
+| --- | --- |
+| 清单 | 500 份，外层文件夹的先读；每份 1 MB |
+| 锁文件 | npm 32 MB，Cargo 4 MB；一个项目合计 100 MB |
+| 名单 | 20,000 个，先留直接用的；总数照写 |
+| 逗号、括号等 | npm 200 万个，Cargo 30 万个，防止几 MB 的文件占满内存 |
+| TOML 里 `a.b.c` 的长度 | 17 段，见 ADR-0052 |
+
+一次只读一个项目，在单独的线程里解析。超过上限就写明，不会悄悄少掉。
+
+### 5.91 更新依赖包（FR-127，还没做）
+
+已经定下的：由本机的包管理器在只放清单的干净文件夹里改锁文件，看过改动才放进单独的分支，安装脚本默认不运行，检查要另外点。步骤和理由见[方案](plans/2026-12-25-packages.md)第 7、8 步。做的时候在这里写清楚。
+
 ### 5.92 图和公式（FR-128）
 
 取舍和试验结果见 [ADR-0053](adr/0053-diagrams-and-formulas.md)。
@@ -1785,6 +1823,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 工作流需要输入项时要到网页上启动。评论只显示最近 50 条。
 - 代码编辑器没有补全、跳转和错误检查。没保存的内容在关闭窗口后丢失。文件树不能新建、改名和删除文件。
 - Wiki 改名不会更新其他页面里的链接。
+- 依赖包只读 npm 和 Cargo 的名单，不能查新版本、漏洞，也看不出是谁带进来的。Cargo 的包查不到许可和构建脚本。子模块里的包要在子模块自己的项目里看。锁文件列出所有系统要用的包，Cargo 没有写哪些在这台电脑上用不到。
 - Mermaid 图里的字不能直接选中，要从源码里复制；图上的 HTML 标签按原样显示，图标库里的图标不显示，图里写的主题不用。单独的 `.mmd` 文件、AI 的回答、Issue、PR 和发布说明里只显示源码。C4 图里自己指定浅底色时，字仍是白的，要同时指定字色。公式的画法在 Firefox 和 Safari 上没有试过。
 - 插件带来的 skills 不显示；已安装的 skill 可以关闭，不能在这里删除，本程序自带的除外。
 
