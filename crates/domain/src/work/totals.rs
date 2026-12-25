@@ -38,10 +38,10 @@ pub fn totals<'a>(agent: Agent, acts: impl IntoIterator<Item = &'a Act>) -> Tota
             } if !matches!(act.end, End::Failed | End::Stopped) => {
                 found.files.insert(path.clone());
             }
-            What::Committed { commit } if !found.commits.contains(commit) => {
+            What::Committed { commit, .. } if !found.commits.contains(commit) => {
                 found.commits.push(commit.clone());
             }
-            What::Planned { done, all } => found.steps = Some((*done, *all)),
+            What::Planned { done, all, .. } => found.steps = Some((*done, *all)),
             What::Answered { model } => {
                 if let Some(spent) = &act.spent {
                     answers.insert(&act.id, (spent, model, &act.from));
@@ -93,10 +93,21 @@ mod tests {
                 "2",
                 What::Committed {
                     commit: "1a2b3c4".to_owned(),
+                    branch: None,
                 },
             )
         };
-        let plan = |done| act("p", "3", What::Planned { done, all: 3 });
+        let plan = |done| {
+            act(
+                "p",
+                "3",
+                What::Planned {
+                    done,
+                    all: 3,
+                    step: None,
+                },
+            )
+        };
         let acts = [
             edit("1", Some("/p"), "a.rs"),
             edit("2", Some("/p"), "a.rs"),

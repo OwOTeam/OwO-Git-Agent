@@ -39,7 +39,7 @@ pub enum Lately {
 }
 
 impl Lately {
-    fn since(self) -> Option<String> {
+    pub(super) fn since(self) -> Option<String> {
         let seconds = match self {
             Lately::Now => STILL_GOING,
             Lately::Week => SHOWN_DAYS * 86_400,
@@ -298,7 +298,7 @@ async fn check_commits(git: &Git, played: &mut [Played]) -> Result<()> {
     let acts = played.iter().flat_map(|one| &one.acts);
     let named: BTreeSet<String> = acts
         .filter_map(|act| match &act.what {
-            What::Committed { commit } => Some(commit.clone()),
+            What::Committed { commit, .. } => Some(commit.clone()),
             _ => None,
         })
         .collect();
@@ -306,7 +306,7 @@ async fn check_commits(git: &Git, played: &mut [Played]) -> Result<()> {
     let full = git.full_ids(&named).await?;
     for one in played {
         one.acts.retain_mut(|act| match &mut act.what {
-            What::Committed { commit } => match full.get(commit) {
+            What::Committed { commit, .. } => match full.get(commit) {
                 Some(id) => {
                     commit.clone_from(id);
                     true

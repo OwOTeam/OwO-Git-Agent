@@ -16,7 +16,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use owo_git_domain::board::Agent;
 use owo_git_domain::board::transcript::Said;
 use owo_git_domain::work::presence::Open;
-use owo_git_domain::work::record::Log;
+use owo_git_domain::work::quotes::{Quote, question, quoted};
+use owo_git_domain::work::record::{Closing, Ending, Log, Words};
 use owo_git_domain::work::{Act, End, What};
 use serde_json::Value;
 
@@ -237,6 +238,57 @@ impl Acts {
             (act.to, act.end) = (Some(at.to_owned()), end);
         }
     }
+}
+
+/// Collects what was said, and where the agent came to rest.
+#[derive(Default)]
+struct Course {
+    words: Words,
+    endings: Vec<Ending>,
+}
+
+impl Course {
+    fn say(&mut self, at: &str, text: &str) {
+        if !text.trim().is_empty() {
+            let (at, text) = (at.to_owned(), quoted(text));
+            self.words.said.push(Quote { at, text });
+        }
+    }
+
+    /// The words of an act, such as a message to somebody.
+    fn attach(&mut self, act: &str, text: &str) {
+        if !text.trim().is_empty() {
+            self.words.acts.insert(act.to_owned(), quoted(text));
+        }
+    }
+
+    /// The agent has said its last words for now.
+    fn close(&mut self, at: &str, last: &str) {
+        let question = question(last);
+        self.end(at, Closing::Said { question });
+    }
+
+    fn end(&mut self, at: &str, how: Closing) {
+        let at = at.to_owned();
+        self.endings.push(Ending { at, how });
+    }
+
+    fn write(mut self, log: &mut Log) {
+        self.words.opening = quoted(&log.opening);
+        log.words = Arc::new(self.words);
+        log.endings = self.endings;
+    }
+}
+
+/// Whether a command could not go on because there is no space left.
+fn is_full(output: &str) -> bool {
+    // MATCHED: what the systems themselves write. Never translate these.
+    let signs = [
+        "No space left on device",
+        "Disk quota exceeded",
+        "os error 28",
+    ];
+    signs.iter().any(|sign| output.contains(sign))
 }
 
 /// The words in a content that is a text or a list of blocks.

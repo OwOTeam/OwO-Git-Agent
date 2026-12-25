@@ -183,11 +183,7 @@ impl Reader {
             }
             (Some("turn_aborted"), _) => self.course.trouble = Some(Cause::Interrupted),
             (Some("error"), _) => {
-                self.course.trouble = Some(match payload.codex_error_info.as_str() {
-                    Some("usage_limit_exceeded") => Cause::Limit,
-                    Some("unauthorized") => Cause::Login,
-                    _ => Cause::Failed,
-                });
+                self.course.trouble = Some(trouble(&payload.codex_error_info));
             }
             (Some("task_complete"), _) => {
                 let words = std::mem::take(&mut self.words);
@@ -232,6 +228,14 @@ fn text_of(content: &Value) -> String {
     let blocks = content.as_array().map(Vec::as_slice).unwrap_or_default();
     let texts = blocks.iter().filter_map(|block| block["text"].as_str());
     texts.collect::<Vec<_>>().join("\n")
+}
+
+pub(super) fn trouble(info: &Value) -> Cause {
+    match info.as_str() {
+        Some("usage_limit_exceeded") => Cause::Limit,
+        Some("unauthorized") => Cause::Login,
+        _ => Cause::Failed,
+    }
 }
 
 /// The editor puts open files and selections in front of the request.

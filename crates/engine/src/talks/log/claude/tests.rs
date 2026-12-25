@@ -52,8 +52,11 @@ fn follows_a_command_to_its_end_and_finds_its_commit() {
     let ends = ["t1", "t2", "t3"].map(|id| (of(&log, id).end, of(&log, id).to.as_deref()));
     let wanted = [(End::Done, "2"), (End::Failed, "3"), (End::Stopped, "4")];
     assert_eq!(ends, wanted.map(|(end, at)| (end, Some(at))));
-    let commit = "1a2b3c4".to_owned();
-    assert_eq!(of(&log, "t1:1a2b3c4").what, What::Committed { commit });
+    let (commit, branch) = ("1a2b3c4".to_owned(), Some("main".to_owned()));
+    assert_eq!(
+        of(&log, "t1:1a2b3c4").what,
+        What::Committed { commit, branch }
+    );
 }
 
 #[test]

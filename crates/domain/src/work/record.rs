@@ -3,12 +3,45 @@
 //! program and are never written to a log.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use super::links::{Dispatch, Parent};
 use super::names::Letter;
 use super::presence::Open;
+use super::quotes::Quote;
 use super::{Act, What};
 use crate::board::Agent;
+use crate::board::trash::Cause;
+
+/// How the work on a request came to rest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Closing {
+    /// The agent has said its last words. If they are a question, they are in
+    /// here, short and without secrets.
+    Said { question: Option<String> },
+    /// The user stopped it.
+    Stopped,
+    /// The service answered with an error.
+    Broke(Cause),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ending {
+    pub at: String,
+    pub how: Closing,
+}
+
+/// What was said, short and without secrets. Only given to somebody who opens
+/// one conversation, and never written to a log.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Words {
+    /// The first message.
+    pub opening: String,
+    /// By the agent, in the order of time.
+    pub said: Vec<Quote>,
+    /// Messages, requests and instructions, by the act they belong to.
+    pub acts: BTreeMap<String, String>,
+}
 
 /// One file, read to its end.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -34,6 +67,11 @@ pub struct Log {
     pub parent: Option<Parent>,
     /// The step of the task list that is worked on.
     pub step: Option<String>,
+    /// Where the agent came to rest, in the order of time.
+    pub endings: Vec<Ending>,
+    /// Calls that failed because the disk is full.
+    pub full: BTreeSet<String>,
+    pub words: Arc<Words>,
 }
 
 /// One actor with its file.

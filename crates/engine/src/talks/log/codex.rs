@@ -5,18 +5,18 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use owo_git_domain::work::commits::made;
+use owo_git_domain::work::commits::{Made, made};
 use owo_git_domain::work::links::{How, Parent};
-use owo_git_domain::work::record::Log;
+use owo_git_domain::work::record::{Closing, Log};
 use owo_git_domain::work::spent::Spent;
 use owo_git_domain::work::{End, What};
 use serde_json::Value;
 
-use super::super::codex::request;
+use super::super::codex::{request, trouble};
 use super::super::each_line_of;
 use super::super::tasks::TaskList;
 use super::tools::server_tool;
-use super::{Acts, texts};
+use super::{Acts, Course, is_full, texts};
 
 pub fn read(path: &Path, actor: &str) -> io::Result<Log> {
     let mut reader = Reader {
@@ -42,6 +42,9 @@ fn is_useful(line: &str) -> bool {
         "\"type\":\"message\"",
         "_call\"",
         "_call_output\"",
+        "\"task_complete\"",
+        "\"type\":\"turn_aborted\"",
+        "\"type\":\"error\"",
     ];
     signs.iter().any(|sign| line.contains(sign))
 }
@@ -52,6 +55,9 @@ struct Reader {
     folder: PathBuf,
     log: Log,
     acts: Acts,
+    course: Course,
+    /// The latest words, in case the turn ends without them.
+    latest: String,
     tasks: TaskList,
     commands: HashMap<String, String>,
     /// The files of a patch, by the call that applies it.
@@ -90,13 +96,28 @@ impl Reader {
             "token_count" => self.count(&payload["info"], at),
             "message" if payload["role"].as_str() == Some("user") => {
                 let text = texts(&payload["content"]);
-                if request(&text).is_some() {
+                if let Some(own) = request(&text) {
                     if self.log.opening.is_empty() {
                         self.log.opening = text;
                     }
                     let id = format!("{at}:asked");
+                    self.course.attach(&id, &own);
                     self.acts.note(id, at, What::Asked { by: None });
                 }
+            }
+            "message" if payload["role"].as_str() == Some("assistant") => {
+                self.latest = texts(&payload["content"]);
+                self.course.say(at, &self.latest);
+            }
+            "task_complete" => {
+                let latest = std::mem::take(&mut self.latest);
+                let last = payload["last_agent_message"].as_str().unwrap_or(&latest);
+                self.course.close(at, last);
+            }
+            "turn_aborted" => self.course.end(at, Closing::Stopped),
+            "error" => {
+                let cause = trouble(&payload["codex_error_info"]);
+                self.course.end(at, Closing::Broke(cause));
             }
             _ if kind.ends_with("_call") => self.call(payload, at),
             _ if kind.ends_with("_call_output") => self.result(payload, at),
@@ -158,8 +179,8 @@ impl Reader {
             self.tasks.follow(name, &items);
             let steps = self.tasks.steps(false);
             let done = steps.iter().filter(|step| step.done).count();
-            let all = steps.len();
-            return self.acts.begin(id, at, What::Planned { done, all });
+            let (all, step) = (steps.len(), self.tasks.running().map(str::to_owned));
+            return self.acts.begin(id, at, What::Planned { done, all, step });
         }
         let command = [
             &input["command"],
@@ -219,6 +240,9 @@ impl Reader {
             None => output["success"].as_bool() == Some(false),
         };
         let end = if failed { End::Failed } else { End::Done };
+        if failed && is_full(&text) {
+            self.log.full.insert(id.to_owned());
+        }
         self.acts.end(id, at, end);
         for part in self.patches.remove(id).unwrap_or_default() {
             self.acts.end(&part, at, end);
@@ -227,15 +251,16 @@ impl Reader {
         // Older versions pack the output into another text.
         let packed: Value = serde_json::from_str(&text).unwrap_or_default();
         let text = packed["output"].as_str().unwrap_or(&text);
-        for commit in made(&command, text) {
+        for Made { commit, branch } in made(&command, text) {
             let id = format!("{id}:{commit}");
-            self.acts.note(id, at, What::Committed { commit });
+            self.acts.note(id, at, What::Committed { commit, branch });
         }
     }
 
     fn finish(mut self) -> Log {
         self.log.step = self.tasks.running().map(str::to_owned);
         self.log.acts = self.acts.all;
+        self.course.write(&mut self.log);
         self.log
     }
 }

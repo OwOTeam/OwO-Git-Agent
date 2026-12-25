@@ -7,12 +7,14 @@ pub mod apart;
 pub mod bonds;
 pub mod category;
 pub mod commits;
+pub mod desks;
 pub mod line;
 pub mod links;
 pub mod names;
 pub mod places;
 pub mod presence;
 mod programs;
+pub mod quotes;
 pub mod record;
 pub mod scene;
 pub mod spent;
@@ -92,6 +94,8 @@ pub enum What {
     },
     Committed {
         commit: String,
+        /// `None` if no branch was checked out.
+        branch: Option<String>,
     },
     /// Started a helper, or a conversation of its own.
     Started {
@@ -115,6 +119,14 @@ pub enum What {
     Planned {
         done: usize,
         all: usize,
+        /// The step that is worked on.
+        step: Option<String>,
+    },
+    /// Wants an answer from the user before it goes on.
+    Questioned {
+        /// Short and without secrets. Empty if it wants its plan to be read.
+        #[serde(skip)]
+        text: String,
     },
     Other {
         name: String,
@@ -146,7 +158,7 @@ impl What {
 
     /// Belongs to the conversation, but goes on beside it. Another conversation
     /// belongs to itself.
-    fn is_beside(&self) -> bool {
+    pub(crate) fn is_beside(&self) -> bool {
         self.is_apart() && !matches!(self, What::Started { helper: false, .. })
     }
 
@@ -176,7 +188,9 @@ pub fn settle(acts: Vec<Act>, presence: Presence) -> Vec<Act> {
     }
     let mut acts: Vec<Act> = once.into_values().collect();
     for act in &mut acts {
-        if act.end == End::Running && !presence.lets_run(act.what.is_apart()) {
+        // Nothing runs while it waits for an answer, but it still waits.
+        let goes_on = act.what.is_apart() || matches!(act.what, What::Questioned { .. });
+        if act.end == End::Running && !presence.lets_run(goes_on) {
             act.end = End::Unclear;
         }
     }

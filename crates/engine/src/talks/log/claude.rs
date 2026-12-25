@@ -4,18 +4,19 @@ use std::collections::HashMap;
 use std::io;
 use std::path::Path;
 
-use owo_git_domain::work::commits::made;
+use owo_git_domain::work::commits::{Made, made};
 use owo_git_domain::work::links::Dispatch;
 use owo_git_domain::work::names::Letter;
-use owo_git_domain::work::record::Log;
+use owo_git_domain::work::record::{Closing, Log};
 use owo_git_domain::work::spent::Spent;
 use owo_git_domain::work::{Act, End, What};
 use serde_json::Value;
 
 use super::super::each_line_of;
+use super::super::lines::trouble;
 use super::super::tasks::TaskList;
 use super::super::words::{self, Words, letter, notice};
-use super::{Acts, texts, tools};
+use super::{Acts, Course, is_full, texts, tools};
 
 /// `helps` is true for the file of a helper, where every line is marked as a
 /// side of the conversation.
@@ -51,6 +52,7 @@ struct Reader {
     helps: bool,
     log: Log,
     acts: Acts,
+    course: Course,
     tasks: TaskList,
     /// Commands by the call that runs them, until their output is known.
     commands: HashMap<String, String>,
@@ -109,7 +111,9 @@ impl Reader {
         if self.log.opening.is_empty() {
             self.log.opening.clone_from(&text);
         }
+        let id = event["uuid"].as_str().unwrap_or(at).to_owned();
         let by = if let Some((from, words)) = letter(&text) {
+            self.course.attach(&id, words);
             self.log.received.push(Letter {
                 actor: self.actor.clone(),
                 other: from.to_owned(),
@@ -119,13 +123,14 @@ impl Reader {
         } else {
             let origin = event["origin"]["kind"].as_str();
             let is_user = origin.is_none_or(|kind| kind == "human");
-            if !is_user || !matches!(words::claude(&text, false), Words::User(_)) {
-                return;
+            match words::claude(&text, false) {
+                Words::User(text) if is_user => self.course.attach(&id, &text),
+                Words::Interruption => return self.course.end(at, Closing::Stopped),
+                _ => return,
             }
             None
         };
-        let id = event["uuid"].as_str().unwrap_or(at);
-        self.acts.note(id.to_owned(), at, What::Asked { by });
+        self.acts.note(id, at, What::Asked { by });
     }
 
     fn answer(&mut self, event: &Value, at: &str) {
@@ -156,6 +161,17 @@ impl Reader {
                 self.call(block, at);
             }
         }
+        if failed {
+            let cause = trouble(&event["error"]);
+            return self.course.end(at, Closing::Broke(cause));
+        }
+        let text = texts(&message["content"]);
+        if is_real {
+            self.course.say(at, &text);
+        }
+        if message["stop_reason"].as_str() == Some("end_turn") {
+            self.course.close(at, &text);
+        }
     }
 
     fn call(&mut self, block: &Value, at: &str) {
@@ -172,18 +188,20 @@ impl Reader {
             self.tasks.follow(short, input);
             let steps = self.tasks.steps(false);
             let done = steps.iter().filter(|step| step.done).count();
-            let all = steps.len();
-            self.acts.begin(id, at, What::Planned { done, all });
+            let (all, step) = (steps.len(), self.tasks.running().map(str::to_owned));
+            self.acts.begin(id, at, What::Planned { done, all, step });
             return;
         }
         let actor = self.actor.clone();
         if let Some((to, text)) = tools::message(name, input) {
+            self.course.attach(id, text);
             self.log.sent.push(Letter {
                 actor,
                 other: to.to_owned(),
                 text: text.to_owned(),
             });
         } else if let Some(prompt) = input["prompt"].as_str() {
+            self.course.attach(id, prompt);
             let call = Dispatch {
                 id: id.to_owned(),
                 actor,
@@ -216,6 +234,9 @@ impl Reader {
         } else {
             End::Done
         };
+        if end == End::Failed && is_full(&output) {
+            self.log.full.insert(id.to_owned());
+        }
         // A tool that began in the background ends with a notice.
         let left = more["backgroundTaskId"].as_str();
         let helper = more["agentId"].as_str().or(after(&output, "agentId: "));
@@ -250,9 +271,9 @@ impl Reader {
             self.log.started.insert(id.to_owned(), name.to_owned());
         }
         let command = self.commands.remove(id).unwrap_or_default();
-        for commit in made(&command, &output) {
+        for Made { commit, branch } in made(&command, &output) {
             let id = format!("{id}:{commit}");
-            self.acts.note(id, at, What::Committed { commit });
+            self.acts.note(id, at, What::Committed { commit, branch });
         }
     }
 
@@ -273,6 +294,7 @@ impl Reader {
     fn finish(mut self) -> Log {
         self.log.step = self.tasks.running().map(str::to_owned);
         self.log.acts = self.acts.all;
+        self.course.write(&mut self.log);
         self.log
     }
 }

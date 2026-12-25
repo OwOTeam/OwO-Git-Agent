@@ -2,6 +2,7 @@
 
 use owo_git_domain::work::What;
 use owo_git_domain::work::category::Category;
+use owo_git_domain::work::quotes::quoted;
 use serde_json::Value;
 
 /// How messages to other conversations are sent. Other servers have tools of
@@ -78,6 +79,16 @@ pub fn what(name: &str, input: &Value) -> What {
             title: text("description"),
             whom: None,
             helper: true,
+        },
+        "AskUserQuestion" => {
+            let questions = input["questions"].as_array().into_iter().flatten();
+            let texts = questions.filter_map(|one| one["question"].as_str());
+            let text = quoted(&texts.collect::<Vec<_>>().join("\n"));
+            What::Questioned { text }
+        }
+        // The user has to read the plan first.
+        "ExitPlanMode" => What::Questioned {
+            text: String::new(),
         },
         "Skill" => What::Loaded {
             skill: text("skill"),

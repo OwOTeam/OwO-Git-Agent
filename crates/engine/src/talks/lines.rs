@@ -89,13 +89,17 @@ pub(super) fn is_useful(line: &str) -> bool {
 }
 
 impl Line {
-    /// The names of errors as the Agent SDK documents them.
     pub fn trouble(&self) -> Cause {
-        match self.error.as_str() {
-            Some("rate_limit" | "billing_error") => Cause::Limit,
-            Some("authentication_failed" | "oauth_org_not_allowed") => Cause::Login,
-            _ => Cause::Failed,
-        }
+        trouble(&self.error)
+    }
+}
+
+/// The names of errors as the Agent SDK documents them.
+pub(super) fn trouble(error: &Value) -> Cause {
+    match error.as_str() {
+        Some("rate_limit" | "billing_error") => Cause::Limit,
+        Some("authentication_failed" | "oauth_org_not_allowed") => Cause::Login,
+        _ => Cause::Failed,
     }
 }
 

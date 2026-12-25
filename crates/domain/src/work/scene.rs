@@ -3,12 +3,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use super::links::{Dispatch, How, Opening, Parent, Said, Start, copied, dispatched};
 use super::names::names;
 use super::places::placed;
 use super::presence::{Presence, presence};
-use super::record::{Record, named_helpers};
+use super::record::{Ending, Record, Words, named_helpers};
 use super::{Act, Actor, End, What, settle};
 
 /// An actor with everything it did.
@@ -21,6 +22,14 @@ pub struct Played {
     /// How the call ended that started a helper. `None` for a conversation, and
     /// if nobody knows the call.
     pub end: Option<End>,
+    /// Where it came to rest, in the order of time.
+    pub endings: Vec<Ending>,
+    /// Calls that failed because the disk is full.
+    pub full: BTreeSet<String>,
+    pub words: Arc<Words>,
+    /// The words up to this moment belong to the conversation it was copied
+    /// from. Empty if all of them are its own.
+    pub copied_until: String,
 }
 
 /// Everybody and what they did, whoever was active last first. `roots` are the
@@ -41,7 +50,7 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
             None => presence(record.agent, record.open, &record.log.active_at, now),
         };
         let mut acts = settle(record.log.acts.clone(), presence);
-        ties.cut_history(record, &mut acts);
+        let copied_until = ties.cut_history(record, &mut acts);
         for act in &mut acts {
             act.actor.clone_from(&record.id);
             ties.resolve(record, act);
@@ -73,6 +82,13 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
             acts,
             step: record.log.step.clone(),
             end: end.filter(|_| record.helps.is_some()),
+            endings: {
+                let all = record.log.endings.iter();
+                all.filter(|one| one.at > copied_until).cloned().collect()
+            },
+            full: record.log.full.clone(),
+            words: record.log.words.clone(),
+            copied_until,
         });
     }
     played.sort_by(|a, b| b.actor.active_at.cmp(&a.actor.active_at));
@@ -164,20 +180,19 @@ impl<'a> Ties<'a> {
     }
 
     /// A copy begins with everything that happened before it was made. That
-    /// belongs to the conversation it was copied from.
-    fn cut_history(&self, record: &Record, acts: &mut Vec<Act>) {
-        let Some(parent) = self.parents.get(&record.id) else {
-            return;
-        };
-        let source = self.records.get(&parent.actor[..]);
-        let Some(source) = source.filter(|_| parent.how == How::Copy) else {
-            return;
+    /// belongs to the conversation it was copied from. Returns until when, or
+    /// nothing.
+    fn cut_history(&self, record: &Record, acts: &mut Vec<Act>) -> String {
+        let parent = self.parents.get(&record.id);
+        let parent = parent.filter(|parent| parent.how == How::Copy);
+        let Some(source) = parent.and_then(|parent| self.records.get(&parent.actor[..])) else {
+            return String::new();
         };
         let known: BTreeSet<&str> = source.log.acts.iter().map(|act| &act.id[..]).collect();
         let shared = acts.iter().filter(|act| known.contains(&act.id[..]));
-        if let Some(last) = shared.map(|act| act.from.clone()).max() {
-            acts.retain(|act| act.from > last);
-        }
+        let last = shared.map(|act| act.from.clone()).max().unwrap_or_default();
+        acts.retain(|act| act.from > last);
+        last
     }
 
     /// Replaces the names of the program by the ids of the conversations.
