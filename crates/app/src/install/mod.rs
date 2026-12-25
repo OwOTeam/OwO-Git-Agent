@@ -32,6 +32,7 @@ pub fn install(shell: Option<&Path>) -> Result<()> {
     let folders = folders()?;
     let installed = system::install(&program, &folders)?;
     println!("Installed: {}", installed.display());
+    println!("Version: {}", crate::assets::version());
     if let Some(shell) = shell {
         let program = system::program(&folders);
         install_shell(shell, &program)?;

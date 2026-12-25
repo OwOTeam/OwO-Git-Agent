@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
@@ -31,32 +32,66 @@ function pdfFiles(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), pdfFiles()],
-  // The styles for formulas ask for a font that comes in a package of its own.
-  resolve: {
-    alias: {
-      './STIXTwoMath.woff2': join(
-        import.meta.dirname,
-        'node_modules/@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2',
-      ),
+/**
+ * When this build was made, and from which commit, such as `202612251708-6f8c721c`.
+ * A `+` at the end stands for changes that were not committed. It tells two
+ * builds of one version apart. The program reads it from the page it contains,
+ * so both always say the same.
+ */
+function buildNumber(): string {
+  const now = new Date();
+  const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes()];
+  const time = parts.map((part) => String(part).padStart(2, '0')).join('');
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    const changed = git('status', '--porcelain', '--untracked-files=no') !== '';
+    return `${time}-${git('rev-parse', '--short=8', 'HEAD')}${changed ? '+' : ''}`;
+  } catch {
+    // The source came without its history.
+    return time;
+  }
+}
+
+function buildFile(build: string): Plugin {
+  return {
+    name: 'build-file',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'build.txt', source: build });
     },
-  },
-  build: {
-    target: 'es2023',
-    // The diagram library has a way to run styles as code. It is off unless
-    // asked for, and the rules of the page forbid it anyway.
-    rolldownOptions: { checks: { eval: false } },
-  },
-  server: {
-    port: 5421,
-    strictPort: true,
-    // The licence lies above this folder.
-    fs: { allow: ['..'] },
-    proxy: {
-      // The service only answers requests that come from its own address.
-      '/api': { target: service, changeOrigin: true, headers: { origin: service } },
+  };
+}
+
+export default defineConfig(({ command }) => {
+  const build = command === 'build' ? buildNumber() : 'dev';
+  return {
+    plugins: [react(), pdfFiles(), buildFile(build)],
+    define: { __BUILD__: JSON.stringify(build) },
+    // The styles for formulas ask for a font that comes in a package of its own.
+    resolve: {
+      alias: {
+        './STIXTwoMath.woff2': join(
+          import.meta.dirname,
+          'node_modules/@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2',
+        ),
+      },
     },
-  },
-  test: { include: ['tests/**/*.test.ts'] },
+    build: {
+      target: 'es2023',
+      // The diagram library has a way to run styles as code. It is off unless
+      // asked for, and the rules of the page forbid it anyway.
+      rolldownOptions: { checks: { eval: false } },
+    },
+    server: {
+      port: 5421,
+      strictPort: true,
+      // The licence lies above this folder.
+      fs: { allow: ['..'] },
+      proxy: {
+        // The service only answers requests that come from its own address.
+        '/api': { target: service, changeOrigin: true, headers: { origin: service } },
+      },
+    },
+    test: { include: ['tests/**/*.test.ts'] },
+  };
 });

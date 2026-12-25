@@ -273,7 +273,7 @@ test('projects and groups have a menu, and say in words what waits', async ({ pa
   await expect(row).toContainText('1 changed');
   await expect(row).toContainText('1 new');
   await expect(row).toContainText('2 to push');
-  await expect(page).toHaveTitle(/^shop - OwO! Git Agent by OwOTeam \(v[\d.]+\)$/);
+  await expect(page).toHaveTitle(/^shop - OwO! Git Agent by OwOTeam v[\d.]+ \(build \d{12}\)$/);
 
   await choose(page, row, 'Move to a group');
   await dialog(page).getByLabel('Group').fill('Customers');

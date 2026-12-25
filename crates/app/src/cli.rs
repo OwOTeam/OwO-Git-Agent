@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::assets;
 use crate::queue;
 use crate::replace::Order;
 
@@ -11,7 +12,7 @@ const DEFAULT_PORT: u16 = 7421;
 
 /// A local Git client with a sidebar, conflict help and AI support.
 #[derive(Parser)]
-#[command(version, about)]
+#[command(version = assets::version(), about)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Command>,

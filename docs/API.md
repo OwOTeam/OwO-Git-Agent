@@ -55,7 +55,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /health` | `{ app, version }`，无需登录 |
+| `GET /health` | `{ app, version, build }`，无需登录；`build` 是构建号 |
 | `POST /session` | `{ code }` → `{ token }`，代码只能用一次 |
 | `POST /links` | `{ path? }` → `{ url }`，可顺便添加项目 |
 | `POST /quit` | 停止服务 |

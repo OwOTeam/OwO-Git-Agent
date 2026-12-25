@@ -1,13 +1,33 @@
 //! The web interface, embedded into the program.
 
+use std::sync::LazyLock;
+
 use axum::body::Body;
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
+use owo_git_domain::release::own;
 use rust_embed::RustEmbed;
 
 #[derive(RustEmbed)]
 #[folder = "../../web/dist"]
 struct Assets;
+
+/// When this build was made, and from which commit. The build of the page writes
+/// it, see `web/vite.config.ts`.
+pub fn build() -> &'static str {
+    static BUILD: LazyLock<String> = LazyLock::new(|| {
+        let file = Assets::get("build.txt");
+        let text = file.map(|file| String::from_utf8_lossy(&file.data).trim().to_owned());
+        text.unwrap_or_else(|| "without a page".to_owned())
+    });
+    &BUILD
+}
+
+/// Such as `0.1.0 (build 202612251708-6f8c721c)`.
+pub fn version() -> &'static str {
+    static VERSION: LazyLock<String> = LazyLock::new(|| format!("{} (build {})", own(), build()));
+    &VERSION
+}
 
 pub async fn serve(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');

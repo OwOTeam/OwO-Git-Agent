@@ -3,6 +3,7 @@ import { ApiError, api } from '../api/client';
 import type { Autostart, NewVersion, Update, UpdateProgress, Updates } from '../api/types';
 import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
+import { FULL_VERSION, version } from '../lib/version';
 import { useAction, useShell } from '../logic/shell';
 import { useUpdate } from '../logic/update';
 import { useKit } from '../parts/kit';
@@ -26,7 +27,7 @@ export function UpdateSettings() {
       : t('update.never_checked');
   return (
     <Card title={t('update.title')}>
-      <Choice label={t('update.version', { version: update.version })} hint={<span role="status">{state}</span>}>
+      <Choice label={t('update.version', { version: update.version === version ? FULL_VERSION : update.version })} hint={<span role="status">{state}</span>}>
         <Button icon={RefreshCw} busy={busy === 'check'} disabled={Boolean(progress)} onClick={check}>
           {t('update.check')}
         </Button>
