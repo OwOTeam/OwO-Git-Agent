@@ -16,7 +16,8 @@ use crate::store::{read_json, write_json};
 /// What is known about the tags on the server.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct ServerTags {
-    /// `None` if the project has no remote. Then nobody was asked.
+    /// `None` if the project has no remote, or several and none is the main
+    /// one. Then nobody was asked.
     pub remote: Option<String>,
     pub tags: Vec<ServerTag>,
     /// When the server gave this answer. `None` if it never did.
@@ -50,20 +51,26 @@ struct Answer {
     tags: Vec<RemoteTag>,
 }
 
+/// Why there is no main remote.
+const NOBODY: [&str; 2] = ["git_no_remote", "git_no_upstream"];
+
 impl Workspace {
-    /// Asks the server. Without an answer, the last one is returned with the
-    /// reason, so that nobody takes it for a new one.
-    pub async fn server_tags(&self, id: &str) -> Result<ServerTags> {
+    /// Asks the remote that is wanted, or the main one. Without an answer, the
+    /// last one is returned with the reason, so that nobody takes it for a new
+    /// one.
+    pub async fn server_tags(&self, id: &str, wanted: Option<&str>) -> Result<ServerTags> {
         let git = self.git(id)?;
-        let remote = match git.default_remote().await {
+        let remote = match git.chosen_remote(wanted).await {
             Ok(remote) => remote,
-            Err(error) if error.code == "git_no_remote" => return Ok(ServerTags::default()),
+            Err(error) if wanted.is_none() && NOBODY.contains(&error.code) => {
+                return Ok(ServerTags::default());
+            }
             Err(error) => return Err(error),
         };
         let remotes = git.remotes().await?;
         let url = remotes.into_iter().find(|known| known.name == remote);
         let url = url.map(|known| known.url).unwrap_or_default();
-        let (answer, problem) = match git.remote_tags(false).await {
+        let (answer, problem) = match git.remote_tags(&remote, false).await {
             Ok(tags) => {
                 let at = now() / 1000;
                 let answer = Answer { url, at, tags };
@@ -90,6 +97,7 @@ impl Workspace {
         &self,
         id: &str,
         names: &[String],
+        remote: Option<&str>,
         allow_unsigned: bool,
         accepted: &[String],
         seen: Option<&str>,
@@ -99,17 +107,24 @@ impl Workspace {
         git.is_still(seen).await?;
         let before = Before::PushTags {
             names: names.to_vec(),
+            remote: remote.map(str::to_owned),
         };
         self.stop_secrets(id, &before, accepted).await?;
-        git.push_tags(names, allow_unsigned).await
+        git.push_tags(names, remote, allow_unsigned).await
     }
 
-    /// Brings tags that are only on the server.
-    pub async fn fetch_tags(&self, id: &str, names: &[String], seen: Option<&str>) -> Result<()> {
-        let _remote = self.remote_locks.wait(id).await;
-        let (git, _guard) = self.git_exclusive(id).await?;
+    /// Brings tags that are only on the server. Like every fetch, it does not
+    /// keep anybody from committing meanwhile.
+    pub async fn fetch_tags(
+        &self,
+        id: &str,
+        names: &[String],
+        remote: Option<&str>,
+        seen: Option<&str>,
+    ) -> Result<()> {
+        let (git, _remote) = self.git_with_remote(id).await?;
         git.is_still(seen).await?;
-        git.fetch_tags(names).await
+        git.fetch_tags(names, remote).await
     }
 
     pub(super) fn server_tags_folder(&self) -> PathBuf {

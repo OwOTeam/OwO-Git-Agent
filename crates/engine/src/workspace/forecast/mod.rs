@@ -71,13 +71,12 @@ impl Workspace {
             let folder = git.path().display().to_string();
             return Err(EngineError::new("folder_missing", folder));
         }
-        // In this order, as everywhere else. Sending takes time and changes
-        // nothing here, so committing can go on meanwhile.
+        // In this order, as everywhere else.
         let _remote = match plan.meets_remote() {
             true => Some(self.remote_locks.wait(&key).await),
             false => None,
         };
-        let _guard = match plan.sends_only() {
+        let _guard = match plan.only_asks() {
             true => None,
             false => Some(self.locks.wait(&key).await),
         };
@@ -116,6 +115,9 @@ impl Workspace {
         // Each goes where its own command sends it. Only `git push` without a
         // name asks the current branch.
         let remote = match plan {
+            Plan::PushTags {
+                remote: Some(name), ..
+            } => remotes.iter().find(|one| one.name == *name),
             Plan::PushTags { .. } => usual,
             Plan::DeleteRemoteBranch { name } => {
                 let (words, ..) = git.words_to_delete(name).await.ok()?;
@@ -193,29 +195,41 @@ async fn try_out(git: &Git, plan: &Plan, folder: &str, look: bool) -> Result<Tri
         });
     }
     let before = git.moment().await?;
-    let words = match plan {
-        Plan::Push { mode } => git.words_to_push(*mode).await?,
-        Plan::PushTags { names } => git.words_to_push_tags(names).await?,
-        Plan::DeleteRemoteBranch { name } => git.words_to_delete(name).await?.0,
+    let commands = match plan {
+        Plan::Push { mode } => vec![git.words_to_push(*mode).await?],
+        Plan::PushTags { names, remote } => {
+            git.words_to_push_tags(names, remote.as_deref()).await?
+        }
+        Plan::DeleteRemoteBranch { name } => vec![git.words_to_delete(name).await?.0],
         Plan::Prune { name } => {
             let words = ["--prune", name].map(str::to_owned);
-            return fetched(git, &words, &before).await;
+            return fetched(git, &words, None, &before).await;
         }
-        Plan::FetchTags { names } => {
-            let words = git.words_to_fetch_tags(names).await?;
-            return fetched(git, &words, &before).await;
+        Plan::FetchTags { names, remote } => {
+            let (words, input) = git.words_to_fetch_tags(names, remote.as_deref()).await?;
+            return fetched(git, &words, Some(&input), &before).await;
         }
         _ => return in_copy(git, plan, folder, publishes, &before).await,
     };
-    let (after, sends) = git.try_push(&words, &before).await?;
+    let (mut after, mut sends) = (before.clone(), false);
+    for words in &commands {
+        let sent;
+        (after, sent) = git.try_push(words, &after).await?;
+        sends |= sent;
+    }
     Ok(Trial {
         nothing: !sends,
         rehearsal: Some(git.compare_moments(&before, &after).await?),
     })
 }
 
-async fn fetched(git: &Git, words: &[String], before: &Moment) -> Result<Trial> {
-    let after = git.try_fetch(words, before).await?;
+async fn fetched(
+    git: &Git,
+    words: &[String],
+    input: Option<&str>,
+    before: &Moment,
+) -> Result<Trial> {
+    let after = git.try_fetch(words, input, before).await?;
     Ok(Trial {
         nothing: after == *before,
         rehearsal: Some(git.compare_moments(before, &after).await?),

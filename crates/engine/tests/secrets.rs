@@ -146,6 +146,7 @@ async fn looks_at_every_commit_that_is_pushed() {
     let names = vec!["v1".to_owned()];
     let tags = at.look(Before::PushTags {
         names: names.clone(),
+        remote: None,
     });
     assert_eq!(tags.await.findings, seen.findings);
 
@@ -158,7 +159,7 @@ async fn looks_at_every_commit_that_is_pushed() {
     assert_eq!(refused.code, "secrets_found");
     let refused = at
         .workspace
-        .push_tags(&at.id, &names, true, &[], None)
+        .push_tags(&at.id, &names, None, true, &[], None)
         .await;
     assert_eq!(refused.unwrap_err().code, "secrets_found");
     let accepted = [seen.findings[0].id.clone()];

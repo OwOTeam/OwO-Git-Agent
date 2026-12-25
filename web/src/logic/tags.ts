@@ -1,18 +1,21 @@
 import { useCallback, useMemo, useState } from 'react';
 import { api, toApiError } from '../api/client';
-import type { Project, ServerTags, Status, Tag, TagObject } from '../api/types';
+import type { Project, Remote, ServerTags, Status, Tag, TagObject } from '../api/types';
 import { useI18n } from '../i18n';
 import { useChanged } from '../lib/changed';
 import { compareTags, countTags, type TagRow, type TagState } from '../lib/tagSync';
-import { useResource } from '../lib/useResource';
+import { sameContent, useResource } from '../lib/useResource';
 import { useSignatures } from './signatures';
 import { useProjectSigning } from './signing';
 import { useRehearsed } from './rehearsed';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell, type Question } from './shell';
 
-/** Sends tags to the remote. Unsigned ones only if the user agrees. */
-export function usePushTags(project: Project) {
+/** Which remote the tags of a project are compared with, if somebody chose one. */
+const REMOTE = 'owo-tags-remote:';
+
+/** Sends tags to a remote, or to the main one. Unsigned ones only if the user agrees. */
+export function usePushTags(project: Project, remote?: string) {
   const { t } = useI18n();
   const { confirm } = useShell();
   const signing = useProjectSigning(project);
@@ -20,11 +23,11 @@ export function usePushTags(project: Project) {
   const rehearse = useRehearsed(project);
   const one = useOneOrMany();
   return async (names: string[], about?: Partial<Question>): Promise<boolean> => {
-    const accepted = await check(project, { before: 'push_tags', names });
+    const accepted = await check(project, { before: 'push_tags', names, remote });
     if (!accepted) return false;
     const act = async (headers: Record<string, string>): Promise<boolean> => {
       const send = (allow: boolean) =>
-        api.post(`/projects/${project.id}/tags/push`, { names, allow_unsigned: allow, accepted }, headers);
+        api.post(`/projects/${project.id}/tags/push`, { names, remote, allow_unsigned: allow, accepted }, headers);
       let unsigned: string[];
       try {
         await send(false);
@@ -45,7 +48,7 @@ export function usePushTags(project: Project) {
       return agreed;
     };
     const done = await rehearse({
-      plan: { does: 'push_tags', names },
+      plan: { does: 'push_tags', names, remote },
       question: {
         title: one(names, 'tag.push_title', 'tag.push_many'),
         lines: [t('tag.push_text')],
@@ -80,8 +83,15 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
   const base = `/projects/${project.id}/tags`;
   const tags = useResource(`${project.id}:${status.head}`, () => api.get<Tag[]>(base));
   useChanged(project.id, tags.reload);
+  // Not only this program adds remotes and changes addresses. Another one is another question to the server.
+  const remotes = useResource(`remotes:${project.id}`, () => api.get<Remote[]>(`/projects/${project.id}/remotes`), 15_000, sameContent);
+  useChanged(project.id, remotes.reload);
+  const [kept, keep] = useState(() => localStorage.getItem(REMOTE + project.id));
+  const wanted = remotes.data?.some((one) => one.name === kept) ? kept! : undefined;
   // Slow and not always possible, so the list does not wait for it.
-  const server = useResource(project.id, () => api.get<ServerTags>(`${base}/remote`));
+  const server = useResource(remotes.data ? JSON.stringify([project.id, wanted, remotes.data]) : null, () =>
+    api.get<ServerTags>(`${base}/remote`, { remote: wanted }),
+  );
   const signing = useProjectSigning(project);
   const all = useMemo(() => tags.data ?? [], [tags.data]);
   const signatures = useSignatures(
@@ -91,8 +101,8 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
   const rows = useMemo(() => (tags.data ? compareTags(tags.data, server.data) : []), [tags.data, server.data]);
   const counts = useMemo(() => countTags(rows), [rows]);
   /** Only those in this state are wanted. */
-  const [wanted, show] = useState<TagState | null>(null);
-  const only = wanted && counts[wanted] > 0 ? wanted : null;
+  const [state, show] = useState<TagState | null>(null);
+  const only = state && counts[state] > 0 ? state : null;
 
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
@@ -136,7 +146,8 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
       await refresh();
       notify({ tone: 'ok', title: t(sign ? 'tag.created_signed' : 'tag.created', { tag: label }) });
     });
-  const send = usePushTags(project);
+  const remote = server.data?.remote ?? undefined;
+  const send = usePushTags(project, remote);
   const push = async (names: string[]) => {
     if (!(await send(names))) return false;
     await server.reload();
@@ -145,7 +156,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
   };
   const bring = async (names: string[]) => {
     const done = await rehearse({
-      plan: { does: 'fetch_tags', names },
+      plan: { does: 'fetch_tags', names, remote },
       question: {
         title: one(names, 'tag.fetch_title', 'tag.fetch_many'),
         lines: [t('tag.fetch_text')],
@@ -154,14 +165,17 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
         easy: true,
       },
       nothing: t('tag.fetch_nothing'),
-      act: (headers) => api.post(`${base}/fetch`, { names }, headers),
+      act: (headers) => api.post(`${base}/fetch`, { names, remote }, headers),
     });
     if (!done) return false;
     await refresh();
     notify({ tone: 'ok', title: one(names, 'tag.fetched', 'tag.fetched_many') });
     return true;
   };
-  const check = useCallback(() => void run('check', server.reload), [run, server.reload]);
+  const check = useCallback(
+    () => void run('check', () => Promise.all([remotes.reload(), server.reload()])),
+    [run, remotes.reload, server.reload],
+  );
   return {
     project,
     tags,
@@ -172,6 +186,11 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     only,
     show,
     server,
+    remotes,
+    compareWith: (name: string) => {
+      localStorage.setItem(REMOTE + project.id, name);
+      keep(name);
+    },
     /** Asks the server again. */
     check,
     signatures,

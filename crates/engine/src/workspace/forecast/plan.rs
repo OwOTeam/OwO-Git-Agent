@@ -68,11 +68,16 @@ pub enum Plan {
     SignTag {
         name: String,
     },
+    /// To and from the main remote if none is named.
     PushTags {
         names: Vec<String>,
+        #[serde(default)]
+        remote: Option<String>,
     },
     FetchTags {
         names: Vec<String>,
+        #[serde(default)]
+        remote: Option<String>,
     },
     /// On GitHub, it is sent there right away.
     CommitWiki {
@@ -100,6 +105,12 @@ impl Plan {
             self,
             Plan::Push { .. } | Plan::PushTags { .. } | Plan::DeleteRemoteBranch { .. }
         )
+    }
+
+    /// Its trial only asks the remote. That takes time and changes nothing
+    /// here, so committing can go on meanwhile.
+    pub(super) fn only_asks(&self) -> bool {
+        self.sends_only() || matches!(self, Plan::Prune { .. } | Plan::FetchTags { .. })
     }
 
     /// The kind for which the user can switch previews off.

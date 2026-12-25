@@ -46,8 +46,20 @@ async fn create(
     DONE
 }
 
-async fn remote_tags(State(app): State<App>, Path(id): Path<String>) -> Reply<ServerTags> {
-    reply(app.workspace.server_tags(&id).await?)
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Which {
+    /// The main one if none is named.
+    remote: Option<String>,
+}
+
+async fn remote_tags(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<Which>,
+) -> Reply<ServerTags> {
+    let found = app.workspace.server_tags(&id, query.remote.as_deref());
+    reply(found.await?)
 }
 
 /// Not in the path, because names of tags contain slashes.
@@ -100,6 +112,8 @@ async fn restore(
 #[serde(deny_unknown_fields)]
 struct PushTags {
     names: Vec<String>,
+    #[serde(default)]
+    remote: Option<String>,
     /// The user has seen the warning.
     #[serde(default)]
     allow_unsigned: bool,
@@ -117,6 +131,7 @@ async fn push(
         .push_tags(
             &id,
             &body.names,
+            body.remote.as_deref(),
             body.allow_unsigned,
             &body.accepted,
             seen.state(),
@@ -129,6 +144,8 @@ async fn push(
 #[serde(deny_unknown_fields)]
 struct FetchTags {
     names: Vec<String>,
+    #[serde(default)]
+    remote: Option<String>,
 }
 
 async fn fetch(
@@ -138,7 +155,7 @@ async fn fetch(
     Json(body): Json<FetchTags>,
 ) -> Done {
     app.workspace
-        .fetch_tags(&id, &body.names, seen.state())
+        .fetch_tags(&id, &body.names, body.remote.as_deref(), seen.state())
         .await?;
     DONE
 }

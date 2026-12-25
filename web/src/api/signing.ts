@@ -40,7 +40,7 @@ export interface ServerTag extends TagObject {
 
 /** What is known about the tags on the server. */
 export interface ServerTags {
-  /** Null if the project has no remote. */
+  /** Null if the project has none, or several and none is the main one. */
   remote: string | null;
   tags: ServerTag[];
   /** When the server gave this answer. Null if it never did. */

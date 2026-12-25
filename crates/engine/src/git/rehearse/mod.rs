@@ -121,7 +121,7 @@ impl Git {
         // A pull is a fetch, and then a merge or a rebase of what came.
         let mut start = before.clone();
         if operation == Effect::Does(Operation::Pull) {
-            let (now, fails) = self.fetched(&[], &before).await?;
+            let (now, fails) = self.fetched(&[], None, &before).await?;
             if fails.is_some() {
                 return Ok(Some(Rehearsal {
                     fails: fails.map(|refused| refused.detail),

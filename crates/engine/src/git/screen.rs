@@ -95,9 +95,13 @@ impl Git {
         Ok(sink.0.finish())
     }
 
-    /// The commits that a push sends for the first time. `None` stands for the
-    /// branch in use.
-    pub async fn screen_unpushed(&self, tags: Option<&[String]>) -> Result<Report> {
+    /// The commits that a push sends for the first time. `None` instead of tags
+    /// stands for the branch in use, and instead of a remote for the main one.
+    pub async fn screen_unpushed(
+        &self,
+        tags: Option<&[String]>,
+        remote: Option<&str>,
+    ) -> Result<Report> {
         let names = match tags {
             Some(tags) => tags.iter().map(|tag| format!("refs/tags/{tag}")).collect(),
             None => match self.resolve("HEAD").await {
@@ -105,22 +109,25 @@ impl Git {
                 Err(_) => return Ok(Report::default()),
             },
         };
-        let remote = self.default_remote().await.ok();
+        let remote = self.chosen_remote(remote).await.ok();
         self.screen_new(names, remote.as_deref()).await
     }
 
-    async fn screen_new(&self, mut names: Vec<String>, remote: Option<&str>) -> Result<Report> {
-        // Without a remote, the whole history is new to the other side.
-        if let Some(remote) = remote {
-            names.extend(["--not".to_owned(), format!("--remotes={remote}")]);
-        }
+    async fn screen_new(&self, names: Vec<String>, remote: Option<&str>) -> Result<Report> {
         let mut args = vec!["log", "--no-show-signature", "--format=%x00%H"];
         args.extend(PATCH);
         // A merge can have lines that neither side had.
         args.push("--diff-merges=remerge");
-        args.extend(names.iter().map(String::as_str));
+        // Thousands of tags would be too long for the command line of Windows.
+        args.push("--stdin");
+        // Without a remote, the whole history is new to the other side.
+        let known = remote.map(|remote| format!("--remotes={remote}"));
+        if let Some(known) = &known {
+            args.extend(["--not", known]);
+        }
         args.push("--");
-        self.screen(&args).await
+        self.screen_with(&args, Some(names.join("\n").as_bytes()))
+            .await
     }
 
     /// What a command of an agent or a model would commit or push. Rather more
@@ -204,8 +211,12 @@ impl Git {
     }
 
     async fn screen(&self, args: &[&str]) -> Result<Report> {
+        self.screen_with(args, None).await
+    }
+
+    async fn screen_with(&self, args: &[&str], input: Option<&[u8]>) -> Result<Report> {
         let mut sink = Sink::default();
-        self.stream(args, None, &mut sink).await?;
+        self.stream(args, input, &mut sink).await?;
         Ok(sink.0.finish())
     }
 }

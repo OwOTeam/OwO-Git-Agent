@@ -35,6 +35,19 @@ pub fn parse_remote_tags(output: &[u8]) -> Vec<RemoteTag> {
     tags
 }
 
+/// The rules of `git check-ref-format` for the name of a tag. Asking Git takes
+/// one program for each name, and there can be thousands.
+pub fn is_tag_name(name: &str) -> bool {
+    let odd = |c: char| c.is_ascii_control() || " ~^:?*[\\".contains(c);
+    let part = |part: &str| !part.is_empty() && !part.starts_with('.') && !part.ends_with(".lock");
+    !name.starts_with('-')
+        && !name.ends_with('.')
+        && !name.contains("..")
+        && !name.contains("@{")
+        && !name.contains(odd)
+        && name.split('/').all(part)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -50,5 +63,18 @@ mod tests {
             .collect();
         assert_eq!(short, [("light", "aa", "aa"), ("release/v1", "bb", "cc")]);
         assert!(parse_remote_tags(b"").is_empty());
+    }
+
+    #[test]
+    fn knows_the_names_that_git_allows() {
+        for name in ["v1", "release/v1.2", "a-b_c+d", "日本", "@", "a.lock.b"] {
+            assert!(is_tag_name(name), "{name}");
+        }
+        for name in [
+            "", "-d", "a..b", "a b", "a:b", "a^", "a~1", "a?", "a*", "[a", "a\\b", "a.", ".a",
+            "a/.b", "a.lock", "a.lock/b", "/a", "a/", "a//b", "a@{1}", "a\u{7f}", "a\nb",
+        ] {
+            assert!(!is_tag_name(name), "{name}");
+        }
     }
 }

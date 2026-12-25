@@ -3,9 +3,13 @@
 
 mod common;
 
+use std::time::Duration;
+
 use common::TestRepo;
+use owo_git_domain::remote_tag::is_tag_name;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{ServerTags, Workspace};
+use serde_json::json;
 
 struct World {
     repo: TestRepo,
@@ -29,12 +33,14 @@ impl World {
     }
 
     async fn ask(&self) -> ServerTags {
-        self.workspace.server_tags(&self.id).await.unwrap()
+        self.workspace.server_tags(&self.id, None).await.unwrap()
     }
 
     async fn fetch(&self, name: &str) -> owo_git_engine::Result<()> {
         let names = [name.to_owned()];
-        self.workspace.fetch_tags(&self.id, &names, None).await
+        self.workspace
+            .fetch_tags(&self.id, &names, None, None)
+            .await
     }
 }
 
@@ -81,12 +87,15 @@ async fn says_which_commit_a_tag_on_the_server_marks() {
     assert_eq!(first.subject.as_deref(), Some("base"));
     assert_eq!(second.subject, None);
 
+    repo.git(&["fetch", "-q", "origin", "refs/tags/light"]);
+    let note = repo.read(".git/FETCH_HEAD");
     world.fetch("v2").await.unwrap();
     assert_eq!(
         world.ask().await.tags[2].subject.as_deref(),
         Some("feat: theirs")
     );
     // Neither the branch nor the note of the last fetch moved.
+    assert_eq!(repo.read(".git/FETCH_HEAD"), note);
     assert_eq!(repo.head(), head);
     assert!(
         !repo
@@ -123,7 +132,7 @@ async fn a_tag_that_is_here_is_never_replaced() {
             "{bad}"
         );
     }
-    let none = world.workspace.fetch_tags(&world.id, &[], None).await;
+    let none = world.workspace.fetch_tags(&world.id, &[], None, None).await;
     assert_eq!(none.unwrap_err().code, "bad_request");
 }
 
@@ -169,4 +178,141 @@ async fn without_an_answer_the_last_one_is_shown_with_its_time() {
     assert!(kept.contains("v1"));
     std::fs::write(&file, "{").unwrap();
     assert!(world.ask().await.checked_at.is_none());
+}
+
+/// None of them is called `origin`, so nobody can guess which one is meant.
+#[tokio::test]
+async fn one_of_several_remotes_can_be_chosen() {
+    let repo = TestRepo::new();
+    let mine = repo.with_remote();
+    repo.git(&["config", "tag.gpgSign", "false"]);
+    repo.git(&["tag", "v1"]);
+    let theirs = repo.path.with_file_name("theirs.git");
+    let (from, to) = (mine.to_str().unwrap(), theirs.to_str().unwrap());
+    repo.git(&["clone", "-q", "--bare", from, to]);
+    repo.git(&["-c", "tag.gpgSign=false", "--git-dir", to, "tag", "v9"]);
+    repo.git(&["remote", "rename", "origin", "mine"]);
+    repo.git(&["remote", "add", "theirs", to]);
+    let world = World::of(repo).await;
+    assert_eq!(world.ask().await, ServerTags::default());
+
+    let look = async |remote| world.workspace.server_tags(&world.id, Some(remote)).await;
+    let found = look("theirs").await.unwrap();
+    assert_eq!(found.remote.as_deref(), Some("theirs"));
+    assert_eq!(names(&found), ["v9"]);
+    assert!(look("mine").await.unwrap().tags.is_empty());
+    assert_eq!(look("nobody").await.unwrap_err().code, "git_no_remote");
+
+    let id = &world.id;
+    let [own, other] = ["v1", "v9"].map(|name| [name.to_owned()]);
+    let fetched = world.workspace.fetch_tags(id, &other, Some("theirs"), None);
+    fetched.await.unwrap();
+    let pushed = world
+        .workspace
+        .push_tags(id, &own, Some("theirs"), true, &[], None);
+    pushed.await.unwrap();
+    assert_eq!(names(&look("theirs").await.unwrap()), ["v1", "v9"]);
+    assert!(look("mine").await.unwrap().tags.is_empty());
+}
+
+/// Nobody has to wait for the server to commit something meanwhile.
+#[tokio::test]
+async fn asking_the_server_leaves_the_project_free() {
+    let repo = TestRepo::new();
+    repo.with_remote();
+    repo.git(&["config", "tag.gpgSign", "false"]);
+    repo.git(&["tag", "v1"]);
+    repo.git(&["push", "-q", "origin", "v1"]);
+    repo.git(&["tag", "-d", "v1"]);
+    let world = World::of(repo).await;
+    let (_git, _busy) = world.workspace.git_exclusive(&world.id).await.unwrap();
+    let at_once = Duration::from_secs(20);
+    for plan in [
+        json!({ "does": "prune", "name": "origin" }),
+        json!({ "does": "fetch_tags", "names": ["v1"] }),
+    ] {
+        let name = plan.to_string();
+        let plan = serde_json::from_value(plan).unwrap();
+        let looked = world.workspace.forecast(&world.id, &plan);
+        let looked = tokio::time::timeout(at_once, looked).await;
+        assert!(matches!(looked, Ok(Ok(_))), "{name}: {looked:?}");
+    }
+    let fetched = tokio::time::timeout(at_once, world.fetch("v1")).await;
+    assert!(matches!(fetched, Ok(Ok(()))), "{fetched:?}");
+}
+
+#[tokio::test]
+async fn thousands_of_tags_take_a_few_commands() {
+    let repo = TestRepo::new();
+    let remote = repo.with_remote();
+    let all: Vec<String> = (0..1500).map(|at| format!("release/{at:04}")).collect();
+    let head = repo.head();
+    let lines: Vec<String> = all
+        .iter()
+        .map(|it| format!("{head} refs/tags/{it}"))
+        .collect();
+    let packed = format!(
+        "# pack-refs with: peeled fully-peeled sorted \n{}\n",
+        lines.join("\n")
+    );
+    std::fs::write(remote.join("packed-refs"), packed).unwrap();
+    let world = World::of(repo).await;
+    world
+        .workspace
+        .fetch_tags(&world.id, &all, None, None)
+        .await
+        .unwrap();
+    assert_eq!(world.repo.engine().tags().await.unwrap().len(), all.len());
+
+    let git = world.repo.engine();
+    let commands = git.words_to_push_tags(&all, None).await.unwrap();
+    assert!((2..10).contains(&commands.len()), "{}", commands.len());
+    let longest = commands.iter().map(|words| words.concat().len()).max();
+    assert!(longest < Some(20_000), "{longest:?}");
+    std::fs::write(remote.join("packed-refs"), "").unwrap();
+    let there = world.repo.git(&["ls-remote", "--tags", "origin"]);
+    assert_eq!(there, "");
+    let pushed = world
+        .workspace
+        .push_tags(&world.id, &all, None, true, &[], None);
+    pushed.await.unwrap();
+    assert_eq!(world.ask().await.tags.len(), all.len());
+}
+
+#[tokio::test]
+async fn names_are_judged_as_git_does() {
+    let repo = TestRepo::empty();
+    for name in [
+        "v1",
+        "release/v1.2",
+        "日本",
+        "@",
+        "a.lock.b",
+        "a+b",
+        "a..b",
+        "a b",
+        "a:b",
+        "a^",
+        "a~1",
+        "a?",
+        "a*",
+        "[a",
+        "a\\b",
+        "a.",
+        ".a",
+        "a/.b",
+        "a.lock",
+        "a.lock/b",
+        "a/",
+        "a//b",
+        "a@{1}",
+        "a\u{7f}",
+        "{a}",
+        "a/b.lock/c",
+        "ß|&;$",
+    ] {
+        let reference = format!("refs/tags/{name}");
+        let (allowed, _) = repo.try_git(&["check-ref-format", &reference]);
+        assert_eq!(is_tag_name(name), allowed, "{name}");
+    }
 }

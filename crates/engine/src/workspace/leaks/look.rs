@@ -193,7 +193,7 @@ impl Workspace {
             && let Ok(remote) = git.default_remote().await
         {
             let guard = self.remote_locks.wait(id).await;
-            let tags = git.remote_tags(true).await;
+            let tags = git.remote_tags(&remote, true).await;
             drop(guard);
             // Without a connection, the next look asks again.
             if let Ok(tags) = tags {

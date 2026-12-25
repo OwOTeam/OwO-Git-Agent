@@ -162,9 +162,63 @@ test('says when the server did not answer, and leaves out all of it without one'
   await expect(page.getByText('Only here')).toHaveCount(0);
 });
 
+test('asks which remote is meant, and asks the server again when remotes change', async ({ page, world, ui }) => {
+  const repo = world.repo('shop');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: first');
+  repo.git('tag', 'v1.0');
+  const [mine, theirs] = ['mine', 'theirs'].map((name) => join(world.folder, `${name}.git`)) as [string, string];
+  repo.git('clone', '-q', '--bare', '.', mine);
+  repo.git('tag', 'v1.1');
+  repo.git('clone', '-q', '--bare', '.', theirs);
+  await open(page, world, [repo]);
+  await tags(page, ui);
+  await expect(row(page, 'v1.1')).toBeVisible();
+  const compared = page.getByRole('group', { name: 'Compared with the server' });
+  await expect(compared).toHaveCount(0);
+
+  // Added somewhere else, for example in a terminal.
+  const look = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  repo.git('remote', 'add', 'mine', mine);
+  await look();
+  await expect(compared.getByText('Compared with mine')).toBeVisible();
+  await expect(row(page, 'v1.1').getByText('Only here')).toBeVisible();
+
+  repo.git('remote', 'add', 'theirs', theirs);
+  await look();
+  const which = compared.getByRole('combobox', { name: /^This project has several remotes/ });
+  await expect(which).toBeVisible();
+  await expect(page.getByText('Only here')).toHaveCount(0);
+  await check(page, `${ui}-tags-which-remote`);
+  await which.selectOption('theirs');
+  await expect(row(page, 'v1.1').getByText('In sync')).toBeVisible();
+  await compared.getByRole('combobox', { name: 'Compare with' }).selectOption('mine');
+  await expect(row(page, 'v1.1').getByText('Only here')).toBeVisible();
+  await check(page, `${ui}-tags-other-remote`);
+
+  // Remembered, and what is sent goes there.
+  await page.reload();
+  await tags(page, ui);
+  await expect(compared.getByRole('combobox', { name: 'Compare with' })).toHaveValue('mine');
+  if (ui === 'glass') await row(page, 'v1.1').getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Push v1.1' }).click();
+  await expect(dialog(page).getByText(mine)).toBeVisible();
+  await agree(page, 'Push');
+  await agree(page, 'Push unsigned');
+  await expect(row(page, 'v1.1').getByText('In sync')).toBeVisible();
+  expect(repo.git('--git-dir', mine, 'tag')).toBe('v1.0\nv1.1');
+
+  // Another address is another server.
+  repo.git('remote', 'set-url', 'mine', join(world.folder, 'nowhere.git'));
+  await look();
+  await expect(page.getByText(/^It has never answered before/)).toBeVisible();
+});
+
 test('looks right in every language and width', async ({ page, world, ui }) => {
   test.slow();
-  const { repo } = shop(world);
+  const { repo, remote } = shop(world);
+  // With a second one, there is a choice above the list.
+  repo.git('remote', 'add', 'a-remote-with-a-name-that-is-longer-than-a-phone-is-wide', remote);
   await open(page, world, [repo]);
   const words = {
     en: { view: 'Branches and backups', tags: 'Tags', sync: 'Sync tags', cancel: 'Cancel', back: 'Back' },

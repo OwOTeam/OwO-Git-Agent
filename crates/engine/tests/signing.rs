@@ -121,15 +121,15 @@ async fn an_unsigned_tag_is_held_back_until_it_is_signed_or_allowed() {
     assert!(tags.iter().all(|tag| tag.signature.is_none()));
 
     let names = ["release/v1".to_owned(), "light".to_owned()];
-    let error = git.push_tags(&names, false).await.unwrap_err();
+    let error = git.push_tags(&names, None, false).await.unwrap_err();
     assert_eq!(error.code, "tag_unsigned");
     assert_eq!(error.detail, "release/v1\nlight");
-    assert!(git.remote_tags(false).await.unwrap().is_empty());
+    assert!(git.remote_tags("origin", false).await.unwrap().is_empty());
 
     git.sign_tag("release/v1").await.unwrap();
-    git.push_tags(&names[..1], false).await.unwrap();
-    git.push_tags(&names[1..], true).await.unwrap();
-    assert_eq!(git.remote_tags(false).await.unwrap().len(), 2);
+    git.push_tags(&names[..1], None, false).await.unwrap();
+    git.push_tags(&names[1..], None, true).await.unwrap();
+    assert_eq!(git.remote_tags("origin", false).await.unwrap().len(), 2);
     let text = repo.git(&["cat-file", "tag", "release/v1"]);
     assert!(
         text.contains("First\n\n# not a comment\n-----BEGIN PGP"),
@@ -138,7 +138,7 @@ async fn an_unsigned_tag_is_held_back_until_it_is_signed_or_allowed() {
 
     // Signing after publishing gives another object, which is refused.
     git.sign_tag("light").await.unwrap();
-    let error = git.push_tags(&names[1..], false).await.unwrap_err();
+    let error = git.push_tags(&names[1..], None, false).await.unwrap_err();
     assert_eq!(error.code, "git_tag_on_remote");
 }
 

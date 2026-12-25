@@ -27,7 +27,7 @@ export interface Screening {
 /** What is about to happen. */
 export type Before =
   | { before: 'commit' | 'amend' | 'push' | 'push_wiki' }
-  | { before: 'push_tags'; names: string[] }
+  | { before: 'push_tags'; names: string[]; remote?: string }
   | { before: 'commit_wiki'; place: 'project' | 'github' }
   | { before: 'task'; task: string };
 

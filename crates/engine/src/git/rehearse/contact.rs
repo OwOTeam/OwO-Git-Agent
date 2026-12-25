@@ -56,8 +56,14 @@ impl Git {
     }
 
     /// What fetching would bring or take away.
-    pub async fn try_fetch(&self, words: &[String], before: &Moment) -> Result<Moment> {
-        match self.fetched(words, before).await? {
+    /// `input` are further names, if there are too many for the command line.
+    pub async fn try_fetch(
+        &self,
+        words: &[String],
+        input: Option<&str>,
+        before: &Moment,
+    ) -> Result<Moment> {
+        match self.fetched(words, input, before).await? {
             (after, None) => Ok(after),
             (_, Some(refused)) => Err(refused),
         }
@@ -68,7 +74,7 @@ impl Git {
         rest: &[String],
         before: Moment,
     ) -> Result<Rehearsal> {
-        let (after, fails) = self.fetched(rest, &before).await?;
+        let (after, fails) = self.fetched(rest, None, &before).await?;
         Ok(Rehearsal {
             fails: fails.map(|refused| refused.detail),
             ..self.compare_moments(&before, &after).await?
@@ -79,6 +85,7 @@ impl Git {
     pub(super) async fn fetched(
         &self,
         rest: &[String],
+        input: Option<&str>,
         before: &Moment,
     ) -> Result<(Moment, Option<EngineError>)> {
         // Git would set `origin/HEAD`, even with `--dry-run`.
@@ -96,7 +103,9 @@ impl Git {
         args.extend(rest[..end].iter().map(String::as_str));
         args.push("--dry-run");
         args.extend(rest[end..].iter().map(String::as_str));
-        let output = self.execute(&args, None, &[], Network::Foreground).await?;
+        let output = self
+            .execute(&args, input.map(str::as_bytes), &[], Network::Foreground)
+            .await?;
         let mut after = before.clone();
         if !output.status.success() {
             return Ok((after, Some(failure(&output))));

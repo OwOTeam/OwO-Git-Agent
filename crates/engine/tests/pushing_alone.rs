@@ -100,7 +100,7 @@ async fn a_tag_is_pushed_although_the_submodule_has_none() {
     let both = Both::new(SETTINGS[0]);
     both.project.git(&["-c", "tag.gpgsign=false", "tag", "v1"]);
     let git = both.project.engine();
-    git.push_tags(&["v1".to_owned()], true).await.unwrap();
+    git.push_tags(&["v1".to_owned()], None, true).await.unwrap();
     both.only_the_project_has("refs/tags/v1");
 }
 
@@ -191,7 +191,7 @@ async fn no_tag_goes_along_that_nobody_mentioned() {
     let git = repo.engine();
     git.push(PushMode::Normal).await.unwrap();
     assert_eq!(names_in(&repo, &remote), ["refs/heads/main"]);
-    git.push_tags(&["v1".to_owned()], true).await.unwrap();
+    git.push_tags(&["v1".to_owned()], None, true).await.unwrap();
     let both = ["refs/heads/main", "refs/tags/v1"];
     assert_eq!(names_in(&repo, &remote), both);
 

@@ -26,7 +26,7 @@ async fn carry_out(git: &Git, plan: &Plan) {
         Plan::DeleteBranch { name } => git.delete_branch(name, true).await,
         Plan::DeleteRemoteBranch { name } => git.delete_remote_branch(name).await,
         Plan::Prune { name } => git.prune_remote(name).await,
-        Plan::FetchTags { names } => git.fetch_tags(names).await,
+        Plan::FetchTags { names, remote } => git.fetch_tags(names, remote.as_deref()).await,
         Plan::Stash { message } => git.stash(message).await,
         Plan::Unstash { index } => git.unstash(*index).await.map(drop),
         Plan::Step { step } => git.step_operation(*step).await.map(drop),

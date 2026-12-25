@@ -2,14 +2,17 @@
 
 use std::collections::HashMap;
 
-use owo_git_domain::remote_tag::{RemoteTag, parse_remote_tags};
+use owo_git_domain::remote_tag::{RemoteTag, is_tag_name, parse_remote_tags};
 use owo_git_domain::signature::{TAG_FORMAT, Tag, parse_tags};
 use serde::Deserialize;
 
-use super::run::Network;
+use super::Git;
+use super::run::{Network, failure};
 use super::signature::check_ids;
-use super::{Git, check_revision};
 use crate::error::{EngineError, Result};
+
+/// Windows takes about 32,000 for a whole command.
+const MOST_LETTERS: usize = 16_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,7 +41,7 @@ impl Git {
     /// `tag.gpgSign` is overruled either way: the choice in the interface is
     /// what happens.
     pub async fn create_tag(&self, tag: &NewTag) -> Result<()> {
-        self.check_tag_name(&tag.name).await?;
+        check_tag_name(&tag.name)?;
         let target = tag.target.as_deref().unwrap_or("HEAD");
         let commit = self.resolve(target).await?;
         let message = tag.message.trim();
@@ -113,7 +116,7 @@ impl Git {
     }
 
     pub async fn restore_tag(&self, name: &str, id: &str) -> Result<()> {
-        self.check_tag_name(name).await?;
+        check_tag_name(name)?;
         check_ids(&[id.to_owned()])?;
         // The empty old value means: only if the tag does not exist.
         self.run(&["update-ref", &format!("refs/tags/{name}"), id, ""])
@@ -121,15 +124,23 @@ impl Git {
         Ok(())
     }
 
-    /// Tags the main remote already has. In the background, it never asks for a
+    /// The remote that is meant, or the main one.
+    pub async fn chosen_remote(&self, wanted: Option<&str>) -> Result<String> {
+        match wanted {
+            None => self.default_remote().await,
+            Some(name) if self.has_remote(name).await? => Ok(name.to_owned()),
+            Some(name) => Err(EngineError::new("git_no_remote", name)),
+        }
+    }
+
+    /// Tags a remote already has. In the background, it never asks for a
     /// password.
-    pub async fn remote_tags(&self, background: bool) -> Result<Vec<RemoteTag>> {
-        let remote = self.default_remote().await?;
+    pub async fn remote_tags(&self, remote: &str, background: bool) -> Result<Vec<RemoteTag>> {
         let network = match background {
             true => Network::Background,
             false => Network::Foreground,
         };
-        let args = ["ls-remote", "--tags", "--quiet", "--", &remote];
+        let args = ["ls-remote", "--tags", "--quiet", "--", remote];
         Ok(parse_remote_tags(&self.run_network(&args, network).await?))
     }
 
@@ -155,34 +166,51 @@ impl Git {
             .collect())
     }
 
-    /// Brings tags from the main remote. One that is here stays as it is.
-    pub async fn fetch_tags(&self, names: &[String]) -> Result<()> {
-        let words = self.words_to_fetch_tags(names).await?;
+    /// Brings tags from a remote. One that is here stays as it is.
+    pub async fn fetch_tags(&self, names: &[String], remote: Option<&str>) -> Result<()> {
+        let (words, input) = self.words_to_fetch_tags(names, remote).await?;
         let mut args = vec!["fetch", "--quiet"];
         args.extend(words.iter().map(String::as_str));
-        self.run_network(&args, Network::Foreground).await?;
-        Ok(())
+        let network = Network::Foreground;
+        let output = self
+            .execute(&args, Some(input.as_bytes()), &[], network)
+            .await?;
+        match output.status.success() {
+            true => Ok(()),
+            false => Err(failure(&output)),
+        }
     }
 
-    /// For `git fetch`. The time of `FETCH_HEAD` says when there were news of
-    /// all branches, so it is left alone.
-    pub async fn words_to_fetch_tags(&self, names: &[String]) -> Result<Vec<String>> {
+    /// For `git fetch`: the words, and what it reads. Thousands of names would
+    /// be too long for the command line of Windows. The time of `FETCH_HEAD`
+    /// says when there were news of all branches, so it is left alone.
+    pub async fn words_to_fetch_tags(
+        &self,
+        names: &[String],
+        remote: Option<&str>,
+    ) -> Result<(Vec<String>, String)> {
         if names.is_empty() {
             return Err(EngineError::code("bad_request"));
         }
-        let options = ["--no-tags", "--no-write-fetch-head", "--"];
-        let mut words = options.map(str::to_owned).to_vec();
-        words.push(self.default_remote().await?);
+        let mut input = String::new();
         for name in names {
-            self.check_tag_name(name).await?;
-            words.push(format!("refs/tags/{name}:refs/tags/{name}"));
+            check_tag_name(name)?;
+            input.push_str(&format!("refs/tags/{name}:refs/tags/{name}\n"));
         }
-        Ok(words)
+        let options = ["--no-tags", "--no-write-fetch-head", "--stdin", "--"];
+        let mut words = options.map(str::to_owned).to_vec();
+        words.push(self.chosen_remote(remote).await?);
+        Ok((words, input))
     }
 
     /// Sends tags. Without `allow_unsigned`, tags without a signature stop it:
     /// a published tag should not be replaced later.
-    pub async fn push_tags(&self, names: &[String], allow_unsigned: bool) -> Result<()> {
+    pub async fn push_tags(
+        &self,
+        names: &[String],
+        remote: Option<&str>,
+        allow_unsigned: bool,
+    ) -> Result<()> {
         if names.is_empty() {
             return Err(EngineError::code("bad_request"));
         }
@@ -196,29 +224,45 @@ impl Git {
         if !unsigned.is_empty() && !allow_unsigned {
             return Err(EngineError::new("tag_unsigned", unsigned.join("\n")));
         }
-        self.send(&self.words_to_push_tags(names).await?).await
+        for words in self.words_to_push_tags(names, remote).await? {
+            self.send(&words).await?;
+        }
+        Ok(())
     }
 
-    pub async fn words_to_push_tags(&self, names: &[String]) -> Result<Vec<String>> {
-        let mut words = vec!["--".to_owned(), self.default_remote().await?];
+    /// For `git push`, which reads no names. So there are several commands if
+    /// one would be too long for Windows.
+    pub async fn words_to_push_tags(
+        &self,
+        names: &[String],
+        remote: Option<&str>,
+    ) -> Result<Vec<Vec<String>>> {
+        let start = ["--".to_owned(), self.chosen_remote(remote).await?];
+        let mut all = Vec::new();
+        let (mut words, mut length) = (start.to_vec(), 0);
         for name in names {
-            check_revision(name)?;
-            words.push(format!("refs/tags/{name}:refs/tags/{name}"));
+            check_tag_name(name)?;
+            let word = format!("refs/tags/{name}:refs/tags/{name}");
+            if length + word.len() > MOST_LETTERS && length > 0 {
+                all.push(std::mem::replace(&mut words, start.to_vec()));
+                length = 0;
+            }
+            length += word.len() + 1;
+            words.push(word);
         }
-        Ok(words)
+        all.push(words);
+        Ok(all)
     }
 
     async fn tag(&self, name: &str) -> Result<Tag> {
         find(&self.tags().await?, name).cloned()
     }
+}
 
-    async fn check_tag_name(&self, name: &str) -> Result<()> {
-        let bad = || EngineError::new("git_bad_name", name);
-        check_revision(name).map_err(|_| bad())?;
-        self.run(&["check-ref-format", &format!("refs/tags/{name}")])
-            .await
-            .map_err(|_| bad())?;
-        Ok(())
+fn check_tag_name(name: &str) -> Result<()> {
+    match is_tag_name(name) {
+        true => Ok(()),
+        false => Err(EngineError::new("git_bad_name", name)),
     }
 }
 

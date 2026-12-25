@@ -165,7 +165,7 @@ impl Git {
         if operation == Operation::Pull {
             // What is there by now comes along, too.
             let before = self.moment().await?;
-            let (now, _) = self.fetched(&[], &before).await?;
+            let (now, _) = self.fetched(&[], None, &before).await?;
             for pointer in now.pointers {
                 note(pointer.name.as_bytes());
                 note(pointer.commit.as_bytes());

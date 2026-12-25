@@ -4159,13 +4159,22 @@
   },
   "/projects/{id}/tags/remote": {
    "get": {
-    "summary": "Tags of the main remote; without an answer the last one, with the reason",
+    "summary": "Tags of a remote; without an answer the last one, with the reason",
     "operationId": "getProjectsIdTagsRemote",
     "parameters": [
      {
       "name": "id",
       "in": "path",
       "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "remote",
+      "in": "query",
+      "required": false,
+      "description": "The main one if none is named",
       "schema": {
        "type": "string"
       }
@@ -4372,6 +4381,13 @@
           "items": {
            "type": "string"
           }
+         },
+         "remote": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Name of a remote. The main one if none is named"
          }
         }
        }
@@ -4424,6 +4440,13 @@
           "items": {
            "type": "string"
           }
+         },
+         "remote": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Name of a remote. The main one if none is named"
          }
         }
        }
@@ -13755,7 +13778,7 @@
        "string",
        "null"
       ],
-      "description": "Null if the project has no remote. Then nobody was asked"
+      "description": "Null if the project has none, or several and none is the main one"
      },
      "tags": {
       "type": "array",
@@ -19124,6 +19147,13 @@
      },
      "task": {
       "type": "string"
+     },
+     "remote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "For push_tags. The main one if none is named"
      }
     }
    },
@@ -19730,6 +19760,13 @@
         "items": {
          "type": "string"
         }
+       },
+       "remote": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Name of a remote. The main one if none is named"
        }
       }
      },
@@ -19752,6 +19789,13 @@
         "items": {
          "type": "string"
         }
+       },
+       "remote": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Name of a remote. The main one if none is named"
        }
       }
      },

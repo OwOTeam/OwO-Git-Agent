@@ -3,6 +3,7 @@
 /* Without a remote the answer comes at once, and nothing should flash up before it */
 .tag-sum__wait { animation: tag-sum-wait 0s 0.5s both; }
 @keyframes tag-sum-wait { from { visibility: hidden; } }
+.tag-sum__with { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; max-width: 100%; overflow-wrap: anywhere; }
 .tag-sum__when { display: flex; gap: 4px; align-items: center; }
 .tag-sum__problem, .tag-sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .tag-sum__parts { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }

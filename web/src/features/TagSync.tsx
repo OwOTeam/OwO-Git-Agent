@@ -35,10 +35,11 @@ export function TagStateLabel({ state }: { state: TagState | null }) {
 export function TagSummary({ state }: { state: Tags }) {
   const { t, ago, explain } = useI18n();
   const { Button, IconButton, Loading, Note, Problem, names } = useKit();
-  const { server, counts, only, rows, busy } = state;
+  const { server, remotes, counts, only, rows, busy } = state;
   const [open, setOpen] = useState(false);
   if (!server.data) {
     if (server.error) return <Problem error={server.error} onRetry={state.check} />;
+    if (remotes.error) return <Problem error={remotes.error} onRetry={remotes.reload} />;
     return (
       <div className="tag-sum__wait">
         <Loading label={t('tag.asking')} />
@@ -46,12 +47,13 @@ export function TagSummary({ state }: { state: Tags }) {
     );
   }
   const { remote, checked_at, problem } = server.data;
-  if (remote === null) return null;
+  if (remote === null && !remotes.data?.length) return null;
   const present = TAG_STATES.filter((one) => one !== 'unknown' && counts[one] > 0);
   const alike = present.length === 1 && present[0] === 'same';
   return (
     <div className="tag-sum" role="group" aria-label={t('tag.sync_state')}>
-      {problem ? (
+      <Other state={state} />
+      {remote === null ? null : problem ? (
         <Note>
           <span className="tag-sum__problem">
             <strong>{t('tag.unanswered')}</strong>
@@ -94,6 +96,26 @@ export function TagSummary({ state }: { state: Tags }) {
       )}
       {open && <SyncWindow state={state} onClose={() => setOpen(false)} />}
     </div>
+  );
+}
+
+/** Which remote this is about. With several, another one can be chosen. */
+function Other({ state }: { state: Tags }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  const all = state.remotes.data ?? [];
+  const remote = state.server.data?.remote ?? '';
+  if (all.length < 2) return remote && <p className={`tag-sum__with ${names.muted}`}>{t('tag.compared_with', { remote })}</p>;
+  return (
+    <label className="tag-sum__with">
+      {t(remote ? 'tag.compare_with' : 'tag.compare_choose')}
+      <select className={names.input} value={remote} onChange={(event) => state.compareWith(event.target.value)}>
+        {!remote && <option value="">{t('tag.compare_none')}</option>}
+        {all.map(({ name }) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    </label>
   );
 }
 

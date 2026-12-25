@@ -34,6 +34,9 @@ pub enum Before {
     Push,
     PushTags {
         names: Vec<String>,
+        /// The main one if none is named.
+        #[serde(default)]
+        remote: Option<String>,
     },
     CommitWiki {
         place: WikiPlace,
@@ -95,8 +98,11 @@ impl Workspace {
         let report = match before {
             Before::Commit => self.git(id)?.screen_staged(false).await,
             Before::Amend => self.git(id)?.screen_staged(true).await,
-            Before::Push => self.git(id)?.screen_unpushed(None).await,
-            Before::PushTags { names } => self.git(id)?.screen_unpushed(Some(names)).await,
+            Before::Push => self.git(id)?.screen_unpushed(None, None).await,
+            Before::PushTags { names, remote } => {
+                let git = self.git(id)?;
+                git.screen_unpushed(Some(names), remote.as_deref()).await
+            }
             Before::CommitWiki { place } => {
                 let shelf = self.shelf(id, *place).await?;
                 shelf.git.screen_folder(&shelf.folder).await
@@ -107,7 +113,7 @@ impl Workspace {
                 if !shelf.git.path().join(".git").exists() {
                     return Ok(Screening::default());
                 }
-                shelf.git.screen_unpushed(None).await
+                shelf.git.screen_unpushed(None, None).await
             }
             Before::Task { task } => match self.task_tree(id, task)? {
                 Some(folder) => Git::new(folder).screen_folder("").await,
