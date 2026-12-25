@@ -44,7 +44,7 @@ const PRODUCT_REPOSITORIES: usize = 4;
 
 impl Workspace {
     /// Agents whose conversations the user lets this program read.
-    fn allowed_agents(&self) -> Vec<Agent> {
+    pub(super) fn allowed_agents(&self) -> Vec<Agent> {
         let settings = self.settings();
         let answers = [
             (Agent::Claude, settings.read_claude),

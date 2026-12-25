@@ -1,6 +1,7 @@
 //! Reads everything agents did, for `domain/work`. The board needs far less, so
 //! this is a second way through the same files, taken only for conversations
-//! somebody looks at. What was read stays in memory until the file changes.
+//! somebody looks at. What was read stays in memory, and only what is new in a
+//! file is read ([`super::follow`]).
 //!
 //! The formats are internal to the agents. Whatever is not understood is left
 //! out, and nothing that was said gets into the log of this program.
@@ -21,11 +22,73 @@ use owo_git_domain::work::record::{Closing, Ending, Log, Words};
 use owo_git_domain::work::{Act, End, What};
 use serde_json::Value;
 
+use super::follow::Kept;
 use super::opened::Opened;
 use super::{Entry, Library, PARALLEL_FILES, blocking, entry, transcript};
 use crate::error::{EngineError, Result};
 
-pub(super) type Logs = Mutex<HashMap<PathBuf, (Entry, Arc<Log>)>>;
+/// What was read so far.
+#[derive(Default)]
+pub(super) struct Logs {
+    claude: Kept<claude::Reader, Arc<Log>>,
+    codex: Kept<codex::Reader, Arc<Log>>,
+    /// What helpers are for, by the file that says it. It is written once.
+    titles: Mutex<HashMap<PathBuf, String>>,
+}
+
+impl Logs {
+    pub fn forget(&self, path: &Path) {
+        self.claude.forget(path);
+        self.codex.forget(path);
+    }
+
+    fn known(&self, entry: &Entry) -> Option<Arc<Log>> {
+        match entry.agent {
+            Agent::Claude => self.claude.known(entry),
+            Agent::Codex => self.codex.known(entry),
+        }
+    }
+
+    fn read(&self, entry: &Entry, actor: &str, helps: bool) -> std::io::Result<Arc<Log>> {
+        match entry.agent {
+            Agent::Claude => self.claude.read(
+                entry,
+                claude::Reader::new(actor, helps),
+                |reader, line| {
+                    reader.line(line);
+                    true
+                },
+                |reader| Arc::new(reader.finish()),
+            ),
+            Agent::Codex => self.codex.read(
+                entry,
+                codex::Reader::new(actor),
+                |reader, line| {
+                    reader.line(line);
+                    true
+                },
+                |reader| Arc::new(reader.finish()),
+            ),
+        }
+    }
+
+    /// Empty if nobody wrote it down.
+    fn title(&self, file: PathBuf) -> String {
+        let lock = || self.titles.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(title) = lock().get(&file) {
+            return title.clone();
+        }
+        let about = std::fs::read_to_string(&file).unwrap_or_default();
+        let about: Value = serde_json::from_str(&about).unwrap_or_default();
+        let title = ["description", "agentType"];
+        let title = title.iter().find_map(|name| about[*name].as_str());
+        let title = title.unwrap_or_default().to_owned();
+        if !title.is_empty() {
+            lock().insert(file, title.clone());
+        }
+        title
+    }
+}
 
 /// Folders in folders are followed so far below a conversation.
 const DEPTH: usize = 4;
@@ -65,6 +128,7 @@ impl Library {
             wanted.push((known.entry, found));
         }
         let root = self.places.claude.clone();
+        let logs = self.logs.clone();
         let mut wanted = blocking(move || {
             let opened = root.map(|root| Opened::read(&root));
             let mut all = Vec::new();
@@ -72,7 +136,7 @@ impl Library {
                 if found.agent == Agent::Claude {
                     let opened = opened.as_ref();
                     found.open = opened.and_then(|opened| opened.state(&found.id));
-                    all.extend(helpers(&entry.path, &found));
+                    all.extend(helpers(&entry.path, &found, &logs));
                 }
                 all.push((entry, found));
             }
@@ -83,16 +147,13 @@ impl Library {
         for group in wanted.chunks_mut(PARALLEL_FILES) {
             let mut tasks = Vec::new();
             for (entry, found) in group {
-                if let Some(log) = self.known_log(entry) {
+                if let Some(log) = self.logs.known(entry) {
                     found.log = log;
                     continue;
                 }
-                let (path, agent) = (entry.path.clone(), found.agent);
+                let (logs, file) = (self.logs.clone(), entry.clone());
                 let (id, helps) = (found.id.clone(), found.helps.is_some());
-                let read = move || match agent {
-                    Agent::Claude => claude::read(&path, &id, helps),
-                    Agent::Codex => codex::read(&path, &id),
-                };
+                let read = move || logs.read(&file, &id, helps);
                 tasks.push((entry, found, tokio::task::spawn_blocking(read)));
             }
             for (entry, found, task) in tasks {
@@ -100,11 +161,7 @@ impl Library {
                     .await
                     .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
                 match log {
-                    Ok(log) => {
-                        found.log = Arc::new(log);
-                        let known = (entry.clone(), found.log.clone());
-                        self.lock_logs().insert(entry.path.clone(), known);
-                    }
+                    Ok(log) => found.log = log,
                     // One damaged or vanished file does not stop the others.
                     Err(error) => {
                         tracing::warn!(file = %entry.path.display(), %error, "record skipped");
@@ -131,29 +188,20 @@ impl Library {
             log: Arc::default(),
         };
         let wanted = id.to_owned();
+        let logs = self.logs.clone();
         let read = move || {
-            let mut all = helpers(&known.entry.path, &of).into_iter();
+            let mut all = helpers(&known.entry.path, &of, &logs).into_iter();
             let (entry, found) = all.find(|(_, found)| found.id == wanted)?;
             Some((found.title, transcript::read(&entry.path, agent, true)))
         };
         let (title, said) = blocking(read).await?.ok_or_else(unknown)?;
         Ok((title, said?))
     }
-
-    fn known_log(&self, entry: &Entry) -> Option<Arc<Log>> {
-        let logs = self.lock_logs();
-        let (known, log) = logs.get(&entry.path)?;
-        (known == entry).then(|| log.clone())
-    }
-
-    fn lock_logs(&self) -> std::sync::MutexGuard<'_, HashMap<PathBuf, (Entry, Arc<Log>)>> {
-        self.logs.lock().unwrap_or_else(PoisonError::into_inner)
-    }
 }
 
 /// Claude Code keeps the record of every helper next to its conversation, in
 /// `<conversation>/subagents/agent-<id>.jsonl`.
-fn helpers(talk: &Path, of: &Found) -> Vec<(Entry, Found)> {
+fn helpers(talk: &Path, of: &Found, logs: &Logs) -> Vec<(Entry, Found)> {
     let mut files = Vec::new();
     collect(
         &talk.with_extension("").join("subagents"),
@@ -163,14 +211,11 @@ fn helpers(talk: &Path, of: &Found) -> Vec<(Entry, Found)> {
     let helper = |path: PathBuf| {
         let name = path.file_stem()?.to_str()?;
         let id = name.strip_prefix("agent-")?;
-        let about = std::fs::read_to_string(path.with_file_name(format!("{name}.meta.json")));
-        let about: Value = serde_json::from_str(&about.unwrap_or_default()).unwrap_or_default();
-        let title = ["description", "agentType"];
-        let title = title.iter().find_map(|name| about[*name].as_str());
+        let title = logs.title(path.with_file_name(format!("{name}.meta.json")));
         let found = Found {
             id: format!("{}:{id}", of.id),
             helps: Some(of.id.clone()),
-            title: title.unwrap_or_default().to_owned(),
+            title,
             open: None,
             ..of.clone()
         };
@@ -195,7 +240,7 @@ fn collect(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) {
 
 /// The acts of one file. A record has one line for the beginning of a tool and
 /// another one for its end.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Acts {
     all: Vec<Act>,
     calls: HashMap<String, usize>,
@@ -241,7 +286,7 @@ impl Acts {
 }
 
 /// Collects what was said, and where the agent came to rest.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Course {
     words: Words,
     endings: Vec<Ending>,

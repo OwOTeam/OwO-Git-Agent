@@ -5,8 +5,10 @@
 //! gets into the log.
 
 mod around;
+mod seen;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use owo_git_domain::board::{Agent, Stage, title};
 use owo_git_domain::time::seconds;
@@ -23,6 +25,7 @@ use owo_git_domain::work::{Act, End, What};
 use serde::Serialize;
 
 use around::{chosen, watch_others};
+pub(super) use seen::LastSeen;
 
 use super::board::now_seconds;
 use super::work::NamedCommit;
@@ -86,7 +89,7 @@ pub struct DeskPage {
 struct Seated<'a> {
     played: &'a Played,
     chief: Option<&'a str>,
-    is_open: bool,
+    is_open: Option<bool>,
     spells: Vec<Spell>,
     items: Vec<Item>,
 }
@@ -114,7 +117,8 @@ impl Workspace {
     pub async fn desks(&self, id: &str, since: &str) -> Result<DesksView> {
         let since = seconds(since).ok_or_else(|| EngineError::new("bad_request", "since"))?;
         // The commands of a week say how long one usually takes.
-        let played = self.lately_at_work(id, Lately::Week).await?.played;
+        let played = Arc::new(self.lately_at_work(id, Lately::Week).await?.played);
+        self.seen.keep(id, self.allowed_agents(), &played);
         let now = now_seconds();
         let (tickets, runs) = self.line_of_work(now);
         let acts = || {
@@ -127,7 +131,7 @@ impl Workspace {
         let calls: BTreeMap<&str, &Act> = acts().filter_map(|(_, act)| called(act)).collect();
 
         let mut seated: Vec<Seated> = Vec::new();
-        for one in &played {
+        for one in played.iter() {
             let seat = Seat {
                 played: one,
                 call: calls.get(&one.actor.id[..]).copied(),
@@ -140,7 +144,7 @@ impl Workspace {
             seated.push(Seated {
                 played: one,
                 chief: chief(one),
-                is_open: one.actor.presence != Presence::Quiet,
+                is_open: one.actor.presence.is_open(one.actor.agent),
                 spells: spells(&seat),
                 items: items(&one.acts, &stays, &habits),
             });
@@ -160,7 +164,10 @@ impl Workspace {
         }
         let git = self.git(&self.project_id(id))?;
         let branches = git.branch_names().await?;
-        events.extend(self.merged(&git, &seated, &branches, since).await?);
+        events.extend(
+            self.merged(&git, &seated, &played, &branches, since)
+                .await?,
+        );
         wanted.extend(self.clashes(id, &played, &seated, now).await?);
 
         let ids: BTreeSet<&str> = seated.iter().map(Seated::id).collect();
@@ -189,7 +196,11 @@ impl Workspace {
     /// What was said at one of them since a moment.
     pub async fn desk(&self, id: &str, agent: Agent, actor: &str, since: &str) -> Result<DeskPage> {
         let from = seconds(since).ok_or_else(|| EngineError::new("bad_request", "since"))?;
-        let played = self.lately_at_work(id, Lately::Week).await?.played;
+        // The page has just asked for all desks. The card shows the same.
+        let played = match self.seen.get(id, &self.allowed_agents()) {
+            Some(played) => played,
+            None => Arc::new(self.lately_at_work(id, Lately::Week).await?.played),
+        };
         let is_it = |one: &&Played| one.actor.agent == agent && one.actor.id == actor;
         let own = played
             .iter()
@@ -198,7 +209,7 @@ impl Workspace {
         let is_new = |at: &str| seconds(at).is_some_and(|at| at >= from);
 
         let mut letters = BTreeMap::new();
-        for one in &played {
+        for one in played.iter() {
             for act in one.acts.iter().filter(|act| is_new(&act.from)) {
                 let (What::Started { whom, .. } | What::Told { whom }) = &act.what else {
                     continue;

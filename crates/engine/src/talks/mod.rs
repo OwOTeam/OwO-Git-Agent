@@ -7,6 +7,7 @@
 
 mod claude;
 mod codex;
+mod follow;
 mod lines;
 mod log;
 mod opened;
@@ -31,6 +32,7 @@ use serde::Serialize;
 
 use crate::error::{EngineError, Result};
 use crate::store::Home;
+use follow::Kept;
 use places::Places;
 
 pub use log::Found;
@@ -112,7 +114,18 @@ pub struct Library {
     places: Places,
     known: Mutex<HashMap<PathBuf, Known>>,
     /// What the agents did, for the files somebody asked about.
-    logs: log::Logs,
+    logs: Arc<log::Logs>,
+    /// How far the board has read which file.
+    read: Arc<Read>,
+}
+
+/// The folder of a conversation, and what the board shows of it.
+type Made = (PathBuf, Option<Arc<Talk>>);
+
+#[derive(Default)]
+struct Read {
+    claude: Kept<claude::Reader, Made>,
+    codex: Kept<codex::Reader, Made>,
 }
 
 impl Library {
@@ -120,7 +133,8 @@ impl Library {
         Library {
             places: Places::locate(home),
             known: Mutex::default(),
-            logs: Mutex::default(),
+            logs: Arc::default(),
+            read: Arc::default(),
         }
     }
 
@@ -161,7 +175,10 @@ impl Library {
                     Some(known) => talks.push(known),
                     None => {
                         let (entry, wanted) = (entry.clone(), wanted.to_vec());
-                        tasks.push(tokio::task::spawn_blocking(move || read(entry, &wanted)));
+                        let kept = self.read.clone();
+                        tasks.push(tokio::task::spawn_blocking(move || {
+                            kept.read(entry, &wanted)
+                        }));
                     }
                 }
             }
@@ -292,21 +309,38 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
     result.map_err(|error| EngineError::new("io_failed", error.to_string()))
 }
 
-fn read(entry: Entry, wanted: &[Place]) -> Option<Known> {
-    let result = match entry.agent {
-        Agent::Claude => claude::read(&entry.path, wanted),
-        Agent::Codex => codex::read(&entry.path, wanted),
-    };
-    match result {
-        Ok((folder, talk)) => Some(Known {
-            whole: may_belong(Some(&folder), wanted),
-            entry,
-            folder,
-            talk: talk.map(Arc::new),
-        }),
-        Err(error) => {
-            tracing::warn!(file = %entry.path.display(), %error, "conversation skipped");
-            None
+impl Read {
+    fn forget(&self, path: &Path) {
+        self.claude.forget(path);
+        self.codex.forget(path);
+    }
+
+    fn read(&self, entry: Entry, wanted: &[Place]) -> Option<Known> {
+        let result = match entry.agent {
+            Agent::Claude => self.claude.read(
+                &entry,
+                claude::Reader::default(),
+                |reader, line| claude::take(reader, line, wanted),
+                |reader| claude::made(reader, &entry.path),
+            ),
+            Agent::Codex => self.codex.read(
+                &entry,
+                codex::Reader::default(),
+                |reader, line| codex::take(reader, line, wanted),
+                |reader| codex::made(reader, &entry.path),
+            ),
+        };
+        match result {
+            Ok((folder, talk)) => Some(Known {
+                whole: may_belong(Some(&folder), wanted),
+                entry,
+                folder,
+                talk,
+            }),
+            Err(error) => {
+                tracing::warn!(file = %entry.path.display(), %error, "conversation skipped");
+                None
+            }
         }
     }
 }

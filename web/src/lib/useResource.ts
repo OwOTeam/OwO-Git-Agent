@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toApiError, type ApiError } from '../api/client';
+import { UnderWay } from './underWay';
 
 export interface Resource<T> {
   data: T | undefined;
@@ -14,7 +15,8 @@ export const sameContent = (old: unknown, fresh: unknown) => JSON.stringify(old)
 /**
  * Loads data and keeps it fresh: every `interval` milliseconds while the
  * window is visible, and when it becomes visible again. An answer that arrives
- * after `key` changed is ignored. A `null` key loads nothing.
+ * after `key` changed is ignored. A `null` key loads nothing. As long as an
+ * answer has not come back, the clock does not ask again; `reload` does.
  *
  * With `same`, an answer that says nothing new is dropped. Everything made of
  * the old one stays as it is, instead of being drawn again every few seconds.
@@ -28,10 +30,12 @@ export function useResource<T>(
   const [state, setState] = useState<{ key: string | null; data?: T; error?: ApiError }>({ key: null });
   const current = useRef({ key, load, same });
   current.current = { key, load, same };
+  const underWay = useRef(new UnderWay());
 
   const reload = useCallback(async () => {
     const { key: started, load: run } = current.current;
     if (started === null) return;
+    const done = underWay.current.begin(started);
     try {
       const data = await run();
       if (current.current.key !== started) return;
@@ -45,6 +49,8 @@ export function useResource<T>(
         // Old data stays visible next to the error.
         setState((old) => ({ key: started, data: old.key === started ? old.data : undefined, error: toApiError(error) }));
       }
+    } finally {
+      done();
     }
   }, []);
 
@@ -52,7 +58,7 @@ export function useResource<T>(
     void reload();
     if (!interval) return;
     const refresh = () => {
-      if (document.visibilityState === 'visible') void reload();
+      if (document.visibilityState === 'visible' && !underWay.current.has(current.current.key)) void reload();
     };
     const timer = setInterval(refresh, interval);
     document.addEventListener('visibilitychange', refresh);

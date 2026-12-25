@@ -140,6 +140,7 @@ pub struct Workspace {
     /// Settings files of agents are changed one at a time.
     skill_lock: tokio::sync::Mutex<()>,
     boards: board::Boards,
+    seen: desks::LastSeen,
     /// Program that opens conversations in the Claude app.
     claude: std::path::PathBuf,
     terminals: terminals::Terminals,
@@ -193,6 +194,7 @@ impl Workspace {
             skill_places: skills::SkillPlaces::new(&home),
             skill_lock: tokio::sync::Mutex::default(),
             boards: board::Boards::new(&home),
+            seen: desks::LastSeen::default(),
             claude: talk::locate_claude(),
             terminals: terminals::Terminals::default(),
             ledger: Ledger::open(&home)?,

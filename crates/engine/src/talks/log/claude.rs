@@ -1,8 +1,6 @@
 //! Claude Code: what a conversation or a helper did.
 
 use std::collections::HashMap;
-use std::io;
-use std::path::Path;
 
 use owo_git_domain::work::commits::{Made, made};
 use owo_git_domain::work::links::Dispatch;
@@ -12,29 +10,29 @@ use owo_git_domain::work::spent::Spent;
 use owo_git_domain::work::{Act, End, What};
 use serde_json::Value;
 
-use super::super::each_line_of;
 use super::super::lines::trouble;
 use super::super::tasks::TaskList;
 use super::super::words::{self, Words, letter, notice};
 use super::{Acts, Course, is_full, texts, tools};
 
-/// `helps` is true for the file of a helper, where every line is marked as a
-/// side of the conversation.
-pub fn read(path: &Path, actor: &str, helps: bool) -> io::Result<Log> {
-    let mut reader = Reader {
-        actor: actor.to_owned(),
-        helps,
-        ..Reader::default()
-    };
-    each_line_of(path, |line| {
+impl Reader {
+    /// `helps` is true for the file of a helper, where every line is marked as a
+    /// side of the conversation.
+    pub fn new(actor: &str, helps: bool) -> Self {
+        Reader {
+            actor: actor.to_owned(),
+            helps,
+            ..Reader::default()
+        }
+    }
+
+    pub fn line(&mut self, line: &str) {
         if is_useful(line)
             && let Ok(event) = serde_json::from_str::<Value>(line)
         {
-            reader.take(&event);
+            self.take(&event);
         }
-        true
-    })?;
-    Ok(reader.finish())
+    }
 }
 
 fn is_useful(line: &str) -> bool {
@@ -46,8 +44,8 @@ fn is_useful(line: &str) -> bool {
     signs.iter().any(|sign| line.contains(sign))
 }
 
-#[derive(Default)]
-struct Reader {
+#[derive(Default, Clone)]
+pub struct Reader {
     actor: String,
     helps: bool,
     log: Log,
@@ -291,7 +289,7 @@ impl Reader {
         }
     }
 
-    fn finish(mut self) -> Log {
+    pub fn finish(mut self) -> Log {
         self.log.step = self.tasks.running().map(str::to_owned);
         self.log.acts = self.acts.all;
         self.course.write(&mut self.log);

@@ -1,7 +1,7 @@
 //! Claude Code: one JSON line per event in `projects/<folder>/<session>.jsonl`.
 
-use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use owo_git_domain::board::trash::{Cause, Course};
 use owo_git_domain::board::{Agent, Ask, Offer, Talk};
@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::lines::{Content, Line, Message, is_useful};
 use super::tasks::TaskList;
 use super::words::{self, Words};
-use super::{Entry, Place, each_line, entry, may_belong, open};
+use super::{Entry, Place, entry, may_belong};
 
 /// Longer folder names are cut by Claude Code and end in a check sum.
 const NAME_CHARS: usize = 180;
@@ -55,23 +55,24 @@ fn folder_name(folder: &Path) -> String {
     name.take(NAME_CHARS).collect()
 }
 
-pub fn read(path: &Path, wanted: &[Place]) -> io::Result<(PathBuf, Option<Talk>)> {
-    let mut reader = Reader::default();
-    each_line(open(path)?, |line| {
-        if is_useful(line)
-            && let Ok(line) = serde_json::from_str::<Line>(line)
-        {
-            reader.take(line);
-        }
-        may_belong(reader.folder.as_deref(), wanted)
-    })?;
-    let id = path.file_stem().unwrap_or_default().to_string_lossy();
-    let folder = reader.folder.take().unwrap_or_default();
-    Ok((folder, reader.finish(&id)))
+/// Returns whether reading on is worth it.
+pub fn take(reader: &mut Reader, line: &str, wanted: &[Place]) -> bool {
+    if is_useful(line)
+        && let Ok(line) = serde_json::from_str::<Line>(line)
+    {
+        reader.take(line);
+    }
+    may_belong(reader.folder.as_deref(), wanted)
 }
 
-#[derive(Default)]
-struct Reader {
+pub fn made(mut reader: Reader, path: &Path) -> (PathBuf, Option<Arc<Talk>>) {
+    let id = path.file_stem().unwrap_or_default().to_string_lossy();
+    let folder = reader.folder.take().unwrap_or_default();
+    (folder, reader.finish(&id).map(Arc::new))
+}
+
+#[derive(Default, Clone)]
+pub struct Reader {
     folder: Option<PathBuf>,
     custom_title: String,
     ai_title: String,

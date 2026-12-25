@@ -3,6 +3,7 @@ import type { JobCategory } from '../api/work';
 import { useI18n } from '../i18n';
 import type { ItemLook } from '../lib/desks';
 import { modelName } from '../lib/modelName';
+import { momentText } from '../lib/moment';
 import { AGENT_NAMES } from './agents';
 import { talkName } from './cardWords';
 
@@ -12,7 +13,6 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** Everything a desk says, in the language of the user. */
 export function useDeskWords(desks: Desk[]) {
   const { t, span, language } = useI18n();
-  const hours = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' });
   /** Whole minutes: seconds would change all the time. In Chinese, a space as in “2 步” beside it. */
   const minutes = (seconds: number) => span(Math.max(60, Math.floor(seconds / 60) * 60)).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ');
 
@@ -69,8 +69,8 @@ export function useDeskWords(desks: Desk[]) {
     kind: ({ role, agent, model, is_helper }: Desk) =>
       [role, is_helper ? t('desks.helper_of', { agent: AGENT_NAMES[agent] }) : AGENT_NAMES[agent], model && modelName(model)].filter(Boolean).join(' · '),
     minutes,
-    /** `09:05`, of a time in seconds. */
-    time: (seconds: number) => hours.format(seconds * 1000),
+    /** `09:05`, of a time in seconds, with the day if it was not today. */
+    time: (seconds: number) => momentText(seconds, Date.now() / 1000, language),
     doing,
     /** The step it is at, or else what it does. */
     now: (spell: DeskSpell | null, at: number) => {

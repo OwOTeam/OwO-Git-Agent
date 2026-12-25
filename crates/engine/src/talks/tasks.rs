@@ -4,9 +4,10 @@
 use owo_git_domain::board::Step;
 use serde_json::Value;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct TaskList(Vec<Task>);
 
+#[derive(Clone)]
 struct Task {
     text: String,
     state: State,

@@ -135,6 +135,8 @@ impl Library {
         );
         for file in &removal.files {
             self.lock().remove(&file.path);
+            self.read.forget(&file.path);
+            self.logs.forget(&file.path);
         }
         Ok(())
     }

@@ -189,8 +189,13 @@ mod tests {
             folder: "/a".into(),
             below: false,
         };
-        let talk = super::super::claude::read(&file, &[place]).unwrap().1;
-        let asks = talk.unwrap().requests;
+        let entry =
+            super::super::entry(file.clone(), owo_git_domain::board::Agent::Claude).unwrap();
+        let talk = super::super::Read::default()
+            .read(entry, &[place])
+            .unwrap()
+            .talk;
+        let asks = talk.unwrap().requests.clone();
         let short: Vec<_> = asks
             .iter()
             .map(|ask| (ask.text.as_str(), ask.reply.as_str(), ask.summary))

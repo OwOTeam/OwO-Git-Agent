@@ -2,8 +2,8 @@
 //! ones packed with zstd. Conversations are sorted by day, not by project.
 
 use std::collections::HashMap;
-use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use owo_git_domain::board::trash::{Cause, Course};
 use owo_git_domain::board::{Agent, Ask, Step, Talk};
@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::lines::signed;
 use super::words::own_words;
-use super::{Entry, Place, each_line_of, entry, may_belong};
+use super::{Entry, Place, entry, may_belong};
 
 const FOLDERS: &[&str] = &["sessions", "archived_sessions"];
 /// Year, month, day.
@@ -93,20 +93,20 @@ fn is_useful(line: &str) -> bool {
     .any(|sign| line.contains(sign))
 }
 
-pub fn read(path: &Path, wanted: &[Place]) -> io::Result<(PathBuf, Option<Talk>)> {
-    let mut reader = Reader::default();
-    let line = |line: &str| {
-        if is_useful(line)
-            && let Ok(line) = serde_json::from_str::<Line>(line)
-        {
-            reader.take(line);
-        }
-        may_belong(reader.folder.as_deref(), wanted)
-    };
-    each_line_of(path, line)?;
+/// Returns whether reading on is worth it.
+pub fn take(reader: &mut Reader, line: &str, wanted: &[Place]) -> bool {
+    if is_useful(line)
+        && let Ok(line) = serde_json::from_str::<Line>(line)
+    {
+        reader.take(line);
+    }
+    may_belong(reader.folder.as_deref(), wanted)
+}
+
+pub fn made(mut reader: Reader, path: &Path) -> (PathBuf, Option<Arc<Talk>>) {
     let title = title(path, &reader.id);
     let folder = reader.folder.take().unwrap_or_default();
-    Ok((folder, reader.finish(title)))
+    (folder, reader.finish(title).map(Arc::new))
 }
 
 /// Titles are in a list next to the conversations. The last entry counts.
@@ -130,8 +130,8 @@ fn title(path: &Path, id: &str) -> String {
     names.get(id).cloned().unwrap_or_default()
 }
 
-#[derive(Default)]
-struct Reader {
+#[derive(Default, Clone)]
+pub struct Reader {
     id: String,
     folder: Option<PathBuf>,
     requests: Vec<Ask>,

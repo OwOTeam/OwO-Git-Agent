@@ -2,7 +2,6 @@
 //! nothing says that one goes on in the background.
 
 use std::collections::HashMap;
-use std::io;
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::work::commits::{Made, made};
@@ -13,25 +12,26 @@ use owo_git_domain::work::{End, What};
 use serde_json::Value;
 
 use super::super::codex::{request, trouble};
-use super::super::each_line_of;
 use super::super::tasks::TaskList;
 use super::tools::server_tool;
 use super::{Acts, Course, is_full, texts};
 
-pub fn read(path: &Path, actor: &str) -> io::Result<Log> {
-    let mut reader = Reader {
-        actor: actor.to_owned(),
-        ..Reader::default()
-    };
-    each_line_of(path, |line| {
+impl Reader {
+    pub fn new(actor: &str) -> Self {
+        Reader {
+            actor: actor.to_owned(),
+
+            ..Reader::default()
+        }
+    }
+
+    pub fn line(&mut self, line: &str) {
         if is_useful(line)
             && let Ok(event) = serde_json::from_str::<Value>(line)
         {
-            reader.take(&event);
+            self.take(&event);
         }
-        true
-    })?;
-    Ok(reader.finish())
+    }
 }
 
 fn is_useful(line: &str) -> bool {
@@ -49,8 +49,8 @@ fn is_useful(line: &str) -> bool {
     signs.iter().any(|sign| line.contains(sign))
 }
 
-#[derive(Default)]
-struct Reader {
+#[derive(Default, Clone)]
+pub struct Reader {
     actor: String,
     folder: PathBuf,
     log: Log,
@@ -257,7 +257,7 @@ impl Reader {
         }
     }
 
-    fn finish(mut self) -> Log {
+    pub fn finish(mut self) -> Log {
         self.log.step = self.tasks.running().map(str::to_owned);
         self.log.acts = self.acts.all;
         self.course.write(&mut self.log);
