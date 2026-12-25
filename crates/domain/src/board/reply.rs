@@ -80,6 +80,8 @@ struct Reader {
     /// The heading that says that the list below it is open.
     open: Option<String>,
     group: Option<Group>,
+    /// The last list holds items that each say themselves that they are open.
+    is_labelled: bool,
     /// Whether details can follow, and how many did.
     details: Option<usize>,
 }
@@ -114,6 +116,7 @@ impl Reader {
 
     fn heading(&mut self, text: &str) {
         self.group = None;
+        self.is_labelled = false;
         self.details = None;
         // "**Not done:** the import" is heading and content in one.
         if let Some((label, rest)) = labelled(text)
@@ -157,7 +160,10 @@ impl Reader {
         }
         match (label, self.open.clone()) {
             (Some((label, rest)), None) if has_open(label) && !rest.is_empty() => {
-                self.lists.push(Vec::new());
+                if !self.is_labelled {
+                    self.lists.push(Vec::new());
+                    self.is_labelled = true;
+                }
                 self.add("", item);
             }
             (_, Some(lead)) => self.add(&lead, item),
