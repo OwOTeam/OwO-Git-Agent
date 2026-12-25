@@ -125,6 +125,7 @@
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
 | FR-125 | 排队的命令：已经通过的不重做，空间不够先清理再等，分清是代码的问题还是别的原因 | `domain/queue` 的 `kind`、`record`、`space`、`surroundings`，`engine/queue` 的 `state`、`tools`、`builds`、`room`、`caches` | 同左，`app/tests/queue_results.rs` |
+| FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1050,6 +1051,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **旧保护看得到多少**（`Sight`）：没有、全部、只有一部分、看不到。最后一种是 GitHub 说分支受保护，却没有给出任何规则；这时写明看不到，不写“没有保护”。
 - **这个账号能不能例外**（`Exception`）：规则集由 GitHub 直接说；旧保护默认不管管理员，由 `older.rs` 推出来。GitHub 的文档没有写清楚管理员能不能强推和删除，所以这两条记为“不知道”。
 - **套餐不支持**时返回 `branch_rules_plan`。GitHub 用 403 和一句英文说明，按原文识别；换了说法就显示为一般的“没有权限”。
+- **界面**：GitHub 页的“分支保护”。左边是分支，默认主分支，受保护的带盾牌；右边每个规则集一张卡片，旧保护单独一张，停用的放在最后。每条规则的说法只写在 `lib/ruleWords.ts`。
+- **每个“去网页”都是能点开的链接**：管理员打开的是能修改的那一页；没有权限的人写明要由谁来改，只给看得到的页面。旧保护的设置页只有管理员能打开，所以不给别人。
+- 分支列表里的标记按实际推送到的分支算：本机的 `main` 跟着 `origin/main`，两个都带。没查到时写一句话，不让没有标记看起来像没有保护；没登录、不在 GitHub 上或套餐不支持时不写。
 - 规则的内容和分支名来自 GitHub，只当文字显示，不写进日志。网页地址以 `https://github.com/` 开头才会变成链接。
 
 ## 6. 数据

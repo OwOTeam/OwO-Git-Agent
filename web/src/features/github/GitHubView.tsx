@@ -10,6 +10,7 @@ import { Issues } from './Issues';
 import { Pulls } from './Pulls';
 import { Releases } from './Releases';
 import { RepositoryLink } from './RepositoryLink';
+import { Rules } from './Rules';
 import { Runs } from './Runs';
 
 export interface SectionProps extends HubProps {
@@ -24,6 +25,7 @@ const SECTIONS: Record<HubSection, (props: SectionProps) => ReactNode> = {
   pulls: Pulls,
   issues: Issues,
   releases: Releases,
+  rules: Rules,
 };
 
 /** What a project has on GitHub besides its commits. */

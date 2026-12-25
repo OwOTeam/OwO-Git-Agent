@@ -30,12 +30,17 @@ export class HubRules {
   protected: string[] = [];
   /** GitHub does not answer questions about rules. */
   silent = false;
+  /** A private repository without a paid plan. */
+  planless = false;
 
   answer(method: string, path: string): Reply | undefined {
     if (method !== 'GET') return undefined;
     const ours = /^\/(rules|rulesets|branches)[/?]/.test(path);
     if (!ours) return undefined;
     if (this.silent) return { status: 503, body: { message: 'Not now' } };
+    if (this.planless && !path.startsWith('/branches/')) {
+      return { status: 403, body: { message: 'Upgrade to GitHub Pro or make this repository public to enable this feature.' } };
+    }
     if (path.startsWith('/rules/branches/main?')) return { body: this.active };
     if (path.startsWith('/rules/branches/')) return { body: [] };
     if (path.startsWith('/rulesets?')) {

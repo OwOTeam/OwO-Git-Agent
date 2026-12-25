@@ -13,7 +13,9 @@ import {
 import type { MouseEvent } from 'react';
 import type { Branch, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { ProtectedMark } from '../../features/github/ProtectedMark';
 import { useBackups, useBranches, useStashes } from '../../logic/branches';
+import { useProtectedBranches } from '../../logic/branchRules';
 import { useMenu } from '../../logic/menu';
 import { useBranchMenu, useStashMenu, useTagMenu } from '../../logic/menus';
 import { useTags } from '../../logic/tags';
@@ -35,6 +37,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
   const { project, status, refresh } = part;
   const state = useBranches(project, status, refresh);
   const { branches, busy } = state;
+  const guard = useProtectedBranches(project);
   const tools = useTools();
   const menu = useMenu();
   const { entries } = useBranchMenu({
@@ -53,6 +56,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
       canIntegrate={state.canIntegrate(branch)}
       isSame={state.isSame(branch)}
       current={status.branch}
+      guarded={guard.protectedAs(branch)}
       onSwitch={() => state.switchTo(branch)}
       onIntegrate={() => onIntegrate(branch.name)}
       onDelete={() => state.remove(branch)}
@@ -92,6 +96,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
         />
         {branches.error && <Problem error={branches.error} onRetry={branches.reload} />}
         {branches.loading && <Loading />}
+        {guard.unknown && <p className="hint">{t('branch_rule.list_unknown')}</p>}
         {state.local.length > 0 && (
           <div>
             <h3>{t('branch.local')}</h3>
@@ -124,6 +129,8 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
 interface RowProps {
   branch: Branch;
   current: string | null;
+  /** Its name on GitHub, if it is protected there. */
+  guarded: string | null;
   busy: boolean;
   canIntegrate: boolean;
   /** On the same commit as the current branch. */
@@ -134,7 +141,7 @@ interface RowProps {
   onMenu: (event: MouseEvent) => void;
 }
 
-function BranchRow({ branch, current, busy, canIntegrate, isSame, onSwitch, onIntegrate, onDelete, onMenu }: RowProps) {
+function BranchRow({ branch, current, guarded, busy, canIntegrate, isSame, onSwitch, onIntegrate, onDelete, onMenu }: RowProps) {
   const { t, ago } = useI18n();
   return (
     <li className={branch.current ? 'branches__current' : ''} onContextMenu={onMenu}>
@@ -142,6 +149,7 @@ function BranchRow({ branch, current, busy, canIntegrate, isSame, onSwitch, onIn
         <span className="branches__name mono">
           {branch.name}
           {branch.current && <Badge tone="current">{t('branch.current')}</Badge>}
+          {guarded && <ProtectedMark name={guarded} />}
           {branch.upstream_gone && <Badge tone="warning">{t('branch.gone')}</Badge>}
           {branch.behind > 0 && (
             <Badge title={t('sidebar.behind', { count: branch.behind })}>

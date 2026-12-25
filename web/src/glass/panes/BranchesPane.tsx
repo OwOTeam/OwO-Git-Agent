@@ -2,7 +2,9 @@ import { Cloud, Ellipsis, GitBranch, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Branch } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { ProtectedMark } from '../../features/github/ProtectedMark';
 import { useBranches } from '../../logic/branches';
+import { useProtectedBranches } from '../../logic/branchRules';
 import { useMenu } from '../../logic/menu';
 import { useBranchMenu } from '../../logic/menus';
 import { useTools } from '../../logic/tools';
@@ -62,6 +64,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
   const { showRight } = useFrame();
   const state = useBranches(project, status, refresh);
   const { branches, local, remote, busy } = state;
+  const guard = useProtectedBranches(project);
   const all = branches.data ?? [];
   const tools = useTools();
   const menu = useMenu();
@@ -92,6 +95,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
                 key={branch.name}
                 branch={branch}
                 current={branch === chosen}
+                guarded={guard.protectedAs(branch)}
                 onSelect={() => {
                   onSource(branch.name);
                   showRight();
@@ -141,6 +145,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
           </div>
           {branches.error && <Problem error={branches.error} onRetry={branches.reload} />}
           {branches.loading && <Loading />}
+          {guard.unknown && <p className="missing">{t('branch_rule.list_unknown')}</p>}
           {list(t('branch.local'), local)}
           {list(
             t('branch.remote'),
@@ -198,11 +203,13 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
 interface RowProps {
   branch: Branch;
   current: boolean;
+  /** Its name on GitHub, if it is protected there. */
+  guarded: string | null;
   onSelect: () => void;
   onMenu: (event: MouseEvent) => void;
 }
 
-function BranchRow({ branch, current, onSelect, onMenu }: RowProps) {
+function BranchRow({ branch, current, guarded, onSelect, onMenu }: RowProps) {
   const { t, ago } = useI18n();
   return (
     <li onContextMenu={onMenu}>
@@ -211,6 +218,7 @@ function BranchRow({ branch, current, onSelect, onMenu }: RowProps) {
           <span className="top-line">
             <span className="name">{branch.name}</span>
             {branch.current && <span className="tag current">{t('branch.current')}</span>}
+            {guarded && <ProtectedMark name={guarded} />}
           </span>
           <span className="small muted">
             {branch.subject} · {ago(branch.date)}

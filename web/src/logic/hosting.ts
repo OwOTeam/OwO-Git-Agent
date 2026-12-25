@@ -9,7 +9,7 @@ import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 import { useSigning } from './signing';
 
-export const HUB_SECTIONS = ['home', 'runs', 'pulls', 'issues', 'releases'] as const;
+export const HUB_SECTIONS = ['home', 'runs', 'pulls', 'issues', 'releases', 'rules'] as const;
 export type HubSection = (typeof HUB_SECTIONS)[number];
 
 const SECTION_KEY = 'owo-hub';
