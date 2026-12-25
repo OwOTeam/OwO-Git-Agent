@@ -51,10 +51,14 @@ fn port_in_use(port: u16, why: &str) -> EngineError {
     EngineError::new("port_in_use", text)
 }
 
-/// Asks the service to end. It finishes what it is doing first.
+/// Asks the service to end. It finishes what it is doing first. No answer is
+/// fine: it may be ending already. Whoever calls this waits until it is gone.
 pub async fn quit(port: u16, home: &Home) -> Result<()> {
     let request = client()?.post(format!("http://127.0.0.1:{port}/api/v1/quit"));
-    send(request, home).await.map(|_| ())
+    match send(request, home).await {
+        Err(error) if error.code == "not_running" => Ok(()),
+        sent => sent.map(|_| ()),
+    }
 }
 
 /// What ending the service would break off. `None` if it is too old to know.
@@ -111,4 +115,25 @@ fn client() -> Result<reqwest::Client> {
         .no_proxy()
         .build()
         .map_err(|error| EngineError::new("request_failed", error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_service_that_is_just_ending_counts_as_asked() {
+        let folder = tempfile::tempdir().unwrap();
+        let home = Home::isolated_in(folder.path());
+        std::fs::create_dir_all(&home.data).unwrap();
+        std::fs::write(home.data.join("token"), "a".repeat(64)).unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // It takes the question and is gone without an answer.
+        let dying = std::thread::spawn(move || drop(listener.accept().unwrap()));
+        assert!(quit(port, &home).await.is_ok());
+        dying.join().unwrap();
+        // And now nobody listens any more.
+        assert!(quit(port, &home).await.is_ok());
+    }
 }
