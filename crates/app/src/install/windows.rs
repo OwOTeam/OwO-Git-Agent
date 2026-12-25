@@ -82,7 +82,6 @@ pub fn uninstall(folders: &Folders) -> Result<()> {
         patiently(|| gone(std::fs::remove_file(&program))).map_err(failed_at(&program))?;
     }
     remove_file(&program.with_file_name(STARTER))?;
-    super::tidy();
     remove_file(&picture(&program))?;
     // Only if nothing of somebody else is in it. A terminal that is in this
     // folder keeps it, and then it stays empty.
