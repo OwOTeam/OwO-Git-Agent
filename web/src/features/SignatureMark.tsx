@@ -25,7 +25,7 @@ export function SignatureMark({ checked, quiet }: { checked: Checked | undefined
   );
 }
 
-/** The label with who signed, with which key, and what that means. */
+/** The label with what it means beside it, and below who signed with which key. */
 export function SignatureLine({ checked }: { checked: Checked | undefined }) {
   const { t } = useI18n();
   const { names } = useKit();
@@ -33,17 +33,17 @@ export function SignatureLine({ checked }: { checked: Checked | undefined }) {
   const { signature, mark } = checked;
   return (
     <div className="signature">
-      <SignatureMark checked={checked} />
-      <span className={names.muted}>
-        {signature.signer && <>{signature.signer} · </>}
-        {t(mark.reason, { reason: mark.github ?? '' })}
-        {signature.key && (
-          <>
-            {' '}
-            <span className={names.mono}>{signature.key.slice(-16)}</span>
-          </>
-        )}
-      </span>
+      <div className="signature__state">
+        <SignatureMark checked={checked} />
+        <span className={names.muted}>{t(mark.reason, { reason: mark.github ?? '' })}</span>
+      </div>
+      {(signature.signer || signature.key) && (
+        <span className={names.muted}>
+          {signature.signer}
+          {signature.signer && signature.key && ' · '}
+          {signature.key && <span className={names.mono}>{signature.key.slice(-16)}</span>}
+        </span>
+      )}
     </div>
   );
 }

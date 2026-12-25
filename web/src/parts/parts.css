@@ -17,7 +17,11 @@
 .logo-choice__grounds--single { grid-template-columns: 1fr; }
 .logo-choice__grounds--single > * { background: none; }
 
-.signature { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; font-size: var(--p-small); overflow-wrap: anywhere; }
+.signature { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; font-size: var(--p-small); overflow-wrap: anywhere; }
+/* What it means stays beside the label. A long one wraps there and not below it. */
+.signature__state { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--p-gap); align-items: center; }
+/* A row of tabs that is being dragged, see `useTabRow`. */
+[data-dragged], [data-dragged] * { cursor: grabbing; }
 .unsigned-hint { font-size: var(--p-small); }
 
 input.switch.switch { appearance: none; flex: none; position: relative; width: 40px; min-width: 40px; height: 24px; margin: 0; border: 2px solid var(--p-control); border-radius: 999px; background: var(--p-field); cursor: pointer; transition: background-color var(--p-time), border-color var(--p-time); }

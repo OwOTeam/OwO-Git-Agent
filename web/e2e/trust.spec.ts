@@ -66,6 +66,22 @@ test('sets up signing with GitHub, and commits are verified from then on', async
   await expect(list.getByRole('listitem').filter({ hasText: 'feat: signed' })).toContainText('Verified');
   await expect(list.getByRole('listitem').filter({ hasText: 'feat: start' })).not.toContainText('Verified');
   await check(page, `${ui}-history`);
+
+  // What the label means is beside it, and not below, also where it has to wrap.
+  for (const [width, subject, label] of [
+    [1360, 'feat: signed', 'Verified'],
+    [1360, 'feat: start', 'Unsigned'],
+    [1024, 'feat: signed', 'Verified'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 860 });
+    await list.getByRole('button', { name: subject }).first().click();
+    const state = page.locator('.signature__state');
+    await expect(state).toContainText(label);
+    const [tag, text] = await state.evaluate((row) => [...row.children].map((child) => child.getBoundingClientRect().toJSON()));
+    expect(text.left).toBeGreaterThanOrEqual(tag.right);
+    expect(text.top).toBeLessThan(tag.bottom);
+    await check(page, `${ui}-signature-${label === 'Verified' ? 'good' : 'none'}-${width}`);
+  }
 });
 
 test('warns before an unsigned tag, and can sign from then on', async ({ page, world, outside, ui }) => {
