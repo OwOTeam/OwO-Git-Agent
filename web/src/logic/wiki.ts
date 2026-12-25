@@ -21,7 +21,7 @@ export const wikiKey = (project: Project, place: WikiPlace, path: string) => `wi
 /** The pages of a wiki, what is not committed yet, and the way to GitHub. */
 export function useWiki(project: Project, status: Status, refresh: () => Promise<void>, onChanged: () => Promise<void>) {
   const { t } = useI18n();
-  const { confirm, notify, fail } = useShell();
+  const { confirm, notify, fail, changeProject } = useShell();
   const check = useSecretCheck();
   const rehearse = useRehearsed(project);
   const push = usePush(project);
@@ -139,10 +139,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     link: (from: string) =>
       links(from, lists, (address) => findPage(address, from, pages, data?.url ?? null, lists.project)),
     chooseFolder: (folder: string) =>
-      run('folder', async () => {
-        await api.put(`/projects/${project.id}`, { ...project, wiki: folder });
-        await onChanged();
-      }),
+      run('folder', () => changeProject(project, { wiki: folder })),
     /** Name of the page that is being created, or null. */
     creating,
     startCreating: (name = '') => setCreating(name),

@@ -43,7 +43,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
   };
   const close = () => setDialog(null);
 
-  const logoQuestion = useLogoQuestion(project, workspace.refresh);
+  const logoQuestion = useLogoQuestion(project);
   return (
     <KitProvider value={kit}>
       <a className="skip-link" href="#main-content" inert={covered}>

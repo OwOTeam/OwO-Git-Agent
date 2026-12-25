@@ -199,6 +199,47 @@ test('both permissions can be changed in the settings of the project', async ({ 
   await expect.poll(saved).toMatchObject({ ai_policy: 'local_only', agent_policy: 'ask' });
 });
 
+test('a permission that another window took back stays taken back', async ({ page, world }) => {
+  await start(page, world);
+  // This window goes on with what it has read before.
+  const old = await call(page, 'GET', '/projects');
+  await page.route('**/api/v1/projects', async (route) => {
+    const later = route.request().method() !== 'GET' || (await page.getByRole('menu').count()) === 0;
+    return later ? route.continue() : route.fulfill({ json: old });
+  });
+  const project = async () => (await call(page, 'GET', '/projects')).projects[0];
+  const row = page.getByRole('button', { name: /^shop/ }).first();
+  const takeBack = async () => call(page, 'PUT', `/projects/${old.projects[0].id}`, { ...(await project()), agent_policy: 'ask' });
+  const giveAgain = async () => call(page, 'PUT', `/projects/${old.projects[0].id}`, { ...(await project()), agent_policy: 'allow' });
+
+  await row.click({ button: 'right' });
+  await takeBack();
+  await page.getByRole('menuitem', { name: 'Pin to the top' }).click();
+  await expect.poll(async () => (await project()).pinned).toBe(true);
+  expect((await project()).agent_policy).toBe('ask');
+
+  await giveAgain();
+  await page.reload();
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Project settings' }).click();
+  await expect(page.getByLabel('Agents and the files of this project')).toHaveValue('allow');
+  await takeBack();
+  await page.getByLabel('Name', { exact: true }).fill('store');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(async () => (await project()).name).toBe('store');
+  expect((await project()).agent_policy).toBe('ask');
+
+  // The same for what is allowed in all projects.
+  await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), read_claude: true });
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await expect(page.getByLabel('Show pictures from the internet')).toBeVisible();
+  await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), read_claude: false });
+  await page.getByLabel('Show pictures from the internet').click();
+  await expect.poll(async () => (await call(page, 'GET', '/settings')).online_pictures).toBe(true);
+  expect((await call(page, 'GET', '/settings')).read_claude).toBe(false);
+});
+
 test('a result with a password in it is shown before it becomes a branch', async ({ page, world }) => {
   const repo = await start(page, world);
   await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();

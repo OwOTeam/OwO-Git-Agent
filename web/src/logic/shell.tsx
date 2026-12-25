@@ -204,15 +204,25 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   );
   const confirm = useCallback(async (next: Question) => (await ask(next)) !== null, [ask]);
 
+  /** Reading and writing belong together. Two quick changes would undo one another. */
+  const last = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = useCallback((work: () => Promise<unknown>) => {
+    const now = last.current.then(work);
+    last.current = now.catch(() => undefined);
+    return now;
+  }, []);
+
   const changeProject = useCallback<Shell['changeProject']>(
     async (project, change) => {
-      // What is on screen can be older, for example right after another answer.
-      const { projects } = await api.get<{ projects: Project[] }>('/projects');
-      const now = projects.find(({ id }) => id === project.id) ?? project;
-      await api.put(`/projects/${project.id}`, { ...now, ...change });
+      await inTurn(async () => {
+        // What is on screen can be older, for example right after another answer.
+        const { projects } = await api.get<{ projects: Project[] }>('/projects');
+        const now = projects.find(({ id }) => id === project.id) ?? project;
+        await api.put(`/projects/${project.id}`, { ...now, ...change });
+      });
       await onProjectChanged();
     },
-    [onProjectChanged],
+    [inTurn, onProjectChanged],
   );
 
   const permit = useCallback<Shell['permit']>(
@@ -256,18 +266,18 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   const saveSettings = useCallback(
     async (change: Partial<Settings>) => {
       // Visible at once. If saving fails, the old value comes back.
-      const next = { ...settings, ...change };
-      onSettings(next);
+      onSettings({ ...settings, ...change });
       try {
-        await api.put<Settings>('/settings', next);
+        // Another window may have changed something else, such as a permission.
+        await inTurn(async () => api.put<Settings>('/settings', { ...(await api.get<Settings>('/settings')), ...change }));
         // The styles of both interfaces must not be loaded at the same time.
-        if (next.interface !== settings.interface) location.reload();
+        if ((change.interface ?? settings.interface) !== settings.interface) location.reload();
       } catch (error) {
         onSettings(settings);
         fail(error);
       }
     },
-    [fail, onSettings, settings],
+    [fail, inTurn, onSettings, settings],
   );
 
   const value = useMemo<Shell>(

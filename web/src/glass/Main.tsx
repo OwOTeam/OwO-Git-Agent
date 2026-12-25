@@ -90,7 +90,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
   const covered = covers || panel !== null;
   const sideToggle = <SideToggle ref={toggle} open={side} onToggle={() => changeSide(!side)} />;
   const shared = { covered, sideToggle };
-  const logoQuestion = useLogoQuestion(project, workspace.refresh);
+  const logoQuestion = useLogoQuestion(project);
   return (
     <KitProvider value={kit}>
       <a className="skip" href="#main">

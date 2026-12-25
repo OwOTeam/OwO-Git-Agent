@@ -83,17 +83,24 @@ export function useRemoveProject(onChanged: () => Promise<void>, onDone?: () => 
 export function useProjectSettings(project: Project, onChanged: () => Promise<void>, onClose: () => void) {
   const { busy, run } = useAction();
   const removal = useRemoveProject(onChanged, onClose);
-  const [draft, setDraft] = useState(project);
+  const { changeProject } = useShell();
+  // Only what was changed here is saved. Another window may have changed the
+  // rest, for example taken a permission back.
+  const [changes, setChanges] = useState<Partial<Project>>({});
+  const [opened] = useState(project);
+  const draft = { ...opened, ...changes };
 
   const save = () =>
     run('save', async () => {
-      await api.put(`/projects/${project.id}`, { ...draft, name: draft.name.trim(), group: draft.group.trim() });
-      await onChanged();
+      const tidy = { ...changes };
+      if (tidy.name !== undefined) tidy.name = tidy.name.trim();
+      if (tidy.group !== undefined) tidy.group = tidy.group.trim();
+      await changeProject(project, tidy);
       onClose();
     });
   return {
     draft,
-    change: (part: Partial<Project>) => setDraft({ ...draft, ...part }),
+    change: (part: Partial<Project>) => setChanges({ ...changes, ...part }),
     valid: draft.name.trim() !== '',
     save,
     remove: () => removal.remove(project),

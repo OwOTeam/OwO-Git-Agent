@@ -41,7 +41,6 @@ export function useSidebarMenus({ folded, groups, ...rest }: SidebarMenuProps) {
   const { open } = useMenu();
   const ofProject = useProjectMenu(rest);
   const ofGroup = useGroupMenu({
-    onChanged: rest.onChanged,
     ...folded,
     setAll: (closed) => folded.setClosed(closed ? groups.map((group) => group.name) : []),
   });
@@ -61,17 +60,13 @@ interface ProjectMenuProps {
 /** For a project in the list, whether or not it is the one that is open. */
 function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
   const { t } = useI18n();
-  const { notify, ask } = useShell();
+  const { notify, ask, changeProject } = useShell();
   const { run } = useAction();
   const tools = useTools();
   const { remove } = useRemoveProject(onChanged);
   const take = usePullOf();
   const send = usePushOf();
-  const save = (project: Project, change: Partial<Project>) =>
-    run('save', async () => {
-      await api.put(`/projects/${project.id}`, { ...project, ...change });
-      await onChanged();
-    });
+  const save = (project: Project, change: Partial<Project>) => run('save', () => changeProject(project, change));
   // The project is not always the one that is open, so the question names it.
   const go = {
     fetch: (project: Project) => api.post(`/projects/${project.id}/fetch`).then(() => true),
@@ -146,16 +141,15 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
 }
 
 interface GroupMenuProps {
-  onChanged: () => Promise<void>;
   toggle: (name: string) => void;
   isClosed: (name: string) => boolean;
   setAll: (closed: boolean) => void;
 }
 
 /** For a heading in the list and the projects below it. */
-function useGroupMenu({ onChanged, toggle, isClosed, setAll }: GroupMenuProps) {
+function useGroupMenu({ toggle, isClosed, setAll }: GroupMenuProps) {
   const { t } = useI18n();
-  const { ask, notify } = useShell();
+  const { ask, notify, changeProject } = useShell();
   const { run } = useAction();
   const fetchAll = (projects: Project[]) =>
     run('fetch', async () => {
@@ -179,10 +173,7 @@ function useGroupMenu({ onChanged, toggle, isClosed, setAll }: GroupMenuProps) {
     });
     if (!answer || answer.text === name) return;
     await run('rename', async () => {
-      for (const project of projects) {
-        await api.put(`/projects/${project.id}`, { ...project, group: answer.text });
-      }
-      await onChanged();
+      for (const project of projects) await changeProject(project, { group: answer.text });
     });
   };
   return (name: string, projects: Project[]): MenuEntry[] => [

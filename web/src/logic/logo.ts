@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { LogoChoice, Project, ProjectLogo } from '../api/types';
 import { useResource } from '../lib/useResource';
-import { useAction } from './shell';
+import { useAction, useShell } from './shell';
 import { useTools } from './tools';
 
 /** Pictures do not change while the window is open, or only with a new choice. */
@@ -45,8 +45,9 @@ export function useLogo(project: Project) {
 const later = new Set<string>();
 
 /** Asks once which of several designs is the logo of the project. */
-export function useLogoQuestion(project: Project | undefined, onChanged: () => Promise<void>) {
+export function useLogoQuestion(project: Project | undefined) {
   const { busy, run } = useAction();
+  const { changeProject } = useShell();
   const { tool } = useTools();
   const [, setClosed] = useState(0);
   const wanted = project && project.logo.kind === 'auto' && !later.has(project.id) ? project : undefined;
@@ -63,10 +64,7 @@ export function useLogoQuestion(project: Project | undefined, onChanged: () => P
     busy: busy !== null,
     close,
     choose: (choice: LogoChoice) =>
-      run('logo', async () => {
-        await api.put(`/projects/${wanted.id}`, { ...wanted, logo: choice });
-        await onChanged();
-      }),
+      run('logo', () => changeProject(wanted, { logo: choice })),
   };
 }
 
