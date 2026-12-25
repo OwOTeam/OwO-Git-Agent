@@ -4,25 +4,14 @@ import type { Forecast } from '../api/forecast';
 import type { Tree } from '../api/trees';
 import type { AssistEvent, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
+import { timeFor, withNew, without, type Notice } from '../lib/notices';
 import { inTurn } from '../lib/inTurn';
 import { oneByOne } from '../lib/oneByOne';
 import { announceUsage } from '../lib/changed';
 import { tellOutside } from '../lib/desktop';
 import type { Consent } from './consent';
 
-export interface Notice {
-  id: number;
-  /**
-   * `ok`: what was asked for is done. `info`: nothing was done, or it has only begun.
-   * `attention`: something has to be decided. The colours are in `parts/results.ts`.
-   */
-  tone: 'ok' | 'info' | 'attention' | 'problem';
-  title: string;
-  detail?: string;
-  action?: { label: string; run: () => void };
-  /** Waits until it was read, as problems always do. */
-  stays?: boolean;
-}
+export type { Notice };
 
 export interface Question {
   title: string;
@@ -63,6 +52,8 @@ export interface Shell {
   /** Returns the number to dismiss it with. */
   notify: (notice: Omit<Notice, 'id'>) => number;
   dismiss: (id: number) => void;
+  /** Unfolds the details of a message or folds them up. Meanwhile it does not go away. */
+  unfold: (notice: Notice, open: boolean) => void;
   /** Reports a problem. With `again`, it offers to repeat what failed. */
   fail: (error: unknown, again?: () => void) => number | undefined;
   /** Asks in a dialog and resolves to true if the user agrees. */
@@ -156,19 +147,43 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   const [section, openSettings] = useState<SettingsSection | null>(null);
   const counter = useRef(0);
 
-  const dismiss = useCallback((id: number) => setNotices((all) => all.filter((notice) => notice.id !== id)), []);
+  const clocks = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const stopClock = useCallback((id: number) => {
+    clearTimeout(clocks.current.get(id));
+    clocks.current.delete(id);
+  }, []);
+  const dismiss = useCallback(
+    (id: number) => {
+      stopClock(id);
+      setNotices((all) => without(all, id));
+    },
+    [stopClock],
+  );
+  const startClock = useCallback(
+    (notice: Notice) => {
+      const time = timeFor(notice);
+      if (time !== null) clocks.current.set(notice.id, setTimeout(() => dismiss(notice.id), time));
+    },
+    [dismiss],
+  );
+  const unfold = useCallback(
+    (notice: Notice, open: boolean) => {
+      stopClock(notice.id);
+      if (!open) startClock(notice);
+      setNotices((all) => all.map((one) => (one.id === notice.id ? { ...one, open } : one)));
+    },
+    [startClock, stopClock],
+  );
 
   const notify = useCallback(
-    (notice: Omit<Notice, 'id'>) => {
-      const id = ++counter.current;
+    (said: Omit<Notice, 'id'>) => {
+      const notice = { ...said, id: ++counter.current };
       if (settings.notify_done) tellOutside(notice.title);
-      // The newest is on top. The same message twice says nothing new.
-      setNotices((all) => [{ ...notice, id }, ...all.filter((old) => old.title !== notice.title).slice(0, 2)]);
-      // Problems stay until they are dismissed: they may need to be read twice.
-      if (notice.tone !== 'problem' && !notice.stays) setTimeout(() => dismiss(id), notice.action ? 12_000 : 4_000);
-      return id;
+      setNotices((all) => withNew(all, notice));
+      startClock(notice);
+      return notice.id;
     },
-    [dismiss, settings.notify_done],
+    [startClock, settings.notify_done],
   );
 
   const fail = useCallback(
@@ -286,6 +301,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       notices,
       notify,
       dismiss,
+      unfold,
       fail,
       confirm,
       ask,
@@ -304,6 +320,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       notices,
       notify,
       dismiss,
+      unfold,
       fail,
       confirm,
       ask,

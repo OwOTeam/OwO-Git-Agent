@@ -1,4 +1,5 @@
 import { check, colourOf, inItsPlace, settled } from './checks';
+import { drop } from './drop';
 import { diverged, expect, open, openView, plan, test } from './world';
 
 const SHOTS = process.env.SCREENSHOTS;
@@ -109,7 +110,7 @@ test('a message stays where it is, whatever opens, and on a narrow page', async 
   }
 });
 
-test('the newest message is on top, and each can be closed', async ({ page, world }) => {
+test('a new message comes below the others, and none of them moves', async ({ page, world }) => {
   const repo = world.repo('code');
   repo.write('a.txt', '1\n');
   repo.commit('init');
@@ -117,20 +118,45 @@ test('the newest message is on top, and each can be closed', async ({ page, worl
   repo.write('a.txt', '2\n');
   await open(page, world, [repo]);
   await page.getByRole('button', { name: 'Stage all' }).click();
-  const messages = page.locator('.toast, .notice');
-  await expect(messages).toHaveCount(1);
+  const messages = page.locator('.toast, .notice').filter({ visible: true });
+  const failure = messages.filter({ hasText: /Another Git program/ });
+  const copied = messages.filter({ hasText: 'Copied' });
   const place = await inItsPlace(page, /Another Git program/);
   await openView(page, 'History');
   await page.getByRole('list', { name: 'History' }).getByRole('button', { name: /init/ }).first().click();
-  await page.getByRole('button', { name: 'Copy commit ID' }).click();
-  await expect(messages).toHaveCount(2);
-  await expect(messages.first()).toContainText('Copied');
-  expect(await inItsPlace(page, 'Copied')).toBe(place);
-  // A failure has to be read. What went well goes away by itself.
-  await expect(messages).toHaveCount(1);
+  const copy = page.getByRole('button', { name: 'Copy commit ID' });
+  await copy.click();
+  await expect(messages.last()).toContainText('Copied');
   expect(await inItsPlace(page, /Another Git program/)).toBe(place);
-  await messages.getByRole('button', { name: 'Dismiss' }).click();
+  // A failure has to be read. What went well goes away by itself.
+  await expect(copied).toHaveCount(0);
+  expect(await inItsPlace(page, /Another Git program/)).toBe(place);
+
+  // Whatever is above it goes: somebody may be about to press a button of this one.
+  await copy.click();
+  await settled(page);
+  const before = await copied.boundingBox();
+  await failure.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(failure).toHaveCount(0);
+  expect(await copied.boundingBox()).toEqual(before);
   await expect(messages).toHaveCount(0);
+  // With nothing left, the next one is at the top again.
+  await copy.click();
+  expect(await inItsPlace(page, 'Copied')).toBe(place);
+});
+
+test('a message waits while its details are read', async ({ page, world }) => {
+  await open(page, world, [world.repo('both/first'), world.repo('both/second')]);
+  await drop(page, `${world.projects}/both`);
+  const message = page.locator('.toast, .notice').filter({ hasText: 'These 2 are on the list already' });
+  await message.getByText('Details').click();
+  await expect(message.getByText('first, second')).toBeVisible();
+  // Longer than it would stay otherwise, also after a window took it along.
+  await page.getByRole('button', { name: /^Settings/ }).first().click();
+  await page.waitForTimeout(5_000);
+  await expect(message.getByText('first, second')).toBeVisible();
+  await message.getByText('Details').click();
+  await expect(message).toHaveCount(0);
 });
 
 for (const height of [860, 560, 440]) {

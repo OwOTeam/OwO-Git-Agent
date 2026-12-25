@@ -12,17 +12,22 @@ import { Button, Dialog, IconButton } from './ui';
 /** Messages, confirmations and the question before code goes to the cloud. */
 export function Notices() {
   const { t } = useI18n();
-  const { notices, dismiss, question, consent } = useShell();
+  const { notices, dismiss, unfold, question, consent } = useShell();
   return (
     <>
       <OnTop>
         {notices.map((toast) => (
-          <div key={toast.id} className={`toast toast--${toast.tone}`} role={toast.tone === 'problem' ? 'alert' : 'status'}>
+          <div
+            key={toast.id}
+            className={`toast toast--${toast.tone}`}
+            role={toast.tone === 'problem' ? 'alert' : 'status'}
+            inert={toast.gone}
+          >
             <Picture tone={toast.tone} />
             <div className="toast__text">
               <p>{toast.title}</p>
               {toast.detail && (
-                <details>
+                <details open={toast.open} onToggle={(event) => unfold(toast, event.currentTarget.open)}>
                   <summary>{t('common.details')}</summary>
                   <pre className="raw">{toast.detail}</pre>
                 </details>

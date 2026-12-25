@@ -9,19 +9,24 @@ const LOOKS = { good: 'good', plain: 'plain', warning: 'late', problem: 'failed'
 
 export function Notices() {
   const { t } = useI18n();
-  const { notices, dismiss } = useShell();
+  const { notices, dismiss, unfold } = useShell();
   return (
     <OnTop>
       {notices.map((notice) => {
         const { icon, tone } = MESSAGES[notice.tone];
         return (
-          <div key={notice.id} className={`notice glass thick raised enter ${LOOKS[tone]}`} role={notice.tone === 'problem' ? 'alert' : 'status'}>
+          <div
+            key={notice.id}
+            className={`notice glass thick raised enter ${LOOKS[tone]}`}
+            role={notice.tone === 'problem' ? 'alert' : 'status'}
+            inert={notice.gone}
+          >
             <span className={`glyph ${LOOKS[tone]}`}>
               <Icon of={icon} />
             </span>
             <div>
               <p>{notice.title}</p>
-              <RawText text={notice.detail} />
+              <RawText text={notice.detail} open={notice.open} onToggle={(open) => unfold(notice, open)} />
               {notice.action && (
                 <Btn
                   onClick={() => {

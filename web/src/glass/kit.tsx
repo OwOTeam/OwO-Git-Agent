@@ -164,19 +164,26 @@ export function Problem({ error, onRetry }: { error: ApiError; onRetry?: () => v
 }
 
 /** Original text of Git or a provider, folded up. */
-export function RawText({ text }: { text: string | undefined }) {
+export function RawText({ text, ...rest }: { text: string | undefined; open?: boolean; onToggle?: (open: boolean) => void }) {
   const { t } = useI18n();
   if (!text) return null;
   return (
-    <Disclose summary={t('common.details')}>
+    <Disclose summary={t('common.details')} {...rest}>
       <pre className="raw">{text}</pre>
     </Disclose>
   );
 }
 
-export function Disclose({ summary, open, children }: { summary: string; open?: boolean; children: ReactNode }) {
+interface DiscloseProps {
+  summary: string;
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+  children: ReactNode;
+}
+
+export function Disclose({ summary, open, onToggle, children }: DiscloseProps) {
   return (
-    <details className="disclose" open={open}>
+    <details className="disclose" open={open} onToggle={onToggle && ((event) => onToggle(event.currentTarget.open))}>
       <summary>{summary}</summary>
       {children}
     </details>
