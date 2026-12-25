@@ -48,7 +48,11 @@ pub(super) const CODES: &[Code] = &[
         "git_not_found",
         "Git is not installed or not in the PATH",
     ),
-    code(102, "git_timeout", "Git took too long and was stopped"),
+    code(
+        102,
+        "git_timeout",
+        "Git showed no sign of life for too long and was stopped",
+    ),
     code(
         103,
         "gpg_not_found",

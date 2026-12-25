@@ -239,4 +239,9 @@ pub(super) const CODES: &[Code] = &[
         "git_push_secrets",
         "GitHub found a secret in the push and did not take it",
     ),
+    code(
+        40_992,
+        "push_unconfirmed",
+        "The push was cut off, and the server does not say whether it has arrived",
+    ),
 ];
