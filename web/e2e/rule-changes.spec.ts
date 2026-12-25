@@ -55,12 +55,15 @@ test('protects a branch after showing both states, and sends it once', async ({ 
   expect(hub.rules.own.sent).toHaveLength(1);
   expect(hub.rules.own.sent[0]!.body).toMatchObject({ name: 'Protect main', enforcement: 'active', bypass_actors: [], rules: [{ type: 'deletion' }, { type: 'non_fast_forward' }] });
   await expect(page.getByRole('heading', { name: 'Protect main' })).toBeVisible();
-  await expect(page.getByText('No force pushes').first()).toBeVisible();
+  await expect(page.getByText('No force push: commits that are there cannot be replaced')).toBeVisible();
 });
 
-test('opens from the menu of a branch', async ({ page, world }) => {
+test('opens from the menu of a branch', async ({ page, world, outside }) => {
+  outside.hub.rules.protected = ['main'];
   await open(page, world, [shop(world).repo]);
   await openView(page, 'Branches and backups');
+  // The entry is there once GitHub has answered, and so is this mark.
+  await expect(page.getByTitle('main is protected on GitHub').first()).toBeVisible();
   await page.getByText('origin/topic', { exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Protection on GitHub' }).click();
   await page.getByRole('button', { name: 'Protect this branch' }).click();

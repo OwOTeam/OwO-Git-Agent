@@ -67,7 +67,7 @@ test('shows both kinds of protection, and what it does not know', async ({ page,
 
   await page.getByRole('list', { name: BRANCHES.en }).getByRole('button', { name: 'topic' }).click();
   await expect(page.getByText('Everybody who can push may also force-push topic or delete it.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Protect it on GitHub' })).toHaveAttribute('href', 'https://github.com/ann/shop/settings/rules');
+  await expect(page.getByRole('button', { name: 'Protect this branch' })).toBeVisible();
   await check(page, `branch-rules-free-${ui}`);
 });
 

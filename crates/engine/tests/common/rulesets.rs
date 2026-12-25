@@ -186,8 +186,8 @@ impl Rulesets {
             if !KNOWN.contains(&kind.as_str()) && !was_there {
                 return answer(422, json!({ "message": "Invalid request." }));
             }
-            let options = &mut rule["parameters"];
             if kind == "pull_request" {
+                let options = &mut rule["parameters"];
                 if options["required_review_thread_resolution"].is_null() {
                     return answer(422, json!({ "message": "Invalid request." }));
                 }
