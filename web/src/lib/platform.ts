@@ -12,3 +12,6 @@ export function shortcut(key: string, mac = isMac): string {
   const name = mac && key === 'Enter' ? '↩' : key;
   return mac ? `⌘${name}` : `Ctrl+${name}`;
 }
+
+/** `alt('↑')` is `⌥↑` or `Alt+↑`. */
+export const alt = (key: string, mac = isMac) => (mac ? `⌥${key}` : `Alt+${key}`);

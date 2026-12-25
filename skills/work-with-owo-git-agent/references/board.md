@@ -20,6 +20,10 @@ at most, 24 characters each. Capitals do not matter. Never translate the words.
   `[done-archived]` is in the archive.
 - `[backend] Search` names no state: the program judges from the conversation how far it is.
 - `[text](address)` is a link and not a mark.
+- Exclamation marks say how important something is, `!` to `!!!`: `[!!api] Paging`, `[!!!review] Sign-in`, or `[!!!]`
+  alone. The board shows the important first. The user decides what is important, so do not add or remove them on your
+  own.
+- The user can add labels on the board, which may write them into your line of the file. Keep what you find there.
 
 ## To-do lists: `TODO.md`, `BACKLOG.md`, `TASKS.md`
 

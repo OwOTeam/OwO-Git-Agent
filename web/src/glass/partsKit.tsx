@@ -62,8 +62,8 @@ export const kit: Kit = {
       </div>
     </div>
   ),
-  Disclose: ({ summary, onOpen, children }) => (
-    <details className="disclose" onToggle={(event) => event.currentTarget.open && onOpen?.()}>
+  Disclose: ({ summary, open, onOpen, children }) => (
+    <details className="disclose" open={open} onToggle={(event) => event.currentTarget.open && onOpen?.()}>
       <summary>{summary}</summary>
       <div className="stack">{children}</div>
     </details>

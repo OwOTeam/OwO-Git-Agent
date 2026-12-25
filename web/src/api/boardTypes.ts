@@ -2,6 +2,10 @@
 
 export type Stage = 'idea' | 'planned' | 'doing' | 'review' | 'done' | 'archived' | 'dropped';
 export type Agent = 'claude' | 'codex';
+/** How important something is: as many exclamation marks. */
+export type Weight = 0 | 1 | 2 | 3;
+/** By importance, by hand, as a model proposed it, latest first, or as they came. */
+export type BoardRule = 'weight' | 'mine' | 'suggested' | 'recent' | 'first';
 
 /** A conversation a card is based on. */
 export interface CardSource {
@@ -21,7 +25,7 @@ export interface Card {
   origin: 'manual' | 'talk' | 'leftover' | 'model' | 'file';
   /** Why it is in its column. `null` for cards of the user. */
   reason: string | null;
-  /** What the mark in front of the title says besides the state. */
+  /** From the mark in front of the title or by hand. `!!api` is more important than `api`. */
   labels: string[];
   open_steps: string[];
   sources: CardSource[];
@@ -37,10 +41,31 @@ export interface Card {
   news: boolean;
   /** What it stands for, if it is the card for the old ticks of a file. */
   finished: { title: string; note?: string }[];
+  weight: Weight;
+  /** The same as the user chose it. `null` follows the marks. */
+  own_weight: Weight | null;
+  /** Why a model would do it at this point. */
+  advice: string | null;
+}
+
+/** What writing labels into the file of a card changes. */
+export interface LabelChange {
+  path: string;
+  line: number;
+  old: string;
+  new: string;
+  /** The id that the card gets by it. */
+  card: string;
+}
+
+/** A card whose conversation contains the words of a search. */
+export interface Mention {
+  card: string;
+  quote: string;
 }
 
 export interface Board {
-  /** Latest first. */
+  /** In the order the user chose. */
   cards: Card[];
   scanned_at: string | null;
   talks: number;
@@ -49,6 +74,8 @@ export interface Board {
   above: { folder: string; talks: number; used: boolean } | null;
   /** Plans and lists in the project, and whether they are read. */
   files: { path: string; used: boolean }[];
+  /** `mine` holds the ids in the order of the user. */
+  order: { rule: BoardRule; mine: string[]; suggested_at: string | null };
 }
 
 /** An earlier card, or an earlier request if `card` is `null`. */

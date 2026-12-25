@@ -119,6 +119,12 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .context-menu button.danger > svg { color: inherit; }
 .context-menu button > span { min-width: 0; overflow-wrap: anywhere; }
 .context-menu button > kbd { flex: none; margin-inline-start: auto; padding: 0 0 0 16px; border: 0; background: none; color: var(--p-muted); font: inherit; font-size: var(--p-small); }
+/* Several values in one row, such as how important something is */
+.menu-choice { display: flex; gap: 10px; align-items: center; min-height: 32px; padding: 4px 12px; }
+.menu-choice > svg { flex: none; color: var(--p-muted); }
+.menu-choice__values { display: flex; gap: 2px; margin-inline-start: auto; }
+.context-menu .menu-choice__values > button { justify-content: center; width: auto !important; min-width: 32px; min-height: 28px !important; padding: 2px 6px !important; font-weight: 600; }
+.context-menu .menu-choice__values > button[aria-checked='true'] { background: var(--p-pick); box-shadow: inset 0 0 0 1px var(--p-control); }
 .context-menu hr { width: auto; height: 1px; margin: 4px 12px; border: 0; background: var(--p-line); }
 @media (pointer: coarse) { .context-menu button { min-height: var(--p-control-height) !important; } }
 

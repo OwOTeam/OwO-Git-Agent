@@ -9,9 +9,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use owo_git_domain::board::find::{Context, find};
 use owo_git_domain::board::lookup::{Hit, Shown, lookup};
+use owo_git_domain::board::order::Rule;
 use owo_git_domain::board::question::question;
 use owo_git_domain::board::summary::SummaryReply;
-use owo_git_domain::board::{Board, Card, Listed, Origin, Overview, Stage};
+use owo_git_domain::board::{Board, Listed, Overview};
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
 use owo_git_domain::redact::Masked;
@@ -35,8 +36,6 @@ const RESTING_AFTER: i64 = 3 * 86_400;
 const COMMITS: u32 = 1_000;
 /// Roughly 20,000 tokens: small enough for a model on this computer.
 const SUMMARY_CHARS: usize = 60_000;
-const MAX_TITLE: usize = 200;
-const MAX_NOTE: usize = 4_000;
 
 pub(super) struct Boards {
     pub(super) library: Library,
@@ -64,6 +63,16 @@ pub struct BoardView {
     pub above: Option<AboveView>,
     /// Plans and to-do lists in the project.
     pub files: Vec<Listed>,
+    pub order: OrderView,
+}
+
+/// How the cards are sorted, with all that is needed to go back to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OrderView {
+    pub rule: Rule,
+    pub mine: Vec<String>,
+    /// When a model proposed an order. `None` if there is none.
+    pub suggested_at: Option<String>,
 }
 
 /// The folder above, if conversations were held there.
@@ -88,6 +97,11 @@ impl BoardView {
             talks: board.talks,
             overview: board.overview.clone(),
             files: board.shelf.clone(),
+            order: OrderView {
+                rule: board.more.order,
+                mine: board.more.mine.clone(),
+                suggested_at: board.more.suggested.as_ref().map(|list| list.at.clone()),
+            },
         }
     }
 }
@@ -152,54 +166,6 @@ impl Workspace {
             board.files = choices;
             board.shelf = shelf;
             board.merge(findings, decided.then_some(talks.len()), &rfc3339(seconds));
-            Ok(())
-        })
-    }
-
-    pub fn add_card(&self, id: &str, title: &str, note: &str, stage: Stage) -> Result<BoardView> {
-        check_words(title, note)?;
-        self.change_board(id, |board| {
-            // The time alone is not enough: two cards can come at once.
-            let seed = format!("{} {} {title}", now_nanos(), board.cards.len());
-            let id = fingerprint(seed.as_bytes());
-            board
-                .cards
-                .push(Card::manual(id, title, note, stage, &now()));
-            Ok(())
-        })
-    }
-
-    pub fn change_card(
-        &self,
-        id: &str,
-        card: &str,
-        title: &str,
-        note: &str,
-        stage: Stage,
-        unsorted: bool,
-    ) -> Result<BoardView> {
-        check_words(title, note)?;
-        self.change_board(id, |board| {
-            let card = find_card(board, card)?;
-            if !card.fits(stage, unsorted) {
-                return Err(EngineError::code("bad_request"));
-            }
-            card.change(title, note, stage, &now());
-            if unsorted {
-                card.put_back();
-            }
-            Ok(())
-        })
-    }
-
-    /// Only for cards written by hand. The others would come back with the
-    /// next scan, so they are moved to "dropped" instead.
-    pub fn remove_card(&self, id: &str, card: &str) -> Result<BoardView> {
-        self.change_board(id, |board| {
-            if find_card(board, card)?.origin != Origin::Manual {
-                return Err(EngineError::code("bad_request"));
-            }
-            board.cards.retain(|other| other.id != card);
             Ok(())
         })
     }
@@ -270,7 +236,7 @@ impl Workspace {
         read_board(&file)
     }
 
-    fn change_board(
+    pub(super) fn change_board(
         &self,
         id: &str,
         change: impl FnOnce(&mut Board) -> Result<()>,
@@ -288,19 +254,6 @@ impl Workspace {
     }
 }
 
-fn find_card<'a>(board: &'a mut Board, id: &str) -> Result<&'a mut Card> {
-    let card = board.cards.iter_mut().find(|card| card.id == id);
-    card.ok_or_else(|| EngineError::new("unknown_card", id))
-}
-
-fn check_words(title: &str, note: &str) -> Result<()> {
-    let fits = !title.trim().is_empty()
-        && title.chars().count() <= MAX_TITLE
-        && note.chars().count() <= MAX_NOTE;
-    fits.then_some(())
-        .ok_or_else(|| EngineError::code("bad_request"))
-}
-
 fn since_1970() -> std::time::Duration {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -311,7 +264,7 @@ fn now_seconds() -> i64 {
     since_1970().as_secs() as i64
 }
 
-fn now_nanos() -> u128 {
+pub(super) fn now_nanos() -> u128 {
     since_1970().as_nanos()
 }
 
@@ -329,9 +282,21 @@ fn schema() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["overview", "cards"],
+        "required": ["overview", "cards", "order"],
         "properties": {
             "overview": { "type": "string" },
+            "order": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["card", "reason"],
+                    "properties": {
+                        "card": { "type": "string" },
+                        "reason": { "type": "string" }
+                    }
+                }
+            },
             "cards": {
                 "type": "array",
                 "items": {

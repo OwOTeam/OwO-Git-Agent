@@ -1,17 +1,22 @@
 import { BellDot, Info, NotebookPen, NotebookText, Plus, RefreshCw, Square, TriangleAlert } from 'lucide-react';
-import type { DragEvent, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { cardMark, cardTitle, describeCard, useBoard, type BoardState } from '../../logic/board';
+import type { Beside } from '../../lib/dropPlace';
+import { useBoard, type BoardState } from '../../logic/board';
 import { useCardDrop } from '../../logic/cardDrag';
 import { useCardMenu } from '../../logic/cardMenu';
+import { cardLine, cardMark, cardTitle } from '../../logic/cardWords';
 import { useMenu } from '../../logic/menu';
 import { useKit } from '../../parts/kit';
 import { Packed } from '../../parts/Packed';
 import { Archive } from '../../features/board/Archive';
 import { BoardHelp } from '../../features/board/BoardHelp';
+import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
 import { CardLabels } from '../../features/board/CardLabels';
+import { MarkWindow } from '../../features/board/CardMarks';
 import { DropNote } from '../../features/board/DropNote';
+import { FindCards } from '../../features/board/FindCards';
 import { CardProgress, PaperChoice } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
@@ -30,6 +35,7 @@ export function BoardView({ project }: { project: Project }) {
   if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
   if (!board) return <Loading />;
   const reading = busy === 'scan';
+  const { active, found } = state.finder;
   if (state.gate) return <TalkGate state={state} />;
   return (
     <div className="board">
@@ -91,8 +97,9 @@ export function BoardView({ project }: { project: Project }) {
           </Empty>
         )}
       </div>
-      {state.sortable && <Waiting column={state.unsorted} state={state} onMenu={onMenu} />}
-      <div>
+      {board.cards.length > 0 && <FindCards state={state} />}
+      {(active ? state.unsorted.count > 0 : state.sortable) && <Waiting column={state.unsorted} state={state} onMenu={onMenu} />}
+      <div hidden={found?.size === 0}>
         <div data-tour="board-lanes">
           <Packed className="board__columns">
             {columns.map((column) => (
@@ -108,12 +115,13 @@ export function BoardView({ project }: { project: Project }) {
       </div>
       {dropped.count > 0 && (
         <div className="board__dropped">
-          <Disclose summary={`${t('board.stage_dropped')} ${dropped.count}`}>
+          <Disclose open={active} summary={`${t('board.stage_dropped')} ${dropped.count}`}>
             <Cards column={dropped} state={state} onMenu={onMenu} />
           </Disclose>
         </div>
       )}
       {state.card && <CardDialog key={state.card.id} project={project} card={state.card} state={state} />}
+      {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}
     </div>
   );
 }
@@ -169,16 +177,21 @@ function Capture({ state }: { state: BoardState }) {
 
 type ColumnState = BoardState['dropped'];
 
+/** During a search, also how many there are without it. */
+const countOf = ({ count, total }: ColumnState) => (count === total ? count : `${count}/${total}`);
+
 interface ColumnProps {
   column: ColumnState;
   state: BoardState;
+  /** The gap that a held card would go into. */
+  beside?: Beside | null;
   onMenu: (event: MouseEvent, card: Card) => void;
 }
 
 /** Above the columns. Empty, it is only a narrow place to put something back. */
 function Waiting({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
-  const { over, refusal, area } = useCardDrop(state, 'unsorted');
+  const { over, refusal, beside, area } = useCardDrop(state, 'unsorted');
   const { count } = column;
   return (
     <section
@@ -188,10 +201,10 @@ function Waiting({ column, state, onMenu }: ColumnProps) {
       {...area}
     >
       <h2>
-        {t('board.unsorted')} <span className="muted">{count}</span>
+        {t('board.unsorted')} <span className="muted">{countOf(column)}</span>
       </h2>
       <p className="muted board__empty">{t(count ? 'board.unsorted_text' : 'board.unsorted_empty')}</p>
-      {count > 0 && <Cards column={column} state={state} onMenu={onMenu} />}
+      {count > 0 && <Cards column={column} state={state} beside={beside} onMenu={onMenu} />}
       <DropNote refusal={refusal} />
     </section>
   );
@@ -199,7 +212,7 @@ function Waiting({ column, state, onMenu }: ColumnProps) {
 
 function Column({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
-  const { over, refusal, area } = useCardDrop(state, column.stage);
+  const { over, refusal, beside, area } = useCardDrop(state, column.stage);
   return (
     <section
       className={`board__column drop-target ${over ? 'board__column--over' : ''}`}
@@ -208,7 +221,7 @@ function Column({ column, state, onMenu }: ColumnProps) {
     >
       <div className="lane-title">
         <h2>
-          {t(`board.stage_${column.stage}`)} <span className="muted">{column.count}</span>
+          {t(`board.stage_${column.stage}`)} <span className="muted">{countOf(column)}</span>
         </h2>
         <IconButton
           icon={Plus}
@@ -216,27 +229,22 @@ function Column({ column, state, onMenu }: ColumnProps) {
           onClick={() => state.addTo(column.stage)}
         />
       </div>
-      <Cards column={column} state={state} onMenu={onMenu} />
+      <Cards column={column} state={state} beside={beside} onMenu={onMenu} />
       <DropNote refusal={refusal} />
     </section>
   );
 }
 
-function Cards({ column, state, onMenu }: ColumnProps) {
+function Cards({ column, state, beside = null, onMenu }: ColumnProps) {
   const { t } = useI18n();
   if (!column.count) return <p className="muted board__empty">{t('board.empty_stage')}</p>;
   return (
     <>
       <Packed as="ul" className="board__cards">
         {column.cards.map((card) => (
-          <CardItem
-            key={card.id}
-            card={card}
-            onOpen={() => state.open(card.id)}
-            onGrab={(event) => state.grab(event, card)}
-            onRelease={state.release}
-            onMenu={(event) => onMenu(event, card)}
-          />
+          <CardFrame key={card.id} className="board__card" card={card} state={state} beside={beside} onMenu={onMenu}>
+            <CardItem card={card} state={state} />
+          </CardFrame>
         ))}
       </Packed>
       {column.cards.length < column.count && (
@@ -248,45 +256,40 @@ function Cards({ column, state, onMenu }: ColumnProps) {
   );
 }
 
-interface CardProps {
-  card: Card;
-  onOpen: () => void;
-  onGrab: (event: DragEvent) => void;
-  onRelease: () => void;
-  onMenu: (event: MouseEvent) => void;
-}
-
-function CardItem({ card, onOpen, onGrab, onRelease, onMenu }: CardProps) {
+function CardItem({ card, state }: { card: Card; state: BoardState }) {
   const { t, ago, dateTime } = useI18n();
   const { Tag } = useKit();
   const mark = cardMark(card);
+  const { words } = state.finder;
   return (
-    <li draggable onDragStart={onGrab} onDragEnd={onRelease} onContextMenu={onMenu}>
-      <button type="button" className="board__card" onClick={onOpen}>
-        <span className="board__title">{cardTitle(card, t)}</span>
-        <CardLabels card={card} most={2} />
-        <CardProgress card={card} />
-        {card.note && <span className="board__note">{card.note}</span>}
-        <span className="muted">
-          {describeCard(card, t)} ·{' '}
-          <time dateTime={card.updated_at} title={dateTime(card.updated_at)}>
-            {ago(card.updated_at)}
-          </time>
+    <>
+      <CardLabels card={card} most={2} finder={state.finder} />
+      <CardProgress card={card} />
+      {card.note && (
+        <span className="board__note">
+          <Marked text={card.note} words={words} />
         </span>
-        {card.origin === 'model' && <Badge tone="ai">{t('board.by_model')}</Badge>}
-        {mark && <Badge>{t(`board.${mark}`)}</Badge>}
-        {card.news && (
-          <Tag tone="active" icon={BellDot}>
-            {t('board.news')}
-          </Tag>
-        )}
-        {card.alike && (
-          <span className="board__alike">
-            <TriangleAlert size={14} aria-hidden />
-            {t('board.alike', { title: card.alike.title, stage: t(`board.stage_${card.alike.stage}`) })}
-          </span>
-        )}
-      </button>
-    </li>
+      )}
+      <CardAdvice card={card} state={state} />
+      <span className="muted">
+        <Marked text={cardLine(card, t)} words={words} /> ·{' '}
+        <time dateTime={card.updated_at} title={dateTime(card.updated_at)}>
+          {ago(card.updated_at)}
+        </time>
+      </span>
+      {card.origin === 'model' && <Badge tone="ai">{t('board.by_model')}</Badge>}
+      {mark && <Badge>{t(`board.${mark}`)}</Badge>}
+      {card.news && (
+        <Tag tone="active" icon={BellDot}>
+          {t('board.news')}
+        </Tag>
+      )}
+      {card.alike && (
+        <span className="board__alike">
+          <TriangleAlert size={14} aria-hidden />
+          {t('board.alike', { title: card.alike.title, stage: t(`board.stage_${card.alike.stage}`) })}
+        </span>
+      )}
+    </>
   );
 }

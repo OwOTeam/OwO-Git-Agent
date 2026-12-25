@@ -10,5 +10,12 @@ export interface MenuItem {
   run: () => void;
 }
 
+/** Several values of the same thing, side by side in one row. */
+export interface MenuChoice {
+  label: string;
+  icon?: LucideIcon;
+  choices: { id: string; label: string; text: string; on: boolean; run: () => void }[];
+}
+
 /** `null` draws a line. */
-export type MenuEntry = MenuItem | null;
+export type MenuEntry = MenuItem | MenuChoice | null;

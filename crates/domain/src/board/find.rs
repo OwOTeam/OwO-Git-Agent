@@ -58,7 +58,7 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
     let (stage, reason) = marked
         .and_then(|title| title.state)
         .unwrap_or_else(|| guess(latest, context));
-    let labels = marked.unwrap_or(&titles[0]).labels.clone();
+    let marks = marked.unwrap_or(&titles[0]);
     let open_steps = if matches!(stage, Stage::Done | Stage::Dropped) {
         Vec::new()
     } else {
@@ -81,7 +81,8 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
         stage,
         origin: Origin::Talk,
         reason: Some(reason),
-        labels,
+        labels: marks.labels.clone(),
+        weight: marks.weight,
         open_steps,
         sources: talks
             .iter()

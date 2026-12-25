@@ -1,5 +1,6 @@
 //! Plans and to-do lists in the files of a project, for its board. They are only
-//! read, except for the one box that the user asks to tick.
+//! read, except for the box that the user asks to tick and the labels that they
+//! ask to write down.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -8,6 +9,7 @@ use owo_git_domain::blame::Blame;
 use owo_git_domain::board::shelf::candidates;
 use owo_git_domain::board::{Finding, Listed, paper};
 use owo_git_domain::time::rfc3339;
+use serde::Serialize;
 
 use super::Workspace;
 use super::board::BoardView;
@@ -19,6 +21,18 @@ const LISTED: usize = 50_000;
 /// Files that are read. Somebody with more plans picks the ones that matter.
 const MOST: usize = 60;
 const LARGEST: u64 = 512 * 1024;
+
+/// A line in a file of the project, and the same line with other labels.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LabelChange {
+    pub path: String,
+    /// Counted from one.
+    pub line: usize,
+    pub old: String,
+    pub new: String,
+    /// The id that the card gets by it.
+    pub card: String,
+}
 
 /// Everything the chosen files say.
 pub(super) async fn read_papers(
@@ -93,6 +107,78 @@ impl Workspace {
             git.edit_lines(&path, line, &[old], &[new]).await?;
         }
         self.scan_board(id, None, None).await
+    }
+
+    /// What writing labels into the file of a card would change. Nothing is
+    /// written, so that the user can look at it first.
+    pub async fn labels_in_file(
+        &self,
+        id: &str,
+        card: &str,
+        labels: &[String],
+    ) -> Result<LabelChange> {
+        let git = self.git(id)?;
+        self.find_label_change(&git, id, card, labels).await
+    }
+
+    /// Writes the labels into the line that the user has seen as `old`.
+    pub async fn write_labels(
+        &self,
+        id: &str,
+        card: &str,
+        labels: &[String],
+        old: &str,
+    ) -> Result<BoardView> {
+        let change = {
+            let (git, _guard) = self.git_exclusive(id).await?;
+            let change = self.find_label_change(&git, id, card, labels).await?;
+            if change.old != old {
+                return Err(EngineError::new("file_changed", change.path));
+            }
+            let (before, after) = (change.old.clone(), change.new.clone());
+            git.edit_lines(&change.path, change.line, &[before], &[after])
+                .await?;
+            change
+        };
+        // The words of the line are the name of the card. With other words it
+        // would be a new one, and what the user did to it would be gone.
+        self.change_board(id, |board| {
+            board.rename(card, &change.card, labels);
+            Ok(())
+        })?;
+        self.scan_board(id, None, None).await
+    }
+
+    async fn find_label_change(
+        &self,
+        git: &Git,
+        id: &str,
+        card: &str,
+        labels: &[String],
+    ) -> Result<LabelChange> {
+        let board = self.load_board(id)?;
+        let card = board
+            .card(card)
+            .ok_or_else(|| EngineError::new("unknown_card", card))?;
+        // A card for old ticks stands for many lines.
+        let file = card.file.as_ref();
+        let file = file.filter(|_| card.more.finished.is_empty());
+        let path = &file.ok_or_else(|| EngineError::code("bad_request"))?.path;
+        let gone = || EngineError::new("file_changed", path);
+        let file = candidates(std::slice::from_ref(path)).pop();
+        let file = file.ok_or_else(gone)?;
+        let (text, _) = read_text(&git.path().join(path)).await?;
+        let mut wanted = card.clone();
+        wanted.set_labels(labels);
+        let found = paper::labelled(&file, &text, &card.id, &wanted.labels);
+        let found = found.ok_or_else(gone)?;
+        Ok(LabelChange {
+            path: path.clone(),
+            line: found.line,
+            old: found.old,
+            new: found.new,
+            card: found.card,
+        })
     }
 
     /// The file of the box that a card stands for.

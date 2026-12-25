@@ -6,14 +6,14 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use owo_git_domain::board::transcript::Said;
-use owo_git_domain::board::{Above, Agent, Talk};
+use owo_git_domain::board::{Above, Agent, Card, Origin, Source, Talk};
 use serde::Serialize;
 use tokio::process::Command;
 
 use super::Workspace;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
-use crate::talks::{Place, Source};
+use crate::talks::{self, Place};
 
 /// The app may have to start first.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -28,6 +28,14 @@ pub struct TalkPage {
     /// it as `before` to read what was said earlier.
     pub first: usize,
     pub total: usize,
+}
+
+/// A card whose conversation is about the words of a search.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Mention {
+    pub card: String,
+    /// The words around the place.
+    pub quote: String,
 }
 
 /// A folder with more repositories is a collection and not one product.
@@ -48,7 +56,7 @@ impl Workspace {
     }
 
     /// Where conversations could be read. The answers are in the settings.
-    pub async fn talk_sources(&self) -> Result<Vec<Source>> {
+    pub async fn talk_sources(&self) -> Result<Vec<talks::Source>> {
         self.boards.library.sources().await
     }
 
@@ -111,6 +119,43 @@ impl Workspace {
             first,
             total,
         })
+    }
+
+    /// Searches in everything that was said, on this computer only. Finds the
+    /// cards that stand for a conversation, not what it left open: that is on a
+    /// card of its own, and many of them would show the same words.
+    pub async fn mentions(&self, id: &str, words: &[String]) -> Result<Vec<Mention>> {
+        let wanted: Vec<String> = words.iter().map(|word| word.to_lowercase()).collect();
+        let mut board = self.load_board(id)?;
+        // Only what the user lets this program read.
+        let known = self.talks(id, &mut board.above).await?;
+        let shown = board.cards.iter().filter(|card| !board.is_covered(card));
+        let shown: Vec<&Card> = shown
+            .filter(|card| matches!(card.origin, Origin::Talk | Origin::Model))
+            .collect();
+        let of = |talk: &Talk| {
+            let is_source = |source: &Source| source.agent == talk.agent && source.talk == talk.id;
+            let cards = shown.iter();
+            cards
+                .filter(|card| card.sources.iter().any(is_source))
+                .map(|card| card.id.clone())
+                .collect::<Vec<String>>()
+        };
+        let mut found: Vec<Mention> = Vec::new();
+        for (talk, quote) in self.boards.library.search(&known, wanted).await? {
+            for card in of(talk) {
+                if !found.iter().any(|known| known.card == card) {
+                    let quote = quote.clone();
+                    found.push(Mention { card, quote });
+                }
+            }
+        }
+        tracing::info!(
+            talks = known.len(),
+            found = found.len(),
+            "search in conversations"
+        );
+        Ok(found)
     }
 
     /// Only conversations about this project can be read, never any file.

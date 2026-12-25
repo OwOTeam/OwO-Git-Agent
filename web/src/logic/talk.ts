@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import type { CardSource, Project, TalkPage } from '../api/types';
 import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
-import { resumeCommand } from './board';
+import { resumeCommand } from './cardWords';
 import { useAction, useShell } from './shell';
 import { mayRead } from './talkSources';
 import { useTools } from './tools';

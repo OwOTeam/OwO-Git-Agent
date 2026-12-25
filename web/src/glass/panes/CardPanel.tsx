@@ -4,8 +4,10 @@ import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
 import { placesFor, type Place } from '../../lib/places';
-import { cardTitle, placeName, useCard, type BoardState } from '../../logic/board';
+import { useCard, type BoardState } from '../../logic/board';
+import { cardReason, cardTitle, placeName } from '../../logic/cardWords';
 import { useOpenTalk } from '../../logic/talk';
+import { LabelField, WeightField } from '../../features/board/CardMarks';
 import { Finished } from '../../features/board/Finished';
 import { CardFile } from '../../features/board/Papers';
 import { Btn, Field } from '../kit';
@@ -38,7 +40,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
             )}
           </span>
           <Btn onClick={close}>{t('common.cancel')}</Btn>
-          <Btn type="submit" form={form} kind="primary" busy={state.busy === 'save'} disabled={!valid}>
+          <Btn type="submit" form={form} kind="primary" busy={state.busy !== null} disabled={!valid}>
             {t('common.save')}
           </Btn>
         </>
@@ -66,7 +68,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
               onChange={(event) => change({ note: event.target.value })}
             />
           </Field>
-          <Field label={t('board.card_stage')} hint={!card.finished.length && card.reason && t(`board.reason_${card.reason}`)}>
+          <Field label={t('board.card_stage')} hint={cardReason(card, t)}>
             <select value={draft.stage} onChange={(event) => change({ stage: event.target.value as Place })}>
               {places.map((place) => (
                 <option key={place} value={place}>
@@ -75,6 +77,12 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
               ))}
             </select>
           </Field>
+          {!card.finished.length && (
+            <>
+              <LabelField labels={draft.labels} known={state.marks.known} onChange={(labels) => change({ labels })} />
+              <WeightField card={card} weight={draft.weight} labels={draft.labels} onChange={(weight) => change({ weight })} />
+            </>
+          )}
         </div>
         {card.finished.length > 0 && (
           <section className="card stack">

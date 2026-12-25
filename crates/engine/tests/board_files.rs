@@ -216,6 +216,17 @@ async fn going_back_to_the_old_version_and_forward_again_loses_nothing() {
     let view = it.workspace.board(&it.id).unwrap();
     assert_eq!(cards(&view), expected);
 
+    // Labels and importance by hand, while the old version reads the file again.
+    let paging = view.cards.iter().find(|card| card.card.title == "Paging");
+    let paging = &paging.unwrap().card.id;
+    let labels = ["!mine".to_owned()];
+    it.workspace.label_card(&it.id, paging, &labels).unwrap();
+    it.in_the_old_version(|board| {
+        let mut cards = board.cards.iter_mut();
+        let card = cards.find(|card| card.title == "Paging").unwrap();
+        assert_eq!(std::mem::take(&mut card.labels), ["!mine"]);
+    });
+
     // What was moved there stays moved.
     it.in_the_old_version(|board| {
         let mut cards = board.cards.iter_mut();
@@ -225,6 +236,8 @@ async fn going_back_to_the_old_version_and_forward_again_loses_nothing() {
     let again = it.scan().await;
     assert!(cards(&again).contains(&("By hand", Stage::Planned)));
     assert!(cards(&again).contains(&("Paging", Stage::Review)));
+    let labels = again.cards.iter().flat_map(|card| &card.card.labels);
+    assert_eq!(labels.collect::<Vec<_>>(), ["!mine"]);
     let finished = again.cards.iter().find(|card| !card.finished.is_empty());
     assert_eq!(finished.unwrap().finished[1].note, "in all lists");
 }

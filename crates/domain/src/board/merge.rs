@@ -31,7 +31,10 @@ impl Card {
             found_stage: None,
             merged_into: None,
             updated_at: now.to_owned(),
-            more: CardMore::default(),
+            more: CardMore {
+                marked: title.weight,
+                ..CardMore::default()
+            },
         }
     }
 
@@ -40,6 +43,7 @@ impl Card {
         let more = CardMore {
             archived_at: away.then(|| finding.at.clone()),
             finished: finding.finished,
+            marked: finding.weight,
             ..CardMore::default()
         };
         Card {
@@ -77,9 +81,7 @@ impl Card {
         self.note = note.trim().to_owned();
         self.put(title.state.map_or(stage, |(stage, _)| stage), now);
         self.unsorted = false;
-        if !title.labels.is_empty() {
-            self.labels = title.labels;
-        }
+        self.take_marks(title.labels, title.weight);
         self.updated_at = now.to_owned();
     }
 
@@ -135,7 +137,8 @@ impl Card {
             self.found_stage = Some(finding.stage);
             self.reason = finding.reason;
         }
-        self.labels = finding.labels;
+        self.follow_labels(finding.labels);
+        self.more.marked = finding.weight;
         self.open_steps = finding.open_steps;
         self.sources = finding.sources;
         self.file = finding.file;
@@ -147,6 +150,10 @@ impl Card {
     fn replace(&mut self, finding: Finding, goes_on: bool) {
         let old = std::mem::replace(self, Card::found(finding));
         self.merged_into = old.merged_into;
+        self.more.weight = old.more.weight;
+        self.more.labels = old.more.labels;
+        let labels = std::mem::take(&mut self.labels);
+        self.follow_labels(labels);
         let ticked = |reason| reason == Some(Reason::Ticked);
         self.more.watched = ticked(self.reason) && (old.more.watched || !ticked(old.reason));
         if self.stage == Stage::Archived && old.stage == Stage::Archived {
@@ -174,6 +181,7 @@ impl Board {
             self.talks = talks;
             self.scanned_at = Some(now.to_owned());
         }
+        let before = self.places();
         let new_rules = self.more.rules < RULES;
         self.more.rules = RULES;
         let open = self.gather(findings.open);
@@ -183,7 +191,7 @@ impl Board {
             Origin::Manual | Origin::Model => true,
             // What is no longer in the file is gone, wherever it was put.
             Origin::File => found(card),
-            Origin::Talk | Origin::Leftover => talks.is_none() || card.edited || found(card),
+            Origin::Talk | Origin::Leftover => talks.is_none() || card.is_kept() || found(card),
         });
         for card in &mut self.cards {
             if card.stage.is_open() && findings.settled.contains(&card.id) {
@@ -206,6 +214,7 @@ impl Board {
                 None => {}
             }
         }
+        self.forget_moved(&before);
     }
 }
 
@@ -222,6 +231,7 @@ mod tests {
             origin: Origin::Talk,
             reason: Some(Reason::Marked),
             labels: Vec::new(),
+            weight: 0,
             open_steps: Vec::new(),
             sources: Vec::new(),
             file: None,

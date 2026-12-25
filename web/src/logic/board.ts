@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { api } from '../api/client';
-import type { Board, Card, CardSource, Hit, Project, Stage } from '../api/types';
-import { useI18n, type Translate } from '../i18n';
-import { useResource } from '../lib/useResource';
+import type { Board, Card, Hit, Project, Stage, Weight } from '../api/types';
+import { useI18n } from '../i18n';
+import { sameLabels } from '../lib/cardLabels';
 import { announce, useTalksChanged } from '../lib/changed';
-import { placeKey, placeOf, refusalOf, STAGES, type Place } from '../lib/places';
-import { AGENTS } from './agents';
+import type { Beside } from '../lib/dropPlace';
+import { placeOf, refusalOf, STAGES, type Place } from '../lib/places';
+import { useResource } from '../lib/useResource';
+import { useFinder } from './boardFinder';
+import { useBoardOrder } from './boardOrder';
+import { useCardMarks } from './cardMarks';
+import { cardTitle, hasOpenBox } from './cardWords';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
 import { useTalkSources } from './talkSources';
-
-export const placeName = (place: Place, t: Translate) => t(placeKey(place));
 
 /** Finished work piles up. More than this is shown on request. */
 const FIRST_CARDS = 12;
@@ -19,6 +22,10 @@ const FIRST_CARDS = 12;
 let asked = false;
 
 type Words = Pick<Card, 'title' | 'note'> & { stage: Place };
+/** What the window of a card changes. */
+type Draft = Words & Pick<Card, 'labels'> & { weight: Weight | null };
+
+const NONE: Card[] = [];
 
 /** What was started, what is left and what was only mentioned in a project. */
 export function useBoard(project: Project) {
@@ -29,6 +36,8 @@ export function useBoard(project: Project) {
   const saved = useResource(project.id, () => api.get<Board>(base));
   /** Every change answers with the whole board. */
   const [latest, setLatest] = useState<Board | null>(null);
+  /** The same for what goes on after a change, when the page has not followed yet. */
+  const current = useRef<Board | null>(null);
   const [typed, setTyped] = useState('');
   /** Where the next card goes. */
   const [target, setTarget] = useState<Stage>('idea');
@@ -36,13 +45,19 @@ export function useBoard(project: Project) {
   const sources = useTalkSources();
   const [hits, setHits] = useState<Hit[]>([]);
   const [opened, open] = useState<string | null>(null);
+  /** The card whose labels are being changed, without the rest of it. */
+  const [marked, mark] = useState<string | null>(null);
   const [all, setAll] = useState<Stage[]>([]);
   const [summarizing, setSummarizing] = useState(false);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
   const board = latest ?? saved.data;
-  const change = (name: string, action: () => Promise<Board>) => run(name, async () => setLatest(await action()));
+  const follow = (found: Board) => {
+    current.current = found;
+    setLatest(found);
+  };
+  const change = (name: string, action: () => Promise<Board>) => run(name, async () => follow(await action()));
   const scan = (above?: boolean) => change('scan', () => api.post<Board>(`${base}/scan`, { above: above ?? null, files: null }));
   const { unknown, undecided } = sources;
   const { page } = useGuide();
@@ -98,8 +113,18 @@ export function useBoard(project: Project) {
   };
   const undo = (action: () => Promise<Board>) => ({
     label: t('common.undo'),
-    run: () => void action().then(setLatest).catch(fail),
+    run: () => void action().then(follow).catch(fail),
   });
+
+  const finder = useFinder(project, board?.cards ?? NONE);
+  const { found } = finder;
+  const shown = useMemo(() => {
+    const cards = board?.cards ?? NONE;
+    return found ? cards.filter((card) => found.has(card.id)) : cards;
+  }, [board, found]);
+  const changes = { base, board: board ?? null, change, undo };
+  const order = useBoardOrder(changes, shown);
+  const marks = useCardMarks(project, changes);
 
   const add = async () => {
     const title = typed.trim();
@@ -150,6 +175,19 @@ export function useBoard(project: Project) {
     }
     return done;
   };
+  /** Everything from the window of a card, one after the other. */
+  const saveAll = async (card: Card, draft: Draft) => {
+    const { title, note, stage } = draft;
+    const hasMarks = !sameLabels(draft.labels, card.labels);
+    const hasWeight = draft.weight !== card.own_weight;
+    const hasWords = title !== card.title || note !== card.note || stage !== placeOf(card);
+    if ((hasWords || !(hasMarks || hasWeight)) && !(await save(card, { title, note, stage }))) return false;
+    // Marks that were typed into the title are labels by now, and stay.
+    const now = current.current?.cards.find(({ id }) => id === card.id) ?? card;
+    const typedIn = hasWords ? now.labels.filter((label) => !card.labels.includes(label)) : [];
+    if (hasWeight && !(await marks.weigh(now, draft.weight))) return false;
+    return !hasMarks || marks.label(now, [...draft.labels, ...typedIn]);
+  };
   const remove = async (card: Card) => {
     if (!(await change('remove', () => api.remove<Board>(`${base}/cards/${card.id}`)))) return;
     open(null);
@@ -170,7 +208,7 @@ export function useBoard(project: Project) {
     try {
       // The model answers with data, so there is nothing to read meanwhile.
       const result = await assist<Board>(project, 'board', { language }, () => {}, controller.signal);
-      if (result) setLatest(result);
+      if (result) follow(result);
     } catch (error) {
       fail(error, () => void summarize());
     } finally {
@@ -180,11 +218,19 @@ export function useBoard(project: Project) {
   };
 
   const column = (stage: Stage) => {
-    const cards = board?.cards.filter((card) => card.stage === stage && !card.unsorted) ?? [];
+    const isHere = (card: Card) => card.stage === stage && !card.unsorted;
+    const cards = shown.filter(isHere);
     const visible = all.includes(stage) ? cards : cards.slice(0, FIRST_CARDS);
-    return { stage, cards: visible, count: cards.length, showAll: () => setAll([...all, stage]) };
+    return {
+      stage,
+      cards: visible,
+      count: cards.length,
+      /** With those that the search leaves out. */
+      total: board?.cards.filter(isHere).length ?? 0,
+      showAll: () => setAll([...all, stage]),
+    };
   };
-  const waiting = board?.cards.filter((card) => card.unsorted) ?? [];
+  const waiting = shown.filter((card) => card.unsorted);
   /** The card that is being dragged. What is dragged cannot be read before it is dropped. */
   const held = useRef<Card | null>(null);
   const [holding, setHolding] = useState(false);
@@ -205,7 +251,13 @@ export function useBoard(project: Project) {
       news: board?.cards.filter((card) => card.stage === 'archived' && card.news).length ?? 0,
     },
     /** Plans that say nothing about how far they are, and those that were put back. */
-    unsorted: { stage: 'idea' as const, cards: waiting, count: waiting.length, showAll: () => {} },
+    unsorted: {
+      stage: 'idea' as const,
+      cards: waiting,
+      count: waiting.length,
+      total: board?.cards.filter((card) => card.unsorted).length ?? 0,
+      showAll: () => {},
+    },
     /** Whether there is anything that could be put back. */
     sortable: board?.cards.some((card) => card.file) ?? false,
     useFile: (path: string, used: boolean) =>
@@ -231,7 +283,13 @@ export function useBoard(project: Project) {
     add,
     card: board?.cards.find((card) => card.id === opened),
     open,
+    marking: board?.cards.find((card) => card.id === marked),
+    mark,
+    marks,
+    order,
+    finder,
     save,
+    saveAll,
     /** For drag and drop. */
     grab: (event: DragEvent, card: Card) => {
       held.current = card;
@@ -243,10 +301,13 @@ export function useBoard(project: Project) {
     /** Whether a card is being dragged. */
     holding,
     held: () => held.current,
-    move: (id: string, place: Place) => {
+    move: async (id: string, place: Place, beside: Beside | null = null) => {
       release();
       const card = board?.cards.find((item) => item.id === id);
-      if (card && placeOf(card) !== place && !refusalOf(card, place)) void save(card, { ...card, stage: place });
+      if (!card || refusalOf(card, place)) return;
+      if (placeOf(card) !== place && !(await save(card, { ...card, stage: place }))) return;
+      const now = current.current?.cards.find((item) => item.id === id) ?? card;
+      if (beside && placeOf(now) === place) await order.place(now, beside);
     },
     remove,
     summarizing,
@@ -260,14 +321,21 @@ export type BoardState = ReturnType<typeof useBoard>;
 
 /** One card in the dialog, with changes that are not saved yet. */
 export function useCard(card: Card, state: BoardState) {
-  const [draft, setDraft] = useState<Words>({ title: card.title, note: card.note, stage: placeOf(card) });
+  const [draft, setDraft] = useState<Draft>({
+    title: card.title,
+    note: card.note,
+    stage: placeOf(card),
+    labels: card.labels,
+    weight: card.own_weight,
+  });
   const close = () => state.open(null);
   return {
     draft,
-    change: (part: Partial<Words>) => setDraft({ ...draft, ...part }),
+    // The label that is being typed is taken when the field is left, together with the click on "Save".
+    change: (part: Partial<Draft>) => setDraft((before) => ({ ...before, ...part })),
     valid: draft.title.trim() !== '',
     save: async () => {
-      if (await state.save(card, draft)) close();
+      if (await state.saveAll(card, draft)) close();
     },
     drop: async () => {
       if (await state.save(card, { ...draft, stage: 'dropped' })) close();
@@ -275,38 +343,4 @@ export function useCard(card: Card, state: BoardState) {
     remove: () => state.remove(card),
     close,
   };
-}
-
-/** Continues a conversation in a terminal, in the folder of the project. */
-export function resumeCommand({ agent, talk }: CardSource): string {
-  return agent === 'claude' ? `claude --resume ${talk}` : `codex resume ${talk}`;
-}
-
-/** A card for old ticks has no title of its own, only the name of its file. */
-export const cardTitle = (card: Card, t: Translate): string =>
-  card.finished.length ? t('board.finished', { count: card.finished.length }) : card.title;
-
-/** The quiet line below a title: where the card comes from and what is left. */
-export function describeCard(card: Card, t: Translate): string {
-  if (card.finished.length) return card.title;
-  if (card.file) {
-    const { path, done, all } = card.file;
-    const steps = card.open_steps.length;
-    const rest = all ? t('board.file_progress', { done, all }) : steps ? t('board.steps_left', { count: steps }) : '';
-    return [rest, path.slice(path.lastIndexOf('/') + 1)].filter(Boolean).join(' · ');
-  }
-  if (card.open_steps.length) return t('board.steps_left', { count: card.open_steps.length });
-  if (card.origin === 'manual') return t('board.by_manual');
-  // Conversations explain themselves; leftovers say who left them.
-  if (card.origin === 'leftover' && card.reason) return t(`board.reason_${card.reason}`);
-  return [...new Set(card.sources.map((source) => AGENTS[source.agent]))].join(', ');
-}
-
-/** Stands for a box in a file that is not ticked yet. */
-export const hasOpenBox = (card: Card) => typeof card.file?.line === 'number' && card.reason !== 'ticked';
-
-/** What the user marked as resting or waiting. */
-export function cardMark(card: Card): 'waiting' | 'paused' | null {
-  const open = card.stage === 'doing' || card.stage === 'planned';
-  return open && (card.reason === 'waiting' || card.reason === 'paused') ? card.reason : null;
 }

@@ -8,7 +8,57 @@
 .board-marks th { color: var(--p-muted); font-size: var(--p-small); font-weight: 500; }
 .board-marks code { display: inline-block; margin-inline-end: 8px; padding: 1px 6px; border-radius: 4px; background: var(--p-fill); font-family: var(--p-mono); font-size: var(--p-small); }
 .card-labels { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
-.card-labels > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.card-labels { margin: 0; padding: 0; list-style: none; }
+.card-label { display: inline-flex; gap: 2px; align-items: center; min-width: 0; max-width: 100%; min-height: 24px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: var(--p-fill); color: var(--p-ink); font-size: var(--p-tiny); font-weight: 500; line-height: 1.3; white-space: nowrap; }
+.card-label > span { overflow: hidden; text-overflow: ellipsis; }
+.card-label > b { flex: none; color: var(--weight-line); font-weight: 700; }
+/* How important it is. The exclamation marks say the same without the colour. */
+.card-label[data-weight='1'] { --weight-line: var(--p-weight-1-line); background: var(--p-weight-1-soft); color: var(--p-weight-1-ink); }
+.card-label[data-weight='2'] { --weight-line: var(--p-weight-2-line); background: var(--p-weight-2-soft); color: var(--p-weight-2-ink); }
+.card-label[data-weight='3'] { --weight-line: var(--p-weight-3-line); background: var(--p-weight-3-soft); color: var(--p-weight-3-ink); }
+button.card-label { cursor: pointer; }
+button.card-label:hover { border-color: currentcolor; }
+button.card-label[aria-pressed='true'] { border-color: var(--p-accent-ink); box-shadow: inset 0 0 0 1px var(--p-accent-ink); }
+.card-label > button { display: grid; flex: none; place-items: center; width: 24px; height: 24px; margin-inline-end: -8px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.card-label > button:hover { background: var(--p-hover); }
+.label-field { display: grid; gap: var(--p-gap); min-width: 0; }
+/* The whole card opens it. Its labels are buttons of their own and lie above. */
+li[data-card] { position: relative; min-width: 0; }
+.card-frame { position: relative; }
+.card-open { max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.card-open::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.card-open:focus-visible { outline: 0; }
+.card-frame:has(> .card-open:focus-visible) { outline: 3px solid var(--p-accent); outline-offset: 2px; }
+.card-frame .card-labels button { position: relative; z-index: 1; }
+.card-frame mark, .card-frame .card-found mark { border-radius: 3px; background: var(--p-accent-soft); color: var(--p-accent-ink); font-weight: 600; }
+.card-found, .card-advice { overflow-wrap: anywhere; font-size: var(--p-small); }
+.card-advice { color: var(--p-inf); }
+.card-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The gap a held card would go into */
+li[data-drop]::before { content: ''; position: absolute; z-index: 2; inset-inline: 0; top: calc(var(--p-gap) / -2 - 1.5px); height: 3px; border-radius: 999px; background: var(--p-accent); pointer-events: none; }
+li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5px); }
+.finder { position: relative; display: grid; gap: var(--p-gap); min-width: 0; }
+.finder__line { display: flex; flex-wrap: wrap; gap: var(--p-gap) calc(var(--p-gap) * 2); align-items: center; }
+.finder__field { position: relative; flex: 1 1 16rem; min-width: 0; max-width: 32rem; }
+.finder__field > svg { position: absolute; z-index: 1; top: 50%; inset-inline-start: 12px; transform: translateY(-50%); color: var(--p-muted); pointer-events: none; }
+.finder__field > input { width: 100%; padding-inline: 36px var(--p-control-height); }
+.finder__field > button { position: absolute; inset-block: 0; inset-inline-end: 0; margin-block: auto; }
+.finder__list { position: absolute; z-index: 6; top: calc(100% + 4px); inset-inline: 0; max-height: min(20rem, 50vh); margin: 0; padding: 4px; overflow-y: auto; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); box-shadow: var(--p-shadow); list-style: none; }
+.finder__list[hidden] { display: none; }
+.finder__list li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: var(--p-gap); align-items: center; min-height: var(--p-control-height); padding: 4px 8px; border-radius: var(--p-radius-small); cursor: pointer; overflow-wrap: anywhere; }
+.finder__list li:hover { background: var(--p-hover); }
+.finder__list li[aria-selected='true'] { background: var(--p-pick); }
+.finder__order { display: flex; gap: var(--p-gap); align-items: center; min-width: 0; font-size: var(--p-small); }
+.finder__order > select { width: auto; min-width: 0; }
+.finder__more { display: flex; flex-wrap: wrap; gap: 6px var(--p-gap); align-items: center; }
+.finder__chip { display: inline-flex; gap: 6px; align-items: center; min-width: 0; max-width: 100%; min-height: 28px; padding: 2px 8px 2px 12px; border: 1px solid var(--p-control); border-radius: var(--p-radius-button); background: var(--p-ground); color: var(--p-ink); font-size: var(--p-small); cursor: pointer; }
+.finder__chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder__chip > svg { flex: none; }
+.finder__chip:hover { background: var(--p-hover); }
+.finder__count { margin: 0; font-size: var(--p-small); }
+.finder__count:empty { display: none; }
+@media (hover: none) { .card-label, .finder__chip { min-height: 32px; } .card-label > button { width: 32px; height: 32px; } }
+@media (forced-colors: active) { .card-label, .finder__chip { border-color: currentcolor; } li[data-drop]::before { background: Highlight; } }
 .papers { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-progress { display: block; width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--p-ink) 12%, transparent); }
 .card-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--p-accent); }

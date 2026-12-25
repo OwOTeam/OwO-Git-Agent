@@ -41,5 +41,7 @@ const listen = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
+export const windowIsOpen = () => open.length > 0;
+
 /** The window the user works in, or null if none is open. */
 export const useTopWindow = () => useSyncExternalStore(listen, () => open.at(-1) ?? null);

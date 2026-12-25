@@ -5814,6 +5814,124 @@
     }
    }
   },
+  "/projects/{id}/board/order": {
+   "put": {
+    "summary": "Choose how the cards are sorted",
+    "operationId": "putProjectsIdBoardOrder",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "rule"
+        ],
+        "properties": {
+         "rule": {
+          "$ref": "#/components/schemas/BoardRule"
+         },
+         "mine": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids in the new order of the user; without it, that order stays"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/mentions": {
+   "get": {
+    "summary": "Cards whose conversations contain all of the words",
+    "operationId": "getProjectsIdBoardMentions",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "words",
+      "in": "query",
+      "required": true,
+      "description": "One on each line",
+      "schema": {
+       "type": "string",
+       "maxLength": 400
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "card",
+           "quote"
+          ],
+          "properties": {
+           "card": {
+            "type": "string"
+           },
+           "quote": {
+            "type": "string",
+            "description": "The words around the place"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/cards": {
    "post": {
     "summary": "Write down a card",
@@ -6019,6 +6137,304 @@
         "properties": {
          "ticked": {
           "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/cards/{card}/labels": {
+   "put": {
+    "summary": "Set the labels of a card",
+    "operationId": "putProjectsIdBoardCardsCardLabels",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "labels"
+        ],
+        "properties": {
+         "labels": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "All labels of the card, with their exclamation marks; at most four count"
+         },
+         "line": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "The line in the file as the user has seen it. With it, the labels are written there; without it, only the board keeps them"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/cards/{card}/labels/preview": {
+   "post": {
+    "summary": "What writing the labels into the file of a card would change",
+    "operationId": "postProjectsIdBoardCardsCardLabelsPreview",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "labels"
+        ],
+        "properties": {
+         "labels": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "All labels of the card, with their exclamation marks; at most four count"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "path",
+          "line",
+          "old",
+          "new",
+          "card"
+         ],
+         "properties": {
+          "path": {
+           "type": "string"
+          },
+          "line": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "old": {
+           "type": "string"
+          },
+          "new": {
+           "type": "string"
+          },
+          "card": {
+           "type": "string",
+           "description": "The id that the card gets by it: it comes from the words of the line"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/cards/{card}/weight": {
+   "put": {
+    "summary": "Say how important a card is",
+    "operationId": "putProjectsIdBoardCardsCardWeight",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "weight"
+        ],
+        "properties": {
+         "weight": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 3,
+          "description": "null follows the exclamation marks again"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/cards/{card}/place": {
+   "put": {
+    "summary": "Move a card into a column, and there next to another one",
+    "operationId": "putProjectsIdBoardCardsCardPlace",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "stage"
+        ],
+        "properties": {
+         "stage": {
+          "$ref": "#/components/schemas/Stage"
+         },
+         "unsorted": {
+          "type": "boolean",
+          "description": "Above the columns, whatever the stage"
+         },
+         "before": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Id of the card below it. From then on, the board has the order of the user"
+         },
+         "after": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Id of the card above it, if there is none below"
          }
         }
        }
@@ -16385,6 +16801,17 @@
      "dropped"
     ]
    },
+   "BoardRule": {
+    "type": "string",
+    "enum": [
+     "weight",
+     "mine",
+     "suggested",
+     "recent",
+     "first"
+    ],
+    "description": "By importance, by hand, as a model proposed it, latest first, or in the order in which the cards came"
+   },
    "CardSource": {
     "type": "object",
     "additionalProperties": false,
@@ -16439,7 +16866,10 @@
      "updated_at",
      "alike",
      "news",
-     "finished"
+     "finished",
+     "weight",
+     "own_weight",
+     "advice"
     ],
     "properties": {
      "id": {
@@ -16494,7 +16924,7 @@
       "items": {
        "type": "string"
       },
-      "description": "What the mark in front of the title says besides the state"
+      "description": "What the mark in front of the title says besides the state, with the changes of the user; exclamation marks in front say how important it is"
      },
      "open_steps": {
       "type": "array",
@@ -16624,6 +17054,28 @@
         }
        }
       }
+     },
+     "weight": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "How important it is"
+     },
+     "own_weight": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 3,
+      "description": "The same as the user chose it; null follows the marks"
+     },
+     "advice": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Why a model would do it at this point"
      }
     }
    },
@@ -16636,14 +17088,16 @@
      "talks",
      "overview",
      "above",
-     "files"
+     "files",
+     "order"
     ],
     "properties": {
      "cards": {
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/Card"
-      }
+      },
+      "description": "In the order the user chose"
      },
      "scanned_at": {
       "type": [
@@ -16730,6 +17184,35 @@
         "used": {
          "type": "boolean"
         }
+       }
+      }
+     },
+     "order": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "rule",
+       "mine",
+       "suggested_at"
+      ],
+      "properties": {
+       "rule": {
+        "$ref": "#/components/schemas/BoardRule"
+       },
+       "mine": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "The order of the user"
+       },
+       "suggested_at": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time",
+        "description": "When a model proposed an order"
        }
       }
      }

@@ -174,9 +174,9 @@ export function RawText({ text }: { text: string | undefined }) {
   );
 }
 
-export function Disclose({ summary, children }: { summary: string; children: ReactNode }) {
+export function Disclose({ summary, open, children }: { summary: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="disclose">
+    <details className="disclose" open={open}>
       <summary>{summary}</summary>
       {children}
     </details>

@@ -44,7 +44,7 @@ impl Board {
         is_box
             && finding.reason == Some(Reason::Ticked)
             && known.is_none_or(|card| {
-                !card.edited && !card.more.watched && card.reason == Some(Reason::Ticked)
+                !card.is_kept() && !card.more.watched && card.reason == Some(Reason::Ticked)
             })
     }
 }
@@ -61,6 +61,7 @@ fn together(path: String, ticks: Vec<Finding>) -> Finding {
         origin: Origin::File,
         reason: Some(Reason::Ticked),
         labels: Vec::new(),
+        weight: 0,
         open_steps: Vec::new(),
         sources: Vec::new(),
         unsorted: false,

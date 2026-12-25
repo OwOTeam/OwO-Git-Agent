@@ -62,6 +62,7 @@ pub(super) fn leftovers(talks: &[Talk], context: &Context) -> Findings {
             origin: Origin::Leftover,
             reason: Some(candidate.reason),
             labels: candidate.found.labels,
+            weight: candidate.found.weight,
             open_steps: Vec::new(),
             at: candidate.source.at.clone(),
             sources: vec![candidate.source],
@@ -102,6 +103,7 @@ fn candidates(talk: &Talk) -> Vec<Candidate> {
             lead: String::new(),
             stage: Stage::Idea,
             labels: Vec::new(),
+            weight: 0,
             title: shorten(&offer.title, TITLE_CHARS),
             quote: shorten(&format!("{}\n{}", offer.title, offer.note), QUOTE_CHARS),
         };

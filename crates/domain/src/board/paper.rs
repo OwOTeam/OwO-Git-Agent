@@ -2,6 +2,7 @@
 //! one card for each box, a plan becomes one card with its steps.
 
 use super::plain::{plain, unbracketed};
+use super::relabel::relabel;
 use super::shelf::{Candidate, Kind};
 use super::{Finding, Origin, Paper, Reason, Stage, shorten, title};
 use crate::diff::fingerprint;
@@ -94,6 +95,60 @@ pub fn tick(line: &str, ticked: bool) -> Option<String> {
     Some(format!("{}[{sign}]{}", &line[..at], &line[at + 3..]))
 }
 
+/// A line in a file, before and after its labels are changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Labelled {
+    /// Counted from one.
+    pub line: usize,
+    pub old: String,
+    pub new: String,
+    /// The id of the card from then on: it comes from the words of the line.
+    pub card: String,
+}
+
+/// Writes labels into the line of a card. For a plan, that is its heading.
+/// `None` if the card is not in the file, or the file has no heading.
+pub fn labelled(file: &Candidate, text: &str, card: &str, labels: &[String]) -> Option<Labelled> {
+    let ids = |text: &str| read(file, text, |_| String::new());
+    let findings = ids(text);
+    let index = findings.iter().position(|finding| finding.id == card)?;
+    let line = match findings[index].file.as_ref()?.line {
+        Some(line) => line,
+        None => heading(text)?.0,
+    };
+    let old = text.lines().nth(line - 1)?;
+    // The words of a box begin behind the box, those of a heading behind `# `.
+    let words = match tick_box(old.trim_start()) {
+        Some((_, words)) => words,
+        None => old.strip_prefix("# ")?,
+    };
+    let (words, end) = (words.trim(), old.trim_end().len());
+    let relabelled = relabel(words, labels);
+    let new = format!("{}{relabelled}{}", &old[..end - words.len()], &old[end..]);
+    let lines = text.lines().enumerate();
+    let lines = lines.map(|(index, other)| if index + 1 == line { &new } else { other });
+    let after = lines.collect::<Vec<&str>>().join("\n");
+    Some(Labelled {
+        line,
+        old: old.to_owned(),
+        card: ids(&after).into_iter().nth(index)?.id,
+        new,
+    })
+}
+
+/// The number and the words of the first heading.
+fn heading(text: &str) -> Option<(usize, &str)> {
+    let mut in_code = false;
+    let mut lines = text.lines().enumerate();
+    lines.find_map(|(index, line)| {
+        if line.trim_start().starts_with("```") {
+            in_code = !in_code;
+        }
+        let words = line.strip_prefix("# ").filter(|_| !in_code)?;
+        Some((index + 1, words))
+    })
+}
+
 /// What a file says. `at` gives the time of a line, counted from one.
 pub fn read(file: &Candidate, text: &str, at: impl Fn(Option<usize>) -> String) -> Vec<Finding> {
     let items = items(text);
@@ -130,6 +185,7 @@ fn listed(
             origin: Origin::File,
             reason: Some(reason),
             labels: words.labels,
+            weight: words.weight,
             open_steps: if item.ticked { Vec::new() } else { item.steps },
             sources: Vec::new(),
             file: Some(Paper {
@@ -163,15 +219,8 @@ fn headline(text: &str) -> (String, String) {
 }
 
 fn planned(file: &Candidate, text: &str, items: &[Item], at: String) -> Finding {
-    let mut in_code = false;
-    let heading = text.lines().find_map(|line| {
-        if line.trim_start().starts_with("```") {
-            in_code = !in_code;
-        }
-        line.strip_prefix("# ").filter(|_| !in_code)
-    });
     let file_name = file.path.rsplit('/').next().unwrap_or(&file.path);
-    let words = title::read(heading.unwrap_or(file_name));
+    let words = title::read(heading(text).map_or(file_name, |(_, words)| words));
     let done = items.iter().filter(|item| item.ticked).count();
     let (stage, reason) = match words.state {
         Some(state) => state,
@@ -189,6 +238,7 @@ fn planned(file: &Candidate, text: &str, items: &[Item], at: String) -> Finding 
         origin: Origin::File,
         reason: Some(reason),
         labels: words.labels,
+        weight: words.weight,
         open_steps: open
             .take(MAX_STEPS)
             .map(|item| shorten(&plain(&item.text), STEP_CHARS))
@@ -304,5 +354,32 @@ mod tests {
         for line in ["- a [ ]", "[ ] a", "- [-] a", "- [ ]", ""] {
             assert_eq!(tick(line, true), None, "{line}");
         }
+    }
+
+    #[test]
+    fn labels_go_into_the_line_of_the_card() {
+        let text = "# [WIP] Plan  \n\n  1. [ ] [next-!api] **Pay**: now \n- [x] Sort\n";
+        let labels = ["docs".to_owned()];
+        let change = |path: &str, text: &str, index: usize| {
+            let id = &found(path, text)[index].id;
+            labelled(&file(path), text, id, &labels)
+        };
+        let first = change("TODO.md", text, 0).unwrap();
+        assert_eq!(
+            (first.line, &first.new[..]),
+            (3, "  1. [ ] [next-docs] **Pay**: now ")
+        );
+        // From then on, the card has the id of the new line.
+        let after = text.replace(&first.old, &first.new);
+        assert_eq!(found("TODO.md", &after)[0].id, first.card);
+        let second = change("TODO.md", text, 1).unwrap();
+        assert_eq!((second.line, &second.new[..]), (4, "- [x] [docs] Sort"));
+        assert_eq!(labelled(&file("TODO.md"), text, "another", &labels), None);
+        // A plan carries them in its heading and keeps its id.
+        let path = "docs/plans/pay.md";
+        let plan = change(path, text, 0).unwrap();
+        assert_eq!((plan.line, &plan.new[..]), (1, "# [WIP-docs] Plan  "));
+        assert_eq!(plan.card, found(path, text)[0].id);
+        assert_eq!(change(path, "- [ ] one\n", 0), None);
     }
 }

@@ -80,7 +80,8 @@ export interface Kit {
   Claim: ComponentType<{ children: ReactNode }>;
   /** Something the user should know before going on. */
   Note: ComponentType<{ children: ReactNode }>;
-  Disclose: ComponentType<{ summary: string; onOpen?: () => void; children: ReactNode }>;
+  /** `open` unfolds it from outside, for example because a search found something in it. */
+  Disclose: ComponentType<{ summary: string; open?: boolean; onOpen?: () => void; children: ReactNode }>;
   Loading: ComponentType<{ label?: string }>;
   Problem: ComponentType<{ error: ApiError; onRetry?: () => void }>;
   Views: ComponentType<{

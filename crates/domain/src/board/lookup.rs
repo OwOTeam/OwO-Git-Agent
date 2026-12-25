@@ -30,6 +30,12 @@ pub struct Shown {
     pub news: bool,
     /// What it stands for, if it is the card for the old ticks of a file.
     pub finished: Vec<Entry>,
+    /// How important it is, from 0 to 3.
+    pub weight: u8,
+    /// The same as the user chose it. `None` follows the marks.
+    pub own_weight: Option<u8>,
+    /// Why a model would do it now.
+    pub advice: Option<String>,
 }
 
 /// An earlier card or request that resembles what the user types.
@@ -46,15 +52,15 @@ pub struct Hit {
 }
 
 impl Board {
-    /// The cards to show, latest first. Open ones say if something like them
-    /// was already done, begun or decided against.
+    /// The cards to show, in the order the user chose. Open ones say if
+    /// something like them was already done, begun or decided against.
     pub fn shown(&self) -> Vec<Shown> {
-        let mut cards: Vec<&Card> = self
-            .cards
-            .iter()
-            .filter(|card| !self.is_covered(card))
-            .collect();
-        cards.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        let cards = self.in_order();
+        let advice = |card: &Card| {
+            let mut list = self.more.suggested.iter().flat_map(|list| &list.cards);
+            list.find(|one| one.id == card.id)
+                .map(|one| one.reason.clone())
+        };
         let pieces = cards.iter().flat_map(|card| {
             let pieces = pieces(card).into_iter();
             pieces.map(|(title, _)| (*card, title, parts(title)))
@@ -79,6 +85,9 @@ impl Board {
             alike: if open(card) { alike(card) } else { None },
             news: card.more.news,
             finished: card.more.finished.clone(),
+            weight: card.weight(),
+            own_weight: card.more.weight,
+            advice: advice(card),
         });
         shown.collect()
     }

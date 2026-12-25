@@ -321,7 +321,9 @@
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files }`，卡片按时间从新到旧。
+除 `/lookup`、`/mentions` 和 `/labels/preview` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order }`，卡片按 `order.rule` 排好。
+
+`labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
 
 | 方法与路径 | 内容 |
 | --- | --- |
@@ -332,7 +334,13 @@
 | `PUT /cards/{card}` | `{ title, note, stage, unsorted? }`，修改或移动。`stage` 为 `dropped` 表示放弃。`unsorted` 为真时放回“待分类”，只限来自文件的卡片。做完的旧事合成的卡片只能是 `done` 或 `archived`。放不了时返回 `bad_request` |
 | `DELETE /cards/{card}` | 只能删除自己记的；其他卡片返回 `bad_request`，请改为放弃 |
 | `PUT /cards/{card}/tick` | `{ ticked }`，勾上或取消文件里对应的方框，只改那一个字符。方框已经不在时返回 `file_changed`，文件不变 |
-| `DELETE /summary` | 撤销模型的归纳 |
+| `PUT /cards/{card}/labels` | `{ labels, line? }`，换掉全部标签，最多四个有效。不带 `line` 时只记在看板里，重新读取后还在；带上时写进文件里那一行，`line` 是用户看到的原文，对不上就返回 `file_changed`，文件不变 |
+| `POST /cards/{card}/labels/preview` | `{ labels }`，写进文件会改什么：`{ path, line, old, new, card }`，`card` 是写入后卡片的新编号。计划文件改的是大标题；没有地方可写时返回 `file_changed` |
+| `PUT /cards/{card}/weight` | `{ weight }`，0 到 3，`null` 表示按标记算 |
+| `PUT /cards/{card}/place` | `{ stage, unsorted?, before?, after? }`，放进一栏，并排在另一张卡片的上面或下面。带 `before` 或 `after` 时，看板从此按用户的顺序显示 |
+| `PUT /order` | `{ rule, mine? }`，选排序规则；带 `mine` 时换掉用户自己的顺序 |
+| `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
+| `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |
 | `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话 |
 | `POST /talks/{agent}/{talk}/open` | 在 Claude 应用里打开，仅限 `claude` |
 

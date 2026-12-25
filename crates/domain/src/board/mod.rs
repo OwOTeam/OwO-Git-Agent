@@ -4,18 +4,24 @@
 //! The steps are: [`find`] turns conversations into findings, [`merge`] brings
 //! them into the saved board without undoing what the user changed, [`lookup`]
 //! recognises what was there before, and [`summary`] lets a model tidy up.
-//! [`rest`] keeps the file readable for version 0.1.0.
+//! [`rest`] keeps the file readable for version 0.1.0. [`labels`] and [`order`]
+//! are what the user decides about the cards.
 
+mod advice;
 pub mod find;
 mod finished;
+pub mod labels;
 pub mod leftover;
 pub mod likeness;
 pub mod lookup;
+pub mod mention;
 pub mod merge;
 mod open;
+pub mod order;
 pub mod paper;
 mod plain;
 pub mod question;
+mod relabel;
 pub mod rest;
 pub mod shelf;
 pub mod summary;
@@ -25,6 +31,9 @@ pub mod transcript;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+
+use labels::LabelEdit;
+use order::{Rule, Suggestion};
 
 /// The program a conversation was held with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -204,6 +213,8 @@ pub struct Finding {
     pub origin: Origin,
     pub reason: Option<Reason>,
     pub labels: Vec<String>,
+    /// How important its marks say it is, apart from the labels.
+    pub weight: u8,
     pub open_steps: Vec<String>,
     pub sources: Vec<Source>,
     pub file: Option<Paper>,
@@ -275,6 +286,14 @@ pub struct CardMore {
     pub watched: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub finished: Vec<Entry>,
+    /// How important the marks say it is, apart from the labels.
+    #[serde(skip_serializing_if = "is_default")]
+    pub marked: u8,
+    /// How important the user says it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub labels: Option<LabelEdit>,
 }
 
 /// Keeps empty things out of the file.
@@ -318,6 +337,14 @@ pub struct Board {
 pub struct BoardMore {
     /// The rules the last scan went by, see [`merge::RULES`].
     pub rules: u32,
+    /// How the cards are sorted.
+    #[serde(skip_serializing_if = "is_default")]
+    pub order: Rule,
+    /// Ids in the order of the user. New cards are missing until they are moved.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mine: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggested: Option<Suggestion>,
 }
 
 /// A file the board can read, and whether it does.

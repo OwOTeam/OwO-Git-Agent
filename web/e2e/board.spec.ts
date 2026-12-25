@@ -4,8 +4,11 @@ import { talk } from './talks';
 import { call, expect, open, test, useModel, type Repo, type World, openView } from './world';
 
 const lane = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const card = (page: Page, name: string, title: string) =>
+/** What opens a card. The rest of it stands beside this, because labels are buttons, too. */
+const opener = (page: Page, name: string, title: string) =>
   lane(page, name).getByRole('button', { name: new RegExp(`^${title}`) });
+const card = (page: Page, name: string, title: string) =>
+  lane(page, name).getByRole('listitem').filter({ has: opener(page, name, title) });
 
 function shop(world: World) {
   const repo = world.repo('shop');
@@ -47,7 +50,7 @@ test('conversations become a board that remembers what the user decides', async 
   await expect(card(page, 'Ideas', 'Remember the chosen order')).toContainText('The agent said this was not done');
 
   // The source is one click away, with the words it is based on.
-  await card(page, 'Ideas', 'Export the user list as a spreadsheet').click();
+  await opener(page, 'Ideas', 'Export the user list as a spreadsheet').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('needs a decision about the columns');
   await expect(dialog.getByText('[done] User list')).toBeVisible();
@@ -58,7 +61,7 @@ test('conversations become a board that remembers what the user decides', async 
   await expect(card(page, 'Planned', 'Export the user list')).toContainText('Name and last login');
 
   // Decided against, with a way back.
-  await card(page, 'Ideas', 'Remember the chosen order').click();
+  await opener(page, 'Ideas', 'Remember the chosen order').click();
   await dialog.getByRole('button', { name: 'Decide against it' }).click();
   await expect(card(page, 'Ideas', 'Remember the chosen order')).toBeHidden();
   await expect(page.getByText('Decided against 1')).toBeVisible();
@@ -93,7 +96,7 @@ test('a new idea says when it is not new', async ({ page, world }) => {
   // With the mouse it can be dragged, otherwise the dialog moves it.
   await card(page, 'Ideas', 'Print shipping labels').dragTo(lane(page, 'In progress'));
   await expect(card(page, 'In progress', 'Print shipping labels')).toBeVisible();
-  await card(page, 'In progress', 'Print shipping labels').click();
+  await opener(page, 'In progress', 'Print shipping labels').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(card(page, 'In progress', 'Print shipping labels')).toBeHidden();
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -165,7 +168,7 @@ for (const look of LOOKS) {
     await page.getByRole('button', { name: /^(Tidy up with AI|用 AI 归纳|Mit KI ordnen)$/ }).click();
     await expect(page.getByText('Sign-in is under way')).toBeVisible();
     await check(page, `${ui}-board-${name}-2-ai`);
-    await page.getByRole('button', { name: 'Finish the user list' }).click();
+    await page.getByRole('button', { name: 'Finish the user list', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await check(page, `${ui}-board-${name}-3-card`);
   });
@@ -272,13 +275,13 @@ test('the question waits for the introduction, and comes back for a card that st
   await question.getByRole('button', { name: 'Allow', exact: true }).click();
 
   // What the user changed stays, but its conversation is closed again.
-  await card(page, 'Done', 'User list').click();
+  await opener(page, 'Done', 'User list').click();
   await page.getByRole('dialog').getByRole('textbox').first().fill('My user list');
   await page.getByRole('button', { name: 'Save' }).click();
   await call(page, 'PUT', '/settings', { ...settings, read_claude: false, read_codex: false });
   await page.reload();
   await openBoard(page);
-  await card(page, 'Done', 'My user list').click({ button: 'right' });
+  await opener(page, 'Done', 'My user list').click({ button: 'right' });
   await page.getByRole('menuitem', { name: /Conversation|User list/ }).first().click();
   await page.getByText('Read it here').click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();

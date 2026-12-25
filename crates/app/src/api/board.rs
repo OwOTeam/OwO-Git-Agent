@@ -6,8 +6,8 @@ use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::{delete, get, post, put};
 use axum::{Extension, Router};
-use owo_git_domain::board::Stage;
 use owo_git_domain::board::lookup::Hit;
+use owo_git_domain::board::order::Rule;
 use owo_git_domain::model::Language;
 use owo_git_engine::workspace::BoardView;
 use serde::Deserialize;
@@ -21,12 +21,7 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/board", get(show))
         .route("/projects/{id}/board/scan", post(scan))
         .route("/projects/{id}/board/lookup", get(look_up))
-        .route("/projects/{id}/board/cards", post(add))
-        .route(
-            "/projects/{id}/board/cards/{card}",
-            put(change).delete(remove),
-        )
-        .route("/projects/{id}/board/cards/{card}/tick", put(tick))
+        .route("/projects/{id}/board/order", put(arrange))
         .route("/projects/{id}/board/summary", delete(forget))
         .route("/projects/{id}/assist/board", post(summarize))
 }
@@ -68,70 +63,18 @@ async fn look_up(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Words {
-    title: String,
-    note: String,
-    stage: Stage,
+struct Arrange {
+    rule: Rule,
+    /// Ids of all cards. Without it, the order of the user stays as it is.
+    mine: Option<Vec<String>>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Change {
-    title: String,
-    note: String,
-    stage: Stage,
-    /// Back above the columns, whatever the stage.
-    #[serde(default)]
-    unsorted: bool,
-}
-
-async fn add(
+async fn arrange(
     State(app): State<App>,
     Path(id): Path<String>,
-    Json(body): Json<Words>,
+    Json(body): Json<Arrange>,
 ) -> Reply<BoardView> {
-    reply(
-        app.workspace
-            .add_card(&id, &body.title, &body.note, body.stage)?,
-    )
-}
-
-async fn change(
-    State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
-    Json(body): Json<Change>,
-) -> Reply<BoardView> {
-    let workspace = &app.workspace;
-    reply(workspace.change_card(
-        &id,
-        &card,
-        &body.title,
-        &body.note,
-        body.stage,
-        body.unsorted,
-    )?)
-}
-
-async fn remove(
-    State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
-) -> Reply<BoardView> {
-    reply(app.workspace.remove_card(&id, &card)?)
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Tick {
-    ticked: bool,
-}
-
-/// Changes one box in a file of the project.
-async fn tick(
-    State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
-    Json(body): Json<Tick>,
-) -> Reply<BoardView> {
-    reply(app.workspace.tick_card(&id, &card, body.ticked).await?)
+    reply(app.workspace.arrange_board(&id, body.rule, body.mine)?)
 }
 
 async fn forget(State(app): State<App>, Path(id): Path<String>) -> Reply<BoardView> {

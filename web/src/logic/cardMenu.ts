@@ -1,10 +1,28 @@
-import { Archive, BookOpen, CircleCheck, CircleSlash, FileText, Hammer, MessageSquare, SquareArrowRight, SquareCheck, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  CircleAlert,
+  CircleCheck,
+  CircleSlash,
+  FileText,
+  Hammer,
+  MessageSquare,
+  SquareArrowRight,
+  SquareCheck,
+  Tags,
+  Trash2,
+} from 'lucide-react';
 import type { Card, Project } from '../api/types';
 import { useI18n } from '../i18n';
+import { WEIGHTS } from '../lib/cardLabels';
 import type { MenuEntry } from '../lib/menu';
-import { AGENTS } from './agents';
 import { placeOf, placesFor } from '../lib/places';
-import { hasOpenBox, placeName, type BoardState } from './board';
+import { alt } from '../lib/platform';
+import { AGENTS } from './agents';
+import type { BoardState } from './board';
+import { hasOpenBox, placeName } from './cardWords';
 import { useWork } from './handover';
 import { useOpenFile } from './openFile';
 import { useOpenTalk } from './talk';
@@ -20,9 +38,34 @@ export function useCardMenu(project: Project, state: BoardState) {
   return (card: Card): MenuEntry[] => {
     const talks = [...new Map(card.sources.map((source) => [source.talk, source])).values()].slice(0, TALKS);
     const places = placesFor(card);
+    const steps = ([-1, 1] as const).filter((by) => state.order.canStep(card, by));
     return [
       { label: t('board.open'), icon: BookOpen, run: () => state.open(card.id) },
       ...(['done', 'archived', 'dropped'].includes(card.stage) ? [] : [{ label: t('work.start'), icon: Hammer, run: () => work.card(card) }]),
+      null,
+      // The card for old ticks is only a heap of what is over.
+      ...(card.finished.length
+        ? []
+        : [
+            { label: t('board.mark'), icon: Tags, run: () => state.mark(card.id) },
+            {
+              label: t('board.weight'),
+              icon: CircleAlert,
+              choices: WEIGHTS.map((weight) => ({
+                id: String(weight),
+                label: t(`board.weight_${weight}`),
+                text: '!'.repeat(weight) || '–',
+                on: card.weight === weight,
+                run: () => void state.marks.weigh(card, weight),
+              })),
+            },
+          ]),
+      ...steps.map((by) => ({
+        label: t(by < 0 ? 'board.step_up' : 'board.step_down'),
+        icon: by < 0 ? ArrowUp : ArrowDown,
+        hint: alt(by < 0 ? '↑' : '↓'),
+        run: () => void state.order.step(card, by),
+      })),
       null,
       ...talks.map((source) => ({
         label: t('talk.go_on_with', { title: source.title || t('board.untitled') }),
@@ -41,7 +84,7 @@ export function useCardMenu(project: Project, state: BoardState) {
         .map((place) => ({
           label: t('board.move_to', { stage: placeName(place, t) }),
           icon: place === 'archived' ? Archive : SquareArrowRight,
-          run: () => state.move(card.id, place),
+          run: () => void state.move(card.id, place),
         })),
       null,
       ...(card.stage === 'dropped' || card.origin === 'manual' || !places.includes('dropped')

@@ -52,11 +52,18 @@ function Opened({ menu, onClose }: { menu: OpenMenu; onClose: () => void }) {
   }, [onClose]);
 
   const onKeys = (event: KeyboardEvent) => {
-    const items = [...element.current!.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];
+    const items = [...element.current!.querySelectorAll<HTMLElement>('[role^=menuitem]:not(:disabled)')];
     const at = items.indexOf(document.activeElement as HTMLElement);
+    // Values side by side are one step for the arrows up and down.
+    const row = items[at]?.role === 'menuitemradio' ? items[at].parentElement : null;
+    const isOther = (item: HTMLElement) => !row || item.parentElement !== row;
+    const values = items.filter((item) => !isOther(item));
+    const beside = (by: number) => items.indexOf(values[(values.indexOf(items[at]!) + by + values.length) % values.length]!);
+    const below = items.findIndex((item, index) => index > at && isOther(item));
     const next = {
-      ArrowDown: at + 1,
-      ArrowUp: at < 0 ? items.length - 1 : at - 1,
+      ArrowDown: below < 0 ? items.length : below,
+      ArrowUp: at < 0 ? items.length - 1 : items.findLastIndex((item, index) => index < at && isOther(item)),
+      ...(row && { ArrowRight: beside(1), ArrowLeft: beside(-1) }),
       Home: 0,
       End: items.length - 1,
     }[event.key];
@@ -87,6 +94,29 @@ function Opened({ menu, onClose }: { menu: OpenMenu; onClose: () => void }) {
       {menu.entries.map((entry, at) =>
         entry === null ? (
           <hr key={at} />
+        ) : 'choices' in entry ? (
+          <div key={at} className="menu-choice" role="group" aria-label={entry.label}>
+            {entry.icon ? <entry.icon size={16} aria-hidden /> : <span className="context-menu__gap" />}
+            <span aria-hidden>{entry.label}</span>
+            <span className="menu-choice__values" role="presentation">
+              {entry.choices.map((choice) => (
+                <button
+                  key={choice.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={choice.on}
+                  aria-label={choice.label}
+                  title={choice.label}
+                  onClick={() => {
+                    onClose();
+                    choice.run();
+                  }}
+                >
+                  {choice.text}
+                </button>
+              ))}
+            </span>
+          </div>
         ) : (
           <button
             key={at}

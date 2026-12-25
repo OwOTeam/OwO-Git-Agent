@@ -89,7 +89,7 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "board",
-        about: "Open work of the project: ideas, planned, in progress, and what the user has to check.",
+        about: "Open work of the project: ideas, planned, in progress, and what the user has to check. In the order the user chose. `importance` goes from 0 to 3.",
         arguments: &[],
     },
     Tool {
@@ -171,8 +171,9 @@ impl Workspace {
                     !hidden && shown.card.stage.is_open()
                 });
                 let cards = open.map(|shown| {
-                    let card = shown.card;
+                    let (card, importance) = (shown.card, shown.weight);
                     json!({ "title": card.title, "note": card.note, "stage": card.stage,
+                        "labels": card.labels, "importance": importance,
                         "open_steps": card.open_steps })
                 });
                 Value::Array(cards.collect())

@@ -13,6 +13,7 @@ pub struct Leftover {
     /// An idea, unless a mark such as `[todo]` says something else.
     pub stage: Stage,
     pub labels: Vec<String>,
+    pub weight: u8,
     pub title: String,
     /// The whole sentence or list item.
     pub quote: String,
@@ -126,6 +127,7 @@ pub fn in_reply(reply: &str) -> Vec<Leftover> {
                 marked.push(Leftover {
                     stage,
                     labels: own.labels,
+                    weight: own.weight,
                     ..leftover("", own.name)
                 });
                 continue;
@@ -272,6 +274,7 @@ fn leftover(lead: &str, text: &str) -> Leftover {
         lead: shorten(&plain(lead), TITLE_CHARS),
         stage: Stage::Idea,
         labels: Vec::new(),
+        weight: 0,
         title: shorten(title.trim_end_matches([':', '：', '.', ' ']), TITLE_CHARS),
         quote: shorten(&quote, room(&quote, QUOTE_CHARS)),
     }

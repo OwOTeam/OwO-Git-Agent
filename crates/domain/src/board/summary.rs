@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 
+use super::advice::Advice;
 use super::question::{Question, is_free};
 use super::rest::nearest;
 use super::{Board, Card, Finding, Origin, Overview, Reason, Source, Stage, shorten};
@@ -19,6 +20,9 @@ pub struct SummaryReply {
     pub overview: String,
     #[serde(default)]
     pub cards: Vec<ModelCard>,
+    /// What to do first.
+    #[serde(default)]
+    pub order: Vec<Advice>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -37,7 +41,9 @@ pub struct ModelCard {
 impl Board {
     /// Puts the cards of a model in the place of those it names.
     pub fn apply_summary(&mut self, reply: SummaryReply, question: &Question, now: &str) {
+        let order = self.more.order;
         self.forget_summary();
+        let mut written = Vec::new();
         for item in reply.cards {
             let numbered = |numbers: &[usize], len: usize| -> Vec<usize> {
                 let valid = numbers.iter().filter(|number| (1..=len).contains(*number));
@@ -51,9 +57,15 @@ impl Board {
             let title = shorten(&item.title, TITLE_CHARS);
             // Without a source, nobody could check it.
             if title.is_empty() || (talks.is_empty() && replaced.is_empty()) {
+                written.push(None);
                 continue;
             }
-            self.add_model_card(&title, &item, &talks, &replaced, question, now);
+            let id = self.add_model_card(&title, &item, &talks, &replaced, question, now);
+            written.push(Some(id));
+        }
+        self.suggest(reply.order, &written, question, now);
+        if self.more.suggested.is_some() {
+            self.more.order = order;
         }
         let text = reply.overview.trim();
         self.overview = (!text.is_empty()).then(|| Overview {
@@ -71,10 +83,11 @@ impl Board {
         replaced: &[&String],
         question: &Question,
         now: &str,
-    ) {
+    ) -> String {
         let mut sources: Vec<Source> = Vec::new();
         let mut open_steps = Vec::new();
         let mut labels: Vec<String> = Vec::new();
+        let mut weight = 0;
         let mut marked: Option<(&str, Stage, Option<Reason>)> = None;
         let mut at = "";
         for card in self
@@ -89,6 +102,7 @@ impl Board {
                     labels.push(label.clone());
                 }
             }
+            weight = weight.max(card.more.marked);
             at = at.max(&card.updated_at);
             let by_user = matches!(
                 card.reason,
@@ -129,6 +143,7 @@ impl Board {
                 origin: Origin::Model,
                 reason,
                 labels,
+                weight,
                 open_steps,
                 sources,
                 file: None,
@@ -142,13 +157,15 @@ impl Board {
                 card.merged_into = Some(id.clone());
             }
         }
+        id
     }
 
     /// Takes back what a model did. Cards it stood for appear again.
     pub fn forget_summary(&mut self) {
         self.overview = None;
+        self.forget_suggestion();
         self.cards
-            .retain(|card| card.origin != Origin::Model || card.edited);
+            .retain(|card| card.origin != Origin::Model || card.is_kept());
         let left: Vec<String> = self.cards.iter().map(|card| card.id.clone()).collect();
         for card in &mut self.cards {
             card.merged_into = card.merged_into.take().filter(|id| left.contains(id));
@@ -189,6 +206,7 @@ mod tests {
             origin: Origin::Talk,
             reason: Some(reason),
             labels: Vec::new(),
+            weight: 0,
             open_steps: Vec::new(),
             sources: Vec::new(),
             file: None,
@@ -226,7 +244,13 @@ mod tests {
 
     fn apply(board: &mut Board, question: &Question, cards: Vec<ModelCard>) {
         let overview = "Fine.".to_owned();
-        board.apply_summary(SummaryReply { overview, cards }, question, "2026-12-24");
+        let order = Vec::new();
+        let reply = SummaryReply {
+            overview,
+            cards,
+            order,
+        };
+        board.apply_summary(reply, question, "2026-12-24");
     }
 
     fn shown(board: &Board) -> Vec<(String, Stage)> {

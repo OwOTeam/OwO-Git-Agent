@@ -26,7 +26,10 @@ export function Archive({ state, children }: { state: BoardState; children: Reac
       {...area}
     >
       {count > 0 ? (
-        <Disclose summary={[`${name} ${count}`, news > 0 && t('board.news_count', { count: news })].filter(Boolean).join(' · ')}>
+        <Disclose
+          open={state.finder.active}
+          summary={[`${name} ${count}`, news > 0 && t('board.news_count', { count: news })].filter(Boolean).join(' · ')}
+        >
           {children}
         </Disclose>
       ) : (

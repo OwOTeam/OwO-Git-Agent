@@ -60,6 +60,10 @@
   --p-ink:var(--ink); --p-alarm:var(--alarm-ink); --p-danger:var(--danger-ink); --p-danger-soft:var(--danger-soft); --p-added:var(--add); --p-removed:var(--del); --p-shade:var(--veil); --p-shadow:var(--shadow);
   /* 占用空间的四种颜色：两种蓝是项目自己的，暖色多数能重新生成，灰色是新文件。三种色弱下两两可分 */
   --p-kind-tracked:#4f83d1; --p-kind-history:#27457c; --p-kind-ignored:#c07a2c; --p-kind-new:#8b8f9a;
+  /* 看板标签的重要程度：黄、橙、红，感叹号始终在旁边。-soft 是底，-ink 是字，-line 是感叹号和边 */
+  --p-weight-1-soft:#fbf1c4; --p-weight-1-ink:#5f4a00; --p-weight-1-line:#8a6a00;
+  --p-weight-2-soft:#fde6d3; --p-weight-2-ink:#8a3b00; --p-weight-2-line:#b34d00;
+  --p-weight-3-soft:#fde3e3; --p-weight-3-ink:#a80f22; --p-weight-3-line:#c4122a;
   /* 用量日历：一种颜色，越多离底色越远 */
   --p-heat-low:var(--card); --p-heat-high:#1550b5;
   color-scheme:light;
@@ -78,6 +82,9 @@
   --add:#8fd9ae; --add-soft:#263f33; --del:#ffa9b4; --del-soft:#4a2d34;
   --lane-0:#a9b2c3; --lane-1:#7fabe8; --lane-2:#d3a26b; --lane-3:#76bfa3; --lane-4:#cf9bc0; --lane-5:#aaa7e2;
   --p-kind-tracked:#9cc2f5; --p-kind-history:#6690d0; --p-kind-ignored:#e0a765; --p-kind-new:#cfd2dc; --p-heat-high:#b4d4fc;
+  --p-weight-1-soft:#443f22; --p-weight-1-ink:#f0d978; --p-weight-1-line:#f0cb45;
+  --p-weight-2-soft:#4f3a27; --p-weight-2-ink:#ffb77d; --p-weight-2-line:#f0934a;
+  --p-weight-3-soft:#573538; --p-weight-3-ink:#ffb3b4; --p-weight-3-line:#ff8a8d;
   --src:#c3c8d4; --src-soft:#2f323b; --calc:#b9cae3; --calc-soft:#333d4f; --inf:#efd27c; --inf-soft:#403c33;
   --hover:rgb(255 255 255/.07); --press:rgb(255 255 255/.13); --veil:rgb(8 10 16/.36);
   /* brightness 把背后的亮色压暗，白字才看得清 */
