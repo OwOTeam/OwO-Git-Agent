@@ -1,9 +1,10 @@
 //! Runs a command in the line, here and nowhere else.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use owo_git_domain::queue::{
-    Bytes, End, Kind, Outlook, Run, Stop, is_quick, passed_before, worth_repeating,
+    Bytes, End, Kind, Outlook, Run, is_quick, passed_before, worth_repeating,
 };
 use tokio::process::Command;
 
@@ -24,6 +25,8 @@ pub(super) const NOT_RUN: i32 = 125;
 /// What the user has said about this one command.
 #[derive(Debug, Clone, Copy)]
 pub struct Wishes {
+    /// Ends the command. Without it, the command only gives way to others
+    /// after a while, and goes on.
     pub limit: Option<Duration>,
     pub reuse: Reuse,
     /// Once more, if it did not end because of the code.
@@ -71,7 +74,11 @@ pub enum Notice<'a> {
     },
     /// It has waited for space long enough.
     NoSpaceCame,
-    Stopped(Stop),
+    /// Another work tree of the project builds in this folder, too.
+    SharesBuilds(PathBuf),
+    Cancelled,
+    /// It goes on, but the others no longer wait for it.
+    GaveWay,
     TimedOut(Duration),
     /// The end has nothing to do with the code.
     SaysNothing {
@@ -166,7 +173,7 @@ impl Line {
             }
         }
         if let Some(place) = &mut held {
-            let waits = self.wait(place, &work.ticket, &request.folder, signals, tell);
+            let waits = self.wait(place, &work.ticket, request, may_reuse, signals, tell);
             if let Over::Ending(ending) = waits.await {
                 self.give_back(held, None);
                 return Ok(ending);
@@ -179,6 +186,10 @@ impl Line {
                 self.give_back(held, None);
                 return Ok(ending);
             }
+        }
+        let shared = self.shares(request, &work).await;
+        if let Some(folder) = &shared {
+            tell(Notice::SharesBuilds(folder.clone()));
         }
         gauge = Gauge::start(&Room::of(&request.folder));
         let begun = Instant::now();
@@ -198,8 +209,10 @@ impl Line {
         }
         let run = match ending.end {
             Some(end) => {
+                // Nobody knows whose code has passed in a shared folder.
+                let counts = shared.is_none() && matches!(end, End::Passed | End::Failed);
+                state = state.filter(|_| counts);
                 // Files that it has changed belong to the result, too.
-                state = state.filter(|_| matches!(end, End::Passed | End::Failed));
                 if state.is_some() && self.state(request).await != state {
                     state = None;
                 }
@@ -219,7 +232,12 @@ impl Line {
     }
 }
 
-fn known(runs: &[Run], state: &Option<String>, tell: &impl Fn(Notice)) -> Option<Ending> {
+/// Whether the last run in the same state has passed. Says so, too.
+pub(super) fn known(
+    runs: &[Run],
+    state: &Option<String>,
+    tell: &impl Fn(Notice),
+) -> Option<Ending> {
     let run = passed_before(runs.iter(), state.as_deref()?, now())?;
     let ago = now() - run.at - run.waited - run.took;
     let took = run.took;

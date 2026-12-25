@@ -6,9 +6,8 @@
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
-use super::program;
+use super::builds;
 
 /// Cargo holds one of them while it builds: the first in the folder for
 /// results, the second in the one for what only it needs.
@@ -20,54 +19,13 @@ const PARTS: &str = "incremental";
 pub(super) async fn clean(folder: &Path) -> u64 {
     let folder = folder.to_owned();
     let work = move || {
-        own_folders(&folder)
+        builds::of(&folder, &[])
+            .own
             .iter()
             .map(|own| clean_built(own))
             .sum()
     };
     tokio::task::spawn_blocking(work).await.unwrap_or(0)
-}
-
-/// Where Cargo writes for this work tree and for no other.
-fn own_folders(folder: &Path) -> Vec<PathBuf> {
-    if !folder.ancestors().any(|at| at.join("Cargo.toml").is_file()) {
-        return Vec::new();
-    }
-    let mut cargo = Command::new(program("cargo".as_ref()));
-    cargo
-        .args(["metadata", "--offline", "--no-deps"])
-        .args(["--format-version", "1"])
-        // A version that is not there is not worth a download now.
-        .env("RUSTUP_AUTO_INSTALL", "0")
-        .current_dir(folder)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null());
-    let output = cargo.output().map(|output| output.stdout);
-    let facts: serde_json::Value =
-        serde_json::from_slice(&output.unwrap_or_default()).unwrap_or_default();
-    let place = |name: &str| std::fs::canonicalize(facts[name].as_str()?).ok();
-    let Some(root) = place("workspace_root") else {
-        return Vec::new();
-    };
-    let mut own: Vec<PathBuf> = ["target_directory", "build_directory"]
-        .into_iter()
-        .filter_map(place)
-        .filter(|built| built.starts_with(&root) || is_for_one(built))
-        .collect();
-    own.dedup();
-    own
-}
-
-/// Cargo can put its files elsewhere, under a name it makes from the path of
-/// the work tree: `a1/ecd0ae38a79266`. With any other name, somebody has chosen
-/// the folder, and others may build there, too.
-fn is_for_one(folder: &Path) -> bool {
-    let is_part = |name: Option<&std::ffi::OsStr>, length: usize| {
-        let name = name.and_then(|name| name.to_str()).unwrap_or_default();
-        name.len() == length && name.bytes().all(|byte| byte.is_ascii_hexdigit())
-    };
-    let above = folder.parent().and_then(Path::file_name);
-    is_part(folder.file_name(), 14) && is_part(above, 2)
 }
 
 fn clean_built(folder: &Path) -> u64 {
@@ -131,14 +89,6 @@ mod tests {
     fn write(path: PathBuf) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, [0; 1000]).unwrap();
-    }
-
-    #[test]
-    fn a_folder_that_somebody_has_named_is_not_ours() {
-        assert!(is_for_one(Path::new("/tmp/cargo-build/a1/ecd0ae38a79266")));
-        assert!(!is_for_one(Path::new("/tmp/cargo-build/shared-lines")));
-        assert!(!is_for_one(Path::new("/tmp/ecd0ae38a79266")));
-        assert!(!is_for_one(Path::new("/")));
     }
 
     #[test]

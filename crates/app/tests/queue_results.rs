@@ -99,13 +99,67 @@ fn whoever_waited_for_the_same_takes_over_its_result() {
     world.wait("it does not run", || world.times() == 1);
     let second = start();
     world.wait("it does not wait", || world.list().contains("next"));
+    // It does not even wait for its turn.
+    let mut other = world.act("other", &["--importance", "blocking"], None);
+    let other = other.spawn().unwrap();
+    world.wait("it does not wait", || world.waits("other"));
     world.may_end("check");
     assert_eq!(code(first), 0);
     let output = second.wait_with_output().unwrap();
     assert_eq!(output.status.code(), Some(0));
     let said = text(&output.stderr);
     assert!(said.contains("not run: it passed"), "{said}");
-    assert_eq!(world.times(), 1);
+    world.may_end("other");
+    assert_eq!(code(other), 0);
+    let checks = world.acted();
+    let checks = checks.iter().filter(|act| *act == "start check");
+    assert_eq!(checks.count(), 1);
+}
+
+/// Cargo looks only at the time of the files, so it can run the code of the
+/// other work tree and say that it has passed.
+#[test]
+fn a_result_from_a_shared_build_folder_does_not_count() {
+    let world = World::new();
+    let project = world.folder.path().join("shop");
+    let source = project.join("src");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(source.join("lib.rs"), "").unwrap();
+    let about = "[package]\nname = \"shop\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+    std::fs::write(project.join("Cargo.toml"), about).unwrap();
+    git(&project, &["init", "-q"]);
+    git(&project, &["add", "."]);
+    git(&project, &["commit", "-q", "-m", "one"]);
+    git(&project, &["worktree", "add", "-q", "--detach", "../other"]);
+    let other = world.folder.path().join("other");
+    let built = world.folder.path().join("built");
+    std::fs::create_dir(&built).unwrap();
+    let check = |folder: &Path, options: &[&str]| {
+        let mut command = world.check(options);
+        command
+            .current_dir(folder)
+            .env("CARGO_TARGET_DIR", &built)
+            .env("CARGO_BUILD_BUILD_DIR", &built);
+        ended(&mut command)
+    };
+    let shared = "another work tree of this project builds in";
+    assert_eq!(check(&project, &[]), (0, String::new()));
+    // This result is from the time before, so it still counts.
+    assert!(check(&other, &[]).1.contains("not run: it passed"));
+    let (code, said) = check(&other, &["--again"]);
+    assert_eq!((code, world.times()), (0, 2), "{said}");
+    assert!(said.contains(shared), "{said}");
+
+    git(&project, &["commit", "-q", "--allow-empty", "-m", "two"]);
+    for times in 3..=4 {
+        let (code, said) = check(&project, &[]);
+        assert_eq!((code, world.times()), (0, times), "{said}");
+        assert!(said.contains(shared), "{said}");
+    }
+    // Whoever deletes the folder starts anew.
+    std::fs::remove_dir(&built).unwrap();
+    assert_eq!(check(&project, &[]), (0, String::new()));
+    assert!(check(&project, &[]).1.contains("not run: it passed"));
 }
 
 /// Its files could be missing, although it has passed.

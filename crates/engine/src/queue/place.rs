@@ -40,6 +40,8 @@ pub(super) struct Work {
     pub ticket: Ticket,
     /// Of the same command, oldest first.
     pub runs: Vec<Run>,
+    /// The same for all work trees of a repository.
+    pub repository: PathBuf,
 }
 
 impl Line {
@@ -59,7 +61,6 @@ impl Line {
             project: place.project(),
             folder: text(place.root.as_os_str()),
             branch: place.branch,
-            commit: place.commit,
             who: request.who,
             importance: request.importance,
             asked_at: now(),
@@ -68,9 +69,13 @@ impl Line {
             lacks_space: false,
             started_at: None,
             process: None,
-            stop: None,
+            cancelled: false,
         };
-        Ok(Work { ticket, runs })
+        Ok(Work {
+            ticket,
+            runs,
+            repository: place.repository,
+        })
     }
 }
 

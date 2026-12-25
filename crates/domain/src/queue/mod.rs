@@ -31,6 +31,10 @@ pub const UNKNOWN: i64 = 10 * 60;
 /// Whoever is called and does not come has been halted, for example with
 /// Ctrl+Z. The others go on meanwhile.
 const PATIENCE: i64 = 15;
+/// After so many seconds a command goes on, but the others no longer wait for
+/// it. Ending it could destroy the work of many hours, and one that hangs must
+/// not stop everybody else.
+pub const HOLDS: i64 = 2 * 60 * 60;
 
 /// The first comes first.
 #[derive(
@@ -38,7 +42,8 @@ const PATIENCE: i64 = 15;
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Importance {
-    /// The user has asked for exactly this.
+    /// The user has asked for exactly this. Only the user can say so: every
+    /// agent believes that its own work is the most urgent.
     Asked,
     /// Others cannot go on without it.
     Blocking,
@@ -57,15 +62,6 @@ pub enum Who {
     Codex,
     /// The check after a task of this program.
     Check,
-}
-
-/// Why a command does not run, or does not go on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Stop {
-    Cancelled,
-    /// The same command was asked for again, for a newer commit.
-    Outdated,
 }
 
 /// A running command, told apart from a later one with the same number.
@@ -88,7 +84,6 @@ pub struct Ticket {
     /// The work tree.
     pub folder: String,
     pub branch: Option<String>,
-    pub commit: Option<String>,
     pub who: Who,
     pub importance: Importance,
     /// Seconds since 1970, as all times here.
@@ -107,7 +102,8 @@ pub struct Ticket {
     pub needs: Bytes,
     pub started_at: Option<i64>,
     pub process: Option<Process>,
-    pub stop: Option<Stop>,
+    #[serde(default)]
+    pub cancelled: bool,
 }
 
 impl Ticket {
@@ -115,8 +111,18 @@ impl Ticket {
         self.started_at.is_some()
     }
 
+    /// Whether the others wait for its end.
+    fn holds(&self, now: i64) -> bool {
+        self.started_at.is_some_and(|started| now - started < HOLDS)
+    }
+
+    /// It still runs, but nobody waits for it any more.
+    pub fn gave_way(&self, now: i64) -> bool {
+        self.runs() && !self.holds(now)
+    }
+
     fn waits(&self) -> bool {
-        self.started_at.is_none() && self.stop.is_none()
+        self.started_at.is_none() && !self.cancelled
     }
 
     fn can_start(&self) -> bool {
@@ -127,15 +133,6 @@ impl Ticket {
     fn length(&self) -> i64 {
         self.expected.unwrap_or(UNKNOWN).max(1)
     }
-
-    /// Whether the same line of work has moved on since.
-    fn is_outdated_by(&self, newer: &Ticket) -> bool {
-        self.folder == newer.folder
-            && self.digest == newer.digest
-            && self.commit.is_some()
-            && newer.commit.is_some()
-            && self.commit != newer.commit
-    }
 }
 
 /// What to do for the one who asks.
@@ -143,7 +140,7 @@ impl Ticket {
 pub enum Turn {
     Go,
     Wait,
-    Stop(Stop),
+    Cancelled,
     /// The line does not know this ticket.
     Lost,
 }
@@ -164,21 +161,25 @@ impl Queue {
     pub fn enter(&mut self, mut ticket: Ticket) -> u64 {
         self.last_id += 1;
         ticket.id = self.last_id;
-        for old in &mut self.tickets {
-            if old.waits() && old.is_outdated_by(&ticket) {
-                old.stop = Some(Stop::Outdated);
-                // Whoever commits often does not lose the place by it.
-                ticket.asked_at = ticket.asked_at.min(old.asked_at);
-                ticket.jumped_at = ticket.jumped_at.max(old.jumped_at);
-                ticket.importance = ticket.importance.min(old.importance);
-            }
-        }
         self.tickets.push(ticket);
         self.last_id
     }
 
     pub fn find(&self, id: u64) -> Option<&Ticket> {
         self.tickets.iter().find(|ticket| ticket.id == id)
+    }
+
+    /// How many the others wait for.
+    pub fn holding(&self, now: i64) -> usize {
+        self.tickets.iter().filter(|one| one.holds(now)).count()
+    }
+
+    /// How many others do the same. Once one of them has ended, its result may
+    /// be good enough for the rest.
+    pub fn twins(&self, id: u64) -> usize {
+        let digest = self.find(id).map(|own| &own.digest);
+        let same = |one: &&Ticket| one.id != id && Some(&one.digest) == digest;
+        self.tickets.iter().filter(same).count()
     }
 
     fn change(&mut self, id: u64) -> Option<&mut Ticket> {
@@ -191,15 +192,14 @@ impl Queue {
         let Some(own) = self.change(id) else {
             return Turn::Lost;
         };
-        if let Some(stop) = own.stop {
-            return Turn::Stop(stop);
+        if own.cancelled {
+            return Turn::Cancelled;
         }
         if own.runs() {
             return Turn::Go;
         }
         own.called_at = None;
-        let running = self.tickets.iter().filter(|ticket| ticket.runs()).count();
-        if self.paused || running >= at_once.max(1) {
+        if self.paused || self.holding(now) >= at_once.max(1) {
             return Turn::Wait;
         }
         let here = self.tickets.iter().filter(|ticket| {
@@ -223,18 +223,20 @@ impl Queue {
     pub fn cancel(&mut self, id: u64) -> bool {
         let ticket = self.change(id);
         ticket.is_some_and(|ticket| {
-            ticket.stop.get_or_insert(Stop::Cancelled);
+            ticket.cancelled = true;
             true
         })
     }
 
-    /// In front of all others. What runs is not interrupted for it.
+    /// The user wants this one now, so it goes in front of all others. What
+    /// runs is not interrupted for it.
     pub fn jump(&mut self, id: u64, now: i64) -> bool {
         // Two within the same second: the later one is still the first.
         let last = self.tickets.iter().filter_map(|other| other.jumped_at);
         let at = last.max().map_or(now, |last| now.max(last + 1));
         let ticket = self.change(id).filter(|ticket| ticket.waits());
         ticket.is_some_and(|ticket| {
+            ticket.importance = Importance::Asked;
             ticket.jumped_at = Some(at);
             true
         })

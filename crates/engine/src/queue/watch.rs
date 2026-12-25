@@ -3,14 +3,14 @@
 use std::process::ExitStatus;
 use std::time::{Duration, Instant};
 
-use owo_git_domain::queue::{End, Stop};
+use owo_git_domain::queue::{End, Ticket};
 use tokio::process::Command;
 
 use super::room::Gauge;
 use super::run::{Ending, NOT_RUN, Notice};
 use super::signals::Signals;
 use super::tree::{self, Signal};
-use super::{Held, INSIDE, LOOK, Line};
+use super::{Held, INSIDE, LOOK, Line, now};
 use crate::error::{EngineError, Result};
 
 /// The same numbers that `timeout` and `env` use for their own problems.
@@ -49,7 +49,7 @@ impl Line {
         let begun = Instant::now();
         let mut reason: Option<(End, i32)> = None;
         let mut ending: Option<tree::Ending> = None;
-        let (mut interrupted, mut forced) = (false, false);
+        let (mut interrupted, mut forced, mut gave_way) = (false, false, false);
         let status = loop {
             tokio::select! {
                 status = child.wait() => break status?,
@@ -64,13 +64,18 @@ impl Line {
                 }
                 () = tokio::time::sleep(LOOK) => gauge.look(),
             }
+            let ticket = held.and_then(|held| self.ticket(held));
+            if !gave_way && ticket.as_ref().is_some_and(|own| own.gave_way(now())) {
+                gave_way = true;
+                tell(Notice::GaveWay);
+            }
             if let Some(ending) = &mut ending {
                 if ending.is_overdue() && !forced {
                     ending.force();
                     forced = true;
                 }
-            } else if let Some(stop) = held.and_then(|held| self.stopped(held)) {
-                tell(Notice::Stopped(stop));
+            } else if ticket.is_some_and(|own| own.cancelled) {
+                tell(Notice::Cancelled);
                 reason = Some((End::Cancelled, NOT_RUN));
                 ending = Some(tree::Ending::ask(id, Signal::End));
             } else if let Some(limit) = limit.filter(|limit| begun.elapsed() > *limit) {
@@ -105,8 +110,8 @@ impl Line {
         }
     }
 
-    fn stopped(&self, held: &Held) -> Option<Stop> {
-        self.read().ok()?.find(held.id)?.stop
+    fn ticket(&self, held: &Held) -> Option<Ticket> {
+        self.read().ok()?.find(held.id).cloned()
     }
 }
 

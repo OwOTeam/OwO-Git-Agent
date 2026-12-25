@@ -13,7 +13,6 @@ pub struct WorkPlace {
     /// The same for all work trees of a repository.
     pub repository: PathBuf,
     pub branch: Option<String>,
-    pub commit: Option<String>,
 }
 
 impl WorkPlace {
@@ -41,12 +40,10 @@ impl Git {
                 root,
                 inside: String::new(),
                 branch: None,
-                commit: None,
             };
         };
         let common = self.path.join(common);
         let known = |line: String| Some(line).filter(|line| !line.is_empty());
-        let head = ["rev-parse", "--verify", "--quiet", "HEAD"];
         let branch = ["symbolic-ref", "--quiet", "--short", "HEAD"];
         WorkPlace {
             root: root.into(),
@@ -56,7 +53,6 @@ impl Git {
                 .unwrap_or_default(),
             repository: std::fs::canonicalize(&common).unwrap_or(common),
             branch: self.line(&branch).await.ok().and_then(known),
-            commit: self.line(&head).await.ok().and_then(known),
         }
     }
 }

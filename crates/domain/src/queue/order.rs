@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 
 use serde::Serialize;
 
-use super::{Queue, Ticket};
+use super::{HOLDS, Queue, Ticket};
 
 pub(super) fn first<'a>(waiting: impl Iterator<Item = &'a Ticket>, now: i64) -> Option<&'a Ticket> {
     waiting.min_by(|one, other| compare(one, other, now))
@@ -34,7 +34,7 @@ fn ratio(of: &Ticket, against: &Ticket, now: i64) -> i64 {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Outlook {
     pub id: u64,
-    /// Those that run and those that come first.
+    /// Those it waits for: the ones that run and the ones that come first.
     pub ahead: usize,
     /// Seconds, roughly. `None` while the line is paused, or if there is no
     /// room for its files.
@@ -44,7 +44,7 @@ pub struct Outlook {
 /// Plays through what will happen if nobody else comes and every command takes
 /// as long as expected. In the order in which they will start.
 pub fn outlook(queue: &Queue, now: i64, at_once: usize) -> Vec<Outlook> {
-    let running = queue.tickets.iter().filter(|ticket| ticket.runs());
+    let running = queue.tickets.iter().filter(|ticket| ticket.holds(now));
     let mut ends: Vec<i64> = running.map(|ticket| now + rest(ticket, now)).collect();
     let ready = queue.tickets.iter().filter(|one| one.can_start());
     let mut waiting: Vec<&Ticket> = ready.collect();
@@ -92,9 +92,11 @@ pub fn places(wanted: usize, running: usize, cores: usize, free_memory: Option<u
     wanted.min(most).max(1)
 }
 
-/// A command that takes longer than expected is not "done in 0 seconds".
+/// Until it ends or gives way. A command that takes longer than expected is not
+/// "done in 0 seconds".
 fn rest(ticket: &Ticket, now: i64) -> i64 {
     let past = now - ticket.started_at.unwrap_or(now);
     let length = ticket.length();
-    (length - past).clamp((length / 10).max(5), length.max(5))
+    let rest = (length - past).clamp((length / 10).max(5), length.max(5));
+    rest.min(HOLDS - past)
 }

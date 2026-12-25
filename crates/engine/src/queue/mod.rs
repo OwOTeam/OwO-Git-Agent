@@ -6,6 +6,7 @@
 //! For Go readers: `File::lock` is `syscall.Flock`, and a `File` that goes out
 //! of scope is closed, as with `defer file.Close()`.
 
+mod builds;
 mod caches;
 mod place;
 mod program;
@@ -23,7 +24,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use owo_git_domain::queue::{Queue, Run, Ticket, Turn, outlook, places};
 
-pub use owo_git_domain::queue::{Bytes, End, Outlook, Stop};
+pub use owo_git_domain::queue::{Bytes, End, HOLDS, Outlook};
 pub use place::Request;
 pub use program::program;
 pub use run::{Ending, INSIDE, Notice, Reuse, Wishes};
@@ -50,6 +51,15 @@ pub struct Line {
 struct Held {
     id: u64,
     _lock: File,
+}
+
+/// What a program that waits finds in the line.
+struct Seen {
+    turn: Turn,
+    /// `None` once it runs.
+    outlook: Option<Outlook>,
+    /// So many others do the same.
+    twins: usize,
 }
 
 impl Line {
@@ -102,12 +112,16 @@ impl Line {
         })
     }
 
-    fn visit(&self, held: &Held) -> Result<(Turn, Option<Outlook>)> {
+    fn visit(&self, held: &Held) -> Result<Seen> {
         self.change(|queue| {
             let places = at_once(queue);
             let turn = queue.visit(held.id, now(), places);
             let mut all = outlook(queue, now(), places).into_iter();
-            Ok((turn, all.find(|outlook| outlook.id == held.id)))
+            Ok(Seen {
+                turn,
+                outlook: all.find(|outlook| outlook.id == held.id),
+                twins: queue.twins(held.id),
+            })
         })
     }
 
@@ -208,14 +222,14 @@ fn is_left_behind(ticket: &Ticket) -> bool {
     let (Some(started), Some(process)) = (ticket.started_at, &ticket.process) else {
         return false;
     };
-    ticket.stop.is_none()
+    !ticket.cancelled
         && now() - started < LEFT_BEHIND
         && tree::identity(process.id).as_ref() == Some(process)
 }
 
 fn at_once(queue: &Queue) -> usize {
     let wanted = queue.at_once.max(1);
-    let running = queue.tickets.iter().filter(|one| one.runs()).count();
+    let running = queue.holding(now());
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let memory = if wanted > 1 { free_memory() } else { None };
     places(wanted, running, cores, memory)

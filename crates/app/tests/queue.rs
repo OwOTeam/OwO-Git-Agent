@@ -61,14 +61,14 @@ fn the_important_one_is_first_and_everybody_hears_how_long() {
     let world = World::new();
     let first = world.hold("first");
     let normal = world.line_up("normal", &[]);
-    let asked = world.line_up("asked", &["--importance", "asked"]);
+    let blocking = world.line_up("blocking", &["--importance", "blocking"]);
     let list = world.list();
     let at = |name: &str| list.find(&format!("--nocapture {name}")).unwrap();
-    assert!(at("first") < at("asked") && at("asked") < at("normal"));
+    assert!(at("first") < at("blocking") && at("blocking") < at("normal"));
     assert!(list.contains("waits for 2 others"), "{list}");
     world.may_end("first");
     assert_eq!(code(first), 0);
-    assert_eq!(code(asked), 0);
+    assert_eq!(code(blocking), 0);
     let output = normal.wait_with_output().unwrap();
     let said = text(&output.stderr);
     assert!(said.contains("waiting for 1 other, about 10 min"), "{said}");
@@ -77,7 +77,7 @@ fn the_important_one_is_first_and_everybody_hears_how_long() {
     assert!(one_by_one(&acts), "{acts:?}");
     assert_eq!(
         (&*acts[2], &*acts[4]),
-        ("start asked", "start normal"),
+        ("start blocking", "start normal"),
         "{acts:?}"
     );
 }
@@ -86,7 +86,7 @@ fn the_important_one_is_first_and_everybody_hears_how_long() {
 fn nobody_waits_for_a_program_that_was_ended_by_force() {
     let world = World::new();
     let mut first = world.hold("first");
-    let mut dead = world.line_up("dead", &["--importance", "asked"]);
+    let mut dead = world.line_up("dead", &["--importance", "blocking"]);
     let last = world.line_up("last", &[]);
     dead.kill().unwrap();
     dead.wait().unwrap();
@@ -170,37 +170,48 @@ fn runs_without_the_line_if_there_can_be_none() {
     assert!(said.contains("running without the queue"), "{said}");
 }
 
+/// Otherwise every agent would say so of its own work.
 #[test]
-fn a_newer_commit_takes_the_place_of_the_same_command() {
+fn nobody_can_call_his_own_work_the_most_important() {
     let world = World::new();
-    let commit = || {
-        let mut command = Command::new("git");
-        command.args(["-c", "user.name=a", "-c", "user.email=a@example.com"]);
-        command.args(["-c", "commit.gpgsign=false", "commit", "-q"]);
-        command.args(["--allow-empty", "-m", "x", "--date"]);
-        command.arg(format!("{} +0000", world.acted().len() + 1_700_000_000));
-        let done = command.current_dir(world.folder.path()).status().unwrap();
-        assert!(done.success());
-    };
-    let git = Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(world.folder.path())
-        .status();
-    assert!(git.unwrap().success());
-    commit();
-    let first = world.hold("first");
-    let old = world.line_up("same", &[]);
-    commit();
-    let new = world.act("same", &[], Some(20)).spawn().unwrap();
-    let output = old.wait_with_output().unwrap();
-    assert_eq!(output.status.code(), Some(125));
+    let mut command = world.act("asked", &["--importance", "asked"], Some(1));
+    let output = command.output().unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(text(&output.stderr).contains("possible values: blocking"));
+    assert!(world.acted().is_empty());
+}
+
+/// Two hours are too long for a test, so the start is put back.
+#[test]
+fn whoever_runs_for_very_long_lets_the_others_start_and_goes_on() {
+    let world = World::new();
+    let long = world.hold("long");
+    let file = world.home.path().join("queue/queue.json");
+    let mut line: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let started = line["content"]["tickets"][0]["started_at"]
+        .as_i64()
+        .unwrap();
+    line["content"]["tickets"][0]["started_at"] = (started - 3 * 3600).into();
+    let changed = file.with_extension("new");
+    std::fs::write(&changed, line.to_string()).unwrap();
+    std::fs::rename(&changed, &file).unwrap();
+
+    assert_eq!(code(world.act("next", &[], Some(1)).spawn().unwrap()), 0);
+    let list = world.list();
+    assert!(list.contains("no longer wait for it"), "{list}");
+    std::thread::sleep(Duration::from_millis(1100));
+    world.may_end("long");
+    let output = long.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0));
     let said = text(&output.stderr);
-    assert!(said.contains("for a newer commit"), "{said}");
-    world.may_end("first");
-    assert_eq!((code(first), code(new)), (0, 0));
-    let started = world.acted();
-    let same = started.iter().filter(|act| *act == "start same");
-    assert_eq!(same.count(), 1);
+    assert_eq!(
+        said.matches("running for 2 h 0 min now").count(),
+        1,
+        "{said}"
+    );
+    let acts = ["start long", "start next", "end next", "end long"];
+    assert_eq!(world.acted(), acts);
 }
 
 #[test]

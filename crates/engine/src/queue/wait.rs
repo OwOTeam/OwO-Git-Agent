@@ -1,14 +1,13 @@
 //! Waits until a command may start: for its turn, and for enough space.
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use owo_git_domain::queue::{Bytes, Ticket, Turn};
 
 use super::room::Room;
-use super::run::{Ending, NOT_RUN, Notice};
+use super::run::{Ending, NOT_RUN, Notice, known};
 use super::signals::Signals;
-use super::{Held, LOOK, Line, caches, now};
+use super::{Held, LOOK, Line, Request, Seen, caches, now};
 
 /// The line cannot be read or written, for example because the disk is full.
 /// After so long, the command runs without it.
@@ -35,18 +34,31 @@ impl Line {
         &self,
         held: &mut Held,
         ticket: &Ticket,
-        folder: &Path,
+        request: &Request,
+        may_reuse: bool,
         signals: &mut Signals,
         tell: &impl Fn(Notice),
     ) -> Over {
+        let folder = request.folder.as_path();
         let room = Room::of(folder);
-        let mut told = None;
+        let (mut told, mut twins) = (None, 0);
         let mut trouble: Option<Instant> = None;
         let mut lack: Option<Lack> = None;
         let (mut cleaned, mut lacked) = (false, false);
         loop {
-            match self.visit(held) {
-                Ok((Turn::Go, _)) => {
+            let seen = self.visit(held);
+            // Somebody who did the same has ended.
+            let before = twins;
+            twins = seen.as_ref().map_or(before, |seen| seen.twins);
+            if may_reuse && twins < before {
+                let state = self.state(request).await;
+                let runs = self.runs_of(&ticket.digest);
+                if let Some(ending) = known(&runs, &state, tell) {
+                    return Over::Ending(ending);
+                }
+            }
+            match seen {
+                Ok(Seen { turn: Turn::Go, .. }) => {
                     let mut left = self.lacks(held, ticket, &room).await;
                     if left.is_some() && !cleaned {
                         cleaned = true;
@@ -73,19 +85,24 @@ impl Line {
                         looked,
                     });
                 }
-                Ok((Turn::Stop(stop), _)) => {
-                    tell(Notice::Stopped(stop));
+                Ok(Seen {
+                    turn: Turn::Cancelled,
+                    ..
+                }) => {
+                    tell(Notice::Cancelled);
                     return Over::Ending(Ending::not_run(NOT_RUN));
                 }
                 // Somebody has deleted the file. The place is asked for again.
-                Ok((Turn::Lost, _)) => match self.enter(ticket.clone()) {
+                Ok(Seen {
+                    turn: Turn::Lost, ..
+                }) => match self.enter(ticket.clone()) {
                     Ok(new) => *held = new,
                     Err(error) => {
                         tell(Notice::NotQueued(&error));
                         return Over::Turn;
                     }
                 },
-                Ok((Turn::Wait, outlook)) => {
+                Ok(Seen { outlook, .. }) => {
                     trouble = None;
                     // Not every second: agents pay for every line they read.
                     if let Some(outlook) = outlook

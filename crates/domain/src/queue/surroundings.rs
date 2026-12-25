@@ -4,10 +4,8 @@
 //! counts as important, and at worst a command runs once more than needed.
 
 /// They name the terminal, the conversation or a place for temporary files.
-const NOTHING: [&str; 37] = [
+const NOTHING: [&str; 35] = [
     "_",
-    "CARGO_BUILD_BUILD_DIR",
-    "CARGO_TARGET_DIR",
     "COLORTERM",
     "COLUMNS",
     "DISPLAY",
@@ -79,6 +77,8 @@ mod tests {
         for name in ["ROUNDS", "RUSTFLAGS", "NODE_ENV", "CI", "SHOP_URL"] {
             assert!(matters(name), "{name}");
         }
+        // Cargo may find the files of another work tree there.
+        assert!(matters("CARGO_TARGET_DIR") && matters("CARGO_BUILD_BUILD_DIR"));
         for name in ["PWD", "CLAUDE_CODE_SESSION_ID", "Path", "XDG_SESSION_ID"] {
             assert!(!matters(name), "{name}");
         }

@@ -95,13 +95,15 @@ Never edit the files in which the program keeps the board. Tick a box only when 
 - For work at the same time, use a work tree and branch of your own. Say in the plan which files you will touch.
 - Everybody shares one computer. Builds and tests wait in one line: `owo-git-agent queue -- cargo test`. Output and
   exit code are those of the command. Run it in the background, because waiting can take longer than your tool allows,
-  and do something else meanwhile. Exit code 125 means that it was not run, 124 that it took too long: neither says
-  anything about the code. After a full disk, a timeout or an interruption, a check or a build is tried once more, and
-  the standard error says so.
+  and do something else meanwhile. Exit code 125 means that it was not run, 124 that its own `--limit` was over:
+  neither says anything about the code. After a full disk, a timeout or an interruption, a check or a build is tried
+  once more, and the standard error says so.
 - A check that has passed on this commit within a day is left out: exit code 0 and "not run: it passed". Report it as
   that. Commit first, because it is not left out with changes. `--again` runs it anyway, for example after a change to
   a file that Git ignores.
-- `--importance asked` is only for what the user named, `blocking` for what others are waiting for. Never take a
-  command of somebody else out of the line.
+- `--importance blocking` is only for what others are waiting for, `later` for what can wait. The level above belongs to
+  the user, so the command line does not accept it. Never take a command of somebody else out of the line.
+- Give every work tree a build folder of its own. If two share one, Cargo can run the code of the other and still say
+  "passed". The standard error warns of it: do not count such a result.
 - Remove your work tree and its build results after the branch is merged, once the user agrees.
 - When you hand over, write down the branch, the last commit, what was checked with which result, and what is open.

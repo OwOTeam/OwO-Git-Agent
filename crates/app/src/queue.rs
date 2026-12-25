@@ -9,7 +9,7 @@ use std::time::Duration;
 use clap::{Args, Subcommand, ValueEnum};
 use owo_git_domain::queue::{Importance, Queue, Ticket, Who};
 use owo_git_engine::queue::{
-    Bytes, End, Line, Notice, Outlook, Request, Reuse, Stop, Wishes, program,
+    Bytes, End, HOLDS, Line, Notice, Outlook, Request, Reuse, Wishes, program,
 };
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
@@ -25,9 +25,10 @@ pub struct Options {
     /// How much others need the result.
     #[arg(long, value_enum, default_value_t = Level::Normal)]
     importance: Level,
-    /// Ends the command after so many minutes. 0 means never.
-    #[arg(long, value_name = "MINUTES", default_value_t = 120.0)]
-    limit: f64,
+    /// Ends the command after so many minutes. Without it, the command is never
+    /// ended, but after two hours the others no longer wait for it.
+    #[arg(long, value_name = "MINUTES", value_parser = minutes)]
+    limit: Option<Duration>,
     /// Run it even if it has already passed on this commit.
     #[arg(long, conflicts_with = "reuse")]
     again: bool,
@@ -63,10 +64,10 @@ enum Action {
     },
 }
 
+/// The highest one is missing on purpose: only the user can give it, in the
+/// window. Otherwise every agent would.
 #[derive(Clone, Copy, ValueEnum)]
 enum Level {
-    /// The user has asked for exactly this.
-    Asked,
     /// Others cannot go on without it.
     Blocking,
     Normal,
@@ -77,7 +78,6 @@ enum Level {
 impl From<Level> for Importance {
     fn from(level: Level) -> Self {
         match level {
-            Level::Asked => Importance::Asked,
             Level::Blocking => Importance::Blocking,
             Level::Normal => Importance::Normal,
             Level::Later => Importance::Later,
@@ -108,10 +108,8 @@ async fn start(line: &Line, options: Options) -> Result<i32> {
         who: who(),
         words: options.words,
     };
-    // What is no length of time, such as a negative number, is no limit.
-    let limit = Duration::try_from_secs_f64(options.limit * 60.0).ok();
     let wishes = Wishes {
-        limit: limit.filter(|limit| !limit.is_zero()),
+        limit: options.limit,
         reuse: match (options.again, options.reuse) {
             (true, _) => Reuse::Never,
             (_, true) => Reuse::Always,
@@ -134,6 +132,13 @@ async fn start(line: &Line, options: Options) -> Result<i32> {
         eprintln!("owo-git-agent: {}", said(&notice));
     });
     Ok(ending.await?.code)
+}
+
+fn minutes(text: &str) -> std::result::Result<Duration, String> {
+    let minutes: f64 = text.parse().map_err(|_| "not a number".to_owned())?;
+    let limit = Duration::try_from_secs_f64(minutes * 60.0).ok();
+    let limit = limit.filter(|limit| !limit.is_zero());
+    limit.ok_or_else(|| "must be more than 0".to_owned())
 }
 
 /// Agents mark the shells they open.
@@ -194,12 +199,18 @@ fn said(notice: &Notice) -> String {
             let then = if *again { ". Trying once more" } else { "" };
             format!("{what}, so this says nothing about the code{then}")
         }
-        Notice::Stopped(Stop::Cancelled) => "taken out of the queue".to_owned(),
-        Notice::Stopped(Stop::Outdated) => {
-            "not run: the same command was asked for again, for a newer commit".to_owned()
-        }
+        Notice::SharesBuilds(folder) => format!(
+            "another work tree of this project builds in {}, too. Cargo can mix up their code, \
+             so this result will not be used again. Give every work tree a folder of its own",
+            folder.display()
+        ),
+        Notice::Cancelled => "taken out of the queue".to_owned(),
+        Notice::GaveWay => format!(
+            "running for {} now. It goes on, but the others no longer wait for it",
+            length(HOLDS)
+        ),
         Notice::TimedOut(limit) => format!(
-            "ended, because it took longer than {}. `--limit` changes that",
+            "ended, because it took longer than {}",
             length(limit.as_secs() as i64)
         ),
         Notice::CannotStart(error) => format!("the command cannot be started: {error}"),
@@ -265,6 +276,9 @@ fn table(queue: &Queue, outlook: &[Outlook], now: i64) -> String {
         let mut state = format!("running for {}", length((now - started).max(0)));
         if let Some(expected) = ticket.expected {
             state.push_str(&format!(" of about {}", length(expected)));
+        }
+        if ticket.gave_way(now) {
+            state.push_str(", the others no longer wait for it");
         }
         text.push_str(&entry(ticket, &state));
     }

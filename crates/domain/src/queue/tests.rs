@@ -10,7 +10,6 @@ fn ticket(name: &str, asked_at: i64, expected: i64) -> Ticket {
         project: "shop".to_owned(),
         folder: "/shop".to_owned(),
         branch: Some("main".to_owned()),
-        commit: Some("a1".to_owned()),
         who: Who::Terminal,
         importance: Importance::Normal,
         asked_at,
@@ -21,7 +20,7 @@ fn ticket(name: &str, asked_at: i64, expected: i64) -> Ticket {
         needs: Bytes::both(10),
         started_at: None,
         process: None,
-        stop: None,
+        cancelled: false,
     }
 }
 
@@ -166,6 +165,7 @@ fn the_user_can_put_one_in_front() {
     let two = queue.enter(ticket("two", 0, 600));
     assert!(queue.jump(one, 5));
     assert!(queue.jump(two, 5));
+    assert_eq!(queue.find(one).unwrap().importance, Importance::Asked);
     // The last click counts.
     assert_eq!(order(&mut queue, 5), ["two", "one", "asked"]);
     assert!(!queue.jump(one, 6));
@@ -186,28 +186,43 @@ fn whoever_does_not_answer_is_passed_over() {
     assert_eq!(queue.visit(halted, 32, 1), Turn::Go);
 }
 
+/// Ending it could destroy the work of many hours.
 #[test]
-fn a_newer_commit_replaces_the_same_command() {
+fn whoever_runs_for_very_long_goes_on_but_lets_the_next_one_start() {
     let mut queue = Queue::default();
-    let old = queue.enter(ticket("test", 0, 60));
-    let mut elsewhere = ticket("test", 0, 60);
-    elsewhere.folder = "/other".to_owned();
-    let elsewhere = queue.enter(elsewhere);
-    let different = queue.enter(ticket("lint", 0, 60));
-    let mut newer = ticket("test", 100, 60);
-    newer.commit = Some("b2".to_owned());
-    let new = queue.enter(newer.clone());
-    assert_eq!(queue.visit(old, 100, 1), Turn::Stop(Stop::Outdated));
-    for id in [elsewhere, different, new] {
-        assert_eq!(queue.find(id).unwrap().stop, None);
-    }
-    // It goes on waiting where the old one was.
-    assert_eq!(queue.find(new).unwrap().asked_at, 0);
-    // What already runs is not touched.
-    assert_eq!(queue.visit(new, 100, 5), Turn::Go);
-    newer.commit = Some("c3".to_owned());
-    queue.enter(newer);
-    assert_eq!(queue.find(new).unwrap().stop, None);
+    let hangs = queue.enter(ticket("hangs", 0, 60));
+    let next = queue.enter(ticket("next", 0, 60));
+    assert_eq!(queue.visit(hangs, 100, 1), Turn::Go);
+    // It gives way before the usual rest is over.
+    let of = |queue: &Queue, now| outlook(queue, now, 1)[0].starts_in;
+    let late = 100 + HOLDS - 2;
+    assert_eq!(of(&queue, late), Some(2));
+    assert_eq!(queue.visit(next, late, 1), Turn::Wait);
+    let now = 100 + HOLDS;
+    assert!(queue.find(hangs).unwrap().gave_way(now));
+    let ahead = outlook(&queue, now, 1)[0].clone();
+    assert_eq!((ahead.ahead, ahead.starts_in), (0, Some(0)));
+    assert_eq!(queue.visit(next, now, 1), Turn::Go);
+    // Nobody has ended it, and its files still need space.
+    assert_eq!(queue.visit(hangs, now, 1), Turn::Go);
+    assert_eq!(queue.claimed(next), Bytes::both(10));
+    // It does not count twice, either.
+    let third = queue.enter(ticket("third", now, 60));
+    assert_eq!(queue.visit(third, now, 1), Turn::Wait);
+}
+
+#[test]
+fn knows_who_does_the_same() {
+    let mut queue = Queue::default();
+    let first = queue.enter(ticket("test", 0, 60));
+    let second = queue.enter(ticket("test", 5, 60));
+    let other = queue.enter(ticket("lint", 5, 60));
+    assert_eq!((queue.twins(second), queue.twins(other)), (1, 0));
+    // None takes the place of another: each one reads the files when it runs.
+    assert_eq!(queue.visit(first, 5, 1), Turn::Go);
+    assert_eq!(queue.visit(second, 5, 1), Turn::Wait);
+    queue.leave(first);
+    assert_eq!((queue.twins(second), queue.twins(99)), (0, 0));
 }
 
 #[test]
@@ -233,7 +248,7 @@ fn a_cancelled_one_hears_of_it() {
     assert_eq!(queue.visit(running, 0, 1), Turn::Go);
     assert!(queue.cancel(running) && queue.cancel(waiting));
     for id in [running, waiting] {
-        assert_eq!(queue.visit(id, 1, 1), Turn::Stop(Stop::Cancelled));
+        assert_eq!(queue.visit(id, 1, 1), Turn::Cancelled);
     }
     // Its place is only free once it has really ended.
     let new = queue.enter(ticket("new", 0, 60));
