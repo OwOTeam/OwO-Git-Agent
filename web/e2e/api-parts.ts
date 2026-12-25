@@ -361,6 +361,17 @@ export async function useNames(on: On, model: Model) {
   expect(named).toMatchObject({ title: 'German greeting', renamed: true, edited: false });
 }
 
+/** Conversation `b` got no answer: back on the board, into the trash again, and deleted. */
+export async function useTrash(on: On) {
+  const silent = { talks: ['b'] };
+  expect((await on('put', '/board/trash', {}, { ...silent, back: true })).data.trash).toEqual([]);
+  expect((await on('put', '/board/trash', {}, { ...silent, back: false })).data.trash).toMatchObject([{ talk: 'b', cause: 'unanswered' }]);
+  const plan = (await on('post', '/board/trash/preview', {}, silent)).data;
+  expect(plan).toMatchObject([{ talk: 'b', refused: null, files_stay: false }]);
+  const emptied = await on('post', '/board/trash/delete', {}, { talks: [{ talk: 'b', bytes: plan[0].bytes }] });
+  expect(emptied.data).toMatchObject({ board: { trash: [] }, talks: [{ talk: 'b', refused: null }] });
+}
+
 /** Tasks in files of the project: ticking them, writing new ones, and committing only that file. */
 export async function useLists(on: On, repo: Repo) {
   repo.write('TODO.md', '- [ ] Write the manual\n');

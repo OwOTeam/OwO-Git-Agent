@@ -15,6 +15,7 @@ import {
   useSecretCheck,
   useSkillPack,
   useTasks,
+  useTrash,
   useWork,
   type On,
 } from './api-parts';
@@ -175,13 +176,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   talk(world, repo, 'a', { title: '[WIP] Greeting', request: 'Greet everybody', reply: 'Done.\n\nNot done yet:\n- Greet in German\n' });
   talk(world, repo, 'b', { request: 'Greet nobody', rested: true });
   await on('post', '/board/scan', {}, {});
-  const silent = { talks: ['b'] };
-  expect((await on('put', '/board/trash', {}, { ...silent, back: true })).data.trash).toEqual([]);
-  expect((await on('put', '/board/trash', {}, { ...silent, back: false })).data.trash).toMatchObject([{ talk: 'b', cause: 'unanswered' }]);
-  const plan = (await on('post', '/board/trash/preview', {}, silent)).data;
-  expect(plan).toMatchObject([{ talk: 'b', refused: null, files_stay: false }]);
-  const emptied = await on('post', '/board/trash/delete', {}, { talks: [{ talk: 'b', bytes: plan[0].bytes }] });
-  expect(emptied.data).toMatchObject({ board: { trash: [] }, talks: [{ talk: 'b', refused: null }] });
+  await useTrash(on);
   const board = await on('post', '/board/cards', {}, { title: 'Greet in French', note: '', stage: 'idea' });
   const card = board.data.cards.find((item: { origin: string }) => item.origin === 'manual').id;
   await on('put', '/board/cards/{card}', { card }, { title: 'Greet in French', note: 'later', stage: 'planned' });
