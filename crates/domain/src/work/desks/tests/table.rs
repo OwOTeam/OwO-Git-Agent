@@ -111,7 +111,19 @@ fn silence_in_the_middle_of_a_step_is_said() {
         scene(Presence::Recent, 900).last(),
         (State::Unclear, silent.clone())
     );
-    assert_eq!(scene(Presence::Busy, 900).last(), (State::Working, silent));
+    assert_eq!(
+        scene(Presence::Busy, 900).last(),
+        (State::Working, silent.clone())
+    );
+    // A change that has no result yet was perhaps not allowed yet. A command
+    // simply takes long.
+    let open = |act| Scene::new(Presence::Busy, vec![asked(0), act], vec![]).at(400);
+    let mut edit = edited(100);
+    (edit.to, edit.end) = (None, End::Running);
+    assert_eq!(open(edit).last(), (State::Working, silent));
+    let (state, doing) = open(ran("r", 100, None, End::Running, false)).last();
+    assert_eq!(state, State::Working);
+    assert!(matches!(doing, Doing::Runs { .. }), "{doing:?}");
     // The same silence, seen later.
     let acts = vec![asked(0), edited(100), edited(1000)];
     let later = Scene::new(Presence::Busy, acts, vec![]).at(1010).spells();

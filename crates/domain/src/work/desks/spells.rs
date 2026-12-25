@@ -54,7 +54,8 @@ struct Signs {
     latest: i64,
     /// Something runs beside it and will end some time.
     beside: bool,
-    /// It waits for a tool.
+    /// It waits for a command or a helper, which can take long. Any other tool
+    /// has its result at once, unless somebody has to allow it first.
     here: bool,
 }
 
@@ -65,9 +66,10 @@ impl Signs {
             return;
         }
         if act.end == End::Running {
-            match act.what.is_beside() {
-                true => self.beside = true,
-                false => self.here = true,
+            match &act.what {
+                what if what.is_beside() => self.beside = true,
+                What::Ran { .. } | What::Started { .. } => self.here = true,
+                _ => {}
             }
         }
         let to = act.to.as_deref().and_then(seconds);
