@@ -178,7 +178,7 @@ impl Workspace {
             .iter()
             .map(|one| desk(one, &seated, &played, &branches, since))
             .collect();
-        tracing::info!(desks = desks.len(), needs = wanted.len(), "desks read");
+        tracing::debug!(desks = desks.len(), needs = wanted.len(), "desks read");
         Ok(DesksView {
             desks,
             events,
