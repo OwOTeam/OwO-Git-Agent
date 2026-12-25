@@ -68,6 +68,15 @@ export interface HistoryPicture {
   staged_total: number;
 }
 
+/** What Git ignores in the folder of a task, without what can be made again. */
+export interface IgnoredFiles {
+  /** The first 20 at most. A folder stands for everything in it. */
+  paths: string[];
+  total: number;
+  /** What was seen. Sent back when somebody agrees to lose it. */
+  state: string;
+}
+
 /** What a Git command will do, seen before it happens. */
 export interface Rehearsal {
   before: HistoryPicture;

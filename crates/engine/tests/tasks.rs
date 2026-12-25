@@ -15,7 +15,7 @@ use owo_git_domain::quota::Level;
 use owo_git_domain::task::{Check, Outcome, Permission, State, Step};
 use owo_git_engine::EngineError;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{NewTask, Task, Workspace};
+use owo_git_engine::workspace::{Agreed, NewTask, Task, Workspace};
 
 struct Fixture {
     repo: TestRepo,
@@ -64,7 +64,8 @@ impl Fixture {
 
     async fn accept(&self, task: &str, message: &str) -> Result<Task, EngineError> {
         let own = &self.workspace;
-        own.accept_task(&self.id, task, message, &[], &[]).await
+        own.accept_task(&self.id, task, message, &[], &Agreed::default())
+            .await
     }
 
     async fn until(&self, task: &str, state: State) -> Task {

@@ -62,10 +62,10 @@ impl Fixture {
     }
 
     pub async fn accept(&self, task: &Task) -> Result<Task, EngineError> {
-        let done = self
-            .workspace
-            .accept_task(&self.id, &task.id, "feat: make it", &[], &[]);
-        done.await
+        let agreed = Agreed::default();
+        self.workspace
+            .accept_task(&self.id, &task.id, "feat: make it", &[], &agreed)
+            .await
     }
 
     pub async fn discard(&self, task: &Task, agreed: &[&str]) -> Result<Task, EngineError> {

@@ -1,6 +1,6 @@
 //! What a task changed, and what becomes of it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use owo_git_domain::diff::FileDiff;
@@ -12,7 +12,11 @@ use serde::{Deserialize, Serialize};
 use super::super::{Before, Workspace, lock};
 use super::live::{Live, Task, Tree};
 use crate::error::{EngineError, Result};
-use crate::git::Git;
+use crate::git::{Git, stamp};
+use crate::store::is_generated;
+
+/// Names of ignored files that are given to the user.
+const MOST_NAMES: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TaskChanges {
@@ -29,6 +33,19 @@ pub struct Agreed {
     pub repositories: Vec<String>,
     /// As they were shown: more commits in one of them are another matter.
     pub submodules: Vec<Loss>,
+    /// `IgnoredFiles::state` of what was shown.
+    pub ignored: String,
+}
+
+/// Files in the folder of its own that a task has, and that Git ignores. They
+/// are in no commit and no backup.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct IgnoredFiles {
+    /// The first ones. A folder stands for everything in it.
+    pub paths: Vec<String>,
+    pub total: usize,
+    /// Another one as soon as there are other names. Empty if there are none.
+    pub state: String,
 }
 
 impl Workspace {
@@ -66,17 +83,23 @@ impl Workspace {
         submodules_in(&self.open_task(id, task)?).await
     }
 
+    /// The same for files that Git ignores, such as a key somebody has written
+    /// down. What can be made again is left out.
+    pub async fn task_ignored(&self, id: &str, task: &str) -> Result<IgnoredFiles> {
+        ignored_in(self.open_task(id, task)?.tree.as_ref()).await
+    }
+
     /// Takes the result over. In a folder of its own, everything is committed
     /// first; the branch can then be brought in like any other. In the project
-    /// itself, the changes are simply there. `agreed` are submodules with files
-    /// that Git ignores, of which the user knows that they are lost.
+    /// itself, the changes are simply there. `agreed` counts for files that Git
+    /// ignores, there and in submodules: the user knows that they are lost.
     pub async fn accept_task(
         &self,
         id: &str,
         task: &str,
         message: &str,
         accepted: &[String],
-        agreed: &[Loss],
+        agreed: &Agreed,
     ) -> Result<Task> {
         let live = self.ended_task(id, task)?;
         let task = live.task();
@@ -84,10 +107,12 @@ impl Workspace {
         // Nobody can agree to lose other repositories and work in submodules:
         // whoever gets the branch would miss them. Asked first, because Git
         // cannot even read the changes next to a repository without a commit.
-        let ignored = agreed.iter().filter(|loss| loss.is_ignored_only());
+        let ignored = agreed.submodules.iter();
+        let ignored = ignored.filter(|loss| loss.is_ignored_only());
         let agreed = Agreed {
             repositories: Vec::new(),
             submodules: ignored.cloned().collect(),
+            ignored: agreed.ignored.clone(),
         };
         nothing_unseen(&task, &agreed).await?;
         let before = Before::Task {
@@ -204,6 +229,34 @@ async fn submodules_in(task: &Task) -> Result<Vec<Loss>> {
     }
 }
 
+async fn ignored_in(tree: Option<&Tree>) -> Result<IgnoredFiles> {
+    let Some(folder) = tree.map(|tree| &tree.folder).filter(|it| it.is_dir()) else {
+        return Ok(IgnoredFiles::default());
+    };
+    let mut paths = Git::new(folder).ignored_files().await?;
+    paths.retain(|path| !is_replaceable(folder, path));
+    if paths.is_empty() {
+        return Ok(IgnoredFiles::default());
+    }
+    let state = stamp(&[paths.join("\0").into_bytes()]);
+    let total = paths.len();
+    paths.truncate(MOST_NAMES);
+    Ok(IgnoredFiles {
+        paths,
+        total,
+        state,
+    })
+}
+
+/// Folders of what was built or downloaded, and links: what a link leads to
+/// stays where it is.
+fn is_replaceable(root: &Path, path: &str) -> bool {
+    match path.strip_suffix('/') {
+        Some(folder) => is_generated(folder.rsplit('/').next().unwrap_or(folder)),
+        None => root.join(path).is_symlink(),
+    }
+}
+
 /// Refuses to go on when something would be lost that the user has not seen.
 /// Changes nothing.
 async fn nothing_unseen(task: &Task, agreed: &Agreed) -> Result<()> {
@@ -218,6 +271,11 @@ async fn nothing_unseen(task: &Task, agreed: &Agreed) -> Result<()> {
     if !losses.is_empty() {
         let paths: Vec<String> = losses.into_iter().map(|loss| loss.path).collect();
         return Err(EngineError::new("task_holds_submodules", paths.join("\n")));
+    }
+    let ignored = ignored_in(task.tree.as_ref()).await?;
+    if ignored.state != agreed.ignored && ignored.total > 0 {
+        let names = ignored.paths.join("\n");
+        return Err(EngineError::new("task_holds_ignored", names));
     }
     Ok(())
 }

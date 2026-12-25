@@ -10635,11 +10635,51 @@
     }
    }
   },
+  "/projects/{id}/tasks/{task}/ignored": {
+   "get": {
+    "summary": "Ignored files that would be deleted with the task's own folder",
+    "operationId": "getProjectsIdTasksTaskIgnored",
+    "description": "They are in no commit and no backup. Leaves out links, and folders whose name says that they can be made again, such as `node_modules` and `target`. Empty if the task works in the project itself",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IgnoredFiles"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/tasks/{task}/accept": {
    "post": {
     "summary": "Take the result over",
     "operationId": "postProjectsIdTasksTaskAccept",
-    "description": "With a folder of its own, the result is a branch afterwards and the folder is deleted. Refused with `task_holds_repositories` while another Git repository is in that folder, and with `task_holds_submodules` while a submodule there has work that was not pushed. Files that Git ignores in a submodule can be agreed to with `submodules`",
+    "description": "With a folder of its own, the result is a branch afterwards and the folder is deleted. Refused with `task_holds_repositories` while another Git repository is in that folder, and with `task_holds_submodules` while a submodule there has work that was not pushed. Files that Git ignores in a submodule can be agreed to with `submodules`, and those in the folder of the task with `ignored`. Without that, it is refused with `task_holds_ignored`",
     "parameters": [
      {
       "name": "id",
@@ -10687,6 +10727,10 @@
            "$ref": "#/components/schemas/SubmoduleLoss"
           },
           "description": "Submodules in which only ignored files are lost, as they were shown"
+         },
+         "ignored": {
+          "type": "string",
+          "description": "`state` of the ignored files that the user has seen and agrees to lose"
          }
         }
        }
@@ -10714,7 +10758,7 @@
    "post": {
     "summary": "Put everything back to how it was before the task",
     "operationId": "postProjectsIdTasksTaskDiscard",
-    "description": "A backup stays, without other Git repositories and the history of submodules in the task's own folder",
+    "description": "A backup stays, without other Git repositories and the history of submodules in the task's own folder, and without ignored files there",
     "parameters": [
      {
       "name": "id",
@@ -10758,6 +10802,10 @@
            "$ref": "#/components/schemas/SubmoduleLoss"
           },
           "description": "Work in submodules that the user has seen and agrees to lose, as in `/submodules` of the task. With any more than this, it is refused with `task_holds_submodules`"
+         },
+         "ignored": {
+          "type": "string",
+          "description": "`state` of the ignored files that the user has seen and agrees to lose. With others than these, it is refused with `task_holds_ignored`"
          }
         }
        }
@@ -20068,6 +20116,33 @@
      "state": {
       "type": "string",
       "description": "Identifies what was seen. Send it back unchanged to agree to the loss"
+     }
+    }
+   },
+   "IgnoredFiles": {
+    "type": "object",
+    "description": "Files in the task's own folder that Git ignores",
+    "additionalProperties": false,
+    "required": [
+     "paths",
+     "total",
+     "state"
+    ],
+    "properties": {
+     "paths": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The first 20 at most. A folder ends with a slash and stands for everything in it"
+     },
+     "total": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "state": {
+      "type": "string",
+      "description": "Identifies what was seen. Send it back unchanged to agree to the loss. Empty if there is nothing"
      }
     }
    }

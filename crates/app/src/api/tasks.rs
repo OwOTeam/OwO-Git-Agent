@@ -8,7 +8,7 @@ use owo_git_domain::diff::FileDiff;
 use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
-    Agreed, NewTask, PlanChange, PlanView, Task, TaskChanges, TaskSummary, ToolsView,
+    Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, Task, TaskChanges, TaskSummary, ToolsView,
 };
 use serde::Deserialize;
 
@@ -28,6 +28,7 @@ pub fn routes() -> Router<App> {
             get(repositories),
         )
         .route("/projects/{id}/tasks/{task}/submodules", get(submodules))
+        .route("/projects/{id}/tasks/{task}/ignored", get(ignored))
         .route("/projects/{id}/tasks/{task}/accept", post(accept))
         .route("/projects/{id}/tasks/{task}/discard", post(discard))
         .route("/plans", get(plans))
@@ -132,6 +133,9 @@ struct Acceptance {
     /// Submodules with files that Git ignores, which the user can do without.
     #[serde(default)]
     submodules: Vec<Loss>,
+    /// `state` of the ignored files in the folder of the task, the same way.
+    #[serde(default)]
+    ignored: String,
 }
 
 async fn accept(
@@ -143,10 +147,16 @@ async fn accept(
         message,
         accepted,
         submodules,
+        ignored,
     } = body;
+    let agreed = Agreed {
+        submodules,
+        ignored,
+        ..Agreed::default()
+    };
     let done = app
         .workspace
-        .accept_task(&id, &task, &message, &accepted, &submodules);
+        .accept_task(&id, &task, &message, &accepted, &agreed);
     reply(done.await?)
 }
 
@@ -157,6 +167,10 @@ async fn repositories(State(app): State<App>, Path((id, task)): Place) -> Reply<
 
 async fn submodules(State(app): State<App>, Path((id, task)): Place) -> Reply<Vec<Loss>> {
     reply(app.workspace.task_submodules(&id, &task).await?)
+}
+
+async fn ignored(State(app): State<App>, Path((id, task)): Place) -> Reply<IgnoredFiles> {
+    reply(app.workspace.task_ignored(&id, &task).await?)
 }
 
 async fn discard(

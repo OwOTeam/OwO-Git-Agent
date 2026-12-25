@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Loss } from '../api/submodules';
-import type { Card, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
+import type { Card, IgnoredFiles, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, announceUsage } from '../lib/changed';
 import { useKept } from '../lib/kept';
@@ -117,6 +117,10 @@ export function useTasks(project: Project) {
 
 export type TasksState = ReturnType<typeof useTasks>;
 
+/** Refused, because by now there is something in the folder that nobody was asked about. */
+const isUnseen = (error: unknown) =>
+  ['task_holds_repositories', 'task_holds_submodules', 'task_holds_ignored'].includes(toApiError(error).code);
+
 /** The path of something in a folder, in the way of that computer. */
 const inside = (folder: string, path: string) => [folder, ...path.split('/')].join(folder.includes('\\') ? '\\' : '/');
 
@@ -175,78 +179,108 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   const others = async (): Promise<string[]> => (task.data?.tree ? api.get(`${base}/repositories`) : []);
   /** The same for work in submodules that was not pushed. */
   const losses = async (): Promise<Loss[]> => (task.data?.tree ? api.get(`${base}/submodules`) : []);
+  /** And for files that Git ignores, such as a key that somebody has written down. */
+  const ignored = async (): Promise<IgnoredFiles> =>
+    task.data?.tree ? api.get(`${base}/ignored`) : { paths: [], total: 0, state: '' };
+  const named = ({ paths, total }: IgnoredFiles) =>
+    total > paths.length ? [...paths, t('task.ignored_more', { count: total - paths.length })] : paths;
 
+  /** Asks and takes the result over. `false` if there is something new to ask about. */
+  const takeOver = async (draft: { message: string; accepted: string[] }) => {
+    const tree = task.data?.tree;
+    let submodules: Loss[] = [];
+    let files: IgnoredFiles | undefined;
+    if (tree) {
+      for (let found = await others(); found.length; found = await others()) {
+        const moved = await confirm({
+          title: t('task.others_title'),
+          lines: [t('task.others_text'), t('task.others_way')],
+          // The whole path, because the user has to go there.
+          items: found.map((name) => inside(tree.folder, name)),
+          confirm: t('task.others_moved'),
+        });
+        if (!moved) return true;
+      }
+      const shown = (loss: Loss) => describeLoss(t, { ...loss, path: inside(tree.folder, loss.path) });
+      const work = () => submodules.filter((loss) => loss.commits || loss.files || loss.backups);
+      submodules = await losses();
+      while (work().length) {
+        const pushed = await confirm({
+          title: t('task.submodules_title'),
+          lines: [t('task.submodules_text'), t('task.submodules_way')],
+          items: work().map(shown),
+          confirm: t('task.submodules_pushed'),
+        });
+        if (!pushed) return true;
+        submodules = await losses();
+      }
+      files = await ignored();
+      // Nobody can push what Git ignores, so this is only a question.
+      if (submodules.length || files.total) {
+        const go = await confirm({
+          title: t('task.ignored_title'),
+          lines: [t('task.ignored_text')],
+          // The folder stands above, because the user has to go there.
+          groups: [{ title: tree.folder, items: [...submodules.map((loss) => describeLoss(t, loss)), ...named(files)] }],
+          confirm: t('task.ignored_go'),
+          danger: true,
+        });
+        if (!go) return true;
+      }
+      const seen = await check(project, { before: 'task', task: id }, draft.accepted);
+      if (!seen) return true;
+      draft.accepted = seen;
+      const answer = await ask({
+        title: t('task.accept_title'),
+        lines: [t('task.accept_text', { branch: tree.branch })],
+        input: { label: t('task.message'), value: draft.message, lines: 3 },
+        confirm: t('task.accept'),
+        easy: true,
+      });
+      if (!answer) return true;
+      draft.message = answer.text;
+    }
+    try {
+      await api.post(`${base}/accept`, { ...draft, submodules, ignored: files?.state ?? '' });
+    } catch (error) {
+      if (isUnseen(error)) return false;
+      throw error;
+    }
+    announce(project.id);
+    notify({ tone: 'ok', title: t(tree ? 'task.accepted_branch' : 'task.accepted', { branch: tree?.branch ?? '' }) });
+    return true;
+  };
   const accept = () =>
     act('accept', async () => {
-      const tree = task.data?.tree;
-      let message = '';
-      let accepted: string[] = [];
-      let ignored: Loss[] = [];
-      if (tree) {
-        for (let found = await others(); found.length; found = await others()) {
-          const moved = await confirm({
-            title: t('task.others_title'),
-            lines: [t('task.others_text'), t('task.others_way')],
-            // The whole path, because the user has to go there.
-            items: found.map((name) => inside(tree.folder, name)),
-            confirm: t('task.others_moved'),
-          });
-          if (!moved) return;
-        }
-        const shown = (loss: Loss) => describeLoss(t, { ...loss, path: inside(tree.folder, loss.path) });
-        for (let found = await losses(); found.length; found = await losses()) {
-          const open = found.filter((loss) => loss.commits || loss.files || loss.backups);
-          // Nobody can push what Git ignores, so this is only a question.
-          ignored = open.length ? [] : found;
-          const go = await confirm({
-            title: t(open.length ? 'task.submodules_title' : 'task.ignored_title'),
-            lines: open.length ? [t('task.submodules_text'), t('task.submodules_way')] : [t('task.ignored_text')],
-            items: (open.length ? open : found).map(shown),
-            confirm: t(open.length ? 'task.submodules_pushed' : 'task.ignored_go'),
-            danger: !open.length,
-          });
-          if (!go) return;
-          if (!open.length) break;
-        }
-        const seen = await check(project, { before: 'task', task: id });
-        if (!seen) return;
-        accepted = seen;
-        const answer = await ask({
-          title: t('task.accept_title'),
-          lines: [t('task.accept_text', { branch: tree.branch })],
-          input: { label: t('task.message'), value: task.data!.title, lines: 3 },
-          confirm: t('task.accept'),
-          easy: true,
-        });
-        if (!answer) return;
-        message = answer.text;
-      }
-      await api.post(`${base}/accept`, { message, accepted, submodules: ignored });
-      announce(project.id);
-      notify({ tone: 'ok', title: t(tree ? 'task.accepted_branch' : 'task.accepted', { branch: tree?.branch ?? '' }) });
+      // What was entered stays when it has to ask again.
+      const draft = { message: task.data?.title ?? '', accepted: [] };
+      let done = false;
+      while (!done) done = await takeOver(draft);
     });
   /** Asks and takes everything back. `false` if there is something new to ask about. */
   const takeBack = async () => {
     const repositories = await others();
     const submodules = await losses();
+    const alone = await ignored();
     const files = (changes.data?.files ?? []).map((file) => file.path).filter((path) => !repositories.includes(path));
     const lists = [
       { title: t('task.others_lost'), items: repositories },
       { title: t('task.submodules_lost'), items: submodules.map((loss) => describeLoss(t, loss)) },
+      { title: t('task.ignored_lost'), items: named(alone) },
       { title: t('task.changes', { count: files.length }), items: files },
     ].filter(({ items }) => items.length);
     const agreed = await confirm({
       title: t('task.discard_title'),
       lines: [t(task.data?.tree ? 'task.discard_tree' : 'task.discard_text')],
-      ...(repositories.length || submodules.length ? { groups: lists } : { items: changes.data && files }),
+      ...(repositories.length || submodules.length || alone.total ? { groups: lists } : { items: changes.data && files }),
       confirm: t('task.discard'),
       danger: true,
     });
     if (!agreed) return true;
     try {
-      await api.post(`${base}/discard`, { repositories, submodules });
+      await api.post(`${base}/discard`, { repositories, submodules, ignored: alone.state });
     } catch (error) {
-      if (['task_holds_repositories', 'task_holds_submodules'].includes(toApiError(error).code)) return false;
+      if (isUnseen(error)) return false;
       throw error;
     }
     announce(project.id);

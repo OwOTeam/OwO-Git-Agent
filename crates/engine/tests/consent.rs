@@ -14,7 +14,7 @@ use owo_git_domain::model::AgentPolicy;
 use owo_git_domain::task::{Outcome, Permission, State, Step};
 use owo_git_engine::git::Wish;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Before, NewTask, Task, Verdict, Workspace};
+use owo_git_engine::workspace::{Agreed, Before, NewTask, Task, Verdict, Workspace};
 
 struct Fixture {
     workspace: Arc<Workspace>,
@@ -267,7 +267,7 @@ async fn a_result_with_secrets_is_not_taken_over_unseen() {
     std::fs::write(tree.folder.join("app.ini"), "password = hunter2\n").unwrap();
     let (workspace, project, task) = (&all.workspace, &all.project, &all.task);
     let accept = workspace
-        .accept_task(project, task, "feat: x", &[], &[])
+        .accept_task(project, task, "feat: x", &[], &Agreed::default())
         .await;
     assert_eq!(accept.unwrap_err().code, "secrets_found");
     assert!(tree.folder.is_dir());
@@ -276,7 +276,7 @@ async fn a_result_with_secrets_is_not_taken_over_unseen() {
     let found = workspace.look_for_secrets(project, &before).await.unwrap();
     let seen: Vec<String> = found.findings.into_iter().map(|one| one.id).collect();
     let accept = workspace
-        .accept_task(project, task, "feat: x", &seen, &[])
+        .accept_task(project, task, "feat: x", &seen, &Agreed::default())
         .await;
     assert_eq!(accept.unwrap().state, State::Accepted);
     assert!(!tree.folder.exists());

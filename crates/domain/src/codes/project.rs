@@ -217,6 +217,11 @@ pub(super) const CODES: &[Code] = &[
         "The file could not be written and is unchanged",
     ),
     code(
+        30_934,
+        "task_holds_ignored",
+        "The folder of the task holds files that Git ignores",
+    ),
+    code(
         30_307,
         "ai_sensitive_file",
         "The file may contain secrets and is not sent",

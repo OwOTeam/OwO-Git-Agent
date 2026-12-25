@@ -144,7 +144,7 @@ a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13
 /* What an action would do, before it is done */
 .effects { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-block: 8px; }
 .effects > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.effects h3 { margin: 0; font-size: inherit; font-weight: 600; }
+.effects h3 { margin: 0; font-size: inherit; font-weight: 600; overflow-wrap: anywhere; }
 .effects ul { max-height: 24vh; margin: 0; padding: 8px 12px; overflow: auto; border: 1px solid var(--p-line); border-radius: var(--p-radius); list-style: none; }
 .effects li { overflow-wrap: anywhere; }
 
