@@ -121,7 +121,6 @@
 | `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
 | `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，一个地址一项：`{ remote, url, branches, github, public, rules }`，不推送时为空；`public` 为 `null` 表示查不到。`rules` 是 GitHub 的规则会怎样，每个分支一项：`{ branch, told, obstacles }`，标签的 `branch` 为空。每一条的 `verdict` 为 `blocked`、`maybe` 或 `excepted`；`told` 为 `nothing` 表示 4 秒内没有查到，`part` 表示这个账号看不全。只是提醒，不影响执行。演练里的 `submodules` 是之后会换提交的子模块，`unpushed` 是别人还下载不到的子模块提交；后者在关掉推送的演练时也会给 |
 | `GET /readers` | 谁看得到从这个项目推送的内容：`local`（没有远程）、`private`、`unknown`（查不到）或 `public` |
-| `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，`public` 为 `null` 表示查不到 |
 | `GET /integrate?source` | 预演 merge 和 rebase，也返回 `seen` |
 | `GET /integrate/rules?source` | 之后推送时，GitHub 的分支规则会不会挡：`{ branch, told, merge, rebase }`，后两项各是一份 `obstacles`，和 `/forecast` 的相同；快进看 `merge`。推送不去 GitHub 时为 `null`。要问 GitHub，所以和预演分开 |
 | `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
