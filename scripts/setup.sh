@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Builds OwO! Git Agent and installs it for the current user, on Linux and macOS.
-# Run it again to update.
+# Run it again to update: a program that runs is started again as the new version.
 #   scripts/setup.sh              build and install
 #   scripts/setup.sh --no-window  without the desktop window (a download of about 120 MB);
 #                                 the installed browser shows the interface then
+#   scripts/setup.sh --force      also if something is unfinished in the program that runs
 #   scripts/setup.sh --remove     take the program away; settings and projects stay
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -11,9 +12,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 if ! command -v cargo > /dev/null && [[ -f "$HOME/.cargo/env" ]]; then . "$HOME/.cargo/env"; fi
 
 own_window=1
-case "${1:-}" in
-  "") ;;
+options=()
+for word in "$@"; do case "$word" in
   --no-window) own_window=0 ;;
+  --force) options+=(--force) ;;
   --remove)
     if [[ "$(uname)" == Darwin ]]; then
       program="$HOME/Applications/OwO! Git Agent.app/Contents/MacOS/owo-git-agent"
@@ -27,10 +29,10 @@ case "${1:-}" in
     exec "$program" uninstall
     ;;
   *)
-    sed -n '2,8s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+    sed -n '2,9s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
     exit 2
     ;;
-esac
+esac; done
 
 missing=0
 # Usage: need <program> <lowest version> <where to get it> <version found>
@@ -53,16 +55,16 @@ npm --prefix web ci --no-fund --no-audit --loglevel=error
 npm --prefix web run --silent build > /dev/null
 echo "2/4 Building the program (some minutes the first time)"
 cargo build --release --locked --quiet
-options=()
 if [[ $own_window == 1 ]]; then
   echo "3/4 Building the desktop window (a download of about 120 MB the first time)"
   if npm --prefix desktop ci --no-fund --no-audit --loglevel=error &&
     npm --prefix desktop run --silent pack > /dev/null; then
-    options=(--shell desktop/out/shell)
+    options+=(--shell desktop/out/shell)
   else
     # Everything works without it, only in a window of the browser.
     echo "The desktop window could not be built. The browser is used instead." >&2
   fi
 fi
 echo "4/4 Installing"
-./target/release/owo-git-agent install "${options[@]}"
+# Bash 3.2 of macOS calls an empty list unset.
+./target/release/owo-git-agent install ${options[@]+"${options[@]}"}

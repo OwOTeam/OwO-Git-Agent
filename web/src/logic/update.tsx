@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, type ReactNode } from 're
 import { api } from '../api/client';
 import type { Update } from '../api/types';
 import { useI18n } from '../i18n';
+import { desktop } from '../lib/desktop';
 import { hasUnsavedText } from '../lib/unsaved';
 import { sameContent, useResource } from '../lib/useResource';
 import { version } from '../lib/version';
@@ -10,6 +11,8 @@ import { useAction, useShell } from './shell';
 /** The service asks GitHub once a day. This only asks the service. */
 const RARELY = 300_000;
 const OFTEN = 500;
+/** The service forgets after 90 seconds that there is text (`TYPED` in `update.rs`). */
+const REMINDS = 20_000;
 /** After an update the new version starts once to try it, and then to stay. */
 const STEADY = 6;
 const RELOADED = 'owo-reloaded';
@@ -46,6 +49,12 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     const timer = setInterval(() => void reload(), active ? OFTEN : RARELY);
     return () => clearInterval(timer);
   }, [active, reload]);
+  useEffect(() => {
+    if (!desktop) return;
+    // Every request says whether there is text. This makes sure that there is one.
+    const timer = setInterval(() => hasUnsavedText() && void reload(), REMINDS);
+    return () => clearInterval(timer);
+  }, [reload]);
   useNews(update, reload);
   useNewPage(update);
 

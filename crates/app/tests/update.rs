@@ -10,13 +10,14 @@
 mod shop;
 
 use serde_json::{Value, json};
-use shop::{World, built, later, made_later, may_install};
+use shop::{ALONE, World, built, later, made_later, may_install};
 
 #[tokio::test]
 async fn a_click_installs_the_new_version() {
     if !may_install() {
         return;
     }
+    let _alone = ALONE.lock().await;
     let mut world = World::new();
     let program = built(world.folder.path());
     let first = world.download("first", &program);
@@ -74,6 +75,61 @@ async fn a_click_installs_the_new_version() {
             !world.at("agent/updates").exists()
         })
         .await;
+}
+
+/// The files alone would change nothing: the old service would go on.
+#[tokio::test]
+async fn installing_by_hand_ends_the_old_version_and_starts_the_new_one() {
+    if !may_install() {
+        return;
+    }
+    let _alone = ALONE.lock().await;
+    let mut world = World::new();
+    let program = built(world.folder.path());
+    let first = world.download("first", &program);
+    let second = world.download("second", &made_later(&program));
+    world.install(&first);
+    world.start().await;
+    if cfg!(unix) {
+        std::fs::write(world.at("window"), "").unwrap();
+    }
+    let old = world.version().await;
+
+    world.say_unsaved("yes").await;
+    let before = std::fs::read(world.installed()).unwrap();
+    let (done, said) = world.try_install(&second, &[], "agent");
+    assert!(!done && said.contains("text that is not saved"), "{said}");
+    // Not `assert_eq`: it would print the whole program.
+    assert!(std::fs::read(world.installed()).unwrap() == before);
+    assert_eq!(world.version().await, old);
+    assert_eq!(world.window_log(), "");
+
+    // Somebody else's service is not ended, not even with force.
+    let (done, said) = world.try_install(&second, &["--force"], "other");
+    assert!(done && said.contains("left alone"), "{said}");
+    assert_eq!(world.version().await, old);
+
+    world.say_unsaved("no").await;
+    let (done, said) = world.try_install(&second, &[], "agent");
+    assert!(done && said.contains("It runs."), "{said}");
+    assert_eq!(world.version().await, Some(later()));
+    // The old one has ended by itself.
+    let service = world.service.as_mut().unwrap();
+    assert!(service.wait().unwrap().success());
+    assert!(!world.installed().with_extension("old").exists());
+    if cfg!(unix) {
+        world
+            .wait("the window", async || {
+                world.window_log().contains("--link=")
+            })
+            .await;
+    }
+
+    // Typed after the last look, and lost on purpose.
+    world.say_unsaved("yes").await;
+    let (done, said) = world.try_install(&first, &["--force"], "agent");
+    assert!(done, "{said}");
+    assert_eq!(world.version().await, old);
 }
 
 /// The settings cannot be copied to a safe place, for example because the disk

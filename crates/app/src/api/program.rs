@@ -15,6 +15,7 @@ pub fn routes() -> Router<App> {
         .route("/update/check", post(check))
         .route("/update/seen", post(seen))
         .route("/update/install", post(install).delete(cancel))
+        .route("/unfinished", get(unfinished))
         .route("/autostart", get(starts).put(change_start))
 }
 
@@ -40,6 +41,18 @@ async fn install(State(app): State<App>) -> Reply<UpdateView> {
 async fn cancel(State(app): State<App>) -> Done {
     app.updater.cancel();
     DONE
+}
+
+#[derive(Serialize)]
+struct Unfinished {
+    reasons: Vec<&'static str>,
+}
+
+/// For whoever is about to end the service.
+async fn unfinished(State(app): State<App>) -> Reply<Unfinished> {
+    reply(Unfinished {
+        reasons: app.updater.unfinished(),
+    })
 }
 
 #[derive(Serialize)]

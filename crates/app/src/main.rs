@@ -13,6 +13,7 @@ mod install;
 mod launch;
 mod logging;
 mod queue;
+mod renew;
 mod replace;
 mod replay;
 mod server;
@@ -75,7 +76,9 @@ async fn main() -> ExitCode {
 async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> Result<()> {
     let options = match command {
         Some(Command::Link) => return link(port).await,
-        Some(Command::Install { shell }) => return install::install(shell.as_deref()),
+        Some(Command::Install { shell, force }) => {
+            return renew::install(port, shell.as_deref(), force).await;
+        }
         Some(Command::Uninstall) => return install::uninstall(),
         Some(Command::Open(options)) => options,
         Some(

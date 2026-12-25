@@ -22,6 +22,9 @@ use crate::replace::Order;
 /// Until this program ends, so that open pages can read why.
 const NOTICE: Duration = Duration::from_millis(1500);
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
+/// How long it counts that the window has text in it. The page says so again
+/// every 20 seconds, or once a minute if the window is hidden.
+const TYPED: Duration = Duration::from_secs(90);
 /// Before a download that broke off is tried again by itself.
 const PAUSE: Duration = Duration::from_secs(60 * 60);
 
@@ -39,6 +42,8 @@ pub struct Updater {
     started: Instant,
     /// Seconds after `started` at which a page was last in sight.
     seen: AtomicU64,
+    /// When the window last said that it has text nobody has saved.
+    typed: Mutex<Option<Instant>>,
     pace: Pace,
 }
 
@@ -120,12 +125,31 @@ impl Updater {
             state: Mutex::default(),
             started: Instant::now(),
             seen: AtomicU64::new(0),
+            typed: Mutex::default(),
         }
     }
 
     pub fn somebody_is_here(&self) {
         let now = self.started.elapsed().as_secs();
         self.seen.store(now, Ordering::Relaxed);
+    }
+
+    pub fn window_has_text(&self, has: bool) {
+        let mut typed = self.typed.lock().unwrap_or_else(PoisonError::into_inner);
+        *typed = has.then(Instant::now);
+    }
+
+    /// What would be broken off if the service ended now, and the window with it.
+    pub fn unfinished(&self) -> Vec<&'static str> {
+        let typed = *self.typed.lock().unwrap_or_else(PoisonError::into_inner);
+        let text = typed.is_some_and(|at| at.elapsed() < TYPED);
+        named([
+            ("git", !self.running.work.is_empty()),
+            ("answers", !self.running.answers.is_empty()),
+            ("tasks", self.workspace.has_running_tasks()),
+            ("terminals", self.workspace.has_running_terminals()),
+            ("text", text),
+        ])
     }
 
     pub fn view(&self) -> UpdateView {
@@ -261,16 +285,13 @@ impl Updater {
 
     fn reasons(&self) -> Vec<&'static str> {
         let quiet = self.state().quiet;
-        [
+        named([
             ("git", !self.running.work.is_empty()),
             ("answers", !self.running.answers.is_empty()),
             ("tasks", self.workspace.has_running_tasks()),
             ("terminals", self.workspace.has_running_terminals()),
             ("page", quiet && !self.is_unused()),
-        ]
-        .into_iter()
-        .filter_map(|(name, applies)| applies.then_some(name))
-        .collect()
+        ])
     }
 
     fn is_unused(&self) -> bool {
@@ -328,4 +349,10 @@ impl Updater {
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// The names of what applies.
+fn named<const N: usize>(all: [(&'static str, bool); N]) -> Vec<&'static str> {
+    let applying = all.into_iter().filter(|(_, applies)| *applies);
+    applying.map(|(name, _)| name).collect()
 }

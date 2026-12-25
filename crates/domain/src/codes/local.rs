@@ -39,6 +39,11 @@ pub(super) const CODES: &[Code] = &[
         "No program could be started for this file",
     ),
     code(
+        16,
+        "service_busy",
+        "The program is running and in the middle of something",
+    ),
+    code(
         101,
         "git_not_found",
         "Git is not installed or not in the PATH",

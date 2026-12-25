@@ -136,12 +136,38 @@ impl World {
     }
 
     pub fn install(&self, folder: &Path) {
+        let (done, said) = self.try_install(folder, &[], "agent");
+        assert!(done, "{said}");
+    }
+
+    /// Whether it worked, and what it said. `home` is the folder with the
+    /// settings of whoever installs.
+    pub fn try_install(&self, folder: &Path, options: &[&str], home: &str) -> (bool, String) {
         let mut command = self.command(&folder.join(PROGRAM));
-        command.arg("install");
+        command.arg("install").args(options);
         if folder.join("window").exists() {
             command.arg("--shell").arg(folder.join("window"));
         }
-        assert!(start(&mut command).wait().unwrap().success());
+        // Not a pipe: on Windows, the service that is started again would keep
+        // it open, and reading it would never end.
+        let words = self.at("words");
+        let file = std::fs::File::create(&words).unwrap();
+        command
+            .env("OWO_GIT_AGENT_HOME", self.at(home))
+            .stdout(file.try_clone().unwrap())
+            .stderr(file);
+        let status = start(&mut command).wait().unwrap();
+        let said = std::fs::read_to_string(words).unwrap();
+        (status.success(), said)
+    }
+
+    /// As the page in the desktop window tells it with every request.
+    pub async fn say_unsaved(&self, unsaved: &str) {
+        let token = std::fs::read_to_string(self.at("agent/token")).unwrap();
+        let url = format!("http://127.0.0.1:{}/api/v1/update", self.port);
+        let request = reqwest::Client::new().get(url).bearer_auth(token);
+        let answer = request.header("x-owo-unsaved", unsaved).send().await;
+        assert!(answer.unwrap().status().is_success());
     }
 
     /// Offers this program as the version `later`.
@@ -247,6 +273,18 @@ impl Drop for World {
             let _ = service.kill();
             let _ = service.wait();
         }
+        // One that an installation has started is nobody's child here.
+        if let Ok(token) = std::fs::read_to_string(self.at("agent/token"))
+            && let Ok(mut service) = std::net::TcpStream::connect(("127.0.0.1", self.port))
+        {
+            let _ = write!(
+                service,
+                "POST /api/v1/quit HTTP/1.1\r\nhost: 127.0.0.1:{}\r\nauthorization: Bearer {token}\r\n\
+                 content-length: 0\r\nconnection: close\r\n\r\n",
+                self.port
+            );
+            let _ = std::io::copy(&mut service, &mut std::io::sink());
+        }
         if cfg!(windows) {
             let _ = Command::new("taskkill")
                 .args(["/F", "/IM", PROGRAM])
@@ -325,6 +363,9 @@ pub fn made_later(program: &[u8]) -> Vec<u8> {
     assert!(found > 0, "the version is not in one piece in the program");
     changed
 }
+
+/// On Windows, both tests change what is installed for the user.
+pub static ALONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub fn may_install() -> bool {
     cfg!(unix) || std::env::var_os("OWO_TEST_MAY_INSTALL").is_some()

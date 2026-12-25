@@ -44,6 +44,16 @@ pub fn start(program: &Path, port: u16) -> Result<Child> {
     Ok(command.spawn()?)
 }
 
+/// Brings back the window of a program that was replaced.
+pub fn reopen(program: &Path, port: u16, options: &[&str]) -> Result<()> {
+    let mut command = Command::new(program);
+    command.args(["open", "--port", &port.to_string()]);
+    command.args(options);
+    detach(&mut command);
+    command.spawn()?;
+    Ok(())
+}
+
 /// For something that goes on after this process has ended.
 pub fn detach(command: &mut Command) {
     command
@@ -66,7 +76,7 @@ pub fn detach(command: &mut Command) {
     }
 }
 
-async fn wait_for_service(port: u16, home: &Home) -> Result<()> {
+pub async fn wait_for_service(port: u16, home: &Home) -> Result<()> {
     for _ in 0..START_TRIES {
         if matches!(client::find(port).await?, Running::Yes) {
             return Ok(());
