@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { check } from './checks';
+import { check, colourOf } from './checks';
 import { talk } from './talks';
 import { expect, open, openView, speak, test, useModel, type World } from './world';
 
@@ -62,6 +62,10 @@ test('labels by hand stay after the next reading, and go into a file when asked 
   await page.reload();
   await openView(page, 'Board');
   await expect(signOn.locator('.card-label')).toHaveText(['!!!customers', 'api']);
+  // Its importance is said as a word, and has a colour that no button has.
+  await expect(signOn.getByRole('button', { name: /Most important\s*customers/ })).toBeVisible();
+  expect(await colourOf(label(signOn, '!!!customers'))).toBe('red');
+  expect(await colourOf(label(signOn, 'api'))).toBe('grey');
   await expect(signOn).toContainText('+1');
 
   // Some words stand for a column. They do not vanish without a word.

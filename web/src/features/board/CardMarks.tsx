@@ -6,6 +6,7 @@ import { cleanLabel, LABEL_LENGTH, labelsOf, MOST_LABELS, readCardLabel, sameLab
 import { placeOf } from '../../lib/places';
 import type { BoardState } from '../../logic/board';
 import { useKit } from '../../parts/kit';
+import { Signs } from './CardLabels';
 import './board.css';
 
 /** What a field can offer at once without filling the window. */
@@ -45,9 +46,11 @@ export function LabelField({ labels, known, onChange }: LabelsProps) {
           {labels.map((label) => {
             const { name, weight } = readCardLabel(label);
             return (
-              <li key={name} className="card-label" data-weight={weight}>
-                {weight > 0 && <b>{'!'.repeat(weight)}</b>}
-                <span>{name}</span>
+              <li key={name} className="label-kept">
+                <span className="card-label" data-weight={weight}>
+                  <Signs weight={weight} />
+                  <span>{name}</span>
+                </span>
                 <button
                   type="button"
                   aria-label={t('board.label_remove', { label: name })}

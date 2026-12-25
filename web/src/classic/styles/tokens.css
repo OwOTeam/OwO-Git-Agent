@@ -68,10 +68,8 @@
   --color-lane-5: #0d7a86;
   /* What takes up space: two blues for the project, a warm colour for what can be made again, grey for new files */
   --p-kind-tracked: #2f6fe0; --p-kind-history: #17336b; --p-kind-ignored: #b4600c; --p-kind-new: #828a99;
-  /* How important a card is: yellow, orange, red, always with its exclamation marks. Ground, words, and the marks */
-  --p-weight-1-soft: #fbf1c4; --p-weight-1-ink: #5f4a00; --p-weight-1-line: #8a6a00;
-  --p-weight-2-soft: #fde6d3; --p-weight-2-ink: #8a3b00; --p-weight-2-line: #b34d00;
-  --p-weight-3-soft: #fde3e3; --p-weight-3-ink: #a80f22; --p-weight-3-line: #c4122a;
+  /* How important a label is: 1 colours only the exclamation marks, 2 is a soft orange, 3 is white on red in both themes */
+  --p-weight-1: #7d6000; --p-weight-2-soft: #fde6d3; --p-weight-2-ink: #8a3b00; --p-weight-3: #c4122a; --p-on-weight-3: #ffffff;
   /* The calendar of the usage: one colour, further from the surface the more there was */
   --p-heat-low: var(--color-surface); --p-heat-high: #1b4aa8;
 
@@ -163,9 +161,7 @@
   --color-lane-5: #73d5df;
   --p-kind-tracked: #7aa7ff; --p-kind-history: #4a74c9; --p-kind-ignored: #f0a25c; --p-kind-new: #c3cad6;
   --p-heat-high: #a6c5ff;
-  --p-weight-1-soft: #443f22; --p-weight-1-ink: #f0d978; --p-weight-1-line: #f0cb45;
-  --p-weight-2-soft: #4f3a27; --p-weight-2-ink: #ffb77d; --p-weight-2-line: #f0934a;
-  --p-weight-3-soft: #573538; --p-weight-3-ink: #ffb3b4; --p-weight-3-line: #ff8a8d;
+  --p-weight-1: #f0cb45; --p-weight-2-soft: #4f3a27; --p-weight-2-ink: #ffb77d;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);

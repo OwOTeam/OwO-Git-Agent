@@ -1,9 +1,20 @@
-import type { Card } from '../../api/types';
+import type { Card, Weight } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { labelsOf, sameLabel } from '../../lib/cardLabels';
 import type { Finder } from '../../logic/boardFinder';
 import { useKit } from '../../parts/kit';
 import './board.css';
+
+/** Read aloud as a word: most screen readers skip exclamation marks. */
+export function Signs({ weight }: { weight: Weight }) {
+  const { t } = useI18n();
+  if (!weight) return null;
+  return (
+    <b role="img" aria-label={t(`board.weight_${weight}`)} title={t(`board.weight_${weight}`)}>
+      {'!'.repeat(weight)}
+    </b>
+  );
+}
 
 interface Props {
   card: Card;
@@ -25,14 +36,14 @@ export function CardLabels({ card, most = Infinity, finder }: Props) {
   return (
     <span className="card-labels">
       {own > 0 && (
-        <span className="card-label" data-weight={own} role="img" aria-label={t(`board.weight_${own}`)} title={t(`board.weight_${own}`)}>
-          <b>{'!'.repeat(own)}</b>
+        <span className="card-label" data-weight={own}>
+          <Signs weight={own} />
         </span>
       )}
       {labels.slice(0, most).map(({ name, weight }) => {
         const inside = (
           <>
-            {weight > 0 && <b title={t(`board.weight_${weight}`)}>{'!'.repeat(weight)}</b>}
+            <Signs weight={weight} />
             <span>{name}</span>
           </>
         );
