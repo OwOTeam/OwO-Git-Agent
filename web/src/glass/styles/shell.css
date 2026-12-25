@@ -41,6 +41,18 @@
 .tabline{display:flex;gap:var(--s1);overflow:auto hidden;scrollbar-width:none;box-shadow:inset 0 -1px 0 var(--line)} .tabline::-webkit-scrollbar{display:none} .tabline [role=tab]{position:relative;display:inline-flex;align-items:center;gap:var(--s2);flex:none;min-height:calc(var(--ctl) + 4px);padding:0 var(--s3);border:0;border-radius:var(--rt) var(--rt) 0 0;background:none;color:var(--muted);font-weight:500;text-decoration:none;white-space:nowrap} .tabline [role=tab]:hover{color:var(--ink);background:var(--hover)} .tabline [aria-selected=true]{color:var(--ink);font-weight:600} .tabline [aria-selected=true]::after{content:"";position:absolute;inset:auto var(--s3) 0;height:2px;border-radius:var(--pill);background:var(--focus)} .tabline :focus-visible{outline-offset:-3px} @media (forced-colors:active){.tabline [aria-selected=true]{outline:2px solid Highlight;outline-offset:-3px}}
 .tabs{display:none}
 
+/* 边栏折叠和展开：浏览器给各部分拍照再移动，内容只重排一次。名字只在移动时有（motion.ts 的 fold），窄屏的边栏自己会滑 */
+[data-folding] :is(.side,.left,.right,.terminal,.top>div,.top>.leak-bar){view-transition-class:part}
+[data-folding] .side{view-transition-name:side} [data-folding] .left{view-transition-name:left} [data-folding] .right{view-transition-name:right} [data-folding] .terminal{view-transition-name:terminal}
+[data-folding] .top>div:first-child{view-transition-name:top-start} [data-folding] .top>.views{view-transition-name:top-views} [data-folding] .top>div:last-of-type:not(:first-child,.views){view-transition-name:top-end} [data-folding] .top>.leak-bar{view-transition-name:top-leak}
+::view-transition{pointer-events:none} ::view-transition-group(*){animation-duration:var(--slow);animation-timing-function:var(--out)}
+/* 两张照片都保持原大小，只移动边缘，字不会被拉宽 */
+::view-transition-old(.part),::view-transition-new(.part){width:100%;height:100%;object-fit:none;object-position:0 0} ::view-transition-old(top-views),::view-transition-new(top-views){object-position:50% 0} ::view-transition-old(top-end),::view-transition-new(top-end){object-position:100% 0}
+/* 新照片一开始就完整，旧照片很快淡出，否则两份文字会叠在一起 */
+::view-transition-new(.part){animation-name:none} ::view-transition-old(.part){animation-duration:calc(var(--slow)*.3)}
+::view-transition-image-pair(left),::view-transition-image-pair(right){overflow:clip}
+::view-transition-old(side){animation-name:side-away;animation-duration:inherit} ::view-transition-new(side){animation-name:side-back} @keyframes side-away{to{transform:translateX(calc(-100% - 24px))}} @keyframes side-back{from{transform:translateX(calc(-100% - 24px))}}
+
 /* 1024 以下只显示一边，.work 上的 data-see=left|right 决定是哪边；边栏从左侧滑出 */
 @media (max-width:1023px){
   .app{grid-template-columns:minmax(0,1fr)} .app:is([data-right],:not([data-right])) .body{grid-template-columns:minmax(0,1fr)} .right{grid-area:1/1} .work:not([data-see=right]) .right,.work[data-see=right] .left{display:none}

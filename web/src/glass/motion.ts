@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { giveUpGlass, isMoving } from '../lib/appearance';
 
 /** The only place that starts animations by script, so one switch stops all. */
@@ -15,6 +16,27 @@ export function slide(from: { left: number; width: number }, to: HTMLElement) {
     pseudoElement: '::before',
     duration: Number.parseFloat(css('--show')),
     easing: css('--spring'),
+  });
+}
+
+let folding: ViewTransition | null = null;
+
+/**
+ * Lets the sidebar slide out or in, and everything beside it move along. The
+ * browser moves pictures of the parts, so that even a long diff is laid out
+ * only once. The page itself is in its new state from the start.
+ */
+export function fold(change: () => void) {
+  if (!isMoving() || !document.startViewTransition) return change();
+  const root = document.documentElement;
+  // Gives the parts their names, see `shell.css`.
+  root.dataset.folding = '';
+  const mine = document.startViewTransition(() => flushSync(change));
+  folding = mine;
+  // A second click ends the first movement at once.
+  mine.ready.catch(() => {});
+  void mine.finished.finally(() => {
+    if (folding === mine) delete root.dataset.folding;
   });
 }
 

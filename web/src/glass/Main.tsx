@@ -17,6 +17,7 @@ import { land } from './focus';
 import { Btn, Empty, Loading, Problem } from './kit';
 import { LogoAlert } from './LogoAlert';
 import { Notices } from './Notices';
+import { fold } from './motion';
 import { kit } from './partsKit';
 import { AddPanel } from './panels/AddPanel';
 import { ProjectPanel } from './panels/ProjectPanel';
@@ -57,10 +58,15 @@ export function Main({ workspace }: { workspace: Workspace }) {
   }, [narrow]);
   const covers = side && narrow;
   const changeSide = (open: boolean) => {
+    if (!narrow) {
+      localStorage.setItem(SIDE_KEY, open ? 'on' : 'off');
+      fold(() => setSide(open));
+      return;
+    }
+    // Lying over the page, it slides by itself. The list covers the button that
+    // opened it, and the other way round.
     setSide(open);
-    if (!narrow) localStorage.setItem(SIDE_KEY, open ? 'on' : 'off');
-    // The list covers the button that opened it, and the other way round.
-    else requestAnimationFrame(() => land([open ? document.querySelector('.side input') : toggle.current], true));
+    requestAnimationFrame(() => land([open ? document.querySelector('.side input') : toggle.current], true));
   };
   useEffect(() => {
     if (!covers) return;
