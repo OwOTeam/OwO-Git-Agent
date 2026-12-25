@@ -54,6 +54,8 @@ test.describe('terminal', () => {
     await expect(screen).toContainText('projects/shop');
     await page.getByRole('button', { name: 'End', exact: true }).click();
     await expect(screen).toBeHidden();
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('alert')).toHaveCount(0);
     // What is typed is nobody's business.
     const logs = join(world.folder, 'home/logs');
     const written = readdirSync(logs).map((name) => readFileSync(join(logs, name), 'utf8'));

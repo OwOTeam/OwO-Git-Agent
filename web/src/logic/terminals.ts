@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Project, TerminalInfo } from '../api/types';
 import { useAction } from './shell';
@@ -35,13 +35,19 @@ export function useTerminals(project: Project, onEmpty: () => void) {
     };
   }, [base, add, run]);
 
-  const close = (id: string) =>
-    run('close', async () => {
+  // A shell that is closed ends, and one that ends is closed: once is enough.
+  const closing = useRef(new Set<string>());
+  const close = async (id: string) => {
+    if (closing.current.has(id)) return;
+    closing.current.add(id);
+    const closed = await run('close', async () => {
       await api.remove(`${base}/${id}`);
       const rest = (all ?? []).filter((terminal) => terminal.id !== id);
       setAll(rest);
       if (!rest.length) onEmpty();
     });
+    if (!closed) closing.current.delete(id);
+  };
   const current = all?.find((terminal) => terminal.id === chosen) ?? all?.at(-1);
   return { all: all ?? [], current, choose, add, close, base, busy: busy !== null };
 }
