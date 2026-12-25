@@ -11,9 +11,10 @@ use std::path::{Path, PathBuf};
 
 use owo_git_domain::ignore::is_generated;
 
-use super::Git;
 use super::integrate::Scratch;
+use super::rehearse::stamp;
 use super::run::{Network, success};
+use super::{Git, Ignored};
 use crate::error::{EngineError, Result};
 
 /// Names in the message. More would not be read.
@@ -69,6 +70,16 @@ impl Git {
             None => !home.join(path).is_symlink(),
         });
         Ok(paths)
+    }
+
+    /// The first names of `only_here` for a question, and what stands for all of
+    /// them: with a new one, it is another question.
+    pub async fn only_here_shown(&self, limit: usize) -> Result<(Ignored, String)> {
+        let mut paths = self.only_here().await?;
+        let state = stamp(&[paths.join("\0").into_bytes()]);
+        let more = paths.len() > limit;
+        paths.truncate(limit);
+        Ok((Ignored { paths, more }, state))
     }
 
     /// Refuses an operation that would replace something which is only here.

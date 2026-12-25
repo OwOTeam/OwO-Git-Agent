@@ -13,7 +13,7 @@ use owo_git_domain::chat::Consent;
 use owo_git_domain::git_command::Operation;
 use owo_git_domain::rehearsal::Rehearsal;
 use owo_git_domain::task::Outcome;
-use owo_git_engine::git::Wish;
+use owo_git_engine::git::{Git, Wish};
 use serde_json::json;
 
 fn wish(folder: &Path, line: &str) -> Wish {
@@ -163,4 +163,29 @@ async fn the_ai_cannot_propose_it() {
             assert_eq!(all.repo.read(".env"), MINE);
         }
     }
+}
+
+/// The files of a submodule are its own, and Git replaces them just the same.
+#[tokio::test]
+async fn opening_a_commit_in_a_submodule() {
+    let library = start();
+    let all = TestRepo::new();
+    let from = library.path.to_str().unwrap();
+    let allow = ["-c", "protocol.file.allow=always", "submodule", "--quiet"];
+    all.git(&[&allow[..], &["add", from, "lib"]].concat());
+    let inside = all.path.join("lib");
+    let own = Git::new(&inside);
+    let old = own.head().await.unwrap();
+    // The project notes the commit that has the file, and an older one is open.
+    all.git(&["-C", "lib", "switch", "-q", "--detach", "origin/other"]);
+    all.commit("add a library");
+    all.git(&["-C", "lib", "switch", "-q", "--detach", &old]);
+    std::fs::write(inside.join(".env"), MINE).unwrap();
+    let wanted = all.git(&["rev-parse", "HEAD:lib"]);
+    let one = own.open_commit(&wanted).await.unwrap_err();
+    let noted = all.engine().open_noted("lib").await.unwrap_err();
+    assert_eq!((one.code, noted.code), (REPLACES, REPLACES));
+    assert_eq!(std::fs::read_to_string(inside.join(".env")).unwrap(), MINE);
+    std::fs::remove_file(inside.join(".env")).unwrap();
+    all.engine().open_noted("lib").await.unwrap();
 }

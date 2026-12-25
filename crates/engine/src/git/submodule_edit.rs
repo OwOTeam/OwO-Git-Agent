@@ -206,6 +206,7 @@ impl Git {
     /// Run in the submodule. Keeps files with changes, or does nothing.
     pub async fn open_commit(&self, commit: &str) -> Result<()> {
         check_revision(commit)?;
+        self.spare_moving_to(commit).await?;
         self.run(&["switch", "--quiet", "--detach", commit]).await?;
         Ok(())
     }

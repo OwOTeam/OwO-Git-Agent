@@ -226,7 +226,14 @@ impl Workspace {
         };
         let mut changed = false;
         loop {
-            let seen = self.show_proposal(&repo.id, &proposal).await?;
+            let seen = match self.show_proposal(&repo.id, &proposal).await {
+                Ok(seen) => seen,
+                Err(error) => {
+                    let why = error.what_is_kept().ok_or(error)?;
+                    noted.ending = Ending::NotPossible;
+                    return Ok(format!("Nothing was done. {why}"));
+                }
+            };
             // Meanwhile the user may have paused all of them.
             if self.visits_paused() || self.requests.is_closed() {
                 return Err(self.gone());

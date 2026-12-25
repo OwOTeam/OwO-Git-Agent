@@ -78,12 +78,18 @@ impl Workspace {
         if owed || secrets.is_some() || (here && self.settings().rehearse.wants(operation)) {
             let ask = self.ask_about_wish(&live, &git, operation, &wish, (here, secrets));
             match ask.await {
-                Err(error) if error.spares_ignored() => return Ok(keeps(&error)),
                 Ok(Verdict::Go { .. }) => {}
+                Err(error) => {
+                    return error
+                        .what_is_kept()
+                        .map(|why| Verdict::No(why.into()))
+                        .ok_or(error);
+                }
                 other => return other,
             }
         } else if let Err(error) = git.spares_ignored(&wish).await {
-            return Ok(keeps(&error));
+            let why = error.what_is_kept().unwrap_or_default();
+            return Ok(Verdict::No(why.into()));
         }
         if here {
             git.keep_before(operation, &wish.args).await?;
@@ -192,23 +198,6 @@ impl Workspace {
 
 fn no(why: &'static str) -> Verdict {
     Verdict::No(Cow::Borrowed(why))
-}
-
-/// Files that Git ignores would be lost. The agent hears which ones, and what
-/// it can do instead.
-fn keeps(error: &EngineError) -> Verdict {
-    let names = &error.detail;
-    Verdict::No(Cow::Owned(if error.code == "git_would_delete_ignored" {
-        format!(
-            "This would delete files that Git ignores, and no backup has them: {names}. \
-             Name only what may go, or ask the user, who can run it in a terminal."
-        )
-    } else {
-        format!(
-            "This would replace files that Git ignores, and no backup has them: {names}. \
-             Ask the user to rename or move them first."
-        )
-    }))
 }
 
 fn verdict(allowed: bool) -> Verdict {

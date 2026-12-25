@@ -64,9 +64,8 @@ impl Fixture {
     }
 
     async fn accept(&self, task: &str, message: &str) -> Result<Task, EngineError> {
-        let own = &self.workspace;
-        own.accept_task(&self.id, task, message, &[], &Agreed::default())
-            .await
+        let (own, none) = (&self.workspace, Agreed::default());
+        own.accept_task(&self.id, task, message, &[], &none).await
     }
 
     async fn until(&self, task: &str, state: State) -> Task {

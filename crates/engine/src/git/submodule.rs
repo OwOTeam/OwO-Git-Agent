@@ -240,6 +240,12 @@ impl Git {
 
     /// Opens the noted commit, which has to be here already.
     pub async fn open_noted(&self, path: &str) -> Result<()> {
+        let own = Git::new(self.path().join(path));
+        // Without a folder of its own, there is nothing to replace.
+        if own.path().join(".git").exists() {
+            let noted = self.line(&["rev-parse", &format!(":{path}")]).await?;
+            own.spare_moving_to(&noted).await?;
+        }
         self.settle(&["--no-fetch"], path, Network::None).await
     }
 

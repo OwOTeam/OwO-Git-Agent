@@ -14,10 +14,13 @@ use owo_git_engine::workspace::Workspace;
 #[tokio::test]
 async fn what_is_deleted_comes_back_from_a_backup() {
     let world = world().await;
-    world.repo.write(".gitignore", "*.log\n");
+    world.repo.write(".gitignore", "*.log\nnode_modules/\n");
     world.repo.commit("rules");
     let entry = world.add("work", new_branch("work")).await;
     let place = Path::new(&entry.path);
+    // Nobody misses these.
+    std::fs::create_dir(place.join("node_modules")).unwrap();
+    std::fs::write(place.join("node_modules/x.js"), "x\n").unwrap();
     std::fs::write(place.join("file.txt"), "changed\n").unwrap();
     std::fs::write(place.join("neu é.txt"), "new\n").unwrap();
     std::fs::write(place.join("run.log"), "log\n").unwrap();

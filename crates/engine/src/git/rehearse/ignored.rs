@@ -171,6 +171,22 @@ pub(super) fn with_deleted(mut rehearsal: Rehearsal, names: Vec<String>) -> Rehe
 impl EngineError {
     /// Whether something was refused to keep files that Git ignores.
     pub fn spares_ignored(&self) -> bool {
-        [REPLACES, DELETES].contains(&self.code)
+        self.what_is_kept().is_some()
+    }
+
+    /// The same in words for an agent: which files, and what it can do instead.
+    pub fn what_is_kept(&self) -> Option<String> {
+        let names = &self.detail;
+        match self.code {
+            DELETES => Some(format!(
+                "This would delete files that Git ignores, and no backup has them: {names}. \
+                 Name only what may go, or ask the user, who can run it in a terminal."
+            )),
+            REPLACES => Some(format!(
+                "This would replace files that Git ignores, and no backup has them: {names}. \
+                 Ask the user to rename or move them first."
+            )),
+            _ => None,
+        }
     }
 }

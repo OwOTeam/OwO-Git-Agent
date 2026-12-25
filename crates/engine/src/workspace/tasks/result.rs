@@ -1,6 +1,6 @@
 //! What a task changed, and what becomes of it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use owo_git_domain::diff::FileDiff;

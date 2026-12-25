@@ -118,13 +118,15 @@ async fn part(git: &Git, look: &Look) -> Result<Parting> {
     let changes = changes.map(|change| change.path.clone());
     let conflicts = status.conflicts.iter().map(|entry| entry.path.clone());
     let changes: BTreeSet<String> = changes.chain(conflicts).collect();
-    let found = own.ignored(MOST_NAMES).await?;
+    let (found, all_ignored) = own.only_here_shown(MOST_NAMES).await?;
     let (mut ignored, mut more_ignored) = (found.paths, found.more);
+    let mut seen_ignored = vec![all_ignored];
     for loss in inner {
+        seen_ignored.push(loss.state.clone());
         ignored.extend(loss.ignored.iter().map(|it| format!("{}/{it}", loss.path)));
         more_ignored |= loss.more_ignored;
     }
-    let all = [seen, own.state().await?, ignored.join("\0")];
+    let all = [seen, own.state().await?, seen_ignored.join("\0")];
     Ok(Parting {
         seen: stamp(&all.map(String::into_bytes)),
         changes: changes.into_iter().collect(),

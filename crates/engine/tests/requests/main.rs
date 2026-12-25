@@ -209,6 +209,26 @@ async fn nobody_is_asked_about_what_is_not_possible() {
         assert!(told.starts_with("Nothing was done. "), "{args:?}: {told}");
         assert_eq!(world.ended(), Some(Ending::NotPossible));
     }
+    // It would replace a file that only the user has, also without previews.
+    let repo = &world.repo;
+    repo.write(".gitignore", ".env\n");
+    repo.commit("rules");
+    repo.git(&["switch", "-q", "-c", "other"]);
+    repo.write(".env", "KEY=theirs\n");
+    repo.git(&["add", "--force", ".env"]);
+    repo.git(&["commit", "-q", "-m", "env"]);
+    repo.git(&["switch", "-q", "main"]);
+    repo.write(".env", "KEY=mine\n");
+    for on in [true, false] {
+        let mut settings = world.workspace.settings();
+        settings.rehearse.on = on;
+        world.workspace.save_settings(settings).unwrap();
+        let told = world.asks("claude-code", &["switch", "other"]).await;
+        let told = told.unwrap().unwrap();
+        assert!(told.contains("would replace files") && told.contains(": .env."));
+        assert_eq!(world.ended(), Some(Ending::NotPossible));
+    }
+    assert_eq!(repo.read(".env"), "KEY=mine\n");
     let caller = Caller::Outside(Visitor::new("a", "claude-code", ""));
     for args in [json!("commit"), json!([1]), json!(null)] {
         let input = json!({ "folder": world.repo.path, "args": args });

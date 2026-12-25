@@ -167,8 +167,8 @@ test('ignored files of a submodule are only a question', async ({ page, world, u
   writeFileSync(join(inside.git('rev-parse', '--absolute-git-dir'), 'info/exclude'), '.env\n');
   inside.write('.env', 'KEY=1\n');
   await page.getByRole('button', { name: 'Accept', exact: true }).click();
-  const question = page.getByRole('dialog', { name: 'Ignored files in submodules are deleted, too' });
-  await expect(question.getByRole('listitem')).toHaveText([`${join(folder, PLACE)}: ignored files: .env`]);
+  const question = page.getByRole('dialog', { name: 'Ignored files are deleted, too' });
+  await expect(question.getByRole('list', { name: folder }).getByRole('listitem')).toHaveText([`${PLACE}: ignored files: .env`]);
   await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await check(page, `steps-task-ignored-${ui}`);
   await question.getByRole('button', { name: 'Not needed, go on' }).click();

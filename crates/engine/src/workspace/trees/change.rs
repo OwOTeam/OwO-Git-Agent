@@ -231,7 +231,7 @@ async fn is_outside(folder: &Path) -> Result<()> {
 async fn look_around(git: &Git, found: &Found) -> Result<Farewell> {
     let there = Git::new(&found.place);
     let status = there.status().await?;
-    let ignored = there.ignored(MOST_NAMES).await?;
+    let (ignored, all_ignored) = there.only_here_shown(MOST_NAMES).await?;
     let changes = status.staged.iter().chain(&status.unstaged);
     let changes = changes.map(|change| change.path.clone());
     let conflicts = status.conflicts.iter().map(|entry| entry.path.clone());
@@ -252,7 +252,7 @@ async fn look_around(git: &Git, found: &Found) -> Result<Farewell> {
     let seen = [
         vec![there.state().await?],
         states.collect(),
-        ignored.paths.clone(),
+        vec![all_ignored],
         repositories.clone(),
     ];
     Ok(Farewell {

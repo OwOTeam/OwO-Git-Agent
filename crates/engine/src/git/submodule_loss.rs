@@ -128,9 +128,9 @@ async fn loss_of(
         let status = there.status().await?;
         files = status.changed_files();
         seen.push(format!("{status:?}").into_bytes());
-        let found = there.ignored(MOST_NAMES).await?;
+        let (found, state) = there.only_here_shown(MOST_NAMES).await?;
         (ignored, more_ignored) = (found.paths, found.more);
-        seen.push(ignored.join("\0").into_bytes());
+        seen.push(state.into_bytes());
     }
     if commits == 0 && files == 0 && backups == 0 && ignored.is_empty() {
         return Ok(None);

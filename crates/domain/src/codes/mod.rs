@@ -5,6 +5,7 @@
 //! 3 the state of a project, 4 another service. Numbers never change their
 //! meaning; a removed code leaves a gap.
 
+mod kept;
 mod local;
 mod project;
 mod service;
@@ -61,7 +62,7 @@ const fn code(number: u32, name: &'static str, message: &'static str) -> Code {
 
 /// All codes, in files by the first digit.
 pub fn all() -> impl Iterator<Item = &'static Code> {
-    let parts = [local::CODES, project::CODES, service::CODES];
+    let parts = [local::CODES, project::CODES, kept::CODES, service::CODES];
     parts.into_iter().flatten()
 }
 
