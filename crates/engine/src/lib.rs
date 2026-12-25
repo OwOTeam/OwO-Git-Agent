@@ -29,6 +29,8 @@ pub mod speak;
 pub mod store;
 pub mod talks;
 mod terminal;
+mod transfer;
+mod tree;
 pub mod update;
 pub mod workspace;
 

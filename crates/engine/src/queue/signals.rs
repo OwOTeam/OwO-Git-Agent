@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use tokio::sync::Notify;
 
-use super::tree::Signal;
 use crate::error::Result;
+use crate::tree::Signal;
 
 /// Says when a command is not wanted any more.
 pub struct Caller(Kind);

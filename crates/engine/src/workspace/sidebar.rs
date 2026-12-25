@@ -39,6 +39,8 @@ pub struct RepoSummary {
     pub fetch_error: Option<&'static str>,
     /// Secrets in the history that were pushed.
     pub leaks: Leaked,
+    /// Something is being fetched, pulled or pushed for the user.
+    pub transferring: bool,
 }
 
 impl Workspace {
@@ -67,6 +69,7 @@ impl Workspace {
             fetched_at: fetch.succeeded_at.map(|time| rfc3339((time / 1000) as i64)),
             fetch_error: fetch.error,
             leaks: self.leaked(&repo.id).unwrap_or_default(),
+            transferring: self.is_transferring(&repo.id),
             ..RepoSummary::default()
         };
         if !Path::new(&repo.path).is_dir() {

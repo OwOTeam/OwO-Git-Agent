@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Stands in for `ssh`: starts what Git wants from a server on this computer,
+and passes everything on, as slowly as the options say. Like a real server, it
+goes on when this program is ended.
+
+--rate N         bytes in a second, in both directions
+--pause AFTER S  after so many bytes to the server, nothing for S seconds
+--silent         the server never answers
+"""
+import argparse, os, sys, threading, time
+
+options = argparse.ArgumentParser()
+options.add_argument("--rate", type=int, default=0)
+options.add_argument("--pause", nargs=2, type=float)
+options.add_argument("--silent", action="store_true")
+options.add_argument("rest", nargs=argparse.REMAINDER)
+options = options.parse_args()
+if options.silent:
+    time.sleep(3600)
+
+
+def serve(command):
+    """A process that does not belong to this one, and both ends of it."""
+    there, to_there = os.pipe()
+    from_there, back = os.pipe()
+    if os.fork() == 0:
+        os.setsid()
+        if os.fork():
+            os._exit(0)
+        os.dup2(there, 0)
+        os.dup2(back, 1)
+        for one in (there, to_there, from_there, back):
+            os.close(one)
+        os.dup2(os.open(os.devnull, os.O_WRONLY), 2)
+        os.execvp("sh", ["sh", "-c", command])
+    os.close(there)
+    os.close(back)
+    os.wait()
+    return to_there, from_there
+
+
+def carry(source, target, pause=None):
+    passed = 0
+    while piece := os.read(source, 16384):
+        try:
+            while piece:
+                piece = piece[os.write(target, piece):]
+        except BrokenPipeError:
+            break
+        passed += 16384
+        if options.rate:
+            time.sleep(16384 / options.rate)
+        if pause and passed > pause[0]:
+            time.sleep(pause[1])
+            pause = None
+    os.close(target)
+
+
+to_server, from_server = serve(options.rest[-1])
+threading.Thread(target=carry, args=(0, to_server, options.pause), daemon=True).start()
+carry(from_server, 1)

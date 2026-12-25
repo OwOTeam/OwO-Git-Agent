@@ -1,9 +1,10 @@
-//! Fetch, pull and push.
+//! Pull and push.
 
+use owo_git_domain::transfer::Step;
 use serde::Deserialize;
 
 use super::Git;
-use super::run::Network;
+use super::run::{Network, success};
 use crate::error::{EngineError, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -15,22 +16,6 @@ pub enum PushMode {
 }
 
 impl Git {
-    /// Gets new commits from every remote. Local branches and files stay as
-    /// they are.
-    pub async fn fetch(&self, background: bool) -> Result<()> {
-        if self.line(&["remote"]).await?.is_empty() {
-            return Ok(());
-        }
-        let network = if background {
-            Network::Background
-        } else {
-            Network::Foreground
-        };
-        self.run_network(&["fetch", "--all", "--quiet"], network)
-            .await?;
-        Ok(())
-    }
-
     /// Gets new commits and moves the current branch forward. When both sides
     /// have new commits nothing is changed: the interface then shows the
     /// merge-or-rebase preview.
@@ -60,10 +45,14 @@ impl Git {
 
     /// Moves the current branch to where its remote branch is known to be.
     pub async fn forward(&self) -> Result<()> {
+        self.tell(Step::Saving);
         if let Ok(target) = self.resolve("@{upstream}").await {
             self.spare_moving_to(&target).await?;
         }
         self.backup("pull").await?;
+        if let Some(transfer) = &self.transfer {
+            transfer.settle(Step::Files)?;
+        }
         self.run(&["merge", "--ff-only", "--quiet", "@{upstream}"])
             .await?;
         Ok(())
@@ -92,9 +81,22 @@ impl Git {
     pub async fn push(&self, mode: PushMode) -> Result<()> {
         let words = self.words_to_push(mode).await?;
         if mode == PushMode::ForceWithLease {
+            self.tell(Step::Saving);
             self.backup_upstream().await?;
         }
-        self.send(&words).await
+        let goal = self.push_goal().await.ok();
+        let remote = goal.as_ref().map(|(remote, _)| remote.as_str());
+        if let (Some(transfer), Some(remote)) = (&self.transfer, remote) {
+            transfer.meets(self.peer(remote).await);
+        }
+        let output = self.measuring(remote, self.deliver(&words)).await?;
+        if let Some(output) = output {
+            success(output)?;
+        } else if let Some((remote, branch)) = &goal {
+            let first = words.iter().any(|word| word == "--set-upstream");
+            self.catch_up(remote, branch, first).await;
+        }
+        Ok(())
     }
 
     /// The options and names for `git push`, for a trial and for real.
@@ -168,11 +170,10 @@ impl Git {
     }
 
     pub(super) async fn send(&self, words: &[String]) -> Result<()> {
-        let alone = self.alone_on_push().await?;
-        let mut args = vec!["push", "--quiet"];
-        args.extend(alone.iter().chain(words).map(String::as_str));
-        self.run_network(&args, Network::Foreground).await?;
-        Ok(())
+        match self.deliver(words).await? {
+            Some(output) => success(output).map(drop),
+            None => Ok(()),
+        }
     }
 
     pub async fn has_remote(&self, name: &str) -> Result<bool> {

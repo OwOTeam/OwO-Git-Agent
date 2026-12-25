@@ -34,7 +34,8 @@ impl Git {
             .position(|word| word == "--")
             .unwrap_or(rest.len());
         args.extend(rest[..end].iter().map(String::as_str));
-        args.extend(["--dry-run", "--no-verify"]);
+        // With `--quiet`, Git would not say where anything goes.
+        args.extend(["--dry-run", "--no-verify", "--no-quiet"]);
         args.extend(rest[end..].iter().map(String::as_str));
         let output = self.execute(&args, None, &[], Network::Foreground).await?;
         let told = String::from_utf8_lossy(&output.stdout);

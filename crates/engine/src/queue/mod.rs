@@ -18,7 +18,6 @@ mod state;
 #[cfg(all(test, unix))]
 mod tests;
 mod tools;
-mod tree;
 mod view;
 mod wait;
 mod watch;
@@ -42,6 +41,7 @@ use crate::error::{EngineError, Result};
 use crate::journal::Journal;
 use crate::keyed::new_key;
 use crate::store::{Home, read_json, write_json, write_private};
+use crate::tree;
 
 /// How often a program that waits or watches looks at the line.
 const LOOK: Duration = Duration::from_millis(500);

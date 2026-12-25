@@ -53,6 +53,7 @@ mod talk;
 mod tasks;
 mod terminals;
 mod tools;
+mod transfers;
 mod trees;
 mod updates;
 mod usage;
@@ -109,12 +110,15 @@ pub use talk::{Mention, TalkPage};
 pub use tasks::{Agreed, IgnoredFiles, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;
 pub use tools::{Caller, TOOLS, Tool, explain};
+pub use transfers::{EndView, TransferView};
 pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, TreeSize, TreeView};
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use visits::{Stopped, VisitsChange, VisitsView};
 pub use wiki::{WikiPlace, WikiView};
 pub use work::{ActorView, ChangedPath, Lately, NamedCommit, WorkPage, WorkView};
+
+pub use crate::transfer::{Large, Load, Outcome as TransferOutcome, Peer};
 
 use crate::error::{EngineError, Result};
 use crate::git::Git;
@@ -136,6 +140,7 @@ pub struct Workspace {
     secrets: SecretStore,
     locks: locks::Locks,
     fetches: Mutex<HashMap<String, FetchState>>,
+    transfers: transfers::Transfers,
     github: github::Access,
     counts: people::Counts,
     storage: storage::LastCount,
@@ -185,6 +190,7 @@ impl Workspace {
             secrets: SecretStore::new(&home),
             locks: locks::Locks::default(),
             fetches: Mutex::default(),
+            transfers: transfers::Transfers::default(),
             github: github::Access::new(&home),
             counts: people::Counts::default(),
             storage: storage::LastCount::default(),

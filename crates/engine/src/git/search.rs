@@ -18,6 +18,7 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 const MOST_BYTES: u64 = 4_000_000;
 const MOST_FOUND: usize = 200;
 const SHOWN_LETTERS: usize = 300;
+const ARRIVED: &str = "The connection was cut off, but the server has everything.";
 
 /// Lines of a file, with their numbers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,21 +142,20 @@ impl Git {
     /// was content, and what it said.
     /// `folder` is where it runs, and where paths begin.
     pub async fn carry_out(&self, folder: &Path, args: &[String]) -> Result<(bool, String)> {
-        let mut words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let contact = matches!(words.first(), Some(&("fetch" | "pull" | "push")));
-        let alone;
-        if words.first() == Some(&"push") {
-            // As in the preview the user has agreed to.
-            alone = self.alone_on_push().await?;
-            words.splice(1..1, alone.iter().map(String::as_str));
-        }
-        let network = if contact {
-            Network::Foreground
-        } else {
-            Network::None
-        };
+        let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let place = self.below(folder);
-        let output = place.execute(&words, None, &[], network).await?;
+        let output = match words.first() {
+            // As in the preview the user has agreed to.
+            Some(&"push") => match place.deliver(&args[1..]).await? {
+                Some(output) => output,
+                None => return Ok((true, ARRIVED.to_owned())),
+            },
+            Some(&("fetch" | "pull")) => {
+                let network = Network::Foreground;
+                place.execute(&words, None, &[], network).await?
+            }
+            _ => place.execute(&words, None, &[], Network::None).await?,
+        };
         let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
         text.push_str(&String::from_utf8_lossy(&output.stderr));
         Ok((output.status.success(), text.trim().to_owned()))

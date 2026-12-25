@@ -9,6 +9,8 @@ pub mod pack;
 pub mod rulesets;
 pub mod server;
 #[cfg(unix)]
+pub mod slow;
+#[cfg(unix)]
 pub mod submodules;
 pub mod talks;
 #[cfg(unix)]

@@ -6,11 +6,13 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use owo_git_domain::model::RepoEntry;
+use owo_git_domain::transfer::Kind;
 use tokio::sync::Semaphore;
 
 use super::{Workspace, lock};
 use crate::error::Result;
 use crate::git::own_storage;
+use crate::transfer::Transfer;
 
 const CHECK_EVERY: Duration = Duration::from_secs(30);
 const PARALLEL_FETCHES: usize = 4;
@@ -67,11 +69,33 @@ impl Workspace {
         }
     }
 
+    /// Nobody has asked for what happens in the background, so it is not shown
+    /// either.
     pub async fn fetch(&self, id: &str, background: bool) -> Result<()> {
-        let (git, _remote) = self.git_with_remote(id).await?;
+        if background {
+            return self.fetch_for(id, None).await;
+        }
+        let underway = self.transfers.begin(id, Kind::Fetch, false);
+        let result = self.fetch_for(id, Some(underway.handle())).await;
+        underway.finish(result)
+    }
+
+    async fn fetch_for(&self, id: &str, transfer: Option<&Arc<Transfer>>) -> Result<()> {
+        let turn = self.git_with_remote(id);
+        let (git, _remote) = match transfer {
+            Some(transfer) => {
+                let (git, guard) = transfer.unless_stopped(turn).await?;
+                (git.reporting_to(transfer), guard)
+            }
+            None => turn.await?,
+        };
         // What comes in is there for all folders of the project.
         let id = &self.project(id)?.id;
-        let result = git.fetch(background).await;
+        let result = git.fetch(transfer.is_none()).await;
+        if matches!(&result, Err(error) if error.code == "transfer_stopped") {
+            // That is no fault of the project.
+            return result;
+        }
         let mut fetches = lock(&self.fetches);
         let state = fetches.entry(id.clone()).or_default();
         state.tried_at = now();

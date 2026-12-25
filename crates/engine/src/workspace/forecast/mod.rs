@@ -7,11 +7,13 @@ mod goal;
 mod plan;
 mod rules;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use owo_git_domain::advice::Strategy;
 use owo_git_domain::pushed::{Destination, Sent, tips};
 use owo_git_domain::rehearsal::{Moment, Rehearsal};
+use owo_git_domain::transfer::{Kind, Step};
 use serde::Serialize;
 use tokio::time::Instant;
 
@@ -23,6 +25,7 @@ pub use rules::{RulesAfter, RulesAhead, Told};
 use super::{WikiPlace, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Integration, PushMode};
+use crate::transfer::Transfer;
 
 /// Nobody should wait longer to hear what GitHub knows about it.
 const PATIENCE: Duration = Duration::from_secs(4);
@@ -66,6 +69,22 @@ impl Trial {
 
 impl Workspace {
     pub async fn forecast(&self, id: &str, plan: &Plan) -> Result<Forecast> {
+        let kind = match plan {
+            Plan::Pull => Kind::Pull,
+            Plan::Push { .. } => Kind::Push,
+            _ => return self.look_ahead(id, plan, None).await,
+        };
+        let underway = self.transfers.begin(id, kind, true);
+        let result = self.look_ahead(id, plan, Some(underway.handle())).await;
+        underway.finish(result)
+    }
+
+    async fn look_ahead(
+        &self,
+        id: &str,
+        plan: &Plan,
+        transfer: Option<&Arc<Transfer>>,
+    ) -> Result<Forecast> {
         let (git, folder, key) = match plan {
             Plan::CommitWiki { place, .. } => self.wiki_repository(id, *place).await?,
             Plan::SyncWiki => self.wiki_repository(id, WikiPlace::Github).await?,
@@ -76,14 +95,25 @@ impl Workspace {
             return Err(EngineError::new("folder_missing", folder));
         }
         // In this order, as everywhere else.
-        let _remote = match plan.meets_remote() {
-            true => Some(self.lock_remote(&key).await),
-            false => None,
+        let turn = async {
+            let remote = match plan.meets_remote() {
+                true => Some(self.lock_remote(&key).await),
+                false => None,
+            };
+            let guard = match plan.only_asks() {
+                true => None,
+                false => Some(self.lock_changes(&key).await),
+            };
+            Ok((remote, guard))
         };
-        let _guard = match plan.only_asks() {
-            true => None,
-            false => Some(self.lock_changes(&key).await),
+        let (_guards, git) = match transfer {
+            Some(transfer) => {
+                let guards = transfer.unless_stopped(turn).await?;
+                (guards, git.reporting_to(transfer))
+            }
+            None => (turn.await?, git),
         };
+        git.tell(Step::Rehearsing);
         let look = self.settings().rehearse.wants(plan.operation(&git).await?);
         let trial = try_out(&git, plan, &folder, look).await?;
         let to = match trial.nothing {
@@ -159,6 +189,7 @@ async fn try_out(git: &Git, plan: &Plan, folder: &str, look: bool) -> Result<Tri
         }
         _ => {}
     }
+    git.tell(Step::Rehearsing);
     match plan {
         Plan::Push { mode } => {
             let words = git.words_to_push(*mode).await?;
@@ -215,6 +246,7 @@ async fn try_sending(
             }
         }
     }
+    git.tell(Step::Rehearsing);
     let unpushed = git.unpushed_submodules(&tips(&to)).await?;
     let rehearsal = if look {
         let before = git.moment().await?;

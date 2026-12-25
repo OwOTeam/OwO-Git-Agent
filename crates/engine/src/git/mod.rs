@@ -10,6 +10,8 @@ mod change;
 mod config;
 mod conflict;
 mod content;
+mod delivery;
+mod fetch;
 mod files;
 mod hide;
 mod hook;
@@ -20,7 +22,9 @@ mod inspect;
 mod integrate;
 mod keep;
 mod leaks;
+mod live;
 mod log;
+mod outgoing;
 mod past;
 mod place;
 mod rehearse;
@@ -44,6 +48,8 @@ mod worktree;
 mod write;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
 
 pub use backup::Backup;
 pub use branch::check_revision;
@@ -75,6 +81,10 @@ pub use tag::NewTag;
 pub use worktree::Start;
 pub(crate) use worktree::{branch_in, further_folders, shared_storage};
 
+use owo_git_domain::transfer::Step;
+
+use crate::transfer::Transfer;
+
 /// A handle on one repository. It holds no state besides places, so it can be
 /// created for every request.
 #[derive(Debug, Clone)]
@@ -89,6 +99,10 @@ pub struct Git {
     /// The folder of the project, if this is a copy of it. Only there are the
     /// files that Git ignores.
     stands_for: Option<PathBuf>,
+    /// How long a remote may say nothing, if not as long as usual.
+    patience: Option<Duration>,
+    /// Who is told how far it is, and who can stop it.
+    transfer: Option<Arc<Transfer>>,
 }
 
 impl Git {
@@ -99,6 +113,8 @@ impl Git {
             cut_off: false,
             history: false,
             stands_for: None,
+            patience: None,
+            transfer: None,
         }
     }
 
@@ -129,6 +145,24 @@ impl Git {
 
     pub fn with_index(mut self, index: Option<PathBuf>) -> Self {
         self.index = index;
+        self
+    }
+
+    pub(crate) fn reporting_to(mut self, transfer: &Arc<Transfer>) -> Self {
+        self.transfer = Some(Arc::clone(transfer));
+        self
+    }
+
+    /// Says what comes next, if somebody wants to know.
+    pub(crate) fn tell(&self, step: Step) {
+        if let Some(transfer) = &self.transfer {
+            transfer.at(step);
+        }
+    }
+
+    /// For tests: nobody wants to wait ten minutes there.
+    pub fn patient_for(mut self, time: Duration) -> Self {
+        self.patience = Some(time);
         self
     }
 

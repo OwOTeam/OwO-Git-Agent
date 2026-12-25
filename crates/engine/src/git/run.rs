@@ -6,14 +6,17 @@ use std::process::{Output, Stdio};
 use std::time::{Duration, Instant};
 
 use owo_git_domain::failure::{classify, refused_by_github};
+use owo_git_domain::transfer::Step;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 
 use super::Git;
+use super::live::{alone, listen};
 use crate::error::{EngineError, Result};
 use crate::hidden::hide;
 
-/// Long enough for a large history over a slow line.
+/// For what stays on this computer, the whole time. With a remote, the time
+/// without any sign of life: a large history over a slow line can take hours.
 const TIMEOUT: Duration = Duration::from_secs(600);
 /// Nobody waits for these, and the next try comes soon.
 const BACKGROUND_TIMEOUT: Duration = Duration::from_secs(120);
@@ -83,34 +86,44 @@ impl Git {
         env: &[(&str, &str)],
         network: Network,
     ) -> Result<Output> {
+        if let Some(transfer) = &self.transfer {
+            transfer.go_on()?;
+        }
         let mut command = self.command(args);
         command.envs(env.iter().copied());
-        if network != Network::None {
-            self.prepare_network(&mut command, network).await;
-        }
-        let child = start(&mut command, input)?;
         let limit = match network {
             Network::Background => BACKGROUND_TIMEOUT,
             _ => TIMEOUT,
         };
+        if network != Network::None {
+            self.prepare_network(&mut command, network).await;
+            alone(&mut command);
+            self.tell(Step::Connecting);
+        }
+        let child = start(&mut command, input)?;
         let started = Instant::now();
-        let result = tokio::time::timeout(limit, child.wait_with_output()).await;
-        let milliseconds = started.elapsed().as_millis() as u64;
         // Only the name of the command: arguments can contain messages.
-        let name = args.first().copied().unwrap_or_default();
-        let exit = match &result {
-            Ok(Ok(output)) => output.status.code(),
-            _ => None,
+        let name = name_of(args);
+        let result = if network == Network::None {
+            match tokio::time::timeout(limit, child.wait_with_output()).await {
+                Ok(output) => output.map_err(EngineError::from),
+                Err(_) => Err(EngineError::code("git_timeout")),
+            }
+        } else {
+            let limit = self.patience.unwrap_or(limit);
+            listen(child, limit, self.transfer.as_deref()).await
         };
+        let milliseconds = started.elapsed().as_millis() as u64;
+        let exit = result.as_ref().ok().and_then(|output| output.status.code());
         if network == Network::None {
             tracing::debug!(command = name, milliseconds, exit, "git");
         } else {
             tracing::info!(command = name, milliseconds, exit, "git remote");
         }
-        match result {
-            Ok(output) => Ok(output?),
-            Err(_) => Err(EngineError::new("git_timeout", name)),
-        }
+        result.map_err(|error| match error.code {
+            "git_timeout" => EngineError::new(error.code, name),
+            _ => error,
+        })
     }
 
     fn command(&self, args: &[&str]) -> Command {

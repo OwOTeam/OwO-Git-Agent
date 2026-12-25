@@ -10,9 +10,9 @@ use super::awake::Awake;
 use super::room::Gauge;
 use super::run::{Ending, NOT_RUN, Notice};
 use super::signals::Caller;
-use super::tree::{self, Signal};
 use super::{Held, INSIDE, LOOK, Line};
 use crate::error::{EngineError, Result};
+use crate::tree::{self, Signal};
 
 /// The same numbers that `timeout` and `env` use for their own problems.
 const TIMED_OUT: i32 = 124;

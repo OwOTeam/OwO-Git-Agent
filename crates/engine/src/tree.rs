@@ -7,11 +7,12 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use owo_git_domain::queue::Process;
+use tokio::process::Child;
 
 use crate::hidden::hide;
 
 /// Time to put things in order after being asked to end.
-pub(super) const GRACE: Duration = Duration::from_secs(8);
+pub(crate) const GRACE: Duration = Duration::from_secs(8);
 const LOOK: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,7 +25,7 @@ struct Found {
 
 /// What `kill` calls them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Signal {
+pub(crate) enum Signal {
     Interrupt,
     End,
     HangUp,
@@ -34,14 +35,14 @@ pub(super) enum Signal {
 
 /// `None` if it has ended, or if the system cannot say. On Windows, a place
 /// in the line is therefore free as soon as the waiting program is gone.
-pub(super) fn identity(id: u32) -> Option<Process> {
+pub(crate) fn identity(id: u32) -> Option<Process> {
     let mut all = all().into_iter();
     all.find(|found| found.process.id == id)
         .map(|found| found.process)
 }
 
 /// Asks a command and all it has started to end, and remembers whom it asked.
-pub(super) struct Ending {
+pub(crate) struct Ending {
     id: u32,
     mark: Option<String>,
     asked: Vec<Process>,
@@ -54,7 +55,7 @@ impl Ending {
     ///
     /// `mark` is in the environment of the command and of what it starts, and
     /// of nobody else.
-    pub(super) fn ask(id: u32, mark: Option<String>, signal: Signal) -> Self {
+    pub(crate) fn ask(id: u32, mark: Option<String>, signal: Signal) -> Self {
         let asked = family(id, mark.as_deref());
         send(name(signal), &asked, id);
         Ending {
@@ -65,13 +66,13 @@ impl Ending {
         }
     }
 
-    pub(super) fn is_overdue(&self) -> bool {
+    pub(crate) fn is_overdue(&self) -> bool {
         Instant::now() >= self.until
     }
 
     /// Whoever has not listened, and what has been started since. As `ask`,
     /// only while nobody has waited for the command.
-    pub(super) fn force(&mut self) {
+    pub(crate) fn force(&mut self) {
         let new = family(self.id, self.mark.as_deref());
         self.asked.extend(new);
         self.force_left();
@@ -84,13 +85,36 @@ impl Ending {
 
     /// The command itself has ended. Waits for the others, because they still
     /// use the computer.
-    pub(super) async fn finish(mut self) {
+    pub(crate) async fn finish(mut self) {
         while !self.left().is_empty() {
             if self.is_overdue() {
                 return self.force_left();
             }
             tokio::time::sleep(LOOK).await;
         }
+    }
+
+    /// For whoever cannot wait, for example because this program ends. Then
+    /// everybody was at least asked.
+    pub(crate) fn finish_alone(mut self, mut child: Child) {
+        let wait = move || {
+            loop {
+                let runs = matches!(child.try_wait(), Ok(None));
+                if !runs && self.left().is_empty() {
+                    return;
+                }
+                if self.is_overdue() {
+                    return if runs {
+                        self.force()
+                    } else {
+                        self.force_left()
+                    };
+                }
+                std::thread::sleep(LOOK);
+            }
+        };
+        // Without a thread, `child` is dropped, and that ends it by force.
+        let _ = std::thread::Builder::new().spawn(wait);
     }
 
     fn left(&self) -> Vec<Process> {
@@ -303,7 +327,7 @@ mod tests {
     #[tokio::test]
     async fn ends_what_has_lost_its_parent() {
         for alone in [true, false] {
-            let mark = format!("{}=test-{}", super::super::INSIDE, std::process::id());
+            let mark = format!("{}=test-{}", crate::queue::INSIDE, std::process::id());
             let (name, value) = mark.split_once('=').unwrap();
             let mut command = tokio::process::Command::new("sh");
             command
