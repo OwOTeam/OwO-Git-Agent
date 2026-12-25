@@ -29,7 +29,7 @@ import './talks.css';
 const TalkMap = part(() => import('./TalkMap'));
 const TalkTimeline = part(() => import('./TalkTimeline'));
 
-/** On top of the board: its cards, or the conversations behind them. */
+/** On top of the board: its cards, the conversations behind them, or who sits at which desk. */
 export function PartSwitch({ state }: { state: BoardState }) {
   const { t } = useI18n();
   const { Views } = useKit();

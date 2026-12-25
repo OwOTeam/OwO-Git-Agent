@@ -11,6 +11,7 @@ import { cardMark, cardTitle } from '../../logic/cardWords';
 import { useMenu } from '../../logic/menu';
 import { Packed } from '../../parts/Packed';
 import { useKit } from '../../parts/kit';
+import { part } from '../../parts/part';
 import { Archive } from '../../features/board/Archive';
 import { BoardHelp } from '../../features/board/BoardHelp';
 import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
@@ -30,6 +31,8 @@ import { TrashButton } from '../../features/board/Trash';
 import { Columns } from '../Columns';
 import { CardPanel } from './CardPanel';
 import { Btn, Disclose, Empty, Icon, IconBtn, Loading, Problem, Statement } from '../kit';
+
+const Desks = part(() => import('../../features/desks/Desks'));
 
 /** What was started, what is left and what was only mentioned. */
 export function BoardPane({ project }: { project: Project }) {
@@ -65,9 +68,8 @@ export function BoardPane({ project }: { project: Project }) {
       )}
     </div>
   );
-  const isTalks = state.parts.part === 'talks';
   const parts = board && !state.gate && <PartSwitch state={state} />;
-  const shown = isTalks && parts ? <Conversations project={project} state={state} /> : stages;
+  const shown = !parts || state.parts.part === 'cards' ? stages : state.parts.part === 'desks' ? <Desks project={project} state={state} /> : <Conversations project={project} state={state} />;
   return (
     <>
       <Columns
@@ -77,7 +79,7 @@ export function BoardPane({ project }: { project: Project }) {
             {saved.loading && !board && <Loading />}
             {board && state.gate && <TalkGate state={state} />}
             {parts}
-            {parts && !isTalks && <Head project={project} state={state} />}
+            {parts && state.parts.part === 'cards' && <Head project={project} state={state} />}
             {shown}
           </>
         }

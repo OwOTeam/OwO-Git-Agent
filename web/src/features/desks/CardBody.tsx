@@ -1,0 +1,82 @@
+import type { Desk } from '../../api/desks';
+import { useI18n } from '../../i18n';
+import { stateSince } from '../../lib/desks';
+import { useDeskPage, type DesksState } from '../../logic/desks';
+import type { DeskWords } from '../../logic/deskWords';
+import { useKit } from '../../parts/kit';
+import { Address } from '../Address';
+import { Exchange } from './Exchange';
+import { ItemMark, StateTag, Steps } from './Marks';
+
+interface Props {
+  desk: Desk;
+  state: DesksState;
+  words: DeskWords;
+}
+
+/** Everything about one desk at the moment that is shown. */
+export function CardBody({ desk, state, words }: Props) {
+  const { t } = useI18n();
+  const { Loading, Problem, Tag, names } = useKit();
+  const { at, project } = state;
+  const { data: page, error, reload } = useDeskPage(project, desk, state.since);
+  const { state: now, spell, items } = state.look(desk);
+  const since = stateSince(desk.spells, at);
+  const last = page?.said.findLast((quote) => Date.parse(quote.at) / 1000 <= at);
+  const doing = words.now(spell, at);
+  const act = spell ? words.doing(spell.doing, at) : doing;
+  return (
+    <div className="desk-card__body">
+      <p className="desk-card__line">
+        <StateTag state={now} />
+        {since !== null && <span className={names.muted}>{t('desks.since', { time: words.time(since), span: words.minutes(at - since) })}</span>}
+      </p>
+      <div className="desk-card__doing">
+        <p data-copyable>{doing}</p>
+        {act !== doing && <p className={names.muted}>{act}</p>}
+        <Steps steps={spell?.steps ?? null} />
+      </div>
+      {page?.task && (
+        <section>
+          <h3>{t('desks.task')}</h3>
+          <p data-copyable>{page.task}</p>
+        </section>
+      )}
+      {items.length > 0 && (
+        <section>
+          <h3>{t('desks.items', { count: items.length })}</h3>
+          <ul className="desk-items">
+            {items.toReversed().map((one) => (
+              <li key={one.item.id}>
+                <ItemMark state={one.state} />
+                <span data-copyable>{words.item(one)}</span>
+                <small>
+                  <span className="visually-hidden sr">{t(`desks.item_state_${one.state}`)} </span>
+                  {words.itemTime(one)}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {last && (
+        <section>
+          <h3>{t('desks.last_words')}</h3>
+          <blockquote data-copyable>{last.text}</blockquote>
+        </section>
+      )}
+      {!page && !error && <Loading />}
+      {error && !page && <Problem error={error} onRetry={reload} />}
+      <Exchange desk={desk} page={page} state={state} words={words} />
+      <section>
+        <h3>{t('desks.place')}</h3>
+        {desk.branch && (
+          <p>
+            <Tag>{desk.branch}</Tag>
+          </p>
+        )}
+        <Address text={desk.folder} label={t('desks.copy_folder')} />
+      </section>
+    </div>
+  );
+}

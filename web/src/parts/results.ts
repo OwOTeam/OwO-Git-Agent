@@ -1,5 +1,22 @@
-import { Ban, Check, CircleAlert, CircleX, Clock, Hand, Info, Loader2, SkipForward, TriangleAlert, type LucideIcon } from 'lucide-react';
+import {
+  Ban,
+  Check,
+  CircleAlert,
+  CircleQuestionMark,
+  CircleX,
+  Clock,
+  Ellipsis,
+  Hand,
+  Hourglass,
+  Info,
+  Loader2,
+  Minus,
+  SkipForward,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
 import type { RunState, UseOutcome } from '../api/types';
+import type { ItemState, SeatState } from '../lib/desks';
 import type { Tone } from './kit';
 
 export interface Look {
@@ -40,3 +57,25 @@ export const MESSAGES = {
   attention: { icon: TriangleAlert, tone: 'warning' },
   problem: { icon: CircleAlert, tone: 'problem' },
 } as const satisfies Record<'ok' | 'info' | 'attention' | 'problem', Look>;
+
+/** A desk. Orange is only for what the user has to do: a failure is red, and whoever leads learns of it first. */
+export const DESKS = {
+  working: { icon: Ellipsis, tone: 'active' },
+  in_line: { icon: Hourglass, tone: 'plain' },
+  your_turn: RESULTS.approval,
+  done: RESULTS.passed,
+  halted: { icon: Minus, tone: 'over' },
+  failed: RESULTS.failed,
+  unclear: { icon: CircleQuestionMark, tone: 'over' },
+  absent: { icon: Minus, tone: 'over' },
+} as const satisfies Record<SeatState, Look>;
+
+/** What goes on beside a desk. The same pictures, without words. */
+export const DESK_ITEMS = {
+  running: DESKS.working,
+  waiting: DESKS.in_line,
+  done: DESKS.done,
+  failed: DESKS.failed,
+  stopped: DESKS.halted,
+  unclear: DESKS.unclear,
+} as const satisfies Record<ItemState, Look>;

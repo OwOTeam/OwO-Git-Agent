@@ -1,0 +1,68 @@
+import { memo, useId, type CSSProperties } from 'react';
+import type { Desk } from '../../api/desks';
+import { useI18n } from '../../i18n';
+import type { DeskLook } from '../../lib/desks';
+import { sameContent } from '../../lib/useResource';
+import type { DeskWords } from '../../logic/deskWords';
+import { Face } from './Face';
+import { StateTag, Steps, Tally } from './Marks';
+
+interface Props {
+  desk: Desk;
+  look: DeskLook;
+  words: DeskWords;
+  /** What it does, in words that may change with the minutes. */
+  doing: string;
+  /** Whoever sent it, if that is not the one all lines come from. */
+  sender: string;
+  tint: string;
+  isLead?: boolean;
+  isOpen: boolean;
+  onOpen: (id: string) => void;
+}
+
+export const isAsleep = ({ state }: DeskLook) => state === 'unclear' || state === 'halted' || state === 'absent';
+
+/** One desk. While times are played, most of them stay as they are. */
+export const DeskBox = memo(
+  function DeskBox({ desk, look, words, doing, sender, tint, isLead = false, isOpen, onOpen }: Props) {
+    const { t } = useI18n();
+    const id = useId();
+    const { items, need, spell, state } = look;
+    return (
+      <article className="desk" data-desk={desk.id} data-lead={isLead || undefined} data-need={need !== null || undefined} data-absent={state === 'absent' || undefined} style={{ '--desk-tint': tint } as CSSProperties}>
+        <span className="desk__face">
+          <Face agent={desk.agent} asleep={isAsleep(look)} />
+          {need !== null && <b className="desk-number">{need}</b>}
+        </span>
+        <div className="desk__top">
+          <h3>
+            <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}state ${id}doing`} onClick={() => onOpen(desk.id)}>
+              {words.name(desk)}
+            </button>
+          </h3>
+          <span id={`${id}state`}>
+            <StateTag state={state} />
+          </span>
+        </div>
+        <p className="desk__kind">{words.kind(desk)}</p>
+        <p className="desk__doing" id={`${id}doing`}>
+          {doing}
+        </p>
+        {(spell?.steps || items.length > 0 || desk.below > 0 || sender) && (
+          <div className="desk__facts">
+            <Steps steps={spell?.steps ?? null} />
+            <Tally items={items} words={words} />
+            {desk.below > 0 && <span>{t('desks.below', { count: desk.below })}</span>}
+            {sender && <span>{t('desks.sent_by', { name: sender })}</span>}
+          </div>
+        )}
+      </article>
+    );
+  },
+  (old, next) => {
+    // Functions are new every time, and what they say depends on the rest.
+    const plain = ({ desk: _, words, onOpen: __, ...rest }: Props) => ({ ...rest, language: words.language });
+    return old.desk === next.desk && sameContent(plain(old), plain(next));
+  },
+);

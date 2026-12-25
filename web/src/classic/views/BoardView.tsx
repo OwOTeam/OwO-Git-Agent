@@ -10,6 +10,7 @@ import { useCardMenu } from '../../logic/cardMenu';
 import { cardMark, cardTitle } from '../../logic/cardWords';
 import { useMenu } from '../../logic/menu';
 import { useKit } from '../../parts/kit';
+import { part } from '../../parts/part';
 import { Packed } from '../../parts/Packed';
 import { Archive } from '../../features/board/Archive';
 import { BoardHelp } from '../../features/board/BoardHelp';
@@ -30,6 +31,8 @@ import { TrashButton } from '../../features/board/Trash';
 import { Badge, Button, Claim, Empty, IconButton, Loading, Problem } from '../components/ui';
 import { CardDialog } from './CardDialog';
 
+const Desks = part(() => import('../../features/desks/Desks'));
+
 /** What was started, what is left and what was only mentioned. */
 export function BoardView({ project }: { project: Project }) {
   const { t } = useI18n();
@@ -44,11 +47,9 @@ export function BoardView({ project }: { project: Project }) {
   return (
     <div className="board">
       <PartSwitch state={state} />
-      {state.parts.part === 'talks' ? (
-        <Conversations project={project} state={state} />
-      ) : (
-        <Stages project={project} board={board} state={state} onMenu={onMenu} />
-      )}
+      {state.parts.part === 'cards' && <Stages project={project} board={board} state={state} onMenu={onMenu} />}
+      {state.parts.part === 'talks' && <Conversations project={project} state={state} />}
+      {state.parts.part === 'desks' && <Desks project={project} state={state} />}
       {state.card && <CardDialog key={state.card.id} project={project} card={state.card} state={state} />}
       {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}
       <ClaimWindow project={project} state={state} />

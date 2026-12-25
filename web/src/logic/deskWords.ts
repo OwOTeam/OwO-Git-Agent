@@ -1,0 +1,117 @@
+import type { Desk, DeskDoing, DeskEvent, DeskNeed, DeskSpell, DeskWhy } from '../api/desks';
+import type { JobCategory } from '../api/work';
+import { useI18n } from '../i18n';
+import type { ItemLook } from '../lib/desks';
+import { modelName } from '../lib/modelName';
+import { AGENT_NAMES } from './agents';
+import { talkName } from './cardWords';
+
+/** Words that stand behind others begin small. By themselves they do not. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Everything a desk says, in the language of the user. */
+export function useDeskWords(desks: Desk[]) {
+  const { t, span, language } = useI18n();
+  const hours = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' });
+  /** Whole minutes: seconds would change all the time. */
+  const minutes = (seconds: number) => span(Math.max(60, Math.floor(seconds / 60) * 60));
+
+  /** A helper without a name is a helper. */
+  const name = (desk: Desk) => (desk.is_helper && !desk.title ? t('desks.helper') : talkName(desk, t));
+  const nameOf = (id: string | null) => {
+    const desk = desks.find((one) => one.id === id);
+    return desk ? name(desk) : '';
+  };
+  const job = (category: JobCategory | null) => t(`desks.job_${category ?? 'helper'}`);
+  const thing = (note: string, category: JobCategory | null) => note || job(category);
+  const failure = (what: string, why: DeskWhy) => {
+    if (!what) return sentence(t(`desks.why_${why}`));
+    return why === 'unknown' ? t('desks.failed', { what }) : t('desks.failed_why', { what, why: t(`desks.why_${why}`) });
+  };
+
+  const doing = (one: DeskDoing, at: number): string => {
+    switch (one.kind) {
+      case 'runs':
+        return one.note ? t('desks.does_runs', { what: one.note }) : t(`desks.does_runs_${one.category}`);
+      case 'queues':
+        return t('desks.does_queues', { what: thing(one.note, one.category) });
+      case 'hands_out':
+        return one.title ? t('desks.does_hands_out', { title: one.title }) : t('desks.does_hands_out_plain');
+      case 'tells':
+        return nameOf(one.whom) ? t('desks.does_tells', { whom: nameOf(one.whom) }) : t('desks.does_tells_plain');
+      case 'waits_for':
+        return one.count > 1 ? t('desks.does_waits_many', { count: one.count }) : t('desks.does_waits_for', { what: thing(one.note, one.category) });
+      case 'silent':
+        return t('desks.does_silent', { time: minutes(at - one.since) });
+      case 'left':
+        return t('desks.does_left', { count: one.steps });
+      case 'broke':
+        return failure(one.what, one.why);
+      case 'watches':
+      case 'edits':
+      case 'calls':
+      case 'loads':
+      case 'uses':
+      case 'asks':
+      case 'asked': {
+        const { kind, ...values } = one;
+        return t(`desks.does_${kind}`, values);
+      }
+      default:
+        return t(`desks.does_${one.kind}`);
+    }
+  };
+  return {
+    language,
+    name,
+    nameOf,
+    /** Its part, its program and its model, as far as they are known. */
+    kind: ({ role, agent, model, is_helper }: Desk) =>
+      [role, is_helper ? t('desks.helper_of', { agent: AGENT_NAMES[agent] }) : AGENT_NAMES[agent], model && modelName(model)].filter(Boolean).join(' · '),
+    minutes,
+    /** `09:05`, of a time in seconds. */
+    time: (seconds: number) => hours.format(seconds * 1000),
+    doing,
+    /** The step it is at, or else what it does. */
+    now: (spell: DeskSpell | null, at: number) => {
+      if (!spell) return t('desks.does_nothing');
+      const isAtWork = spell.state === 'working' && spell.step && spell.doing.kind !== 'silent' && spell.doing.kind !== 'waits_for';
+      return isAtWork ? spell.step! : doing(spell.doing, at);
+    },
+    need: (need: DeskNeed): string => {
+      switch (need.why) {
+        case 'question':
+          return need.text;
+        case 'plan':
+          return t('desks.does_shows_plan');
+        case 'permission':
+          return t('desks.does_wants_permission');
+        case 'failed':
+          return failure(need.what, need.cause);
+        case 'long':
+          return t('desks.need_long', { what: need.what || t('desks.job_other') });
+        case 'clash':
+          return t('desks.need_clash', { with: nameOf(need.with) });
+      }
+    },
+    event: ({ kind, title }: DeskEvent) => (kind === 'handed_out' && title ? t('desks.event_handed_out_title', { title }) : t(`desks.event_${kind}`)),
+    item: ({ item }: ItemLook) => thing(item.name, item.category),
+    /** How long something took, or how long it probably still takes. */
+    itemTime: ({ state, time, left, item }: ItemLook) => {
+      if (time === null) return t('desks.item_unclear');
+      if (state === 'waiting') return t('desks.item_waiting', { time: minutes(time) });
+      if (state !== 'running') return time < 60 ? t('desks.item_short') : minutes(time);
+      if (left === null) return t('desks.item_running', { time: minutes(time) });
+      return t('desks.item_left', { left: minutes(left), usual: minutes(item.usual!) });
+    },
+    /** `3 done, 1 failed`. The marks say the same with their pictures. */
+    tally: (items: ItemLook[]) =>
+      (['done', 'failed', 'running', 'waiting', 'stopped', 'unclear'] as const)
+        .map((state) => ({ state, count: items.filter((one) => one.state === state).length }))
+        .filter(({ count }) => count > 0)
+        .map(({ state, count }) => t(`desks.count_${state}`, { count }))
+        .join(t('desks.and')),
+  };
+}
+
+export type DeskWords = ReturnType<typeof useDeskWords>;

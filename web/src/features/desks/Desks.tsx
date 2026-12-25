@@ -1,0 +1,110 @@
+import { Armchair } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { Desk } from '../../api/desks';
+import type { Project } from '../../api/types';
+import { useI18n } from '../../i18n';
+import type { BoardState } from '../../logic/board';
+import { useDesks } from '../../logic/desks';
+import { useDeskWords } from '../../logic/deskWords';
+import { useKit } from '../../parts/kit';
+import { ReadFrom } from '../board/TalkSources';
+import { DeskBox } from './DeskBox';
+import { DeskCard } from './DeskCard';
+import { Line } from './Line';
+import { MoreDesks } from './MoreDesks';
+import { Needs } from './Needs';
+import { TimeBox } from './TimeBox';
+import type { TimeDesk } from './Times';
+import { Wires } from './Wires';
+import './desks.css';
+
+/** Below this, there is one column. It is the width of the page and not of the window. */
+const NARROW = 640;
+
+/** The colour of a place, so that it stays the same for as long as somebody sits there. */
+const tintOf = (place: number) => `var(--p-seat-${place + 1})`;
+const LEAD = 'var(--p-ink)';
+
+/** Everybody who works in the project now or did today, as if they sat in one room. */
+export default function Desks({ project, state: board }: { project: Project; state: BoardState }) {
+  const { t } = useI18n();
+  const { Empty, Loading, Problem, Views, names } = useKit();
+  const { read } = board.sources;
+  const state = useDesks(project, read);
+  const { found, view, lead, leads, seats, others, at, opened, open } = state;
+  const words = useDeskWords(view?.desks ?? []);
+  const page = useRef<HTMLDivElement>(null);
+  const [isNarrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const element = page.current!;
+    const look = () => setNarrow(element.clientWidth < NARROW);
+    look();
+    const watch = new ResizeObserver(look);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
+
+  const isUnder = (desk: Desk): boolean => {
+    for (let chief = state.find(desk.chief), steps = 0; chief && steps < seats.length + others.length; chief = state.find(chief.chief), steps++) {
+      if (chief.id === lead?.id) return true;
+    }
+    return false;
+  };
+  const rows: TimeDesk[] = [...(lead ? [{ desk: lead, tint: LEAD, isTeam: false }] : []), ...seats.map((desk, place) => ({ desk, tint: tintOf(place), isTeam: isUnder(desk) }))];
+  const box = ({ desk, tint }: TimeDesk) => {
+    const look = state.look(desk);
+    return (
+      <DeskBox
+        key={desk.id}
+        desk={desk}
+        look={look}
+        words={words}
+        doing={words.now(look.spell, at)}
+        sender={desk.chief && desk.chief !== lead?.id ? words.nameOf(desk.chief) : ''}
+        tint={tint}
+        isLead={desk === lead}
+        isOpen={opened?.id === desk.id}
+        onOpen={open}
+      />
+    );
+  };
+  return (
+    <div className="desks" ref={page}>
+      <div className="desks__head">
+        <p className={names.muted}>{t('desks.text')}</p>
+        {leads.length > 1 && (
+          <Views label={t('desks.team')} value={lead!.id} options={leads.map((desk) => ({ id: desk.id, label: words.name(desk) }))} onChange={state.choose} />
+        )}
+        <ReadFrom state={board.sources} />
+      </div>
+      {found.error && !view && <Problem error={found.error} onRetry={found.reload} />}
+      {!found.error && !view && <Loading />}
+      {view && rows.length === 0 && (
+        <Empty icon={Armchair} title={t(read.length ? 'desks.none' : 'desks.unread')}>
+          <p>{t(read.length ? 'desks.none_text' : 'desks.unread_text')}</p>
+        </Empty>
+      )}
+      {rows.length > 0 && (
+        <>
+          <Needs state={state} words={words} />
+          <div className="desks__floor">
+            {rows.map(box)}
+            {lead && (
+              <Wires
+                lead={lead.id}
+                team={rows.filter(({ isTeam }) => isTeam).map(({ desk }) => desk.id)}
+                events={state.events}
+                arrivals={state.arrivals}
+                replay={state.replay.at === null ? null : { at, pace: state.replay.pace }}
+              />
+            )}
+          </div>
+          <MoreDesks desks={others} state={state} words={words} />
+          <Line desks={rows.map(({ desk }) => desk)} state={state} words={words} />
+          <TimeBox rows={rows} state={state} words={words} isNarrow={isNarrow} />
+        </>
+      )}
+      {opened && <DeskCard desk={opened} state={state} words={words} tint={rows.find(({ desk }) => desk.id === opened.id)?.tint ?? LEAD} isNarrow={isNarrow} />}
+    </div>
+  );
+}

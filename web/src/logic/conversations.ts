@@ -38,12 +38,12 @@ export function useWay() {
   return { way, choose };
 }
 
-export const PARTS = ['cards', 'talks'] as const;
+export const PARTS = ['cards', 'talks', 'desks'] as const;
 export type BoardPart = (typeof PARTS)[number];
 
-/** Whether the board shows its cards or the conversations behind them, and which one is open. */
+/** Whether the board shows its cards, the conversations behind them or their desks, and which one is open. */
 export function useBoardParts(project: Project) {
-  const [part, setPart] = useState<BoardPart>(() => (localStorage.getItem(SHOWN + project.id) === 'talks' ? 'talks' : 'cards'));
+  const [part, setPart] = useState<BoardPart>(() => PARTS.find((one) => one === localStorage.getItem(SHOWN + project.id)) ?? 'cards');
   const [opened, open] = useState<ActorId | null>(null);
   const show = (next: BoardPart) => {
     localStorage.setItem(SHOWN + project.id, next);

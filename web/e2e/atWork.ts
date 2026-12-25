@@ -4,12 +4,12 @@ import type { Page } from '@playwright/test';
 import { codexTalk, talk } from './talks';
 import { expect, open, openView, type Repo, type World } from './world';
 
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+export const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const day = (days: number) => ago(days * 24 * 60).slice(0, 10);
 export const COUNT = 'Count the places in which the customers are sorted, and name the file of each.';
 const LOOK = 'Look for every place that sorts a list of customers, and write down what they have in common.';
 
-const user = (at: number, content: unknown) => ({
+export const user = (at: number, content: unknown) => ({
   parentUuid: null,
   type: 'user',
   uuid: `u${at}`,
@@ -19,7 +19,7 @@ const user = (at: number, content: unknown) => ({
 });
 
 /** An answer that uses a tool. It cost something. */
-const uses = (at: number, id: string, name: string, input: object) => ({
+export const uses = (at: number, id: string, name: string, input: object) => ({
   parentUuid: null,
   type: 'assistant',
   timestamp: ago(at),
@@ -33,18 +33,18 @@ const uses = (at: number, id: string, name: string, input: object) => ({
 });
 
 /** A command that goes on by itself, from its call to the answer that it runs. */
-const begins = (at: number, id: string, command: string, description?: string) => [
+export const begins = (at: number, id: string, command: string, description?: string) => [
   uses(at, id, 'Bash', { command, description, run_in_background: true }),
   { ...result(at, id, 'It runs.'), toolUseResult: { backgroundTaskId: `task-${id}` } },
 ];
 
-const notice = (at: number, id: string, status: string) => ({
+export const notice = (at: number, id: string, status: string) => ({
   type: 'queue-operation',
   timestamp: ago(at),
   content: `<task-notification>\n<task-id>task-${id}</task-id>\n<status>${status}</status>\n</task-notification>`,
 });
 
-const result = (at: number, id: string, content: string) => user(at, [{ type: 'tool_result', tool_use_id: id, content }]);
+export const result = (at: number, id: string, content: string) => user(at, [{ type: 'tool_result', tool_use_id: id, content }]);
 
 export function shop(world: World) {
   const repo = world.repo('shop');
@@ -62,13 +62,13 @@ export function shop(world: World) {
   return repo;
 }
 
-function write(file: string, lines: object[]) {
+export function write(file: string, lines: object[]) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
 }
 
-const agentsOf = (world: World) => join(world.folder, 'home/agents/claude');
-const placeOf = (world: World, cwd: string) => join(agentsOf(world), 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+export const agentsOf = (world: World) => join(world.folder, 'home/agents/claude');
+export const placeOf = (world: World, cwd: string) => join(agentsOf(world), 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
 
 /**
  * Two more that change the same file: one in the same folder at the same time,

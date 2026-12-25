@@ -72,6 +72,9 @@
   --p-weight-1: #7d6000; --p-weight-2-soft: #fde6d3; --p-weight-2-ink: #8a3b00; --p-weight-3: #c4122a; --p-on-weight-3: #ffffff;
   /* The calendar of the usage: one colour, further from the surface the more there was */
   --p-heat-low: var(--color-surface); --p-heat-high: #1b4aa8;
+  /* The desks: the numbers of what the user has to do, and six seats. Lane 1 is nearly orange, which would look the same. */
+  --p-alarm-strong: var(--color-warning); --p-on-alarm: var(--color-text-primary); --p-alarm-soft: var(--color-warning-soft); --p-good-soft: var(--color-success-soft); --p-good-ink: var(--color-success-ink);
+  --p-seat-1: var(--color-lane-0); --p-seat-2: var(--color-lane-2); --p-seat-3: var(--color-lane-4); --p-seat-4: var(--color-lane-3); --p-seat-5: var(--color-lane-5); --p-seat-6: var(--p-kind-history);
 
   --shadow-sm: 0 1px 2px rgb(15 30 55 / 0.16);
   --shadow-lg: 0 12px 32px rgb(15 30 55 / 0.16);
@@ -161,6 +164,7 @@
   --color-lane-5: #73d5df;
   --p-kind-tracked: #7aa7ff; --p-kind-history: #4a74c9; --p-kind-ignored: #f0a25c; --p-kind-new: #c3cad6;
   --p-heat-high: #a6c5ff;
+  --p-on-alarm: var(--color-background);
   --p-weight-1: #f0cb45; --p-weight-2-soft: #4f3a27; --p-weight-2-ink: #ffb77d;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
