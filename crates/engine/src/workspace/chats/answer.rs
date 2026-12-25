@@ -7,9 +7,9 @@ use owo_git_domain::chat::{Consent, Question, Used};
 use owo_git_domain::git_command::{Operation, written};
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::prompt::limit;
-use owo_git_domain::proposal;
+use owo_git_domain::proposal::{self, IN_GIT_FOLDER};
 use owo_git_domain::redact::Masked;
-use owo_git_domain::rehearsal::Rehearsal;
+use owo_git_domain::rehearsal::{Rehearsal, Traces};
 use owo_git_domain::task::Outcome as Ending;
 use owo_git_domain::usage::Feature;
 use serde_json::{Value, json};
@@ -21,7 +21,7 @@ use super::super::usage::Source;
 use super::looks::{LOOKS, MOST_CHARS, about};
 use crate::ai::{Call, Connected, Outcome, Progress, ProgressSender, Request, Round, ToolSpec};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, Wish};
+use crate::git::{Git, Reach, Wish};
 
 /// Enough for a thorough search. More is usually going round in circles.
 const MOST_ROUNDS: usize = 16;
@@ -226,7 +226,19 @@ impl Turn<'_> {
             Ok(operation) => operation,
             Err(why) => return Ok((Ending::Refused, why)),
         };
-        let before = self.git.status().await?;
+        let why = match self.git.reach(self.git.path(), &args).await? {
+            Reach::Project => None,
+            Reach::GitFolder => Some(IN_GIT_FOLDER),
+            Reach::Elsewhere => {
+                Some("`mv` only works inside of the project, and not through links.")
+            }
+        };
+        if let Some(why) = why {
+            return Ok((Ending::Refused, why.to_owned()));
+        }
+        let operation = self.git.operation_of(&args, operation).await;
+        // First, so that a change in the meantime counts as one.
+        let basis = self.git.basis(operation, &args).await?;
         let wish = Wish {
             args: args.clone(),
             folder: self.git.path().to_owned(),
@@ -238,7 +250,7 @@ impl Turn<'_> {
         let rehearsal = if rehearse || secrets.is_some() {
             let rehearsal = self.git.rehearse_wish(&wish).await?.unwrap_or_default();
             Some(Box::new(Rehearsal {
-                secrets,
+                secrets: secrets.clone(),
                 ..rehearsal
             }))
         } else {
@@ -254,12 +266,11 @@ impl Turn<'_> {
             return Ok((Ending::Refused, text.to_owned()));
         }
         let (workspace, project) = (Arc::clone(self.workspace), self.repo.id.clone());
-        let place = (before.branch, before.head);
         // On its own: neither closing the window nor the end of the service may
         // stop Git in the middle.
         let work = self.workspace.changes.spawn(async move {
             workspace
-                .carry_out_proposal(&project, operation, &args, place)
+                .carry_out_proposal(&project, operation, &wish, (basis, secrets))
                 .await
         });
         let result = work.await;
@@ -273,8 +284,8 @@ impl Workspace {
         &self,
         project: &str,
         operation: Operation,
-        args: &[String],
-        place: (Option<String>, Option<String>),
+        wish: &Wish,
+        seen: (String, Option<Traces>),
     ) -> Result<(Ending, String)> {
         let contact = matches!(
             operation,
@@ -291,8 +302,10 @@ impl Workspace {
             Some(self.locks.wait(project).await)
         };
         let git = self.git(project)?;
-        let now = git.status().await?;
-        if (now.branch, now.head) != place {
+        let args = &wish.args;
+        // The user has agreed to this command, and to what it does.
+        let now = git.basis(operation, args).await?;
+        if (now, self.traces(project, &git, wish).await) != seen {
             let text = "The project changed while the user was deciding. Look again.";
             return Ok((Ending::Failed, text.to_owned()));
         }

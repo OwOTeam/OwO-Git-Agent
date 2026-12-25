@@ -161,6 +161,26 @@ pub fn effect(args: &[String]) -> Effect {
     }
 }
 
+/// `git checkout main a.txt` takes a file from there, but `-b` takes a name and
+/// where the branch begins.
+fn names_files(rest: &[String]) -> bool {
+    lone_names(rest).is_some_and(|names| names.len() > 1)
+}
+
+/// The words of a `checkout` that makes no branch. `None` if it makes one.
+pub fn lone_names(rest: &[String]) -> Option<Vec<&str>> {
+    let makes = |word: &String| match word.strip_prefix("--") {
+        Some(option) => ["orphan", "track", "detach"]
+            .iter()
+            .any(|one| option.starts_with(one)),
+        None => word.starts_with('-') && word.contains(['b', 'B', 't', 'd']),
+    };
+    let names = rest
+        .iter()
+        .filter(|word| *word == "-" || !word.starts_with('-'));
+    (!rest.iter().any(makes)).then(|| names.map(String::as_str).collect())
+}
+
 /// `None` if the command only looks, or is not known.
 fn changes(name: &str, rest: &[String]) -> Option<Operation> {
     let has = |words: &[&str]| rest.iter().any(|word| words.contains(&word.as_str()));
@@ -176,8 +196,11 @@ fn changes(name: &str, rest: &[String]) -> Option<Operation> {
         "revert" => Operation::Revert,
         "reset" => Operation::Reset,
         "restore" => Operation::Restore,
-        // Without a file it goes to another branch.
-        "checkout" if has(&["--", ".", "--ours", "--theirs"]) => Operation::Restore,
+        // Without a file it goes to another branch. One name alone can be
+        // either; only the project knows.
+        "checkout" if has(&["--", ".", "--ours", "--theirs"]) || names_files(rest) => {
+            Operation::Restore
+        }
         "checkout" | "switch" => Operation::Switch,
         // `-d -r` deletes, although `-r` alone only lists.
         "branch"
@@ -285,6 +308,10 @@ mod tests {
             ("reset --hard HEAD~1", Reset),
             ("restore a.txt", Restore),
             ("checkout -- a.txt", Restore),
+            ("checkout main a.txt", Restore),
+            ("checkout a.txt b.txt", Restore),
+            ("checkout -t origin/topic", Switch),
+            ("checkout -B topic main", Switch),
             ("checkout -b topic", Switch),
             ("switch main", Switch),
             ("branch -D topic", Branch),

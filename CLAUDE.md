@@ -103,6 +103,8 @@ Git 和服务：
 - 智能体的两个接口都翻译成 `agents/mod.rs` 的 `Order` 和 `Event`，其他地方不要判断是哪一个。改动后用真程序跑一遍：替身测不出推送漏洞和丢失的停止，真程序测得出。
 - 给智能体的进程一律用 `agents::command` 启动，它负责清理环境变量和禁止推送。不要把界面的令牌交给智能体。
 - 预演在用户同意之前执行智能体给的命令，所以不能运行命令里夹带的程序。给 `git/rehearse` 加选项或设置之前，先确认它不会启动任何东西，并在 `starts_no_program_that_an_agent_brings_along` 里加一条。
+- 智能体给的路径先过 `Git::reach`，副本里的下一条 Git 之前先比 `Git::seal`。允许清单里加了会带路径的选项时，`trial::parse` 要能把它的值认成路径。
+- 用户同意之后、执行之前，比较 `Git::basis`。新的一类操作要在 `basis.rs` 的 `needs` 里写明它依赖什么；拿不准就多写。
 - 新的 Git 命令要在 `domain/git_command.rs` 里归类，否则会直接放行。
 - 测试不能启动真的 Claude Code 和 Codex，会用掉使用者的额度：引擎用 `with_agents`，浏览器测试用 `OWO_GIT_AGENT_CLAUDE`、`OWO_GIT_AGENT_CODEX`，替身在 `crates/engine/tests/agents`。
 

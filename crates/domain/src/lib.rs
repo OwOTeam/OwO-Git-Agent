@@ -16,6 +16,7 @@ pub mod diff;
 pub mod edit;
 pub mod failure;
 pub mod git_command;
+pub mod git_folder;
 pub mod history;
 pub mod ignore;
 pub mod labels;

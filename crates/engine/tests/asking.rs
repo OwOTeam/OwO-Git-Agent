@@ -5,7 +5,7 @@
 mod common;
 
 use common::TestRepo;
-use common::asking::{ask, chat_calls, chat_server, fixture, results};
+use common::asking::{ask, ask_while, chat_calls, chat_server, fixture, results};
 use common::server::{FakeServer, chat_reply, stream_of};
 use owo_git_domain::chat::{Consent, Question};
 use owo_git_domain::task::Outcome;
@@ -241,6 +241,80 @@ async fn a_command_is_shown_first_and_carried_out_after_a_yes() {
     );
     assert!(found[1].contains("`-x`"), "{}", found[1]);
     assert_eq!(answer.used[1].outcome, Outcome::Refused);
+}
+
+#[tokio::test]
+async fn only_what_the_user_has_seen_is_carried_out() {
+    let more = |repo: &TestRepo| {
+        repo.git(&["switch", "-q", "topic"]);
+        repo.write("more.txt", "more\n");
+        repo.commit("more");
+        repo.git(&["switch", "-q", "main"]);
+    };
+    let another_stash = |repo: &TestRepo| {
+        repo.write("file.txt", "newer\n");
+        repo.git(&["stash", "push", "-q"]);
+    };
+    let stage = |repo: &TestRepo| {
+        repo.write("file.txt", "other words\n");
+        repo.git(&["add", "file.txt"]);
+    };
+    // Others may work in the same folder, as long as it makes no difference.
+    let elsewhere = |repo: &TestRepo| repo.write("unrelated.txt", "x\n");
+    let commit = &["commit", "-m", "x"][..];
+    type Change<'a> = &'a dyn Fn(&TestRepo);
+    let cases: [(&[&str], Change, Outcome); 7] = [
+        (&["merge", "topic"], &more, Outcome::Failed),
+        (&["merge", "topic"], &elsewhere, Outcome::Done),
+        (
+            &["stash", "drop", "stash@{0}"],
+            &another_stash,
+            Outcome::Failed,
+        ),
+        (&["stash", "drop", "stash@{0}"], &|_| (), Outcome::Done),
+        (commit, &stage, Outcome::Failed),
+        (commit, &elsewhere, Outcome::Done),
+        (&["push", "origin", "topic"], &more, Outcome::Failed),
+    ];
+    for (rehearses, (args, change, outcome)) in cases.into_iter().enumerate() {
+        let server = chat_server(&[("propose_git", json!({ "args": args }))]).await;
+        let fixture = fixture(TestRepo::new(), "ollama", &server.url).await;
+        // It is the same without the preview.
+        let mut settings = fixture.workspace.settings();
+        settings.rehearse.on = rehearses % 2 == 0;
+        fixture.workspace.save_settings(settings).unwrap();
+        let repo = &fixture.repo;
+        repo.with_remote();
+        repo.git(&["switch", "-q", "-c", "topic"]);
+        repo.write("topic.txt", "topic\n");
+        repo.commit("topic");
+        repo.git(&["switch", "-q", "main"]);
+        repo.write("file.txt", "kept\n");
+        repo.git(&["stash", "push", "-q"]);
+        repo.write("file.txt", "staged\n");
+        repo.git(&["add", "file.txt"]);
+        if args[0] != "commit" {
+            repo.git(&["reset", "-q", "--hard"]);
+        }
+        let state = || repo.git(&["for-each-ref"]) + &repo.git(&["stash", "list"]);
+        let before = std::cell::RefCell::new(String::new());
+        let meanwhile = || {
+            change(repo);
+            before.replace(state());
+        };
+        let (answer, questions, _) = ask_while(&fixture, Consent::Once, meanwhile).await;
+        assert_eq!(questions.len(), 1, "{args:?}");
+        assert_eq!(answer.unwrap().used[0].outcome, outcome, "{args:?}");
+        assert_eq!(
+            results(&server)[0].contains("Look again"),
+            outcome == Outcome::Failed
+        );
+        assert_eq!(
+            state() == *before.borrow(),
+            outcome == Outcome::Failed,
+            "{args:?}"
+        );
+    }
 }
 
 #[tokio::test]

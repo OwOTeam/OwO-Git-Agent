@@ -46,6 +46,15 @@ pub async fn fixture(repo: TestRepo, provider: &str, url: &str) -> Fixture {
 
 /// Asks, and answers every question of the model in the same way.
 pub async fn ask(fixture: &Fixture, consent: Consent) -> (Result<Answered>, Vec<Question>, bool) {
+    ask_while(fixture, consent, || ()).await
+}
+
+/// The same, but something happens before every answer to the model.
+pub async fn ask_while(
+    fixture: &Fixture,
+    consent: Consent,
+    meanwhile: impl Fn(),
+) -> (Result<Answered>, Vec<Question>, bool) {
     let (progress, mut events) = mpsc::channel(8);
     let (workspace, id) = (Arc::clone(&fixture.workspace), fixture.id.clone());
     let answer = tokio::spawn(async move {
@@ -58,6 +67,7 @@ pub async fn ask(fixture: &Fixture, consent: Consent) -> (Result<Answered>, Vec<
         match event {
             Progress::Asks { id, question } => {
                 questions.push(question);
+                meanwhile();
                 fixture.workspace.answer_chat(&id, consent).unwrap();
             }
             Progress::Changed => changed = true,

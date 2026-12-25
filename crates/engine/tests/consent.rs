@@ -281,3 +281,61 @@ async fn a_result_with_secrets_is_not_taken_over_unseen() {
     assert_eq!(accept.unwrap().state, State::Accepted);
     assert!(!tree.folder.exists());
 }
+
+#[tokio::test]
+async fn what_changed_after_the_question_is_asked_about_again() {
+    let all = Fixture::guarded().await;
+    all.holds("hold git add file.txt").await;
+    let repo = &all._kept.0;
+    repo.git(&["reset", "-q", "--hard"]);
+    for text in ["first\n", "second\n"] {
+        repo.write("file.txt", text);
+        repo.git(&["stash", "push", "-q"]);
+    }
+    let drop = wish(&repo.path, &["stash", "drop", "stash@{1}"]);
+    let (workspace, token) = (Arc::clone(&all.workspace), all.token());
+    let waiting = tokio::spawn(async move { workspace.git_wish(&token, drop).await });
+    let open = async |count: usize| {
+        for _ in 0..1000 {
+            let task = all.workspace.task(&all.project, &all.task).unwrap();
+            let asked = task.steps.iter().filter_map(|step| match step {
+                Step::Git { id, allowed, .. } => Some((id.clone(), *allowed)),
+                _ => None,
+            });
+            let asked: Vec<_> = asked.collect();
+            if asked.len() == count && asked[count - 1].1.is_none() {
+                return asked[count - 1].0.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("no question");
+    };
+    let first = open(1).await;
+    // Now another one is the second.
+    repo.write("file.txt", "third\n");
+    repo.git(&["stash", "push", "-q"]);
+    let agree = async |id: &str| {
+        let answer = all.workspace.answer_task(&all.project, &all.task, id, true);
+        answer.await.unwrap();
+    };
+    agree(&first).await;
+    let second = open(2).await;
+    assert!(!waiting.is_finished());
+    agree(&second).await;
+    assert!(matches!(
+        waiting.await.unwrap().unwrap(),
+        Verdict::Go { .. }
+    ));
+
+    // Nobody is asked about the folder of Git.
+    for args in [
+        &["mv", "file.txt", ".git/x"],
+        &["mv", "file.txt", "a/../.GIT/x"],
+    ] {
+        let verdict = all
+            .workspace
+            .git_wish(&all.token(), wish(&repo.path, args))
+            .await;
+        assert!(matches!(verdict.unwrap(), Verdict::No(why) if why.contains(".git")));
+    }
+}

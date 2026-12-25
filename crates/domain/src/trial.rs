@@ -8,11 +8,14 @@
 
 mod known;
 
+use crate::git_folder::{leads_there, names_repositories};
 use known::KNOWN;
 
 /// Any other name after `-s` is a program called `git-merge-<name>`.
 const STRATEGIES: [&str; 6] = ["octopus", "ort", "ours", "recursive", "resolve", "subtree"];
 const MOST_WORDS: usize = 2_000;
+/// What follows is a text. Of the letters, only `-m` has one.
+const WRITTEN: [&str; 4] = ["--author", "--date", "--message", "--trailer"];
 
 fn lists(all: &str, wanted: &str) -> bool {
     all.split(' ').any(|one| one == wanted)
@@ -23,6 +26,8 @@ fn lists(all: &str, wanted: &str) -> bool {
 pub struct Read<'a> {
     /// What is no option: names of files, branches and remotes.
     pub words: Vec<&'a str>,
+    /// Values of options that can be a path, and not what somebody writes.
+    pub values: Vec<&'a str>,
     pub options: Vec<&'a str>,
     pub letters: String,
 }
@@ -39,8 +44,17 @@ pub fn is_dry(name: &str, rest: &[String]) -> bool {
         })
 }
 
-/// `None` if there is anything in the command that is not on the list.
+/// `None` if there is anything in the command that is not on the list, or that
+/// leads into the folder of Git.
 pub fn read<'a>(name: &str, rest: &'a [String]) -> Option<Read<'a>> {
+    let found = parse(name, rest)?;
+    let mut paths = found.words.iter().chain(&found.values);
+    let stays_out = names_repositories(name) || !paths.any(|path| leads_there(path));
+    stays_out.then_some(found)
+}
+
+/// Only the options are looked at.
+pub(crate) fn parse<'a>(name: &str, rest: &'a [String]) -> Option<Read<'a>> {
     let known = KNOWN.iter().find(|known| lists(known.names, name))?;
     if rest.len() > MOST_WORDS {
         return None;
@@ -74,6 +88,9 @@ pub fn read<'a>(name: &str, rest: &'a [String]) -> Option<Read<'a>> {
             if option == "--strategy" && !STRATEGIES.contains(&value) {
                 return None;
             }
+            if !WRITTEN.contains(&option) {
+                found.values.push(value);
+            }
             continue;
         }
         for (at, letter) in word.char_indices().skip(1) {
@@ -90,6 +107,9 @@ pub fn read<'a>(name: &str, rest: &'a [String]) -> Option<Read<'a>> {
             };
             if letter == 's' && by_strategy && !STRATEGIES.contains(&value) {
                 return None;
+            }
+            if letter != 'm' {
+                found.values.push(value);
             }
             break;
         }
@@ -139,6 +159,8 @@ mod tests {
             "push -u origin HEAD",
             "push --force-with-lease=main:abc origin main",
             "apply -p1 a.patch",
+            "commit -m .git/x",
+            "mv a.git .gitignore",
         ] {
             assert!(read(line).is_some(), "{line}");
         }
@@ -177,6 +199,13 @@ mod tests {
             "add -p",
             "tag -s v1",
             "apply --unsafe-paths a.patch",
+            // Git keeps its own files there.
+            "mv a.txt .git/x",
+            "mv -- a.txt web/../.GIT/x",
+            "rm --cached .git/x",
+            "restore --pathspec-from-file=.git/x",
+            "apply --directory .git a.patch",
+            "commit -F .git/x",
             "checkout --recurse-submodules main",
             // These have no place on the list at all.
             "send-pack x",

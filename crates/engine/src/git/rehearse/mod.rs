@@ -6,12 +6,16 @@
 //! everything else is not rehearsed, before anything else happens with it. The
 //! copy only takes over settings that are known to be harmless, too.
 
+mod basis;
 mod contact;
 mod copy;
 mod moment;
+mod paths;
+mod seal;
 mod stage;
 
 pub(crate) use moment::stamp;
+pub use paths::Reach;
 
 use std::path::{Path, PathBuf};
 
@@ -49,10 +53,11 @@ pub struct Wish {
 }
 
 impl Git {
-    /// Whether a command is about this repository and not about another one.
-    pub async fn is_meant_by(&self, wish: &Wish) -> bool {
+    /// Where a command runs. `None` if it is about another repository.
+    pub async fn folder_of(&self, wish: &Wish) -> Option<PathBuf> {
         let options = parts(&wish.args).map_or(&[][..], |parts| parts.options);
-        self.place_in(options, &wish.folder).await.is_some()
+        let inside = self.place_in(options, &wish.folder).await?;
+        Some(self.path().join(inside))
     }
 
     /// `None` if the command is about another repository.
@@ -100,6 +105,10 @@ impl Git {
         if !self.goes_on_quietly().await? {
             return Ok(Some(still("starts_programs")));
         }
+        // Before anybody has agreed, nothing is written outside of the copy.
+        if self.reach(&self.path().join(&inside), &wish.args).await? != Reach::Project {
+            return Ok(Some(still("unfamiliar")));
+        }
         match operation {
             Effect::Does(Operation::Push) => {
                 return Ok(Some(self.rehearse_push(rest, before).await?));
@@ -134,9 +143,14 @@ impl Git {
         let at = stage.git.below(&inside);
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let quiet = [("GIT_LITERAL_PATHSPECS", "0")];
+        let sealed = stage.git.seal().await?;
         let output = at
             .execute(&words, Some(&wish.input), &quiet, Network::None)
             .await?;
+        if sealed.is_none() || stage.git.seal().await? != sealed {
+            tracing::warn!("a rehearsal has changed how Git works in its copy");
+            return Ok(Some(still("unfamiliar")));
+        }
         let after = stage.git.moment().await?;
         let mut rehearsal = self.outcome(stage, &before, after).await?;
         if !output.status.success() && rehearsal.conflicts.is_empty() {

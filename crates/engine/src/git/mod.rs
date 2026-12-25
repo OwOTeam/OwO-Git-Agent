@@ -48,7 +48,7 @@ pub use inspect::{CommitDetail, CommitRef, LogPage, LogQuery, Operation, Operati
 pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
 pub use leaks::Reachable;
 pub use past::Comparison;
-pub use rehearse::Wish;
+pub use rehearse::{Reach, Wish};
 pub use rewrite::{ResetMode, Unpublished};
 pub use rules::{Affected, NewRule, RuleChoice, RuleTrial};
 pub use run::git_version;

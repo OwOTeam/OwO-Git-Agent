@@ -40,7 +40,7 @@ const UNFINISHED: [&str; 12] = [
 ];
 
 /// Branches follow a remote only if it is known. Nothing can be reached there.
-fn is_harmless(name: &str) -> bool {
+pub(super) fn is_harmless(name: &str) -> bool {
     // These can name a way to merge, which is a program.
     let merges = name.ends_with(".mergeoptions") || matches!(name, "pull.twohead" | "pull.octopus");
     let known = !merges && SETTINGS.iter().any(|known| name.starts_with(known));

@@ -6,14 +6,16 @@ use std::time::Duration;
 
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::git_command::{Effect, Operation, effect, only_git, written};
+use owo_git_domain::proposal::IN_GIT_FOLDER;
 use owo_git_domain::rehearsal::{Rehearsal, Traces};
 use owo_git_domain::task::{Permission, State, Step};
 use tokio::sync::oneshot;
+use tokio::time::Instant;
 
 use super::super::{Workspace, lock};
-use super::live::Live;
+use super::live::{Basis, Live};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, Wish};
+use crate::git::{Git, Reach, Wish};
 
 /// Programs that run a command for an agent give up after two minutes. Then
 /// the agent repeats the command, and waits for the same question.
@@ -60,7 +62,13 @@ impl Workspace {
         let git = Git::new(folder);
         // What an agent does elsewhere, such as in the folder of a test, is not
         // rehearsed. But nothing that was promised to be asked about is left out.
-        let here = git.is_meant_by(&wish).await;
+        let inside = git.folder_of(&wish).await;
+        let here = inside.is_some();
+        let folder = inside.as_ref().unwrap_or(&wish.folder);
+        if git.reach(folder, &wish.args).await? == Reach::GitFolder {
+            return Ok(Verdict::No(IN_GIT_FOLDER));
+        }
+        let operation = git.operation_of(&wish.args, operation).await;
         // Secrets are a reason to ask even if the user does not want to be asked
         // about this kind of command.
         let secrets = if here {
@@ -69,7 +77,7 @@ impl Workspace {
             None
         };
         if owed || secrets.is_some() || (here && self.settings().rehearse.wants(operation)) {
-            let ask = self.ask_about_wish(&live, &git, operation, &wish, secrets);
+            let ask = self.ask_about_wish(&live, &git, operation, &wish, (here, secrets));
             let verdict = ask.await?;
             if !matches!(verdict, Verdict::Go { .. }) {
                 return Ok(verdict);
@@ -87,34 +95,71 @@ impl Workspace {
         git: &Git,
         operation: Operation,
         wish: &Wish,
-        secrets: Option<Traces>,
+        (here, secrets): (bool, Option<Traces>),
     ) -> Result<Verdict> {
         let id = name_of(wish);
-        // The same command again: the answer may have come in between.
-        if let Some(allowed) = live.take_decision(&id) {
-            return Ok(verdict(allowed));
-        }
-        let answer = match live.wait_again(&id) {
-            Some(answer) => answer,
-            None => {
-                let rehearsal = git.rehearse_wish(wish).await?;
-                let mut rehearsal = rehearsal.unwrap_or_else(|| Rehearsal {
-                    unknown: Some("elsewhere".to_owned()),
-                    ..Rehearsal::default()
-                });
-                rehearsal.secrets = secrets;
-                live.ask_git(&id, operation, &written(&wish.args), rehearsal)?
-            }
+        let until = Instant::now() + PATIENCE;
+        let project = live.project();
+        // What the user agrees to: the command, and what it does.
+        let look = async |secrets: Option<Traces>| -> Result<Basis> {
+            let state = match here {
+                true => git.basis(operation, &wish.args).await?,
+                false => String::new(),
+            };
+            Ok((state, secrets))
         };
-        Ok(match tokio::time::timeout(PATIENCE, answer).await {
-            Ok(Ok(allowed)) => {
-                live.take_decision(&id);
-                verdict(allowed)
+        let mut known = Some(secrets);
+        loop {
+            // The same command again: the answer may have come in between.
+            let decided = match live.take_decision(&id) {
+                Some(allowed) => Some(allowed),
+                None => {
+                    let answer = match live.wait_again(&id) {
+                        Some(answer) => answer,
+                        None => {
+                            let secrets = match known.take() {
+                                Some(secrets) => secrets,
+                                None => self.traces(&project, git, wish).await,
+                            };
+                            let basis = look(secrets.clone()).await?;
+                            let rehearsal = git.rehearse_wish(wish).await?;
+                            let mut rehearsal = rehearsal.unwrap_or_else(|| Rehearsal {
+                                unknown: Some("elsewhere".to_owned()),
+                                ..Rehearsal::default()
+                            });
+                            rehearsal.secrets = secrets;
+                            lock(&live.shown).insert(id.clone(), basis);
+                            live.ask_git(&id, operation, &written(&wish.args), rehearsal)?
+                        }
+                    };
+                    match tokio::time::timeout_at(until, answer).await {
+                        Ok(Ok(allowed)) => {
+                            live.take_decision(&id);
+                            Some(allowed)
+                        }
+                        // The task was stopped.
+                        Ok(Err(_)) => return Ok(Verdict::No("The user stopped the task.")),
+                        Err(_) => None,
+                    }
+                }
+            };
+            let Some(allowed) = decided else {
+                return Ok(Verdict::Wait);
+            };
+            let shown = lock(&live.shown).remove(&id);
+            if !allowed {
+                return Ok(verdict(false));
             }
-            // The task was stopped.
-            Ok(Err(_)) => Verdict::No("The user stopped the task."),
-            Err(_) => Verdict::Wait,
-        })
+            let secrets = match here {
+                true => self.traces(&project, git, wish).await,
+                false => None,
+            };
+            if !here || shown == Some(look(secrets).await?) {
+                return Ok(verdict(true));
+            }
+            // Something else happened meanwhile, and the command would do
+            // something else now. So it is another question.
+        }
     }
 
     /// The question about a rehearsal says more than the one about a command,

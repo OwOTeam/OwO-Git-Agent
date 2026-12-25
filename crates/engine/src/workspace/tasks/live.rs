@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use owo_git_domain::board::Agent;
+use owo_git_domain::rehearsal::Traces;
 use owo_git_domain::task::{
     Check, Outcome, Permission, State, Step, cut_off, finish, settle, without_folder,
 };
@@ -65,6 +66,9 @@ pub struct Tree {
     pub branch: String,
 }
 
+/// What a command depends on, and the secrets in it.
+pub(super) type Basis = (String, Option<Traces>);
+
 pub struct Live {
     pub task: Mutex<Task>,
     file: PathBuf,
@@ -75,6 +79,8 @@ pub struct Live {
     saved: Mutex<Instant>,
     /// Answers about Git that nobody has picked up yet.
     decided: Mutex<HashMap<String, bool>>,
+    /// What the project was like when a question about Git was shown.
+    pub(super) shown: Mutex<HashMap<String, Basis>>,
     /// Where the agent works. Left out of what it reports.
     place: Mutex<String>,
     /// Our stand-in for `git` has spoken, so the shell of the agent finds it.
@@ -94,6 +100,7 @@ impl Live {
             waiting: Mutex::default(),
             saved: Mutex::new(Instant::now()),
             decided: Mutex::default(),
+            shown: Mutex::default(),
             place: Mutex::default(),
             is_guarded: AtomicBool::default(),
             owed: Mutex::default(),
@@ -119,6 +126,7 @@ impl Live {
             waiting: Mutex::default(),
             saved: Mutex::new(Instant::now()),
             decided: Mutex::default(),
+            shown: Mutex::default(),
             place: Mutex::default(),
             is_guarded: AtomicBool::default(),
             owed: Mutex::default(),

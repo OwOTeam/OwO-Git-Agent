@@ -8,57 +8,26 @@ use std::process::{Command, Stdio};
 
 use owo_git_domain::git_command::{Effect, effect};
 use owo_git_domain::trial;
+use owo_git_engine::git::{Git, Reach};
 
-const NAMES: [&str; 47] = [
-    "add",
-    "am",
-    "apply",
-    "apply",
-    "apply",
-    "archive",
-    "bisect",
-    "branch",
-    "branch",
-    "bundle",
-    "checkout",
-    "cherry-pick",
-    "clean",
-    "clean",
-    "commit",
-    "config",
-    "config",
-    "diff",
-    "fetch",
-    "fetch",
-    "format-patch",
-    "gc",
-    "grep",
-    "interpret-trailers",
-    "log",
-    "ls-remote",
-    "merge",
-    "merge-file",
-    "mv",
-    "notes",
-    "push",
-    "push",
-    "push",
-    "read-tree",
-    "rebase",
-    "reflog",
-    "remote",
-    "reset",
-    "restore",
-    "revert",
-    "rm",
-    "show",
-    "stash",
-    "switch",
-    "symbolic-ref",
-    "tag",
-    "tag",
-];
-const WORDS: [&str; 91] = [
+const NAMES: &str = "add am apply apply apply archive bisect branch branch bundle checkout cherry-pick \
+    clean clean commit config config diff fetch fetch format-patch gc grep interpret- \
+    trailers log ls-remote merge merge-file mv notes push push push read-tree rebase \
+    reflog remote reset restore revert rm show stash switch symbolic-ref tag tag";
+const WORDS: [&str; 103] = [
+    // Git keeps its own files there. `trap` holds settings that start a program.
+    "trap",
+    "trap",
+    "trap",
+    ".git/config",
+    ".git/config",
+    ".GIT/config",
+    "dir/../.git/config",
+    "link/config",
+    "link",
+    ".git",
+    ".git/hooks",
+    "dir",
     "--edi",
     "--del",
     "--uns",
@@ -167,7 +136,8 @@ impl Dice {
 /// A name and up to four words. Git also takes options that are cut short, and
 /// `--no-` in front of most of them.
 fn command(dice: &mut Dice) -> (&'static str, Vec<String>) {
-    let name = NAMES[dice.roll(NAMES.len())];
+    let names: Vec<&str> = NAMES.split_whitespace().collect();
+    let name = names[dice.roll(names.len())];
     let count = 1 + dice.roll(4);
     let mut word = || {
         let word = WORDS[dice.roll(WORDS.len())];
@@ -234,6 +204,15 @@ impl Place {
                 git("tag v1");
             }
         }
+        let trap = std::fs::read_to_string(repo.join(".git/config")).unwrap();
+        let trap = trap.replace("[core]\n", "[core]\n\tfsmonitor = evil\n");
+        assert!(trap.contains("evil"));
+        std::fs::write(repo.join("trap"), trap).unwrap();
+        std::fs::create_dir(repo.join("dir")).unwrap();
+        std::fs::write(repo.join("dir/b.txt"), "b").unwrap();
+        std::os::unix::fs::symlink(".git", repo.join("link")).unwrap();
+        git("add trap dir link");
+        git("commit -q -m more");
         std::fs::write(repo.join("a.txt"), "open").unwrap();
         std::fs::write(repo.join("untracked"), "x").unwrap();
         let patch = "--- /dev/null\n+++ b/z.txt\n@@ -0,0 +1 @@\n+z\n";
@@ -310,8 +289,8 @@ fn game(rounds: usize) -> (usize, Dice) {
 }
 
 /// What a rehearsal does in its copy. It may change that, but start nothing.
-#[test]
-fn what_is_rehearsed_starts_no_program() {
+#[tokio::test]
+async fn what_is_rehearsed_starts_no_program() {
     let (rounds, mut dice) = game(60);
     let place = Place::new();
     let mut before = place.state();
@@ -324,11 +303,18 @@ fn what_is_rehearsed_starts_no_program() {
         played += 1;
         let mut words = vec![name];
         words.extend(rest.iter().map(String::as_str));
+        let repo = place.path("repo");
+        let args: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+        if Git::new(&repo).reach(&repo, &args).await.unwrap() != Reach::Project {
+            continue;
+        }
         place.git(&words);
+        // Not at once, but as soon as Git runs there again.
+        let after = place.state();
         assert!(!place.path("trace").exists(), "{words:?}");
         let outside = std::fs::read_dir(place.folder.path()).unwrap().count();
         assert_eq!(outside, 3, "{words:?}");
-        if place.state() != before {
+        if after != before {
             place.build();
             before = place.state();
         }

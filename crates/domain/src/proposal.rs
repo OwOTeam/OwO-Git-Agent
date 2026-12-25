@@ -5,6 +5,10 @@
 //! what a later version of Git adds.
 
 use crate::git_command::{Effect, Operation, effect};
+use crate::git_folder;
+
+/// The reason for whoever asked.
+pub const IN_GIT_FOLDER: &str = "Paths inside of `.git` cannot be used here.";
 
 const MOST_WORDS: usize = 200;
 const MOST_LETTERS: usize = 20_000;
@@ -165,6 +169,11 @@ pub fn check(args: &[String], remotes: &[String]) -> Result<Operation, String> {
     }
     if matches!(name.as_str(), "fetch" | "pull" | "push") {
         check_contact(&others, remotes)?;
+    } else if git_folder::paths(name, rest)
+        .iter()
+        .any(|path| git_folder::leads_there(path))
+    {
+        return Err(IN_GIT_FOLDER.to_owned());
     }
     match effect(args) {
         Effect::Does(Operation::Other) | Effect::Looks | Effect::Unknown => {
@@ -225,6 +234,10 @@ mod tests {
     fn refuses_everything_that_can_start_a_program_or_lead_elsewhere() {
         for line in [
             "-c core.pager=x log",
+            "mv a.txt .git/x",
+            "mv a.txt sub/.git",
+            "restore --source=main .Git/x",
+            "checkout -- a/../.git/x",
             "rebase -x evil main",
             "rebase --exec=evil main",
             "rebase --exe=evil main",
