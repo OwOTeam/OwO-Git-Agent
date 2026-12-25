@@ -13,6 +13,8 @@ export type Tool =
   | { kind: 'steps'; project: Project }
   /** What takes up space on the disk. */
   | { kind: 'storage'; project: Project }
+  /** Which packages of other people it uses. */
+  | { kind: 'packages'; project: Project }
   /** All folders of the repository. */
   | { kind: 'trees'; project: Project }
   /** Makes another one. `first` is what was chosen before. */

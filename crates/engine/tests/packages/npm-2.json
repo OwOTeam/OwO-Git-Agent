@@ -1,0 +1,24 @@
+{
+  "name": "tool",
+  "version": "1.0.0",
+  "lockfileVersion": 2,
+  "requires": true,
+  "packages": {
+    "": { "name": "tool", "version": "1.0.0", "dependencies": { "chalk": "^4.1.2" } },
+    "node_modules/ansi-styles": {
+      "version": "4.3.0",
+      "resolved": "https://registry.npmjs.org/ansi-styles/-/ansi-styles-4.3.0.tgz",
+      "dependencies": { "color-convert": "^2.0.1" }
+    },
+    "node_modules/chalk": {
+      "version": "4.1.2",
+      "resolved": "https://registry.npmjs.org/chalk/-/chalk-4.1.2.tgz",
+      "license": "MIT",
+      "dependencies": { "ansi-styles": "^4.1.0" }
+    }
+  },
+  "dependencies": {
+    "ansi-styles": { "version": "4.3.0", "requires": { "color-convert": "^2.0.1" } },
+    "chalk": { "version": "4.1.2", "requires": { "ansi-styles": "^4.1.0" } }
+  }
+}

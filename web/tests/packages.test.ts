@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import type { Package, PackageGroup, PackagesView } from '../src/api/packages';
+import { addUp, nextStep, noLicences, search, systemNames } from '../src/lib/packages';
+
+const one = (name: string, more: Partial<Package> = {}): Package => ({
+  name,
+  version: '1.0.0',
+  licence: 'MIT',
+  direct: false,
+  only_dev: false,
+  script: false,
+  asked: [],
+  aliases: [],
+  origin: 'registry',
+  systems: { only: [], except: [] },
+  ...more,
+});
+
+const group = (folder: string, packages: Package[], more: Partial<PackageGroup> = {}): PackageGroup => ({
+  kind: 'npm',
+  folder,
+  files: [],
+  direct: packages.filter((item) => item.direct).length,
+  brought: packages.filter((item) => !item.direct).length,
+  own: 0,
+  packages,
+  left_out: 0,
+  troubles: [],
+  ...more,
+});
+
+const view = (groups: PackageGroup[], more: Partial<PackagesView> = {}): PackagesView => ({
+  groups,
+  others: [],
+  bare: 0,
+  cut: false,
+  ...more,
+});
+
+describe('packages', () => {
+  const web = group('web', [one('react', { direct: true }), one('scheduler'), one('@types/react')]);
+  const tool = group('tool', [one('lodash', { direct: true, aliases: ['old-lodash'] })]);
+
+  it('adds up all groups, and says when something is missing', () => {
+    expect(addUp(view([web, tool]))).toEqual({ direct: 2, brought: 2, partly: false });
+    const trouble = { path: 'a', code: 'packages_unreadable', detail: '1' };
+    expect(addUp(view([web, group('a', [], { troubles: [trouble] })])).partly).toBe(true);
+    expect(addUp(view([web], { cut: true })).partly).toBe(true);
+    // Another language is no reason to say that there are no packages.
+    expect(addUp(view([], { others: [{ name: 'Go', files: ['go.mod'], count: 1 }] })).partly).toBe(true);
+  });
+
+  it('counts what is too much for the list, too', () => {
+    expect(addUp(view([group('web', [], { direct: 3, brought: 40_000, left_out: 40_003 })])).brought).toBe(40_000);
+  });
+
+  it('finds names by their parts, also the ones the project uses', () => {
+    const names = (text: string) =>
+      search([web, tool], text).map((hits) => [hits.group.folder, ...[...hits.direct, ...hits.brought].map((item) => item.name)]);
+    expect(names('REACT')).toEqual([['web', 'react', '@types/react']]);
+    expect(names('react types')).toEqual([['web', '@types/react']]);
+    expect(names('old')).toEqual([['tool', 'lodash']]);
+    expect(names('nothing')).toEqual([]);
+    // Without a search, a group with nothing in it stays.
+    expect(search([group('empty', [])], ' ')).toHaveLength(1);
+  });
+
+  it('says once what nobody knows about any of them', () => {
+    const unknown = [one('serde', { licence: null }), one('syn', { licence: null })];
+    expect(noLicences(group('', unknown))).toBe(true);
+    expect(noLicences(group('', [...unknown, one('itoa')]))).toBe(false);
+  });
+
+  it('names systems as people know them', () => {
+    expect(systemNames(['macos', 'windows', 'plan9'])).toBe('macOS, Windows, plan9');
+  });
+
+  it('shows more in steps, but not more than there is', () => {
+    expect(nextStep(50, 384, 200)).toBe(250);
+    expect(nextStep(250, 384, 200)).toBe(384);
+  });
+});

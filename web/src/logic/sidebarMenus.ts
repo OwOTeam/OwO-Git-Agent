@@ -9,6 +9,7 @@ import {
   FolderTree,
   KeyRound,
   ListTree,
+  Package,
   Pencil,
   Pin,
   PinOff,
@@ -156,6 +157,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
       ? { label: t('submodules.title'), icon: Boxes, run: () => tools.open({ kind: 'submodules', project }) }
       : { label: t('submodules.add'), icon: Boxes, run: () => tools.open({ kind: 'new_submodule', project }) },
     { label: t('storage.title'), icon: ChartPie, run: () => tools.open({ kind: 'storage', project }) },
+    { label: t('packages.title'), icon: Package, run: () => tools.open({ kind: 'packages', project }) },
     { label: t('leaks.title'), icon: KeyRound, run: () => tools.open({ kind: 'leaks', project }) },
     { label: t('ignore.title'), icon: EyeOff, run: () => tools.open({ kind: 'ignore', project }) },
     { label: t('project.settings'), icon: Settings2, run: () => onEdit(project) },

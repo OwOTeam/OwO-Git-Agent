@@ -27,6 +27,7 @@ pub mod leaks;
 pub mod logo;
 pub mod media;
 pub mod model;
+pub mod packages;
 pub mod picture;
 pub mod plan;
 pub mod prices;

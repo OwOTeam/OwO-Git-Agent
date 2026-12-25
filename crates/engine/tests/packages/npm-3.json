@@ -1,0 +1,113 @@
+{
+  "name": "shop",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "shop",
+      "workspaces": ["packages/*"],
+      "dependencies": { "react": "^19.0.0", "old-lodash": "npm:lodash@^3.10.0", "is-odd": "github:jonschlinkert/is-odd", "@shop/till": "*" },
+      "devDependencies": { "esbuild": "^0.25.0", "chokidar": "^3.6.0" }
+    },
+    "node_modules/@esbuild/darwin-arm64": {
+      "version": "0.25.12",
+      "resolved": "https://registry.npmjs.org/@esbuild/darwin-arm64/-/darwin-arm64-0.25.12.tgz",
+      "cpu": ["arm64"],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": ["darwin"],
+      "engines": { "node": ">=18" }
+    },
+    "node_modules/@esbuild/win32-x64": {
+      "version": "0.25.12",
+      "resolved": "https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.25.12.tgz",
+      "cpu": ["x64"],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": ["win32"],
+      "engines": { "node": ">=18" }
+    },
+    "node_modules/@shop/till": {
+      "resolved": "packages/till",
+      "link": true
+    },
+    "node_modules/chokidar": {
+      "version": "3.6.0",
+      "resolved": "https://registry.npmjs.org/chokidar/-/chokidar-3.6.0.tgz",
+      "dev": true,
+      "license": "MIT",
+      "dependencies": { "glob-parent": "~5.1.2" },
+      "optionalDependencies": { "fsevents": "~2.3.2" }
+    },
+    "node_modules/esbuild": {
+      "version": "0.25.12",
+      "resolved": "https://registry.npmjs.org/esbuild/-/esbuild-0.25.12.tgz",
+      "dev": true,
+      "hasInstallScript": true,
+      "license": "MIT",
+      "bin": { "esbuild": "bin/esbuild" },
+      "optionalDependencies": { "@esbuild/darwin-arm64": "0.25.12", "@esbuild/win32-x64": "0.25.12" }
+    },
+    "node_modules/fsevents": {
+      "version": "2.3.3",
+      "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+      "dev": true,
+      "hasInstallScript": true,
+      "license": "MIT",
+      "optional": true,
+      "os": ["darwin"]
+    },
+    "node_modules/glob-parent": {
+      "version": "5.1.2",
+      "resolved": "https://registry.npmjs.org/glob-parent/-/glob-parent-5.1.2.tgz",
+      "dev": true,
+      "license": "ISC"
+    },
+    "node_modules/is-odd": {
+      "version": "3.0.1",
+      "resolved": "git+ssh://git@github.com/jonschlinkert/is-odd.git#1f1a0d2f2ad3a3a8e8b3e6e4d4c4e9b2d2b7d0a1",
+      "license": "MIT",
+      "dependencies": { "is-number": "^6.0.0" }
+    },
+    "node_modules/is-number": {
+      "version": "6.0.0",
+      "resolved": "https://registry.npmjs.org/is-number/-/is-number-6.0.0.tgz"
+    },
+    "node_modules/lodash": {
+      "version": "4.17.21",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+      "license": "MIT"
+    },
+    "node_modules/ms": {
+      "version": "2.1.3",
+      "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+      "license": "MIT"
+    },
+    "node_modules/old-lodash": {
+      "name": "lodash",
+      "version": "3.10.1",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-3.10.1.tgz",
+      "license": "MIT"
+    },
+    "node_modules/react": {
+      "version": "19.2.0",
+      "resolved": "https://registry.npmjs.org/react/-/react-19.2.0.tgz",
+      "license": "MIT",
+      "engines": { "node": ">=0.10.0" }
+    },
+    "packages/till": {
+      "name": "@shop/till",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "dependencies": { "lodash": "^4.17.21", "ms": "2.0.0" },
+      "peerDependencies": { "react": ">=18", "vue": "^3.0.0" }
+    },
+    "packages/till/node_modules/ms": {
+      "version": "2.0.0",
+      "resolved": "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz",
+      "license": "MIT"
+    }
+  }
+}

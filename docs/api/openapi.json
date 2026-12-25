@@ -7794,6 +7794,37 @@
     }
    }
   },
+  "/projects/{id}/packages": {
+   "get": {
+    "summary": "Which packages of other people the project uses, from its own files. Starts no program except Git and contacts nobody",
+    "operationId": "getProjectsPackages",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Packages"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/trees": {
    "get": {
     "summary": "All folders of the repository, the main one first",
@@ -19608,6 +19639,253 @@
      "rest_files": {
       "type": "integer",
       "minimum": 0
+     }
+    }
+   },
+   "Packages": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "groups",
+     "others",
+     "bare",
+     "cut"
+    ],
+    "properties": {
+     "groups": {
+      "type": "array",
+      "description": "One for every lock file with the manifests that belong to it, and for every manifest without one",
+      "items": {
+       "$ref": "#/components/schemas/PackageGroup"
+      }
+     },
+     "others": {
+      "type": "array",
+      "description": "Files of package managers that cannot be read yet",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "name",
+        "files",
+        "count"
+       ],
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Such as `Go`"
+        },
+        "files": {
+         "type": "array",
+         "description": "At most 20",
+         "items": {
+          "type": "string"
+         }
+        },
+        "count": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      }
+     },
+     "bare": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Manifests that ask for nothing"
+     },
+     "cut": {
+      "type": "boolean",
+      "description": "There are more manifests than are read"
+     }
+    }
+   },
+   "PackageGroup": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "folder",
+     "files",
+     "direct",
+     "brought",
+     "own",
+     "packages",
+     "left_out",
+     "troubles"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "npm",
+       "cargo"
+      ]
+     },
+     "folder": {
+      "type": "string",
+      "description": "Relative to the project, and empty for the project itself"
+     },
+     "files": {
+      "type": "array",
+      "description": "What was read, the manifest of the folder first",
+      "items": {
+       "type": "string"
+      }
+     },
+     "direct": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many the project asks for"
+     },
+     "brought": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many came along with these"
+     },
+     "own": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Parts of the project itself. They are not in `packages`"
+     },
+     "packages": {
+      "type": "array",
+      "description": "The ones the project asks for first, then by name and version. The same version in several places is one entry",
+      "items": {
+       "$ref": "#/components/schemas/Package"
+      }
+     },
+     "left_out": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Counted above, but not in `packages`: a project has at most 20,000 in the answer"
+     },
+     "troubles": {
+      "type": "array",
+      "description": "Files that could not be used. The other groups are complete all the same",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "code",
+        "detail"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "code": {
+         "type": "string",
+         "description": "Name of an error, such as `packages_unreadable`, `packages_unsupported`, `packages_no_lock`, `bad_path` for a link, or `too_large`"
+        },
+        "detail": {
+         "type": "string",
+         "description": "The line for `packages_unreadable`, what wrote the file for `packages_unsupported`"
+        }
+       }
+      }
+     }
+    }
+   },
+   "Package": {
+    "type": "object",
+    "description": "`null` always means that the files do not say it",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "version",
+     "licence",
+     "direct",
+     "only_dev",
+     "script",
+     "asked",
+     "aliases",
+     "origin",
+     "systems"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The one in use"
+     },
+     "licence": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "direct": {
+      "type": "boolean",
+      "description": "The project asks for it itself"
+     },
+     "only_dev": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Needed to work on the project, but no part of what comes out"
+     },
+     "script": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Runs a program of its own while it is installed"
+     },
+     "asked": {
+      "type": "array",
+      "description": "What the project asks for, such as `^1.2`. Addresses are left out",
+      "items": {
+       "type": "string"
+      }
+     },
+     "aliases": {
+      "type": "array",
+      "description": "What the project calls it, if that is another name",
+      "items": {
+       "type": "string"
+      }
+     },
+     "origin": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "registry",
+       "git",
+       "file",
+       null
+      ]
+     },
+     "systems": {
+      "type": "object",
+      "description": "Such as `windows`, `macos` or `linux`. Everywhere, if both are empty",
+      "additionalProperties": false,
+      "required": [
+       "only",
+       "except"
+      ],
+      "properties": {
+       "only": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "except": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
      }
     }
    },

@@ -9,6 +9,7 @@ import { Reason } from '../ignore/Reason';
 import { Rules } from '../ignore/Rules';
 import { Leaks } from '../leaks/Leaks';
 import { PackWindow } from '../pack/PackWindow';
+import { Packages } from '../packages/Packages';
 import { QueueWindow } from '../queue/QueueWindow';
 import { Secrets } from '../secrets/Secrets';
 import { Storage } from '../storage/Storage';
@@ -76,6 +77,12 @@ export function Tools() {
       return (
         <Window title={`${t('storage.title')} · ${project.name}`} wide onClose={close}>
           <Storage project={project} />
+        </Window>
+      );
+    case 'packages':
+      return (
+        <Window title={`${t('packages.title')} · ${project.name}`} wide onClose={close}>
+          <Packages project={project} />
         </Window>
       );
     case 'trees':

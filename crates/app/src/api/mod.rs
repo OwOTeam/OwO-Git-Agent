@@ -20,6 +20,7 @@ mod lists;
 mod logo;
 mod mcp;
 mod names;
+mod packages;
 mod past;
 mod pictures;
 mod program;
@@ -121,6 +122,7 @@ pub fn router(app: App) -> Router {
         .merge(forecast::routes())
         .merge(leaks::routes())
         .merge(history::routes())
+        .merge(packages::routes())
         .merge(past::routes())
         .merge(program::routes())
         .merge(queue::routes())

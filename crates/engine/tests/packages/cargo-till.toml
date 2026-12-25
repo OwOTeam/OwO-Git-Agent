@@ -1,0 +1,13 @@
+[package]
+name = "till"
+version = "0.1.0"
+
+[dependencies]
+json = { workspace = true }
+semver = { git = "https://github.com/dtolnay/semver" }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+insta = { version = "1", default-features = false }

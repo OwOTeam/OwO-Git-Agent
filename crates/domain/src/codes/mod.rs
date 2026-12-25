@@ -7,6 +7,7 @@
 
 mod kept;
 mod local;
+mod packages;
 mod project;
 mod rules;
 mod service;
@@ -68,6 +69,7 @@ pub fn all() -> impl Iterator<Item = &'static Code> {
         project::CODES,
         kept::CODES,
         rules::CODES,
+        packages::CODES,
         service::CODES,
     ];
     parts.into_iter().flatten()

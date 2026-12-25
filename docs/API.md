@@ -145,6 +145,7 @@
 | `GET /contributors` | `{ people, others, commits }`，每个人带每周的数字，最多 100 人 |
 | `GET /storage` | 重新统计占用的空间：总量、按 Git 的四种身份、所在磁盘、最大的 50 个文件、同一仓库的其他工作树、第一层文件夹 |
 | `GET /storage/folder?path=` | 上次统计时某个文件夹里的内容，最多 40 项，其余合计 |
+| `GET /packages` | 项目用到的依赖包，只读项目里的文件，不联网：每个锁文件一组，写明名称、版本、许可、直接用还是带进来的、是不是只在开发时用、安装时会不会运行脚本；`null` 表示文件里没有写。读不了的文件在 `troubles`，还不支持的在 `others` |
 | `GET /trees` | 同一仓库的全部工作目录，主文件夹在最前：路径、分支、改动的文件数、锁定的原因、是不是任务建的、文件夹还在不在 |
 | `POST /trees` | `{ folder, start }` → 新的工作目录。`start` 是 `{ of: "branch", name, remote }`、`{ of: "new", name, start }` 或 `{ of: "commit", commit }` |
 | `GET /trees/suggestion?branch=` | `{ folder }`：主文件夹旁边一个还不存在的位置 |

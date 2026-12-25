@@ -13,6 +13,17 @@ impl Git {
     /// Files that Git tracks or would track. The second value is true if there
     /// are more than `limit`.
     pub async fn files(&self, folder: &str, limit: usize) -> Result<(Vec<String>, bool)> {
+        self.files_where(folder, limit, |_| true).await
+    }
+
+    /// Only the files that are wanted, by their path. The others do not count
+    /// for the limit, and nobody looks whether they are still there.
+    pub async fn files_where(
+        &self,
+        folder: &str,
+        limit: usize,
+        wanted: fn(&str) -> bool,
+    ) -> Result<(Vec<String>, bool)> {
         let mut args = vec![
             "ls-files",
             "-z",
@@ -28,7 +39,8 @@ impl Git {
         let output = self.run(&args).await?;
         let text = String::from_utf8_lossy(&output);
         let mut names: Vec<String> = Vec::new();
-        for name in text.split('\0').filter(|name| !name.is_empty()) {
+        let all = text.split('\0').filter(|name| !name.is_empty());
+        for name in all.filter(|name| wanted(name)) {
             // Deleted files are still tracked; submodules are folders.
             let info = self.path().join(name).symlink_metadata();
             if !info.is_ok_and(|info| info.is_file()) {

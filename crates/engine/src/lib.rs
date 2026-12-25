@@ -19,6 +19,7 @@ mod keyed;
 pub mod ledger;
 pub mod mcp;
 pub mod measure;
+pub mod packages;
 mod pictures;
 pub mod queue;
 pub mod skills;
