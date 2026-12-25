@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { HubRules } from './hub-rules';
 import { Repo, type World } from './world';
 
 export interface Reply {
@@ -30,6 +31,7 @@ export class Hub {
   readme: string | null = null;
   /** What is different about the repository. */
   details: Record<string, unknown> = {};
+  readonly rules = new HubRules();
 
   answer(call: string, body: string, url: string): Reply | undefined {
     this.calls.push(`${call} ${body.length < 2000 ? body : ''}`);
@@ -56,7 +58,7 @@ export class Hub {
     if (path === '/contents/docs/plan.svg') {
       return { body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="teal"/></svg>' };
     }
-    return this.actions(method!, path, url) ?? this.publishing(method!, path, body, url) ?? this.changes(method!, path, body);
+    return this.rules.answer(method!, path) ?? this.actions(method!, path, url) ?? this.publishing(method!, path, body, url) ?? this.changes(method!, path, body);
   }
 
   private repository() {
@@ -162,6 +164,7 @@ export class Hub {
   private graphql(body: string): Reply {
     const repository = (part: object) => ({ body: { data: { repository: part } } });
     const { query, variables } = JSON.parse(body);
+    if (query.includes('refUpdateRule')) return this.rules.graphql(variables);
     if (query.startsWith('mutation')) return { body: { data: { markPullRequestReadyForReview: { pullRequest: { number: 13 } } } } };
     const talk = { nodes: this.comments.map((text) => ({ author: { login: 'ann' }, body: text, createdAt: TIME, url: 'https://github.com/x' })) };
     const page = <T,>(nodes: T[]) => ({ totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes });

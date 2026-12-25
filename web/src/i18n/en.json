@@ -2457,6 +2457,7 @@
   "error.picture_refused": "This address is not on the internet, so it is not opened",
   "error.picture_unreachable": "The website did not give the picture",
   "error.picture_unusable": "This is no picture, or it is too large",
+  "error.branch_rules_plan": "Private repositories need a paid GitHub plan for branch protection.",
   "error.mcp_program_missing": "This program was not found. Check the command.",
   "error.unknown_mcp_server": "The MCP server is no longer on the list",
   "error.queue_busy": "Another program is holding the queue and does not answer. Try again in a moment.",

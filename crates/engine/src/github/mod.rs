@@ -2,6 +2,7 @@
 //! releases, issues and pull requests. See ADR-0013.
 
 mod actions;
+mod classic;
 mod issues;
 mod keys;
 mod login;
@@ -10,6 +11,7 @@ mod pulls;
 mod readme;
 mod releases;
 mod repos;
+mod rulesets;
 mod standing;
 
 use std::time::Duration;
@@ -18,6 +20,7 @@ use reqwest::{Client, Method, RequestBuilder, Response};
 use serde_json::{Value, json};
 
 pub use actions::{Job, JobLog, Run, RunDetail, RunPage, RunState, Step, Workflow};
+pub use classic::Protected;
 pub use issues::{
     Comment, IssueDetail, IssueEntry, IssuePage, IssueState, ListState, NewIssue, Verb,
 };
@@ -33,6 +36,7 @@ pub use releases::{Asset, Release, ReleaseNotes, ReleasePage, ReleaseText};
 pub use repos::{NewRepository, Owner, Repository};
 /// What an uploaded file is passed on as.
 pub use reqwest::Body;
+pub use rulesets::{ActiveSet, Rest, RestingSet};
 pub use standing::{Relation, Standing};
 
 use crate::error::{EngineError, Result};
@@ -115,6 +119,11 @@ impl GitHub {
     /// Returns `data`. Some parts can be missing because the token may not see
     /// them, so an error counts only if there is no repository at all.
     async fn graphql(&self, query: &str, variables: Value) -> Result<Value> {
+        Ok(self.graphql_with_gaps(query, variables).await?.0)
+    }
+
+    /// Also whether something is missing in it.
+    async fn graphql_with_gaps(&self, query: &str, variables: Value) -> Result<(Value, bool)> {
         let question = json!({ "query": query, "variables": variables });
         let request = self.request(Method::POST, "/graphql").json(&question);
         let mut answer = self.read(request).await?;
@@ -131,7 +140,8 @@ impl GitHub {
             };
             return Err(EngineError::new(code, text(&error["message"])));
         }
-        Ok(answer["data"].take())
+        let gaps = !error.is_null();
+        Ok((answer["data"].take(), gaps))
     }
 }
 

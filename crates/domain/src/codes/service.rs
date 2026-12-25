@@ -219,4 +219,9 @@ pub(super) const CODES: &[Code] = &[
         "picture_unusable",
         "This is no picture, or it is too large",
     ),
+    code(
+        40_901,
+        "branch_rules_plan",
+        "The plan on GitHub does not include rules for branches",
+    ),
 ];

@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  useBranchRules,
   useForecast,
   useHelpers,
   useIgnoreRules,
@@ -371,6 +372,7 @@ async function useGitHub(on: On, outside: Outside) {
   await on('get', '/github/issues', { state: 'open' });
   await on('get', '/github/issues/{number}', { number: '8' });
   await on('post', '/github/issues/{number}/state', { number: '8' }, { verb: 'dismiss' });
+  await useBranchRules(on, outside.hub.rules);
   await on('get', '/github/pulls', { state: 'open' });
   await on('get', '/github/pulls/{number}', { number: '12' });
   await on('post', '/github/pulls', {}, { head: 'other', base: 'main', title: 'T' });

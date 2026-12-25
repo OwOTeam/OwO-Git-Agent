@@ -2457,6 +2457,7 @@
   "error.picture_refused": "Diese Adresse liegt nicht im Internet und wird nicht geöffnet",
   "error.picture_unreachable": "Die Website hat das Bild nicht geliefert",
   "error.picture_unusable": "Das ist kein Bild, oder es ist zu groß",
+  "error.branch_rules_plan": "Für private Repositorys gibt es den Branch-Schutz nur in einem bezahlten GitHub-Tarif.",
   "error.mcp_program_missing": "Dieses Programm wurde nicht gefunden. Prüfe den Befehl.",
   "error.unknown_mcp_server": "Der MCP-Server ist nicht mehr in der Liste",
   "error.queue_busy": "Ein anderes Programm hält die Warteschlange fest und antwortet nicht. Versuche es gleich noch einmal.",

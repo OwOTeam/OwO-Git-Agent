@@ -4,6 +4,7 @@
 mod assistant;
 mod board;
 mod board_files;
+mod branch_rules;
 mod chatgpt;
 mod chats;
 mod connect;
@@ -49,6 +50,7 @@ use serde::Serialize;
 use tokio::sync::OwnedMutexGuard;
 
 pub use board::BoardView;
+pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
 pub use chatgpt::ChatGptView;
 pub use chats::{Answered, Chat, ChatSummary};
 pub use connect::ToolsView;

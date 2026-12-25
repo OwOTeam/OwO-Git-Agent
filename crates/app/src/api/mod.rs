@@ -4,6 +4,7 @@
 
 mod assist;
 mod board;
+mod branch_rules;
 mod branches;
 mod changes;
 mod chats;
@@ -123,6 +124,7 @@ pub fn router(app: App) -> Router {
         .merge(terminals::routes())
         .merge(usage::routes())
         .merge(branches::routes())
+        .merge(branch_rules::routes())
         .merge(integration::routes())
         .merge(assist::routes())
         .merge(board::routes())

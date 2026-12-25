@@ -7536,6 +7536,77 @@
     }
    }
   },
+  "/projects/{id}/github/branch-rules": {
+   "get": {
+    "summary": "What GitHub demands of a branch. Only reads",
+    "operationId": "getBranchRules",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "branch",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "It does not have to exist yet"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BranchRules"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/protected-branches": {
+   "get": {
+    "summary": "Names of all protected branches, whatever protects them",
+    "operationId": "getProtectedBranches",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProtectedBranches"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/remotes": {
    "get": {
     "summary": "Remotes with their addresses, without passwords",
@@ -20367,6 +20438,543 @@
        "type": "string"
       },
       "description": "Where copies with changes of the user are now"
+     }
+    }
+   },
+   "RuleException": {
+    "enum": [
+     "never",
+     "pull_requests",
+     "always",
+     "unknown"
+    ],
+    "description": "Whether this account may do it anyway. With `pull_requests`, only by merging one"
+   },
+   "BranchRule": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception"
+      ],
+      "properties": {
+       "kind": {
+        "enum": [
+         "no_force_push",
+         "no_deletion",
+         "no_creation",
+         "no_update",
+         "chosen_people",
+         "locked",
+         "no_merge_commits",
+         "signatures",
+         "conversations",
+         "merge_queue",
+         "quality",
+         "coverage",
+         "licenses",
+         "copilot_review"
+        ]
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "approvals",
+       "code_owners",
+       "last_push",
+       "again",
+       "more"
+      ],
+      "properties": {
+       "kind": {
+        "const": "pull_request"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "approvals": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "code_owners": {
+        "type": "boolean"
+       },
+       "last_push": {
+        "type": "boolean"
+       },
+       "again": {
+        "type": "boolean",
+        "description": "New commits make an approval void"
+       },
+       "more": {
+        "type": "boolean",
+        "description": "There are options that this program has no words for"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "ways"
+      ],
+      "properties": {
+       "kind": {
+        "const": "merge_ways"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "ways": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "names",
+       "up_to_date",
+       "not_for_new"
+      ],
+      "properties": {
+       "kind": {
+        "const": "checks"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "names": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "up_to_date": {
+        "type": "boolean"
+       },
+       "not_for_new": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "places"
+      ],
+      "properties": {
+       "kind": {
+        "const": "deployments"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "places": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "files"
+      ],
+      "properties": {
+       "kind": {
+        "const": "workflows"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "files": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "tools"
+      ],
+      "properties": {
+       "kind": {
+        "const": "scans"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "tools": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "of",
+       "how",
+       "text",
+       "not"
+      ],
+      "properties": {
+       "kind": {
+        "const": "pattern"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "of": {
+        "enum": [
+         "message",
+         "author",
+         "committer",
+         "branch"
+        ]
+       },
+       "how": {
+        "enum": [
+         "starts_with",
+         "ends_with",
+         "contains",
+         "regex"
+        ]
+       },
+       "text": {
+        "type": "string"
+       },
+       "not": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "list"
+      ],
+      "properties": {
+       "kind": {
+        "const": "paths"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "list": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "most"
+      ],
+      "properties": {
+       "kind": {
+        "const": "path_length"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "most": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "list"
+      ],
+      "properties": {
+       "kind": {
+        "const": "extensions"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "list": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "most"
+      ],
+      "properties": {
+       "kind": {
+        "const": "file_size"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "most": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "In megabytes"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "name"
+      ],
+      "properties": {
+       "kind": {
+        "const": "unknown"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "description": "Never left out: it can stop a push as well"
+     }
+    ]
+   },
+   "RuleSet": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "origin",
+     "owner",
+     "name",
+     "page",
+     "rules"
+    ],
+    "properties": {
+     "origin": {
+      "enum": [
+       "repository",
+       "organization",
+       "enterprise",
+       "older"
+      ]
+     },
+     "owner": {
+      "type": "string",
+      "description": "The organization or enterprise. Empty for the repository itself"
+     },
+     "name": {
+      "type": "string",
+      "description": "For the older protection, the pattern of its branches"
+     },
+     "page": {
+      "type": "string",
+      "description": "Where it can be changed or, without the right to do so, read"
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/BranchRule"
+      }
+     }
+    },
+    "description": "Rules of a branch that were set up together"
+   },
+   "BranchRules": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "branch",
+     "sets",
+     "older",
+     "resting",
+     "manages",
+     "pages"
+    ],
+    "properties": {
+     "branch": {
+      "type": "string"
+     },
+     "sets": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RuleSet"
+      },
+      "description": "Rulesets that apply now"
+     },
+     "older": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "sight",
+       "set"
+      ],
+      "properties": {
+       "sight": {
+        "enum": [
+         "none",
+         "all",
+         "part",
+         "hidden"
+        ],
+        "description": "How much of it this account gets to know. With `hidden`, the branch is protected, but GitHub does not say how"
+       },
+       "set": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/RuleSet"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "description": "The older branch protection"
+     },
+     "resting": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "name",
+        "rest",
+        "origin",
+        "owner",
+        "page"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "rest": {
+         "enum": [
+          "off",
+          "trial"
+         ]
+        },
+        "origin": {
+         "enum": [
+          "repository",
+          "organization",
+          "enterprise"
+         ]
+        },
+        "owner": {
+         "type": "string"
+        },
+        "page": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Rulesets that stop nothing at the moment"
+     },
+     "manages": {
+      "type": "boolean",
+      "description": "The account may change the rules of the repository"
+     },
+     "pages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "rulesets",
+       "older"
+      ],
+      "properties": {
+       "rulesets": {
+        "type": "string"
+       },
+       "older": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "description": "What GitHub demands of a branch, from both kinds of protection"
+   },
+   "ProtectedBranches": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "remote",
+     "branches",
+     "more"
+    ],
+    "properties": {
+     "remote": {
+      "type": "string",
+      "description": "What the repository on GitHub is called here, such as `origin`"
+     },
+     "branches": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "more": {
+      "type": "boolean",
+      "description": "There are further ones"
      }
     }
    },

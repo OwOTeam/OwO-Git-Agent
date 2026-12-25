@@ -238,6 +238,8 @@
 | `GET /pulls/{number}` | 详情、检查、评审、评论、能否合并 |
 | `POST /pulls/{number}/merge` | `{ method, commit, delete_branch? }`；`commit` 不再是最后一个提交时返回 `github_outdated` |
 | `POST /pulls/{number}/state`、`/ready` | `{ open }`；结束草稿 |
+| `GET /branch-rules?branch` | GitHub 对一个分支的要求：`{ branch, sets, older, resting, manages, pages }`。`sets` 是正在生效的规则集，`older` 是旧的分支保护，`resting` 是停用或试运行的规则集。`older.sight` 为 `part` 时只有一部分，为 `hidden` 时 GitHub 说受保护、但没有说是什么。每条规则带 `exception`：这个账号能不能例外。分支可以还不存在。套餐不支持时返回 `branch_rules_plan`。只读 |
+| `GET /protected-branches` | `{ remote, branches, more }`：受保护的分支名，不管是哪一种保护；`remote` 是这个仓库在本机的名称，例如 `origin`。只读 |
 
 ## 签名与 GitHub
 
