@@ -288,6 +288,8 @@
 
 ## 看板（前缀 `/projects/{id}/board`）
 
+一张卡片的 `stage` 是 `idea`、`planned`、`doing`、`review`、`done`、`archived` 或 `dropped`。`news` 为真表示归档以后又有动静；`finished` 是 `[{ title, note? }]`，只有做完的旧事合成的卡片才不为空。
+
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
 除 `/lookup` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files }`，卡片按时间从新到旧。
@@ -298,7 +300,7 @@
 | `POST /scan` | `{ above?, files? }`，读取对话和计划文件并更新。`files` 是 `{ 路径: 是否读取 }`，只改写到的那几个。`above` 决定以后是否包括上级文件夹，不写或为 `null` 时沿用上次的选择 |
 | `GET /lookup?text` | 相似的卡片和以前的提问，最多 5 条，最像的在前 |
 | `POST /cards` | `{ title, note, stage }`，自己记一张 |
-| `PUT /cards/{card}` | `{ title, note, stage, unsorted? }`，修改或移动。`stage` 为 `dropped` 表示放弃。`unsorted` 为真时放回“待分类”，只限来自文件的卡片，其他返回 `bad_request` |
+| `PUT /cards/{card}` | `{ title, note, stage, unsorted? }`，修改或移动。`stage` 为 `dropped` 表示放弃。`unsorted` 为真时放回“待分类”，只限来自文件的卡片。做完的旧事合成的卡片只能是 `done` 或 `archived`。放不了时返回 `bad_request` |
 | `DELETE /cards/{card}` | 只能删除自己记的；其他卡片返回 `bad_request`，请改为放弃 |
 | `PUT /cards/{card}/tick` | `{ ticked }`，勾上或取消文件里对应的方框，只改那一个字符。方框已经不在时返回 `file_changed`，文件不变 |
 | `DELETE /summary` | 撤销模型的归纳 |

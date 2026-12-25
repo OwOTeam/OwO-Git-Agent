@@ -11,7 +11,7 @@
 .board__notes:empty { display: none; }
 .board__notes .callout { max-width: 760px; }
 .board__hint { font-size: var(--font-size-label); }
-.board__columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); align-items: start; }
+.board__columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-md); align-items: start; }
 .board__column { display: grid; gap: var(--space-sm); min-width: 0; padding: var(--space-sm); border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-surface-container-highest); }
 .board__column--over { border-color: var(--color-focus-ring); }
 .board__column h2 { padding: var(--space-xs) var(--space-sm); font-size: var(--font-size-body); }
@@ -25,7 +25,7 @@
 .board__alike { display: flex; gap: var(--space-xs); align-items: start; font-size: var(--font-size-label); }
 .board__alike svg { flex: none; margin-top: 2px; color: var(--color-warning-ink); }
 .board__dropped { display: grid; gap: var(--space-sm); }
-.board__dropped .board__cards { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); margin-top: var(--space-sm); }
+:is(.board__dropped, .archive) .board__cards { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); margin-top: var(--space-sm); }
 /* Empty, it is only a place to put a card back. Fingers cannot drag. */
 .board__waiting[data-empty] { display: flex; flex-wrap: wrap; align-items: baseline; border: 1px dashed var(--color-border-strong); background: none; }
 .board__waiting[data-empty].board__column--over { border-color: var(--color-focus-ring); background: var(--color-surface-container-highest); }
@@ -39,7 +39,11 @@
 .board__sources li > div { display: grid; flex: 1 1 14rem; gap: var(--space-xs); min-width: 0; overflow-wrap: anywhere; }
 .board__sources .muted { font-size: var(--font-size-label); }
 
-@container board (max-width: 1000px) {
+@container board (max-width: 1120px) {
+  .board__columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container board (max-width: 768px) {
   .board__columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

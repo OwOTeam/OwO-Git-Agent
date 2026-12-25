@@ -4,7 +4,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use owo_git_domain::board::Stage;
 use owo_git_domain::model::{AiPolicy, RepoEntry};
 use owo_git_domain::prompt::{MAX_CONTEXT_CHARS, limit};
 use owo_git_domain::redact::Masked;
@@ -90,7 +89,7 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "board",
-        about: "Open work of the project: ideas, planned, and in progress.",
+        about: "Open work of the project: ideas, planned, in progress, and what the user has to check.",
         arguments: &[],
     },
     Tool {
@@ -169,7 +168,7 @@ impl Workspace {
                 let cards = self.board(&repo.id)?.cards.into_iter();
                 let open = cards.filter(|shown| {
                     let hidden = shown.card.merged_into.is_some();
-                    !hidden && !matches!(shown.card.stage, Stage::Done | Stage::Dropped)
+                    !hidden && shown.card.stage.is_open()
                 });
                 let cards = open.map(|shown| {
                     let card = shown.card;

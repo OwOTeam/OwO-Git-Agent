@@ -8,7 +8,9 @@ import type { Stage } from '../api/types';
 export const MARKS: { stage: Stage; marks: string[] }[] = [
   { stage: 'idea', marks: ['idea', 'maybe', 'someday'] },
   { stage: 'planned', marks: ['todo', 'next', 'paused', 'on-hold'] },
-  { stage: 'doing', marks: ['WIP', 'testing', 'review', 'waiting', 'blocked'] },
+  { stage: 'doing', marks: ['WIP', 'testing', 'waiting', 'blocked'] },
+  { stage: 'review', marks: ['review', 'need-review'] },
   { stage: 'done', marks: ['done', 'fixed', 'merged', 'shipped'] },
+  { stage: 'archived', marks: ['archived', 'archive'] },
   { stage: 'dropped', marks: ['deprecated', 'cancelled', 'duplicate'] },
 ];

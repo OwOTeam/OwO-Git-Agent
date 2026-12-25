@@ -3,8 +3,10 @@ import { useId } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
-import { placeName, placesFor, useCard, type BoardState, type Place } from '../../logic/board';
+import { placesFor, type Place } from '../../lib/places';
+import { cardTitle, placeName, useCard, type BoardState } from '../../logic/board';
 import { useOpenTalk } from '../../logic/talk';
+import { Finished } from '../../features/board/Finished';
 import { CardFile } from '../../features/board/Papers';
 import { Btn, Field } from '../kit';
 import { Window } from '../Window';
@@ -15,9 +17,10 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
   const { t, dateTime } = useI18n();
   const { draft, change, valid, save, drop, remove, close } = useCard(card, state);
   const form = useId();
+  const places = placesFor(card);
   return (
     <Window
-      title={t('board.card')}
+      title={card.finished.length ? cardTitle(card, t) : t('board.card')}
       onClose={close}
       footer={
         <>
@@ -26,7 +29,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
               <Btn kind="remove" icon={Trash2} busy={state.busy === 'remove'} onClick={remove}>
                 {t('board.remove')}
               </Btn>
-            ) : card.stage === 'dropped' ? (
+            ) : card.stage === 'dropped' || !places.includes('dropped') ? (
               <span />
             ) : (
               <Btn kind="quiet" onClick={drop}>
@@ -50,9 +53,11 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
         }}
       >
         <div className="card stack">
-          <Field label={t('board.card_title')}>
-            <input value={draft.title} maxLength={200} onChange={(event) => change({ title: event.target.value })} />
-          </Field>
+          {!card.finished.length && (
+            <Field label={t('board.card_title')}>
+              <input value={draft.title} maxLength={200} onChange={(event) => change({ title: event.target.value })} />
+            </Field>
+          )}
           <Field label={t('board.card_note')}>
             <textarea
               rows={3}
@@ -61,9 +66,9 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
               onChange={(event) => change({ note: event.target.value })}
             />
           </Field>
-          <Field label={t('board.card_stage')} hint={card.reason && t(`board.reason_${card.reason}`)}>
+          <Field label={t('board.card_stage')} hint={!card.finished.length && card.reason && t(`board.reason_${card.reason}`)}>
             <select value={draft.stage} onChange={(event) => change({ stage: event.target.value as Place })}>
-              {[...placesFor(card), 'dropped' as const].map((place) => (
+              {places.map((place) => (
                 <option key={place} value={place}>
                   {placeName(place, t)}
                 </option>
@@ -71,6 +76,11 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
             </select>
           </Field>
         </div>
+        {card.finished.length > 0 && (
+          <section className="card stack">
+            <Finished card={card} />
+          </section>
+        )}
         {card.file && (
           <section className="card">
             <h3>{t('board.from_file')}</h3>

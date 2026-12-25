@@ -89,6 +89,7 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
             .collect(),
         file: None,
         unsorted: false,
+        finished: Vec::new(),
         at: latest.updated_at.clone(),
     }
 }

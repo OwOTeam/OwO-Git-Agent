@@ -20,12 +20,13 @@ use owo_git_domain::usage::Feature;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use super::board_files::{read_board, write_board};
 use super::papers::read_papers;
 use super::{Workspace, lock};
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
 use crate::error::{EngineError, Result};
 use crate::git::LogQuery;
-use crate::store::{Home, read_json, write_json};
+use crate::store::Home;
 use crate::talks::Library;
 
 /// Open work without news for this long is resting.
@@ -180,8 +181,7 @@ impl Workspace {
         check_words(title, note)?;
         self.change_board(id, |board| {
             let card = find_card(board, card)?;
-            // Only plans in files wait for the user to sort them.
-            if unsorted && card.origin != Origin::File {
+            if !card.fits(stage, unsorted) {
                 return Err(EngineError::code("bad_request"));
             }
             card.change(title, note, stage, &now());
@@ -265,7 +265,9 @@ impl Workspace {
     }
 
     pub(super) fn load_board(&self, id: &str) -> Result<Board> {
-        Ok(read_json(&self.board_file(id)?)?.unwrap_or_default())
+        let file = self.board_file(id)?;
+        let _saving = lock(&self.boards.saving);
+        read_board(&file)
     }
 
     fn change_board(
@@ -276,11 +278,11 @@ impl Workspace {
         let file: &Path = &self.board_file(id)?;
         let project = PathBuf::from(self.repo(id)?.path);
         let _saving = lock(&self.boards.saving);
-        let before: Board = read_json(file)?.unwrap_or_default();
+        let before = read_board(file)?;
         let mut board = before.clone();
         change(&mut board)?;
         if board != before {
-            write_json(file, &board)?;
+            write_board(file, &board)?;
         }
         Ok(BoardView::new(&board, &project))
     }

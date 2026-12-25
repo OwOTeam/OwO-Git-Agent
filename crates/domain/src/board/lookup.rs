@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::likeness::{Likeness, Parts, parts};
-use super::{Agent, Board, Card, Stage, Talk, shorten};
+use super::{Agent, Board, Card, Entry, Stage, Talk, shorten};
 
 /// Good enough to be shown next to a card.
 const ALIKE: f64 = 0.6;
@@ -26,6 +26,10 @@ pub struct Shown {
     #[serde(flatten)]
     pub card: Card,
     pub alike: Option<Alike>,
+    /// Something happened after it was put into the archive.
+    pub news: bool,
+    /// What it stands for, if it is the card for the old ticks of a file.
+    pub finished: Vec<Entry>,
 }
 
 /// An earlier card or request that resembles what the user types.
@@ -51,25 +55,44 @@ impl Board {
             .filter(|card| !self.is_covered(card))
             .collect();
         cards.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-        let known: Vec<Parts> = cards.iter().map(|card| parts(&card.title)).collect();
-        let likeness = Likeness::of(&known);
+        let pieces = cards.iter().flat_map(|card| {
+            let pieces = pieces(card).into_iter();
+            pieces.map(|(title, _)| (*card, title, parts(title)))
+        });
+        let pieces: Vec<(&Card, &str, Parts)> = pieces.collect();
+        let likeness = Likeness::of(pieces.iter().map(|(_, _, parts)| parts));
         let open = |card: &Card| matches!(card.stage, Stage::Idea | Stage::Planned);
-        let alike = |index: usize| {
-            let others = cards.iter().zip(&known).filter(|(card, _)| !open(card));
-            let scored = others.map(|(card, parts)| (likeness.score(&known[index], parts), card));
-            let (score, card) = scored.max_by(|a, b| a.0.total_cmp(&b.0))?;
+        let alike = |card: &Card| {
+            let own = parts(&card.title);
+            let others = pieces.iter().filter(|(other, _, _)| !open(other));
+            let scored =
+                others.map(|(card, title, parts)| (likeness.score(&own, parts), card, title));
+            let (score, card, title) = scored.max_by(|a, b| a.0.total_cmp(&b.0))?;
             (score >= ALIKE).then(|| Alike {
                 id: card.id.clone(),
-                title: card.title.clone(),
+                title: (*title).to_owned(),
                 stage: card.stage,
             })
         };
-        let shown = cards.iter().enumerate().map(|(index, card)| Shown {
+        let shown = cards.iter().map(|card| Shown {
             card: (*card).clone(),
-            alike: if open(card) { alike(index) } else { None },
+            alike: if open(card) { alike(card) } else { None },
+            news: card.more.news,
+            finished: card.more.finished.clone(),
         });
         shown.collect()
     }
+}
+
+/// Title and note of a card, or of everything it stands for.
+fn pieces(card: &Card) -> Vec<(&str, &str)> {
+    if card.more.finished.is_empty() {
+        return vec![(&card.title, &card.note)];
+    }
+    let entries = card.more.finished.iter();
+    entries
+        .map(|entry| (&entry.title[..], &entry.note[..]))
+        .collect()
 }
 
 /// Searches cards and every earlier request, best match first.
@@ -77,15 +100,17 @@ pub fn lookup(text: &str, board: &Board, talks: &[Talk]) -> Vec<Hit> {
     let wanted = parts(text);
     let mut hits = Vec::new();
     for card in board.cards.iter().filter(|card| !board.is_covered(card)) {
-        let hit = Hit {
-            card: Some(card.id.clone()),
-            stage: Some(card.stage),
-            agent: None,
-            title: card.title.clone(),
-            quote: shorten(&card.note, QUOTE_CHARS),
-            at: card.updated_at.clone(),
-        };
-        hits.push((parts(&format!("{}\n{}", card.title, card.note)), hit));
+        for (title, note) in pieces(card) {
+            let hit = Hit {
+                card: Some(card.id.clone()),
+                stage: Some(card.stage),
+                agent: None,
+                title: title.to_owned(),
+                quote: shorten(note, QUOTE_CHARS),
+                at: card.updated_at.clone(),
+            };
+            hits.push((parts(&format!("{title}\n{note}")), hit));
+        }
     }
     for talk in talks {
         for ask in talk.own_requests() {

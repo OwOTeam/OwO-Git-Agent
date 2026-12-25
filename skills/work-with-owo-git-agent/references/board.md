@@ -9,11 +9,15 @@ at most, 24 characters each. Capitals do not matter. Never translate the words.
 | --- | --- |
 | Ideas | `idea` `maybe` `someday` `proposal` |
 | Planned | `todo` `planned` `plan` `next` `backlog` `queued`, and put off: `paused` `on-hold` `postponed` `deferred` `parked` `later` `undone` |
-| In progress | `WIP` `doing` `in-progress` `started` `active` `testing`, and waiting for somebody: `waiting` `blocked` `pending` `review` |
+| In progress | `WIP` `doing` `in-progress` `started` `active` `testing`, and waiting for somebody: `waiting` `blocked` `pending` |
+| To review | `review` `need-review` `needs-review` `in-review` |
 | Done | `done` `finished` `completed` `shipped` `released` `merged` `deployed` `fixed` `resolved` `closed` |
+| Archive, folded up below the columns | `archived` `archive` |
 | Given up, a list of its own | `deprecated` `dropped` `abandoned` `cancelled` `rejected` `obsolete` `superseded` `duplicate` `wontfix` |
 
-- `[done-deprecated]` was given up. This is the only case in which a later word wins.
+- `[review]` is for work that you have finished and the user still has to check. Only the user says that it is done.
+- Two kinds of words win wherever they stand: given up first, then the archive. So `[done-deprecated]` was given up and
+  `[done-archived]` is in the archive.
 - `[backend] Search` names no state: the program judges from the conversation how far it is.
 - `[text](address)` is a link and not a mark.
 
@@ -32,6 +36,8 @@ In the project folder or in `docs/`. Every box at the outermost level is a card.
 - The bold part is the title, 60 characters at most. The rest of the line is the note, up to 400.
 - Boxes one level deeper are the steps: 40 at most, 160 characters each.
 - Without a mark, an open box is planned and a ticked one is done.
+- Boxes that were ticked before the board first read the file share one card, if there are at least two. What gets
+  ticked later keeps a card of its own.
 - More than 150 cards in one file: the file becomes a single card. Move what is finished to the change log before that.
 - A changed text is a new card, and the place the user gave the old one is lost. So do not polish the words of
   entries without a reason.

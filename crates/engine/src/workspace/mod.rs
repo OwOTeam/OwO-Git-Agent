@@ -3,6 +3,7 @@
 
 mod assistant;
 mod board;
+mod board_files;
 mod chatgpt;
 mod chats;
 mod connect;

@@ -1,6 +1,14 @@
 //! Brings findings into the saved board. What the user wrote or moved stays.
 
-use super::{Board, Card, Finding, Findings, Origin, Reason, Stage, title};
+use super::rest::nearest;
+use super::{Board, Card, CardMore, Finding, Findings, Origin, Reason, Stage, title};
+
+/// Grows when the rules put the same words into another column. A card that the
+/// user moved does not follow that, because nothing happened to it.
+pub const RULES: u32 = 1;
+
+/// The card of a model, and where the work it stands for has gone.
+type News = (String, Stage, Option<Reason>);
 
 impl Card {
     /// A card the user writes down. Marks work here as they do in the titles
@@ -23,11 +31,19 @@ impl Card {
             found_stage: None,
             merged_into: None,
             updated_at: now.to_owned(),
+            more: CardMore::default(),
         }
     }
 
     pub(super) fn found(finding: Finding) -> Self {
+        let away = finding.stage == Stage::Archived;
+        let more = CardMore {
+            archived_at: away.then(|| finding.at.clone()),
+            finished: finding.finished,
+            ..CardMore::default()
+        };
         Card {
+            more,
             id: finding.id,
             title: finding.title,
             note: finding.note,
@@ -54,14 +70,33 @@ impl Card {
             self.found_stage = Some(self.stage);
         }
         let title = title::read(title);
-        self.title = title.name.to_owned();
+        // The name of a card for old ticks says how many there are.
+        if self.more.finished.is_empty() {
+            self.title = title.name.to_owned();
+        }
         self.note = note.trim().to_owned();
-        self.stage = title.state.map_or(stage, |(stage, _)| stage);
+        self.put(title.state.map_or(stage, |(stage, _)| stage), now);
         self.unsorted = false;
         if !title.labels.is_empty() {
             self.labels = title.labels;
         }
         self.updated_at = now.to_owned();
+    }
+
+    /// Whether the user can move the card there. Old ticks are over, so there
+    /// is no place for them among what is still to do.
+    pub fn fits(&self, stage: Stage, unsorted: bool) -> bool {
+        if !self.more.finished.is_empty() {
+            return !unsorted && matches!(stage, Stage::Done | Stage::Archived);
+        }
+        // Only plans in files wait for the user to sort them.
+        !unsorted || self.origin == Origin::File
+    }
+
+    fn put(&mut self, stage: Stage, now: &str) {
+        self.stage = stage;
+        self.more.news = false;
+        self.more.archived_at = (stage == Stage::Archived).then(|| now.to_owned());
     }
 
     /// Back above the columns, for a plan the user does not want to sort yet.
@@ -70,10 +105,54 @@ impl Card {
     }
 
     /// Moves a card because something happened outside the board.
-    fn follow(&mut self, stage: Stage, reason: Option<Reason>) {
-        self.stage = stage;
+    fn follow(&mut self, stage: Stage, reason: Option<Reason>, now: &str) {
+        self.put(stage, now);
         self.found_stage = self.edited.then_some(stage);
         self.reason = reason;
+    }
+
+    /// Takes over what a scan found out about a card that is already there.
+    fn learn(&mut self, finding: Finding, new_rules: bool, now: &str) -> Option<News> {
+        let before = self.found_stage.unwrap_or(self.stage);
+        let is_new_column = nearest(finding.stage) != finding.stage;
+        let moved = before != finding.stage && !(new_rules && is_new_column);
+        let target = self.merged_into.clone().filter(|_| moved);
+        let news = target.map(|target| (target, finding.stage, finding.reason));
+        let since = self.more.archived_at.as_ref();
+        let goes_on = finding.origin == Origin::Talk && since.is_some_and(|at| finding.at > *at);
+        if !self.edited {
+            self.replace(finding, goes_on);
+            return news;
+        }
+        if self.stage == Stage::Archived {
+            // The user decides whether it comes out again.
+            self.more.news |= goes_on || (moved && finding.stage != Stage::Archived);
+        } else if moved {
+            self.follow(finding.stage, finding.reason, now);
+            self.unsorted = finding.unsorted;
+        }
+        if before != finding.stage {
+            self.found_stage = Some(finding.stage);
+            self.reason = finding.reason;
+        }
+        self.labels = finding.labels;
+        self.open_steps = finding.open_steps;
+        self.sources = finding.sources;
+        self.file = finding.file;
+        self.more.finished = finding.finished;
+        news
+    }
+
+    /// The user did not touch it, so it is what the scan says.
+    fn replace(&mut self, finding: Finding, goes_on: bool) {
+        let old = std::mem::replace(self, Card::found(finding));
+        self.merged_into = old.merged_into;
+        let ticked = |reason| reason == Some(Reason::Ticked);
+        self.more.watched = ticked(self.reason) && (old.more.watched || !ticked(old.reason));
+        if self.stage == Stage::Archived && old.stage == Stage::Archived {
+            self.more.news = old.more.news || goes_on;
+            self.more.archived_at = old.more.archived_at;
+        }
     }
 }
 
@@ -95,7 +174,10 @@ impl Board {
             self.talks = talks;
             self.scanned_at = Some(now.to_owned());
         }
-        let found = |card: &Card| findings.open.iter().any(|finding| finding.id == card.id);
+        let new_rules = self.more.rules < RULES;
+        self.more.rules = RULES;
+        let open = self.gather(findings.open);
+        let found = |card: &Card| open.iter().any(|finding| finding.id == card.id);
         // Untouched cards without a finding are out of date.
         self.cards.retain(|card| match card.origin {
             Origin::Manual | Origin::Model => true,
@@ -104,44 +186,24 @@ impl Board {
             Origin::Talk | Origin::Leftover => talks.is_none() || card.edited || found(card),
         });
         for card in &mut self.cards {
-            let open = !matches!(card.stage, Stage::Done | Stage::Dropped);
-            if open && findings.settled.contains(&card.id) {
-                card.follow(Stage::Done, Some(Reason::TakenUp));
+            if card.stage.is_open() && findings.settled.contains(&card.id) {
+                card.follow(Stage::Done, Some(Reason::TakenUp), now);
             }
         }
         let mut news = Vec::new();
-        for finding in findings.open {
-            let Some(card) = self.cards.iter_mut().find(|card| card.id == finding.id) else {
-                self.cards.push(Card::found(finding));
-                continue;
-            };
-            let before = card.found_stage.unwrap_or(card.stage);
-            if let Some(target) = &card.merged_into
-                && before != finding.stage
-            {
-                news.push((target.clone(), finding.stage, finding.reason));
-            }
-            if card.edited {
-                if before != finding.stage {
-                    card.follow(finding.stage, finding.reason);
-                    card.unsorted = finding.unsorted;
-                }
-                card.labels = finding.labels;
-                card.open_steps = finding.open_steps;
-                card.sources = finding.sources;
-                card.file = finding.file;
-            } else {
-                let merged_into = card.merged_into.take();
-                *card = Card {
-                    merged_into,
-                    ..Card::found(finding)
-                };
+        for finding in open {
+            match self.cards.iter_mut().find(|card| card.id == finding.id) {
+                Some(card) => news.extend(card.learn(finding, new_rules, now)),
+                None => self.cards.push(Card::found(finding)),
             }
         }
         // The card that stands for a conversation moves along with it.
         for (target, stage, reason) in news {
-            if let Some(card) = self.cards.iter_mut().find(|card| card.id == target) {
-                card.follow(stage, reason);
+            let card = self.cards.iter_mut().find(|card| card.id == target);
+            match card {
+                Some(card) if card.stage == Stage::Archived => card.more.news = true,
+                Some(card) => card.follow(stage, reason, now),
+                None => {}
             }
         }
     }
@@ -164,6 +226,7 @@ mod tests {
             sources: Vec::new(),
             file: None,
             unsorted: false,
+            finished: Vec::new(),
             at: "2026-12-01".to_owned(),
         }
     }
@@ -242,6 +305,71 @@ mod tests {
             &[],
         );
         assert_eq!(board.cards[1].title, "Next");
+    }
+
+    /// The conversation of a card, last used on that day.
+    fn at(day: &str, stage: Stage) -> Vec<Finding> {
+        vec![Finding {
+            at: day.to_owned(),
+            ..finding("a", stage)
+        }]
+    }
+
+    #[test]
+    fn what_is_put_away_stays_there_and_says_that_it_goes_on() {
+        let news = |board: &Board| {
+            let card = &board.cards[0];
+            (card.stage, card.more.news)
+        };
+        let away = (Stage::Archived, false);
+        let again = (Stage::Archived, true);
+        // By the user, on the board.
+        let mut board = Board::default();
+        scan(&mut board, at("2026-12-01", Stage::Doing), &[]);
+        board.cards[0].change("Mine", "", Stage::Archived, "2026-12-10");
+        scan(&mut board, at("2026-12-01", Stage::Doing), &[]);
+        assert_eq!(news(&board), away);
+        scan(&mut board, at("2026-12-11", Stage::Doing), &[]);
+        assert_eq!(news(&board), again);
+        // Seen, and left where it is.
+        board.cards[0].change("Mine", "", Stage::Archived, "2026-12-12");
+        scan(&mut board, at("2026-12-11", Stage::Doing), &[]);
+        assert_eq!(news(&board), away);
+        scan(&mut board, at("2026-12-11", Stage::Done), &[]);
+        assert_eq!(news(&board), again);
+        // Taken out, it follows the conversation as before.
+        board.cards[0].change("Mine", "", Stage::Planned, "2026-12-13");
+        scan(&mut board, at("2026-12-11", Stage::Done), &[]);
+        assert_eq!(news(&board), (Stage::Planned, false));
+        scan(&mut board, at("2026-12-14", Stage::Doing), &[]);
+        assert_eq!(news(&board), (Stage::Doing, false));
+
+        // By a mark in the title.
+        let mut board = Board::default();
+        for (day, expected) in [("01", away), ("01", away), ("02", again), ("02", again)] {
+            scan(
+                &mut board,
+                at(&format!("2026-12-{day}"), Stage::Archived),
+                &[],
+            );
+            assert_eq!(news(&board), expected);
+        }
+    }
+
+    #[test]
+    fn new_rules_do_not_move_what_the_user_moved() {
+        let mut board = Board::default();
+        scan(&mut board, at("2026-12-01", Stage::Doing), &[]);
+        board.cards[0].change("Mine", "", Stage::Done, "2026-12-02");
+        // Version 0.1.0 took `[review]` for work in progress.
+        board.more.rules = 0;
+        scan(&mut board, at("2026-12-01", Stage::Review), &[]);
+        assert_eq!(stages(&board), [("a", Stage::Done)]);
+        scan(&mut board, at("2026-12-03", Stage::Doing), &[]);
+        assert_eq!(stages(&board), [("a", Stage::Doing)]);
+        // From now on, a new mark is news.
+        scan(&mut board, at("2026-12-04", Stage::Review), &[]);
+        assert_eq!(stages(&board), [("a", Stage::Review)]);
     }
 
     #[test]

@@ -19,3 +19,19 @@
 .capture-line > select { width: auto; }
 .lane-title { display: flex; gap: 4px; align-items: center; justify-content: space-between; width: 100%; }
 @container board (max-width: 30rem) { .capture-line { grid-template-columns: minmax(0, 1fr) auto; } .capture-line > input { grid-column: 1 / -1; } }
+.drop-target { position: relative; }
+/* Why a card cannot go there. It covers the place, so that nothing moves meanwhile */
+.drop-note > span { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 100%; padding: 8px 12px; border: 1px dashed var(--p-control); border-radius: var(--p-radius); background: var(--p-ground); color: var(--p-ink); pointer-events: none; }
+.drop-note svg { flex: none; color: var(--p-alarm); }
+.archive { position: relative; min-width: 0; margin-top: calc(var(--p-gap) * 2); padding: 4px 12px; border-radius: var(--p-radius); outline: 1px dashed transparent; outline-offset: -1px; }
+.archive[data-empty] { padding-block: 10px; outline-color: var(--p-control); }
+.archive[data-over] { background: var(--p-accent-soft); }
+.archive[data-held]:not(:has(details[open])) { position: sticky; z-index: 3; bottom: 8px; outline-color: var(--p-control); background: var(--p-ground); box-shadow: var(--p-shadow); }
+.archive[data-held][data-over]:not(:has(details[open])) { background: var(--p-accent-soft); }
+/* Fingers cannot drag; the menu and the card itself put it away. */
+@media (hover: none) { .archive[data-empty] { display: none; } }
+@media (forced-colors: active) { .archive[data-over] { outline: 3px solid Highlight; } }
+.card-finished { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.card-finished li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.card-finished svg { margin-top: 2px; color: var(--p-muted); }
+.card-finished li > span { display: grid; }

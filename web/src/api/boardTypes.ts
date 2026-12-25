@@ -1,6 +1,6 @@
 // What the board shows. See `docs/api/openapi.json`.
 
-export type Stage = 'idea' | 'planned' | 'doing' | 'done' | 'dropped';
+export type Stage = 'idea' | 'planned' | 'doing' | 'review' | 'done' | 'archived' | 'dropped';
 export type Agent = 'claude' | 'codex';
 
 /** A conversation a card is based on. */
@@ -33,6 +33,10 @@ export interface Card {
   updated_at: string;
   /** Another card that may be about the same thing. */
   alike: { id: string; title: string; stage: Stage } | null;
+  /** Something happened after it was put into the archive. */
+  news: boolean;
+  /** What it stands for, if it is the card for the old ticks of a file. */
+  finished: { title: string; note?: string }[];
 }
 
 export interface Board {

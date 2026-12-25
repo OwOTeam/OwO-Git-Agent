@@ -55,7 +55,7 @@ export function PaperChoice({ state }: { state: BoardState }) {
 /** How far a plan has come. A list has a card for each box, so it needs none. */
 export function CardProgress({ card }: { card: Card }) {
   const { t } = useI18n();
-  if (!card.file?.all) return null;
+  if (!card.file?.all || card.finished.length) return null;
   const { done, all } = card.file;
   return (
     <span

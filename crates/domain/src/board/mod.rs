@@ -4,8 +4,10 @@
 //! The steps are: [`find`] turns conversations into findings, [`merge`] brings
 //! them into the saved board without undoing what the user changed, [`lookup`]
 //! recognises what was there before, and [`summary`] lets a model tidy up.
+//! [`rest`] keeps the file readable for version 0.1.0.
 
 pub mod find;
+mod finished;
 pub mod leftover;
 pub mod likeness;
 pub mod lookup;
@@ -14,6 +16,7 @@ mod open;
 pub mod paper;
 mod plain;
 pub mod question;
+pub mod rest;
 pub mod shelf;
 pub mod summary;
 pub mod title;
@@ -91,9 +94,20 @@ pub enum Stage {
     Idea,
     Planned,
     Doing,
+    /// The agent is done, and the user still has to check it.
+    Review,
     Done,
+    /// Over, and put away so that it takes no place among what is done.
+    Archived,
     /// Decided against. Kept, so that the same idea is recognised later.
     Dropped,
+}
+
+impl Stage {
+    /// Whether there is still something to do.
+    pub fn is_open(self) -> bool {
+        !matches!(self, Stage::Done | Stage::Archived | Stage::Dropped)
+    }
 }
 
 /// Where a card comes from.
@@ -160,6 +174,15 @@ pub struct Paper {
     pub all: usize,
 }
 
+/// One of the old ticked boxes that share a card.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Source {
@@ -185,6 +208,8 @@ pub struct Finding {
     pub sources: Vec<Source>,
     pub file: Option<Paper>,
     pub unsorted: bool,
+    /// What it stands for, if it is the card for the old ticks of a file.
+    pub finished: Vec<Entry>,
     pub at: String,
 }
 
@@ -230,6 +255,31 @@ pub struct Card {
     #[serde(default)]
     pub merged_into: Option<String>,
     pub updated_at: String,
+    /// Not part of the first file: version 0.1.0 would refuse it.
+    #[serde(skip)]
+    pub more: CardMore,
+}
+
+/// What came after version 0.1.0. See ADR-0033.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CardMore {
+    /// When it was put into the archive. Later news is worth a hint.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<String>,
+    /// Something happened since then.
+    #[serde(skip_serializing_if = "is_default")]
+    pub news: bool,
+    /// The board saw it open before it was ticked, so it keeps its own card.
+    #[serde(skip_serializing_if = "is_default")]
+    pub watched: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub finished: Vec<Entry>,
+}
+
+/// Keeps empty things out of the file.
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 /// What a model wrote about the project as a whole.
@@ -257,6 +307,17 @@ pub struct Board {
     pub files: BTreeMap<String, bool>,
     /// The plans and lists that the last scan found.
     pub shelf: Vec<Listed>,
+    /// Not part of the first file, like that of a card.
+    #[serde(skip)]
+    pub more: BoardMore,
+}
+
+/// What came after version 0.1.0. See ADR-0033.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BoardMore {
+    /// The rules the last scan went by, see [`merge::RULES`].
+    pub rules: u32,
 }
 
 /// A file the board can read, and whether it does.

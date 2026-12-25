@@ -44,8 +44,14 @@ const STATES: &[(&[&str], Stage, Reason)] = &[
         Stage::Planned,
         Reason::Paused,
     ),
+    (&["archived", "archive"], Stage::Archived, Reason::Marked),
     (
-        &["waiting", "blocked", "pending", "review"],
+        &["review", "needreview", "needsreview", "inreview"],
+        Stage::Review,
+        Reason::Marked,
+    ),
+    (
+        &["waiting", "blocked", "pending"],
         Stage::Doing,
         Reason::Waiting,
     ),
@@ -131,10 +137,16 @@ impl Title<'_> {
         }
     }
 
-    /// The first state counts, as in `[paused-undone]`. Only giving up is
-    /// stronger: `[done-deprecated]` was given up.
+    /// The first state counts, as in `[paused-undone]`. Only two are stronger:
+    /// `[done-archived]` is put away, and `[done-deprecated]` was given up.
     fn decide(&mut self, state: (Stage, Reason)) {
-        if self.state.is_none() || state.0 == Stage::Dropped {
+        let strength = |stage| match stage {
+            Stage::Dropped => 3,
+            Stage::Archived => 2,
+            _ => 1,
+        };
+        let before = self.state.map_or(0, |(stage, _)| strength(stage));
+        if strength(state.0) > before {
             self.state = Some(state);
         }
     }
@@ -185,7 +197,7 @@ mod tests {
     #[test]
     fn the_state_decides_and_the_rest_are_labels() {
         use Reason::{Marked, Paused, Waiting};
-        use Stage::{Doing, Done, Dropped, Idea, Planned};
+        use Stage::{Archived, Doing, Done, Dropped, Idea, Planned, Review};
         for (title, state, labels, name) in [
             ("[done] Logo", Some((Done, Marked)), "", "Logo"),
             (
@@ -214,6 +226,25 @@ mod tests {
                 "Port",
             ),
             ("【Done】导入", Some((Done, Marked)), "", "导入"),
+            ("[review-api] Page", Some((Review, Marked)), "api", "Page"),
+            ("[need-review] Page", Some((Review, Marked)), "", "Page"),
+            ("[Needs review] Page", Some((Review, Marked)), "", "Page"),
+            ("[!!review] Page", Some((Review, Marked)), "", "Page"),
+            ("[archived] Page", Some((Archived, Marked)), "", "Page"),
+            (
+                "[!archive-api] Page",
+                Some((Archived, Marked)),
+                "api",
+                "Page",
+            ),
+            ("[done-archived] Page", Some((Archived, Marked)), "", "Page"),
+            ("[archived-WIP] Page", Some((Archived, Marked)), "", "Page"),
+            (
+                "[archived-deprecated] Page",
+                Some((Dropped, Marked)),
+                "",
+                "Page",
+            ),
             ("[on-hold/API] a", Some((Planned, Paused)), "API", "a"),
             ("[In Progress] a", Some((Doing, Marked)), "", "a"),
             ("[won't fix] a", Some((Dropped, Marked)), "", "a"),
@@ -257,13 +288,15 @@ mod tests {
             ("| Ideas |", Stage::Idea),
             ("| Planned |", Stage::Planned),
             ("| In progress |", Stage::Doing),
+            ("| To review |", Stage::Review),
             ("| Done |", Stage::Done),
+            ("| Archive", Stage::Archived),
             ("| Given up", Stage::Dropped),
         ];
         for (start, stage) in columns {
             let row = TEXT.lines().find(|line| line.starts_with(start)).unwrap();
             let words: Vec<&str> = row.split('`').skip(1).step_by(2).collect();
-            assert!(words.len() > 3, "{row}");
+            assert!(words.len() > 1, "{row}");
             for word in words {
                 let title = format!("[{word}-api] Search");
                 let found = read(&title);

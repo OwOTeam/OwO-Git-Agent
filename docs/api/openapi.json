@@ -14383,7 +14383,9 @@
      "idea",
      "planned",
      "doing",
+     "review",
      "done",
+     "archived",
      "dropped"
     ]
    },
@@ -14439,7 +14441,9 @@
      "found_stage",
      "merged_into",
      "updated_at",
-     "alike"
+     "alike",
+     "news",
+     "finished"
     ],
     "properties": {
      "id": {
@@ -14601,6 +14605,29 @@
        }
       ],
       "description": "Another card that may be about the same thing"
+     },
+     "news": {
+      "type": "boolean",
+      "description": "Something happened after it was put into the archive"
+     },
+     "finished": {
+      "type": "array",
+      "description": "What it stands for, if it is the card for the old ticks of a file",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "title"
+       ],
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "note": {
+         "type": "string"
+        }
+       }
+      }
      }
     }
    },

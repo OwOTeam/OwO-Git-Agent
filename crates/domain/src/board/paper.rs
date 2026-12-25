@@ -139,6 +139,7 @@ fn listed(
                 all: 0,
             }),
             unsorted: false,
+            finished: Vec::new(),
             at: at(Some(item.line)),
         });
     }
@@ -200,6 +201,7 @@ fn planned(file: &Candidate, text: &str, items: &[Item], at: String) -> Finding 
             all: items.len(),
         }),
         unsorted: reason == Reason::Unsorted,
+        finished: Vec::new(),
         at,
     }
 }

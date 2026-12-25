@@ -4,21 +4,13 @@ import type { Board, Card, CardSource, Hit, Project, Stage } from '../api/types'
 import { useI18n, type Translate } from '../i18n';
 import { useResource } from '../lib/useResource';
 import { announce, useTalksChanged } from '../lib/changed';
+import { placeKey, placeOf, refusalOf, STAGES, type Place } from '../lib/places';
 import { AGENTS } from './agents';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
 import { useTalkSources } from './talkSources';
 
-/** The columns. `dropped` is not one of them: those cards are folded away. */
-export const STAGES = ['idea', 'planned', 'doing', 'done'] as const;
-
-/** Where a card can lie: in a column, or above them until somebody sorts it. */
-export type Place = Stage | 'unsorted';
-
-export const placeOf = (card: Card): Place => (card.unsorted ? 'unsorted' : card.stage);
-/** Only plans in files can wait to be sorted. */
-export const placesFor = (card: Card): Place[] => [...(card.file ? (['unsorted'] as const) : []), ...STAGES];
-export const placeName = (place: Place, t: Translate) => t(place === 'unsorted' ? 'board.unsorted' : `board.stage_${place}`);
+export const placeName = (place: Place, t: Translate) => t(placeKey(place));
 
 /** Finished work piles up. More than this is shown on request. */
 const FIRST_CARDS = 12;
@@ -147,8 +139,14 @@ export function useBoard(project: Project) {
       }
     }
     const done = await change('save', () => put(card, words));
-    if (done && words.stage === 'dropped' && card.stage !== 'dropped') {
-      notify({ tone: 'ok', title: t('board.dropped', { title: card.title }), action: undo(() => put(card, { ...card, stage: placeOf(card) })) });
+    // Both are folded up, so the card is gone from sight.
+    const gone = words.stage === 'dropped' ? 'board.dropped' : words.stage === 'archived' ? 'board.archived' : null;
+    if (done && gone && card.stage !== words.stage) {
+      notify({
+        tone: 'ok',
+        title: t(gone, { title: cardTitle(card, t) }),
+        action: undo(() => put(card, { ...card, stage: placeOf(card) })),
+      });
     }
     return done;
   };
@@ -189,6 +187,11 @@ export function useBoard(project: Project) {
   const waiting = board?.cards.filter((card) => card.unsorted) ?? [];
   /** The card that is being dragged. What is dragged cannot be read before it is dropped. */
   const held = useRef<Card | null>(null);
+  const [holding, setHolding] = useState(false);
+  const release = () => {
+    held.current = null;
+    setHolding(false);
+  };
   return {
     saved,
     board,
@@ -196,6 +199,11 @@ export function useBoard(project: Project) {
     /** What stands in place of the columns until the user has decided. */
     gate: unknown ? ('loading' as const) : undecided ? ('ask' as const) : following ? ('reading' as const) : null,
     dropped: column('dropped'),
+    archived: {
+      ...column('archived'),
+      /** How many of them something happened to. */
+      news: board?.cards.filter((card) => card.stage === 'archived' && card.news).length ?? 0,
+    },
     /** Plans that say nothing about how far they are, and those that were put back. */
     unsorted: { stage: 'idea' as const, cards: waiting, count: waiting.length, showAll: () => {} },
     /** Whether there is anything that could be put back. */
@@ -228,11 +236,17 @@ export function useBoard(project: Project) {
     grab: (event: DragEvent, card: Card) => {
       held.current = card;
       event.dataTransfer.setData('text/plain', card.id);
+      // The browser gives up if the page changes while it starts to drag.
+      setTimeout(() => setHolding(held.current !== null));
     },
-    takes: (place: Place) => place !== 'unsorted' || Boolean(held.current?.file),
+    release,
+    /** Whether a card is being dragged. */
+    holding,
+    held: () => held.current,
     move: (id: string, place: Place) => {
+      release();
       const card = board?.cards.find((item) => item.id === id);
-      if (card && placeOf(card) !== place && (place !== 'unsorted' || card.file)) void save(card, { ...card, stage: place });
+      if (card && placeOf(card) !== place && !refusalOf(card, place)) void save(card, { ...card, stage: place });
     },
     remove,
     summarizing,
@@ -268,8 +282,13 @@ export function resumeCommand({ agent, talk }: CardSource): string {
   return agent === 'claude' ? `claude --resume ${talk}` : `codex resume ${talk}`;
 }
 
+/** A card for old ticks has no title of its own, only the name of its file. */
+export const cardTitle = (card: Card, t: Translate): string =>
+  card.finished.length ? t('board.finished', { count: card.finished.length }) : card.title;
+
 /** The quiet line below a title: where the card comes from and what is left. */
 export function describeCard(card: Card, t: Translate): string {
+  if (card.finished.length) return card.title;
   if (card.file) {
     const { path, done, all } = card.file;
     const steps = card.open_steps.length;

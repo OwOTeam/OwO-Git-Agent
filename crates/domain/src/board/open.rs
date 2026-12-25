@@ -67,6 +67,7 @@ pub(super) fn leftovers(talks: &[Talk], context: &Context) -> Findings {
             sources: vec![candidate.source],
             file: None,
             unsorted: false,
+            finished: Vec::new(),
         })
         .collect();
     Findings { open, settled }

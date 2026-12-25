@@ -22,7 +22,12 @@ pub struct Question {
 
 /// Cards a model may replace: found by the rules and untouched.
 pub(super) fn is_free(card: &Card) -> bool {
-    !card.edited && matches!(card.origin, Origin::Talk | Origin::Leftover)
+    !card.edited && !is_away(card) && matches!(card.origin, Origin::Talk | Origin::Leftover)
+}
+
+/// The user has put it away and does not want to hear of it again.
+fn is_away(card: &Card) -> bool {
+    card.stage == Stage::Archived
 }
 
 pub fn question(
@@ -79,7 +84,7 @@ pub fn question(
         .cards
         .iter()
         // Files of the project are not part of what the user agreed to send.
-        .filter(|card| card.edited && card.origin != Origin::File)
+        .filter(|card| card.edited && !is_away(card) && card.origin != Origin::File)
         .map(|card| format!("[{}] {}", stage_name(card.stage), card.title))
         .collect();
     if !kept.is_empty() {
@@ -89,9 +94,15 @@ pub fn question(
         ));
     }
 
+    let away: Vec<&str> = board
+        .cards
+        .iter()
+        .filter(|card| is_away(card) && matches!(card.origin, Origin::Talk | Origin::Model))
+        .flat_map(|card| card.sources.iter().map(|source| source.talk.as_str()))
+        .collect();
     let mut newest: Vec<&Talk> = talks
         .iter()
-        .filter(|talk| !talk.requests.is_empty())
+        .filter(|talk| !talk.requests.is_empty() && !away.contains(&talk.id.as_str()))
         .collect();
     newest.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     let mut room = max_chars.saturating_sub(user.chars().count());
@@ -169,7 +180,9 @@ fn stage_name(stage: Stage) -> &'static str {
         Stage::Idea => "idea",
         Stage::Planned => "planned",
         Stage::Doing => "doing",
+        Stage::Review => "waiting for a check by the developer",
         Stage::Done => "done",
+        Stage::Archived => "put away",
         Stage::Dropped => "decided against",
     }
 }

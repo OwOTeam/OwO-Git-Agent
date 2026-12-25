@@ -1,21 +1,22 @@
-import { Info, MessageSquare, NotebookPen, NotebookText, Plus, RefreshCw, Square, Trash2, TriangleAlert } from 'lucide-react';
+import { BellDot, Info, NotebookPen, NotebookText, Plus, RefreshCw, Square, TriangleAlert } from 'lucide-react';
 import type { DragEvent, MouseEvent } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENTS } from '../../logic/agents';
-import { cardMark, describeCard, placeName, placesFor, useBoard, useCard, type BoardState, type Place } from '../../logic/board';
+import { cardMark, cardTitle, describeCard, useBoard, type BoardState } from '../../logic/board';
 import { useCardDrop } from '../../logic/cardDrag';
 import { useCardMenu } from '../../logic/cardMenu';
 import { useMenu } from '../../logic/menu';
-import { useOpenTalk } from '../../logic/talk';
 import { useKit } from '../../parts/kit';
 import { Packed } from '../../parts/Packed';
+import { Archive } from '../../features/board/Archive';
 import { BoardHelp } from '../../features/board/BoardHelp';
 import { CardLabels } from '../../features/board/CardLabels';
-import { CardFile, CardProgress, PaperChoice } from '../../features/board/Papers';
+import { DropNote } from '../../features/board/DropNote';
+import { CardProgress, PaperChoice } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
-import { Badge, Button, Claim, Dialog, Empty, Field, IconButton, Loading, Problem } from '../components/ui';
+import { Badge, Button, Claim, Empty, IconButton, Loading, Problem } from '../components/ui';
+import { CardDialog } from './CardDialog';
 
 /** What was started, what is left and what was only mentioned. */
 export function BoardView({ project }: { project: Project }) {
@@ -24,8 +25,8 @@ export function BoardView({ project }: { project: Project }) {
   const state = useBoard(project);
   const menu = useMenu();
   const entries = useCardMenu(project, state);
-  const onMenu = (event: MouseEvent, card: Card) => menu.open(event, card.title, entries(card));
-  const { saved, board, columns, dropped, busy } = state;
+  const onMenu = (event: MouseEvent, card: Card) => menu.open(event, cardTitle(card, t), entries(card));
+  const { saved, board, columns, archived, dropped, busy } = state;
   if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
   if (!board) return <Loading />;
   const reading = busy === 'scan';
@@ -91,12 +92,19 @@ export function BoardView({ project }: { project: Project }) {
         )}
       </div>
       {state.sortable && <Waiting column={state.unsorted} state={state} onMenu={onMenu} />}
-      <div data-tour="board-lanes">
-        <Packed className="board__columns">
-          {columns.map((column) => (
-            <Column key={column.stage} column={column} state={state} onMenu={onMenu} />
-          ))}
-        </Packed>
+      <div>
+        <div data-tour="board-lanes">
+          <Packed className="board__columns">
+            {columns.map((column) => (
+              <Column key={column.stage} column={column} state={state} onMenu={onMenu} />
+            ))}
+          </Packed>
+        </div>
+        {board.cards.length > 0 && (
+          <Archive state={state}>
+            <Cards column={archived} state={state} onMenu={onMenu} />
+          </Archive>
+        )}
       </div>
       {dropped.count > 0 && (
         <div className="board__dropped">
@@ -170,11 +178,11 @@ interface ColumnProps {
 /** Above the columns. Empty, it is only a narrow place to put something back. */
 function Waiting({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
-  const { over, area } = useCardDrop(state, 'unsorted');
+  const { over, refusal, area } = useCardDrop(state, 'unsorted');
   const { count } = column;
   return (
     <section
-      className={`board__column board__waiting ${over ? 'board__column--over' : ''}`}
+      className={`board__column board__waiting drop-target ${over ? 'board__column--over' : ''}`}
       data-empty={!count || undefined}
       aria-label={t('board.unsorted')}
       {...area}
@@ -184,16 +192,17 @@ function Waiting({ column, state, onMenu }: ColumnProps) {
       </h2>
       <p className="muted board__empty">{t(count ? 'board.unsorted_text' : 'board.unsorted_empty')}</p>
       {count > 0 && <Cards column={column} state={state} onMenu={onMenu} />}
+      <DropNote refusal={refusal} />
     </section>
   );
 }
 
 function Column({ column, state, onMenu }: ColumnProps) {
   const { t } = useI18n();
-  const { over, area } = useCardDrop(state, column.stage);
+  const { over, refusal, area } = useCardDrop(state, column.stage);
   return (
     <section
-      className={`board__column ${over ? 'board__column--over' : ''}`}
+      className={`board__column drop-target ${over ? 'board__column--over' : ''}`}
       aria-label={t(`board.stage_${column.stage}`)}
       {...area}
     >
@@ -208,6 +217,7 @@ function Column({ column, state, onMenu }: ColumnProps) {
         />
       </div>
       <Cards column={column} state={state} onMenu={onMenu} />
+      <DropNote refusal={refusal} />
     </section>
   );
 }
@@ -224,6 +234,7 @@ function Cards({ column, state, onMenu }: ColumnProps) {
             card={card}
             onOpen={() => state.open(card.id)}
             onGrab={(event) => state.grab(event, card)}
+            onRelease={state.release}
             onMenu={(event) => onMenu(event, card)}
           />
         ))}
@@ -241,16 +252,18 @@ interface CardProps {
   card: Card;
   onOpen: () => void;
   onGrab: (event: DragEvent) => void;
+  onRelease: () => void;
   onMenu: (event: MouseEvent) => void;
 }
 
-function CardItem({ card, onOpen, onGrab, onMenu }: CardProps) {
+function CardItem({ card, onOpen, onGrab, onRelease, onMenu }: CardProps) {
   const { t, ago, dateTime } = useI18n();
+  const { Tag } = useKit();
   const mark = cardMark(card);
   return (
-    <li draggable onDragStart={onGrab} onContextMenu={onMenu}>
+    <li draggable onDragStart={onGrab} onDragEnd={onRelease} onContextMenu={onMenu}>
       <button type="button" className="board__card" onClick={onOpen}>
-        <span className="board__title">{card.title}</span>
+        <span className="board__title">{cardTitle(card, t)}</span>
         <CardLabels card={card} most={2} />
         <CardProgress card={card} />
         {card.note && <span className="board__note">{card.note}</span>}
@@ -262,6 +275,11 @@ function CardItem({ card, onOpen, onGrab, onMenu }: CardProps) {
         </span>
         {card.origin === 'model' && <Badge tone="ai">{t('board.by_model')}</Badge>}
         {mark && <Badge>{t(`board.${mark}`)}</Badge>}
+        {card.news && (
+          <Tag tone="active" icon={BellDot}>
+            {t('board.news')}
+          </Tag>
+        )}
         {card.alike && (
           <span className="board__alike">
             <TriangleAlert size={14} aria-hidden />
@@ -270,101 +288,5 @@ function CardItem({ card, onOpen, onGrab, onMenu }: CardProps) {
         )}
       </button>
     </li>
-  );
-}
-
-function CardDialog({ project, card, state }: { project: Project; card: Card; state: BoardState }) {
-  const talk = useOpenTalk(project);
-  const { t, dateTime } = useI18n();
-  const { draft, change, valid, save, drop, remove, close } = useCard(card, state);
-  return (
-    <Dialog
-      title={t('board.card')}
-      onClose={close}
-      footer={
-        <>
-          {card.origin === 'manual' ? (
-            <Button
-              tone="remove"
-              icon={Trash2}
-              className="push-left"
-              busy={state.busy === 'remove'}
-              onClick={remove}
-            >
-              {t('board.remove')}
-            </Button>
-          ) : (
-            card.stage !== 'dropped' && (
-              <Button tone="quiet" className="push-left" onClick={drop}>
-                {t('board.drop')}
-              </Button>
-            )
-          )}
-          <Button onClick={close}>{t('common.cancel')}</Button>
-          <Button tone="primary" busy={state.busy === 'save'} disabled={!valid} onClick={save}>
-            {t('common.save')}
-          </Button>
-        </>
-      }
-    >
-      <Field label={t('board.card_title')}>
-        <input className="input" value={draft.title} maxLength={200} onChange={(event) => change({ title: event.target.value })} />
-      </Field>
-      <Field label={t('board.card_note')}>
-        <textarea
-          className="input"
-          rows={3}
-          value={draft.note}
-          maxLength={4000}
-          onChange={(event) => change({ note: event.target.value })}
-        />
-      </Field>
-      <Field label={t('board.card_stage')} hint={card.reason && t(`board.reason_${card.reason}`)}>
-        <select className="input" value={draft.stage} onChange={(event) => change({ stage: event.target.value as Place })}>
-          {[...placesFor(card), 'dropped' as const].map((place) => (
-            <option key={place} value={place}>
-              {placeName(place, t)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {card.file && (
-        <section className="stack board__part">
-          <h3>{t('board.from_file')}</h3>
-          <CardFile card={card} onLeave={close} />
-        </section>
-      )}
-      {card.open_steps.length > 0 && (
-        <section className="stack board__part">
-          <h3>{t('board.open_steps')}</h3>
-          <ul className="board__steps">
-            {card.open_steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {card.sources.length > 0 && (
-        <section className="stack board__part">
-          <h3>{t('board.sources')}</h3>
-          <ul className="board__sources">
-            {card.sources.map((source) => (
-              <li key={source.talk + source.quote}>
-                <div>
-                  <strong>{source.title || t('board.untitled')}</strong>
-                  <span className="muted">
-                    {AGENTS[source.agent]} · {dateTime(source.at)}
-                  </span>
-                  <p className="prose">{source.quote}</p>
-                </div>
-                <Button icon={MessageSquare} onClick={() => void talk.open(source)}>
-                  {t('talk.go_on')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </Dialog>
   );
 }

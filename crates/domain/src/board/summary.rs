@@ -4,6 +4,7 @@
 use serde::Deserialize;
 
 use super::question::{Question, is_free};
+use super::rest::nearest;
 use super::{Board, Card, Finding, Origin, Overview, Reason, Source, Stage, shorten};
 use crate::diff::fingerprint;
 
@@ -113,9 +114,11 @@ impl Board {
         let mut names: Vec<&str> = replaced.iter().map(|id| id.as_str()).collect();
         names.sort_unstable();
         let id = fingerprint(format!("model {title} {}", names.join(" ")).as_bytes());
-        // What the user wrote into a title wins over the model.
-        let (stage, reason) =
-            marked.map_or((item.stage, None), |(_, stage, reason)| (stage, reason));
+        // What the user wrote into a title wins over the model, which knows
+        // nothing of what the user has checked or put away.
+        let (stage, reason) = marked.map_or((nearest(item.stage), None), |(_, stage, reason)| {
+            (stage, reason)
+        });
         let at = if at.is_empty() { now } else { at }.to_owned();
         if self.card(&id).is_none() {
             self.cards.push(Card::found(Finding {
@@ -130,6 +133,7 @@ impl Board {
                 sources,
                 file: None,
                 unsorted: false,
+                finished: Vec::new(),
                 at,
             }));
         }
@@ -189,6 +193,7 @@ mod tests {
             sources: Vec::new(),
             file: None,
             unsorted: false,
+            finished: Vec::new(),
             at: "2026-12-10".to_owned(),
         }
     }

@@ -1,6 +1,7 @@
 import type { Stage } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { STAGES, type BoardState } from '../../logic/board';
+import { STAGES } from '../../lib/places';
+import type { BoardState } from '../../logic/board';
 
 /** The column for the card that is being written down. */
 export function StagePick({ state, className }: { state: BoardState; className: string }) {
