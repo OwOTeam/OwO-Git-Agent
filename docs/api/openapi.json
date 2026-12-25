@@ -2149,6 +2149,52 @@
     }
    }
   },
+  "/projects/{id}/integrate/rules": {
+   "get": {
+    "summary": "Whether GitHub would stop the push after a merge or rebase. Null if the branch is not there",
+    "operationId": "getIntegrateRules",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/RulesAfter"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/operation": {
    "post": {
     "summary": "Continue, skip or abort",
@@ -10225,6 +10271,45 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/PullDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/pulls/{number}/rules": {
+   "get": {
+    "summary": "Which rules keep GitHub from merging a pull request",
+    "operationId": "getPullRules",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RulesAhead"
         }
        }
       }
@@ -19593,7 +19678,8 @@
      "seen",
      "nothing",
      "rehearsal",
-     "to"
+     "to",
+     "rules"
     ],
     "properties": {
      "seen": {
@@ -19625,6 +19711,17 @@
        }
       ],
       "description": "Where something is sent"
+     },
+     "rules": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RulesAhead"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null if this is not about a branch on GitHub"
      }
     }
    },
@@ -20977,6 +21074,119 @@
       "description": "There are further ones"
      }
     }
+   },
+   "Obstacle": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "verdict",
+     "rule",
+     "origin",
+     "owner",
+     "set",
+     "page"
+    ],
+    "properties": {
+     "verdict": {
+      "enum": [
+       "blocked",
+       "maybe",
+       "excepted"
+      ],
+      "description": "`maybe` depends on something that only GitHub knows. `excepted`: the rule forbids it, but not for this account"
+     },
+     "rule": {
+      "$ref": "#/components/schemas/BranchRule"
+     },
+     "origin": {
+      "enum": [
+       "repository",
+       "organization",
+       "enterprise",
+       "older"
+      ]
+     },
+     "owner": {
+      "type": "string"
+     },
+     "set": {
+      "type": "string",
+      "description": "Name of the ruleset"
+     },
+     "page": {
+      "type": "string"
+     }
+    },
+    "description": "A rule of a branch that stands in the way"
+   },
+   "RulesAhead": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "branch",
+     "told",
+     "obstacles"
+    ],
+    "properties": {
+     "branch": {
+      "type": "string",
+      "description": "On GitHub"
+     },
+     "told": {
+      "enum": [
+       "all",
+       "part",
+       "nothing"
+      ],
+      "description": "How much GitHub told about the rules. With `nothing`, it did not answer in time, or not to this account"
+     },
+     "obstacles": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Obstacle"
+      },
+      "description": "The worst first. Empty if nothing is in the way"
+     }
+    },
+    "description": "What the rules on GitHub have to say. Nothing is held back because of it"
+   },
+   "RulesAfter": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "branch",
+     "told",
+     "merge",
+     "rebase"
+    ],
+    "properties": {
+     "branch": {
+      "type": "string",
+      "description": "On GitHub"
+     },
+     "told": {
+      "enum": [
+       "all",
+       "part",
+       "nothing"
+      ],
+      "description": "How much GitHub told about the rules. With `nothing`, it did not answer in time, or not to this account"
+     },
+     "merge": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Obstacle"
+      },
+      "description": "Also for a fast-forward"
+     },
+     "rebase": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Obstacle"
+      }
+     }
+    },
+    "description": "What a later push meets, depending on how something is brought in now"
    },
    "SubmoduleLoss": {
     "type": "object",

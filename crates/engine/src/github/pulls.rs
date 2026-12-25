@@ -83,6 +83,9 @@ pub struct PullPage {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Check {
     pub name: String,
+    /// What rules call it: without the name of the workflow.
+    #[serde(skip)]
+    pub context: String,
     pub state: RunState,
     /// Run of GitHub Actions, if it is one.
     pub run: Option<u64>,
@@ -304,6 +307,7 @@ fn check(value: &Value) -> Check {
     if value["__typename"] == "StatusContext" {
         return Check {
             name: text(&value["context"]),
+            context: text(&value["context"]),
             state: plain_state(value["state"].as_str().unwrap_or_default()),
             run: None,
             url: maybe(&value["targetUrl"]),
@@ -314,8 +318,9 @@ fn check(value: &Value) -> Check {
     Check {
         name: match run["workflow"]["name"].as_str() {
             Some(workflow) => format!("{workflow} / {name}"),
-            None => name,
+            None => name.clone(),
         },
+        context: name,
         state: state(value),
         run: run["databaseId"].as_u64(),
         url: maybe(&value["detailsUrl"]),

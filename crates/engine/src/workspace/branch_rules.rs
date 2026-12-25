@@ -63,6 +63,19 @@ pub(super) struct Applied {
     pub manages: bool,
 }
 
+impl Applied {
+    pub fn nothing() -> Self {
+        Applied {
+            sets: Vec::new(),
+            older: OlderView {
+                sight: Sight::None,
+                set: None,
+            },
+            manages: false,
+        }
+    }
+}
+
 impl Workspace {
     pub async fn branch_rules(&self, id: &str, branch: &str) -> Result<BranchRules> {
         if branch.is_empty() {

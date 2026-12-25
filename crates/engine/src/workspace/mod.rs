@@ -56,7 +56,7 @@ pub use chats::{Answered, Chat, ChatSummary};
 pub use connect::ToolsView;
 pub use credit::{DayCredit, DayView};
 pub use dropped::Place;
-pub use forecast::{Forecast, Plan, Target};
+pub use forecast::{Forecast, Plan, RulesAfter, RulesAhead, Target, Told};
 pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hosting::{NewRemote, Published};
 pub use keys::{KeyChange, KeyView, NewKey};

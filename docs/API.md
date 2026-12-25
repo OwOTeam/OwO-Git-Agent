@@ -117,8 +117,9 @@
 | `POST /branches/delete` | `{ name, force }` |
 | `POST /fetch`、`POST /pull` | pull 只快进，两边都有新提交时返回 `git_diverged` |
 | `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
-| `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，`public` 为 `null` 表示查不到 |
+| `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to, rules }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，`public` 为 `null` 表示查不到。`rules` 是 GitHub 的分支规则会怎样：`{ branch, told, obstacles }`，每一条的 `verdict` 为 `blocked`、`maybe` 或 `excepted`；`told` 为 `nothing` 表示 4 秒内没有查到。只是提醒，不影响执行；不是推送到 GitHub 的分支时为 `null` |
 | `GET /integrate?source` | 预演 merge 和 rebase，也返回 `seen` |
+| `GET /integrate/rules?source` | 之后推送时，GitHub 的分支规则会不会挡：`{ branch, told, merge, rebase }`，后两项各是一份 `obstacles`，和 `/forecast` 的相同；快进看 `merge`。分支不在 GitHub 上时为 `null`。要问 GitHub，所以和预演分开 |
 | `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
 | `POST /operation` | `{ step: "continue" \| "skip" \| "abort" }` → 同上 |
 | `GET /conflicts` | 操作、两侧说明、冲突文件 |
@@ -239,6 +240,7 @@
 | `POST /pulls/{number}/merge` | `{ method, commit, delete_branch? }`；`commit` 不再是最后一个提交时返回 `github_outdated` |
 | `POST /pulls/{number}/state`、`/ready` | `{ open }`；结束草稿 |
 | `GET /branch-rules?branch` | GitHub 对一个分支的要求：`{ branch, sets, older, resting, manages, pages }`。`sets` 是正在生效的规则集，`older` 是旧的分支保护，`resting` 是停用或试运行的规则集。`older.sight` 为 `part` 时只有一部分，为 `hidden` 时 GitHub 说受保护、但没有说是什么。每条规则带 `exception`：这个账号能不能例外。分支可以还不存在。套餐不支持时返回 `branch_rules_plan`。只读 |
+| `GET /pulls/{number}/rules` | GitHub 说不能合并时，是哪些规则没有满足：`{ branch, told, obstacles }`，和 `/forecast` 的 `rules` 相同。只读 |
 | `GET /protected-branches` | `{ remote, branches, more }`：受保护的分支名，不管是哪一种保护；`remote` 是这个仓库在本机的名称，例如 `origin`。只读 |
 
 ## 签名与 GitHub

@@ -3,6 +3,7 @@
 //! Using the real program keeps hooks, credentials, signing and the user's own
 //! configuration working exactly as on the command line (ADR-0002).
 
+mod arrival;
 mod backup;
 mod branch;
 mod change;

@@ -9,6 +9,7 @@ use owo_git_engine::git::{
     ConflictFile, ConflictOverview, Integration, IntegrationPreview, OperationStep, Resolution,
     WholeFile,
 };
+use owo_git_engine::workspace::RulesAfter;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -18,6 +19,7 @@ use super::{App, DONE, Done, Json, Reply, reply};
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/projects/{id}/integrate", get(preview).post(integrate))
+        .route("/projects/{id}/integrate/rules", get(rules))
         .route("/projects/{id}/operation", post(step))
         .route("/projects/{id}/conflicts", get(conflicts))
         .route("/projects/{id}/conflicts/file", get(conflict_file))
@@ -37,6 +39,15 @@ async fn preview(
     Query(query): Query<PreviewQuery>,
 ) -> Reply<IntegrationPreview> {
     reply(app.workspace.git(&id)?.preview(&query.source).await?)
+}
+
+/// Asks GitHub, so it can take longer than the preview.
+async fn rules(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<PreviewQuery>,
+) -> Reply<Option<RulesAfter>> {
+    reply(app.workspace.rules_after(&id, &query.source).await?)
 }
 
 #[derive(Deserialize)]

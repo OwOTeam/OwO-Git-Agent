@@ -3,22 +3,25 @@
 //! both cannot differ. What talks to a remote is tried without sending
 //! anything.
 
+mod goal;
 mod plan;
+mod rules;
 
 use std::time::Duration;
 
 use owo_git_domain::advice::Strategy;
 use owo_git_domain::rehearsal::{Moment, Rehearsal};
-use owo_git_domain::signature::github_repository;
 use serde::Serialize;
 
+pub use goal::Target;
 pub use plan::Plan;
+pub use rules::{RulesAfter, RulesAhead, Told};
 
 use super::{WikiPlace, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Integration, PushMode};
 
-/// Nobody should wait longer to hear whether a repository is public.
+/// Nobody should wait longer to hear what GitHub knows about it.
 const PATIENCE: Duration = Duration::from_secs(4);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -32,17 +35,8 @@ pub struct Forecast {
     pub rehearsal: Option<Rehearsal>,
     /// Where something is sent.
     pub to: Option<Target>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Target {
-    pub remote: String,
-    /// Without a password, if the address contains one.
-    pub url: String,
-    pub branch: Option<String>,
-    pub github: bool,
-    /// `None` if nobody knows.
-    pub public: Option<bool>,
+    /// `None` if this is not about a branch on GitHub.
+    pub rules: Option<RulesAhead>,
 }
 
 /// What came out of it.
@@ -81,79 +75,35 @@ impl Workspace {
             false => Some(self.locks.wait(&key).await),
         };
         let look = self.settings().rehearse.wants(plan.operation(&git).await?);
-        let (trial, to) = tokio::join!(try_out(&git, plan, &folder, look), self.target(&git, plan));
-        let trial = trial?;
+        // If Git refuses, nobody has to wait for GitHub.
+        let beyond = async { Ok(self.beyond(&git, plan).await) };
+        let (trial, (to, rules)) = tokio::try_join!(try_out(&git, plan, &folder, look), beyond)?;
         Ok(Forecast {
             seen: git.state().await?,
             nothing: trial.nothing,
             rehearsal: trial.rehearsal,
             to,
+            rules,
         })
     }
 
-    async fn target(&self, git: &Git, plan: &Plan) -> Option<Target> {
-        let wiki = matches!(
-            plan,
-            Plan::SyncWiki
-                | Plan::CommitWiki {
-                    place: WikiPlace::Github,
-                    ..
-                }
-        );
-        if !plan.sends_only() && !wiki {
-            return None;
-        }
-        let status = git.status().await.ok()?;
-        let upstream = status.upstream.filter(|_| !status.upstream_gone);
-        let remotes = git.remotes().await.ok()?;
-        let follows = remotes.iter().find(|remote| {
-            let start = format!("{}/", remote.name);
-            upstream.as_ref().is_some_and(|up| up.starts_with(&start))
-        });
-        let usual = git.default_remote().await.ok();
-        let usual = remotes.iter().find(|one| Some(&one.name) == usual.as_ref());
-        // Each goes where its own command sends it. Only `git push` without a
-        // name asks the current branch.
-        let remote = match plan {
-            Plan::PushTags {
-                remote: Some(name), ..
-            } => remotes.iter().find(|one| one.name == *name),
-            Plan::PushTags { .. } => usual,
-            Plan::DeleteRemoteBranch { name } => {
-                let (words, ..) = git.words_to_delete(name).await.ok()?;
-                remotes.iter().find(|one| words.contains(&one.name))
-            }
-            _ => follows.or(usual),
-        }?;
-        let url = remote.push_url.as_ref().unwrap_or(&remote.url);
-        let place = github_repository(url.strip_suffix(".wiki.git").unwrap_or(url));
-        let public = match &place {
-            Some(place) => {
-                let ask = async {
-                    self.github_client()
-                        .await
-                        .ok()?
-                        .repository(place)
-                        .await
-                        .ok()
-                };
-                let answer = tokio::time::timeout(PATIENCE, ask).await.ok().flatten();
-                answer.map(|repository| !repository.private)
-            }
-            None => None,
+    /// Where it goes, who can see it there, and what GitHub will say to it.
+    async fn beyond(&self, git: &Git, plan: &Plan) -> (Option<Target>, Option<RulesAhead>) {
+        let Some(goal) = goal::goal(git, plan).await else {
+            return (None, None);
         };
-        let branch = match (plan, &upstream) {
-            (Plan::Push { .. }, Some(up)) => up.strip_prefix(&format!("{}/", remote.name)),
-            (Plan::Push { .. }, None) => status.branch.as_deref(),
-            _ => None,
-        };
-        Some(Target {
-            remote: remote.name.clone(),
-            url: url.clone(),
-            branch: branch.map(str::to_owned),
-            github: place.is_some(),
+        // At the same time, so that nobody waits twice.
+        let (public, rules) =
+            tokio::join!(self.is_public(&goal), self.rules_ahead(git, plan, &goal));
+        let pushes = matches!(plan, Plan::Push { .. });
+        let to = Target {
+            remote: goal.remote,
+            url: goal.url,
+            branch: goal.branch.filter(|_| pushes),
+            github: goal.place.is_some(),
             public,
-        })
+        };
+        (Some(to), rules)
     }
 }
 

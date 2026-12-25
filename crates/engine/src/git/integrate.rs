@@ -142,7 +142,7 @@ impl Git {
         })
     }
 
-    async fn count(&self, revisions: &[&str]) -> Result<u32> {
+    pub(super) async fn count(&self, revisions: &[&str]) -> Result<u32> {
         let mut args = vec!["rev-list", "--count"];
         args.extend(revisions);
         let line = self.line(&args).await?;

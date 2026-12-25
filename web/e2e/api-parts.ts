@@ -233,5 +233,10 @@ export async function useBranchRules(on: On, rules: HubRules) {
   expect(data.sets.map((set: { name: string }) => set.name)).toEqual(['Keep main safe', 'Rules of the club']);
   expect(data.sets[0].rules.at(-1)).toEqual({ kind: 'unknown', name: 'future_rule', exception: 'never' });
   expect(data).toMatchObject({ older: { sight: 'part' }, resting: [{ name: 'Later', rest: 'off' }] });
+  const held = (await on('get', '/github/pulls/{number}/rules', { number: '12' })).data;
+  expect(held).toMatchObject({ branch: 'main', told: 'all' });
+  expect(held.obstacles[0]).toMatchObject({ verdict: 'blocked', set: 'Rules of the club', rule: { kind: 'checks', names: ['build'] } });
+  expect(held.obstacles).toHaveLength(5);
+  await on('get', '/integrate/rules', { source: 'main' });
   expect((await on('get', '/github/protected-branches')).data).toEqual({ remote: 'origin', branches: ['main'], more: false });
 }
