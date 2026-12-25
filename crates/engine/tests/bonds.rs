@@ -113,7 +113,10 @@ async fn the_timeline_shows_breaks_and_the_part_that_clashes() {
     let mut events = edits(200, file, "main");
     events.extend(edits(18, file, "main"));
     it.claude("aa1", "Sorting", &events);
-    it.claude("bb2", "Paging", &edits(20, file, "x"));
+    // This one goes on after the first one is back.
+    let mut others = edits(20, file, "x");
+    others.extend(edits(15, file, "x"));
+    it.claude("bb2", "Paging", &others);
     it.open("aa1", "busy");
 
     let found = it.workspace.timeline(&it.id, Lately::Week).await.unwrap();
