@@ -15,6 +15,8 @@ use tempfile::TempDir;
 
 struct Fixture {
     repo: TestRepo,
+    /// Has to stay as long as the workspace. Only read where files have modes.
+    #[cfg_attr(not(unix), allow(dead_code))]
     home: TempDir,
     workspace: Workspace,
     id: String,
