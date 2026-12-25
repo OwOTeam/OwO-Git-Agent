@@ -116,7 +116,8 @@ impl Reader {
                 if line.failed || message.is_synthetic() {
                     self.course.trouble = Some(trouble);
                 } else {
-                    self.course.answers.extend(message.sign());
+                    let request = self.requests.last().map_or("", |ask| &ask.text);
+                    self.course.answers.extend(message.sign(request));
                     self.model = message.model.clone().unwrap_or_default();
                 }
                 self.answer(message, &line.timestamp);

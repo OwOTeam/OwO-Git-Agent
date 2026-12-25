@@ -106,23 +106,29 @@ impl Message {
     }
 
     /// What a message has in common with its copy in another conversation. Nothing
-    /// if the agent only thought.
-    pub fn sign(&self) -> Option<String> {
+    /// if the agent only thought. `request` is what it answers.
+    pub fn sign(&self, request: &str) -> Option<String> {
+        let own = |words: &str| self.id.clone().unwrap_or_else(|| signed(request, words));
         let blocks = match &self.content {
-            Content::Text(text) => return (!text.is_empty()).then(|| fingerprint(text.as_bytes())),
+            Content::Text(text) => return (!text.is_empty()).then(|| own(text)),
             Content::Blocks(blocks) => blocks,
         };
-        let said = blocks.iter().find_map(|block| {
+        blocks.iter().find_map(|block| {
             let text = block.text.as_deref().unwrap_or_default().trim();
             match block.kind.as_str() {
-                "text" if !text.is_empty() => Some(fingerprint(text.as_bytes())),
+                "text" if !text.is_empty() => Some(own(text)),
                 "tool_use" => {
                     let input = block.input.as_ref().map(ToString::to_string);
-                    Some(fingerprint(input.unwrap_or_default().as_bytes()))
+                    Some(own(&input.unwrap_or_default()))
                 }
                 _ => None,
             }
-        });
-        said.map(|said| self.id.clone().unwrap_or(said))
+        })
     }
+}
+
+/// Tells an answer without an id from others. "Done." alone would be the same in
+/// two conversations that have nothing to do with each other.
+pub(super) fn signed(request: &str, words: &str) -> String {
+    fingerprint(format!("{request}\n{}", words.trim()).as_bytes())
 }

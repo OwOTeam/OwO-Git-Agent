@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::trash::{Cause, Course};
 use owo_git_domain::board::{Agent, Ask, Step, Talk};
-use owo_git_domain::diff::fingerprint;
 use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::lines::signed;
 use super::words::own_words;
 use super::{Entry, Place, each_line, entry, may_belong, open};
 
@@ -186,10 +186,7 @@ impl Reader {
             }
             (Some("message"), Some("assistant")) => {
                 self.words = text_of(&payload.content);
-                if !self.words.trim().is_empty() {
-                    let sign = fingerprint(self.words.as_bytes());
-                    self.course.answers.insert(sign);
-                }
+                self.answered(&self.words.clone());
             }
             (Some("turn_aborted"), _) => self.course.trouble = Some(Cause::Interrupted),
             (Some("error"), _) => {
@@ -200,9 +197,11 @@ impl Reader {
                 });
             }
             (Some("task_complete"), _) => {
+                let words = std::mem::take(&mut self.words);
+                let words = payload.last_agent_message.unwrap_or(words);
+                self.answered(&words);
                 if let Some(last) = self.requests.last_mut() {
-                    let words = std::mem::take(&mut self.words);
-                    last.reply = payload.last_agent_message.unwrap_or(words);
+                    last.reply = words;
                 }
             }
             (Some("function_call"), _) if payload.name.as_deref() == Some("update_plan") => {
@@ -211,6 +210,14 @@ impl Reader {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Messages have no id here.
+    fn answered(&mut self, words: &str) {
+        if !words.trim().is_empty() {
+            let request = self.requests.last().map_or("", |ask| &ask.text);
+            self.course.answers.insert(signed(request, words));
         }
     }
 
@@ -311,5 +318,27 @@ mod tests {
         );
         let done: Vec<bool> = ask.steps.iter().map(|step| step.done).collect();
         assert_eq!(done, [true, false]);
+    }
+
+    #[test]
+    fn the_same_short_answer_does_not_make_a_copy() {
+        let answers = |request: &str, answer: Value| {
+            let mut reader = Reader::default();
+            for line in [
+                event("1", "response_item", message("user", request)),
+                event("2", "event_msg", answer),
+            ] {
+                reader.take(serde_json::from_value(line).unwrap());
+            }
+            reader.finish(String::new()).unwrap().course.answers
+        };
+        let done = json!({ "type": "task_complete", "last_agent_message": "Done." });
+        let one = answers("Sort the list", done.clone());
+        // The closing words alone are an answer, too.
+        assert_eq!(one.len(), 1);
+        assert!(one.is_disjoint(&answers("Print the labels", done.clone())));
+        assert_eq!(one, answers("Sort the list", done));
+        let silent = json!({ "type": "task_complete", "last_agent_message": null });
+        assert!(answers("Sort the list", silent).is_empty());
     }
 }
