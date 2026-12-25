@@ -6,7 +6,7 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::model::Settings;
 use owo_git_domain::time::rfc3339;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{ActorView, WorkPage, WorkView, Workspace};
+use owo_git_engine::workspace::{ActorView, Lately, WorkPage, WorkView, Workspace};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -98,7 +98,7 @@ impl Fixture {
     }
 
     pub async fn work(&self) -> WorkView {
-        self.workspace.work(&self.id, false).await.unwrap()
+        self.workspace.work(&self.id, Lately::Week).await.unwrap()
     }
 
     pub async fn of(&self, actor: &str) -> WorkPage {

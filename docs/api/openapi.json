@@ -6485,12 +6485,18 @@
       }
      },
      {
-      "name": "all",
+      "name": "lately",
       "in": "query",
       "required": false,
-      "description": "Also those without news for a week",
+      "description": "Whose work is read: of those with news within an hour, within a week, or of all",
       "schema": {
-       "type": "boolean"
+       "type": "string",
+       "enum": [
+        "now",
+        "week",
+        "all"
+       ],
+       "default": "week"
       }
      }
     ],
@@ -10814,6 +10820,7 @@
       "name": "talk",
       "in": "path",
       "required": true,
+      "description": "Of a helper: the conversation, `:`, and its own id",
       "schema": {
        "type": "string"
       }
@@ -25056,7 +25063,7 @@
      "older": {
       "type": "integer",
       "minimum": 0,
-      "description": "Conversations without news for a week, which are not in the list"
+      "description": "Conversations without news for longer, which are not in the list"
      },
      "trashed": {
       "type": "integer",
@@ -25143,6 +25150,8 @@
     "description": "How long the commands of one category took",
     "required": [
      "category",
+     "count",
+     "running",
      "seconds",
      "added",
      "waits",
@@ -25159,6 +25168,16 @@
        "wait",
        "other"
       ]
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "So many commands, whatever became of them"
+     },
+     "running": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "These are not over yet"
      },
      "seconds": {
       "type": "integer",

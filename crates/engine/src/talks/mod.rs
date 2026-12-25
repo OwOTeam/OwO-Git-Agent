@@ -238,7 +238,7 @@ impl Library {
     /// Everything said in a conversation that was found before.
     pub async fn transcript(&self, agent: Agent, id: &str) -> Result<Vec<Said>> {
         let path = self.latest(agent, id)?.entry.path;
-        Ok(blocking(move || transcript::read(&path, agent)).await??)
+        Ok(blocking(move || transcript::read(&path, agent, false)).await??)
     }
 
     /// The conversations in which all of `wanted` was said, with the words around
@@ -255,7 +255,7 @@ impl Library {
             for talk in group {
                 let path = self.latest(talk.agent, &talk.id)?.entry.path;
                 let (agent, wanted) = (talk.agent, wanted.clone());
-                let search = move || mention(&transcript::read(&path, agent).ok()?, &wanted);
+                let search = move || mention(&transcript::read(&path, agent, false).ok()?, &wanted);
                 tasks.push((talk, tokio::task::spawn_blocking(search)));
             }
             for (talk, task) in tasks {

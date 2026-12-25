@@ -103,7 +103,8 @@ impl Workspace {
         Ok(talks)
     }
 
-    /// Messages up to `before`, or the latest ones.
+    /// Messages up to `before`, or the latest ones. A helper is named after its
+    /// conversation, as in `work`.
     pub async fn read_talk(
         &self,
         id: &str,
@@ -112,8 +113,22 @@ impl Workspace {
         before: Option<usize>,
         limit: usize,
     ) -> Result<TalkPage> {
-        let known = self.find_talk(id, agent, talk).await?;
-        let mut messages = self.boards.library.transcript(agent, talk).await?;
+        let library = &self.boards.library;
+        let (own, helper) = match talk.split_once(':') {
+            Some((own, _)) => (own, true),
+            None => (talk, false),
+        };
+        let mut known = self.find_talk(id, agent, own).await?;
+        let mut messages = if helper {
+            let (title, said) = library.helper(agent, talk).await?;
+            known.title = title;
+            if let Some(last) = said.last() {
+                known.updated_at.clone_from(&last.at);
+            }
+            said
+        } else {
+            library.transcript(agent, talk).await?
+        };
         let total = messages.len();
         let end = before.unwrap_or(total).min(total);
         let first = end.saturating_sub(limit);

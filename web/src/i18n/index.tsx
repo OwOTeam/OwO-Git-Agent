@@ -54,6 +54,8 @@ interface Localization {
   number: (value: number) => string;
   /** `12.4 kB` */
   size: (bytes: number) => string;
+  /** `1 hr 12 min` or `40 sec`: no more than the two units that matter. */
+  span: (seconds: number) => string;
   /** `12 %`, or `<0.1 %` for what is hardly anything. */
   percent: (part: number, all: number) => string;
   /** `1.2M`, where the exact number says no more. */
@@ -129,6 +131,18 @@ export function LanguageProvider({ language, children }: { language: Language; c
         // A single question costs a fraction of a cent. That is not nothing.
         const small = value > 0 && value < 0.1;
         return inDollars(value, small ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 }, currency);
+      },
+      span: (seconds) => {
+        const units = [
+          ['hour', Math.floor(seconds / 3600)],
+          ['minute', Math.floor(seconds / 60) % 60],
+          ['second', Math.floor(seconds) % 60],
+        ] as const;
+        const first = Math.max(0, units.findIndex(([, value]) => value > 0));
+        const shown = seconds < 1 ? units.slice(2) : units.slice(first, first + 2).filter(([, value]) => value > 0);
+        const write = ([unit, value]: (typeof units)[number]) =>
+          new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'short' }).format(value);
+        return shown.map(write).join(' ');
       },
       size: (bytes) => {
         const steps = ['byte', 'kilobyte', 'megabyte', 'gigabyte'];

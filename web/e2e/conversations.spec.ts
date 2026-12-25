@@ -7,6 +7,7 @@ import { call, expect, open, openView, speak, test, type Repo, type World } from
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const day = (days: number) => ago(days * 24 * 60).slice(0, 10);
+const COUNT = 'Count the places in which the customers are sorted, and name the file of each.';
 const LOOK = 'Look for every place that sorts a list of customers, and write down what they have in common.';
 
 const user = (at: number, content: unknown) => ({
@@ -30,6 +31,18 @@ const uses = (at: number, id: string, name: string, input: object) => ({
     stop_reason: 'tool_use',
     usage: { input_tokens: 10, output_tokens: 1000, cache_read_input_tokens: 50_000, cache_creation_input_tokens: 2000 },
   },
+});
+
+/** A command that goes on by itself, from its call to the answer that it runs. */
+const begins = (at: number, id: string, command: string, description?: string) => [
+  uses(at, id, 'Bash', { command, description, run_in_background: true }),
+  { ...result(at, id, 'It runs.'), toolUseResult: { backgroundTaskId: `task-${id}` } },
+];
+
+const notice = (at: number, id: string, status: string) => ({
+  type: 'queue-operation',
+  timestamp: ago(at),
+  content: `<task-notification>\n<task-id>task-${id}</task-id>\n<status>${status}</status>\n</task-notification>`,
 });
 
 const result = (at: number, id: string, content: string) => user(at, [{ type: 'tool_result', tool_use_id: id, content }]);
@@ -75,14 +88,25 @@ function work(world: World, repo: Repo, commit: string) {
     result(17, 't3', 'ok'),
     uses(16, 't4', 'Bash', { command: 'git commit -m x', description: 'Save it' }),
     result(16, 't4', `[main ${commit}] feat: sort customers by name`),
+    ...begins(16, 'b1', 'API_TOKEN=tomato-soup flock /tmp/a.lock npm test', 'Test the list'),
+    ...begins(16, 'b2', 'npm run lint'),
     uses(15, 't5', 'Agent', { description: 'Look for lists', prompt: LOOK }),
+    notice(12, 'b2', 'completed'),
+    notice(10, 'b1', 'failed'),
+    ...begins(9, 'b3', 'npm run dev', 'Show the page while the list is made'),
   ]);
   write(join(agents, 'sessions/a.json'), [{ sessionId: 'a', status: 'busy' }]);
   const helper = join(place, 'a/subagents/agent-h7');
   write(`${helper}.jsonl`, [
     { ...user(15, LOOK), cwd, isSidechain: true },
-    { ...uses(14, 'h1', 'Read', { file_path: '/x' }), isSidechain: true },
+    { ...uses(14, 'h1', 'Agent', { description: 'Count them', prompt: COUNT }), isSidechain: true },
+    { ...result(13, 'h1', 'Three'), isSidechain: true, toolUseResult: { status: 'completed', agentId: 'h8' } },
   ]);
+  write(join(place, 'a/subagents/agent-h8.jsonl'), [
+    { ...user(14, COUNT), cwd, isSidechain: true },
+    { ...uses(13, 'h2', 'Read', { file_path: '/x' }), isSidechain: true },
+  ]);
+  write(join(place, 'a/subagents/agent-h8.meta.json'), [{ agentType: 'Explore', description: 'Count them' }]);
   write(`${helper}.meta.json`, [{ agentType: 'Explore', description: 'Look for lists' }]);
 }
 
@@ -106,7 +130,8 @@ test('the board shows who worked in the project, and what each one does', async 
   await expect(claude.first()).toContainText('Sort the customers');
   await expect(claude.first()).toContainText('Working');
   await expect(claude.first()).toContainText('Now: Sort by the last order');
-  await expect(claude.first()).toContainText('Opus 5.6 · 1/3 steps done · 1 file changed · 1 subagent · last active');
+  await expect(claude.first()).toContainText('Opus 5.6 · 1/3 steps done · 1 file changed · 2 subagents · last active');
+  await expect(claude.first()).toContainText('In the background: 2 running · 1 done · 1 failed');
   await expect(claude.last()).toContainText('Mail service');
   await expect(claude.last()).not.toContainText('Working');
   // A conversation of Codex is called after its first request.
@@ -151,6 +176,62 @@ test('one conversation says what came of it, and leads there', async ({ page, wo
   await name.click();
   await window.getByRole('button', { name: 'src/sort.ts' }).click();
   await expect(page.getByText('export const sort = 1;')).toBeVisible();
+});
+
+test('commands in the background say what they are, how long they took and how they ended', async ({ page, world }) => {
+  await conversations(page, world);
+  await page.getByRole('button', { name: 'Sort the customers' }).click();
+  const window = details(page, 'Sort the customers');
+  await expect(window.getByRole('heading', { name: 'Commands in the background 3' })).toBeVisible();
+  // Four of the six minutes were the same.
+  const kinds = window.getByRole('list', { name: 'Time for each kind of command' });
+  await expect(kinds).toContainText('Tests and checks 2 commands · 6 min (10 min one after the other) · includes waiting');
+  await expect(kinds).toContainText('Running a service 1 command · 1 running');
+  const commands = window.getByRole('list', { name: 'Commands in the background', exact: true }).locator('.chore');
+  await expect(commands).toHaveCount(3);
+  await expect(commands.first()).toContainText('Show the page while the list is made');
+  await expect(commands.first()).toContainText('running');
+  // Without words of the agent, its kind is its name.
+  const lint = commands.filter({ hasText: '4 min' });
+  await expect(lint).toContainText('Tests and checks');
+  await expect(lint).toContainText('done');
+  const test = commands.filter({ hasText: 'Test the list' });
+  await expect(test).toContainText('failed');
+  // The command itself is there on demand, without its secret.
+  await expect(window.getByText('npm run lint')).toBeHidden();
+  await test.getByText('Show the command').click();
+  await expect(test.getByText('API_TOKEN=••• flock /tmp/a.lock npm test')).toBeVisible();
+  await expect(window).not.toContainText('tomato');
+});
+
+test('subagents stand below the one that sent them, and can be read', async ({ page, world }) => {
+  await conversations(page, world);
+  await page.getByRole('button', { name: 'Sort the customers' }).click();
+  const window = details(page, 'Sort the customers');
+  await expect(window.getByRole('heading', { name: 'Started by it 1' })).toBeVisible();
+  const first = window.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Look for lists' }) });
+  await expect(first).toContainText('running');
+  await first.getByRole('listitem').getByRole('button', { name: 'Count them' }).click();
+  const second = details(page, 'Count them');
+  await expect(second.getByRole('button', { name: 'A subagent of “Look for lists”' })).toBeVisible();
+  await second.getByRole('button', { name: 'Read its conversation' }).click();
+  const talk = page.getByRole('list', { name: 'Count them' });
+  await expect(talk).toContainText('The conversation that started it');
+  await expect(talk).toContainText(COUNT);
+  await expect(page.getByRole('button', { name: 'Conversation…' })).toHaveCount(0);
+});
+
+test('a card says what still runs behind it', async ({ page, world }) => {
+  await conversations(page, world);
+  await parts(page).getByRole('button', { name: 'Cards' }).click();
+  const card = page.getByRole('region', { name: 'In progress', exact: true }).getByRole('listitem').filter({ hasText: 'Sort the customers' });
+  await expect(card).toContainText('2 running in the background');
+});
+
+test('Codex does not say what ran in the background, and that is written there', async ({ page, world }) => {
+  await conversations(page, world);
+  await page.getByRole('button', { name: 'Print the invoices' }).click();
+  await expect(details(page, 'Print the invoices')).toContainText('do not say which commands ran in the background');
 });
 
 test('a conversation without usage says so, and does not say zero', async ({ page, world }) => {
@@ -203,7 +284,10 @@ for (const { language, scheme, width } of LOOKS) {
     await page.locator('.actor__name').filter({ hasText: 'Sort the customers' }).click();
     await expect(page.locator('.actor-page')).toBeVisible();
     await check(page, `${name}-2`);
-    await page.locator('.actor-things').last().scrollIntoViewIfNeeded();
+    await page.locator('.chores').scrollIntoViewIfNeeded();
+    await page.locator('.chore summary').first().click();
     await check(page, `${name}-3`);
+    await page.locator('.actor-things').last().scrollIntoViewIfNeeded();
+    await check(page, `${name}-4`);
   });
 }

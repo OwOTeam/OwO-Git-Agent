@@ -422,7 +422,7 @@ export async function useClaims(on: On, card: string) {
 
 /** What was done in a conversation that was read. */
 export async function useWork(on: On) {
-  const work = (await on('get', '/board/work', { all: 'true' })).data;
+  const work = (await on('get', '/board/work', { lately: 'all' })).data;
   const a = work.actors.find(({ id }: { id: string }) => id === 'a');
   expect(a).toMatchObject({ agent: 'claude', title: '[WIP] Greeting', presence: 'quiet', going: false });
   // The conversation does not say what it used.

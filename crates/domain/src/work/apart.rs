@@ -37,6 +37,10 @@ pub struct Job {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Took {
     pub category: Category,
+    /// So many commands, whatever became of them.
+    pub count: usize,
+    /// These are not over yet.
+    pub running: usize,
     /// What ran at the same time counts once.
     pub seconds: i64,
     /// One after the other. The difference is what was saved.
@@ -114,6 +118,8 @@ pub fn took(jobs: &[Job]) -> Vec<Took> {
         }
         Took {
             category,
+            count: own().count(),
+            running: own().filter(|job| job.end == End::Running).count(),
             seconds,
             added,
             waits: own().any(|job| job.waits),
@@ -174,6 +180,8 @@ mod tests {
         assert_eq!(ids, ["3", "2", "4", "1"]);
         let test = Took {
             category: Category::Test,
+            count: 3,
+            running: 1,
             seconds: 120,
             added: 120,
             waits: true,
@@ -181,6 +189,8 @@ mod tests {
         };
         let wait = Took {
             category: Category::Wait,
+            count: 1,
+            running: 0,
             seconds: 60,
             added: 60,
             waits: false,

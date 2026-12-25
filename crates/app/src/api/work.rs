@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use owo_git_domain::board::Agent;
-use owo_git_engine::workspace::{WorkPage, WorkView};
+use owo_git_engine::workspace::{Lately, WorkPage, WorkView};
 use serde::Deserialize;
 
 use super::{App, Reply, reply};
@@ -21,9 +21,8 @@ pub fn routes() -> Router<App> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Which {
-    /// Also those without news for a week.
     #[serde(default)]
-    all: bool,
+    lately: Lately,
 }
 
 async fn list(
@@ -31,7 +30,7 @@ async fn list(
     Path(id): Path<String>,
     Query(which): Query<Which>,
 ) -> Reply<WorkView> {
-    reply(app.workspace.work(&id, which.all).await?)
+    reply(app.workspace.work(&id, which.lately).await?)
 }
 
 #[derive(Deserialize)]

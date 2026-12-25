@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Card, WorkActor } from '../api/types';
-import { byAgent, cardsOf, childrenOf, featuresOf } from './actors';
+import type { Card, WorkActor } from '../src/api/types';
+import { branchesOf, byAgent, cardsOf, childrenOf, featuresOf, helpersOf, runningBehind, type Branch } from '../src/lib/actors';
 
 const totals = { files: [], commits: [], steps: null, spent: null, cost: null, unpriced: 0 };
 const actor = (id: string, part: Partial<WorkActor> = {}): WorkActor => ({
@@ -37,6 +37,26 @@ test('each agent has its own list, with those at work first and helpers below th
   ]);
   expect(childrenOf(actors, actors[1]!).map(({ id }) => id)).toEqual(['b:1', 'c']);
   expect(byAgent([])).toEqual([]);
+});
+
+test('helpers stand below the one that sent them out', () => {
+  const helper = (id: string, parent: string) => actor(id, { parent: { actor: parent, how: 'helper' } });
+  const actors = [actor('b'), helper('b:1', 'b'), helper('b:2', 'b:1'), actor('c', { parent: { actor: 'b', how: 'instructions' } }), helper('c:3', 'c')];
+  const names = (branches: Branch[]): unknown[] => branches.map(({ actor: { id }, helpers }) => [id, ...names(helpers)]);
+  // The helpers of another conversation are shown there.
+  expect(names(branchesOf(actors, actors[0]!))).toEqual([['b:1', ['b:2']], ['c']]);
+  expect(helpersOf(actors, actors[0]!).map(({ id }) => id)).toEqual(['b:1', 'b:2']);
+  // A record that makes no sense does not go round in circles.
+  const round = [helper('b:1', 'b:2'), helper('b:2', 'b:1')];
+  expect(names(branchesOf(round, { agent: 'claude', id: 'b:1' }))).toEqual([['b:2', ['b:1']]]);
+});
+
+test('a card adds up what runs behind it', () => {
+  const beside = (running: number) => ({ running, done: 5, failed: 0, stopped: 0, unclear: 0 });
+  const card = { workers: [{ agent: 'claude', talk: 'a' }, { agent: 'claude', talk: 'b' }, { agent: 'codex', talk: null }] } as unknown as Card;
+  const actors = [actor('a', { beside: beside(2) }), actor('b', { beside: beside(1) }), actor('c', { beside: beside(9) }), actor('a', { agent: 'codex', beside: beside(9) })];
+  expect(runningBehind(actors, card)).toBe(3);
+  expect(runningBehind([], card)).toBe(0);
 });
 
 test('the features of a conversation are the labels of its cards', () => {

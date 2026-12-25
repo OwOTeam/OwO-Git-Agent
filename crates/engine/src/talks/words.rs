@@ -200,7 +200,8 @@ mod tests {
             [("Before", "Going on", true), ("fix it", "Fixed", false)]
         );
         // Shown to the user, the agent says it.
-        let said = super::super::transcript::read(&file, super::super::Agent::Claude).unwrap();
+        let said =
+            super::super::transcript::read(&file, super::super::Agent::Claude, false).unwrap();
         let short: Vec<_> = said.iter().map(|said| said.text.as_str()).collect();
         assert_eq!(short, ["Before\n\nGoing on", "fix it", "Fixed"]);
     }

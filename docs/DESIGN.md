@@ -142,7 +142,7 @@
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`web/src/api/work.ts` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
-| FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec` |
+| FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1136,7 +1136,16 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **等待**：`sleep`、`flock` 这类单独出现时归“等待”。一条命令里又等又跑、看不出等了多久时，照主要的类别算，标上 `waits`。
 - **被停止**：智能体用工具停掉一条后台命令后，记录里不一定有结束的通知，所以停止成功那一刻就算结束。
 - **子代理的子代理**归派出它的那个子代理，不归整个对话。
-- Codex 的记录看不出哪条命令在后台，所以只有子代理。
+- Codex 的记录看不出哪条命令在后台，详情里写明原因，不留空白。
+
+**页面**（`features/board/Background.tsx`）：
+
+- 列表里每个对话写一行，例如“后台：2 项在运行 · 1 项失败”；卡片上只写还在运行的个数，因为等的就是它。图标都不动。
+- 卡片只问一小时内有动静的对话（`GET /board/work?lately=now`），30 秒一次，离开卡片就停；看“对话”时才读最近 7 天的。
+- 详情先写每一类有几条、用了多久，再列每一条。名字用智能体自己写的那句话，没有就写类别。先给 8 条，其余点一下再显示，最多 200 条。命令收着，点开才看。
+- 失败用橙色，和任务里的一步相同：智能体通常会换个办法接着做，不等于整件事失败。
+- 子代理排成树，写着结果和用时。另开的对话只列名字，它派出的在它自己的详情里。
+- 子代理的对话用同一个只读窗口打开，编号是 `对话:子代理`，只能从那个对话的文件夹里找到，不能拼出别的路径。里面提要求的写“派出它的对话”，不写“你”；子代理答完就结束，所以没有“继续”。
 
 ### 5.69 标签和服务器的比较（FR-105）
 

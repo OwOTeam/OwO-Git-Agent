@@ -34,5 +34,30 @@ export function byAgent(actors: WorkActor[]): AgentGroup[] {
   });
 }
 
+/** All the helpers of a conversation, also those of its helpers. */
+export const helpersOf = (actors: WorkActor[], { agent, id }: ActorId) =>
+  actors.filter((actor) => actor.agent === agent && isHelper(actor) && actor.id.startsWith(`${id}:`));
+
+export interface Branch {
+  actor: WorkActor;
+  /** The helpers it sent out itself. */
+  helpers: Branch[];
+}
+
+/** Whom somebody sent out, and below each helper whom that one sent out. */
+export function branchesOf(actors: WorkActor[], id: ActorId, known: string[] = []): Branch[] {
+  const children = childrenOf(actors, id).filter((child) => !known.includes(child.id));
+  return children.map((actor) => ({
+    actor,
+    helpers: isHelper(actor) ? branchesOf(actors, actor, [...known, actor.id]) : [],
+  }));
+}
+
+/** How much runs in the background of the conversations behind a card. */
+export const runningBehind = (actors: WorkActor[], card: Card) =>
+  actors
+    .filter((actor) => card.workers.some((worker) => worker.agent === actor.agent && worker.talk === actor.id))
+    .reduce((sum, actor) => sum + actor.beside.running, 0);
+
 export const childrenOf = (actors: WorkActor[], { agent, id }: ActorId) =>
   actors.filter((actor) => actor.agent === agent && actor.parent?.actor === id);

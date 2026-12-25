@@ -16,7 +16,7 @@ import { useCardNames } from './cardNames';
 import { cardTitle, hasOpenBox } from './cardWords';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
-import { useBoardParts } from './conversations';
+import { useBoardParts, useRunning } from './conversations';
 import { useStoring } from './storing';
 import { useOpenTalk } from './talk';
 import { useTalkSources } from './talkSources';
@@ -136,6 +136,7 @@ export function useBoard(project: Project) {
   const claims = useCardClaims(project, changes);
   const talk = useOpenTalk(project);
   const parts = useBoardParts(project);
+  const runningBehind = useRunning(project, sources.read, parts.part === 'cards');
   const trash = useBoardTrash(changes, finder, talk.read);
   const storing = useStoring(project, changes, typed, target);
 
@@ -303,6 +304,8 @@ export function useBoard(project: Project) {
     storing,
     /** Its cards, or the conversations behind them. */
     parts,
+    /** How much runs in the background behind a card. */
+    runningBehind,
     /** Opens the conversation at the words a card is based on. */
     readWords: (source: CardSource) => talk.read(source, true),
     save,

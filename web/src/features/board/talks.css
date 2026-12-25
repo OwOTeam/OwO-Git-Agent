@@ -26,9 +26,22 @@
 .actor-steps, .actor-things { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .actor-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
 .actor-steps svg { margin-top: 3px; color: var(--p-muted); }
-.actor-things li { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
-.actor-things li > svg { flex: none; align-self: start; margin-top: 4px; color: var(--p-muted); }
+.actor-things > li { min-width: 0; }
+.actor-thing__line { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
+.actor-thing__line > svg { flex: none; align-self: start; margin-top: 4px; color: var(--p-muted); }
+/* What a helper sent out stands below it, with a line that leads there */
+.actor-things .actor-things { margin: 6px 0 0 7px; padding-inline-start: 16px; border-inline-start: 1px solid var(--p-line); }
 .actor-thing { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 24px); min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }
 button.actor-thing { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
 button.actor-thing:hover { color: var(--p-accent-ink); text-decoration-color: currentcolor; }
-@media (hover: none) { .actor-things li { min-height: 44px; align-items: center; } .actor-things li > svg { align-self: center; margin-top: 0; } }
+@media (hover: none) { .actor-thing__line { min-height: 44px; align-items: center; } .actor-thing__line > svg { align-self: center; margin-top: 0; } }
+/* What goes on beside it */
+.beside-line { display: flex; gap: 6px; align-items: baseline; min-width: 0; color: var(--p-ink); }
+.beside-line > svg { flex: none; align-self: center; color: var(--p-muted); }
+.card-running { color: var(--p-ink); }
+.chore-kinds, .chores { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chores { gap: 0; margin-top: var(--p-gap); }
+.chore-kinds > li, .chore { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.chore-kinds svg, .chore > svg { margin-top: 3px; color: var(--p-muted); }
+.chore { padding-block: 10px; border-top: 1px solid var(--p-line); }
+.chore > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }

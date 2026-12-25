@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n';
 import type { BoardState } from '../../logic/board';
 import { cardLine, cardReason, talkName } from '../../logic/cardWords';
 import { useKit } from '../../parts/kit';
+import { RunningMark } from './Background';
 import { Marked } from './CardFrame';
 import { KeptMark } from './CardPlace';
 import { CardWho } from './CardWorkers';
@@ -36,6 +37,7 @@ export function CardLine({ card, state }: { card: Card; state: BoardState }) {
         )
       )}
       <CardWho card={card} words={words} />
+      <RunningMark count={state.runningBehind(card)} />
       <time dateTime={card.updated_at} title={dateTime(card.updated_at)}>
         {ago(card.updated_at)}
       </time>

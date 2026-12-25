@@ -14,13 +14,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use owo_git_domain::board::Agent;
+use owo_git_domain::board::transcript::Said;
 use owo_git_domain::work::presence::Open;
 use owo_git_domain::work::record::Log;
 use owo_git_domain::work::{Act, End, What};
 use serde_json::Value;
 
 use super::opened::Opened;
-use super::{Entry, Library, PARALLEL_FILES, blocking, entry};
+use super::{Entry, Library, PARALLEL_FILES, blocking, entry, transcript};
 use crate::error::{EngineError, Result};
 
 pub(super) type Logs = Mutex<HashMap<PathBuf, (Entry, Arc<Log>)>>;
@@ -111,6 +112,31 @@ impl Library {
             }
         }
         Ok(wanted.into_iter().map(|(_, found)| found).collect())
+    }
+
+    /// What a helper of a conversation is for, and everything it said. The
+    /// conversation was found before.
+    pub async fn helper(&self, agent: Agent, id: &str) -> Result<(String, Vec<Said>)> {
+        let unknown = || EngineError::new("unknown_talk", id);
+        let (talk, _) = id.split_once(':').ok_or_else(unknown)?;
+        let known = self.latest(agent, talk)?;
+        let of = Found {
+            agent,
+            id: talk.to_owned(),
+            helps: None,
+            title: String::new(),
+            folder: known.folder,
+            open: None,
+            log: Arc::default(),
+        };
+        let wanted = id.to_owned();
+        let read = move || {
+            let mut all = helpers(&known.entry.path, &of).into_iter();
+            let (entry, found) = all.find(|(_, found)| found.id == wanted)?;
+            Some((found.title, transcript::read(&entry.path, agent, true)))
+        };
+        let (title, said) = blocking(read).await?.ok_or_else(unknown)?;
+        Ok((title, said?))
     }
 
     fn known_log(&self, entry: &Entry) -> Option<Arc<Log>> {

@@ -1,4 +1,4 @@
-import { Bot, FileText, GitCommitHorizontal, MessageSquare, NotebookPen, Square, SquareCheck, type LucideIcon } from 'lucide-react';
+import { FileText, GitCommitHorizontal, MessageSquare, NotebookPen, Square, SquareCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project, WorkPage } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -13,7 +13,9 @@ import { useOpenFile } from '../../logic/openFile';
 import { useOpenTalk } from '../../logic/talk';
 import { placeOf } from '../../lib/places';
 import { useKit } from '../../parts/kit';
+import { Background, Branches } from './Background';
 import { Presence } from './Presence';
+import { Thing, Things } from './Things';
 import './talks.css';
 
 interface Props {
@@ -31,7 +33,7 @@ export function Conversation({ id, project, state, talks }: Props) {
   const { data, error, reload } = useConversation(project, id);
   const actor = data?.actor ?? talks.named(id);
   const close = () => state.parts.open(null);
-  const source = actor && !isHelper(actor) && { agent: id.agent, talk: id.id, title: actor.title, at: actor.active_at, quote: '' };
+  const source = actor && { agent: id.agent, talk: id.id, title: actor.title, at: actor.active_at, quote: '' };
   return (
     <Window
       title={actor ? talkName(actor, t) : t('talks.one')}
@@ -39,8 +41,9 @@ export function Conversation({ id, project, state, talks }: Props) {
       onClose={close}
       footer={
         source && (
-          <Button icon={MessageSquare} onClick={() => void talk.open(source)}>
-            {t('talk.go_on')}
+          // Nobody can go on with a helper: it was over when it had answered.
+          <Button icon={MessageSquare} onClick={() => (isHelper(actor) ? talk.read(source) : void talk.open(source))}>
+            {t(isHelper(actor) ? 'talks.read' : 'talk.go_on')}
           </Button>
         )
       }
@@ -62,7 +65,7 @@ function Details({ page, project, state, talks }: Omit<Props, 'id'> & { page: Wo
   const openFile = useOpenFile();
   const { actor, goal, steps, files, commits } = page;
   const { parts } = state;
-  const children = talks.children(actor);
+  const branches = talks.branches(actor);
   const cards = talks.cards(actor);
   const done = steps.filter((step) => step.done).length;
   return (
@@ -83,6 +86,12 @@ function Details({ page, project, state, talks }: Omit<Props, 'id'> & { page: Wo
               </li>
             ))}
           </ul>
+        </Card>
+      )}
+      <Background page={page} />
+      {branches.length > 0 && (
+        <Card title={t('talks.children_title', { count: branches.length })}>
+          <Branches branches={branches} onOpen={parts.open} />
         </Card>
       )}
       <Card title={t('talks.files_title', { count: files.length })}>
@@ -109,17 +118,6 @@ function Details({ page, project, state, talks }: Omit<Props, 'id'> & { page: Wo
             {commits.map(({ id, subject }) => (
               <Thing key={id} icon={GitCommitHorizontal} onOpen={() => goToCommit(project, id)} note={<span className={names.mono}>{id.slice(0, 8)}</span>}>
                 {subject || id.slice(0, 8)}
-              </Thing>
-            ))}
-          </Things>
-        </Card>
-      )}
-      {children.length > 0 && (
-        <Card title={t('talks.children_title', { count: children.length })}>
-          <Things>
-            {children.map((child) => (
-              <Thing key={child.id} icon={isHelper(child) ? Bot : MessageSquare} onOpen={() => parts.open(child)} note={<Presence actor={child} />}>
-                {talkName(child, t)}
               </Thing>
             ))}
           </Things>
@@ -230,23 +228,3 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
     <dd>{children}</dd>
   </div>
 );
-
-const Things = ({ children }: { children: ReactNode }) => <ul className="actor-things">{children}</ul>;
-
-/** Something that came of the work, and leads to where it is. */
-function Thing({ icon: Icon, onOpen, note, children }: { icon: LucideIcon; onOpen?: () => void; note?: ReactNode; children: ReactNode }) {
-  const { names } = useKit();
-  return (
-    <li>
-      <Icon size={16} aria-hidden />
-      {onOpen ? (
-        <button type="button" className="actor-thing" onClick={onOpen}>
-          {children}
-        </button>
-      ) : (
-        <span className="actor-thing">{children}</span>
-      )}
-      {note && <span className={names.muted}>{note}</span>}
-    </li>
-  );
-}

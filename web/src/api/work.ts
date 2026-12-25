@@ -52,6 +52,9 @@ export interface WorkJob {
 
 export interface JobTime {
   category: JobCategory;
+  /** So many commands, and how many of them are not over yet. */
+  count: number;
+  running: number;
   /** What ran at the same time counts once. */
   seconds: number;
   /** All of them one after the other. */
@@ -85,9 +88,12 @@ export interface WorkActor {
   totals: WorkTotals;
 }
 
+/** Whose work is read: with news within an hour, within a week, or everybody's. */
+export type Lately = 'now' | 'week' | 'all';
+
 export interface WorkView {
   actors: WorkActor[];
-  /** Conversations without news for a week, which are not in the list. */
+  /** Conversations without news for longer, which are not in the list. */
   older: number;
   trashed: number;
 }

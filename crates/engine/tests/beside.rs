@@ -4,6 +4,7 @@
 mod common;
 
 use common::talks::{ago, answer, find, fixture, result, user};
+use owo_git_domain::board::Agent;
 use owo_git_domain::work::End;
 use owo_git_domain::work::apart::Tally;
 use owo_git_domain::work::category::Category;
@@ -136,4 +137,20 @@ async fn helpers_of_helpers_stay_with_the_one_that_sent_them() {
     assert_eq!(find(&work, "lead:h2").end, Some(End::Done));
     assert_eq!(find(&work, "lead").end, None);
     assert_eq!(find(&work, "lead").beside.done, 1);
+
+    // Its own conversation, and never one that is not there.
+    let read = |talk: &'static str| {
+        it.workspace
+            .read_talk(&it.id, Agent::Claude, talk, None, 10)
+    };
+    let page = read("lead:h2").await.unwrap();
+    let said: Vec<_> = page.messages.iter().map(|one| &one.text[..]).collect();
+    assert_eq!(said, ["Count", "Done."]);
+    assert_eq!(
+        read("lead").await.unwrap().messages[0].text,
+        "Plan the work"
+    );
+    for wrong in ["lead:h9", "lead:../h1", "other:h1"] {
+        assert_eq!(read(wrong).await.unwrap_err().code, "unknown_talk");
+    }
 }

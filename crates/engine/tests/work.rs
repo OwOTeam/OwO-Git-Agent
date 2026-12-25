@@ -11,7 +11,7 @@ use owo_git_domain::model::Settings;
 use owo_git_domain::work::links::How;
 use owo_git_domain::work::presence::Presence;
 use owo_git_domain::work::{End, What};
-use owo_git_engine::workspace::{WorkPage, WorkView};
+use owo_git_engine::workspace::{Lately, WorkPage, WorkView};
 use serde_json::{Value, json};
 
 const BRIEF: &str =
@@ -220,8 +220,10 @@ async fn older_ones_are_only_counted() {
         (ids(&work), work.older, work.trashed),
         (vec!["new".to_owned()], 1, 1)
     );
-    let all = it.workspace.work(&it.id, true).await.unwrap();
+    let all = it.workspace.work(&it.id, Lately::All).await.unwrap();
     assert_eq!((ids(&all).len(), all.older), (2, 0));
+    let now = it.workspace.work(&it.id, Lately::Now).await.unwrap();
+    assert_eq!((ids(&now), now.older), (vec!["new".to_owned()], 1));
     // One that is not in the list can still be opened.
     assert_eq!(it.of("old").await.goal, "Sort");
     let unknown = it

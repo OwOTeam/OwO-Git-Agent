@@ -364,10 +364,10 @@
 | `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
 | `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |
 | `GET /talks` | 上次读取时这个项目有哪些对话，最近的在前：`[{ agent, talk, title, model?, at }]`。不重新读取 |
-| `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话 |
+| `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话。子代理的 `talk` 是 `对话编号:自己的编号`，和 `/work` 里一样 |
 | `POST /talks/{agent}/{talk}/open` | 在 Claude 应用里打开，仅限 `claude` |
-| `GET /work?all` | 谁在这个项目里做过事，最近的在前：`{ actors, older, trashed }`。只列最近 7 天的，`older` 是更早的个数，`all=true` 时一起列；`trashed` 是垃圾桶里的个数。只读允许读取的对话 |
-| `GET /work/{agent}/{actor}?since&limit` | 其中一个做了什么：`{ actor, goal, steps, files, commits, jobs, took, acts, total }`。`files` 是 `[{ path, elsewhere }]`，在别的工作树里改的，`elsewhere` 写着那个文件夹，否则是 `null`；`commits` 是 `[{ id, subject }]`，`subject` 是提交说明的第一行。`jobs` 是后台命令，在跑的在前，其余最近的在前，最多 200 条：`[{ id, note, category, waits, command, from, to, end, seconds }]`，`command` 已经遮住密钥；`took` 是每一类用的秒数：`[{ category, seconds, added, waits, unclear }]`，`seconds` 把同时跑的只算一次，`added` 是各条相加。`acts` 按时间排，只给最近的 `limit` 条（默认 500，最多 5000），`total` 是全部条数。带 `since` 时只要那之后发生或结束的，以及还在跑的 |
+| `GET /work?lately` | 谁在这个项目里做过事，最近的在前：`{ actors, older, trashed }`。`lately` 是 `now`（一小时内有动静的）、`week`（默认，最近 7 天）或 `all`；`older` 是没列出来的更早的个数；`trashed` 是垃圾桶里的个数。只读允许读取的对话 |
+| `GET /work/{agent}/{actor}?since&limit` | 其中一个做了什么：`{ actor, goal, steps, files, commits, jobs, took, acts, total }`。`files` 是 `[{ path, elsewhere }]`，在别的工作树里改的，`elsewhere` 写着那个文件夹，否则是 `null`；`commits` 是 `[{ id, subject }]`，`subject` 是提交说明的第一行。`jobs` 是后台命令，在跑的在前，其余最近的在前，最多 200 条：`[{ id, note, category, waits, command, from, to, end, seconds }]`，`command` 已经遮住密钥；`took` 是每一类有几条、用了多少秒：`[{ category, count, running, seconds, added, waits, unclear }]`，`seconds` 把同时跑的只算一次，`added` 是各条相加。`acts` 按时间排，只给最近的 `limit` 条（默认 500，最多 5000），`total` 是全部条数。带 `since` 时只要那之后发生或结束的，以及还在跑的 |
 
 ## 模型
 

@@ -14,6 +14,8 @@ export function Talk({ project, source, toWords }: { project: Project; source: C
   const talk = useTalk(project, source, toWords);
   const { open } = useOpenTalk(project);
   const { latest, messages, before, spot } = talk;
+  // It was asked by its conversation, and not by the user.
+  const ofHelper = source.talk.includes(':');
   const show = useCallback((place: HTMLElement | null) => {
     place?.scrollIntoView({ block: 'start' });
   }, []);
@@ -25,9 +27,11 @@ export function Talk({ project, source, toWords }: { project: Project; source: C
         <p className={names.muted}>
           {AGENTS[source.agent]} · {t('talk.read_only')} · {t('talk.count', { count: latest.data.total })}
         </p>
-        <Button icon={ExternalLink} onClick={() => void open(source)}>
-          {t('talk.go_on')}
-        </Button>
+        {!ofHelper && (
+          <Button icon={ExternalLink} onClick={() => void open(source)}>
+            {t('talk.go_on')}
+          </Button>
+        )}
       </div>
       {before > 0 && (
         <Button icon={ChevronUp} busy={talk.busy} onClick={() => void talk.loadEarlier()}>
@@ -43,7 +47,7 @@ export function Talk({ project, source, toWords }: { project: Project; source: C
             aria-current={at === spot || undefined}
           >
             <p className={names.muted}>
-              <strong>{message.role === 'user' ? t('talk.you') : AGENTS[source.agent]}</strong>{' '}
+              <strong>{message.role === 'user' ? t(ofHelper ? 'talk.asker' : 'talk.you') : AGENTS[source.agent]}</strong>{' '}
               {message.at && dateTime(message.at)}
             </p>
             <Words message={message} />

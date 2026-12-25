@@ -8,11 +8,12 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::apart::{Job, Tally, Took, jobs, tally, took};
+use owo_git_domain::work::presence::STILL_GOING;
 use owo_git_domain::work::record::Record;
 use owo_git_domain::work::scene::{Played, scene};
 use owo_git_domain::work::totals::{Totals, totals};
 use owo_git_domain::work::{Act, Actor, End, What};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::Workspace;
 use super::board::now_seconds;
@@ -24,6 +25,28 @@ const SHOWN_DAYS: i64 = 7;
 const GOAL_CHARS: usize = 600;
 /// Commands in the background that are listed. All of them are counted.
 const SHOWN_JOBS: usize = 200;
+
+/// Whose work is read. The fewer, the faster.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lately {
+    /// Those that can still be at work.
+    Now,
+    #[default]
+    Week,
+    All,
+}
+
+impl Lately {
+    fn since(self) -> Option<String> {
+        let seconds = match self {
+            Lately::Now => STILL_GOING,
+            Lately::Week => SHOWN_DAYS * 86_400,
+            Lately::All => return None,
+        };
+        Some(rfc3339(now_seconds() - seconds))
+    }
+}
 
 /// One conversation or helper, as it stands in a list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -45,7 +68,7 @@ pub struct ActorView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WorkView {
     pub actors: Vec<ActorView>,
-    /// Conversations without news for a week, which are not in the list.
+    /// Conversations without news for longer, which are not in the list.
     pub older: usize,
     /// Conversations in the trash. They are never in the list.
     pub trashed: usize,
@@ -88,14 +111,14 @@ pub struct WorkPage {
 }
 
 impl Workspace {
-    /// Who worked in the project lately. `all` includes everybody else.
-    pub async fn work(&self, id: &str, all: bool) -> Result<WorkView> {
-        let since = rfc3339(now_seconds() - SHOWN_DAYS * 86_400);
+    /// Who worked in the project lately.
+    pub async fn work(&self, id: &str, lately: Lately) -> Result<WorkView> {
+        let since = lately.since();
         let (talks, trashed) = self.talks_at_work(id).await?;
         let known = talks.len();
         let talks: Vec<Talk> = talks
             .into_iter()
-            .filter(|talk| all || talk.updated_at >= since)
+            .filter(|talk| since.as_ref().is_none_or(|since| talk.updated_at >= *since))
             .collect();
         let older = known - talks.len();
         let played = self.play(id, &talks).await?;
@@ -124,7 +147,7 @@ impl Workspace {
     ) -> Result<WorkPage> {
         // Helpers are named after their conversation.
         let wanted = actor.split(':').next().unwrap_or(actor);
-        let recent = rfc3339(now_seconds() - SHOWN_DAYS * 86_400);
+        let recent = Lately::Week.since().unwrap_or_default();
         let (talks, _) = self.talks_at_work(id).await?;
         let is_wanted = |talk: &Talk| talk.agent == agent && talk.id == wanted;
         let talks: Vec<Talk> = talks

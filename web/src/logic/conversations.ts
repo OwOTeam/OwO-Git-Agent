@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { Project, WorkActor, WorkPage, WorkView } from '../api/types';
+import type { Agent, Card, Project, WorkActor, WorkPage, WorkView } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
-import { byAgent, cardsOf, childrenOf, featuresOf, isHelper, isSame, type ActorId } from '../lib/actors';
+import { branchesOf, byAgent, cardsOf, featuresOf, helpersOf, isSame, runningBehind, type ActorId } from '../lib/actors';
 import { modelName } from '../lib/modelName';
 import { sameContent, useResource } from '../lib/useResource';
 import type { BoardState } from './board';
@@ -10,7 +10,11 @@ import { talkName } from './cardWords';
 
 /** A new look at who is at work. Only files that changed are read again. */
 const FRESH = 10_000;
+/** The cards only say how much runs, and are open all day. */
+const FRESH_CARDS = 30_000;
 const SHOWN = 'owo-board-part:';
+
+const ENDS = ['running', 'done', 'failed', 'stopped', 'unclear'] as const;
 
 export const PARTS = ['cards', 'talks'] as const;
 export type BoardPart = (typeof PARTS)[number];
@@ -36,11 +40,22 @@ export function useBoardParts(project: Project) {
   };
 }
 
+/**
+ * How much runs in the background behind each card. Only conversations with
+ * news within the hour are read for it, and only while the cards are shown.
+ */
+export function useRunning(project: Project, read: Agent[], isShown: boolean) {
+  const url = `/projects/${project.id}/board/work`;
+  const key = isShown && read.length ? `${url} now ${read.join()}` : null;
+  const { data } = useResource(key, () => api.get<WorkView>(url, { lately: 'now' }), FRESH_CARDS, sameContent);
+  return (card: Card) => runningBehind(data?.actors ?? [], card);
+}
+
 /** Everybody who worked in the project lately. */
 export function useConversations(project: Project, state: BoardState) {
   const [all, setAll] = useState(false);
   const url = `/projects/${project.id}/board/work`;
-  const found = useResource(`${url} ${all} ${state.sources.read.join()}`, () => api.get<WorkView>(url, { all }), FRESH, sameContent);
+  const found = useResource(`${url} ${all} ${state.sources.read.join()}`, () => api.get<WorkView>(url, { lately: all ? 'all' : 'week' }), FRESH, sameContent);
   // The list stays while the older ones are read.
   const last = useRef<WorkView | undefined>(undefined);
   if (found.data) last.current = found.data;
@@ -54,8 +69,8 @@ export function useConversations(project: Project, state: BoardState) {
     all,
     showAll: () => setAll(true),
     named: (id: ActorId) => actors.find((actor) => isSame(actor, id)),
-    children: (id: ActorId) => childrenOf(actors, id),
-    helpers: (id: ActorId) => childrenOf(actors, id).filter(isHelper).length,
+    branches: (id: ActorId) => branchesOf(actors, id),
+    helpers: (id: ActorId) => helpersOf(actors, id).length,
     cards: (id: ActorId) => cardsOf(cards, id),
     features: (id: ActorId) => featuresOf(cardsOf(cards, id)),
   };
@@ -67,6 +82,25 @@ export type Conversations = ReturnType<typeof useConversations>;
 export function useConversation(project: Project, { agent, id }: ActorId) {
   const url = `/projects/${project.id}/board/work/${agent}/${encodeURIComponent(id)}`;
   return useResource(url, () => api.get<WorkPage>(url, { limit: 1 }), FRESH, sameContent);
+}
+
+/** How many commands and helpers there are beside a conversation, by their end. Empty without any. */
+export function useBesideLine() {
+  const { t } = useI18n();
+  return ({ beside }: WorkActor) => {
+    const parts = ENDS.filter((end) => beside[end] > 0).map((end) => t(`talks.beside_${end}`, { count: beside[end] }));
+    return parts.length ? t('talks.beside', { what: parts.join(' · ') }) : '';
+  };
+}
+
+/** Draws again from time to time while something runs, because its time grows. */
+export function useClock(isRunning: boolean) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = setInterval(() => tick((count) => count + 1), FRESH);
+    return () => clearInterval(timer);
+  }, [isRunning]);
 }
 
 /** The quiet line below its name: what is known, and nothing else. */

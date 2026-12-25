@@ -10,14 +10,16 @@ use serde_json::Value;
 use super::each_line_of;
 use super::words::{self, Words};
 
-pub fn read(path: &Path, agent: Agent) -> std::io::Result<Vec<Said>> {
+/// `helps` for the file of a helper, in which everything is marked as beside the
+/// conversation. In other files, such lines are left out.
+pub fn read(path: &Path, agent: Agent, helps: bool) -> std::io::Result<Vec<Said>> {
     let mut talk = Transcript::default();
     let line = |line: &str| {
         // Results of tools are nearly all of a file and are not shown.
         let bulk = line.contains("\"type\":\"tool_result\"") || line.contains("_call_output\"");
         if !bulk && let Ok(event) = serde_json::from_str::<Value>(line) {
             match agent {
-                Agent::Claude => claude(&mut talk, &event),
+                Agent::Claude => claude(&mut talk, &event, helps),
                 Agent::Codex => codex(&mut talk, &event),
             }
         }
@@ -27,9 +29,9 @@ pub fn read(path: &Path, agent: Agent) -> std::io::Result<Vec<Said>> {
     Ok(talk.messages)
 }
 
-fn claude(talk: &mut Transcript, event: &Value) {
+fn claude(talk: &mut Transcript, event: &Value, helps: bool) {
     let hidden = |name: &str| event[name].as_bool() == Some(true);
-    if hidden("isSidechain") || hidden("isMeta") {
+    if (hidden("isSidechain") && !helps) || hidden("isMeta") {
         return;
     }
     let at = event["timestamp"].as_str().unwrap_or_default();
@@ -112,7 +114,7 @@ mod tests {
             r#"{"type":"assistant","timestamp":"5","message":{"content":[{"type":"text","text":"Done"}]}}"#,
         ];
         std::fs::write(&file, lines.join("\n")).unwrap();
-        let said = read(&file, Agent::Claude).unwrap();
+        let said = read(&file, Agent::Claude, false).unwrap();
         let short: Vec<_> = said.iter().map(|said| said.text.as_str()).collect();
         assert_eq!(short, ["fix it", "Looking\n\nDone"]);
         assert_eq!(said[1].tools[0].name, "Bash");

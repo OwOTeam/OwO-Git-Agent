@@ -7,6 +7,7 @@ import { talkName } from '../../logic/cardWords';
 import { PARTS, useActorLine, useConversations, type BoardPart, type Conversations as State } from '../../logic/conversations';
 import { useKit } from '../../parts/kit';
 import { Conversation } from './Conversation';
+import { BesideLine } from './Background';
 import { Presence } from './Presence';
 import { ReadFrom } from './TalkSources';
 import { TrashButton } from './Trash';
@@ -98,6 +99,7 @@ function Line({ actor, talks, onOpen }: { actor: WorkActor; talks: State; onOpen
           ))}
         </span>
       )}
+      <BesideLine actor={actor} />
       <span className={names.muted}>{line(actor, talks.helpers(actor))}</span>
     </li>
   );
