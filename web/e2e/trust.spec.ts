@@ -44,6 +44,13 @@ test('sets up signing with GitHub, and commits are verified from then on', async
   expect(gitconfig(world)).toMatch(/gpgSign = true/);
   outside.keyId = gitconfig(world).match(/signingkey = (\w+)/)![1]!.slice(-16);
 
+  // Pasting a key into the page of GitHub does not sign in here.
+  await page.getByText('Add it by hand').click();
+  const signedOut = page.getByText('Afterwards you are still not signed in here.');
+  await expect(signedOut).toBeVisible();
+  await check(page, `${ui}-key-by-hand-signed-out`);
+  await page.getByText('Add it by hand').click();
+
   await page.getByRole('button', { name: 'Sign in to GitHub' }).click();
   await expect(page.getByText('AB12-CD34')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open GitHub' })).toHaveAttribute('href', 'https://github.com/login/device');
@@ -52,10 +59,31 @@ test('sets up signing with GitHub, and commits are verified from then on', async
   await expect(page.getByText('Signed in as ann')).toBeVisible();
   // Whoever does it alone has to know which of the two lists takes this key.
   await page.getByText('Add it by hand').click();
+  await expect(signedOut).toHaveCount(0);
   await expect(page.getByText('This is a GPG key, not an SSH key.')).toBeVisible();
   const form = page.getByRole('link', { name: 'Open the page for GPG keys' });
   await expect(form).toHaveAttribute('href', 'https://github.com/settings/gpg/new');
   await check(page, `${ui}-key-by-hand`);
+  // The user goes on to the browser before it is copied. It is made up for when they are back.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(() => {
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+    let away = true;
+    document.hasFocus = () => !away;
+    navigator.clipboard.writeText = (text) =>
+      away ? Promise.reject(new DOMException('Document is not focused.', 'NotAllowedError')) : write(text);
+    addEventListener('come-back', () => {
+      away = false;
+      dispatchEvent(new Event('focus'));
+    });
+  });
+  const copyKey = page.getByRole('button', { name: 'Copy public key' });
+  await copyKey.click();
+  await expect(copyKey).toBeDisabled();
+  await expect(page.getByText('Document is not focused.')).toHaveCount(0);
+  await page.evaluate(() => dispatchEvent(new Event('come-back')));
+  await expect(page.getByText('Public key copied')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('BEGIN PGP PUBLIC KEY BLOCK');
   await page.getByText('Add it by hand').click();
   await page.getByRole('button', { name: 'Add public key to GitHub' }).click();
   await page.getByRole('dialog', { name: 'Add this key to ann?' }).getByRole('button', { name: 'Add public key' }).click();

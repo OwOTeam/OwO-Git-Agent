@@ -654,6 +654,7 @@
   "github.by_hand": "Von Hand hinterlegen",
   "github.by_hand_text": "Das ist ein GPG-Schlüssel, kein SSH-Schlüssel. Kopier ihn, öffne die Seite unten und füg alles bei „Key“ ein. Wenn du selbst dorthin gehst: Er gehört zu „GPG keys“, nicht zu „SSH keys“.",
   "github.key_page": "Seite für GPG-Schlüssel öffnen",
+  "github.by_hand_signed_out": "Danach bist du hier weiterhin nicht angemeldet. Erst nach dem Anmelden sieht das Programm, welche Schlüssel dein Konto hat. Signieren geht auch so. Wenn GitHub den Schlüssel schon kennt, ist nichts mehr zu tun.",
   "tag.title": "Tags",
   "tag.empty": "Noch keine Tags",
   "tag.empty_hint": "Ein Tag markiert einen Commit, zum Beispiel eine Veröffentlichung.",

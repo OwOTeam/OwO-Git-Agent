@@ -654,6 +654,7 @@
   "github.by_hand": "Add it by hand",
   "github.by_hand_text": "This is a GPG key, not an SSH key. Copy it, open the page below, and paste all of it into “Key”. If you go there yourself, it belongs to “GPG keys”, not to “SSH keys”.",
   "github.key_page": "Open the page for GPG keys",
+  "github.by_hand_signed_out": "Afterwards you are still not signed in here. Only after signing in can this program see which keys your account has. Signing works without it. If GitHub says that it knows the key already, there is nothing left to do.",
   "tag.title": "Tags",
   "tag.empty": "No tags yet",
   "tag.empty_hint": "A tag marks a commit, for example a release.",

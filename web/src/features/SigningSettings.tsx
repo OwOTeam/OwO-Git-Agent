@@ -1,7 +1,7 @@
 import { BadgeCheck, Check, Copy, ExternalLink, KeyRound, LogIn, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
-import { useSigning, type SigningSettings as State } from '../logic/signing';
+import { usePublicKey, useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
 import { OutLink } from '../parts/OutLink';
 
@@ -275,14 +275,24 @@ export function Account({ state }: { state: State }) {
         <Disclose summary={t('github.by_hand')}>
           <p className={names.muted}>{t('github.by_hand_text')}</p>
           <div className={names.row}>
-            <Button icon={Copy} busy={busy === 'copy'} onClick={state.copyPublicKey}>
-              {t('signing.copy')}
-            </Button>
+            <CopyKey fingerprint={key.fingerprint} />
             <OutLink href={NEW_KEY}>{t('github.key_page')}</OutLink>
           </div>
+          {!account && <p className={names.muted}>{t('github.by_hand_signed_out')}</p>}
         </Disclose>
       )}
       {github.error && <p className={names.muted}>{explain(github.error)}</p>}
     </Card>
+  );
+}
+
+function CopyKey({ fingerprint }: { fingerprint: string }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  const { busy, copy } = usePublicKey(fingerprint);
+  return (
+    <Button icon={Copy} busy={busy} onClick={copy}>
+      {t('signing.copy')}
+    </Button>
   );
 }

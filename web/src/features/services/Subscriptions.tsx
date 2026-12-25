@@ -2,6 +2,7 @@ import { Copy, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Plan } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { toClipboard } from '../../lib/clipboard';
 import { useAgentTools, useKindName, usePlanForm, usePlans, useRefreshPlans, useWindowName } from '../../logic/plans';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
@@ -87,7 +88,7 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
             <Button
               icon={Copy}
               onClick={() => {
-                void navigator.clipboard.writeText(SIGN_IN[plan.agent]).then(() => notify({ tone: 'ok', title: t('plan.copied') }));
+                void toClipboard(SIGN_IN[plan.agent]).then(() => notify({ tone: 'ok', title: t('plan.copied') }));
               }}
             >
               {t('plan.copy')}

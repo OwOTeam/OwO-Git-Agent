@@ -168,6 +168,7 @@ Git 和服务：
 - 往用户的项目里放通用技能包只经过 `skills/pack.rs`：它判断有没有被改过、会不会写到项目外面。放的是链接，指向数据文件夹里唯一的一份；链接含有本机路径，必须用 `Git::hide` 挡在 Git 外面。没得到同意的项目不自动更新。
 - 新的弹窗如果会自己出现，要等别的弹窗关闭（`logic/skillPack.ts` 的 `PackOffer`），并在 `e2e/world.ts` 里默认关掉，否则会挡住其他测试。
 - 打开之后才加载的部件用 `parts/part.tsx` 的 `part`，其他 `import()` 用 `lib/later.ts` 的 `later`，不要直接写 `lazy`；`later.test` 会检查。网络一变，Chrome 会中断正在加载的文件，本机的也算（设计文档 5.18）。后台程序（`Worker`）没加载成时也要能重来。
+- 写剪贴板只用 `lib/clipboard.ts` 的 `toClipboard`（要提示就用 `logic/copy.ts` 的 `useCopy`），`clipboard.test` 会检查：浏览器只让最前面的窗口写，用户点了复制马上切走就会报错。要向服务取的内容先取好，点了才能立刻写。
 - 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。换个视图也要保留的，用 `lib/kept.ts` 的 `useKept`，它会自己登记。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 - 改项目设置只用 `changeProject`，改全局设置只用 `saveSettings`，并且只传改了的字段：它们先读最新的再写。整条写回会把别的窗口刚收回的许可又写成允许。

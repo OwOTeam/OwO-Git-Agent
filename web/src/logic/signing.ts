@@ -4,6 +4,7 @@ import type { GitHubState, Project, Signing, SigningKey } from '../api/types';
 import { useI18n } from '../i18n';
 import { announceHosting } from '../lib/changed';
 import { useResource } from '../lib/useResource';
+import { useCopy } from './copy';
 import { useAction, useShell } from './shell';
 
 /** What applies to a project, for the hints next to "commit" and "tag". */
@@ -97,12 +98,6 @@ export function useSigning() {
         await signing.reload();
         notify({ tone: 'ok', title: t('signing.created') });
       }),
-    copyPublicKey: () =>
-      run('copy', async () => {
-        const { public_key } = await api.get<{ public_key: string }>(`/signing/keys/${key!.fingerprint}/public`);
-        await navigator.clipboard.writeText(public_key);
-        notify({ tone: 'ok', title: t('signing.copied') });
-      }),
     signIn: () => run('login', () => api.post('/github/login').then(github.reload)),
     cancelSignIn: () => run('cancel', () => api.remove('/github/login').then(github.reload)),
     saveToken: (token: string) => run('token', () => api.put('/github/token', { token }).then(github.reload)),
@@ -125,3 +120,16 @@ export function useSigning() {
 }
 
 export type SigningSettings = ReturnType<typeof useSigning>;
+
+/** Copies the public part of a key. GPG can take a moment, so it is asked before anybody clicks. */
+export function usePublicKey(fingerprint: string) {
+  const { t } = useI18n();
+  const { busy, run } = useAction();
+  const copy = useCopy();
+  const get = () => api.get<{ public_key: string }>(`/signing/keys/${fingerprint}/public`);
+  const ahead = useResource(fingerprint, get);
+  return {
+    busy: busy !== null,
+    copy: () => run('copy', async () => copy((ahead.data ?? (await get())).public_key, t('signing.copied'))),
+  };
+}

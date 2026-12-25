@@ -654,6 +654,7 @@
   "github.by_hand": "手动添加",
   "github.by_hand_text": "这是 GPG 公钥，不是 SSH 的。复制后打开下面的页面，整段贴进“Key”。自己去找的话，放进“GPG keys”那一栏，不是“SSH keys”。",
   "github.key_page": "打开添加 GPG 公钥的页面",
+  "github.by_hand_signed_out": "加好以后，这里仍会显示没有登录：登录后才查得到你的账号里有哪些公钥。签名不受影响。GitHub 说已经有这把时，不用再加。",
   "tag.title": "标签",
   "tag.empty": "还没有标签",
   "tag.empty_hint": "标签用来标记一个提交，例如一次发布。",

@@ -234,9 +234,11 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 推送未签名的标签由服务端拦下（`tag_unsigned`），界面确认后才带 `allow_unsigned` 重发，所以两套界面和其他调用者都绕不过提醒。
 - 已推送的标签不再提供“签名”，因为那会换成另一个对象。
 - 私钥和口令不经过本程序：密钥由 GnuPG 保存，口令由它自己的窗口询问。
-- 用的是 Git 会用的那个 GnuPG：先看 `gpg.program`，没有就用 `gpg`。Windows 上再问 Git 它在哪（`Git::finds_program`），因为 Git for Windows 自带一份，只有 Git 自己知道位置；另装的 Gpg4win 有自己的密钥，两边不通用。 启动它时把它所在的文件夹放在 `PATH` 最前面（`gpg.rs` 的 `with_own_folder`）：全新的 GnuPG 要用另一个文件夹里的 `keyboxd`，而它的运行库只在 `gpg` 旁边，找不到就一把密钥也列不出、建不了。
+- 用的是 Git 会用的那个 GnuPG：先看 `gpg.program`，没有就用 `gpg`。Windows 上再问 Git 它在哪（`Git::finds_program`），因为 Git for Windows 自带一份，只有 Git 自己知道位置；另装的 Gpg4win 有自己的密钥，两边不通用。启动它时把它所在的文件夹放在 `PATH` 最前面（`gpg.rs` 的 `with_own_folder`）：全新的 GnuPG 要用另一个文件夹里的 `keyboxd`，而它的运行库只在 `gpg` 旁边，找不到就一把密钥也列不出、建不了。
 - 项目自己的 Git 设置优先于全局设置。这时提交框会说明，并可单独为该项目开启。
 - 登录 GitHub 借用 `gh`（ADR-0008），只多要 `write:gpg_key` 一项权限；也可以使用令牌，保存在密钥环。
+- **手动添加公钥**：链接直接打开 GitHub 添加 GPG 公钥的表单（`settings/gpg/new`），不经过有 SSH 和 GPG 两栏的那一页；仍然写明是哪一栏。没有登录时再写一句：加好以后仍显示没有登录，因为登录后才查得到账号里有哪些公钥。
+- **复制**：浏览器只让最前面的窗口写剪贴板。公钥在打开设置时就取好，点了马上能写；用户先切走的，`lib/clipboard.ts` 的 `toClipboard` 等他们回来再写。所有复制的地方都用它。
 
 ### 5.10 图标（FR-19）
 
