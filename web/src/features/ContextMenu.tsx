@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { pageTop } from '../lib/windows';
+import { pageTop, showOnTop } from '../lib/windows';
 import { useMenu, type OpenMenu } from '../logic/menu';
 import { useKit } from '../parts/kit';
 
@@ -19,7 +19,7 @@ function Opened({ menu, onClose }: { menu: OpenMenu; onClose: () => void }) {
   useLayoutEffect(() => {
     const box = element.current!;
     // In the top layer, so it is also above windows that are open.
-    box.showPopover();
+    showOnTop(box);
     const { offsetWidth: width, offsetHeight: height } = box;
     // It opens to the other side where there is no room, as menus do.
     const left = menu.x + width + MARGIN > innerWidth ? menu.x - width : menu.x;

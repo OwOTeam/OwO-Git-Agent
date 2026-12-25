@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type HTMLAttributes, type RefObject } from 'react';
+import { showOnTop } from '../lib/windows';
 
 interface Props extends HTMLAttributes<HTMLDivElement> {
   /** What the menu belongs to. Their right edges are in line. */
@@ -23,7 +24,7 @@ export function Lifted({ at, above = false, className = '', children, ...rest }:
         : `${button.bottom + 8}px ${right} auto auto`;
     };
     place();
-    menu.showPopover();
+    showOnTop(menu);
     addEventListener('resize', place);
     return () => removeEventListener('resize', place);
   }, [at, above]);

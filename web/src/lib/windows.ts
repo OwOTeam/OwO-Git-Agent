@@ -27,6 +27,15 @@ export function showWindow(dialog: HTMLDialogElement): () => void {
   };
 }
 
+/**
+ * Shows a popover above everything else. A window that closes at this very
+ * moment has taken what is in it out of the page already. The browser would
+ * fail then, and the whole page with it, although there is nothing to show.
+ */
+export function showOnTop(element: HTMLElement | null) {
+  if (element?.isConnected) element.showPopover();
+}
+
 const listen = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);

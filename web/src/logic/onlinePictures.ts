@@ -1,4 +1,5 @@
 import { api } from '../api/client';
+import { allSaved } from '../lib/inTurn';
 import { useShell } from './shell';
 
 /** Gets a picture from the internet. Fails if it is not to be had. */
@@ -16,6 +17,8 @@ const load: LoadOnline = async (address, signal) => {
   while (running >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
   running++;
   try {
+    // Right after the user has switched this on, the service still refuses.
+    await allSaved();
     // The page of the text may be closed by now.
     signal.throwIfAborted();
     return await api.blob('/online-picture', { address }, signal);

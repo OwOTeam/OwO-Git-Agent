@@ -3,6 +3,7 @@ import { api, follow, toApiError, type ApiError } from '../api/client';
 import type { Forecast } from '../api/forecast';
 import type { AssistEvent, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
+import { inTurn } from '../lib/inTurn';
 import { oneByOne } from '../lib/oneByOne';
 import { announceUsage } from '../lib/changed';
 import { tellOutside } from '../lib/desktop';
@@ -204,14 +205,6 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   );
   const confirm = useCallback(async (next: Question) => (await ask(next)) !== null, [ask]);
 
-  /** Reading and writing belong together. Two quick changes would undo one another. */
-  const last = useRef<Promise<unknown>>(Promise.resolve());
-  const inTurn = useCallback((work: () => Promise<unknown>) => {
-    const now = last.current.then(work);
-    last.current = now.catch(() => undefined);
-    return now;
-  }, []);
-
   const changeProject = useCallback<Shell['changeProject']>(
     async (project, change) => {
       await inTurn(async () => {
@@ -222,7 +215,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       });
       await onProjectChanged();
     },
-    [inTurn, onProjectChanged],
+    [onProjectChanged],
   );
 
   const permit = useCallback<Shell['permit']>(
@@ -277,7 +270,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
         fail(error);
       }
     },
-    [fail, inTurn, onSettings, settings],
+    [fail, onSettings, settings],
   );
 
   const value = useMemo<Shell>(
