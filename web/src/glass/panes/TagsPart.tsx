@@ -62,11 +62,11 @@ export function Tags({ project, status, refresh, head }: PartProps) {
         chosen ? (
           <>
             <div className="line">
-              <h2>{chosen.name}</h2>
+              <h2 data-copyable>{chosen.name}</h2>
               <TagPlaceLabel state={state} tag={chosen} />
             </div>
             <div className="card stack">
-              <p>{chosen.subject}</p>
+              <p data-copyable>{chosen.subject}</p>
               <p className="small muted">{dateTime(chosen.date)}</p>
               <p className="mono muted">{chosen.commit}</p>
               <SignatureLine checked={state.signatures.get(chosen.id)} />

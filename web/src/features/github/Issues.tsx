@@ -125,7 +125,7 @@ function IssueView({ hub, number, onChanged }: { hub: HubProps; number: number; 
     <>
       <div className={names.stack}>
         <div className="hub-line">
-          <h2>{issue.title}</h2>
+          <h2 data-copyable>{issue.title}</h2>
           <IssueState state={issue.state} />
         </div>
         <p className={names.muted}>

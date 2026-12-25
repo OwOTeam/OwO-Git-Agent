@@ -36,7 +36,7 @@ export function CommitFacts({ project, status, detail, subject, body, checked, o
   return (
     <>
       <header className="commit-head">
-        <h2>{subject}</h2>
+        <h2 data-copyable>{subject}</h2>
         <div className="commit-head__actions">
           <Button
             icon={GitBranchPlus}

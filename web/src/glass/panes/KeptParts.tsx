@@ -74,7 +74,7 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
       right={
         chosen ? (
           <>
-            <h2>{chosen.message}</h2>
+            <h2 data-copyable>{chosen.message}</h2>
             <p className="muted">{ago(chosen.date)}</p>
             <div className="row">
               <Btn kind="primary" icon={ArchiveRestore} busy={busy === 'pop'} onClick={() => pop(chosen)}>

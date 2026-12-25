@@ -137,7 +137,7 @@ function Resolver({ project, path, ours, theirs, refresh, list }: PaneProps & Si
       right={
         <>
           <div className="line">
-            <h2>{path}</h2>
+            <h2 data-copyable>{path}</h2>
             {blocks.length > 0 && (
               <Btn busy={busy === 'suggest'} onClick={resolver.suggest}>
                 {t('conflict.suggest')}

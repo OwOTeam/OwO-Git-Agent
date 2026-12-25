@@ -139,7 +139,7 @@ function ReleaseView({ hub, state, release }: { hub: HubProps; state: ReleasesSt
     <>
       <div className={names.stack}>
         <div className="hub-line">
-          <h2>{release.title}</h2>
+          <h2 data-copyable>{release.title}</h2>
           {release.draft && <Tag>{t('release.draft')}</Tag>}
         </div>
         <p className={names.muted}>

@@ -1,0 +1,21 @@
+/* What the program says itself cannot be selected, as in other programs on the
+   desktop. What belongs to the user can be: code, texts and paths of a project,
+   numbers of commits, answers of a model, errors, and everything that is typed.
+   A new place for such content is added here or gets `data-copyable`.
+   `:where` counts nothing, so any other rule wins, whichever is loaded first. */
+body { user-select: none; }
+
+:where(
+  pre, code, [role='alert'], [data-copyable],
+  .mono, .raw, .log, .diff, .grid, .origins-table, .address,
+  .prose, .prose-text, .md-text, .md-item__label, .hub-home__text, .skill-text,
+  .answer, .answer-plain, .message, .task__words, .talk__plain,
+  .commit-text, .facts dd, .file-page__head h2, .person__name, .archive__list
+) { user-select: text; }
+
+/* What is there to be pressed is no text, whatever is written on it. */
+:where(.signature__state, button, summary, label, [role='button'], [role='tab'], [role='option'], [role='treeitem'], [role^='menuitem']),
+:where(.signature__state, button, summary, label, [role='button'], [role='tab'], [role='option'], [role='treeitem'], [role^='menuitem']) :where(*) { user-select: none; }
+
+/* A field may be inside its label. */
+:where(input, textarea, select, [contenteditable='true'], .code-editor) { user-select: text; }

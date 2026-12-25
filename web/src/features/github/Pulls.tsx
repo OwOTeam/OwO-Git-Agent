@@ -134,7 +134,7 @@ function PullView({ hub, number, onChanged }: { hub: HubProps; number: number; o
     <>
       <div className={names.stack}>
         <div className="hub-line">
-          <h2>{pull.title}</h2>
+          <h2 data-copyable>{pull.title}</h2>
           <PullState pull={pull} />
         </div>
         <p className={names.muted}>

@@ -1,5 +1,6 @@
 import type { InterfaceParts } from '../logic/Root';
 import './styles/tokens.css';
+import '../parts/selection.css';
 import './styles/base.css';
 import './styles/shell.css';
 import './styles/git.css';

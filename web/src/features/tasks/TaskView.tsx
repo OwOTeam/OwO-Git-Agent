@@ -27,7 +27,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
     <div className="task">
       <header className="task__head">
         <div className="task__title">
-          <h2>{data.title}</h2>
+          <h2 data-copyable>{data.title}</h2>
           <TaskMark state={data.state} />
         </div>
         <p className={names.muted}>

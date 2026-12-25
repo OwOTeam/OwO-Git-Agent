@@ -157,7 +157,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
         chosen ? (
           <>
             <div className="heading">
-              <h2>{chosen.name}</h2>
+              <h2 data-copyable>{chosen.name}</h2>
               {chosen.current && <span className="tag current">{t('branch.current')}</span>}
               {chosen.upstream_gone && <span className="tag open">{t('branch.gone')}</span>}
               <IconBtn icon={Ellipsis} label={t('git.more')} onClick={(event) => openMenu(event, chosen)} />

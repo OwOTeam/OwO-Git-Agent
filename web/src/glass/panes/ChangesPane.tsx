@@ -117,7 +117,7 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
       rightLabel={selection?.path}
       right={
         <>
-          {selection && <h2>{selection.path}</h2>}
+          {selection && <h2 data-copyable>{selection.path}</h2>}
           {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
           {diff.loading && <Loading />}
           {diff.data && changes.file && (
