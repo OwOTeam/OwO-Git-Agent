@@ -155,11 +155,14 @@ export function useBoard(project: Project) {
   const remove = async (card: Card) => {
     if (!(await change('remove', () => api.remove<Board>(`${base}/cards/${card.id}`)))) return;
     open(null);
-    const { title, note, stage } = card;
+    const { title, labels, note, stage } = card;
+    // Labels can only be given as marks in front of the title.
+    const marked = labels.map((label) => `[${label}]`).join('') + ' ' + title;
+    const again = { title: marked.length > 200 ? title : marked.trim(), note, stage };
     notify({
       tone: 'ok',
       title: t('board.removed', { title }),
-      action: undo(() => api.post<Board>(`${base}/cards`, { title, note, stage })),
+      action: undo(() => api.post<Board>(`${base}/cards`, again)),
     });
   };
   const summarize = async () => {

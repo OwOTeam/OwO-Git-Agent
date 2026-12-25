@@ -84,7 +84,7 @@ test('a new idea says when it is not new', async ({ page, world }) => {
   await input.fill('user list sorted by the last login');
   await expect(page.getByText('Something like this came up before')).toBeVisible();
   await expect(page.getByText(/Asked in “\[done\] User list”/)).toBeVisible();
-  await input.fill('Print shipping labels');
+  await input.fill('[paper] Print shipping labels');
   await expect(page.getByText('Something like this came up before')).toBeHidden();
   await input.press('Enter');
   await expect(card(page, 'Ideas', 'Print shipping labels')).toContainText('Noted by you');
@@ -97,7 +97,7 @@ test('a new idea says when it is not new', async ({ page, world }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(card(page, 'In progress', 'Print shipping labels')).toBeHidden();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(card(page, 'In progress', 'Print shipping labels')).toBeVisible();
+  await expect(card(page, 'In progress', 'Print shipping labels')).toContainText('paper');
 });
 
 test('a model tidies up and can be undone', async ({ page, world, model }) => {
