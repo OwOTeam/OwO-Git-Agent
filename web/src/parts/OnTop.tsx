@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useTopWindow } from '../lib/windows';
+import { showOnTop, useTopWindow } from '../lib/windows';
 import { useFreePlace } from './useFreePlace';
 
 /**
@@ -17,7 +17,7 @@ export function OnTop({ className, children }: { className: string; children: Re
 function Box({ className, children }: { className: string; children: ReactNode }) {
   const element = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    element.current?.showPopover();
+    showOnTop(element.current);
   }, []);
   useFreePlace(element);
   return (

@@ -154,6 +154,8 @@ Git 和服务：
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
 - 看板的新内容只加在 `CardMore` 和 `BoardMore`，它们存在第二个文件里。给 `Card`、`Board` 或 `Stage` 直接加字段或取值，0.1.0 就打不开看板（ADR-0033）；`tests/board_files.rs` 用抄下来的旧类型检查。
 - 打开模态弹窗用 `lib/windows.ts` 的 `showWindow`，不要直接调用 `showModal`，否则提示会被挡在后面。
+- 显示浮在最上面的东西用 `lib/windows.ts` 的 `showOnTop`，不要直接调用 `showPopover`：它所在的弹窗可能正好关掉，浏览器会报错，整个窗口跟着出错。
+- 设置改了，页面马上就变，服务要过一会儿才知道。一改设置就向服务要东西的（例如网络图片），先等 `lib/inTurn.ts` 的 `allSaved`。
 - 被忽略的文件只由 `ignore` 开头的接口列出，不要并进 `Git::files`：看板、Wiki 和 AI 都用它。
 - 经典界面里盖住页面的部分用 `classic/cover.ts` 的 `useCover`，它负责焦点和 Esc；弹窗用各界面的 `Window` 或 `Dialog`，按钮放在 `footer`，不要放进会滚动的内容里。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
