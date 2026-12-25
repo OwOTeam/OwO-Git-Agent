@@ -53,7 +53,14 @@ button.group:hover { color: var(--color-text-primary); }
 .branch-button svg { flex: none; }
 .branch-button:hover { background: var(--color-on-surface-a04); color: var(--color-text-primary); }
 .branch-button span { min-width: 0; overflow-wrap: anywhere; }
+/* In the middle, whatever the language. What does not fit is reached by dragging. */
 .project__main > .tabs { padding-inline: 12px; background: var(--color-surface); }
+.tabs--main { scrollbar-width: none; }
+/* 放不下的那一端淡出，下边框照旧 */
+.tabs--main:is([data-before], [data-after]) { --from: var(--color-text-primary); --to: var(--color-text-primary); mask: linear-gradient(to right, var(--from), var(--color-text-primary) 40px calc(100% - 40px), var(--to)) top / 100% calc(100% - 1px) no-repeat, linear-gradient(var(--color-text-primary) 0 0) bottom / 100% 1px no-repeat; }
+.tabs--main[data-before] { --from: transparent; }
+.tabs--main[data-after] { --to: transparent; }
+.tabs--main > .tab-set { flex: none; margin-inline: auto; }
 .content { flex: 1; min-height: 0; overflow: auto; }
 
 .operation { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-sm); align-items: center; padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-border); background: var(--color-warning-soft); }

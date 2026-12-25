@@ -9,8 +9,10 @@ import {
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useI18n } from '../i18n';
 import type { ProjectState } from '../logic/project';
+import { useTabRow } from '../parts/useTabRow';
 import { Bar } from './Bar';
-import { Btn, Icon, IconBtn } from './kit';
+import { Btn, Icon, IconBtn, Seg, type SegProps } from './kit';
+import { useRoom } from './room';
 
 interface Props {
   inert: boolean;
@@ -33,6 +35,21 @@ export function Toolbar({ inert, start, center, end, below }: Props) {
       <div>{end}</div>
       {below}
     </Bar>
+  );
+}
+
+/** The tabs, in the middle. Where they do not fit, they are dragged sideways. */
+export function Views<T extends string>({ value, options, onChange }: Pick<SegProps<T>, 'value' | 'options' | 'onChange'>) {
+  const { t } = useI18n();
+  const row = useTabRow(value);
+  const views = useRef<HTMLDivElement>(null);
+  useRoom(views);
+  return (
+    <div ref={views} className="views glass">
+      <div ref={row} className="tab-row">
+        <Seg tabs="main" label={t('common.views')} value={value} options={options} onChange={onChange} />
+      </div>
+    </div>
   );
 }
 

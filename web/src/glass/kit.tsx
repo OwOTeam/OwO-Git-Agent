@@ -56,7 +56,7 @@ export function IconBtn({ icon, label, glass, className = '', ...rest }: IconBtn
   );
 }
 
-interface SegProps<T extends string> {
+export interface SegProps<T extends string> {
   label: string;
   value: T;
   options: { id: T; label: string; count?: number }[];

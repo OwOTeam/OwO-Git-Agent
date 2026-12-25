@@ -30,7 +30,7 @@ import { LeakBar } from '../../features/leaks/LeakBar';
 import { TasksView } from '../../features/tasks/TasksView';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
-import { useChosenInView } from '../../parts/useChosenInView';
+import { useTabRow } from '../../parts/useTabRow';
 import { ProjectLogo } from '../../features/pictures';
 import { TerminalDock } from '../../features/terminal/Dock';
 import { StandingTags } from '../../parts/Standing';
@@ -77,7 +77,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
   const { status, data, refresh, tab, setTab, busy } = state;
   const { terminals, showTerminal } = useTools();
   const typing = terminals.has(project.id);
-  const row = useChosenInView(tab);
+  const row = useTabRow(tab);
   const over = useMedia('(max-width: 1180px)') && assistant && !covered;
   useCover(over, '.assistant', '[data-tour=ask]', () => setAssistant(false));
   return (

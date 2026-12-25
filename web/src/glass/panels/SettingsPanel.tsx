@@ -6,7 +6,7 @@ import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell } from '../../logic/shell';
 import { onTabKeys } from '../../lib/tabKeys';
 import { About } from '../../features/about/About';
-import { useChosenInView } from '../../parts/useChosenInView';
+import { useTabRow } from '../../parts/useTabRow';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
@@ -23,7 +23,7 @@ export function SettingsTabs() {
   const { t } = useI18n();
   const { section, openSettings } = useShell();
   const chosen = section ?? 'general';
-  const row = useChosenInView(chosen);
+  const row = useTabRow(chosen);
   return (
     <div ref={row} className="tabline" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys}>
       {SECTIONS.map((id) => (
