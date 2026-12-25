@@ -21,7 +21,7 @@ fn write(folder: &Path, name: &str) {
 /// A task that is ready, in a project that ignores these.
 async fn ready() -> (Fixture, Task) {
     let all = fixture().await;
-    let rules = ".env\n*.pdf\n*.log\nnode_modules\ntarget/\nout/\nempty/\n";
+    let rules = ".env\n*.pdf\n*.log\nnode_modules\n__pycache__/\ntarget/\nout/\nempty/\n";
     all.repo.write(".gitignore", rules);
     all.repo.write("build/release.sh", "echo\n");
     all.repo.commit("rules");
@@ -98,10 +98,18 @@ async fn what_can_be_made_again_is_no_question() {
         write(&folder, "web/node_modules/y/.env");
         write(&folder, "web/page.txt");
         write(&folder, "target/debug/app");
+        write(&folder, "web/__pycache__/page.pyc");
+        // Git gives a folder with nothing else in it as one entry.
+        write(&folder, "tool/node_modules/z/index.js");
         std::fs::create_dir(folder.join("empty")).unwrap();
         // The content of a link is somewhere else, and stays there.
         #[cfg(unix)]
-        std::os::unix::fs::symlink(&all.repo.path, folder.join("shared.log")).unwrap();
+        {
+            use std::os::unix::fs::symlink;
+            symlink(&all.repo.path, folder.join("shared.log")).unwrap();
+            std::fs::create_dir_all(folder.join("out/links")).unwrap();
+            symlink(&all.repo.path, folder.join("out/links/one")).unwrap();
+        }
         assert_eq!(seen(&all, &task).await, IgnoredFiles::default());
         let done = finish(&all, &task, accept, &IgnoredFiles::default()).await;
         assert!(done.is_ok(), "{done:?}");

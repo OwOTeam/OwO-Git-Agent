@@ -88,7 +88,7 @@ Git 和服务：
 - 打开的可能是项目的另一个工作目录（worktree），它的编号不在项目列表里。运行 Git 用 `repo(id)`；按项目保存的东西（看板、任务、对话、标记、用量）用 `project(id)` 或 `project_id(id)`。界面里对应 `useFamily().home(project)`（设计文档 5.65）。
 - 非 GET 请求在独立任务里执行完，关窗口也不会中断 Git（`finish_changes`）。AI 请求相反：断开就取消，避免继续计费。
 - GitHub 的令牌只能发给接口地址；要请求别的地址（日志、下载）就不带令牌。`github/mod.rs` 的 `request_to` 会带上令牌，用之前先核对地址。
-- 删掉整个文件夹之前，先用 `git/inner.rs` 查里面有没有别的 Git 仓库，并让用户看到：它们不进提交，也不进备份。被忽略的文件也一样，用 `tasks/result.rs` 的 `ignored_in`。没有提交的仓库还会让 `git add --all` 整个失败，要存快照就用 `Git::snapshot`，它会绕开。
+- 删掉整个文件夹之前，先用 `git/inner.rs` 查里面有没有别的 Git 仓库，并让用户看到：它们不进提交，也不进备份。被忽略的文件也一样，用 `Git::only_here`。没有提交的仓库还会让 `git add --all` 整个失败，要存快照就用 `Git::snapshot`，它会绕开。
 - 新的推送入口要带上 `Git::submodules_on_push`（`send` 和 `carry_out` 已经带了），否则用户的设置会让 Git 把子模块一起推出去，演练里却看不到。
 - `.gitmodules` 里的名称、路径和地址都不可信，用之前先过 `domain/submodule`；联网的命令带 `GIT_ALLOW_PROTOCOL`，更新固定带 `--checkout`。不用 `submodule foreach`、`--recursive` 和 `--force`（设计文档 5.66）。
 - 拆远程地址只用 `domain/address.rs` 的 `split`，不要自己找 `@` 和 `/`；`clear` 是假的就当作不认识。子模块的文件夹可能不在，读它的历史用 `Git::of_history`（设计文档 5.66）。

@@ -30,6 +30,35 @@ pub fn parse_reasons(output: &str) -> Vec<Reason> {
         .collect()
 }
 
+/// Names of folders that hold what was built or downloaded. Nobody looks for
+/// projects there, and nobody misses them.
+const GENERATED: [&str; 19] = [
+    "node_modules",
+    "target",
+    "vendor",
+    "dist",
+    "build",
+    "venv",
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
+    ".gradle",
+    ".next",
+    ".nuxt",
+    ".svelte-kit",
+    ".turbo",
+    ".parcel-cache",
+    ".dart_tool",
+];
+
+/// Whether a folder with this name can be made again, as far as names tell.
+pub fn is_generated(name: &str) -> bool {
+    GENERATED.contains(&name)
+}
+
 /// Reads a list of `git ls-files --ignored --directory -z`. Folders end with a
 /// slash. Git also names what is inside of some of them, which says nothing
 /// new.

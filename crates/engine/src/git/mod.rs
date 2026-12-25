@@ -32,6 +32,7 @@ mod screen;
 mod search;
 mod signature;
 mod snapshot;
+mod spare;
 mod submodule;
 mod submodule_commits;
 mod submodule_conflict;

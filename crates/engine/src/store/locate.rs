@@ -5,9 +5,8 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
+use owo_git_domain::ignore::is_generated;
 use serde::Deserialize;
-
-use super::scan::SKIPPED;
 
 /// Longer than this, nobody wants to wait after letting go of the mouse.
 const TIME: Duration = Duration::from_secs(4);
@@ -63,7 +62,7 @@ pub fn locate(dropped: &Dropped, roots: &[PathBuf]) -> Vec<PathBuf> {
             let name = name.to_string_lossy();
             // `file_type` does not follow links, which rules out loops.
             let folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-            if folder && !name.starts_with('.') && !SKIPPED.contains(&name.as_ref()) {
+            if folder && !name.starts_with('.') && !is_generated(&name) {
                 waiting.push_back(path);
             }
         }
