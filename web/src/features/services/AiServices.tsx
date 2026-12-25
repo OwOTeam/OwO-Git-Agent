@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { GIT_OPERATIONS } from '../../api/taskTypes';
 import type { Agent, GitOperation, Provider } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { isPassedOn } from '../../lib/usage';
+import { runsWhere } from '../../lib/usage';
 import { useProviderForm, useProviders } from '../../logic/models';
 import { useQuotas } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
@@ -63,9 +63,6 @@ export function AiServices() {
 }
 
 /** Which changes with Git are shown before they happen. */
-/** With the model that is chosen: a provider on this computer can run it somewhere else. */
-const where = ({ local, current_model }: Provider) => (local && !isPassedOn(current_model) ? 'models.local' : 'models.cloud');
-
 function Rehearsing() {
   const { t } = useI18n();
   const { Card, Choice, names } = useKit();
@@ -159,7 +156,7 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
 function Where({ provider }: { provider: Provider }) {
   const { t } = useI18n();
   const { Tag } = useKit();
-  return <Tag>{t(where(provider))}</Tag>;
+  return <Tag>{t(runsWhere(provider, provider.current_model))}</Tag>;
 }
 
 function ProviderWindow({ all, first, state, onClose }: { all: Provider[]; first: string; state: ReturnType<typeof useProviders>; onClose: () => void }) {

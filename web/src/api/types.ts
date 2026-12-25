@@ -342,6 +342,8 @@ export interface Provider {
   key_place: ProviderKey['place'] | null;
   keys: ProviderKey[];
   local: boolean;
+  /** `local` without this is the own network. */
+  this_computer: boolean;
   ready: boolean;
 }
 

@@ -10,7 +10,7 @@ use super::keys::{FoundKey, KeyEntry, KeyView};
 use super::{Workspace, lock};
 use crate::ai::{
     Connected, Connection, Effort, Message, PROVIDERS, ProviderSpec, Request, Speaker, connect,
-    find_provider, is_local_url,
+    find_provider, is_local_url, is_this_computer,
 };
 use crate::error::{EngineError, Result};
 use crate::store::{KeyPlace, write_json};
@@ -50,6 +50,8 @@ pub struct ProviderView {
     pub keys: Vec<KeyView>,
     /// Runs on this computer or in a private network.
     pub local: bool,
+    /// Runs on this computer. `local` without this is the own network.
+    pub this_computer: bool,
     /// Has everything it needs for a request.
     pub ready: bool,
 }
@@ -127,6 +129,7 @@ impl Workspace {
         ProviderView {
             spec: *spec,
             local: is_local_url(&current_url),
+            this_computer: is_this_computer(&current_url),
             ready: !current_url.is_empty()
                 && !current_model.is_empty()
                 && (key_place.is_some() || !spec.needs_key),

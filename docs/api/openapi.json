@@ -13423,6 +13423,7 @@
      "key_place",
      "keys",
      "local",
+     "this_computer",
      "ready",
      "plan"
     ],
@@ -13484,6 +13485,10 @@
      },
      "local": {
       "type": "boolean"
+     },
+     "this_computer": {
+      "type": "boolean",
+      "description": "Runs on this computer. `local` without this is the own network"
      },
      "ready": {
       "type": "boolean"

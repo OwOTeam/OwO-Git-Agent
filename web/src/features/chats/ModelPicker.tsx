@@ -1,7 +1,7 @@
 import { Bot, CircleAlert, Settings2 } from 'lucide-react';
 import type { AnswerSource, ModelChoice, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { allTokens } from '../../lib/usage';
+import { allTokens, runsWhere } from '../../lib/usage';
 import { useChatModel, useModelPicker } from '../../logic/chatModel';
 import { CHATGPT_USAGE } from '../../logic/chatgpt';
 import { useLowQuota } from '../../logic/quota';
@@ -103,7 +103,7 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
       {offers.error && <Problem error={offers.error} onRetry={offers.reload} />}
       {offers.loading && <Loading label={t('model.loading')} />}
       {shown.map(({ provider, models, error, refused, passedOn, refuses }) => (
-        <Card key={provider.id} title={provider.name} mark={<Tag>{t(provider.local ? 'models.local' : 'models.cloud')}</Tag>}>
+        <Card key={provider.id} title={provider.name} mark={<Tag>{t(runsWhere(provider))}</Tag>}>
           {refused && <p className={names.muted}>{t('model.refused')}</p>}
           {error && <p className={names.muted}>{t('model.no_list', { reason: explain(error) })}</p>}
           <div className="model-list" role="radiogroup" aria-label={provider.name}>

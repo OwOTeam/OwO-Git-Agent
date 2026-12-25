@@ -464,6 +464,7 @@
   "models.other": "更多",
   "models.in_use": "使用中",
   "models.local": "本地",
+  "models.network": "局域网",
   "models.cloud": "云端",
   "models.untested": "还没有用真实账号测试过",
   "models.key": "API 密钥",

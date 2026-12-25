@@ -464,6 +464,7 @@
   "models.other": "More",
   "models.in_use": "in use",
   "models.local": "Local",
+  "models.network": "LAN",
   "models.cloud": "Cloud",
   "models.untested": "Not tested with a real account yet",
   "models.key": "API key",

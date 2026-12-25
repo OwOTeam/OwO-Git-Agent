@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canChat, costKind, isPassedOn, priceOf, readPrice } from '../src/lib/usage';
+import { canChat, costKind, isPassedOn, priceOf, readPrice, runsWhere } from '../src/lib/usage';
 
 const sum = { requests: 1, input: 10, cached: 0, output: 5, cost: 7, unpriced: 0 };
 
@@ -25,5 +25,12 @@ describe('usage', () => {
 
   it('knows the models that Ollama passes on, like the service', () => {
     expect(['gemma4:cloud', 'gpt-oss:120b-cloud', ' GLM:Cloud ', 'gemma4', 'cloud:7b', 'icloud', ''].filter(isPassedOn)).toEqual(['gemma4:cloud', 'gpt-oss:120b-cloud', ' GLM:Cloud ']);
+  });
+
+  it('says where a provider runs', () => {
+    const place = (local: boolean, this_computer: boolean) => runsWhere({ local, this_computer });
+    expect([place(true, true), place(true, false), place(false, false)]).toEqual(['models.local', 'models.network', 'models.cloud']);
+    // With a model that its server passes on.
+    expect(runsWhere({ local: true, this_computer: true }, 'gemma4:cloud')).toBe('models.cloud');
   });
 });

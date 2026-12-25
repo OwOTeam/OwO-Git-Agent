@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { check } from './checks';
+import { check, settled } from './checks';
 import { call, expect, open, speak, test, useModel } from './world';
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
@@ -9,6 +9,7 @@ const LONG = 'A provider with a name that is far too long for the window of a ph
 
 /** The label ends the line of the name, and all of it can be read. */
 async function endsTheLine(name: Locator, label: Locator) {
+  await settled(name.page());
   const [first, last] = [(await name.boundingBox())!, (await label.boundingBox())!];
   const middle = last.y + last.height / 2;
   expect(middle).toBeGreaterThan(first.y);
@@ -64,6 +65,8 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
   await open(page, world, []);
   await useModel(page, model);
   await call(page, 'PUT', '/providers/deepseek', { base_url: CLOUD, model: 'large', key: 'test-only' });
+  // Only the settings are looked at, so nobody is asked at this address.
+  await call(page, 'PUT', '/providers/ollama', { base_url: 'http://192.168.77.77:9/v1', model: 'large', key: null });
   await page.reload();
   for (const [width, scheme] of [[1360, 'light'], [860, 'dark'], [320, 'light']] as const) {
     await page.setViewportSize({ width, height: 860 });
@@ -75,6 +78,7 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     const row = (name: string) => page.getByRole('list', { name: 'API keys' }).getByRole('listitem').filter({ hasText: name });
     await endsTheLine(row('DeepSeek').locator('strong'), row('DeepSeek').getByText('Cloud', { exact: true }));
     await expect(row('OpenAI-compatible').getByText('Local', { exact: true })).toBeVisible();
+    await endsTheLine(row('Ollama').locator('strong'), row('Ollama').getByText('LAN', { exact: true }));
     await row('DeepSeek').scrollIntoViewIfNeeded();
     await check(page, `${ui}-services-kind-${width}`);
 
@@ -86,7 +90,7 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     await page.getByRole('button', { name: 'Add a provider' }).click();
     const provider = dialog(page).getByRole('combobox', { name: 'Provider' });
     await provider.selectOption('ollama');
-    await endsTheLine(provider, dialog(page).getByText('Local', { exact: true }));
+    await endsTheLine(provider, dialog(page).getByText('LAN', { exact: true }));
     await check(page, `${ui}-service-add-${width}`);
     await dialog(page).getByRole('button', { name: 'Close' }).click();
     await page.keyboard.press('Escape');

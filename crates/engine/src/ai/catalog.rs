@@ -218,6 +218,19 @@ pub fn is_local_url(url: &str) -> bool {
     }
 }
 
+/// Only this computer, and nobody else in the own network. A name such as
+/// `nas.local` does not say it.
+pub fn is_this_computer(url: &str) -> bool {
+    let Ok(url) = Url::parse(url) else {
+        return false;
+    };
+    let host = url.host_str().unwrap_or_default();
+    let address = host.trim_matches(['[', ']']).parse::<IpAddr>();
+    host == "localhost"
+        || host.ends_with(".localhost")
+        || address.is_ok_and(|address| address.is_loopback())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,5 +267,24 @@ mod tests {
         ] {
             assert!(!is_local_url(url), "{url}");
         }
+    }
+
+    #[test]
+    fn tells_this_computer_from_the_own_network() {
+        for url in [
+            "http://localhost:11434/v1",
+            "http://127.0.0.1:1",
+            "http://[::1]:1/v1",
+        ] {
+            assert!(is_this_computer(url) && is_local_url(url), "{url}");
+        }
+        for url in [
+            "http://192.168.1.20:11434/v1",
+            "http://nas.local/v1",
+            "http://[fd00::1]/v1",
+        ] {
+            assert!(!is_this_computer(url) && is_local_url(url), "{url}");
+        }
+        assert!(!is_this_computer("https://localhost.example") && !is_this_computer(""));
     }
 }
