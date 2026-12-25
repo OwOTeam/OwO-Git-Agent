@@ -176,7 +176,9 @@ async fn replace(
 
 pub async fn wait_until_gone(port: u16) -> Result<()> {
     let started = Instant::now();
-    while matches!(client::find(port).await?, Running::Yes) {
+    // One that is just ending can break off its answer, so an error is not the
+    // end of waiting either.
+    while !matches!(client::find(port).await, Ok(Running::No)) {
         if started.elapsed() > ENDS_WITHIN {
             return Err(EngineError::new("already_running", port.to_string()));
         }
