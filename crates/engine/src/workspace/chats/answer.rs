@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use super::super::Workspace;
 use super::super::servers::Offer;
-use super::super::tools::TOOLS;
+use super::super::tools::{TOOLS, explain};
 use super::super::usage::Source;
 use super::looks::{LOOKS, MOST_CHARS, about};
 use crate::ai::{Call, Connected, Outcome, Progress, ProgressSender, Request, Round, ToolSpec};
@@ -330,16 +330,6 @@ fn shown(input: &Value) -> String {
         _ => serde_json::to_string_pretty(input).unwrap_or_default(),
     };
     text.chars().take(2_000).collect()
-}
-
-/// For the model.
-fn explain(error: &EngineError) -> String {
-    let message = owo_git_domain::codes::find(error.code).message;
-    if error.detail.is_empty() {
-        message.to_owned()
-    } else {
-        format!("{message}: {}", Masked::default().mask(&error.detail))
-    }
 }
 
 #[cfg(test)]

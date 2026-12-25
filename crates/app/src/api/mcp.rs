@@ -9,10 +9,9 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
-use owo_git_domain::codes;
 use owo_git_engine::EngineError;
 use owo_git_engine::git::Wish;
-use owo_git_engine::workspace::{Caller, TOOLS, Verdict};
+use owo_git_engine::workspace::{Caller, TOOLS, Verdict, explain};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -48,7 +47,7 @@ async fn message(
         .await;
     let (text, failed) = match result {
         Ok(text) => (text, false),
-        Err(error) => (codes::find(error.code).message.to_owned(), true),
+        Err(error) => (explain(&error), true),
     };
     let answer = json!({ "jsonrpc": "2.0", "id": id, "result": said(&text, failed) });
     Ok(axum::Json(answer).into_response())

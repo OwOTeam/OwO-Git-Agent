@@ -148,6 +148,7 @@ impl Workspace {
         name: &str,
         input: &Value,
     ) -> Result<String> {
+        check_call(name, input)?;
         let argument = |name: &str| input[name].as_str().unwrap_or_default();
         let answer = match name {
             "project_status" => {
@@ -155,7 +156,15 @@ impl Workspace {
                 json!({ "project": repo.name, "status": status, "operation": operation })
             }
             "preview_integration" => facts(&git.preview(argument("source")).await?),
-            "conflicts" => json!(git.conflicts().await?),
+            "conflicts" => {
+                let found = git.conflicts().await?;
+                if found.operation.is_none() && found.files.is_empty() {
+                    // There are no two sides to explain.
+                    json!({ "operation": null, "files": [] })
+                } else {
+                    json!(found)
+                }
+            }
             "board" => {
                 let cards = self.board(&repo.id)?.cards.into_iter();
                 let open = cards.filter(|shown| {
@@ -234,8 +243,10 @@ impl Workspace {
                 let missing = || EngineError::new("unknown_project", folder.display().to_string());
                 let repo = found.ok_or_else(missing)?;
                 // Most agents send what they read to a cloud.
-                if repo.ai_policy != AiPolicy::Allow {
-                    return Err(EngineError::code("ai_local_only"));
+                match repo.ai_policy {
+                    AiPolicy::Allow => {}
+                    AiPolicy::Ask => return Err(EngineError::code("ai_consent_needed")),
+                    AiPolicy::LocalOnly => return Err(EngineError::code("ai_local_only")),
                 }
                 let path = repo.path.clone().into();
                 Ok((repo, path))
@@ -263,6 +274,38 @@ impl Workspace {
         } else {
             Ok(refuse("The user said no."))
         }
+    }
+}
+
+/// Tells an agent what to repair in its call.
+fn check_call(name: &str, input: &Value) -> Result<()> {
+    let wrong = |why: String| Err(EngineError::new("bad_request", why));
+    let Some(tool) = TOOLS.iter().find(|tool| tool.name == name) else {
+        let names: Vec<&str> = TOOLS.iter().map(|tool| tool.name).collect();
+        return wrong(format!(
+            "there is no tool \"{name}\", only {}",
+            names.join(", ")
+        ));
+    };
+    for argument in tool.arguments.iter().filter(|argument| argument.needed) {
+        let given = &input[argument.name];
+        if given.is_null() || given == "" {
+            return wrong(format!(
+                "\"{}\" is missing: {}",
+                argument.name, argument.about
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// For a model or an agent. Contains no secrets.
+pub fn explain(error: &EngineError) -> String {
+    let message = owo_git_domain::codes::find(error.code).message;
+    if error.detail.is_empty() {
+        message.to_owned()
+    } else {
+        format!("{message}: {}", Masked::default().mask(&error.detail))
     }
 }
 

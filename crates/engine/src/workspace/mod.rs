@@ -72,7 +72,7 @@ pub use storage::{StorageView, Worktree};
 pub use talk::TalkPage;
 pub use tasks::{NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;
-pub use tools::{Caller, TOOLS, Tool};
+pub use tools::{Caller, TOOLS, Tool, explain};
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};

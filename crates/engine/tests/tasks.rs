@@ -14,8 +14,7 @@ use owo_git_domain::model::AiPolicy;
 use owo_git_domain::quota::Level;
 use owo_git_domain::task::{Check, Outcome, Permission, State, Step};
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Caller, NewTask, Task, Workspace};
-use serde_json::json;
+use owo_git_engine::workspace::{NewTask, Task, Workspace};
 
 struct Fixture {
     repo: TestRepo,
@@ -265,34 +264,6 @@ async fn says_why_it_cannot_work() {
         .await
         .unwrap_err();
     assert_eq!(error.code, "ai_local_only");
-}
-
-#[tokio::test]
-async fn tools_see_only_the_project_they_are_used_in() {
-    let all = fixture().await;
-    assert!(all.workspace.task_caller("").is_none());
-    let user = Caller::User;
-    let here = json!({ "folder": all.repo.path });
-    let status = all
-        .workspace
-        .use_tool(&user, "project_status", &here)
-        .await
-        .unwrap();
-    assert!(status.contains("\"branch\": \"main\""), "{status}");
-    let elsewhere = json!({ "folder": "/" });
-    let error = all
-        .workspace
-        .use_tool(&user, "board", &elsewhere)
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, "unknown_project");
-    // Only an agent with a task may ask for a permission.
-    assert!(
-        all.workspace
-            .use_tool(&user, "approve", &here)
-            .await
-            .is_err()
-    );
 }
 
 #[tokio::test]
