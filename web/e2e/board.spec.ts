@@ -5,10 +5,9 @@ import { call, expect, open, test, useModel, type Repo, type World, openView } f
 
 const lane = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 /** What opens a card. The rest of it stands beside this, because labels are buttons, too. */
-const opener = (page: Page, name: string, title: string) =>
-  lane(page, name).getByRole('button', { name: new RegExp(`^${title}`) });
-const card = (page: Page, name: string, title: string) =>
-  lane(page, name).getByRole('listitem').filter({ has: opener(page, name, title) });
+const title = (page: Page, words: string) => page.getByRole('button', { name: new RegExp(`^${words}`) });
+const opener = (page: Page, name: string, words: string) => lane(page, name).getByRole('button', { name: new RegExp(`^${words}`) });
+const card = (page: Page, name: string, words: string) => lane(page, name).getByRole('listitem').filter({ has: title(page, words) });
 
 function shop(world: World) {
   const repo = world.repo('shop');

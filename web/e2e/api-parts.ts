@@ -368,6 +368,8 @@ export async function useLists(on: On, repo: Repo) {
   expect(planned.files).toContainEqual({ path: 'TODO.md', used: true });
   const box = planned.cards.find((item: { origin: string }) => item.origin === 'file');
   expect(box).toMatchObject({ title: 'Write the manual', file: { path: 'TODO.md', line: 1 }, stage: 'planned' });
+  const change = (await on('post', '/board/cards/{card}/labels/preview', { card: box.id }, { labels: ['!api'] })).data;
+  expect(change).toMatchObject({ path: 'TODO.md', line: 1, old: '- [ ] Write the manual', new: '- [ ] [!api] Write the manual' });
   await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: true });
   expect(repo.read('TODO.md')).toBe('- [x] Write the manual\n');
 
@@ -390,6 +392,21 @@ export async function useLists(on: On, repo: Repo) {
   rmSync(join(repo.path, 'TODO.md'));
   const gone = await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: false });
   expect(gone.status).toBeGreaterThanOrEqual(400);
+}
+
+/** Labels, importance, the order of the cards, and what was said in conversations. */
+export async function useMarks(on: On, card: string) {
+  type Found = { id: string; labels: string[]; weight: number };
+  const marked = (board: { cards: Found[] }) => board.cards.find(({ id }) => id === card)!;
+  const labels = ['!!api', 'later'];
+  // The second one stands for a column.
+  expect(marked((await on('put', '/board/cards/{card}/labels', { card }, { labels })).data)).toMatchObject({ labels: ['!!api'], weight: 2 });
+  expect(marked((await on('put', '/board/cards/{card}/weight', { card }, { weight: 3 })).data)).toMatchObject({ weight: 3 });
+  const { cards } = (await on('put', '/board/order', {}, { rule: 'recent' })).data;
+  const other = cards.find(({ id }: Found) => id !== card).id;
+  const placed = (await on('put', '/board/cards/{card}/place', { card }, { stage: 'planned', before: other })).data;
+  expect(placed.order.rule).toBe('mine');
+  expect((await on('get', '/board/mentions', { words: 'greet everybody' })).data).toContainEqual({ card: expect.any(String), quote: 'Greet everybody' });
 }
 
 /** Who works on a card: a conversation that was read, and nobody else. */

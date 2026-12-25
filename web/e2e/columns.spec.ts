@@ -57,6 +57,8 @@ test('work waits to be checked, and what is over goes into the archive', async (
   // The archive is folded up and says how much is in it.
   await expect(archive).toContainText('Archive 1');
   await expect(card(archive, 'Mail service')).toBeHidden();
+  // The page must not scroll between pressing and moving: then the card below would be taken.
+  await archive.scrollIntoViewIfNeeded();
   await card(lane(page, 'Done'), 'User list').dragTo(archive);
   await expect(archive).toContainText('Archive 2');
   await expect(page.getByText('Put “User list” into the archive')).toBeVisible();
@@ -119,6 +121,8 @@ test('a card that cannot go somewhere says why', async ({ page, world, model, ui
   await page.getByRole('button', { name: 'Tidy up with AI' }).click();
   const written = card(lane(page, 'Planned'), 'Finish the user list');
   await expect(written).toBeVisible();
+  // While a card is held, the archive lies above the lower edge. No card should be half under it.
+  await page.setViewportSize({ width: 1280, height: 1400 });
   await hold(page, written, waiting);
   await expect(waiting).toContainText('A card written by AI cannot go here');
   await check(page, `${ui}-columns-refused`);

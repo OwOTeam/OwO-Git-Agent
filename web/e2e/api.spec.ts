@@ -9,6 +9,7 @@ import {
   useIgnoreRules,
   useLeaks,
   useLists,
+  useMarks,
   useNames,
   useQueue,
   useSecretCheck,
@@ -184,6 +185,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const card = board.data.cards.find((item: { origin: string }) => item.origin === 'manual').id;
   await on('put', '/board/cards/{card}', { card }, { title: 'Greet in French', note: 'later', stage: 'planned' });
   await on('get', '/board/lookup', { text: 'greet everybody in German' });
+  await useMarks(on, card);
   await useClaims(on, card);
   await useNames(on, model);
   model.reply = JSON.stringify({ overview: 'o', cards: [{ title: 't', note: 'n', stage: 'doing', conversations: [1], replaces: [1] }] });

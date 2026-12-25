@@ -3,7 +3,7 @@ import { check } from './checks';
 import { talk } from './talks';
 import { expect, open, openView, speak, test, useModel, type World } from './world';
 
-const card = (page: Page, title: string) => page.locator('.board').getByRole('listitem').filter({ hasText: title });
+const card = (page: Page, title: string) => page.locator('.board li[data-card]').filter({ hasText: title });
 const row = (place: Locator, text: string) => place.getByRole('listitem').filter({ hasText: text });
 
 function shop(world: World) {
