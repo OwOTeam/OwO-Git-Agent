@@ -21,7 +21,11 @@ const TOKEN: &str = "OWO_GIT_AGENT_TASK_TOKEN";
 const INSIDE: &str = "OWO_GIT_AGENT_INSIDE";
 /// Longer than the service waits for the user.
 const TIMEOUT: Duration = Duration::from_secs(150);
-const GREETING: Duration = Duration::from_millis(300);
+/// Nobody listens there: go on at once.
+const NEARBY: Duration = Duration::from_millis(300);
+/// The service listens, but is busy. If the greeting comes too late, the user
+/// is asked about the first command twice.
+const GREETING: Duration = Duration::from_secs(3);
 const REFUSED: u8 = 1;
 /// Conventional for "try again later".
 const LATER: u8 = 75;
@@ -136,7 +140,7 @@ fn greet() {
          Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
-    let Ok(mut stream) = TcpStream::connect_timeout(&address, GREETING) else {
+    let Ok(mut stream) = TcpStream::connect_timeout(&address, NEARBY) else {
         return;
     };
     let _ = stream.set_read_timeout(Some(GREETING));
