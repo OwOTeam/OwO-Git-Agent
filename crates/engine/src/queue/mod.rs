@@ -15,6 +15,7 @@ mod run;
 mod signals;
 mod state;
 mod tree;
+mod view;
 mod wait;
 mod watch;
 
@@ -28,6 +29,8 @@ pub use owo_git_domain::queue::{Bytes, End, HOLDS, Outlook};
 pub use place::Request;
 pub use program::program;
 pub use run::{Ending, INSIDE, Notice, Reuse, Wishes};
+pub use signals::Caller;
+pub use view::{Entry, State, View};
 
 use crate::error::{EngineError, Result};
 use crate::journal::Journal;
@@ -86,11 +89,11 @@ impl Line {
         })
     }
 
-    /// How many may run side by side, if the computer can carry them.
-    pub fn set_places(&self, places: usize) -> Result<()> {
-        self.change(|queue| {
-            queue.at_once = places;
-            Ok(())
+    /// Before all others that wait.
+    pub fn jump(&self, id: u64) -> Result<()> {
+        self.change(|queue| match queue.jump(id, now()) {
+            true => Ok(()),
+            false => Err(EngineError::new("queue_gone", id.to_string())),
         })
     }
 

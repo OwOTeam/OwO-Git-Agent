@@ -3059,6 +3059,120 @@
     }
    }
   },
+  "/queue": {
+   "get": {
+    "summary": "The line of heavy work, also of programs that do not use this service",
+    "operationId": "getQueue",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Queue"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Let nothing new start for a while, or let more run side by side",
+    "operationId": "putQueue",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "paused",
+         "places"
+        ],
+        "properties": {
+         "paused": {
+          "type": "boolean"
+         },
+         "places": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/queue/{number}/jump": {
+   "post": {
+    "summary": "Before all others that wait",
+    "operationId": "postQueueNumberJump",
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/queue/{number}/cancel": {
+   "post": {
+    "summary": "Take it out, or end it. The program that waits for it does that itself",
+    "operationId": "postQueueNumberCancel",
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/usage": {
    "get": {
     "summary": "What the models used and cost",
@@ -20300,6 +20414,131 @@
      "state": {
       "type": "string",
       "description": "Identifies what was seen. Send it back unchanged to agree to the loss"
+      }
+     }
+    },
+   "Queue": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "paused",
+     "places",
+     "entries"
+    ],
+    "properties": {
+     "paused": {
+      "type": "boolean"
+     },
+     "places": {
+      "type": "integer",
+      "description": "So many may run side by side, if the computer can carry them"
+     },
+     "entries": {
+      "type": "array",
+      "description": "What runs, then the others in the order in which they start",
+      "items": {
+       "$ref": "#/components/schemas/QueueEntry"
+      }
+     }
+    }
+   },
+   "QueueEntry": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "command",
+     "project",
+     "folder",
+     "branch",
+     "who",
+     "importance",
+     "state",
+     "waited",
+     "ran",
+     "expected",
+     "ahead",
+     "starts_in"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "command": {
+      "type": "string",
+      "description": "Without secrets, and cut if it is long. Nobody can run it"
+     },
+     "project": {
+      "type": "string"
+     },
+     "folder": {
+      "type": "string"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "who": {
+      "type": "string",
+      "enum": [
+       "terminal",
+       "claude",
+       "codex",
+       "check"
+      ],
+      "description": "check: after a task"
+     },
+     "importance": {
+      "type": "string",
+      "enum": [
+       "asked",
+       "blocking",
+       "normal",
+       "later"
+      ],
+      "description": "asked: the user has put it first"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "running",
+       "gave_way",
+       "ending",
+       "waiting",
+       "lacks_space"
+      ],
+      "description": "gave_way: runs for more than two hours, and the others no longer wait for it"
+     },
+     "waited": {
+      "type": "integer",
+      "description": "Seconds since it was asked for"
+     },
+     "ran": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Seconds since it started"
+     },
+     "expected": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Seconds it will take, if it has run before"
+     },
+     "ahead": {
+      "type": "integer",
+      "description": "How many are before it"
+     },
+     "starts_in": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Seconds. null if nobody can tell"
      }
     }
    }

@@ -12,6 +12,7 @@ import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { Folders } from '../../features/Folders';
+import { QueueSettings } from '../../features/queue/QueueSettings';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { AiServices } from '../../features/services/AiServices';
 import { UsageSettings } from '../../features/usage/UsageSettings';
@@ -151,6 +152,7 @@ function General() {
       </div>
       <DesktopSettings />
       <LeakSettings />
+      <QueueSettings />
       <UpdateSettings />
       <Folders />
       <div className="callout">

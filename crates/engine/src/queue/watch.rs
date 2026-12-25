@@ -8,7 +8,7 @@ use tokio::process::Command;
 
 use super::room::Gauge;
 use super::run::{Ending, NOT_RUN, Notice};
-use super::signals::Signals;
+use super::signals::Caller;
 use super::tree::{self, Signal};
 use super::{Held, INSIDE, LOOK, Line, now};
 use crate::error::{EngineError, Result};
@@ -24,7 +24,7 @@ impl Line {
         held: Option<&Held>,
         limit: Option<Duration>,
         mut command: Command,
-        signals: &mut Signals,
+        caller: &mut Caller,
         gauge: &mut Gauge,
         tell: &impl Fn(Notice),
     ) -> Result<Ending> {
@@ -53,7 +53,7 @@ impl Line {
         let status = loop {
             tokio::select! {
                 status = child.wait() => break status?,
-                heard = signals.next() => {
+                heard = caller.next() => {
                     interrupted = true;
                     // The command hears Ctrl+C at the terminal by itself, and
                     // decides what to do. Other signals only come here.

@@ -5,6 +5,7 @@ import {
   useHelpers,
   useIgnoreRules,
   useLeaks,
+  useQueue,
   useSecretCheck,
   useSkillPack,
   useTasks,
@@ -295,6 +296,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('delete', '/terminals/{terminal}', { terminal });
 
   await useTasks(api, on, id);
+  await useQueue(api, world, repo);
   await useHelpers(api, on, id, model);
 
   const skill = join(world.folder, 'home/user/.claude/skills/notes');

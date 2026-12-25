@@ -4,13 +4,13 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use owo_git_domain::queue::{
-    Bytes, End, Kind, Outlook, Run, is_quick, passed_before, worth_repeating,
+    Bytes, End, Kind, Outlook, Run, Who, is_quick, passed_before, worth_repeating,
 };
 use tokio::process::Command;
 
 use super::place::Work;
 use super::room::{Gauge, Room};
-use super::signals::Signals;
+use super::signals::Caller;
 use super::wait::Over;
 use super::{Held, Line, Request, now};
 use crate::error::{EngineError, Result};
@@ -109,11 +109,13 @@ impl Line {
         &self,
         request: &Request,
         wishes: Wishes,
+        mut caller: Caller,
         command: impl Fn() -> Command,
         tell: impl Fn(Notice),
     ) -> Result<Ending> {
-        let mut signals = Signals::listen()?;
+        // A check is started by the service, which is never in the line.
         let inside = std::env::var(INSIDE).ok().and_then(|id| id.parse().ok());
+        let inside = inside.filter(|_| request.who != Who::Check);
         if inside.is_some_and(|id| self.runs(id)) {
             tell(Notice::Inside);
             let mut gauge = Gauge::start(&Room::of(&request.folder));
@@ -121,7 +123,7 @@ impl Line {
                 None,
                 wishes.limit,
                 command(),
-                &mut signals,
+                &mut caller,
                 &mut gauge,
                 &tell,
             );
@@ -129,7 +131,7 @@ impl Line {
         }
         let mut may_repeat = wishes.repeat;
         loop {
-            let once = self.once(request, wishes, &command, &mut signals, &tell);
+            let once = self.once(request, wishes, &command, &mut caller, &tell);
             let ending = once.await?;
             let Some(end) = ending.end.filter(|end| end.says_nothing()) else {
                 return Ok(ending);
@@ -148,7 +150,7 @@ impl Line {
         request: &Request,
         wishes: Wishes,
         command: &impl Fn() -> Command,
-        signals: &mut Signals,
+        caller: &mut Caller,
         tell: &impl Fn(Notice),
     ) -> Result<Ending> {
         let mut gauge = Gauge::start(&Room::of(&request.folder));
@@ -156,7 +158,7 @@ impl Line {
             Ok(work) => work,
             Err(error) => {
                 tell(Notice::NotQueued(&error));
-                let run = self.watch(None, wishes.limit, command(), signals, &mut gauge, tell);
+                let run = self.watch(None, wishes.limit, command(), caller, &mut gauge, tell);
                 return run.await;
             }
         };
@@ -173,7 +175,7 @@ impl Line {
             }
         }
         if let Some(place) = &mut held {
-            let waits = self.wait(place, &work.ticket, request, may_reuse, signals, tell);
+            let waits = self.wait(place, &work.ticket, request, may_reuse, caller, tell);
             if let Over::Ending(ending) = waits.await {
                 self.give_back(held, None);
                 return Ok(ending);
@@ -197,7 +199,7 @@ impl Line {
             held.as_ref(),
             wishes.limit,
             command(),
-            signals,
+            caller,
             &mut gauge,
             tell,
         );

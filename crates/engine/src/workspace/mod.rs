@@ -83,6 +83,7 @@ pub use wiki::{WikiPlace, WikiView};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::ledger::Ledger;
+use crate::queue::Line;
 use crate::store::{Home, Registry, SecretStore, new_entry, read_json, write_json};
 use fetching::FetchState;
 use providers::ProviderSettings;
@@ -129,6 +130,8 @@ pub struct Workspace {
     /// For the list of what is not a secret, and its key.
     marks_lock: tokio::sync::Mutex<()>,
     leaks: leaks::Leaks,
+    /// The line of heavy work. Programs without this service wait in it, too.
+    pub queue: Line,
     pictures: crate::pictures::OnlinePictures,
 }
 
@@ -184,6 +187,7 @@ impl Workspace {
             changes: TaskTracker::new(),
             marks_lock: tokio::sync::Mutex::default(),
             leaks: leaks::Leaks::new(&home),
+            queue: Line::of(&home),
             pictures: crate::pictures::OnlinePictures::new(None),
             home,
         })

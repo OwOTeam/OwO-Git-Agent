@@ -24,6 +24,8 @@ pub(super) enum Signal {
     Interrupt,
     End,
     HangUp,
+    /// It has no time to put things in order.
+    Kill,
 }
 
 /// `None` if it has ended, or if the system cannot say. On Windows, a place
@@ -106,6 +108,7 @@ fn name(signal: Signal) -> &'static str {
         Signal::Interrupt => "INT",
         Signal::End => "TERM",
         Signal::HangUp => "HUP",
+        Signal::Kill => "KILL",
     }
 }
 

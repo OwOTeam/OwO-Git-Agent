@@ -1,22 +1,26 @@
 //! After a task, the check of the project runs, such as its tests. What fails
 //! goes back to the agent, but only as often as the user allows.
 
+use std::ffi::OsString;
+use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use owo_git_domain::model::RepoEntry;
+use owo_git_domain::queue::{End, Importance, Who};
 use owo_git_domain::redact::Masked;
 use owo_git_domain::task::{Outcome, State, Step, check_failed};
-use tokio::process::{Child, Command};
+use tokio::process::Command;
 use tokio::sync::Notify;
 
-use super::super::Workspace;
+use super::super::{Workspace, lock};
 use super::live::Live;
 use crate::agents::{Pushing, command};
 use crate::error::{EngineError, Result};
+use crate::queue::{Caller, Line, Notice, Request, Reuse, Wishes};
 
 const TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// The end says what went wrong.
@@ -24,9 +28,14 @@ const SENT_CHARS: usize = 12_000;
 const KEPT_CHARS: usize = 4_000;
 const READ_BYTES: u64 = 200_000;
 
-enum End {
-    Passed,
-    Failed(String),
+enum Checked {
+    /// With a note if it was not run again.
+    Passed(String),
+    Failed {
+        text: String,
+        /// So the agent can do something about it.
+        by_code: bool,
+    },
     Stopped,
 }
 
@@ -49,15 +58,16 @@ impl Workspace {
         };
         let begun = live.change(|task| task.steps.push(step));
         let end = match begun {
-            Ok(()) => run(&check.command, &folder, &stop).await,
+            Ok(()) => run(&self.queue, &check.command, &folder, stop).await,
             Err(error) => Err(error),
         };
         live.checks_with(None);
-        let again = matches!(end, Ok(End::Failed(_))) && task.tries < check.rounds;
+        let by_code = matches!(end, Ok(Checked::Failed { by_code: true, .. }));
+        let again = by_code && task.tries < check.rounds;
         let (result, text) = match end {
-            Ok(End::Passed) => (Outcome::Done, String::new()),
-            Ok(End::Stopped) => (Outcome::Refused, String::new()),
-            Ok(End::Failed(text)) => (Outcome::Failed, Masked::default().mask(&text)),
+            Ok(Checked::Passed(note)) => (Outcome::Done, note),
+            Ok(Checked::Stopped) => (Outcome::Refused, String::new()),
+            Ok(Checked::Failed { text, .. }) => (Outcome::Failed, Masked::default().mask(&text)),
             Err(error) => (Outcome::Failed, error.to_string()),
         };
         let changed = live.change(|task| {
@@ -84,45 +94,109 @@ impl Workspace {
     }
 }
 
-async fn run(line: &str, folder: &Path, stop: &Notify) -> Result<End> {
+/// Heavy work of everybody waits in one line, and so does this.
+async fn run(line: &Line, check: &str, folder: &Path, stop: Arc<Notify>) -> Result<Checked> {
     // One file for both, so that the messages keep their order.
-    let mut file = tempfile::tempfile()?;
-    let mut command = shell(line, folder);
-    command
-        .stdin(Stdio::null())
-        .stdout(file.try_clone()?)
-        .stderr(file.try_clone()?)
-        .kill_on_drop(true);
-    #[cfg(unix)]
-    command.process_group(0);
-    let mut child = command
-        .spawn()
-        .map_err(|error| EngineError::new("task_check_failed", error.to_string()))?;
-    let status = tokio::select! {
-        status = child.wait() => Some(status?),
-        () = stop.notified() => {
-            end_all(&mut child).await;
-            return Ok(End::Stopped);
-        }
-        () = tokio::time::sleep(TIMEOUT) => {
-            end_all(&mut child).await;
-            None
-        }
+    let file = tempfile::tempfile()?;
+    let request = Request {
+        words: words(check),
+        folder: folder.to_owned(),
+        importance: Importance::Normal,
+        who: Who::Check,
     };
-    if status.is_some_and(|status| status.success()) {
-        return Ok(End::Passed);
+    let wishes = Wishes {
+        limit: Some(TIMEOUT),
+        reuse: Reuse::Checks,
+        repeat: true,
+        space: None,
+    };
+    let output = || file.try_clone().map_or_else(|_| Stdio::null(), Stdio::from);
+    let command = || {
+        // Only the last try counts.
+        let _ = file.set_len(0);
+        let _ = (&file).seek(SeekFrom::Start(0));
+        let mut command = shell(check, folder);
+        command
+            .stdin(Stdio::null())
+            .stdout(output())
+            .stderr(output())
+            .kill_on_drop(true);
+        #[cfg(unix)]
+        command.process_group(0);
+        command
+    };
+    let said = Mutex::new(Said::default());
+    let caller = Caller::program(stop);
+    let ending = line.run(&request, wishes, caller, command, |notice| {
+        lock(&said).hear(&notice);
+    });
+    let ending = ending.await?;
+    let said = said.into_inner().unwrap_or_else(PoisonError::into_inner);
+    if let Some(error) = said.problem {
+        return Err(EngineError::new("task_check_failed", error));
     }
+    // What hangs twice probably hangs because of the code. A full disk is
+    // nothing that an agent should try to repair.
+    let (last, by_code) = match ending.end {
+        Some(End::Passed) => return Ok(Checked::Passed(said.note)),
+        Some(End::Cancelled) => return Ok(Checked::Stopped),
+        None if said.note.is_empty() => return Ok(Checked::Stopped),
+        Some(End::Failed) => (format!("exit code {}", ending.code), true),
+        Some(End::TimedOut) => ("stopped after 30 minutes".to_owned(), true),
+        Some(End::NoSpace | End::Interrupted) | None => (said.note, false),
+    };
+    let text = last_part(&file)?;
+    Ok(Checked::Failed {
+        text: format!("{text}\n[{last}]"),
+        by_code,
+    })
+}
+
+fn last_part(mut file: &File) -> Result<String> {
     let length = file.metadata()?.len();
     file.seek(SeekFrom::Start(length.saturating_sub(READ_BYTES)))?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
-    let mut text = String::from_utf8_lossy(&bytes).into_owned();
-    match status.map(|status| status.code()) {
-        Some(Some(code)) => text.push_str(&format!("\n[exit code {code}]")),
-        Some(None) => text.push_str("\n[ended by the system]"),
-        None => text.push_str("\n[stopped after 30 minutes]"),
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// What the line has said about a check, as far as it belongs to the result.
+#[derive(Default)]
+struct Said {
+    note: String,
+    /// The shell could not be started.
+    problem: Option<String>,
+}
+
+impl Said {
+    fn hear(&mut self, notice: &Notice) {
+        let note = match notice {
+            Notice::Passed { ago, .. } => {
+                let minutes = ago / 60 + 1;
+                format!("not run again: it passed on this commit, less than {minutes} min ago")
+            }
+            Notice::NoSpaceCame => "not run: there was not enough space on the disk".to_owned(),
+            Notice::SaysNothing { end, again: false } => match end {
+                End::NoSpace => "there was no space left on the disk".to_owned(),
+                _ => "something else ended it".to_owned(),
+            },
+            Notice::CannotStart(error) => {
+                self.problem = Some(error.to_string());
+                return;
+            }
+            _ => return,
+        };
+        self.note = note;
     }
-    Ok(End::Failed(text))
+}
+
+/// As the line shows it, and as it is typed in a terminal, so that the times of
+/// both help each other. What only a shell understands stays in one piece.
+fn words(check: &str) -> Vec<OsString> {
+    if check.contains(|c: char| "&|;<>()$`\\\"'*?[]{}#~!\n".contains(c)) {
+        return ["sh", "-c", check].map(OsString::from).into();
+    }
+    check.split_whitespace().map(OsString::from).collect()
 }
 
 /// The shell of the user, with its settings: a service from the menu does not
@@ -141,30 +215,6 @@ fn shell(line: &str, folder: &Path) -> Command {
     command
 }
 
-/// The shell has started others, and they would go on without it.
-async fn end_all(child: &mut Child) {
-    if let Some(id) = child.id() {
-        let (program, args) = if cfg!(windows) {
-            (
-                "taskkill",
-                vec!["/T".to_owned(), "/F".into(), "/PID".into(), id.to_string()],
-            )
-        } else {
-            (
-                "kill",
-                vec!["-KILL".to_owned(), "--".into(), format!("-{id}")],
-            )
-        };
-        let mut all = Command::new(program);
-        all.args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let _ = all.status().await;
-    }
-    let _ = child.kill().await;
-}
-
 fn end_of(text: &str, most: usize) -> String {
     let letters = text.chars().count();
     text.chars().skip(letters.saturating_sub(most)).collect()
@@ -173,26 +223,55 @@ fn end_of(text: &str, most: usize) -> String {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::store::Home;
 
     #[tokio::test]
     async fn tells_the_end_of_what_failed_and_stops_everything() {
         let folder = tempfile::tempdir().unwrap();
-        let stop = Notify::new();
-        let result = async |line: &str| run(line, folder.path(), &stop).await.unwrap();
-        assert!(matches!(result("true").await, End::Passed));
-        let End::Failed(text) = result("echo one; echo two >&2; exit 3").await else {
+        let line = Line::of(&Home::isolated_in(folder.path().join("home")));
+        let stop = Arc::<Notify>::default();
+        let result = async |check: &str| {
+            let run = run(&line, check, folder.path(), Arc::clone(&stop));
+            run.await.unwrap()
+        };
+        assert!(matches!(result("true").await, Checked::Passed(note) if note.is_empty()));
+        let failed = result("echo one; echo two >&2; exit 3").await;
+        let Checked::Failed { text, by_code } = failed else {
             panic!("it passed");
         };
         assert!(
-            text.contains("one\ntwo\n") && text.ends_with("[exit code 3]"),
+            by_code && text.contains("one\ntwo\n") && text.ends_with("[exit code 3]"),
             "{text}"
         );
         stop.notify_one();
         let begun = std::time::Instant::now();
         assert!(matches!(
             result("sleep 30 & sleep 30; wait").await,
-            End::Stopped
+            Checked::Stopped
         ));
         assert!(begun.elapsed() < Duration::from_secs(5));
+    }
+
+    /// Only the output of the second try is shown, and no agent is asked to
+    /// repair what is not its fault.
+    #[tokio::test]
+    async fn an_interruption_is_tried_again_and_never_the_fault_of_the_agent() {
+        let folder = tempfile::tempdir().unwrap();
+        let line = Line::of(&Home::isolated_in(folder.path().join("home")));
+        let check = "echo x >> tries; wc -l < tries; kill -KILL $$";
+        let failed = run(&line, check, folder.path(), Arc::default());
+        let Checked::Failed { text, by_code } = failed.await.unwrap() else {
+            panic!("it passed");
+        };
+        assert!(!by_code);
+        assert_eq!(text.trim(), "2\n\n[something else ended it]");
+    }
+
+    #[test]
+    fn a_simple_check_is_the_same_as_in_a_terminal() {
+        let simple = ["cargo", "test", "-p", "shop"];
+        assert_eq!(words("cargo test  -p shop"), simple);
+        let both = "npm test && npm run lint";
+        assert_eq!(words(both), ["sh", "-c", both]);
     }
 }

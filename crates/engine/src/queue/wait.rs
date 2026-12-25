@@ -6,7 +6,7 @@ use owo_git_domain::queue::{Bytes, Ticket, Turn};
 
 use super::room::Room;
 use super::run::{Ending, NOT_RUN, Notice, known};
-use super::signals::Signals;
+use super::signals::Caller;
 use super::{Held, LOOK, Line, Request, Seen, caches, now};
 
 /// The line cannot be read or written, for example because the disk is full.
@@ -36,7 +36,7 @@ impl Line {
         ticket: &Ticket,
         request: &Request,
         may_reuse: bool,
-        signals: &mut Signals,
+        caller: &mut Caller,
         tell: &impl Fn(Notice),
     ) -> Over {
         let folder = request.folder.as_path();
@@ -134,7 +134,7 @@ impl Line {
                 }
             }
             tokio::select! {
-                heard = signals.next() => return Over::Ending(Ending::not_run(heard.code())),
+                heard = caller.next() => return Over::Ending(Ending::not_run(heard.code())),
                 () = tokio::time::sleep(LOOK) => {}
             }
         }

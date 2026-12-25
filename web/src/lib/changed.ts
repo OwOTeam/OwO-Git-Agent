@@ -63,3 +63,15 @@ export function useUsageChanged(run: () => void) {
     return () => removeEventListener(USAGE, run);
   }, [run]);
 }
+
+const QUEUE = 'owo-queue';
+
+/** Tells that the line of heavy work was changed here. */
+export const announceQueue = () => dispatchEvent(new Event(QUEUE));
+
+export function useQueueChanged(run: () => void) {
+  useEffect(() => {
+    addEventListener(QUEUE, run);
+    return () => removeEventListener(QUEUE, run);
+  }, [run]);
+}

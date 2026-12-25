@@ -325,6 +325,19 @@
 | `GET /usage/day?day&offset` | 某一天（如 `2026-12-24`）的用量，结构同上，外加 `credit`：那天每个密钥、每个币种的额度开始和结束时各是多少，用掉和充值多少。`reported` 为假时是按本机用量估算的。没有记录就没有这一项 |
 | `PUT /usage/price` | `{ provider, model, price }`：自己的价格，每个 token 十亿分之一美元；`price` 为 `null` 时恢复官方价格 |
 
+## 重的活排队
+
+排队不靠这些接口，它们只看和调整顺序。没有“运行一条命令”的接口（ADR-0051）。
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /queue` | `{ paused, places, entries }`。`entries` 先是正在跑的，再按开始的先后列出等着的；`state` 是 `running`、`gave_way`（跑满两小时，别的不再等它）、`ending`（已取消，正在结束）、`waiting` 或 `lacks_space`（等磁盘空间）。时间都是秒数，不是时刻；说不准时 `starts_in` 为 `null` |
+| `PUT /queue` | `{ paused, places }`：暂停后，正在跑的继续，新的不开始；`places` 是最多同时跑几个，1 到 8 |
+| `POST /queue/{number}/jump` | 插到所有等着的前面，重要程度变成 `asked`（点名要的）。命令行不能设这一级 |
+| `POST /queue/{number}/cancel` | 取消；正在跑的由排队的那个程序自己结束 |
+
+已经不在队伍里时返回 `20950_queue_gone`。
+
 ## 和模型的对话（前缀 `/projects/{id}/chats`）
 
 | 方法与路径 | 内容 |

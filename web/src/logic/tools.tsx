@@ -27,7 +27,9 @@ export type Tool =
   /** Whether its agents should get the skill that comes with the program. */
   | { kind: 'pack'; project: Project }
   /** Whether conversations may be read. For all projects, so it names none. */
-  | { kind: 'consent' };
+  | { kind: 'consent' }
+  /** The line of heavy work, of all projects and of programs in a terminal. */
+  | { kind: 'queue' };
 
 interface Tools {
   tool: Tool | null;

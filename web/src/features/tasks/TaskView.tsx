@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS } from '../../parts/results';
 import { Answer } from '../chats/Answer';
+import { CheckWaits } from '../queue/CheckWaits';
 import { RehearsalView } from '../rehearsal/RehearsalView';
 import { AGENT_NAMES, TaskMark } from './TasksView';
 
@@ -61,7 +62,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
       <ol className="task__steps" aria-label={t('task.course')} aria-live="polite">
         {data.steps.map((step, at) => (
           <li key={at} className={`task__step task__step--${step.kind}`}>
-            <Step step={step} task={data} control={control} last={!active && at === lastSaid} />
+            <Step project={project} step={step} task={data} control={control} last={!active && at === lastSaid} />
           </li>
         ))}
       </ol>
@@ -73,7 +74,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
 }
 
 /** `last`: what the agent says at the end, which is its result. */
-function Step({ step, task, control, last }: { step: TaskStep; task: Task; control: TaskControl; last: boolean }) {
+function Step({ project, step, task, control, last }: { project: Project; step: TaskStep; task: Task; control: TaskControl; last: boolean }) {
   const { t } = useI18n();
   const { Button, Claim, Disclose, Note, Tag, names } = useKit();
   switch (step.kind) {
@@ -151,7 +152,10 @@ function Step({ step, task, control, last }: { step: TaskStep; task: Task; contr
             <span>{line}</span>
             <Tag {...CHECKS[step.outcome]}>{t(`check.${step.outcome}`)}</Tag>
           </p>
-          {step.output && (
+          {step.outcome === 'running' && <CheckWaits folder={task.tree?.folder ?? project.path} />}
+          {/* Nobody needs the output of a check that has passed. If there is one, it says why it did not run. */}
+          {step.output && step.outcome === 'done' && <p className={names.muted}>{t('check.reused')}</p>}
+          {step.output && step.outcome !== 'done' && (
             <Disclose summary={t('check.output')}>
               <pre className={names.raw}>{step.output}</pre>
             </Disclose>

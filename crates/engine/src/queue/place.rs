@@ -27,7 +27,11 @@ impl Request {
     }
 
     pub(super) fn kind(&self) -> Kind {
-        kind(&self.texts())
+        match kind(&self.texts()) {
+            // The user has said so.
+            Kind::Build | Kind::Other if self.who == Who::Check => Kind::Check,
+            known => known,
+        }
     }
 
     fn texts(&self) -> Vec<String> {

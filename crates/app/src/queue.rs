@@ -9,7 +9,7 @@ use std::time::Duration;
 use clap::{Args, Subcommand, ValueEnum};
 use owo_git_domain::queue::{Importance, Queue, Ticket, Who};
 use owo_git_engine::queue::{
-    Bytes, End, HOLDS, Line, Notice, Outlook, Request, Reuse, Wishes, program,
+    Bytes, Caller, End, HOLDS, Line, Notice, Outlook, Request, Reuse, Wishes, program,
 };
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
@@ -92,7 +92,8 @@ pub async fn run(options: Options) -> Result<i32> {
         Some(Action::Cancel { number }) => cancel(&line, number).await?,
         Some(Action::List) => list(&line)?,
         Some(Action::Places { number }) => {
-            line.set_places(usize::from(number))?;
+            let paused = line.view()?.paused;
+            line.set(paused, usize::from(number))?;
             println!("Up to {number} at once.");
         }
         None if options.words.is_empty() => list(&line)?,
@@ -128,7 +129,8 @@ async fn start(line: &Line, options: Options) -> Result<i32> {
             .stderr(Stdio::inherit());
         command
     };
-    let ending = line.run(&request, wishes, command, |notice| {
+    let caller = Caller::system()?;
+    let ending = line.run(&request, wishes, caller, command, |notice| {
         eprintln!("owo-git-agent: {}", said(&notice));
     });
     Ok(ending.await?.code)

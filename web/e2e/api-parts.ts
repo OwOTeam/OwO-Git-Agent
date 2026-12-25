@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Client, Method } from './client';
-import { expect, type Model, type Repo } from './world';
+import { expect, type Model, type Repo, type World } from './world';
 
 export type On = (method: Method, path: string, values?: Record<string, string>, body?: unknown, headers?: object) => ReturnType<Client['call']>;
 
@@ -86,6 +86,38 @@ export async function useTasks(api: Client, on: On, id: string) {
   // Only the agent of a running task may ask, and this is the token of the page.
   const wish = { args: ['commit'], folder: '/', input: '', editor: false };
   expect((await api.call('post', '/git-wishes', {}, wish)).data).toMatchObject({ code: '10001_signed_out' });
+}
+
+/** The line of heavy work. What waits in it is typed in a terminal. */
+export async function useQueue(api: Client, world: World, repo: Repo) {
+  const make = world.tool('make');
+  const until = async (count: number) => {
+    for (;;) {
+      const { data } = await api.call('get', '/queue');
+      if (data.entries.length === count) return data;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+  const first = world.queue(repo, 'make', 'one');
+  await until(1);
+  const second = world.queue(repo, 'make', 'two');
+  const { entries } = await until(2);
+  expect(entries).toMatchObject([
+    { command: 'make one', state: 'running', who: 'terminal', project: 'shop' },
+    { command: 'make two', state: 'waiting', ahead: 1, ran: null },
+  ]);
+  const number = String(entries[1].id);
+  await api.call('post', '/queue/{number}/jump', { number });
+  await api.call('post', '/queue/{number}/cancel', { number });
+  expect(await second).toBe(125);
+  const gone = await api.call('post', '/queue/{number}/jump', { number });
+  expect(gone.data.code).toBe('20950_queue_gone');
+  await api.call('put', '/queue', {}, { paused: true, places: 2 });
+  expect((await api.call('get', '/queue')).data).toMatchObject({ paused: true, places: 2 });
+  expect((await api.call('put', '/queue', {}, { paused: false, places: 0 })).status).toBe(400);
+  await api.call('put', '/queue', {}, { paused: false, places: 1 });
+  make.end();
+  expect(await first).toBe(0);
 }
 
 /** The skill that comes with the program, for one project and for all. */

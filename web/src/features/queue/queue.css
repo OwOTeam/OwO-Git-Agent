@@ -1,0 +1,18 @@
+/* Heavy work that runs or waits. Commands can be long, so they have the whole width. */
+.queue { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.queue__item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; padding-block: 12px; border-top: 1px solid var(--p-line); }
+.queue__item:first-child { padding-top: 0; border-top: 0; }
+.queue__item p, .queue__foot p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.queue__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: start; }
+.queue__head code { min-width: 0; font-family: var(--p-mono); font-weight: 600; overflow-wrap: anywhere; }
+.queue__foot { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; justify-content: space-between; min-height: var(--p-control-height); }
+.queue__foot > p { flex: 1 1 10rem; }
+.queue__acts { display: flex; gap: 4px; }
+
+/* Below the projects, as long as there is something to say */
+.queue-mark { display: flex; flex: none; gap: var(--p-gap); align-items: center; width: 100%; min-height: var(--p-control-height); padding: 6px 12px; border: 0; border-radius: var(--p-radius); background: var(--p-fill); color: var(--p-ink); font-size: var(--p-small); text-align: start; }
+.queue-mark:hover { background: var(--p-pick); }
+.queue-mark > svg { flex: none; color: var(--p-muted); }
+.queue-mark > span { min-width: 0; overflow-wrap: anywhere; }
+.queue-mark[data-small] { justify-content: center; padding-inline: 0; }
+@media (forced-colors: active) { .queue-mark { border: 1px solid; } }

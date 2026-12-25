@@ -1,8 +1,45 @@
-//! What the terminal and other programs say to this one while it waits or
-//! while its command runs.
+//! Who can end a command while it waits or runs: the terminal and other
+//! programs with a signal, or a part of this program that has started it.
+
+use std::sync::Arc;
+
+use tokio::sync::Notify;
 
 use super::tree::Signal;
 use crate::error::Result;
+
+/// Says when a command is not wanted any more.
+pub struct Caller(Kind);
+
+enum Kind {
+    System(Signals),
+    Program(Arc<Notify>),
+}
+
+impl Caller {
+    /// Signals for this program. It does not end by itself any more, so this
+    /// is nothing for the service.
+    pub fn system() -> Result<Self> {
+        Ok(Caller(Kind::System(Signals::listen()?)))
+    }
+
+    pub fn program(stop: Arc<Notify>) -> Self {
+        Caller(Kind::Program(stop))
+    }
+
+    pub(super) async fn next(&mut self) -> Heard {
+        match &mut self.0 {
+            Kind::System(signals) => signals.next().await,
+            Kind::Program(stop) => {
+                stop.notified().await;
+                Heard {
+                    signal: Signal::Kill,
+                    by_all: false,
+                }
+            }
+        }
+    }
+}
 
 /// A signal, and whether the command has received it, too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,20 +59,21 @@ impl Heard {
         128 + match self.signal {
             Signal::HangUp => 1,
             Signal::Interrupt => 2,
+            Signal::Kill => 9,
             Signal::End => 15,
         }
     }
 }
 
 #[cfg(unix)]
-pub(super) struct Signals {
+struct Signals {
     streams: Vec<(Signal, tokio::signal::unix::Signal)>,
     terminal: bool,
 }
 
 #[cfg(unix)]
 impl Signals {
-    pub(super) fn listen() -> Result<Self> {
+    fn listen() -> Result<Self> {
         use std::io::IsTerminal;
         use tokio::signal::unix::{SignalKind, signal};
 
@@ -61,7 +99,7 @@ impl Signals {
         })
     }
 
-    pub(super) async fn next(&mut self) -> Heard {
+    async fn next(&mut self) -> Heard {
         let signal = std::future::poll_fn(|context| {
             for (name, stream) in &mut self.streams {
                 if stream.poll_recv(context).is_ready() {
@@ -101,7 +139,7 @@ fn bits(text: &str) -> u64 {
 }
 
 #[cfg(windows)]
-pub(super) struct Signals {
+struct Signals {
     interrupt: tokio::signal::windows::CtrlC,
     stop: tokio::signal::windows::CtrlBreak,
     close: tokio::signal::windows::CtrlClose,
@@ -110,7 +148,7 @@ pub(super) struct Signals {
 /// All of them go to every program of the console.
 #[cfg(windows)]
 impl Signals {
-    pub(super) fn listen() -> Result<Self> {
+    fn listen() -> Result<Self> {
         use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close};
         Ok(Signals {
             interrupt: ctrl_c()?,
@@ -119,7 +157,7 @@ impl Signals {
         })
     }
 
-    pub(super) async fn next(&mut self) -> Heard {
+    async fn next(&mut self) -> Heard {
         let signal = tokio::select! {
             _ = self.interrupt.recv() => Signal::Interrupt,
             _ = self.stop.recv() => Signal::End,

@@ -20,6 +20,7 @@ mod past;
 mod pictures;
 mod program;
 mod projects;
+mod queue;
 mod remotes;
 mod rewrite;
 mod secrets;
@@ -113,6 +114,7 @@ pub fn router(app: App) -> Router {
         .merge(history::routes())
         .merge(past::routes())
         .merge(program::routes())
+        .merge(queue::routes())
         .merge(rewrite::routes())
         .merge(remotes::routes())
         .merge(secrets::routes())

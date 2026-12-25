@@ -8,6 +8,7 @@ import { Reason } from '../ignore/Reason';
 import { Rules } from '../ignore/Rules';
 import { Leaks } from '../leaks/Leaks';
 import { PackWindow } from '../pack/PackWindow';
+import { QueueWindow } from '../queue/QueueWindow';
 import { Secrets } from '../secrets/Secrets';
 import { Storage } from '../storage/Storage';
 import { Compare } from './Compare';
@@ -25,6 +26,7 @@ export function Tools() {
   const { Window } = useKit();
   if (!tool) return null;
   if (tool.kind === 'consent') return <TalkConsent onClose={close} />;
+  if (tool.kind === 'queue') return <QueueWindow onClose={close} />;
   const { project } = tool;
   switch (tool.kind) {
     case 'compare':

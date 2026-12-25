@@ -113,7 +113,43 @@ const WITH_VALUE: [&str; 7] = [
     "--filter",
 ];
 
+/// Options that change what a command is for. Of a check with the first ones,
+/// people want to read the output, or it makes files.
+const TO_READ: [&str; 7] = [
+    "--list",
+    "--nocapture",
+    "--no-capture",
+    "--show-output",
+    "--no-run",
+    "--collect-only",
+    "--coverage",
+];
+const TO_HELP: [&str; 4] = ["--help", "-h", "--version", "-V"];
+/// It never ends, waits for somebody, or changes the code.
+const TO_WORK: [&str; 9] = [
+    "--watch",
+    "--watchAll",
+    "--ui",
+    "--debug",
+    "--headed",
+    "--fix",
+    "--write",
+    "--update-snapshots",
+    "-u",
+];
+
 pub fn kind(words: &[String]) -> Kind {
+    let has = |options: &[&str]| words.iter().any(|word| options.contains(&word.as_str()));
+    match by_words(words) {
+        Kind::Other => Kind::Other,
+        _ if has(&TO_HELP) => Kind::Light,
+        _ if has(&TO_WORK) => Kind::Other,
+        Kind::Check if has(&TO_READ) => Kind::Build,
+        kind => kind,
+    }
+}
+
+fn by_words(words: &[String]) -> Kind {
     let mut words = words.iter().map(String::as_str).peekable();
     // `env NAME=value` changes nothing about what it is.
     if words.peek() == Some(&"env") {
@@ -138,8 +174,8 @@ pub fn kind(words: &[String]) -> Kind {
         "npm" | "pnpm" | "yarn" | "bun" => package(&rest),
         // All targets have to be harmless, not just the first.
         "make" | "gradle" | "gradlew" | "mvn" | "mvnw" | "just" => targets(&rest),
-        "npx" => kind(&owned(&rest)),
-        "python" | "python3" if rest.first() == Some(&"-m") => kind(&owned(&rest[1..])),
+        "npx" => by_words(&owned(&rest)),
+        "python" | "python3" if rest.first() == Some(&"-m") => by_words(&owned(&rest[1..])),
         // A script of the project says it with its name.
         "bash" | "sh" | "python" | "python3" | "node" => match rest.first() {
             Some(script) if !script.starts_with('-') => by_name(stem(script)),
@@ -230,6 +266,10 @@ mod tests {
             ("cargo test -p shop", Kind::Check),
             ("cargo +nightly --quiet clippy", Kind::Check),
             ("env ROUNDS=3000 cargo test", Kind::Check),
+            ("cargo test -- --list", Kind::Build),
+            ("cargo test --help", Kind::Light),
+            ("cargo clippy --fix", Kind::Other),
+            ("npx playwright test --ui", Kind::Other),
             ("cargo check --workspace", Kind::Light),
             ("cargo build --release", Kind::Build),
             ("cargo publish", Kind::Other),

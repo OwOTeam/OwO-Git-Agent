@@ -125,6 +125,7 @@ export class World {
   /** What the program asked the system to open, line by line. */
   readonly opened = join(this.folder, 'opened');
   private service: ChildProcess | undefined;
+  private readonly typed: ChildProcess[] = [];
 
   constructor(ui: InterfaceId) {
     mkdirSync(join(this.folder, 'home'), { recursive: true });
@@ -170,7 +171,24 @@ export class World {
     }
   }
 
-  private launch(port: number) {
+  /** Types a command in a terminal, in the folder of a project, so that it waits in the line. */
+  queue(repo: Repo, ...words: string[]) {
+    // How full the disk is must not matter.
+    const args = ['queue', '--space', '0', '--', ...words];
+    const typed = spawn(PROGRAM, args, { cwd: repo.path, env: this.variables(), stdio: 'ignore' });
+    this.typed.push(typed);
+    return new Promise<number | null>((resolve) => typed.once('exit', resolve));
+  }
+
+  /** A program that does nothing until `end` is called. */
+  tool(name: string) {
+    const end = join(this.folder, `${name}-may-end`);
+    const script = `#!/bin/sh\nwhile [ ! -e '${end}' ]; do sleep 0.1; done\n`;
+    writeFileSync(join(this.folder, 'bin', name), script, { mode: 0o755 });
+    return { end: () => writeFileSync(end, '') };
+  }
+
+  private variables() {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: join(this.folder, 'bin') + delimiter + process.env.PATH,
@@ -186,6 +204,13 @@ export class World {
       ...this.env,
     };
     for (const name of Object.keys(env)) if (name.endsWith('_API_KEY') || name.startsWith('ANTHROPIC_')) delete env[name];
+    // These tests can wait in a line themselves, or be started by an agent.
+    for (const name of ['OWO_GIT_AGENT_QUEUED', 'CLAUDECODE', 'CODEX_THREAD_ID']) delete env[name];
+    return env;
+  }
+
+  private launch(port: number) {
+    const env = this.variables();
     const service = spawn(PROGRAM, ['serve', '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'ignore'] });
     this.service = service;
     return new Promise<string>((resolve, reject) => {
@@ -217,6 +242,7 @@ export class World {
   }
 
   stop() {
+    for (const command of this.typed) command.kill();
     this.service?.removeAllListeners('exit');
     this.service?.kill();
     // Ends the helper of GnuPG that belongs to this folder.

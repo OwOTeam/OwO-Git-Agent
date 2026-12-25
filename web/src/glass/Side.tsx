@@ -15,6 +15,7 @@ import { useI18n } from '../i18n';
 import { filterProjects, groupProjects } from '../lib/filter';
 import { shortcut } from '../lib/platform';
 import { FileTree } from '../features/files/FileTree';
+import { QueueMark } from '../features/queue/QueueMark';
 import { describeSummary, useClosedGroups, useTreeOpen } from '../logic/projects';
 import { useShell } from '../logic/shell';
 import { useSidebarMenus } from '../logic/sidebarMenus';
@@ -142,6 +143,7 @@ export function Side({
         })}
         {projects.length > 0 && hits.length === 0 && <p className="hint">{t('sidebar.no_hits', { query })}</p>}
       </div>
+      <QueueMark />
       {project && (
         <section className="side-files" data-tour="files" data-open={tree.open || undefined}>
           <h2>
