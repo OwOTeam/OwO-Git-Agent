@@ -40,11 +40,14 @@ function useArrivals(events: DeskEvent[] | undefined, now: number) {
     const old = known.current;
     known.current = new Set(events.map(eventKey));
     const news = old ? events.filter((event) => !old.has(eventKey(event)) && event.at > time.current - NEWS) : [];
-    if (!news.length || !isMoving()) return;
-    setFresh(news);
+    if (news.length && isMoving()) setFresh(news);
+  }, [events]);
+  // On its own, so that it also ends when the next answer comes in between.
+  useEffect(() => {
+    if (!fresh.length) return;
     const timer = setTimeout(() => setFresh([]), FLIGHT);
     return () => clearTimeout(timer);
-  }, [events]);
+  }, [fresh]);
   return fresh;
 }
 
