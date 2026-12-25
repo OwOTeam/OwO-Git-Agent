@@ -39,3 +39,6 @@ export function priceOf(input: string, cached: string, output: string): Price | 
 /** Lists of providers also contain models for pictures, speech and search. */
 const OTHER_WORK = /embed|tts|whisper|dall-e|image|audio|realtime|transcri|moderation|sora|rerank|speech|video/i;
 export const canChat = (model: string) => !OTHER_WORK.test(model);
+
+/** Ollama runs these on its own servers. The service decides by the same rule (`is_passed_on`). */
+export const isPassedOn = (model: string) => /[:-]cloud$/i.test(model.trim());

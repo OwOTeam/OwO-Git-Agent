@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { GIT_OPERATIONS } from '../../api/taskTypes';
 import type { Agent, GitOperation, Provider } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { isPassedOn } from '../../lib/usage';
 import { useProviderForm, useProviders } from '../../logic/models';
 import { useQuotas } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
@@ -62,6 +63,9 @@ export function AiServices() {
 }
 
 /** Which changes with Git are shown before they happen. */
+/** With the model that is chosen: a provider on this computer can run it somewhere else. */
+const where = ({ local, current_model }: Provider) => (local && !isPassedOn(current_model) ? 'models.local' : 'models.cloud');
+
 function Rehearsing() {
   const { t } = useI18n();
   const { Card, Choice, names } = useKit();
@@ -126,7 +130,7 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
                   {state.isUsed(item) && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
                 </span>
                 <span className={names.muted}>
-                  {[item.current_model, alias(item), item.local ? t('models.local') : credit && t('services.left', { left: credit })]
+                  {[item.current_model, alias(item), item.local ? t(where(item)) : credit && t('services.left', { left: credit })]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -189,7 +193,7 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
       }}
     >
       <div className={names.row}>
-        <span className={names.muted}>{t(provider.local ? 'models.local' : 'models.cloud')}</span>
+        <span className={names.muted}>{t(where(provider))}</span>
         {inUse && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
         {!provider.primary && <Tag tone="open">{t('models.untested')}</Tag>}
       </div>

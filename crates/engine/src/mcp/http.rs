@@ -8,7 +8,7 @@ use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;
 
 use super::{Extra, Wire};
-use crate::ai::{EventReader, check_url};
+use crate::ai::{EventReader, check_url, directly_if_local};
 use crate::error::{EngineError, Result};
 
 const CONNECT: Duration = Duration::from_secs(15);
@@ -26,7 +26,7 @@ pub struct Post {
 impl Post {
     pub fn new(url: &str, token: Option<String>) -> Result<Self> {
         check_url(url).map_err(|error| EngineError::new("mcp_bad_address", error.detail))?;
-        let client = Client::builder()
+        let client = directly_if_local(Client::builder(), url)
             .connect_timeout(CONNECT)
             // A redirect could carry the token to another host.
             .redirect(reqwest::redirect::Policy::none())

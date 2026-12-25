@@ -10,6 +10,8 @@ use tokio::net::TcpListener;
 pub struct FakeServer {
     pub url: String,
     pub requests: Arc<Mutex<Vec<String>>>,
+    /// What Ollama says about its models. Nobody counts these requests.
+    pub list: Arc<Mutex<Value>>,
 }
 
 impl FakeServer {
@@ -23,6 +25,8 @@ impl FakeServer {
         let url = format!("http://{}", listener.local_addr().unwrap());
         let requests = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&requests);
+        let list = Arc::new(Mutex::new(json!({ "models": [] })));
+        let known = Arc::clone(&list);
         tokio::spawn(async move {
             let mut turn = 0;
             while let Ok((mut socket, _)) = listener.accept().await {
@@ -34,11 +38,16 @@ impl FakeServer {
                         Ok(count) => data.extend_from_slice(&buffer[..count]),
                     }
                 }
-                seen.lock()
-                    .unwrap()
-                    .push(String::from_utf8_lossy(&data).into_owned());
-                let (status, content_type, body) = &answers[turn.min(answers.len() - 1)];
-                turn += 1;
+                let request = String::from_utf8_lossy(&data).into_owned();
+                let models;
+                let (status, content_type, body) = if request.starts_with("GET /api/tags ") {
+                    models = (200, "application/json", known.lock().unwrap().to_string());
+                    &models
+                } else {
+                    seen.lock().unwrap().push(request);
+                    turn += 1;
+                    &answers[(turn - 1).min(answers.len() - 1)]
+                };
                 let head = format!(
                     "HTTP/1.1 {status} X\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
                     body.len()
@@ -46,7 +55,11 @@ impl FakeServer {
                 let _ = socket.write_all(format!("{head}{body}").as_bytes()).await;
             }
         });
-        FakeServer { url, requests }
+        FakeServer {
+            url,
+            requests,
+            list,
+        }
     }
 
     pub async fn streaming(events: &[Value]) -> Self {

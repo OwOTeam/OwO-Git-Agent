@@ -1982,6 +1982,7 @@
   "model.search": "Find a model",
   "model.loading": "Loading the available models…",
   "model.refused": "This project only allows local models",
+  "model.passed_on": "Runs on Ollama’s servers, not on this computer",
   "model.no_list": "The list could not be loaded: {{reason}}",
   "model.not_found": "No model matches",
   "model.more": "Set up more models",

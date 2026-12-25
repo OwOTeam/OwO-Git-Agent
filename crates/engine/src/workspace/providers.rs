@@ -225,7 +225,9 @@ impl Workspace {
             rounds: Vec::new(),
         };
         let (progress, mut events) = tokio::sync::mpsc::channel(16);
-        let model = connect(connection)?;
+        let local = connection.stays_here().await;
+        let mut model = connect(connection)?;
+        model.local = local;
         // The progress is of no interest, but somebody has to receive it.
         let listen = async { while events.recv().await.is_some() {} };
         let answer = async move {
@@ -257,7 +259,8 @@ impl Workspace {
         if connection.model.is_empty() {
             return Err(EngineError::code("ai_no_model"));
         }
-        if !is_local_url(&connection.base_url) {
+        let local = connection.stays_here().await;
+        if !local {
             match repo.ai_policy {
                 AiPolicy::Allow => {}
                 AiPolicy::Ask => {
@@ -266,7 +269,9 @@ impl Workspace {
                 AiPolicy::LocalOnly => return Err(EngineError::code("ai_local_only")),
             }
         }
-        connect(connection)
+        let mut model = connect(connection)?;
+        model.local = local;
+        Ok(model)
     }
 }
 

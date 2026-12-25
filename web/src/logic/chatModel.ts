@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { api, toApiError, type ApiError } from '../api/client';
 import type { ModelChoice, Project, Provider } from '../api/types';
 import { useI18n } from '../i18n';
-import { canChat } from '../lib/usage';
+import { canChat, isPassedOn } from '../lib/usage';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -13,6 +13,10 @@ export interface Offer {
   error: ApiError | null;
   /** The project must not leave this computer. */
   refused: boolean;
+  /** The provider is here, but it runs this model somewhere else. */
+  passedOn: (model: string) => boolean;
+  /** The same as `refused`, for one model. */
+  refuses: (model: string) => boolean;
 }
 
 const same = (one: ModelChoice | null, two: ModelChoice | null) =>
@@ -78,7 +82,9 @@ export function useModelPicker(project: Project, onDone: () => void) {
 }
 
 async function offerOf(provider: Provider, project: Project): Promise<Offer> {
-  const refused = project.ai_policy === 'local_only' && !provider.local;
+  const localOnly = project.ai_policy === 'local_only';
+  const refused = localOnly && !provider.local;
+  const passedOn = (model: string) => provider.local && isPassedOn(model);
   const kept = project.chat_model?.provider === provider.id ? [project.chat_model.model] : [];
   const known = [provider.current_model, ...kept];
   const offer = (names: string[], error: ApiError | null): Offer => ({
@@ -86,6 +92,8 @@ async function offerOf(provider: Provider, project: Project): Promise<Offer> {
     models: [...new Set([...known, ...names.filter(canChat).sort()])],
     error,
     refused,
+    passedOn,
+    refuses: (model) => refused || (localOnly && passedOn(model)),
   });
   try {
     return offer(refused ? [] : await api.get<string[]>(`/providers/${provider.id}/models`), null);

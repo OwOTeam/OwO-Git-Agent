@@ -55,6 +55,8 @@ export class Model {
   /** The same account in dollars. `null` for one that has only yuan. */
   dollars: string | null = null;
   readonly requests: string[] = [];
+  /** Models it offers. */
+  names = ['small', 'large'];
   private constructor(private readonly server: Server) {}
 
   static async start() {
@@ -66,7 +68,12 @@ export class Model {
       request.on('end', () => {
         if (request.url?.endsWith('/models')) {
           response.setHeader('content-type', 'application/json');
-          response.end(JSON.stringify({ data: [{ id: 'small' }, { id: 'large' }] }));
+          response.end(JSON.stringify({ data: model.names.map((id) => ({ id })) }));
+          return;
+        }
+        if (request.url === '/api/tags') {
+          response.setHeader('content-type', 'application/json');
+          response.end(JSON.stringify({ models: model.names.map((name) => ({ name })) }));
           return;
         }
         if (request.url === '/user/balance') {

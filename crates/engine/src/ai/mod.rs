@@ -13,10 +13,11 @@ pub mod reply;
 mod sse;
 mod tools;
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use owo_git_domain::chat::{Question, Used};
+use owo_git_domain::model::is_passed_on;
 use owo_git_domain::task::Outcome as Ending;
 use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
@@ -25,7 +26,7 @@ use tokio::sync::mpsc;
 
 pub use balance::balances;
 pub use catalog::{JsonSupport, PROVIDERS, Protocol, ProviderSpec, find_provider, is_local_url};
-pub use http::check_url;
+pub use http::{check_url, directly_if_local};
 pub use sse::EventReader;
 pub use tools::{Call, Outcome, Reply, Round, ToolSpec};
 
@@ -103,6 +104,42 @@ pub struct Connection {
     pub spec: &'static ProviderSpec,
 }
 
+/// Nobody should wait for this before every question.
+const PATIENCE: Duration = Duration::from_secs(3);
+
+impl Connection {
+    /// The model runs on this computer or in the own network. The address and
+    /// the name say it without asking anybody.
+    pub fn is_local(&self) -> bool {
+        is_local_url(&self.base_url) && !is_passed_on(&self.model)
+    }
+
+    /// The same, but also asks Ollama. A copy of a model that runs on its
+    /// servers can have any name, and the list says where the copy leads.
+    pub async fn stays_here(&self) -> bool {
+        if !self.is_local() || self.spec.id != "ollama" {
+            return self.is_local();
+        }
+        let root = self.base_url.trim_end_matches('/').trim_end_matches("/v1");
+        let Ok(http) = http::Http::new(root, self.key.clone()) else {
+            return true;
+        };
+        // Whoever does not answer this will not answer the question either, or
+        // is another server that passes nothing on.
+        let Ok(Ok(list)) = tokio::time::timeout(PATIENCE, http.read("/api/tags")).await else {
+            return true;
+        };
+        let whole = format!("{}:latest", self.model);
+        let leads_away = |one: &Value| {
+            let name = one["name"].as_str().unwrap_or_default();
+            let there = one["remote_host"].as_str().unwrap_or_default();
+            (name == self.model || name == whole) && !there.is_empty()
+        };
+        let models = list["models"].as_array();
+        !models.is_some_and(|models| models.iter().any(leads_away))
+    }
+}
+
 /// What a request took.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Bill {
@@ -159,7 +196,7 @@ pub fn connect(connection: Connection) -> Result<Connected> {
     let plan = connection.spec.plan;
     let name = connection.model.clone();
     let key_id = connection.key_id.clone();
-    let local = is_local_url(&connection.base_url);
+    let local = connection.is_local();
     let official = same_host(&connection.base_url, connection.spec.base_url);
     let model: Box<dyn LanguageModel> = match connection.spec.protocol {
         Protocol::Anthropic => Box::new(anthropic::Anthropic::new(connection)?),

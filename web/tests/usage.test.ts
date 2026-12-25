@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canChat, costKind, priceOf, readPrice } from '../src/lib/usage';
+import { canChat, costKind, isPassedOn, priceOf, readPrice } from '../src/lib/usage';
 
 const sum = { requests: 1, input: 10, cached: 0, output: 5, cost: 7, unpriced: 0 };
 
@@ -21,5 +21,9 @@ describe('usage', () => {
   it('offers only models that can answer', () => {
     const names = ['gpt-6-sol', 'text-embedding-3-large', 'gpt-4o-mini-tts', 'whisper-1', 'deepseek-flash', 'qwen3:8b'];
     expect(names.filter(canChat)).toEqual(['gpt-6-sol', 'deepseek-flash', 'qwen3:8b']);
+  });
+
+  it('knows the models that Ollama passes on, like the service', () => {
+    expect(['gemma4:cloud', 'gpt-oss:120b-cloud', ' GLM:Cloud ', 'gemma4', 'cloud:7b', 'icloud', ''].filter(isPassedOn)).toEqual(['gemma4:cloud', 'gpt-oss:120b-cloud', ' GLM:Cloud ']);
   });
 });

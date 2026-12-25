@@ -102,7 +102,7 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
       )}
       {offers.error && <Problem error={offers.error} onRetry={offers.reload} />}
       {offers.loading && <Loading label={t('model.loading')} />}
-      {shown.map(({ provider, models, error, refused }) => (
+      {shown.map(({ provider, models, error, refused, passedOn, refuses }) => (
         <Card key={provider.id} title={provider.name}>
           <p className="model-list__about">
             <Tag>{t(provider.local ? 'models.local' : 'models.cloud')}</Tag>
@@ -110,7 +110,9 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
             {error && <span className={names.muted}>{t('model.no_list', { reason: explain(error) })}</span>}
           </p>
           <div className="model-list" role="radiogroup" aria-label={provider.name}>
-            {models.map((model) => option({ provider: provider.id, model }, model, null, refused))}
+            {models.map((model) =>
+              option({ provider: provider.id, model }, model, passedOn(model) ? t('model.passed_on') : null, refuses(model)),
+            )}
             {!models.length && <span className={names.muted}>{t('model.not_found')}</span>}
           </div>
         </Card>

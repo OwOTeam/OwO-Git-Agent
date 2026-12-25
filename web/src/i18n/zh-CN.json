@@ -1982,6 +1982,7 @@
   "model.search": "查找模型",
   "model.loading": "正在读取可用的模型……",
   "model.refused": "这个项目只允许用本机模型",
+  "model.passed_on": "在 Ollama 的服务器上运行，不在这台电脑上",
   "model.no_list": "读不到模型列表：{{reason}}",
   "model.not_found": "没有匹配的模型",
   "model.more": "设置更多模型",

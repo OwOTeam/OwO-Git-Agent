@@ -59,6 +59,14 @@ pub enum LogoChoice {
     File { path: String },
 }
 
+/// Ollama runs these on its own servers, although the request goes to this
+/// computer: `gemma4:cloud`, `gpt-oss:120b-cloud` (docs.ollama.com/cloud,
+/// 2026-12-25).
+pub fn is_passed_on(model: &str) -> bool {
+    let name = model.trim().to_lowercase();
+    name.ends_with(":cloud") || name.ends_with("-cloud")
+}
+
 /// Whether code of a project may be sent to a cloud model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -220,6 +228,21 @@ impl Default for Settings {
             updates: Updates::Ask,
             offer_skill_pack: true,
             online_pictures: false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_the_models_that_ollama_passes_on() {
+        for model in ["gemma4:cloud", "gpt-oss:120b-cloud", " GLM:Cloud "] {
+            assert!(is_passed_on(model), "{model}");
+        }
+        for model in ["gemma4", "gpt-oss:20b", "cloud:7b", "icloud", ""] {
+            assert!(!is_passed_on(model), "{model}");
         }
     }
 }

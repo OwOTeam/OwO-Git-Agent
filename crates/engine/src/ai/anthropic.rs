@@ -11,6 +11,7 @@ use async_trait::async_trait;
 use owo_git_domain::prices::is_model;
 use owo_git_domain::usage::Tokens;
 
+use super::catalog::is_local_url;
 use super::http::status_error;
 use super::{
     Bill, Call, Connection, Effort, LanguageModel, Progress, ProgressSender, Reply, Request,
@@ -34,9 +35,14 @@ impl Anthropic {
     pub fn new(connection: Connection) -> Result<Self> {
         let base_url = connection.base_url.trim_end_matches('/').to_owned();
         let official = base_url == OFFICIAL;
-        let client = Client::builder()
+        let mut client = Client::builder()
             .api_key(connection.key.unwrap_or_default())
-            .base_url(base_url)
+            .base_url(base_url);
+        if is_local_url(&connection.base_url) {
+            // See `http::directly_if_local`.
+            client = client.no_proxy();
+        }
+        let client = client
             .build()
             .map_err(|error| EngineError::new("ai_bad_request", error.to_string()))?;
         Ok(Anthropic {

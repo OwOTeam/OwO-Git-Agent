@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
+use reqwest::{Client, ClientBuilder, RequestBuilder, Response, StatusCode, Url};
 use serde_json::Value;
 
 use super::catalog::is_local_url;
@@ -24,6 +24,15 @@ pub fn check_url(url: &str) -> Result<()> {
     }
 }
 
+/// A proxy in the settings of the system would read everything that is meant to
+/// stay on this computer or in the own network, and often cannot reach it.
+pub fn directly_if_local(client: ClientBuilder, url: &str) -> ClientBuilder {
+    match is_local_url(url) {
+        true => client.no_proxy(),
+        false => client,
+    }
+}
+
 pub struct Http {
     client: Client,
     base_url: String,
@@ -32,7 +41,7 @@ pub struct Http {
 
 impl Http {
     pub fn new(base_url: &str, key: Option<String>) -> Result<Self> {
-        let client = Client::builder()
+        let client = directly_if_local(Client::builder(), base_url)
             .connect_timeout(CONNECT_TIMEOUT)
             .read_timeout(READ_TIMEOUT)
             // A redirect could carry the key to another host.
