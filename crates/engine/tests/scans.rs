@@ -156,3 +156,33 @@ async fn labels_that_are_written_meanwhile_leave_the_card_alone() {
     );
     assert_eq!(board.cards.len(), 2);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_further_folder_has_the_board_of_its_project() {
+    let it = fixture().await;
+    let export = card(&it.scan().await, "Export").card.id.clone();
+    let folder = it.home.path().join("beside");
+    let folder = folder.to_str().unwrap();
+    it.repo
+        .git(&["worktree", "add", "-q", "-b", "beside", folder]);
+    let beside = it.workspace.all_trees()[0].project.id.clone();
+    assert_ne!(beside, it.id);
+
+    // Both ids stand for the same board, so they have to wait for each other.
+    let scan = it.half_a_scan().await;
+    let (workspace, id) = (it.workspace.clone(), beside.clone());
+    let write = tokio::spawn(async move {
+        let labels = ["web".to_owned()];
+        let written = workspace.write_labels(&id, &export, &labels, "- [ ] [api] Export");
+        written.await.unwrap();
+    });
+    it.finish(scan, write).await;
+
+    let board = it.workspace.board(&beside).unwrap();
+    assert_eq!(card(&board, "Export").card.labels, ["web"]);
+    assert_eq!(board, it.workspace.board(&it.id).unwrap());
+    // It is the list of the project that was written.
+    let list = |folder: &std::path::Path| std::fs::read_to_string(folder.join("TODO.md")).unwrap();
+    assert!(list(&it.repo.path).contains("[web] Export"));
+    assert!(list(folder.as_ref()).contains("[api] Export"));
+}

@@ -127,6 +127,7 @@ impl Workspace {
     /// Ticks or clears the box of a card in its file. Nothing else in the file
     /// changes, and nothing at all if the box is no longer there.
     pub async fn tick_card(&self, id: &str, card: &str, ticked: bool) -> Result<BoardView> {
+        let id = &self.project_id(id);
         let path = self.box_of(id, card)?;
         {
             let (git, _guard) = self.git_exclusive(id).await?;
@@ -153,6 +154,7 @@ impl Workspace {
         card: &str,
         labels: &[String],
     ) -> Result<LabelChange> {
+        let id = &self.project_id(id);
         let git = self.git(id)?;
         self.find_label_change(&git, id, card, labels).await
     }
@@ -165,6 +167,7 @@ impl Workspace {
         labels: &[String],
         old: &str,
     ) -> Result<BoardView> {
+        let id = &self.project_id(id);
         {
             let (git, _guard) = self.git_exclusive(id).await?;
             // A scan in between would find a line that no card belongs to.

@@ -179,6 +179,7 @@ impl Workspace {
         above: Option<bool>,
         files: Option<BTreeMap<String, bool>>,
     ) -> Result<BoardView> {
+        let id = &self.project_id(id);
         let _turn = self.boards.scans.wait(id).await;
         let mut board = self.load_board(id)?;
         board.above.wanted = above.or(board.above.wanted);

@@ -103,6 +103,7 @@ pub struct WrittenTasks {
 impl Workspace {
     /// Nothing is written.
     pub async fn plan_tasks(&self, id: &str, wish: &TaskWish) -> Result<TaskPlan> {
+        let id = &self.project_id(id);
         let git = self.git(id)?;
         let board = self.load_board(id)?;
         let places = places(&git, &board).await?;
@@ -147,6 +148,7 @@ impl Workspace {
     /// Writes them, reads the file again, and only then lets the cards of this
     /// program go. If anything is wrong, the new lines are taken out again.
     pub async fn write_tasks(&self, id: &str, wish: &TaskWish) -> Result<WrittenTasks> {
+        let id = &self.project_id(id);
         if let Some(title) = &wish.title {
             check_words(title, "")?;
         }
@@ -220,6 +222,7 @@ impl Workspace {
         accepted: &[String],
         seen: Option<&str>,
     ) -> Result<String> {
+        let id = &self.project_id(id);
         if candidates(&[path.to_owned()]).is_empty() {
             return Err(EngineError::new("bad_request", path));
         }
@@ -237,6 +240,7 @@ impl Workspace {
 
     /// Who can read what is pushed from this project.
     pub async fn readers(&self, id: &str) -> Result<Reach> {
+        let id = &self.project_id(id);
         let git = self.git(id)?;
         let Ok(name) = git.default_remote().await else {
             return Ok(Reach::Local);

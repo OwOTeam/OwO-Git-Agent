@@ -55,6 +55,7 @@ impl Workspace {
     }
 
     pub(super) async fn bonds(&self, id: &str, played: &[Played]) -> Result<Vec<Bond>> {
+        let id = &self.project_id(id);
         let usual = self.git(id)?.usual_branch().await;
         let reaches = reaches(played, &self.load_board(id)?);
         Ok(bonds(&reaches, usual.as_deref()))

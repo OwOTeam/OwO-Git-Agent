@@ -8,6 +8,7 @@ import { changedFile } from './content';
 import { takeCommit, useGoToCommit } from './goto';
 import type { HistoryParts } from './historyParts';
 import { useAction } from './shell';
+import { useFamily } from './trees';
 
 /** Commits page by page, with search and the lines of the graph. */
 export function useHistory(project: Project, status: Status, { all, setAll }: HistoryParts) {
@@ -38,16 +39,18 @@ export function useHistory(project: Project, status: Status, { all, setAll }: Hi
     before.current = wanted;
     setSelected((old) => (old?.linked ? null : old));
   }, [wanted]);
+  /** The board belongs to the project, and all of its folders have the same commits. */
+  const home = useFamily().home(project).id;
   /** Counts the commits that another view led to. */
   const [led, setLed] = useState(0);
   const take = useCallback(() => {
-    const id = takeCommit(project.id);
+    const id = takeCommit(home);
     if (!id) return;
     setSelected({ id, linked: true });
     setLed((count) => count + 1);
-  }, [project.id]);
+  }, [home]);
   useEffect(take, [take]);
-  useGoToCommit(project.id, take);
+  useGoToCommit(home, take);
   // Tells `origin/main` from a branch whose name has a slash in it.
   const remotes = useResource(`remotes:${project.id}`, () => api.get<Remote[]>(`/projects/${project.id}/remotes`));
   const names = useMemo(() => new Set((remotes.data ?? []).map((remote) => remote.name)), [remotes.data]);

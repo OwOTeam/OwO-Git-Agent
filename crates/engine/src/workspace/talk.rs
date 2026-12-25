@@ -83,7 +83,7 @@ impl Workspace {
         above: &Above,
     ) -> Result<(Vec<Place>, Vec<PathBuf>)> {
         let (mut places, others) = self.places_of(id).await?;
-        let project = PathBuf::from(self.repo(id)?.path);
+        let project = PathBuf::from(self.project(id)?.path);
         if let Some(folder) = project.parent().filter(|_| above.used) {
             places.push(Place {
                 folder: folder.to_path_buf(),
@@ -95,7 +95,7 @@ impl Workspace {
 
     pub(super) async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
         let (places, others) = self.places_of(id).await?;
-        let project = PathBuf::from(self.repo(id)?.path);
+        let project = PathBuf::from(self.project(id)?.path);
         let library = &self.boards.library;
         let allowed = self.allowed_agents();
         let mut talks = library.talks(&places, &others, &allowed).await?;

@@ -41,7 +41,7 @@ impl Workspace {
         cards: &[String],
         language: Language,
     ) -> Result<NamingCost> {
-        let repo = self.repo(id)?;
+        let repo = self.project(id)?;
         let model = self.model_to_show(&repo).await?;
         let asked = self.naming(id, &repo.name, cards, language).await?;
         let tokens = Tokens {
@@ -68,7 +68,7 @@ impl Workspace {
         language: Language,
         progress: &ProgressSender,
     ) -> Result<Vec<Named>> {
-        let repo = self.repo(id)?;
+        let repo = self.project(id)?;
         let model = self.model_for(&repo).await?;
         let asked = self.naming(id, &repo.name, cards, language).await?;
         let request = Request {

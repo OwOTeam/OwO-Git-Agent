@@ -1,4 +1,4 @@
-import { COUNT, conversations, details, list, LOOKS, parts, shop } from './atWork';
+import { COUNT, conversations, details, list, LOOKS, parts, rivals, shop } from './atWork';
 import { check } from './checks';
 import { call, expect, open, openView, speak, test } from './world';
 
@@ -61,6 +61,17 @@ test('one conversation says what came of it, and leads there', async ({ page, wo
   await name.click();
   await window.getByRole('button', { name: 'src/sort.ts' }).click();
   await expect(page.getByText('export const sort = 1;')).toBeVisible();
+});
+
+test('in a further folder of the project, the same conversations lead to its history', async ({ page, world }) => {
+  await conversations(page, world, (repo) => rivals(world, repo));
+  await page.getByRole('list', { name: 'Worktrees of shop' }).getByRole('button', { name: 'print' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('shop');
+  await openView(page, 'Board');
+  await page.getByRole('button', { name: 'Sort the customers', exact: true }).click();
+  await details(page, 'Sort the customers').getByRole('button', { name: 'feat: sort customers by name' }).click();
+  await expect(page.getByRole('heading', { name: 'feat: sort customers by name' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('shop');
 });
 
 test('commands in the background say what they are, how long they took and how they ended', async ({ page, world }) => {

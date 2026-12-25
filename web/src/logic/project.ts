@@ -71,9 +71,11 @@ export function useProject(
   useEffect(() => {
     if (hasConflicts) setTab('conflicts');
   }, [hasConflicts]);
-  useHandover(useFamily().home(project).id, useCallback(() => setTab('tasks'), []));
+  // Tasks and the board belong to the project, whichever of its folders is open.
+  const home = useFamily().home(project).id;
+  useHandover(home, useCallback(() => setTab('tasks'), []));
+  useGoToCommit(home, useCallback(() => setTab('history'), []));
   useOpenTab(project.id, setTab);
-  useGoToCommit(project.id, useCallback(() => setTab('history'), []));
   // A file that is chosen in the tree is what the user wants to see.
   const fileAt = file?.at;
   useEffect(() => {

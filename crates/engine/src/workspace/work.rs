@@ -175,6 +175,7 @@ impl Workspace {
         since: Option<&str>,
         limit: usize,
     ) -> Result<WorkPage> {
+        let id = &self.project_id(id);
         // Helpers are named after their conversation.
         let wanted = actor.split(':').next().unwrap_or(actor);
         let recent = Lately::Week.since().unwrap_or_default();
@@ -196,7 +197,7 @@ impl Workspace {
             .find(|one| one.actor.agent == agent && one.actor.id == actor)
             .ok_or_else(unknown)?;
         let shown = view(&played);
-        let files = changed(&played, &PathBuf::from(self.repo(id)?.path));
+        let files = changed(&played, &PathBuf::from(self.project(id)?.path));
         let mut jobs = jobs(&played.acts);
         let took = took(&jobs);
         jobs.truncate(SHOWN_JOBS);
@@ -244,6 +245,7 @@ impl Workspace {
     }
 
     async fn play(&self, id: &str, talks: &[Talk]) -> Result<Vec<Played>> {
+        let id = &self.project_id(id);
         let names: Vec<_> = talks
             .iter()
             .map(|talk| (talk.agent, talk.id.clone()))
@@ -266,7 +268,7 @@ impl Workspace {
             })
             .collect();
         let git = self.git(id)?;
-        let roots = roots(&git, self.repo(id)?.path.into(), &records).await?;
+        let roots = roots(&git, self.project(id)?.path.into(), &records).await?;
         let mut played = scene(&records, &roots, now_seconds());
         check_commits(&git, &mut played).await?;
         Ok(played)

@@ -69,7 +69,8 @@ impl Workspace {
         known.or_else(|unknown| self.tree_of(id).map(|(_, parent)| parent).ok_or(unknown))
     }
 
-    /// The same for what is kept even if the project is unknown.
+    /// The same for what is kept even if the project is unknown. The board also
+    /// begins with it, because it reads and writes the files of the project.
     pub(super) fn project_id(&self, id: &str) -> String {
         self.project(id)
             .map_or_else(|_| id.to_owned(), |project| project.id)
