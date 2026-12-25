@@ -1,5 +1,5 @@
 import { conversations, details, list, LOOKS, rivals, shop } from './atWork';
-import { check } from './checks';
+import { check, colourOf } from './checks';
 import { call, expect, open, openView, speak, test } from './world';
 
 test('tiles say a little more, and the choice stays', async ({ page, world }) => {
@@ -106,6 +106,9 @@ test('the map can also be arranged by what they have in common, or freely', asyn
   await arrange.getByRole('button', { name: 'Network' }).click();
   await expect(map.locator('[data-box]')).toHaveCount(5);
   await expect(map.getByRole('button', { name: /have something in common/ })).toHaveCount(2);
+  // Five of them need no scrolling to be found.
+  await page.setViewportSize({ width: 1360, height: 900 });
+  for (const box of await map.locator('[data-box]').all()) await expect(box).toBeInViewport({ ratio: 0.5 });
   const before = await map.locator('[data-box]').evaluateAll((boxes) => boxes.map((box) => box.parentElement!.style.left));
   // The choice stays, and so does the picture.
   await page.reload();
@@ -129,6 +132,10 @@ test('the timeline shows who was at work when, and who was in the way', async ({
   await expect(row('Group the customers')).toContainText('In the way of “Sort the customers” for');
   await expect(row('Print the list')).toContainText('At work for');
   await expect(row('Print the list')).not.toContainText('In the way');
+  // Both are at work, which is blue, but the part in which they clash stands out.
+  for (const name of ['Sort the customers', 'Group the customers']) {
+    expect(await colourOf(row(name).locator('.timeline__busy--clash').first())).toBe('orange');
+  }
   // The picture says the same in words.
   await expect(row('Sort the customers').getByRole('img')).toHaveAttribute('aria-label', /\d:\d\d/);
 

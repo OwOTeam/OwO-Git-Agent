@@ -73,6 +73,13 @@ test('free boxes never lie on each other, and the same ones always give the same
   expect(spread(0, [])).toEqual([]);
 });
 
+test('a few of them are seen without scrolling, and many are not scattered', () => {
+  const size = (places: Place[]) => [Math.max(...places.map(({ x }) => x)) + 1, Math.max(...places.map(({ y }) => y)) + 1];
+  // A window of 1360 by 900 has room for not quite four by four.
+  for (const side of size(spread(5, [[0, 1], [0, 2], [1, 2]]))) expect(side).toBeLessThan(3.7);
+  for (const side of size(spread(40, []))) expect(side).toBeLessThan(12);
+});
+
 test('connected ones come together', () => {
   // Two groups of four that have nothing in common.
   const group = (first: number): [number, number][] => [0, 1, 2].flatMap((a) => [a + 1, a + 2, a + 3].filter((b) => b < 4).map((b): [number, number] => [first + a * 2, first + b * 2]));

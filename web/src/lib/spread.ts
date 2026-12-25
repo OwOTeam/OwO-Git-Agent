@@ -6,8 +6,8 @@ export interface Place {
 const ROUNDS = 300;
 /** How far apart two connected ones like to be. One is the room for a box with its margin. */
 const LENGTH = 1.3;
-/** Keeps those together that nothing connects. */
-const PULL = 0.06;
+/** Keeps those together that nothing connects. With less, five of them are already wider than a window. */
+const PULL = 0.5;
 /** Turning by this angle again and again never comes back to the same place. */
 const TURN = Math.PI * (3 - Math.sqrt(5));
 

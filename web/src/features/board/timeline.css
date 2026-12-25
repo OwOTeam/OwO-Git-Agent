@@ -20,8 +20,8 @@
 .timeline__line[data-day] { opacity: 1; }
 .timeline__busy { position: absolute; top: calc(50% - 7px); box-sizing: border-box; min-width: 4px; height: 14px; border-radius: 4px; background: var(--p-muted); }
 .timeline__row[data-going] .timeline__busy { background: var(--p-accent); }
-/* Higher, too, because colour alone does not reach everybody */
-.timeline__row .timeline__busy--clash { top: calc(50% - 12px); height: 24px; background: var(--p-alarm); }
+/* Higher, too, because colour alone does not reach everybody. As exact as the rule above, or a working one would stay blue */
+.timeline__row .timeline__busy.timeline__busy--clash { top: calc(50% - 12px); height: 24px; background: var(--p-alarm); }
 @media (forced-colors: active) { .timeline__busy { border: 2px solid CanvasText; } }
 /* Without room for a column, the names stand above their times */
 @media (max-width: 649.98px) {
