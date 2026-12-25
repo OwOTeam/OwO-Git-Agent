@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use super::files::{folder_of, join};
+use super::package_json::Manifest;
 use super::{Ask, List, Origin, Package, Systems};
 
 const FOLDER: &str = "node_modules/";
@@ -23,55 +24,6 @@ pub struct Locked {
     pub script: bool,
     pub origin: Option<Origin>,
     pub systems: Systems,
-}
-
-/// What one part of the project asks for.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Manifest {
-    /// Relative to the lock file, and empty right beside it.
-    pub folder: String,
-    pub asks: Vec<Ask>,
-}
-
-/// One line of a manifest.
-pub fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
-    let mut ask = Ask {
-        key: name.to_owned(),
-        dev,
-        ..Ask::default()
-    };
-    let mut wanted = wanted.trim();
-    // `"old": "npm:lodash@^3"` is lodash, but the project calls it "old".
-    if let Some(real) = wanted.strip_prefix("npm:") {
-        // The first letter of `@scope/name` is no end of a name.
-        let end = real
-            .char_indices()
-            .skip(1)
-            .find(|(_, letter)| *letter == '@');
-        let (package, version) = end.map_or((real, ""), |(at, _)| (&real[..at], &real[at + 1..]));
-        ask.package = Some(package.to_owned());
-        wanted = version;
-    }
-    let here = ["workspace:", "file:", "link:", "portal:", ".", "/", "~/"];
-    ask.own = here.iter().any(|start| wanted.starts_with(start));
-    // Everything with such a sign is an address or a folder.
-    if !wanted.is_empty() && !wanted.contains([':', '/']) {
-        ask.wanted = Some(wanted.to_owned());
-    }
-    ask
-}
-
-/// Where a package comes from, by the address in the lock file. Of the address
-/// itself nothing is kept, as it could hold a password.
-pub fn origin(address: &str) -> Option<Origin> {
-    if address.starts_with("git") {
-        return Some(Origin::Git);
-    }
-    if address.starts_with("file:") {
-        return Some(Origin::File);
-    }
-    // Registries have it in the address of every package.
-    address.contains("/-/").then_some(Origin::Registry)
 }
 
 /// Everything that is locked, and what only a manifest names.
@@ -135,6 +87,7 @@ fn find(places: &HashMap<&str, usize>, folder: &str, name: &str) -> Option<usize
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use super::super::package_json::ask;
     use super::*;
 
     fn locked(place: &str, version: &str) -> Locked {
@@ -149,6 +102,7 @@ mod tests {
     fn manifest(folder: &str, asks: Vec<Ask>) -> Manifest {
         Manifest {
             folder: folder.to_owned(),
+            name: None,
             asks,
         }
     }
@@ -160,48 +114,6 @@ mod tests {
         let first = found.next().unwrap();
         assert_eq!(found.next(), None, "{name} {version} is there twice");
         first
-    }
-
-    #[test]
-    fn reads_what_a_manifest_can_ask_for() {
-        let version = ask("react", "^19.0.0", true);
-        assert_eq!(
-            (version.name(), version.wanted.as_deref()),
-            ("react", Some("^19.0.0"))
-        );
-        assert!(version.dev && !version.own);
-        let renamed = ask("old", "npm:@scope/lodash@^3", false);
-        assert_eq!(
-            (renamed.key.as_str(), renamed.name()),
-            ("old", "@scope/lodash")
-        );
-        assert_eq!(renamed.wanted.as_deref(), Some("^3"));
-        assert_eq!(ask("old", "npm:lodash", false).wanted, None);
-        for own in ["workspace:*", "file:../shared", "link:./x", "./x"] {
-            let ask = ask("shared", own, false);
-            assert_eq!((ask.own, ask.wanted), (true, None), "{own}");
-        }
-        // Whatever is in an address stays in the file.
-        for address in [
-            "git+https://me:secret@example.com/x.git",
-            "ann/tool",
-            "https://a.b/c.tgz",
-        ] {
-            let ask = ask("tool", address, false);
-            assert_eq!((ask.own, ask.wanted), (false, None), "{address}");
-        }
-    }
-
-    #[test]
-    fn knows_where_packages_come_from() {
-        let registry = "https://registry.npmjs.org/a/-/a-1.0.0.tgz";
-        assert_eq!(origin(registry), Some(Origin::Registry));
-        assert_eq!(
-            origin("git+ssh://git@github.com/a/b.git#1f"),
-            Some(Origin::Git)
-        );
-        assert_eq!(origin("file:a.tgz"), Some(Origin::File));
-        assert_eq!(origin("https://example.com/a.tgz"), None);
     }
 
     #[test]

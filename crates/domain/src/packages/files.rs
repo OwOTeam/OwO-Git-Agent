@@ -2,27 +2,39 @@
 
 use super::Kind;
 
+/// Who wrote a lock file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Writer {
+    Known(Kind),
+    /// Without a module here.
+    Other(&'static str),
+}
+
 /// Files that lock the versions for a `package.json`, the preferred one first.
-/// Only the ones of npm can be read so far.
-pub const NPM_LOCKS: [(&str, Option<&str>); 6] = [
-    ("npm-shrinkwrap.json", None),
-    ("package-lock.json", None),
-    ("pnpm-lock.yaml", Some("pnpm")),
-    ("yarn.lock", Some("Yarn")),
-    ("bun.lock", Some("Bun")),
-    ("bun.lockb", Some("Bun")),
+pub const PACKAGE_JSON_LOCKS: [(&str, Writer); 6] = [
+    ("npm-shrinkwrap.json", Writer::Known(Kind::Npm)),
+    ("package-lock.json", Writer::Known(Kind::Npm)),
+    ("pnpm-lock.yaml", Writer::Known(Kind::Pnpm)),
+    ("yarn.lock", Writer::Known(Kind::Yarn)),
+    ("bun.lock", Writer::Other("Bun")),
+    ("bun.lockb", Writer::Other("Bun")),
 ];
 
 pub const CARGO_LOCK: &str = "Cargo.lock";
+pub const PUBSPEC_LOCK: &str = "pubspec.lock";
+/// No lock file, but it names the modules whose code was checked.
+pub const GO_SUM: &str = "go.sum";
+/// Says which modules on this computer belong together.
+pub const GO_WORK: &str = "go.work";
 
 /// In every folder that `cargo vendor` has filled with the code of others.
 const VENDORED: &str = ".cargo-checksum.json";
+/// `go mod vendor` puts the code of others into one folder with this list.
+const VENDORED_BY_GO: &str = "vendor/modules.txt";
 
 /// Package managers without a module here. One file for each is enough to know
 /// that a project uses it.
-const OTHERS: [(&str, &str); 17] = [
-    ("go.mod", "Go"),
-    ("pubspec.yaml", "Dart"),
+const OTHERS: [(&str, &str); 15] = [
     ("pyproject.toml", "Python"),
     ("requirements.txt", "Python"),
     ("Pipfile", "Python"),
@@ -60,7 +72,12 @@ pub fn paper(path: &str) -> Option<Paper> {
     match name {
         "package.json" => return Some(Paper::Manifest(Kind::Npm)),
         "Cargo.toml" => return Some(Paper::Manifest(Kind::Cargo)),
+        "go.mod" => return Some(Paper::Manifest(Kind::Go)),
+        "pubspec.yaml" => return Some(Paper::Manifest(Kind::Dart)),
         VENDORED => return Some(Paper::Vendored),
+        "modules.txt" if path == VENDORED_BY_GO || path.ends_with("/vendor/modules.txt") => {
+            return Some(Paper::Vendored);
+        }
         _ => {}
     }
     if [".csproj", ".fsproj", ".vbproj"]
@@ -90,6 +107,25 @@ pub fn join(folder: &str, name: &str) -> String {
     }
 }
 
+/// Where a path such as `../till` leads from a folder. `None` if it leaves the
+/// project.
+pub fn follow(folder: &str, path: &str) -> Option<String> {
+    if path.starts_with('/') {
+        return None;
+    }
+    let mut names: Vec<&str> = folder.split('/').filter(|name| !name.is_empty()).collect();
+    for name in path.split(['/', '\\']) {
+        match name {
+            "" | "." => {}
+            ".." => {
+                names.pop()?;
+            }
+            name => names.push(name),
+        }
+    }
+    Some(names.join("/"))
+}
+
 /// `inner` as seen from `folder`, or `None` if it is not in there.
 pub fn below<'a>(folder: &str, inner: &'a str) -> Option<&'a str> {
     if folder.is_empty() {
@@ -114,18 +150,23 @@ mod tests {
     fn knows_the_files_of_package_managers() {
         assert_eq!(paper("package.json"), Some(Paper::Manifest(Kind::Npm)));
         assert_eq!(paper("a/b/Cargo.toml"), Some(Paper::Manifest(Kind::Cargo)));
-        assert_eq!(paper("tools/go.mod"), Some(Paper::Other("Go")));
-        assert_eq!(paper("app/pubspec.yaml"), Some(Paper::Other("Dart")));
+        assert_eq!(paper("tools/go.mod"), Some(Paper::Manifest(Kind::Go)));
+        assert_eq!(paper("app/pubspec.yaml"), Some(Paper::Manifest(Kind::Dart)));
+        assert_eq!(paper("tool/setup.py"), Some(Paper::Other("Python")));
         assert_eq!(paper("src/Shop.csproj"), Some(Paper::Other(".NET")));
         assert_eq!(
             paper("vendor/a/.cargo-checksum.json"),
             Some(Paper::Vendored)
         );
+        assert_eq!(paper("vendor/modules.txt"), Some(Paper::Vendored));
+        assert_eq!(paper("a/vendor/modules.txt"), Some(Paper::Vendored));
         for none in [
             "my-package.json",
             "Cargo.toml.orig",
             "cargo.toml",
             "go.mod/readme",
+            "docs/modules.txt",
+            "my-vendor/modules.txt",
         ] {
             assert_eq!(paper(none), None, "{none}");
         }
@@ -147,5 +188,10 @@ mod tests {
         assert_eq!(below("a", "a"), Some(""));
         assert_eq!(below("", "a"), Some("a"));
         assert_eq!(below("a", "ab/c"), None);
+        assert_eq!(follow("a/b", "../c"), Some("a/c".into()));
+        assert_eq!(follow("", "./a/"), Some("a".into()));
+        assert_eq!(follow("a", "."), Some("a".into()));
+        assert_eq!(follow("a", "../.."), None);
+        assert_eq!(follow("a", "/etc"), None);
     }
 }

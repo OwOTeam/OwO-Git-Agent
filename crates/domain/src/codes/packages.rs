@@ -9,6 +9,11 @@ pub(super) const CODES: &[Code] = &[
         "A file of a package manager cannot be understood",
     ),
     code(
+        30_967,
+        "packages_incomplete",
+        "This file does not name every package that is used",
+    ),
+    code(
         30_968,
         "packages_unsupported",
         "The program cannot read this kind of lock file yet",

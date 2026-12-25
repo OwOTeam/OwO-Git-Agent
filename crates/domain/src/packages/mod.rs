@@ -4,10 +4,16 @@
 //! one in the engine, which reads its files. All of them give the same list.
 
 pub mod cargo;
+pub mod dart;
 pub mod files;
+pub mod go;
+mod graph;
 pub mod npm;
+pub mod package_json;
+pub mod pnpm;
 pub mod systems;
 pub mod version;
+pub mod yarn;
 
 use std::collections::HashMap;
 
@@ -25,7 +31,11 @@ const MOST_ASKED: usize = 10;
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Npm,
+    Pnpm,
+    Yarn,
     Cargo,
+    Go,
+    Dart,
 }
 
 /// Where the code of a package comes from.
@@ -38,6 +48,8 @@ pub enum Origin {
     Git,
     /// A file on this computer.
     File,
+    /// Comes with Dart or Flutter itself, and has no version of its own.
+    Sdk,
 }
 
 /// `None` always means that the files do not say it.
@@ -76,6 +88,8 @@ pub struct Ask {
     pub own: bool,
     /// Cargo: the rest is in the manifest of the workspace.
     pub inherits: bool,
+    /// Dart: a part of Flutter or of Dart itself.
+    pub sdk: bool,
     pub systems: Systems,
 }
 
@@ -183,21 +197,15 @@ impl List {
         if ask.own {
             return;
         }
-        let mut package = Package {
-            name: ask.name().to_owned(),
-            version: None,
-            licence: None,
-            direct: true,
-            only_dev: None,
-            script: None,
-            asked: Vec::new(),
-            aliases: Vec::new(),
-            origin: None,
-            systems: Systems::default(),
-        };
+        let mut package = Package::named(ask.name(), None);
+        package.origin = ask.sdk.then_some(Origin::Sdk);
         package.asked_by(&[ask]);
         package.only_dev = Some(ask.dev);
         self.add(package);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.packages.is_empty()
     }
 
     /// The ones the project asks for first, then by name and version.
@@ -214,6 +222,22 @@ impl List {
 }
 
 impl Package {
+    /// One of which nothing else is known.
+    fn named(name: &str, version: Option<&str>) -> Package {
+        Package {
+            name: name.to_owned(),
+            version: version.map(str::to_owned),
+            licence: None,
+            direct: false,
+            only_dev: None,
+            script: None,
+            asked: Vec::new(),
+            aliases: Vec::new(),
+            origin: None,
+            systems: Systems::default(),
+        }
+    }
+
     /// Notes who asks for it. Without anybody, it only came along.
     fn asked_by(&mut self, asks: &[&Ask]) {
         self.direct = !asks.is_empty();

@@ -1,18 +1,7 @@
 use super::*;
 
 fn package(name: &str, version: &str) -> Package {
-    Package {
-        name: name.to_owned(),
-        version: Some(version.to_owned()),
-        licence: None,
-        direct: false,
-        only_dev: None,
-        script: None,
-        asked: Vec::new(),
-        aliases: Vec::new(),
-        origin: None,
-        systems: Systems::default(),
-    }
+    Package::named(name, Some(version))
 }
 
 fn group(packages: usize) -> Group {

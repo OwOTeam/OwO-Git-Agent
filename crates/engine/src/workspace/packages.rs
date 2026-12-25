@@ -2,10 +2,11 @@
 //! project: Git lists them, no other program is started, nothing is sent
 //! anywhere, and nothing is noted in the log.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use owo_git_domain::packages::files::{
-    CARGO_LOCK, NPM_LOCKS, Paper as Known, folder_of, join, paper,
+    CARGO_LOCK, GO_SUM, GO_WORK, PACKAGE_JSON_LOCKS, PUBSPEC_LOCK, Paper as Known, Writer,
+    folder_of, join, paper,
 };
 use owo_git_domain::packages::{Kind, Other, Overview};
 
@@ -19,6 +20,8 @@ const MOST_FILES: usize = 20_000;
 /// Manifests that are read, the ones further up first.
 const MOST_MANIFESTS: usize = 500;
 const MOST_NAMED: usize = 20;
+/// Folders around a module of Go that are searched for its workspace.
+const DEEPEST_MODULE: usize = 40;
 const MOST_PACKAGES: usize = 20_000;
 
 const LARGEST_MANIFEST: u64 = 1_000_000;
@@ -27,8 +30,14 @@ const LARGEST_MANIFEST: u64 = 1_000_000;
 const MOST_MANIFEST_BYTES: u64 = 4_000_000;
 /// A project with 10,000 packages has about 5 MB.
 const LARGEST_NPM_LOCK: u64 = 32_000_000;
-/// The same project would have about 3 MB. This format takes more memory.
+/// The same project would have about 4 MB in the formats of pnpm and Yarn.
+const LARGEST_OTHER_LOCK: u64 = 16_000_000;
+/// And about 3 MB in this one, which takes more memory.
 const LARGEST_CARGO_LOCK: u64 = 4_000_000;
+/// The largest real ones have about 1 MB.
+const LARGEST_GO_SUM: u64 = 8_000_000;
+/// 500 packages have about 150 KB.
+const LARGEST_PUBSPEC_LOCK: u64 = 4_000_000;
 /// Of all files together.
 const MOST_BYTES: u64 = 100_000_000;
 
@@ -118,21 +127,56 @@ async fn read_all(git: &Git, manifests: &[(Kind, &str)]) -> Vec<Found> {
             continue;
         };
         let folder = folder_of(path).to_owned();
+        let mut kind = *kind;
         let lock = match kind {
-            Kind::Npm => reader.npm_lock(&folder).await,
-            Kind::Cargo => {
-                let lock = reader.read(join(&folder, CARGO_LOCK), LARGEST_CARGO_LOCK);
-                lock.await.map(Lock::Paper)
+            Kind::Npm | Kind::Pnpm | Kind::Yarn => {
+                let found = reader.package_json_lock(&folder).await;
+                found.map(|(writer, lock)| {
+                    kind = writer;
+                    lock
+                })
+            }
+            Kind::Cargo => reader.lock(&folder, CARGO_LOCK, LARGEST_CARGO_LOCK).await,
+            Kind::Go => reader.lock(&folder, GO_SUM, LARGEST_GO_SUM).await,
+            Kind::Dart => {
+                let most = LARGEST_PUBSPEC_LOCK;
+                reader.lock(&folder, PUBSPEC_LOCK, most).await
             }
         };
         found.push(Found {
-            kind: *kind,
+            kind,
             folder,
             manifest,
             lock,
         });
     }
+    for folder in folders_of_modules(manifests) {
+        if let Some(manifest) = reader.manifest(&join(&folder, GO_WORK)).await {
+            found.push(Found {
+                kind: Kind::Go,
+                folder,
+                manifest,
+                lock: None,
+            });
+        }
+    }
     found
+}
+
+/// Where a `go.work` can be: beside a module or further up. Many tell Git to
+/// ignore it, so Git does not list it.
+fn folders_of_modules(manifests: &[(Kind, &str)]) -> BTreeSet<String> {
+    let mut folders = BTreeSet::new();
+    for (_, path) in manifests.iter().filter(|(kind, _)| *kind == Kind::Go) {
+        let mut folder = folder_of(path);
+        for _ in 0..DEEPEST_MODULE {
+            if !folders.insert(folder.to_owned()) || folder.is_empty() {
+                break;
+            }
+            folder = folder_of(folder);
+        }
+    }
+    folders
 }
 
 struct Reader<'a> {
@@ -162,18 +206,29 @@ impl Reader<'_> {
         Some(paper)
     }
 
-    async fn npm_lock(&mut self, folder: &str) -> Option<Lock> {
-        for (name, manager) in NPM_LOCKS {
+    async fn lock(&mut self, folder: &str, name: &str, most: u64) -> Option<Lock> {
+        self.read(join(folder, name), most).await.map(Lock::Paper)
+    }
+
+    /// The first lock file that is there, and who wrote it.
+    async fn package_json_lock(&mut self, folder: &str) -> Option<(Kind, Lock)> {
+        for (name, writer) in PACKAGE_JSON_LOCKS {
             let path = join(folder, name);
-            let lock = match manager {
-                None => self.read(path, LARGEST_NPM_LOCK).await.map(Lock::Paper),
-                Some(manager) if self.git.has_file(&path).await => {
-                    Some(Lock::Other { path, manager })
+            match writer {
+                Writer::Known(kind) => {
+                    let most = match kind {
+                        Kind::Npm => LARGEST_NPM_LOCK,
+                        _ => LARGEST_OTHER_LOCK,
+                    };
+                    if let Some(paper) = self.read(path, most).await {
+                        return Some((kind, Lock::Paper(paper)));
+                    }
                 }
-                Some(_) => None,
-            };
-            if lock.is_some() {
-                return lock;
+                Writer::Other(manager) => {
+                    if self.git.has_file(&path).await {
+                        return Some((Kind::Npm, Lock::Other { path, manager }));
+                    }
+                }
             }
         }
         None

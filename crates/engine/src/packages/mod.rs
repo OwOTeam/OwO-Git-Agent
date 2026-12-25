@@ -5,8 +5,14 @@
 //! bytes, and what comes out is only text to be shown.
 
 mod cargo;
+mod dart;
 mod depth;
+mod go;
 mod npm;
+mod package_json;
+mod pnpm;
+mod yaml;
+mod yarn;
 
 use owo_git_domain::packages::files::folder_of;
 use owo_git_domain::packages::{Group, Kind, List, Trouble};
@@ -15,6 +21,7 @@ use crate::error::EngineError;
 
 /// What was found in the folder of one manifest.
 pub struct Found {
+    /// For a `package.json` it is the one that wrote the lock file.
     pub kind: Kind,
     /// Relative to the project, and empty for the project itself.
     pub folder: String,
@@ -41,9 +48,16 @@ pub enum Lock {
 /// nothing. Takes a moment for large files, so it does not belong into an async
 /// function.
 pub fn groups(found: Vec<Found>) -> (Vec<Group>, usize) {
-    let (npm, cargo): (Vec<_>, Vec<_>) = found.into_iter().partition(|one| one.kind == Kind::Npm);
-    let mut drafts = npm::drafts(npm);
-    drafts.extend(cargo::drafts(cargo));
+    let mut found = found;
+    let mut take = |kinds: &[Kind]| -> Vec<Found> {
+        found
+            .extract_if(.., |one| kinds.contains(&one.kind))
+            .collect()
+    };
+    let mut drafts = package_json::drafts(take(&[Kind::Npm, Kind::Pnpm, Kind::Yarn]));
+    drafts.extend(cargo::drafts(take(&[Kind::Cargo])));
+    drafts.extend(go::drafts(take(&[Kind::Go])));
+    drafts.extend(dart::drafts(take(&[Kind::Dart])));
     drafts.sort_by(|a, b| a.folder.cmp(&b.folder));
     let all = drafts.len();
     let groups: Vec<Group> = drafts.into_iter().filter_map(Draft::finish).collect();
@@ -56,8 +70,8 @@ struct Draft {
     kind: Kind,
     folder: String,
     files: Vec<String>,
-    /// Without a lock file, a manifest that asks for nothing is not worth a
-    /// group.
+    /// The exact versions are known. Otherwise, a manifest that asks for
+    /// nothing is not worth a group.
     has_lock: bool,
     list: List,
     troubles: Vec<Trouble>,
@@ -129,6 +143,14 @@ fn unsupported(path: &str, written_by: &str) -> Trouble {
         path: path.to_owned(),
         code,
         detail,
+    }
+}
+
+fn incomplete(path: &str) -> Trouble {
+    Trouble {
+        path: path.to_owned(),
+        code: EngineError::code("packages_incomplete").code,
+        detail: String::new(),
     }
 }
 
