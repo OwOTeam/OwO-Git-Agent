@@ -50,6 +50,13 @@ test('sets up signing with GitHub, and commits are verified from then on', async
   await check(page, `${ui}-signing-code`);
   writeFileSync(join(world.folder, 'signed-in'), '');
   await expect(page.getByText('Signed in as ann')).toBeVisible();
+  // Whoever does it alone has to know which of the two lists takes this key.
+  await page.getByText('Add it by hand').click();
+  await expect(page.getByText('This is a GPG key, not an SSH key.')).toBeVisible();
+  const form = page.getByRole('link', { name: 'Open the page for GPG keys' });
+  await expect(form).toHaveAttribute('href', 'https://github.com/settings/gpg/new');
+  await check(page, `${ui}-key-by-hand`);
+  await page.getByText('Add it by hand').click();
   await page.getByRole('button', { name: 'Add public key to GitHub' }).click();
   await page.getByRole('dialog', { name: 'Add this key to ann?' }).getByRole('button', { name: 'Add public key' }).click();
   await expect(page.getByText('Signed commits and tags appear like this on GitHub.')).toBeVisible();

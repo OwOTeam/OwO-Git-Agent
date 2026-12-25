@@ -3,6 +3,10 @@ import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
+import { OutLink } from '../parts/OutLink';
+
+/** Opens the form itself. The page before it has two lists, and only one takes this key. */
+const NEW_KEY = 'https://github.com/settings/gpg/new';
 
 /** One key, two switches and one account: everything for a green label. */
 export function SigningSettings() {
@@ -274,6 +278,7 @@ export function Account({ state }: { state: State }) {
             <Button icon={Copy} busy={busy === 'copy'} onClick={state.copyPublicKey}>
               {t('signing.copy')}
             </Button>
+            <OutLink href={NEW_KEY}>{t('github.key_page')}</OutLink>
           </div>
         </Disclose>
       )}
