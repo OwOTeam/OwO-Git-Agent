@@ -82,14 +82,14 @@
 | 方法与路径 | 内容 |
 | --- | --- |
 | `GET /projects` | `{ projects, trees, parts, sublime_merge }`。`trees` 是这些项目的其他工作目录（worktree）：`{ parent, project, branch, task }`，`project.id` 能用在所有 `/projects/{id}` 的接口里，但它不在项目列表中。`parts` 是列表里属于另一个项目的子模块：`{ project, parent }` |
-| `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error }]` |
+| `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error, known }]`。`known` 表示它本来就在列表里，`repo` 是原来那一项，没有改动；按仓库的真实位置判断，所以链接、结尾的斜杠和里面的子文件夹都认得出 |
 | `GET /projects/summaries` | 所有项目的状态摘要 |
 | `GET /projects/standings` | GitHub 上的项目：公开或私有、所有者、`relation`（`own`、`organization`、`external` 或 `null`）、`fork_of`。没有登录时是空列表 |
 | `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可（`ai_policy`）、智能体的许可（`agent_policy`）、wiki 文件夹；`path` 不可改 |
 | `DELETE /projects/{id}` | 从列表移除并返回该项；不碰文件夹 |
 | `POST /projects/restore` | 放回刚移除的项 |
 | `POST /projects/{id}/folder` | 在文件管理器中打开 |
-| `POST /discover/folder` | `{ folder }` → `[{ path, added }]`。`folder` 可以用 `~` 开头 |
+| `POST /discover/folder` | `{ folder }` → `[{ path, added }]`。`folder` 可以用 `~` 开头。里面没有仓库、它自己又在某个仓库里时，返回那个仓库 |
 | `POST /discover/dropped` | 拖进窗口的文件或文件夹在哪里：`{ name, folder, size?, modified?, children? }` → `[{ path, repository }]`。浏览器不提供路径，所以按名称、大小和修改时间查找，最多 4 秒 |
 | `GET /discover/sublime-merge` | 同上，来自 Sublime Merge |
 | `POST /takeover/look` | `{ folder }` → `{ path, obstacle, branch }`：能不能在这个文件夹里执行 `git init`，不改动它。`obstacle` 为 `null` 或 `{ code, repositories }`，`code` 是 `takeover_…` 之一；`branch` 是建议的默认分支名 |

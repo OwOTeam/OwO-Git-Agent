@@ -1,7 +1,5 @@
 //! The project list.
 
-use std::path::PathBuf;
-
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
@@ -9,9 +7,9 @@ use owo_git_domain::model::RepoEntry;
 use owo_git_engine::EngineError;
 use owo_git_engine::ai::find_provider;
 use owo_git_engine::store::{
-    Dropped, scan_for_repositories, sublime_merge_projects, sublime_session_exists, typed_folder,
+    Dropped, sublime_merge_projects, sublime_session_exists, typed_folder,
 };
-use owo_git_engine::workspace::{AddResult, Place, ProjectStanding, RepoSummary};
+use owo_git_engine::workspace::{AddResult, Candidate, Place, ProjectStanding, RepoSummary};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -96,35 +94,19 @@ struct ScanRequest {
     folder: String,
 }
 
-async fn scan(State(app): State<App>, Json(body): Json<ScanRequest>) -> Reply<Vec<Value>> {
-    const DEPTH: usize = 4;
+async fn scan(State(app): State<App>, Json(body): Json<ScanRequest>) -> Reply<Vec<Candidate>> {
     let folder = typed_folder(&body.folder);
     if !folder.is_absolute() || !folder.is_dir() {
         let folder = folder.display().to_string();
         return Err(EngineError::new("folder_missing", folder).into());
     }
-    // Reading many folders would hold up other requests.
-    let found = tokio::task::spawn_blocking(move || scan_for_repositories(&folder, DEPTH))
-        .await
-        .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
-    reply(candidates(&app, found))
+    reply(app.workspace.find_in_folder(folder).await?)
 }
 
 async fn dropped(State(app): State<App>, Json(body): Json<Dropped>) -> Reply<Vec<Place>> {
     reply(app.workspace.find_dropped(body).await?)
 }
 
-async fn sublime(State(app): State<App>) -> Reply<Vec<Value>> {
-    reply(candidates(&app, sublime_merge_projects()?))
-}
-
-/// Marks folders that are already on the list, or belong to a project there.
-fn candidates(app: &App, paths: Vec<PathBuf>) -> Vec<Value> {
-    let trees = app.workspace.all_trees();
-    let trees = trees.into_iter().map(|tree| tree.project);
-    let known: Vec<RepoEntry> = app.workspace.repos().into_iter().chain(trees).collect();
-    let paths = paths.into_iter().map(|path| path.display().to_string());
-    paths
-        .map(|path| json!({ "added": known.iter().any(|repo| repo.path == path), "path": path }))
-        .collect()
+async fn sublime(State(app): State<App>) -> Reply<Vec<Candidate>> {
+    reply(app.workspace.candidates(sublime_merge_projects()?))
 }

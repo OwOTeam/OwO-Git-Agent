@@ -1,6 +1,7 @@
 //! What the program can do, independent of who asks: the web interface, the
 //! command line or, later, a desktop window.
 
+mod adding;
 mod assistant;
 mod board;
 mod bonds;
@@ -62,8 +63,8 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use owo_git_domain::model::{RepoEntry, Settings};
-use serde::Serialize;
 
+pub use adding::{AddResult, Candidate};
 pub use board::{BoardView, ClaimWish, NamingCost, OrderView, RemovedTalks, SeenTalk};
 pub use bonds::{TimeRow, Timeline};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
@@ -169,14 +170,6 @@ pub struct Workspace {
     pictures: crate::pictures::OnlinePictures,
 }
 
-/// Result for one folder when several are added.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AddResult {
-    pub path: String,
-    pub repo: Option<RepoEntry>,
-    pub error: Option<&'static str>,
-}
-
 impl Workspace {
     pub fn open(home: Home) -> Result<Self> {
         Ok(Workspace {
@@ -241,41 +234,6 @@ impl Workspace {
     pub fn repo(&self, id: &str) -> Result<RepoEntry> {
         let known = lock(&self.registry).get(id);
         known.or_else(|unknown| self.tree_of(id).map(|(tree, _)| tree).ok_or(unknown))
-    }
-
-    /// Adds the repository that contains `path`.
-    pub async fn add(&self, path: &Path) -> Result<RepoEntry> {
-        if !path.is_dir() {
-            let path = path.display().to_string();
-            return Err(EngineError::new("folder_missing", path));
-        }
-        let root = Git::new(path).root().await?;
-        let root = root.canonicalize().map(without_prefix).unwrap_or(root);
-        let mut entry = new_entry(&root);
-        // A further folder of a project belongs to it already.
-        if let Ok(known) = self.repo(&entry.id) {
-            return Ok(known);
-        }
-        if let Some(around) = self.project_around(&root) {
-            entry.group = around.group;
-        }
-        let added = lock(&self.registry).add(entry)?;
-        self.look_back(&added.id, false);
-        Ok(added)
-    }
-
-    /// One bad folder does not stop the others.
-    pub async fn add_many(&self, paths: &[String]) -> Vec<AddResult> {
-        let mut results = Vec::new();
-        for path in paths {
-            let added = self.add(Path::new(path)).await;
-            results.push(AddResult {
-                path: path.clone(),
-                error: added.as_ref().err().map(|error| error.code),
-                repo: added.ok(),
-            });
-        }
-        results
     }
 
     /// Puts a removed project back with its name, group and pin.

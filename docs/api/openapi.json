@@ -438,7 +438,8 @@
           "required": [
            "path",
            "repo",
-           "error"
+           "error",
+           "known"
           ],
           "properties": {
            "path": {
@@ -463,6 +464,10 @@
               "type": "null"
              }
             ]
+           },
+           "known": {
+            "type": "boolean",
+            "description": "It was on the list before. The entry is as it was"
            }
           }
          }
@@ -659,7 +664,7 @@
   },
   "/discover/folder": {
    "post": {
-    "summary": "Find repositories below a folder",
+    "summary": "Find repositories below a folder, or the one that it is a part of",
     "operationId": "postDiscoverFolder",
     "parameters": [
      {
