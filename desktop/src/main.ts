@@ -120,7 +120,8 @@ function keepLoaded(shown: BrowserWindow, origin: string) {
 
 /** Opened by the system itself, from a pin in the taskbar or the Dock: the program knows how to begin. */
 function startThroughProgram(known: string) {
-  spawn(known, ['open'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  // Not in this folder: Windows could not replace it as long as the program is there.
+  spawn(known, ['open'], { cwd: app.getPath('home'), detached: true, stdio: 'ignore', windowsHide: true }).unref();
   app.exit(0);
 }
 

@@ -119,6 +119,12 @@ pub fn detach(command: &mut Command) {
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         // Without this a console window would stay open.
         command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+        // Windows does not let a folder be moved while a process is in it, and a
+        // pin in the taskbar begins in the folder that every installation replaces.
+        let folders = directories::BaseDirs::new();
+        if let Some(home) = folders.filter(|folders| folders.home_dir().is_dir()) {
+            command.current_dir(home.home_dir());
+        }
     }
 }
 
