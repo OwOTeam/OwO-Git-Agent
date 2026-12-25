@@ -36,7 +36,8 @@ pub struct Outlook {
     pub id: u64,
     /// Those that run and those that come first.
     pub ahead: usize,
-    /// Seconds, roughly. `None` while the line is paused.
+    /// Seconds, roughly. `None` while the line is paused, or if there is no
+    /// room for its files.
     pub starts_in: Option<i64>,
 }
 
@@ -45,7 +46,8 @@ pub struct Outlook {
 pub fn outlook(queue: &Queue, now: i64, at_once: usize) -> Vec<Outlook> {
     let running = queue.tickets.iter().filter(|ticket| ticket.runs());
     let mut ends: Vec<i64> = running.map(|ticket| now + rest(ticket, now)).collect();
-    let mut waiting: Vec<&Ticket> = queue.tickets.iter().filter(|one| one.waits()).collect();
+    let ready = queue.tickets.iter().filter(|one| one.can_start());
+    let mut waiting: Vec<&Ticket> = ready.collect();
     let before = ends.len();
     let mut at = now;
     let mut result = Vec::new();
@@ -55,7 +57,7 @@ pub fn outlook(queue: &Queue, now: i64, at_once: usize) -> Vec<Outlook> {
             at = at.max(ends.remove(0));
         }
         let Some(next) = first(waiting.iter().copied(), at) else {
-            return result;
+            break;
         };
         waiting.retain(|ticket| ticket.id != next.id);
         ends.push(at + next.length());
@@ -65,6 +67,29 @@ pub fn outlook(queue: &Queue, now: i64, at_once: usize) -> Vec<Outlook> {
             starts_in: (!queue.paused).then_some(at - now),
         });
     }
+    let stuck = queue
+        .tickets
+        .iter()
+        .filter(|one| one.waits() && one.lacks_space);
+    let ahead = before + result.len();
+    result.extend(stuck.enumerate().map(|(index, ticket)| Outlook {
+        id: ticket.id,
+        ahead: ahead + index,
+        starts_in: None,
+    }));
+    result
+}
+
+/// Below this, two builds take longer side by side than one after the other.
+const CORES_EACH: usize = 4;
+const MEMORY_EACH: u64 = 8_000_000_000;
+
+/// How many may run at once: one, or as many as the user wants and as the
+/// computer can carry. `free_memory` is what is left beside those that run.
+pub fn places(wanted: usize, running: usize, cores: usize, free_memory: Option<u64>) -> usize {
+    let more = free_memory.map_or(usize::MAX, |free| (free / MEMORY_EACH) as usize);
+    let most = (cores / CORES_EACH).min(running.saturating_add(more));
+    wanted.min(most).max(1)
 }
 
 /// A command that takes longer than expected is not "done in 0 seconds".

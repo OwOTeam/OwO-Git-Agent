@@ -8,10 +8,14 @@ use std::time::Duration;
 
 use clap::{Args, Subcommand, ValueEnum};
 use owo_git_domain::queue::{Importance, Queue, Ticket, Who};
-use owo_git_engine::queue::{Line, Notice, Outlook, Request, Stop, program};
+use owo_git_engine::queue::{
+    Bytes, End, Line, Notice, Outlook, Request, Reuse, Stop, Wishes, program,
+};
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
 use tokio::process::Command;
+
+const GB: f64 = 1e9;
 
 #[derive(Args)]
 #[command(args_conflicts_with_subcommands = true)]
@@ -24,6 +28,20 @@ pub struct Options {
     /// Ends the command after so many minutes. 0 means never.
     #[arg(long, value_name = "MINUTES", default_value_t = 120.0)]
     limit: f64,
+    /// Run it even if it has already passed on this commit.
+    #[arg(long, conflicts_with = "reuse")]
+    again: bool,
+    /// Leave it out if it has passed on this commit, also if it is not known to
+    /// be only a check.
+    #[arg(long)]
+    reuse: bool,
+    /// Do not try once more after a full disk, a timeout or an interruption.
+    #[arg(long)]
+    once: bool,
+    /// Space it needs. Otherwise that is known from earlier runs. 0 means it
+    /// never waits for space.
+    #[arg(long, value_name = "GB")]
+    space: Option<f64>,
     /// The command, after `--`. It runs here, with this input and output.
     #[arg(last = true, value_name = "COMMAND")]
     words: Vec<OsString>,
@@ -37,6 +55,11 @@ enum Action {
     Cancel {
         /// Number from the list. Without it, everything that still waits.
         number: Option<u64>,
+    },
+    /// Let so many run side by side, if processor and memory can carry them.
+    Places {
+        #[arg(value_parser = clap::value_parser!(u8).range(1..))]
+        number: u8,
     },
 }
 
@@ -68,6 +91,10 @@ pub async fn run(options: Options) -> Result<i32> {
     match options.action {
         Some(Action::Cancel { number }) => cancel(&line, number).await?,
         Some(Action::List) => list(&line)?,
+        Some(Action::Places { number }) => {
+            line.set_places(usize::from(number))?;
+            println!("Up to {number} at once.");
+        }
         None if options.words.is_empty() => list(&line)?,
         None => return start(&line, options).await,
     }
@@ -83,7 +110,17 @@ async fn start(line: &Line, options: Options) -> Result<i32> {
     };
     // What is no length of time, such as a negative number, is no limit.
     let limit = Duration::try_from_secs_f64(options.limit * 60.0).ok();
-    let limit = limit.filter(|limit| !limit.is_zero());
+    let wishes = Wishes {
+        limit: limit.filter(|limit| !limit.is_zero()),
+        reuse: match (options.again, options.reuse) {
+            (true, _) => Reuse::Never,
+            (_, true) => Reuse::Always,
+            _ => Reuse::Checks,
+        },
+        repeat: !options.once,
+        // Whatever is below zero becomes zero.
+        space: options.space.map(|space| (space * GB) as u64),
+    };
     let command = || {
         let mut command = Command::new(program(&request.words[0]));
         command
@@ -93,7 +130,7 @@ async fn start(line: &Line, options: Options) -> Result<i32> {
             .stderr(Stdio::inherit());
         command
     };
-    let ending = line.run(&request, limit, command, |notice| {
+    let ending = line.run(&request, wishes, command, |notice| {
         eprintln!("owo-git-agent: {}", said(&notice));
     });
     Ok(ending.await?.code)
@@ -130,6 +167,33 @@ fn said(notice: &Notice) -> String {
             prospect(outlook, "waiting for")
         ),
         Notice::Starts { waited } => format!("starting after {}", length(*waited)),
+        Notice::Passed { ago, took } => format!(
+            "not run: it passed {} ago on this very commit, in {}. `--again` runs it",
+            length(*ago),
+            length(*took)
+        ),
+        Notice::Cleaned(bytes) => format!(
+            "{} of old build files of this work tree removed to make room",
+            size(*bytes)
+        ),
+        Notice::LacksSpace { needs, left } => {
+            let (folder, needs, left) = short_of(needs, left);
+            format!(
+                "waiting for space in {folder}: it needs about {}, {} left. `--space` changes that",
+                size(needs),
+                size(left)
+            )
+        }
+        Notice::NoSpaceCame => "not run: there is still not enough space".to_owned(),
+        Notice::SaysNothing { end, again } => {
+            let what = match end {
+                End::NoSpace => "there was no space left",
+                End::TimedOut => "it took too long",
+                _ => "something else ended it",
+            };
+            let then = if *again { ". Trying once more" } else { "" };
+            format!("{what}, so this says nothing about the code{then}")
+        }
         Notice::Stopped(Stop::Cancelled) => "taken out of the queue".to_owned(),
         Notice::Stopped(Stop::Outdated) => {
             "not run: the same command was asked for again, for a newer commit".to_owned()
@@ -139,6 +203,25 @@ fn said(notice: &Notice) -> String {
             length(limit.as_secs() as i64)
         ),
         Notice::CannotStart(error) => format!("the command cannot be started: {error}"),
+    }
+}
+
+/// The place where more is missing, in words.
+fn short_of(needs: &Bytes, left: &Bytes) -> (String, u64, u64) {
+    let missing = |needs: u64, left: u64| needs.saturating_sub(left);
+    let temporary = missing(needs.temporary, left.temporary);
+    if temporary >= missing(needs.project, left.project) {
+        let folder = std::env::temp_dir().display().to_string();
+        return (folder, needs.temporary, left.temporary);
+    }
+    ("the project".to_owned(), needs.project, left.project)
+}
+
+fn size(bytes: u64) -> String {
+    let bytes = bytes as f64;
+    match bytes >= GB / 10.0 {
+        true => format!("{:.1} GB", bytes / GB),
+        false => format!("{:.0} MB", bytes / 1e6),
     }
 }
 
@@ -187,7 +270,11 @@ fn table(queue: &Queue, outlook: &[Outlook], now: i64) -> String {
     }
     for one in outlook {
         if let Some(ticket) = queue.find(one.id) {
-            text.push_str(&entry(ticket, &prospect(one, "waits for")));
+            let state = match ticket.lacks_space {
+                true => "waits for space on the disk".to_owned(),
+                false => prospect(one, "waits for"),
+            };
+            text.push_str(&entry(ticket, &state));
         }
     }
     text
@@ -269,6 +356,17 @@ mod tests {
         ] {
             assert_eq!(length(seconds), text);
         }
+    }
+
+    #[test]
+    fn names_the_place_where_space_is_missing() {
+        let bytes = |temporary, project| Bytes { temporary, project };
+        let (_, needs, left) = short_of(&bytes(9, 9), &bytes(4, 20));
+        assert_eq!((needs, left), (9, 4));
+        let (folder, _, left) = short_of(&bytes(9, 9), &bytes(20, 4));
+        assert_eq!((folder.as_str(), left), ("the project", 4));
+        assert_eq!(size(1_540_000_000), "1.5 GB");
+        assert_eq!(size(42_000_000), "42 MB");
     }
 
     #[test]

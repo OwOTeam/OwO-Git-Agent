@@ -17,6 +17,8 @@ fn ticket(name: &str, asked_at: i64, expected: i64) -> Ticket {
         expected: (expected > 0).then_some(expected),
         jumped_at: None,
         called_at: None,
+        lacks_space: false,
+        needs: Bytes::both(10),
         started_at: None,
         process: None,
         stop: None,
@@ -264,15 +266,57 @@ fn says_how_long_it_will_take() {
 }
 
 #[test]
-fn learns_from_earlier_runs() {
-    let run = |took, end| Run {
+fn whoever_lacks_space_lets_the_others_go_first() {
+    let mut queue = Queue::default();
+    let large = queue.enter(ticket("large", 0, 60));
+    let small = queue.enter(ticket("small", 5, 60));
+    assert_eq!(queue.visit(large, 10, 1), Turn::Go);
+    // What it claims does not stand in its own way.
+    assert_eq!(queue.claimed(large), Bytes::default());
+    assert_eq!(queue.claimed(small), Bytes::both(10));
+    queue.step_back(large);
+    assert_eq!(queue.claimed(small), Bytes::default());
+    assert_eq!(queue.visit(large, 10, 1), Turn::Wait);
+    let last = &outlook(&queue, 10, 1)[1];
+    assert_eq!((last.id, last.ahead, last.starts_in), (large, 1, None));
+    assert_eq!(queue.visit(small, 10, 1), Turn::Go);
+    queue.leave(small);
+    let new = queue.enter(ticket("new", 11, 60));
+    queue.has_space(large);
+    // It has waited the longest.
+    assert_eq!(queue.visit(new, 12, 1), Turn::Wait);
+    assert_eq!(queue.visit(large, 12, 1), Turn::Go);
+}
+
+#[test]
+fn more_than_one_only_where_the_computer_can_carry_it() {
+    let gb = 1_000_000_000;
+    assert_eq!(places(0, 0, 32, Some(100 * gb)), 1);
+    assert_eq!(places(3, 1, 32, Some(100 * gb)), 3);
+    assert_eq!(places(3, 1, 8, Some(100 * gb)), 2);
+    // Room for one more beside the one that runs.
+    assert_eq!(places(3, 1, 32, Some(10 * gb)), 2);
+    assert_eq!(places(3, 1, 32, Some(gb)), 1);
+    assert_eq!(places(2, 0, 32, None), 2);
+    // One always runs, however small the computer is.
+    assert_eq!(places(2, 0, 2, Some(gb)), 1);
+}
+
+fn run(took: i64, end: End) -> Run {
+    Run {
         at: 0,
-        digest: String::new(),
+        digest: "test".to_owned(),
         importance: Importance::Normal,
         waited: 0,
         took,
         end,
-    };
+        wrote: None,
+        state: Some("a1".to_owned()),
+    }
+}
+
+#[test]
+fn learns_from_earlier_runs() {
     assert_eq!(expected([].iter()), None);
     // It only ever broke off. The longest says most.
     let failed = [
@@ -289,4 +333,50 @@ fn learns_from_earlier_runs() {
     assert_eq!(expected(runs.iter()), Some(60));
     runs.extend([20, 20, 20].map(|took| run(took, End::Passed)));
     assert_eq!(expected(runs.iter()), Some(20));
+}
+
+#[test]
+fn a_result_counts_again_only_for_exactly_the_same() {
+    let known = |runs: &[Run], state: &str, now| passed_before(runs.iter(), state, now).is_some();
+    let mut runs = vec![run(60, End::Failed), run(60, End::Passed)];
+    assert!(known(&runs, "a1", 100));
+    assert!(!known(&runs, "b2", 100));
+    // A day later, or with a clock that was put back.
+    assert!(!known(&runs, "a1", 90_000));
+    assert!(!known(&runs, "a1", 10));
+    // Somebody broke it off. That says nothing.
+    runs.push(run(5, End::Cancelled));
+    assert!(known(&runs, "a1", 100));
+    // It does not always pass.
+    runs.push(run(60, End::Failed));
+    assert!(!known(&runs, "a1", 100));
+    // There were changes that nobody can compare any more.
+    let mut changed = run(60, End::Passed);
+    changed.state = None;
+    assert!(!known(&[changed], "a1", 100));
+}
+
+#[test]
+fn only_what_does_no_harm_is_run_again() {
+    assert!(worth_repeating(End::NoSpace, Kind::Check));
+    assert!(worth_repeating(End::Interrupted, Kind::Build));
+    assert!(!worth_repeating(End::NoSpace, Kind::Other));
+    for end in [End::Passed, End::Failed, End::Cancelled] {
+        assert!(!worth_repeating(end, Kind::Check));
+    }
+}
+
+#[test]
+fn a_crash_is_not_an_interruption() {
+    for (code, end) in [
+        (0, End::Passed),
+        (1, End::Failed),
+        (101, End::Failed),
+        (134, End::Failed),
+        (137, End::Interrupted),
+        (139, End::Failed),
+        (143, End::Interrupted),
+    ] {
+        assert_eq!(End::of(code), end, "{code}");
+    }
 }

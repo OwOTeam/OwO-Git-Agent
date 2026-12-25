@@ -9,7 +9,7 @@ mod line;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use line::{World, code, one_by_one, text};
 
@@ -17,28 +17,7 @@ use line::{World, code, one_by_one, text};
 #[test]
 #[ignore = "only started by the other tests"]
 fn acts() {
-    let Some(log) = std::env::var_os("ACT_LOG").map(PathBuf::from) else {
-        return;
-    };
-    let name = std::env::var("ACT_NAME").unwrap();
-    let write = |what: &str| {
-        let mut options = std::fs::OpenOptions::new();
-        let mut file = options.create(true).append(true).open(&log).unwrap();
-        file.write_all(format!("{what} {name}\n").as_bytes())
-            .unwrap();
-    };
-    write("start");
-    let length = std::env::var("ACT_FOR").ok();
-    let length = length.map(|length| Duration::from_millis(length.parse().unwrap()));
-    let end = log.with_file_name(format!("{name}.end"));
-    let begun = Instant::now();
-    let limit = length.unwrap_or(Duration::from_secs(90));
-    while begun.elapsed() < limit && (length.is_some() || !end.exists()) {
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    write("end");
-    let code = std::env::var("ACT_CODE").map_or(0, |code| code.parse().unwrap());
-    std::process::exit(code);
+    line::act_out();
 }
 
 #[test]
@@ -57,7 +36,7 @@ fn a_command_behaves_as_without_the_line() {
     assert_eq!(queued, run(direct));
 
     let mut fails = world.act("fails", &[], Some(1));
-    assert_eq!(code(fails.env("ACT_CODE", "3").spawn().unwrap()), 3);
+    assert_eq!(code(fails.env("ACT_CODES", "3").spawn().unwrap()), 3);
     let missing = run(world.queue(&["--", "no-such-program-here"]));
     assert_eq!(missing.status.code(), Some(127));
     assert_eq!(world.list(), "Nothing runs and nothing waits.\n");

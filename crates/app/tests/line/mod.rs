@@ -1,6 +1,8 @@
 //! A computer with a line of its own, and commands that wait in it.
+#![allow(dead_code)]
 
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -34,15 +36,45 @@ impl World {
 
     pub fn queue(&self, args: &[&str]) -> Command {
         let mut command = self.program();
-        command.arg("queue").args(args);
+        command.arg("queue");
+        // How full the disk is must not matter.
+        if args.contains(&"--") && !args.contains(&"--space") {
+            command.args(["--space", "0"]);
+        }
+        command.args(args);
         command
     }
 
     /// Runs `acts` in the line. It writes down when it starts and ends, and
     /// ends once `may_end` is called or after some milliseconds.
     pub fn act(&self, name: &str, options: &[&str], milliseconds: Option<u64>) -> Command {
-        let mut command = self.queue(options);
-        command.arg("--").arg(std::env::current_exe().unwrap());
+        let program = std::env::current_exe().unwrap();
+        self.act_as(&program, name, options, milliseconds)
+    }
+
+    /// The same under another name, from which the line takes what it is for.
+    pub fn called(&self, name: &str) -> PathBuf {
+        let program = std::env::current_exe().unwrap();
+        let link = self.home.path().join(name);
+        let link = link.with_extension(std::env::consts::EXE_EXTENSION);
+        if !link.exists() {
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(program, &link).unwrap();
+            #[cfg(windows)]
+            std::fs::copy(program, &link).unwrap();
+        }
+        link
+    }
+
+    pub fn act_as(
+        &self,
+        program: &Path,
+        name: &str,
+        options: &[&str],
+        milliseconds: Option<u64>,
+    ) -> Command {
+        let mut command = self.queue(&[options, &["--"]].concat());
+        command.arg(program);
         command.args(["--exact", "acts", "--ignored", "--nocapture", name]);
         command.env("ACT_LOG", self.log()).env("ACT_NAME", name);
         if let Some(milliseconds) = milliseconds {
@@ -95,6 +127,37 @@ impl World {
         self.wait("it is not in the line", || self.waits(name));
         child
     }
+}
+
+/// What a command in the line does. It is no test, and only started by them.
+pub fn act_out() {
+    let Some(log) = std::env::var_os("ACT_LOG").map(PathBuf::from) else {
+        return;
+    };
+    let name = std::env::var("ACT_NAME").unwrap();
+    let write = |what: &str| {
+        let mut options = std::fs::OpenOptions::new();
+        let mut file = options.create(true).append(true).open(&log).unwrap();
+        file.write_all(format!("{what} {name}\n").as_bytes())
+            .unwrap();
+    };
+    let before = std::fs::read_to_string(&log).unwrap_or_default();
+    let start = format!("start {name}");
+    let earlier = before.lines().filter(|line| *line == start).count();
+    write("start");
+    let length = std::env::var("ACT_FOR").ok();
+    let length = length.map(|length| Duration::from_millis(length.parse().unwrap()));
+    let end = log.with_file_name(format!("{name}.end"));
+    let begun = Instant::now();
+    let limit = length.unwrap_or(Duration::from_secs(90));
+    while begun.elapsed() < limit && (length.is_some() || !end.exists()) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    write("end");
+    // One for each time it runs, and then always the last.
+    let codes = std::env::var("ACT_CODES").unwrap_or_else(|_| "0".to_owned());
+    let codes: Vec<i32> = codes.split(',').map(|code| code.parse().unwrap()).collect();
+    std::process::exit(codes[earlier.min(codes.len() - 1)]);
 }
 
 pub fn text(bytes: &[u8]) -> String {

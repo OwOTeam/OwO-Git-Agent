@@ -95,8 +95,12 @@ Never edit the files in which the program keeps the board. Tick a box only when 
 - For work at the same time, use a work tree and branch of your own. Say in the plan which files you will touch.
 - Everybody shares one computer. Builds and tests wait in one line: `owo-git-agent queue -- cargo test`. Output and
   exit code are those of the command. Run it in the background, because waiting can take longer than your tool allows,
-  and do something else meanwhile. Exit code 125 means that it was cancelled, 124 that it took too long: neither says
-  anything about the code. Type checks and other quick commands need no line.
+  and do something else meanwhile. Exit code 125 means that it was not run, 124 that it took too long: neither says
+  anything about the code. After a full disk, a timeout or an interruption, a check or a build is tried once more, and
+  the standard error says so.
+- A check that has passed on this commit within a day is left out: exit code 0 and "not run: it passed". Report it as
+  that. Commit first, because it is not left out with changes. `--again` runs it anyway, for example after a change to
+  a file that Git ignores.
 - `--importance asked` is only for what the user named, `blocking` for what others are waiting for. Never take a
   command of somebody else out of the line.
 - Remove your work tree and its build results after the branch is merged, once the user agrees.

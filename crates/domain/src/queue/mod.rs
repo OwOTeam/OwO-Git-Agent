@@ -5,15 +5,25 @@
 //! and starts its own command when the rules say so: nothing in here can be
 //! run by somebody else.
 
+mod kind;
 mod order;
 mod record;
 mod shown;
+mod space;
+mod surroundings;
 
 use serde::{Deserialize, Serialize};
 
-pub use order::{Outlook, outlook};
-pub use record::{End, Run, expected};
+pub use kind::{Kind, is_quick, kind};
+pub use order::{Outlook, outlook, places};
+pub use record::{End, Run, expected, passed_before, worth_repeating};
 pub use shown::shown;
+pub use space::{Bytes, NOTHING_LEFT, left_of_share, needed};
+pub use surroundings::matters;
+
+/// So many of the last runs count. Older ones say little: the project has
+/// grown since, or the computer is another one.
+const COUNTED: usize = 5;
 
 /// For a command that has never run here. Rather too long: a command that is
 /// taken for a short one would push in front of the others.
@@ -89,6 +99,12 @@ pub struct Ticket {
     pub jumped_at: Option<i64>,
     /// It could start, but has not come yet.
     pub called_at: Option<i64>,
+    /// It was its turn, but the disk is too full. Others go on meanwhile.
+    #[serde(default)]
+    pub lacks_space: bool,
+    /// So much it will write, as far as known.
+    #[serde(default)]
+    pub needs: Bytes,
     pub started_at: Option<i64>,
     pub process: Option<Process>,
     pub stop: Option<Stop>,
@@ -101,6 +117,10 @@ impl Ticket {
 
     fn waits(&self) -> bool {
         self.started_at.is_none() && self.stop.is_none()
+    }
+
+    fn can_start(&self) -> bool {
+        self.waits() && !self.lacks_space
     }
 
     /// Seconds it will take, as far as known.
@@ -133,6 +153,9 @@ pub struct Queue {
     last_id: u64,
     /// What runs goes on, but nothing new starts.
     pub paused: bool,
+    /// How many the user wants to run side by side. 0 if never said.
+    #[serde(default)]
+    pub at_once: usize,
     pub tickets: Vec<Ticket>,
 }
 
@@ -181,7 +204,7 @@ impl Queue {
         }
         let here = self.tickets.iter().filter(|ticket| {
             let missed = |called| now - called > PATIENCE;
-            ticket.waits() && !ticket.called_at.is_some_and(missed)
+            ticket.can_start() && !ticket.called_at.is_some_and(missed)
         });
         let next = order::first(here, now).map(|ticket| ticket.id);
         let Some(next) = next.and_then(|next| self.change(next)) else {
@@ -215,6 +238,27 @@ impl Queue {
             ticket.jumped_at = Some(at);
             true
         })
+    }
+
+    /// What the others that run may still write, at most.
+    pub fn claimed(&self, id: u64) -> Bytes {
+        let others = self.tickets.iter().filter(|one| one.runs() && one.id != id);
+        others.fold(Bytes::default(), |sum, one| sum.plus(one.needs))
+    }
+
+    /// It got its turn, but there is no room for its files. It keeps the time
+    /// it has waited.
+    pub fn step_back(&mut self, id: u64) {
+        if let Some(ticket) = self.change(id) {
+            ticket.started_at = None;
+            ticket.lacks_space = true;
+        }
+    }
+
+    pub fn has_space(&mut self, id: u64) {
+        if let Some(ticket) = self.change(id) {
+            ticket.lacks_space = false;
+        }
     }
 
     /// The place is free for the next one.

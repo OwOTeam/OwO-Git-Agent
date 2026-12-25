@@ -3,7 +3,8 @@
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-use owo_git_domain::queue::{Importance, Ticket, Who, shown};
+use owo_git_domain::queue::{Bytes, Importance, Kind, Run, Ticket, Who};
+use owo_git_domain::queue::{expected, kind, needed, shown};
 
 use super::{Line, now};
 use crate::error::Result;
@@ -24,20 +25,36 @@ impl Request {
     pub async fn root(&self) -> PathBuf {
         Git::new(&self.folder).place().await.root
     }
+
+    pub(super) fn kind(&self) -> Kind {
+        kind(&self.texts())
+    }
+
+    fn texts(&self) -> Vec<String> {
+        self.words.iter().map(|word| text(word)).collect()
+    }
+}
+
+/// What is known about a command before it runs.
+pub(super) struct Work {
+    pub ticket: Ticket,
+    /// Of the same command, oldest first.
+    pub runs: Vec<Run>,
 }
 
 impl Line {
-    pub(super) async fn ticket(&self, request: &Request) -> Result<Ticket> {
+    pub(super) async fn work(&self, request: &Request, space: Option<u64>) -> Result<Work> {
         let place = Git::new(&request.folder).place().await;
-        let words: Vec<String> = request.words.iter().map(|word| text(word)).collect();
         let repository = place.repository.as_os_str();
         let mut parts = vec![repository.as_encoded_bytes(), place.inside.as_bytes()];
         parts.extend(request.words.iter().map(|word| word.as_encoded_bytes()));
         let digest = digest(&self.key()?, &parts);
-        Ok(Ticket {
+        let runs = self.runs_of(&digest);
+        let ticket = Ticket {
             id: 0,
-            command: shown(&words),
-            expected: self.expected(&digest),
+            command: shown(&request.texts()),
+            expected: expected(runs.iter()),
+            needs: space.map_or_else(|| needed(runs.iter()), Bytes::both),
             digest,
             project: place.project(),
             folder: text(place.root.as_os_str()),
@@ -48,10 +65,12 @@ impl Line {
             asked_at: now(),
             jumped_at: None,
             called_at: None,
+            lacks_space: false,
             started_at: None,
             process: None,
             stop: None,
-        })
+        };
+        Ok(Work { ticket, runs })
     }
 }
 

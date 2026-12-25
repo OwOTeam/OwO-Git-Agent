@@ -6,30 +6,35 @@
 //! For Go readers: `File::lock` is `syscall.Flock`, and a `File` that goes out
 //! of scope is closed, as with `defer file.Close()`.
 
+mod caches;
 mod place;
 mod program;
+mod room;
 mod run;
 mod signals;
+mod state;
 mod tree;
+mod wait;
+mod watch;
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use owo_git_domain::queue::{Queue, Run, Ticket, Turn, expected, outlook};
+use owo_git_domain::queue::{Queue, Run, Ticket, Turn, outlook, places};
 
-pub use owo_git_domain::queue::{Outlook, Stop};
+pub use owo_git_domain::queue::{Bytes, End, Outlook, Stop};
 pub use place::Request;
 pub use program::program;
-pub use run::{Ending, INSIDE, Notice};
+pub use run::{Ending, INSIDE, Notice, Reuse, Wishes};
 
 use crate::error::{EngineError, Result};
 use crate::journal::Journal;
 use crate::keyed::new_key;
 use crate::store::{Home, read_json, write_json, write_private};
 
-/// Two heavy commands at once take longer than one after the other.
-const AT_ONCE: usize = 1;
+/// How often a program that waits or watches looks at the line.
+const LOOK: Duration = Duration::from_millis(500);
 /// Nobody holds the line for longer than it takes to write a small file.
 const PATIENCE: Duration = Duration::from_secs(10);
 /// A command whose program is gone keeps its place for so long at most.
@@ -57,7 +62,7 @@ impl Line {
     /// Everybody in the line, and what to expect.
     pub fn look(&self) -> Result<(Queue, Vec<Outlook>)> {
         self.change(|queue| {
-            let outlook = outlook(queue, now(), AT_ONCE);
+            let outlook = outlook(queue, now(), at_once(queue));
             Ok((queue.clone(), outlook))
         })
     }
@@ -68,6 +73,14 @@ impl Line {
         self.change(|queue| match queue.cancel(id) {
             true => Ok(()),
             false => Err(EngineError::new("queue_gone", id.to_string())),
+        })
+    }
+
+    /// How many may run side by side, if the computer can carry them.
+    pub fn set_places(&self, places: usize) -> Result<()> {
+        self.change(|queue| {
+            queue.at_once = places;
+            Ok(())
         })
     }
 
@@ -91,18 +104,24 @@ impl Line {
 
     fn visit(&self, held: &Held) -> Result<(Turn, Option<Outlook>)> {
         self.change(|queue| {
-            let turn = queue.visit(held.id, now(), AT_ONCE);
-            let mut all = outlook(queue, now(), AT_ONCE).into_iter();
+            let places = at_once(queue);
+            let turn = queue.visit(held.id, now(), places);
+            let mut all = outlook(queue, now(), places).into_iter();
             Ok((turn, all.find(|outlook| outlook.id == held.id)))
         })
     }
 
     /// The next one may start. What is remembered of the run helps to say how
     /// long the same command takes.
-    fn leave(&self, held: Held, run: Option<&Run>) -> Result<()> {
+    fn leave(&self, held: Option<Held>, run: Option<&Run>) -> Result<()> {
+        if held.is_none() && run.is_none() {
+            return Ok(());
+        }
         self.change(|queue| {
-            queue.leave(held.id);
-            let _ = std::fs::remove_file(self.lock_of(held.id));
+            if let Some(held) = &held {
+                queue.leave(held.id);
+                let _ = std::fs::remove_file(self.lock_of(held.id));
+            }
             let Some(run) = run else { return Ok(()) };
             let runs = self.runs_of_all();
             runs.forget_before(run.at - KEPT_DAYS * DAY);
@@ -110,11 +129,15 @@ impl Line {
         })
     }
 
-    fn expected(&self, digest: &str) -> Option<i64> {
+    /// Of the same command, oldest first.
+    fn runs_of(&self, digest: &str) -> Vec<Run> {
         let (from, to) = (now() - KEPT_DAYS * DAY, now() + DAY);
         let runs = self.runs_of_all().between(from, to, |run: &Run| run.at);
-        let runs = runs.unwrap_or_default();
-        expected(runs.iter().filter(|run| run.digest == digest))
+        let mut runs = runs.unwrap_or_default();
+        runs.retain(|run| run.digest == digest);
+        // They were written down in the order in which they ended.
+        runs.sort_by_key(|run| run.at + run.waited + run.took);
+        runs
     }
 
     fn runs_of_all(&self) -> Journal {
@@ -188,6 +211,24 @@ fn is_left_behind(ticket: &Ticket) -> bool {
     ticket.stop.is_none()
         && now() - started < LEFT_BEHIND
         && tree::identity(process.id).as_ref() == Some(process)
+}
+
+fn at_once(queue: &Queue) -> usize {
+    let wanted = queue.at_once.max(1);
+    let running = queue.tickets.iter().filter(|one| one.runs()).count();
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let memory = if wanted > 1 { free_memory() } else { None };
+    places(wanted, running, cores, memory)
+}
+
+/// Bytes that programs can still get. Only Linux says so in a file.
+fn free_memory() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = text
+        .lines()
+        .find_map(|line| line.strip_prefix("MemAvailable:"))?;
+    let kilobytes: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kilobytes * 1024)
 }
 
 fn hold(path: &Path) -> Result<File> {
