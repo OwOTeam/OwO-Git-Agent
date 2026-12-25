@@ -309,6 +309,8 @@ async fn workspace_keeps_projects_and_never_touches_their_folders() {
     );
     std::fs::rename(&repo.path, repo.path.with_file_name("moved")).unwrap();
     assert_eq!(workspace.summaries().await[0].error, Some("folder_missing"));
+    let missing = repo.engine().status().await.unwrap_err();
+    assert_eq!(missing.code, "folder_missing");
 
     let settings = Settings {
         language: Some(Language::German),

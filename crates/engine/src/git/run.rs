@@ -157,7 +157,9 @@ fn start(command: &mut Command, input: Option<&[u8]>) -> Result<Child> {
     if input.is_some() {
         command.stdin(Stdio::piped());
     }
-    let mut child = command.spawn().map_err(spawn_error)?;
+    let mut child = command
+        .spawn()
+        .map_err(|error| spawn_error(command, error))?;
     // Write from a separate task: Git may start to answer before it has read
     // everything, and both sides would wait for each other.
     if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
@@ -223,11 +225,9 @@ pub(super) fn base_command(path: Option<&Path>) -> Command {
 
 /// Version of the installed Git, such as `2.56.1`.
 pub async fn git_version() -> Result<String> {
-    let output = base_command(None)
-        .arg("--version")
-        .output()
-        .await
-        .map_err(spawn_error)?;
+    let mut command = base_command(None);
+    let output = command.arg("--version").output().await;
+    let output = output.map_err(|error| spawn_error(&command, error))?;
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
     Ok(text
         .split_whitespace()
@@ -252,10 +252,15 @@ pub(super) fn failure(output: &Output) -> EngineError {
     EngineError::new(classify(&text), text)
 }
 
-fn spawn_error(error: std::io::Error) -> EngineError {
-    if error.kind() == std::io::ErrorKind::NotFound {
-        EngineError::new("git_not_found", error.to_string())
-    } else {
-        error.into()
+/// The system says "not found" for a missing program and for a missing folder.
+fn spawn_error(command: &Command, error: std::io::Error) -> EngineError {
+    if error.kind() != std::io::ErrorKind::NotFound {
+        return error.into();
+    }
+    match command.as_std().get_current_dir() {
+        Some(folder) if !folder.is_dir() => {
+            EngineError::new("folder_missing", folder.display().to_string())
+        }
+        _ => EngineError::new("git_not_found", error.to_string()),
     }
 }
