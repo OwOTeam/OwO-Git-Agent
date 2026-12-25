@@ -63,6 +63,8 @@ git branch -d feature/<主题>
 - 编译的中间结果放在内存里。`/tmp` 是 `tmpfs` 的电脑，在 `~/.cargo/config.toml` 的 `[build]` 里设 `build-dir = "/tmp/cargo-build/{workspace-path-hash}"`：每个工作树各用一份，成品仍在 `target/`，脚本不用改。重启后第一次构建从头开始。`caches.py` 会一起列出和清理。
 - `/tmp` 对每个用户有限额，通常是总容量的 80%，所以 `df` 还显示有空间时就可能写不进去。表现是“Disk quota exceeded”、命令没有输出、测试很快就失败：先清缓存再重跑，不要当成代码的问题。几个对话同时做时，排队跑的编译加 `CARGO_INCREMENTAL=0`，每份缓存少 2 到 3 GB；另建的临时工作树做完就删掉它的缓存。
 - 内存里的也有限，几个工作树共用。剩不到 10 GB 时先 `--trim`。
+- **两个文件夹不能共用一个编译目录**，工作树、快照和同一个对话的几个分支都算。cargo 只比较文件时间，不看是哪个文件夹，会直接跑另一个文件夹的代码，照样显示通过（2026-12-25 用两个小项目试出来的）。不要用 `CARGO_BUILD_BUILD_DIR` 把它们指到一处，默认设置本来就是一个文件夹一份。
+  - 为了省内存非要共用时，拿到锁之后先运行 `find crates web/dist Cargo.toml Cargo.lock -type f -exec touch {} +`，跑完在日志里核对 `Compiling owo-git-domain … (自己的路径)`。看不到这一行，结果就不算。
 - 调试版只带行号信息（`Cargo.toml` 的 `[profile.dev]`），出错时仍能看到文件和行号。要用调试器单步执行时，临时设 `CARGO_PROFILE_DEV_DEBUG=full`。
 - 每改一次代码，编译器都会留下一份新的测试程序，旧的不会自己消失。每批工作做完运行一次 `python3 scripts/caches.py --trim`，外部库的编译结果会留着，下次不用从头来。
 - 分支合并后不再用的工作树，用 `--clean` 或直接删除。
