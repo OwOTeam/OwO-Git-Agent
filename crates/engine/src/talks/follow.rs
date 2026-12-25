@@ -37,8 +37,11 @@ struct Slot<R, T> {
     made: Option<T>,
 }
 
+/// Whoever reads the file holds it.
+type Shared<R, T> = Arc<Mutex<Slot<R, T>>>;
+
 /// What readers of the type `R` made of the files.
-pub(super) struct Kept<R, T>(Mutex<HashMap<PathBuf, Arc<Mutex<Slot<R, T>>>>>);
+pub(super) struct Kept<R, T>(Mutex<HashMap<PathBuf, Shared<R, T>>>);
 
 impl<R, T> Default for Kept<R, T> {
     fn default() -> Self {
