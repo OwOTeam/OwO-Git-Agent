@@ -1605,6 +1605,45 @@
     }
    }
   },
+  "/projects/{id}/commit-count": {
+   "get": {
+    "summary": "How many commits the history has, over all of its pages. Takes a second for a very long one",
+    "operationId": "getProjectsIdCommitCount",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "all",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommitCount"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/commits/{commit}": {
    "get": {
     "summary": "One commit with its files",
@@ -12512,6 +12551,24 @@
         "type": "null"
        }
       ]
+     }
+    }
+   },
+   "CommitCount": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commits",
+     "shallow"
+    ],
+    "properties": {
+     "commits": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "shallow": {
+      "type": "boolean",
+      "description": "Older commits were never downloaded, so there are at least this many"
      }
     }
    },

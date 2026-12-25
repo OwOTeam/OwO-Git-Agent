@@ -81,7 +81,7 @@ export interface Kit {
   Views: ComponentType<{
     label: string;
     value: string;
-    options: { id: string; label: string }[];
+    options: { id: string; label: ReactNode }[];
     onChange: (id: string) => void;
   }>;
   /** A list or form on the left and what is chosen on the right. */

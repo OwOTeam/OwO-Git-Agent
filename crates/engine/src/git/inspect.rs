@@ -9,6 +9,7 @@ use owo_git_domain::status::{FileChange, Status, change_kind, parse_status};
 use owo_git_domain::time::rfc3339_from_git;
 use serde::Serialize;
 
+use super::past::ends;
 use super::{Git, check_revision};
 use crate::error::{EngineError, Result};
 
@@ -202,7 +203,7 @@ impl Git {
     }
 
     /// Changes when a branch that is part of the history moves.
-    async fn tips(&self, all: bool) -> Result<String> {
+    pub async fn tips(&self, all: bool) -> Result<String> {
         let mut state = self.head().await.unwrap_or_default().into_bytes();
         if all {
             let args = [
@@ -229,10 +230,8 @@ impl Git {
         if let Some(search) = &search {
             args.extend(["--regexp-ignore-case", "--fixed-strings", search]);
         }
-        if query.all {
-            args.extend(["--branches", "--remotes", "--tags"]);
-        }
-        args.extend(["HEAD", "--"]);
+        args.extend(ends(query.all));
+        args.push("--");
         args.extend(query.path.as_deref());
         match self.run(&args).await {
             Ok(output) => Ok(parse_log(&output)),

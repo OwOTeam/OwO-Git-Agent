@@ -97,7 +97,7 @@ for (const look of LOOKS) {
     expect(await wide(page, '.tidy__text')).toBeGreaterThan(200);
     await check(page, `${ui}-${prefix}-e-tidy`);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /^(Contributors|贡献者|Mitwirkende)$/ }).click();
+    await page.getByRole('button', { name: /^(Contributors|贡献者|Mitwirkende)/ }).click();
     await expect(page.locator('.person')).toHaveCount(1);
     await check(page, `${ui}-${prefix}-f-people`);
 

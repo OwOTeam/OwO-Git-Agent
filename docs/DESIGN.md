@@ -79,7 +79,7 @@
 | FR-47 | 项目文件夹里的内嵌终端 | `engine/terminal.rs`、`workspace/terminals.rs`、`features/terminal` | `api.spec`、`feedback.spec` |
 | FR-48 | 首次使用引导，可跳过，可重看 | `logic/guide.ts`、`features/guide` | `feedback.spec` |
 | FR-49 | 显示仓库是公开还是私有、属于谁 | `github/standing.rs`、`parts/Standing` | `standing.rs`、`feedback.spec`（模拟 GitHub） |
-| FR-50 | 贡献者：每个人的提交、增删行数和时间分布 | `domain/contributors.rs`、`lib/contributions.ts`、`features/people` | `contributors.rs`、`looking.test`、`feedback.spec` |
+| FR-50 | 贡献者：每个人的提交、增删行数和时间分布；历史的切换按钮上写明各有多少 | `domain/contributors.rs`、`workspace/people.rs`、`lib/contributions.ts`、`logic/historyParts.ts`、`features/people`、`features/history` | `contributors.rs`、`counts.rs`、`looking.test`、`feedback.spec`、`counts.spec` |
 | FR-51 | 显示代码的地方都按语言上色：差异、编辑、冲突、逐行作者、Markdown、AI 回答、skill | `lib/highlight.ts`、`lib/diffColours.ts`、`features/code.tsx` | `code.test`、`code.spec`、`ask.spec` |
 | FR-52 | 把文件夹或文件拖进窗口，自动找到仓库并加入列表 | `lib/dropped.ts`、`logic/drop.ts`、`store/locate.rs`、`workspace/dropped.rs` | `locate.rs`、`ask.spec` |
 | FR-53 | “问 AI”的回答按 Markdown 排版；每个项目保留对话，可重命名、归档、删除 | `workspace/chats`、`logic/assistant.ts`、`features/chats` | `chats.rs`、`api.spec`、`ask.spec` |
@@ -468,6 +468,13 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 从当前分支的历史统计，不含合并提交，遵守仓库的 `.mailmap`。结果保留到有新提交为止。
 - 邮箱相同、名字相同或 GitHub 隐私邮箱里的账号相同，算作同一个人。`root`、`user` 这类常见名字不用来判断。
 - 所有人的图使用同一个纵轴和同样的时间段，所以可以互相比较。
+- “提交”和“贡献者”两个词右边的数字，说的就是下面那个列表：
+  - 提交数和列表用同一个范围（`git/past.rs` 的 `ends`）：勾选“所有分支”时是所有分支和标签，否则只是当前分支。搜索不影响它。
+  - 贡献者人数直接取自贡献者列表的结果，不另外统计。没有列出的人也算在内。
+  - 还没数完、出错或没有提交时不显示数字，不写 0。浅克隆写“≥”，悬停说明原因。
+  - 两个数字各用一个请求，列表和 Git 操作都不等它们。结果记到分支移动或浅克隆补全为止，同一个项目的贡献者同时只数一次。
+  - 位置不到 20rem 时改用短写法（12.8万、128.4K）。按字号计算，所以放大字号时也会缩短。德语没有“千”的短写法，保持原样。浅克隆不缩短，因为进位之后“至少”就不对了。
+  - 10 万个提交的仓库（每个提交改一个文件），在很忙的电脑上实测：提交数约 2 秒，贡献者 15 到 21 秒，列表不受影响；再次打开时约 1 秒。
 
 ### 5.26 拖进窗口（FR-52）
 

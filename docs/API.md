@@ -108,6 +108,7 @@
 | `POST /hunk` | `{ path, fingerprint, unstage }`；内容已变时返回 `git_outdated_view` |
 | `POST /discard` | `{ tracked, untracked }` → `{ moved_to }` |
 | `GET /commits?all&search&path&cursor&limit` | `{ commits, next_cursor }`，每页最多 200 |
+| `GET /commit-count?all` | `{ commits, shallow }`：上面的列表不搜索时一共有多少个提交。`shallow` 表示是浅克隆，实际至少这么多 |
 | `POST /commits` | `{ message, amend }` → `{ id }` |
 | `GET /commits/{commit}` | 详情和文件列表 |
 | `GET /commits/{commit}/diff?path&old_path` | 与第一个父提交的差异 |

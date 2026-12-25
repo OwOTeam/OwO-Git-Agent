@@ -1,21 +1,17 @@
 import { Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { api } from '../../api/client';
-import type { Contributors, Project, Status } from '../../api/types';
+import type { Contributors, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { arrange, MEASURES, RANGES, type Measure, type Range, type Share } from '../../lib/contributions';
-import { useResource } from '../../lib/useResource';
+import type { Resource } from '../../lib/useResource';
 import { useKit } from '../../parts/kit';
 import { Bars } from './Bars';
 import './people.css';
 
 /** Who worked on the project, how much, and when. Counted from its history. */
-export function People({ project, status }: { project: Project; status: Status }) {
+export function People({ found, status }: { found: Resource<Contributors>; status: Status }) {
   const { t } = useI18n();
   const { Empty, Loading, Problem } = useKit();
-  const found = useResource(`people:${project.id}:${status.head}`, () =>
-    api.get<Contributors>(`/projects/${project.id}/contributors`),
-  );
   if (found.error) return <Problem error={found.error} onRetry={found.reload} />;
   if (!found.data) return <Loading label={t('people.loading')} />;
   if (!found.data.people.length) return <Empty icon={Users} title={t('people.none')} />;

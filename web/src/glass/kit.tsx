@@ -59,7 +59,7 @@ export function IconBtn({ icon, label, glass, className = '', ...rest }: IconBtn
 export interface SegProps<T extends string> {
   label: string;
   value: T;
-  options: { id: T; label: string; count?: number }[];
+  options: { id: T; label: ReactNode; count?: number }[];
   onChange: (id: T) => void;
   /** Switches between views, so it is announced as tabs. */
   tabs?: string;

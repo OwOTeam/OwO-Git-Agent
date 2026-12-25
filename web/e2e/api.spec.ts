@@ -103,6 +103,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/assist/commit-message', {}, { language: 'de' });
   await on('post', '/commits', {}, { message: 'feat: kept' });
   await on('get', '/commits', { all: 'true', limit: '1' });
+  await on('get', '/commit-count', { all: 'true' });
   await on('get', '/commits/{commit}', { commit: 'HEAD' });
   await on('get', '/commits/{commit}/diff', { commit: 'HEAD', path: 'kept.txt' });
 

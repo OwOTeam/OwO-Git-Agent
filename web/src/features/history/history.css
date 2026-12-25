@@ -1,0 +1,13 @@
+/* The switch above the history. Its box measures the room in the size of the
+   letters, so large text gets the short numbers, too. */
+.history-switch { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; container-type: inline-size; }
+.counted { white-space: nowrap; }
+.counted__number { color: var(--p-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* The chosen part is too light for that in the dark. Thin letters make it paler there. */
+:root[data-theme='dark'] .history-switch [aria-pressed='true'] .counted__number { color: inherit; }
+.counted__number--short { display: none; }
+@container (max-width: 20rem) {
+  .history-switch .seg button { padding-inline: var(--p-gap); }
+  .counted__number--full { display: none; }
+  .counted__number--short { display: inline; }
+}

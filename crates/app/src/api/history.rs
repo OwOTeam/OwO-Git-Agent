@@ -5,6 +5,7 @@ use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use owo_git_domain::diff::FileDiff;
 use owo_git_engine::git::{CommitDetail, LogPage, LogQuery};
+use owo_git_engine::workspace::CommitCount;
 use serde::Deserialize;
 
 use super::{App, Reply, reply};
@@ -16,6 +17,7 @@ const MAX_PAGE: u32 = 200;
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/projects/{id}/commits", get(log))
+        .route("/projects/{id}/commit-count", get(commit_count))
         .route("/projects/{id}/commits/{commit}", get(commit_detail))
         .route("/projects/{id}/commits/{commit}/diff", get(commit_diff))
 }
@@ -45,6 +47,21 @@ async fn log(
         limit: query.limit.unwrap_or(PAGE).clamp(1, MAX_PAGE),
     };
     reply(git.log_page(&wanted, query.cursor.as_deref()).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CountParams {
+    #[serde(default)]
+    all: bool,
+}
+
+async fn commit_count(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<CountParams>,
+) -> Reply<CommitCount> {
+    reply(app.workspace.commit_count(&id, query.all).await?)
 }
 
 async fn commit_detail(

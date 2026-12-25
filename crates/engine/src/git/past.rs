@@ -19,6 +19,16 @@ const MAX_COMMITS: u32 = 200;
 /// A commit at the beginning of a project is in every branch.
 const MAX_BRANCHES: &str = "--count=200";
 
+/// Where the history begins that the list shows: at every branch and tag, or
+/// only at the current commit.
+pub(super) fn ends(all: bool) -> &'static [&'static str] {
+    if all {
+        &["--branches", "--remotes", "--tags", "HEAD"]
+    } else {
+        &["HEAD"]
+    }
+}
+
 /// What `to` has that `from` does not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Comparison {
@@ -78,9 +88,28 @@ impl Git {
         Ok(parse_blame(&output))
     }
 
+    /// How many commits the list of the history has, from its first page to the
+    /// last.
+    pub async fn count_history(&self, all: bool) -> Result<u32> {
+        if self.head().await.is_none() {
+            // The list is empty then, too.
+            return Ok(0);
+        }
+        let mut args = vec!["rev-list", "--count"];
+        args.extend(ends(all));
+        args.push("--");
+        let count = self.line(&args).await?;
+        count
+            .parse()
+            .map_err(|_| EngineError::new("git_failed", count))
+    }
+
     /// Everybody who worked on the current branch. Merges are left out: their
     /// lines were already counted in the commits they bring together.
     pub async fn contributors(&self) -> Result<Contributors> {
+        if self.head().await.is_none() {
+            return Ok(Contributors::default());
+        }
         let args = [
             "log",
             "--no-merges",

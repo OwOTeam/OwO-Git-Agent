@@ -1,9 +1,10 @@
 import { GitCommitHorizontal, ListOrdered, Search } from 'lucide-react';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import type { MouseEvent } from 'react';
 import type { Commit, Label, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { GraphRow } from '../../lib/graph';
 import { useCommitDetail, useHistory } from '../../logic/history';
+import { useHistoryParts, type HistoryParts } from '../../logic/historyParts';
 import { useMenu } from '../../logic/menu';
 import { useCommitMenu, useFileMenu } from '../../logic/menus';
 import { useSignatures, type Checked } from '../../logic/signatures';
@@ -11,47 +12,34 @@ import { useTools } from '../../logic/tools';
 import { Graph } from '../../parts/Graph';
 import { Labels, readLabels } from '../../parts/Labels';
 import { CommitFacts } from '../../features/commit/CommitFacts';
+import { HistorySwitch } from '../../features/history/HistorySwitch';
 import { FileContent } from '../../features/preview/FileContent';
 import { SignatureMark } from '../../features/SignatureMark';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { People } from '../../features/people/People';
-import { Btn, Empty, Icon, IconBtn, Loading, Problem, Seg } from '../kit';
+import { Btn, Empty, Icon, IconBtn, Loading, Problem } from '../kit';
 import { Diff, Files, type PaneProps } from './shared';
 
-type Part = 'commits' | 'people';
-
 export function HistoryPane(props: PaneProps) {
-  const { t } = useI18n();
-  const [part, setPart] = useState<Part>('commits');
-  const head = (
-    <Seg<Part>
-      label={t('tab.history')}
-      value={part}
-      options={[
-        { id: 'commits', label: t('history.commits') },
-        { id: 'people', label: t('people.title') },
-      ]}
-      onChange={setPart}
-    />
-  );
-  if (part === 'commits') return <Commits {...props} head={head} />;
+  const parts = useHistoryParts(props.project, props.status);
+  if (parts.part === 'commits') return <Commits {...props} parts={parts} />;
   return (
     <Columns
       left={
         <>
-          {head}
-          <People {...props} />
+          <HistorySwitch parts={parts} />
+          <People found={parts.people} status={props.status} />
         </>
       }
     />
   );
 }
 
-function Commits({ project, status, head }: PaneProps & { head: ReactNode }) {
+function Commits({ project, status, parts }: PaneProps & { parts: HistoryParts }) {
   const { t } = useI18n();
   const { showRight } = useFrame();
-  const history = useHistory(project, status);
+  const history = useHistory(project, status, parts);
   const { first, commits, graph, current } = history;
   const menu = useMenu();
   const commitMenu = useCommitMenu(project, status);
@@ -64,7 +52,7 @@ function Commits({ project, status, head }: PaneProps & { head: ReactNode }) {
     <Columns
       left={
         <>
-          {head}
+          <HistorySwitch parts={parts} />
           <div className="row">
             <div className="find grow">
               <Icon of={Search} />

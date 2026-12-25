@@ -59,6 +59,7 @@ pub use hosting::{NewRemote, Published};
 pub use keys::{KeyChange, KeyView, NewKey};
 pub use leaks::{Alarm, LeakView, Leaked, LeaksView, PlaceView, Progress};
 pub use logo::{Picture, ProjectLogo};
+pub use people::CommitCount;
 pub use plans::{PlanChange, PlanView};
 pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
@@ -101,8 +102,7 @@ pub struct Workspace {
     remote_locks: Locks,
     fetches: Mutex<HashMap<String, FetchState>>,
     github: github::Access,
-    /// By project.
-    people: Mutex<HashMap<String, people::Counted>>,
+    counts: people::Counts,
     storage: storage::LastCount,
     skill_places: skills::SkillPlaces,
     /// Settings files of agents are changed one at a time.
@@ -190,7 +190,7 @@ impl Workspace {
             remote_locks: Locks::default(),
             fetches: Mutex::default(),
             github: github::Access::new(&home),
-            people: Mutex::default(),
+            counts: people::Counts::default(),
             storage: storage::LastCount::default(),
             skill_places: skills::SkillPlaces::new(&home),
             skill_lock: tokio::sync::Mutex::default(),

@@ -183,6 +183,12 @@ export interface CommitPage {
   next_cursor: string | null;
 }
 
+export interface CommitCount {
+  commits: number;
+  /** Older commits were never downloaded, so there are at least this many. */
+  shallow: boolean;
+}
+
 export interface Backup {
   id: string;
   time: string;

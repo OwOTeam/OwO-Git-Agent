@@ -5,12 +5,12 @@ import { layoutGraph } from '../lib/graph';
 import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { changedFile } from './content';
+import type { HistoryParts } from './historyParts';
 import { useAction } from './shell';
 
 /** Commits page by page, with search and the lines of the graph. */
-export function useHistory(project: Project, status: Status) {
+export function useHistory(project: Project, status: Status, { all, setAll }: HistoryParts) {
   const { busy, run } = useAction();
-  const [all, setAll] = useState(true);
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [pages, setMore] = useState<(CommitPage & { after: string }) | null>(null);
