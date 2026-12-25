@@ -64,6 +64,11 @@ impl AgentModel {
 }
 
 impl AgentModels {
+    /// Nothing is decided for any agent.
+    pub fn is_empty(&self) -> bool {
+        self.claude.is_none() && self.codex.is_none()
+    }
+
     pub fn of(&self, agent: Agent) -> Option<&AgentModel> {
         match agent {
             Agent::Claude => self.claude.as_ref(),

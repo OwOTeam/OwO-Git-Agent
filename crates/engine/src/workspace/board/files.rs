@@ -1,18 +1,13 @@
 //! The two files of a board. Version 0.1.0 reads the first one, so it only
 //! contains what that version knows. See ADR-0033.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use owo_git_domain::board::Board;
 use owo_git_domain::board::rest::Rest;
 
 use crate::error::Result;
-use crate::store::{read_json, write_json};
-
-/// `boards/<id>.json` goes with `boards/<id>.more.json`.
-fn second(first: &Path) -> PathBuf {
-    first.with_extension("more.json")
-}
+use crate::store::{read_json, second, write_json};
 
 /// An empty board if there is none. A damaged file is an error.
 pub(super) fn read_board(file: &Path) -> Result<Board> {

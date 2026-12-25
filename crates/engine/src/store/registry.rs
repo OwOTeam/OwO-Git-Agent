@@ -7,6 +7,7 @@ use owo_git_domain::model::{AgentPolicy, AiPolicy, LogoChoice, RepoEntry};
 use serde::{Deserialize, Serialize};
 
 use super::files::{read_json, write_json};
+use super::more::{read_more_of_projects, split_projects};
 use crate::error::{EngineError, Result};
 
 #[derive(Default, Serialize, Deserialize)]
@@ -23,10 +24,9 @@ pub struct Registry {
 impl Registry {
     pub fn load(file: PathBuf) -> Result<Self> {
         let content: Content = read_json(&file)?.unwrap_or_default();
-        Ok(Registry {
-            file,
-            repos: content.repos,
-        })
+        let mut repos = content.repos;
+        read_more_of_projects(&file, &mut repos)?;
+        Ok(Registry { file, repos })
     }
 
     pub fn all(&self) -> &[RepoEntry] {
@@ -70,12 +70,8 @@ impl Registry {
     fn change(&mut self, edit: impl FnOnce(&mut Vec<RepoEntry>)) -> Result<()> {
         let mut repos = self.repos.clone();
         edit(&mut repos);
-        write_json(
-            &self.file,
-            &Content {
-                repos: repos.clone(),
-            },
-        )?;
+        let first = split_projects(&self.file, &repos)?;
+        write_json(&self.file, &Content { repos: first })?;
         self.repos = repos;
         Ok(())
     }

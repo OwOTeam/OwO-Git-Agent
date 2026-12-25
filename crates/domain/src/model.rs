@@ -34,8 +34,9 @@ pub struct RepoEntry {
     /// Runs after a task of an agent.
     #[serde(default)]
     pub check: Option<Check>,
-    /// Models of the agents here. Without a decision, that of the settings counts.
-    #[serde(default)]
+    /// Models of the agents here. Without a decision, that of the settings
+    /// counts. Kept in a second file, see ADR-0059.
+    #[serde(default, skip_serializing_if = "AgentModels::is_empty")]
     pub agent_models: AgentModels,
     /// Whether the agents get the skill of this program here. `None` until the
     /// user decided. Without a yes, copies in the project are left alone.
@@ -179,7 +180,9 @@ pub struct Settings {
     pub default_provider: Option<String>,
     /// Agent that is offered first for a task.
     pub default_agent: Option<Agent>,
-    /// Models of the agents, where a project does not say anything else.
+    /// Models of the agents, where a project does not say anything else. Kept
+    /// in a second file, see ADR-0059.
+    #[serde(skip_serializing_if = "AgentModels::is_empty")]
     pub agent_models: AgentModels,
     /// Shows what an agent will do with Git, and asks before it happens.
     pub rehearse: Rehearsing,

@@ -1,0 +1,172 @@
+//! Version 0.1.0 refuses a file with anything it does not know, and somebody
+//! can go back to it. So its files stay as they were, and what is new goes into
+//! second files, which it never opens. See ADR-0033 and ADR-0059.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use owo_git_domain::agent_model::{AgentModel, AgentModels};
+use owo_git_domain::model::{RepoEntry, Settings};
+use owo_git_domain::plan::{Credits, Plan};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use super::files::{read_json, write_json};
+use crate::error::Result;
+
+/// `settings.json` goes with `settings.more.json`.
+pub fn second(first: &Path) -> PathBuf {
+    first.with_extension("more.json")
+}
+
+/// Writes a second file only if it says something new. It comes before the
+/// first one: if the computer goes off in between, nothing is missing.
+pub fn write_second<T>(file: &Path, more: &T) -> Result<()>
+where
+    T: Default + PartialEq + Serialize + DeserializeOwned,
+{
+    let before: T = read_json(file)?.unwrap_or_default();
+    if before == *more {
+        return Ok(());
+    }
+    write_json(file, more)
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct MoreSettings {
+    agent_models: AgentModels,
+}
+
+pub fn read_settings(file: &Path) -> Result<Settings> {
+    let mut settings: Settings = read_json(file)?.unwrap_or_default();
+    if let Some(more) = read_json::<MoreSettings>(&second(file))? {
+        settings.agent_models = more.agent_models;
+    }
+    Ok(settings)
+}
+
+pub fn write_settings(file: &Path, settings: &Settings) -> Result<()> {
+    let mut first = settings.clone();
+    let agent_models = std::mem::take(&mut first.agent_models);
+    write_second(&second(file), &MoreSettings { agent_models })?;
+    write_json(file, &first)
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct MoreOfProject {
+    agent_models: AgentModels,
+}
+
+/// Puts back what the second file has about these projects. Those that the old
+/// version took off the list are not in `repos`, and are forgotten.
+pub fn read_more_of_projects(file: &Path, repos: &mut [RepoEntry]) -> Result<()> {
+    let more: BTreeMap<String, MoreOfProject> = read_json(&second(file))?.unwrap_or_default();
+    for repo in repos {
+        if let Some(own) = more.get(&repo.id) {
+            repo.agent_models = own.agent_models.clone();
+        }
+    }
+    Ok(())
+}
+
+/// Writes the second file, and returns what belongs into the first one.
+pub fn split_projects(file: &Path, repos: &[RepoEntry]) -> Result<Vec<RepoEntry>> {
+    let mut first = repos.to_vec();
+    let mut more = BTreeMap::new();
+    for repo in &mut first {
+        let agent_models = std::mem::take(&mut repo.agent_models);
+        if !agent_models.is_empty() {
+            more.insert(repo.id.clone(), MoreOfProject { agent_models });
+        }
+    }
+    write_second(&second(file), &more)?;
+    Ok(first)
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct MoreOfPlan {
+    credits: Option<Credits>,
+}
+
+pub fn read_plans(file: &Path) -> Result<BTreeMap<String, Plan>> {
+    let mut plans: BTreeMap<String, Plan> = read_json(file)?.unwrap_or_default();
+    let more: BTreeMap<String, MoreOfPlan> = read_json(&second(file))?.unwrap_or_default();
+    for (id, own) in more {
+        if let Some(plan) = plans.get_mut(&id) {
+            plan.credits = own.credits;
+        }
+    }
+    Ok(plans)
+}
+
+pub fn write_plans(file: &Path, plans: &BTreeMap<String, Plan>) -> Result<()> {
+    let mut first = plans.clone();
+    let mut more = BTreeMap::new();
+    for (id, plan) in &mut first {
+        if let Some(credits) = plan.credits.take() {
+            let credits = Some(credits);
+            more.insert(id.clone(), MoreOfPlan { credits });
+        }
+    }
+    write_second(&second(file), &more)?;
+    write_json(file, &first)
+}
+
+/// What is new about a task. Its file is not beside the first one: the old
+/// version takes every file there for a task, and would complain about it each
+/// time it looks.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MoreOfTask {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub works: Option<AgentModel>,
+}
+
+/// `tasks/<project>/<id>.json` goes with `tasks.more/<project>/<id>.json`.
+pub fn second_of_task(first: &Path) -> PathBuf {
+    let name = first.file_name().unwrap_or_default();
+    let folder = first.parent().unwrap_or(first);
+    let project = folder.file_name().unwrap_or_default();
+    let all = folder.parent().unwrap_or(folder);
+    all.with_extension("more").join(project).join(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_task_has_its_second_file_elsewhere() {
+        let first = Path::new("/data/tasks/project/abc.json");
+        let wanted = Path::new("/data/tasks.more/project/abc.json");
+        assert_eq!(second_of_task(first), wanted);
+        let settings = second(Path::new("/config/settings.json"));
+        assert_eq!(settings, Path::new("/config/settings.more.json"));
+    }
+
+    #[test]
+    fn a_second_file_is_only_written_if_it_says_something_new() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("settings.more.json");
+        write_second(&file, &MoreSettings::default()).unwrap();
+        assert!(!file.exists());
+        let more = MoreSettings {
+            agent_models: AgentModels {
+                claude: Some(AgentModel::default()),
+                codex: None,
+            },
+        };
+        write_second(&file, &more).unwrap();
+        let read: Option<MoreSettings> = read_json(&file).unwrap();
+        assert_eq!(read, Some(more));
+        // Back to nothing is something new.
+        write_second(&file, &MoreSettings::default()).unwrap();
+        let read: Option<MoreSettings> = read_json(&file).unwrap();
+        assert_eq!(read, Some(MoreSettings::default()));
+    }
+}

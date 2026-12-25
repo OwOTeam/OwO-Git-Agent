@@ -130,7 +130,9 @@ use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::ledger::Ledger;
 use crate::queue::Line;
-use crate::store::{Home, Registry, SecretStore, new_entry, read_json, write_json};
+use crate::store::{
+    Home, Registry, SecretStore, new_entry, read_json, read_settings, write_settings,
+};
 use fetching::FetchState;
 use providers::ProviderSettings;
 use tokio_util::task::TaskTracker;
@@ -188,9 +190,7 @@ impl Workspace {
     pub fn open(home: Home) -> Result<Self> {
         Ok(Workspace {
             registry: Mutex::new(Registry::load(home.data.join("projects.json"))?),
-            settings: Mutex::new(
-                read_json(&home.config.join("settings.json"))?.unwrap_or_default(),
-            ),
+            settings: Mutex::new(read_settings(&home.config.join("settings.json"))?),
             providers: Mutex::new(
                 read_json(&home.config.join("providers.json"))?.unwrap_or_default(),
             ),
@@ -305,7 +305,7 @@ impl Workspace {
     pub fn save_settings(&self, settings: Settings) -> Result<Settings> {
         agent_models::check_models(&settings.agent_models)?;
         let mut current = lock(&self.settings);
-        write_json(&self.home.config.join("settings.json"), &settings)?;
+        write_settings(&self.home.config.join("settings.json"), &settings)?;
         if !settings.online_pictures {
             self.pictures.forget();
         }

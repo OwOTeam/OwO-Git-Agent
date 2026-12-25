@@ -2,6 +2,7 @@
 
 mod files;
 mod locate;
+mod more;
 mod registry;
 mod scan;
 mod secrets;
@@ -10,6 +11,10 @@ mod typed;
 
 pub use files::{Home, read_json, write_json, write_private};
 pub use locate::{Dropped, locate};
+pub use more::{
+    MoreOfTask, read_plans, read_settings, second, second_of_task, write_plans, write_second,
+    write_settings,
+};
 pub use registry::{Registry, new_entry};
 pub use scan::scan_for_repositories;
 pub use secrets::{KeyPlace, SecretStore};

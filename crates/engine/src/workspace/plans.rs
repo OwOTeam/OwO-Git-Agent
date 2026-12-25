@@ -15,7 +15,7 @@ use super::{Workspace, lock};
 use crate::agents::{Account, account};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
-use crate::store::{Home, read_json, write_json};
+use crate::store::{Home, read_plans, write_plans};
 
 /// Asking starts a program, which takes a second or two.
 const FRESH: i64 = 10 * 60;
@@ -40,7 +40,7 @@ impl Plans {
     pub fn open(home: &Home) -> Result<Self> {
         let file = home.data.join("plans.json");
         Ok(Plans {
-            all: Mutex::new(read_json(&file)?.unwrap_or_default()),
+            all: Mutex::new(read_plans(&file)?),
             paces: Paces::open(home),
             overdue: Mutex::default(),
             accounts: Mutex::default(),
@@ -53,7 +53,7 @@ impl Plans {
         let mut all = lock(&self.all);
         let mut next = all.clone();
         change(next.entry(id.to_owned()).or_default());
-        write_json(&self.file, &next)?;
+        write_plans(&self.file, &next)?;
         *all = next;
         Ok(())
     }

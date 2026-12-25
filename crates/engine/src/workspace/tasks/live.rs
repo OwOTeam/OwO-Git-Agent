@@ -21,7 +21,7 @@ use super::super::lock;
 use crate::agents::{End, Event, Order};
 use crate::error::{EngineError, Result};
 use crate::git::Beginning;
-use crate::store::{read_json, write_json};
+use crate::store::{MoreOfTask, read_json, second_of_task, write_json, write_second};
 
 /// An agent reports many small things. Writing each one down at once would
 /// slow it down, and little is lost if the computer goes off.
@@ -40,6 +40,7 @@ pub struct Task {
     pub push: bool,
     /// What it is started with. Without a value, the agent decides.
     pub model: Option<String>,
+    /// This and the next one are kept in a second file, see ADR-0059.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
     /// What it really works with, as far as the agent says so.
@@ -122,6 +123,10 @@ impl Live {
         let Some(mut task) = read_json::<Task>(&file)? else {
             return Ok(None);
         };
+        if let Some(more) = read_json::<MoreOfTask>(&second_of_task(&file))? {
+            task.effort = more.effort;
+            task.works = more.works;
+        }
         if task.state.is_active() {
             task.state = State::Stopped;
             cut_off(&mut task.steps);
@@ -149,12 +154,21 @@ impl Live {
         let mut task = lock(&self.task);
         let result = change(&mut task);
         task.updated_at = now_exactly();
-        self.save(&task)?;
+        self.save(&mut task)?;
         Ok(result)
     }
 
-    fn save(&self, task: &Task) -> Result<()> {
-        write_json(&self.file, task)?;
+    fn save(&self, task: &mut Task) -> Result<()> {
+        let more = MoreOfTask {
+            effort: task.effort.take(),
+            works: task.works.take(),
+        };
+        // Taken out only for the moment of writing: the first file is without.
+        let saved = write_second(&second_of_task(&self.file), &more)
+            .and_then(|()| write_json(&self.file, task));
+        task.effort = more.effort;
+        task.works = more.works;
+        saved?;
         *lock(&self.saved) = Instant::now();
         Ok(())
     }
@@ -170,7 +184,11 @@ impl Live {
     }
 
     pub fn delete(&self) -> Result<()> {
-        Ok(std::fs::remove_file(&self.file)?)
+        std::fs::remove_file(&self.file)?;
+        match std::fs::remove_file(second_of_task(&self.file)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
+        }
     }
 
     pub fn connect(&self, orders: mpsc::Sender<Order>, place: &Path) {
@@ -347,7 +365,7 @@ impl Live {
         }
         task.updated_at = now_exactly();
         if urgent || lock(&self.saved).elapsed() > PAUSE {
-            self.save(&task)?;
+            self.save(&mut task)?;
         }
         Ok(ended)
     }

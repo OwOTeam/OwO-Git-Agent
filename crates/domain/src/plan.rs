@@ -109,7 +109,9 @@ pub struct Plan {
     /// Percent that is left when the warning comes. Entered by the user.
     pub threshold: Option<u8>,
     pub windows: Vec<Window>,
-    /// Only if there are some that can be used now.
+    /// Only if there are some that can be used now. Kept in a second file, see
+    /// ADR-0059.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub credits: Option<Credits>,
     /// Seconds since 1970, or zero.
     pub checked_at: i64,
