@@ -19,7 +19,7 @@ async function ready(page: Page, world: World) {
   repo.commit('feat: start');
   await open(page, world, [repo]);
   const { projects } = await call(page, 'GET', '/projects');
-  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
+  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy: 'allow' });
   const settings = { agent: 'codex', permission: 'auto', tree: true, push: false, model: null, check: null };
   const task = await call(page, 'POST', `/projects/${projects[0].id}/tasks`, { ...settings, text: 'make something' });
   await page.reload();
