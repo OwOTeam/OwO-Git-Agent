@@ -314,8 +314,8 @@ fn the_user_can_say_that_a_question_was_answered() {
         (1000, began("1", runs())),
         (1500, wants()),
     ]);
-    let shown = now(&live, 9000);
-    assert_eq!(shown, (Now::Asks { deed: runs() }, 1500));
+    // Times are shown in whole seconds, and the answer brings that one back.
+    assert_eq!(now(&live, 9000), (Now::Asks { deed: runs() }, 1000));
     let since = (T + 1500) / 1000;
     // Another project, another conversation, or a question from before.
     assert!(!live.answered("other", &who(None), since));
