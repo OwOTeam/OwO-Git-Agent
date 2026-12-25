@@ -80,6 +80,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
       onSource(branch.name);
       showRight();
     },
+    nameThere: guard.nameThere,
   });
   const openMenu = (event: MouseEvent, branch: Branch) => menu.open(event, branch.name, entries(branch));
   const chosen = all.find((branch) => branch.name === source) ?? all.find((branch) => branch.current) ?? all[0];

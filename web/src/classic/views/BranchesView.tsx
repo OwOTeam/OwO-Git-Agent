@@ -50,6 +50,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
     onSwitch: state.switchTo,
     onDelete: state.remove,
     onIntegrate: (branch) => onIntegrate(branch.name),
+    nameThere: guard.nameThere,
   });
   const row = (branch: Branch) => (
     <BranchRow

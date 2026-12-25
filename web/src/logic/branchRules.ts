@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BranchRules, ProtectedBranches } from '../api/branchRules';
 import { api } from '../api/client';
 import type { Branch, Project } from '../api/types';
 import { useHostingChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
-import type { HubProps } from './hosting';
+import { askForSection, forgetSection, type HubProps, sectionAskedFor } from './hosting';
+import { openTab } from './openTab';
 
 /** Rules seldom change, and each look costs a few requests. */
 const EVERY = 300_000;
@@ -21,13 +22,18 @@ export function useProtectedBranches(project: Project) {
   useHostingChanged(found.reload);
   const { data, error } = found;
   const names = new Set(data?.branches);
+  /** What the branch, or the one it is pushed to, is called on GitHub. */
+  const nameThere = (branch: Branch): string | null => {
+    const start = `${data?.remote}/`;
+    const there = branch.remote ? branch.name : branch.upstream_gone ? null : branch.upstream;
+    return data && there?.startsWith(start) ? there.slice(start.length) : null;
+  };
   return {
     data,
-    /** The name on GitHub if the branch, or the one it is pushed to, is protected. */
+    nameThere,
+    /** The same, but only if it is protected. */
     protectedAs: (branch: Branch): string | null => {
-      const start = `${data?.remote}/`;
-      const there = branch.remote ? branch.name : branch.upstream_gone ? null : branch.upstream;
-      const name = there?.startsWith(start) ? there.slice(start.length) : null;
+      const name = nameThere(branch);
       return name !== null && names.has(name) ? name : null;
     },
     /** Without a mark, a branch would look as if it were free. */
@@ -36,9 +42,18 @@ export function useProtectedBranches(project: Project) {
   };
 }
 
+/** Shows what GitHub demands of this branch. */
+export function showRules(project: Project, branch: string) {
+  askForSection({ project: project.id, section: 'rules', of: branch });
+  openTab(project, 'github');
+}
+
 /** The branches on GitHub, and what is demanded of the chosen one. */
 export function useBranchRules({ project, repository }: HubProps) {
-  const [chosen, choose] = useState(repository.default_branch);
+  const [chosen, choose] = useState(() => sectionAskedFor(project)?.of ?? repository.default_branch);
+  useEffect(() => {
+    forgetSection();
+  }, []);
   const [filter, setFilter] = useState('');
   const marked = useProtectedBranches(project);
   const branches = useResource(project.id, () => api.get<Branch[]>(`/projects/${project.id}/branches`));
@@ -47,7 +62,7 @@ export function useBranchRules({ project, repository }: HubProps) {
   const start = `${marked.data?.remote ?? 'origin'}/`;
   const known = (branches.data ?? []).filter((branch) => branch.remote && branch.name.startsWith(start));
   const guarded = marked.data?.branches ?? [];
-  const all = [...new Set([repository.default_branch, ...guarded, ...known.map((branch) => branch.name.slice(start.length))])];
+  const all = [...new Set([repository.default_branch, chosen, ...guarded, ...known.map((branch) => branch.name.slice(start.length))])];
   const wanted = filter.trim().toLowerCase();
   return {
     rules,

@@ -22,6 +22,23 @@ export interface HubProps {
   refresh: () => Promise<void>;
 }
 
+interface Asked {
+  project: string;
+  section: HubSection;
+  /** What to show there, for example a branch. */
+  of: string;
+}
+
+/** Where to begin the next time the view opens. */
+let asked: Asked | null = null;
+export const askForSection = (wish: Asked) => {
+  asked = wish;
+};
+export const sectionAskedFor = (project: Project) => (asked?.project === project.id ? asked : null);
+export const forgetSection = () => {
+  asked = null;
+};
+
 /** The repository on GitHub, or what is missing to have one. */
 export function useHosting(project: Project) {
   const repository = useResource(project.id, () => api.get<Repository>(`/projects/${project.id}/github`), 300_000);
@@ -33,7 +50,7 @@ export function useHosting(project: Project) {
     sameContent,
   );
   const first = readme.data?.found ?? null;
-  const [chosen, choose] = useState<HubSection | null>(null);
+  const [chosen, choose] = useState<HubSection | null>(() => sectionAskedFor(project)?.section ?? null);
   // Without a README there is no first page.
   const sections = HUB_SECTIONS.filter((name) => name !== 'home' || first);
   const last = sections.find((name) => name === localStorage.getItem(SECTION_KEY)) ?? 'runs';

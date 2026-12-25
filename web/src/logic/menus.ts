@@ -19,6 +19,7 @@ import {
   Pencil,
   PenLine,
   Plus,
+  ShieldCheck,
   Trash2,
   Undo2,
   Unplug,
@@ -31,6 +32,7 @@ import type { MenuEntry } from '../lib/menu';
 import type { TagRow } from '../lib/tagSync';
 import { canStage } from '../lib/submodules';
 import type { TreeRow } from '../lib/tree';
+import { showRules } from './branchRules';
 import { canIntegrate, type useStashes } from './branches';
 import { useGit } from './git';
 import type { Tags } from './tags';
@@ -97,9 +99,11 @@ interface BranchMenuProps {
   onDelete: (branch: Branch) => void;
   /** Shows the merge-or-rebase preview. */
   onIntegrate: (branch: Branch) => void;
+  /** What the branch is called on GitHub, if it is there. */
+  nameThere: (branch: Branch) => string | null;
 }
 
-export function useBranchMenu({ project, status, branches, onSwitch, onDelete, onIntegrate }: BranchMenuProps) {
+export function useBranchMenu({ project, status, branches, onSwitch, onDelete, onIntegrate, nameThere }: BranchMenuProps) {
   const { t } = useI18n();
   const git = useGit(project);
   const tools = useTools();
@@ -123,6 +127,10 @@ export function useBranchMenu({ project, status, branches, onSwitch, onDelete, o
         run: () => tools.open({ kind: 'new_tree', project, first: { of: 'branch', name, remote } }),
       },
     ];
+  };
+  const rules = (branch: Branch): MenuEntry[] => {
+    const name = nameThere(branch);
+    return name === null ? [] : [{ label: t('rule_change.open'), icon: ShieldCheck, run: () => showRules(project, name) }];
   };
   const entries = (branch: Branch): MenuEntry[] => [
     ...ways(branch),
@@ -169,6 +177,7 @@ export function useBranchMenu({ project, status, branches, onSwitch, onDelete, o
           },
         ]),
     { label: t('git.copy_name'), icon: Copy, run: () => void git.copy(branch.name) },
+    ...rules(branch),
     null,
     branch.remote
       ? {

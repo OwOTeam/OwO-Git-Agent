@@ -19,7 +19,9 @@ export function useModal(leaving: Leaving) {
     const guarded = guard(dialog);
     const close = showWindow(dialog);
     // React's `autoFocus` runs before the dialog is open and has no effect.
-    (dialog.querySelector<HTMLElement>('[data-focus]') ?? dialog.querySelector<HTMLElement>('h2[tabindex]'))?.focus();
+    // The mark can also be around a button.
+    const wanted = dialog.querySelector<HTMLElement>('[data-focus]:is(button, input, select, textarea, a, [tabindex]), [data-focus] button');
+    (wanted ?? dialog.querySelector<HTMLElement>('h2[tabindex]'))?.focus();
 
     // The dialog itself is hit beside it, but also between its parts.
     const isBeside = ({ target, button, clientX: x, clientY: y }: MouseEvent) => {

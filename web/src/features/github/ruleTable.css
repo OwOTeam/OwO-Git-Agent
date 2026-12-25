@@ -1,0 +1,16 @@
+/* Now and afterwards, side by side. On a phone the name of each thing stands above both */
+.rule-table { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); margin: 0; font-size: inherit; }
+.rule-table > [role='row'] { display: contents; }
+.rule-table > [role='row'] > * { min-width: 0; padding: 8px 12px 8px 0; border-top: 1px solid var(--p-line); font-weight: 400; overflow-wrap: anywhere; text-align: start; }
+.rule-table > [role='row']:first-child > * { border-top: 0; font-weight: 600; }
+.rule-table > [role='row'][data-changed] > :last-child { color: var(--p-accent-ink); font-weight: 600; }
+.rule-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* What belongs to the choice above it */
+.rule-pick__more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-inline-start: 28px; }
+.rule-pick__number { max-width: 6rem; }
+@media (max-width: 479px) {
+  .rule-table { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rule-table > [role='row'] > :first-child { grid-column: 1 / -1; padding-block-end: 0; font-weight: 600; }
+  .rule-table > [role='row'] > :not(:first-child) { padding-block-start: 2px; border-top: 0; }
+  .rule-table > [role='row']:first-child > :first-child { display: none; }
+}
