@@ -108,7 +108,9 @@ mod tests {
         build.try_lock().unwrap();
         assert_eq!(clean_built(folder.path()), 1000);
         assert!(at("debug/incremental/shop/state").exists());
-        drop(build);
+        // Closing the file is not enough: a process that another test starts at
+        // this moment has a copy of it until it runs its program.
+        build.unlock().unwrap();
 
         assert_eq!(clean_built(folder.path()), 1000);
         assert!(!at("debug/incremental").exists());
