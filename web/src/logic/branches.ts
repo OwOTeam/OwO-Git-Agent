@@ -170,7 +170,9 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
   useChanged(project.id, backups.reload);
   const describe = (backup: Backup) => {
     const changes = backup.action === 'discard' || backup.action === 'stash';
-    const how = changes ? 'changes' : backup.action === 'push' ? 'push' : 'text';
+    // Like the engine: without a branch of its own it gets a new one, unless there is none now either.
+    const loose = backup.action === 'switch' || (!backup.branch && status.branch);
+    const how = changes ? 'changes' : loose ? 'switch' : backup.action === 'push' ? 'push' : 'text';
     return t(`backup.restore_${how}`, {
       subject: backup.subject,
       branch: backup.branch || 'HEAD',

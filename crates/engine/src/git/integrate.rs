@@ -311,6 +311,14 @@ impl Git {
             OperationStep::Skip => "--skip",
             OperationStep::Abort => "--abort",
         };
+        match (operation.kind, step) {
+            (OperationKind::Merge, _) => {}
+            // The commits that were moved so far, with the conflicts resolved in them.
+            (OperationKind::Rebase, OperationStep::Abort) => self.backup_loose(None).await?,
+            (OperationKind::Rebase, _) => self.backup_unmoved().await?,
+            (_, OperationStep::Abort) => self.backup_sequence().await?,
+            _ => {}
+        }
         self.advance(&[command, flag], &[]).await
     }
 

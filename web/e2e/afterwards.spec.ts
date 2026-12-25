@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { agree, expect, open, openView, test } from './world';
+import { agree, expect, open, openView, restore, test } from './world';
 
 /** What an action leaves behind: what is written, said and shown when it is over. */
 
@@ -177,4 +177,30 @@ test('files in conflict are neither called clean nor offered to be committed', a
   await page.getByLabel('Commit message').fill('feat: another file');
   await expect(page.getByText('Resolve the conflicts first, then you can commit.')).toBeVisible();
   await expect(page.locator('button[type=submit]').filter({ hasText: 'Commit' })).toBeDisabled();
+});
+
+test('commits without a branch are in the backups after leaving them', async ({ page, world, ui }) => {
+  const repo = world.repo('code');
+  for (const text of ['one', 'two']) {
+    repo.write('a.txt', `${text}\n`);
+    repo.commit(`feat: ${text}`);
+  }
+  repo.git('checkout', '-q', 'HEAD~1');
+  repo.write('b.txt', 'loose\n');
+  repo.commit('feat: loose');
+  const loose = repo.git('rev-parse', 'HEAD');
+  await open(page, world, [repo]);
+  await openView(page, 'Branches and backups');
+  const main = page.getByRole('list', { name: 'On this computer' }).getByRole('listitem').filter({ hasText: 'main' });
+  if (ui === 'glass') await main.getByRole('button').first().click();
+  await page.getByRole('button', { name: /^Switch/ }).last().click();
+  await expect(page.getByRole('dialog')).toContainText('1 commit is no longer on any branch, a backup is kept');
+  await agree(page, 'Switch');
+  await restore(page, ui, 'Commits without a branch');
+  const question = page.getByRole('dialog');
+  await expect(question).toContainText('These commits come back as a new branch called “recovered”, with a number');
+  await question.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Backup restored')).toBeVisible();
+  expect(repo.git('rev-parse', 'recovered')).toBe(loose);
+  expect(repo.git('branch', '--show-current')).toBe('main');
 });

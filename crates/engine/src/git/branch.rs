@@ -42,6 +42,7 @@ impl Git {
             Err(_) if self.head().await.is_none() => {}
             Err(error) => return Err(error.clone()),
         }
+        self.backup_loose(start.as_deref().ok()).await?;
         self.run(&args).await?;
         Ok(())
     }
@@ -58,6 +59,7 @@ impl Git {
     /// used, and created if it does not exist.
     pub async fn switch(&self, name: &str, remote: bool) -> Result<()> {
         check_revision(name)?;
+        self.backup_loose(None).await?;
         if !remote {
             self.run(&["switch", "--no-guess", name]).await?;
             return Ok(());

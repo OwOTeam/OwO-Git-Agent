@@ -10,10 +10,13 @@ use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 
 use super::Git;
+use super::inspect::read_line;
 use crate::error::{EngineError, Result};
 
 const PREFIX: &str = "refs/owo-backup/";
 const KEEP: usize = 100;
+/// The branch for commits that had none. The interface names it too.
+const LOOSE: &str = "recovered";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Backup {
@@ -63,6 +66,7 @@ impl Git {
             return Ok(());
         }
         self.backup("task").await?;
+        self.backup_unmoved().await?;
         if operation != Commit && self.head().await.is_some() {
             self.keep_for_later().await?;
         }
@@ -72,6 +76,58 @@ impl Git {
     pub(super) async fn backup_branch(&self, branch: &str) -> Result<()> {
         let id = self.resolve(&format!("refs/heads/{branch}")).await?;
         self.store_backup("delete", branch, &id).await
+    }
+
+    /// Commits that were made without a branch are lost once `HEAD` leaves
+    /// them. `next` is a commit that a new branch will keep.
+    pub(super) async fn backup_loose(&self, next: Option<&str>) -> Result<()> {
+        let named = self.line(&["symbolic-ref", "--quiet", "HEAD"]).await;
+        let Some(head) = self.head().await.filter(|_| named.is_err()) else {
+            return Ok(());
+        };
+        // Git can refuse to leave them, and then the user tries again.
+        let kept = |b: &Backup| b.action == "switch" && b.commit == head;
+        if self.backups().await?.iter().any(kept) || !self.is_loose(&head, next).await? {
+            return Ok(());
+        }
+        self.store_backup("switch", "", &head).await
+    }
+
+    /// Whether no branch or tag leads to a commit, and `next` does not either.
+    async fn is_loose(&self, commit: &str, next: Option<&str>) -> Result<bool> {
+        let mut only_here = vec!["rev-list", "-1", commit, "--not"];
+        only_here.extend(["--branches", "--remotes", "--tags"]);
+        only_here.extend(next);
+        Ok(!self.line(&only_here).await?.is_empty())
+    }
+
+    /// The commits that an unfinished rebase moves, as they were. One that was
+    /// begun in another program has left no backup yet.
+    pub(super) async fn backup_unmoved(&self) -> Result<()> {
+        let folder = self.git_dir().await?;
+        let old = ["rebase-merge/orig-head", "rebase-apply/orig-head"];
+        let Some(old) = old.iter().find_map(|name| read_line(&folder.join(name))) else {
+            return Ok(());
+        };
+        if self.backups().await?.iter().any(|b| b.commit == old) {
+            return Ok(());
+        }
+        let running = self.operation().await?;
+        let branch = running.and_then(|running| running.branch);
+        if branch.is_none() && !self.is_loose(&old, None).await? {
+            return Ok(());
+        }
+        let branch = branch.unwrap_or_default();
+        self.store_backup("rebase", &branch, &old).await
+    }
+
+    /// Giving up several picks or reverts goes back to before the first one.
+    pub(super) async fn backup_sequence(&self) -> Result<()> {
+        let began = read_line(&self.git_dir().await?.join("sequencer/head"));
+        if began.is_some() && began != self.head().await {
+            self.backup("reset").await?;
+        }
+        Ok(())
     }
 
     /// Remembers the commits on the remote that are about to be replaced.
@@ -157,17 +213,17 @@ impl Git {
             }
             // The branch here has its own commits, which must not move.
             "push" => {
-                let known = self.branches().await?;
-                let base = format!("{}-from-remote", backup.branch);
-                let mut names = std::iter::once(base.clone())
-                    .chain((2..).map(|number| format!("{base}-{number}")));
-                let free = names.find(|name| known.iter().all(|branch| branch.name != *name));
-                let name = free.unwrap_or(base);
-                self.run(&["branch", "--", &name, &backup.commit]).await?;
+                let name = format!("{}-from-remote", backup.branch);
+                self.branch_for(name, &backup.commit).await?;
             }
+            "switch" => self.branch_for(LOOSE.to_owned(), &backup.commit).await?,
             _ => {
                 let current = self.status().await?.branch.unwrap_or_default();
                 if current != backup.branch {
+                    // It belongs to no branch that one could switch to.
+                    if backup.branch.is_empty() {
+                        return self.branch_for(LOOSE.to_owned(), &backup.commit).await;
+                    }
                     return Err(EngineError::new("backup_other_branch", backup.branch));
                 }
                 self.backup("restore").await?;
@@ -177,6 +233,18 @@ impl Git {
                     .map_err(|error| EngineError::new("git_would_overwrite", error.detail))?;
             }
         }
+        Ok(())
+    }
+
+    /// Creates a branch without switching to it, with a number if its name is
+    /// in use.
+    async fn branch_for(&self, base: String, commit: &str) -> Result<()> {
+        let known = self.branches().await?;
+        let mut names =
+            std::iter::once(base.clone()).chain((2..).map(|number| format!("{base}-{number}")));
+        let free = names.find(|name| known.iter().all(|branch| branch.name != *name));
+        let name = free.unwrap_or(base);
+        self.run(&["branch", "--", &name, commit]).await?;
         Ok(())
     }
 }

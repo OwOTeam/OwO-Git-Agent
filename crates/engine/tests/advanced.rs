@@ -6,7 +6,7 @@ mod common;
 use common::TestRepo;
 use owo_git_domain::labels::LabelKind;
 use owo_git_domain::tidy::{TidyAction, TidyStep};
-use owo_git_engine::git::{Integration, ResetMode};
+use owo_git_engine::git::{Integration, OperationStep, ResetMode};
 
 fn subjects(repo: &TestRepo) -> Vec<String> {
     let log = repo.git(&["log", "--format=%s"]);
@@ -297,4 +297,71 @@ async fn looks_back() {
         .await
         .unwrap();
     assert_eq!(diff.hunks.len(), 1);
+}
+
+#[tokio::test]
+async fn commits_without_a_branch_are_kept_when_they_are_left() {
+    let repo = three();
+    let git = repo.engine();
+    // Nothing is lost by looking at an old commit.
+    repo.git(&["checkout", "-q", "HEAD~1"]);
+    git.switch("main", false).await.unwrap();
+    assert!(git.backups().await.unwrap().is_empty());
+
+    repo.git(&["checkout", "-q", "HEAD~1"]);
+    repo.write("loose.txt", "loose");
+    repo.commit("loose");
+    let loose = repo.head();
+    // A branch that begins here keeps them by itself.
+    git.create_branch("beside", None).await.unwrap();
+    assert!(git.backups().await.unwrap().is_empty());
+
+    repo.git(&["checkout", "-q", "--detach"]);
+    repo.git(&["branch", "-D", "beside"]);
+    git.switch("main", false).await.unwrap();
+    let backup = git.backups().await.unwrap().remove(0);
+    assert_eq!(
+        (backup.action.as_str(), backup.commit),
+        ("switch", loose.clone())
+    );
+    // They come back beside what is here now, as often as wanted.
+    let main = repo.head();
+    git.restore_backup(&backup.id).await.unwrap();
+    git.restore_backup(&backup.id).await.unwrap();
+    assert_eq!(
+        repo.git(&["rev-parse", "recovered", "recovered-2"]),
+        format!("{loose}\n{loose}")
+    );
+    assert_eq!(
+        (repo.head(), repo.git(&["branch", "--show-current"])),
+        (main, "main".to_owned())
+    );
+}
+
+#[tokio::test]
+async fn giving_up_a_rebase_keeps_what_was_moved_so_far() {
+    let repo = TestRepo::diverged();
+    let git = repo.engine();
+    let old = repo.head();
+    // The first commit has been moved, the second one stops.
+    assert!(!repo.try_git(&["rebase", "main"]).0);
+    let moved = repo.head();
+    git.step_operation(OperationStep::Abort).await.unwrap();
+    assert_eq!(repo.head(), old);
+    let backup = git.backups().await.unwrap().remove(0);
+    assert_eq!((backup.action.as_str(), backup.commit), ("switch", moved));
+}
+
+#[tokio::test]
+async fn a_rebase_begun_elsewhere_has_a_way_back_too() {
+    let repo = TestRepo::diverged();
+    let git = repo.engine();
+    let old = repo.head();
+    assert!(!repo.try_git(&["rebase", "main"]).0);
+    git.step_operation(OperationStep::Skip).await.unwrap();
+    assert_ne!(repo.head(), old);
+    let backup = git.backups().await.unwrap().remove(0);
+    assert_eq!((backup.action.as_str(), &backup.commit), ("rebase", &old));
+    git.restore_backup(&backup.id).await.unwrap();
+    assert_eq!(repo.head(), old);
 }
