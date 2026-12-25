@@ -171,7 +171,7 @@ function Group({ set, manages, part = false, repeated = [], onJob }: GroupProps)
         </ul>
         {part && <p className={names.muted}>{t('branch_rule.part')}</p>}
         {common !== null && common !== 'never' && <p>{t(`branch_rule.except_${common}`)}</p>}
-        {repeated.length > 0 && <p>{t('rule_change.repeated', { rules: repeated.join('; ') })}</p>}
+        {repeated.length > 0 && <p>{t('rule_change.repeated', { rules: repeated.join(t('branch_rule.between')) })}</p>}
         {origin === 'older' && manages && <p className={names.muted}>{t('rule_change.older_hint')}</p>}
         {origin === 'repository' && manages && id !== null && (
           <div className={names.row}>

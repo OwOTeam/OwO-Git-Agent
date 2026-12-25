@@ -5,6 +5,11 @@
 .rule-table > [role='row']:first-child > * { border-top: 0; font-weight: 600; }
 .rule-table > [role='row'][data-changed] > :last-child { color: var(--p-accent-ink); font-weight: 600; }
 .rule-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rule-pick > legend { padding-block-end: 8px; font-weight: 600; }
+/* The box stands next to the first line, however many follow */
+.rule-pick label:has(> [type='checkbox']) { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-content: center; align-items: start; }
+.rule-pick__add { display: flex; flex-wrap: wrap; gap: 8px; }
+.rule-pick__add > input { flex: 1 1 10rem; min-width: 0; }
 /* What belongs to the choice above it */
 .rule-pick__more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-inline-start: 28px; }
 .rule-pick__number { max-width: 6rem; }

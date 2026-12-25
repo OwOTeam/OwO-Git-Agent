@@ -134,7 +134,7 @@
 .hub-home__plain { margin: 0; font: 400 var(--v-small)/1.6 var(--v-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .hub-line { display: flex; flex-wrap: wrap; gap: var(--v-gap-small) var(--v-gap); align-items: center; justify-content: space-between; min-width: 0; }
 .hub-line h2 { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-.hub-by { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: baseline; margin: 0; }
+.hub-by { display: flex; flex-wrap: wrap; min-width: 0; gap: var(--v-gap-small); align-items: baseline; margin: 0; }
 .jobs, .steps { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
 .jobs { overflow: hidden; border: 1px solid var(--v-line); border-radius: var(--v-radius); background: var(--v-ground); }
 .jobs > li + li { border-top: 1px solid var(--v-line); }

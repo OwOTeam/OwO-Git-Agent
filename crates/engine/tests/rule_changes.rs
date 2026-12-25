@@ -160,7 +160,8 @@ async fn what_it_does_not_know_comes_back_word_for_word() {
         .rules_form(&world.id, "main", Some(7))
         .await
         .unwrap();
-    assert_eq!((form.others.len(), form.more_exceptions), (1, 1));
+    // The unknown rule, and which ways to merge are left.
+    assert_eq!((form.others.len(), form.more_exceptions), (2, 1));
     assert_eq!(form.checks.unwrap(), ["build", "lint"]);
     let mut wish = form.wish;
     wish.approvals = 2;
@@ -254,7 +255,7 @@ async fn nothing_is_saved_that_could_lose_a_part() {
 async fn a_deleted_ruleset_can_be_made_again() {
     let world = World::of(Rulesets::with(7, odd())).await;
     let (shown, done) = world.both(&RulesPlan::Delete { set: 7 }).await;
-    assert_eq!(shown.others.len(), 1);
+    assert_eq!(shown.others.len(), 2);
     assert!(shown.before.wish.pull_request && shown.after.wish.is_empty());
     assert!(world.set(7).is_null() && done.set.is_none());
     let rules = world

@@ -126,7 +126,7 @@ function Fill({ state }: { state: RuleChange }) {
         {tick(t('rule_change.pick_admins'), admins, (on) => change({ admins: on }), t('rule_change.pick_admins_hint'))}
         {more_exceptions > 0 && <p className={names.muted}>{t('rule_change.more_exceptions', { count: more_exceptions })}</p>}
       </fieldset>
-      {others.length > 0 && <p className={names.muted}>{t('rule_change.others_stay', { rules: others.map((rule) => ruleWords(t, rule).text).join('; ') })}</p>}
+      {others.length > 0 && <p className={names.muted}>{t('rule_change.others_stay', { rules: others.map((rule) => ruleWords(t, rule).text).join(t('branch_rule.between')) })}</p>}
       {missing === 'nothing' && <p className={names.muted}>{t('rule_change.nothing')}</p>}
     </div>
   );
@@ -158,7 +158,7 @@ function Checks({ chosen, known, onChange }: { chosen: string[]; known: string[]
         </label>
       ))}
       <Field label={t('rule_change.checks_other')}>
-        <span className={names.row}>
+        <span className="rule-pick__add">
           <input
             className={names.input}
             value={own}
@@ -183,11 +183,12 @@ function Comparison({ preview, branch, takes }: { preview: RulesPreview; branch:
   const { Note, names } = useKit();
   const { branches, except, others, more_exceptions, after, warnings, nothing } = preview;
   if (nothing) return <p>{t('rule_change.no_change')}</p>;
-  const words = others.map((rule) => ruleWords(t, rule).text).join('; ');
+  const words = others.map((rule) => ruleWords(t, rule).text).join(t('branch_rule.between'));
   const only = branches.length === 1 && branches[0] === `refs/heads/${branch}`;
   return (
     <div className={names.stack}>
-      <div className="rule-table" role="table" aria-label={t('rule_change.table', { branch })}>
+      {/* Can be reached with the keyboard, or nobody could scroll here without a mouse. */}
+      <div className="rule-table" role="table" tabIndex={0} aria-label={t('rule_change.table', { branch })}>
         <div role="row">
           <span role="columnheader">{branch}</span>
           <span role="columnheader">{t('rule_change.now')}</span>

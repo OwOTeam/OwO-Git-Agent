@@ -372,7 +372,7 @@ async function changeRules(on: On, rules: HubRules) {
   const { wish } = (await on('get', '/github/branch-rules/form', { branch })).data;
   const strict = { ...wish, pull_request: true, approvals: 3, signatures: true, checks: ['never seen'] };
   const { data } = await on('post', '/github/branch-rules/preview', {}, { branch, plan: { does: 'create', name: 'New', wish: strict, admins: false } });
-  expect(data.warnings.map((warning: { kind: string }) => warning.kind)).toEqual(['alone', 'unsigned', 'never_ran']);
+  expect(data.warnings.map((warning: { kind: string }) => warning.kind)).toEqual(['alone', 'never_ran']);
   const { set } = await act({ does: 'create', name: 'New', wish, admins: true });
   await on('get', '/github/branch-rules/form', { branch, set: String(set) });
   const late = await on('post', '/github/branch-rules/change', {}, { branch, plan: { does: 'delete', set }, seen: 'old' });

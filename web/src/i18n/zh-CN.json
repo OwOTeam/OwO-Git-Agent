@@ -2236,6 +2236,7 @@
   "branch_rule.free_title": "没有保护",
   "branch_rule.free": "能推送的人也能强制推送 {{branch}}，或者删除它。",
   "branch_rule.free_default": "能推送的人也能强制推送 {{branch}}。它是默认分支，GitHub 不让任何人删除。",
+  "branch_rule.between": "；",
   "branch_rule.applies": "这些规则对 {{branch}} 生效。",
   "branch_rule.applies_both": "下面几组规则对 {{branch}} 同时生效，以最严的为准。",
   "branch_rule.hidden": "GitHub 说这个分支受保护，但没有告诉这个账号有哪些规则。仓库的管理员能看到。",

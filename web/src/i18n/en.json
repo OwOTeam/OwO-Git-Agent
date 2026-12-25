@@ -2236,6 +2236,7 @@
   "branch_rule.free_title": "Not protected",
   "branch_rule.free": "Everybody who can push may also force-push {{branch}} or delete it.",
   "branch_rule.free_default": "Everybody who can push may also force-push {{branch}}. It is the default branch, so GitHub does not let anybody delete it.",
+  "branch_rule.between": "; ",
   "branch_rule.applies": "These rules apply to {{branch}}.",
   "branch_rule.applies_both": "All of these groups apply to {{branch}} at the same time. The strictest rule counts.",
   "branch_rule.hidden": "GitHub says that this branch is protected, but does not tell this account how. An administrator of the repository can see it.",

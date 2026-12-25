@@ -60,7 +60,7 @@ test('protects a branch after showing both states, and sends it once', async ({ 
 
 test('opens from the menu of a branch', async ({ page, world }) => {
   await open(page, world, [shop(world).repo]);
-  await openView(page, 'Branches');
+  await openView(page, 'Branches and backups');
   await page.getByText('origin/topic', { exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Protection on GitHub' }).click();
   await page.getByRole('button', { name: 'Protect this branch' }).click();
@@ -171,10 +171,11 @@ test('fits everywhere', async ({ page, world, outside, ui }) => {
   own.add(odd());
   await open(page, world, [shop(world).repo]);
   for (const look of [
-    { language: 'de', scheme: 'dark', width: 1360, section: 'Branch-Schutz', change: 'Ändern', approvals: 'Wie viele Personen zustimmen müssen', next: 'Weiter', cancel: 'Abbrechen' },
-    { language: 'zh-CN', scheme: 'light', width: 860, section: '分支保护', change: '修改', approvals: '要几个人批准', next: '下一步', cancel: '取消' },
-    { language: 'de', scheme: 'light', width: 320, section: 'Branch-Schutz', change: 'Ändern', approvals: 'Wie viele Personen zustimmen müssen', next: 'Weiter', cancel: 'Abbrechen' },
-    { language: 'zh-CN', scheme: 'dark', width: 320, section: '分支保护', change: '修改', approvals: '要几个人批准', next: '下一步', cancel: '取消' },
+    { language: 'de', scheme: 'dark', width: 1360, section: 'Branch-Schutz', change: 'Ändern', approvals: 'Wie viele Personen zustimmen müssen', next: 'Weiter', remove: 'Löschen' },
+    { language: 'zh-CN', scheme: 'light', width: 1360, section: '分支保护', change: '修改', approvals: '要几个人批准', next: '下一步', remove: '删除' },
+    { language: 'zh-CN', scheme: 'light', width: 860, section: '分支保护', change: '修改', approvals: '要几个人批准', next: '下一步', remove: '删除' },
+    { language: 'de', scheme: 'light', width: 320, section: 'Branch-Schutz', change: 'Ändern', approvals: 'Wie viele Personen zustimmen müssen', next: 'Weiter', remove: 'Löschen' },
+    { language: 'zh-CN', scheme: 'dark', width: 320, section: '分支保护', change: '修改', approvals: '要几个人批准', next: '下一步', remove: '删除' },
   ] as const) {
     await page.emulateMedia({ colorScheme: look.scheme });
     await page.setViewportSize({ width: 1360, height: 860 });
@@ -193,6 +194,11 @@ test('fits everywhere', async ({ page, world, outside, ui }) => {
     await expect(table(page)).toBeVisible();
     await check(page, `${ui}-rule-compare-${name}`);
     await page.setViewportSize({ width: 1360, height: 860 });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: look.remove, exact: true }).click();
+    await expect(table(page)).toBeVisible();
+    await page.setViewportSize({ width: look.width, height: 860 });
+    await check(page, `${ui}-rule-delete-${name}`);
     await page.keyboard.press('Escape');
   }
 });

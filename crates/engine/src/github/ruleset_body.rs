@@ -259,7 +259,8 @@ mod tests {
         let set = set();
         let said = read(&set);
         assert_eq!((said.wish.approvals, said.more_exceptions), (1, 2));
-        assert_eq!(said.others.len(), 1);
+        // The unknown rule, and which ways to merge are left.
+        assert_eq!(said.others.len(), 2);
         // Nothing changed, nothing to send.
         assert_eq!(change(&set, "Protect main", &said.wish, false), json!({}));
 

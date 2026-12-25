@@ -50,8 +50,11 @@ export class HubRulesets {
 
   answer(method: string, path: string, body: string): Reply | undefined {
     if (path.startsWith('/collaborators?')) return { body: this.people.map((login) => ({ login })) };
-    if (path.startsWith('/commits/main/check-runs')) return { body: { check_runs: this.checks.map((name) => ({ name })) } };
-    if (path.startsWith('/commits/main/status')) return { body: { statuses: [] } };
+    // Most checks run for pull requests, and never for the branch itself.
+    if (path.startsWith('/pulls?state=all')) return { body: [{ number: 12, head: { sha: 'c0ffee' } }] };
+    if (path.startsWith('/commits/c0ffee/check-runs')) return { body: { check_runs: this.checks.map((name) => ({ name })) } };
+    if (path.startsWith('/commits/main/check-runs')) return { body: { check_runs: [] } };
+    if (/^\/commits\/\w+\/status/.test(path)) return { body: { statuses: [] } };
     const id = Number(path.match(/^\/rulesets\/(\d+)$/)?.[1]);
     const set = this.sets.find((one) => one.id === id);
     if (method === 'GET') return set && { body: this.shown(set) };
@@ -65,7 +68,10 @@ export class HubRulesets {
     if (sent?.name && this.sets.some((one) => one.name === sent.name && one !== set)) {
       return { status: 422, body: { message: 'Validation Failed', errors: ['Name must be unique'] } };
     }
-    if (method === 'POST') return { status: 201, body: this.shown(this.sets.find((one) => one.id === this.add(sent))!) };
+    if (method === 'POST') {
+      const added = this.add(sent);
+      return { status: 201, body: this.shown(this.sets.find((one) => one.id === added)!) };
+    }
     if (!set) return { status: 404, body: { message: 'Not Found' } };
     // What is not said stays as it is.
     Object.assign(set, sent);

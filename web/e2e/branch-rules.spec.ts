@@ -57,7 +57,7 @@ test('shows both kinds of protection, and what it does not know', async ({ page,
   await expect(older).toContainText('for branches named ma*');
   await expect(older).toContainText(/No merge commits\s*does not stop you/);
   await expect(older).toContainText(/No force push.*\s*may not stop you/);
-  await expect(older.getByRole('link', { name: 'Change on GitHub' })).toHaveAttribute('href', 'https://github.com/ann/shop/settings/branches');
+  await expect(older.getByRole('link', { name: 'Convert it to a ruleset on GitHub' })).toHaveAttribute('href', 'https://github.com/ann/shop/settings/branches');
   await expect(group(page, 'Rulesets that are not in force')).toContainText(/An idea for later\s*switched off/);
   await check(page, `branch-rules-${ui}`);
 

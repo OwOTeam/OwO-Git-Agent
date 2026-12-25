@@ -103,7 +103,7 @@ export function laterPush(t: Translate, { data, failed, slow }: Answer, branch: 
     (['blocked', 'maybe'] as const).flatMap((verdict) => {
       const found = obstacles.filter((obstacle) => obstacle.verdict === verdict);
       const words = [...new Set(found.map(({ rule }) => ruleWords(t, rule).text))];
-      return words.length ? [t(`rule_ahead.later_${verdict}`, { branch: data.branch, rules: words.join('; ') })] : [];
+      return words.length ? [t(`rule_ahead.later_${verdict}`, { branch: data.branch, rules: words.join(t('branch_rule.between')) })] : [];
     });
   const [merge, rebase] = [lines(data.merge), lines(data.rebase)];
   const unknown = data.told === 'part' ? t('rule_ahead.part') : null;
