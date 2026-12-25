@@ -238,3 +238,25 @@ async fn without_a_preview_the_question_still_says_where_it_goes() {
     let update = vec![(Verdict::Blocked, Demand::NoUpdate)];
     assert_eq!(all(&found), [("ann/demo.git", "main", update)]);
 }
+
+#[tokio::test]
+async fn tags_go_to_the_remote_that_was_chosen_also_in_several_parts() {
+    let repo = on_github();
+    hosted(&repo, "eva/demo");
+    repo.git(&["remote", "add", "fork", FORK]);
+    let hub = Site::with(&[]).start().await;
+    let (_folder, workspace, id) = open(&hub, &repo).await;
+    // Too long for one command, but one place for the user.
+    let names: Vec<String> = (0..120).map(|n| format!("{}{n}", "v".repeat(90))).collect();
+    for name in &names {
+        repo.git(&["update-ref", &format!("refs/tags/{name}"), "HEAD"]);
+    }
+    let tags = json!({ "does": "push_tags", "names": names, "remote": "fork" });
+    let found = look(&workspace, &id, tags).await;
+    assert_eq!(found.to.len(), 1);
+    assert_eq!(
+        (found.to[0].remote.as_str(), found.to[0].url.as_str()),
+        ("fork", FORK)
+    );
+    assert!(!found.nothing);
+}

@@ -234,7 +234,10 @@ fn enough_approvals_can_still_be_the_wrong_ones() {
         ..Reviews::default()
     };
     let perhaps = (Maybe, Demand::Reviews(people));
-    assert_eq!(missing(&sets, &approved_once), std::slice::from_ref(&perhaps));
+    assert_eq!(
+        missing(&sets, &approved_once),
+        std::slice::from_ref(&perhaps)
+    );
 
     let unhappy = Candidate {
         changes: true,
