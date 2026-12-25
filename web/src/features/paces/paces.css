@@ -1,0 +1,102 @@
+/* Whether the subscriptions last. Both interfaces share it, and it measures its own width: it can stand anywhere */
+.paces { container: paces / inline-size; position: relative; display: grid; min-width: 0; color: var(--p-ink); }
+.paces :is(h3, p) { margin: 0; }
+/* One of the two parts is closed. Both stay on the page, so that it opens and closes smoothly */
+.paces__part { display: grid; grid-template-rows: 1fr; min-width: 0; transition: grid-template-rows var(--p-time) ease, opacity var(--p-time) ease, visibility var(--p-time); }
+.paces__part[inert] { grid-template-rows: 0fr; visibility: hidden; opacity: 0; }
+.paces__part > * { min-width: 0; min-height: 0; overflow: hidden; }
+
+.pace-line { display: flex; gap: 12px; align-items: center; width: 100%; padding: 0 14px; border: 0; border-radius: var(--p-radius); background: none; box-shadow: inset 0 0 0 1px var(--p-line); color: inherit; font: inherit; font-size: var(--p-small); text-align: start; cursor: pointer; }
+.pace-line:hover { background: var(--p-hover); }
+.pace-line:focus-visible, .paces__fold:focus-visible { outline: 3px solid var(--p-accent); outline-offset: -3px; }
+.pace-line > svg { flex: none; color: var(--p-muted); }
+.pace-line__all { display: flex; flex: 1; flex-wrap: wrap; gap: 6px 36px; min-width: 0; padding-block: 11px; }
+.pace-brief { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; min-width: 0; min-height: 28px; font-variant-numeric: tabular-nums; }
+.pace-brief > span:not(:last-child) { color: var(--p-muted); }
+
+.paces__cards { position: relative; display: flex; gap: 12px; align-items: stretch; }
+.paces__part > .paces__cards { overflow: clip; overflow-clip-margin: 24px; }
+.paces__place { display: grid; flex: 1 1 0; min-width: 0; transition: flex-grow var(--p-time) ease; }
+/* The one that needs to be seen gets more room */
+.paces[data-worst] .paces__place[data-main] { flex-grow: 1.75; }
+.paces__fold { position: absolute; z-index: 1; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--p-radius-small); background: none; color: inherit; cursor: pointer; }
+.paces__fold:hover { background: var(--p-hover); }
+.paces__place:last-child .pace__top { padding-inline-end: 34px; }
+
+.pace { --pace-ahead: var(--p-muted); --pace-edge: var(--p-line); position: relative; display: grid; grid-template-columns: minmax(118px, auto) minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 8px 20px; align-items: center; min-width: 0; box-sizing: border-box; padding: 10px 16px 14px; border-radius: var(--p-radius); background: var(--p-ground); box-shadow: inset 0 0 0 1px var(--pace-edge); }
+.pace[data-mood=tight] { --pace-ahead: var(--p-half); --pace-edge: var(--p-half); }
+.pace:is([data-mood=short], [data-mood=empty]) { --pace-ahead: var(--p-little); --pace-edge: var(--p-little); }
+.pace[data-loud] { background: var(--p-danger-soft); box-shadow: inset 0 0 0 2px var(--p-little); }
+/* Once in two seconds, or once in one: far from anything that flashes. Only the glow around it comes and goes */
+.pace[data-loud]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 14px 1px var(--p-little); opacity: .35; pointer-events: none; animation: pace-beat 2s ease-in-out infinite; }
+.pace[data-loud][data-pressing]::after { box-shadow: 0 0 18px 3px var(--p-little); animation-duration: 1s; }
+@keyframes pace-beat { 50% { opacity: .1; } }
+
+.pace__top { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 4px 12px; align-items: center; min-width: 0; min-height: 32px; }
+.pace__top > h3 { font-size: .9375rem; line-height: 1.4; }
+.pace__top > small { color: var(--p-muted); font-size: var(--p-small); }
+.pace__top > :last-child { margin-inline-start: auto; }
+.pace[data-loud] .pace__top > small { color: var(--p-ink); }
+.pace__hero { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.pace__hero > strong { font-size: 2.125rem; font-weight: 650; line-height: 1.1; white-space: nowrap; }
+.pace__hero > strong[data-long] { font-size: 1.375rem; }
+.pace__hero > span { color: var(--p-muted); font-size: var(--p-small); }
+.pace:is([data-mood=short], [data-mood=empty]) .pace__hero > strong { color: var(--p-danger); }
+.pace[data-loud] .pace__hero > span { color: var(--p-ink); }
+.pace__foot { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; min-width: 0; min-height: var(--p-control-height); }
+.pace__foot > p { flex: 1 1 18rem; min-width: 0; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
+.pace__do { display: flex; flex-wrap: wrap; gap: var(--p-gap); }
+
+.pace__chart { min-width: 0; }
+.pace__chart > svg { display: block; overflow: visible; }
+.pace__chart text { fill: var(--p-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pace__chart text[data-strong] { fill: var(--p-ink); font-weight: 600; }
+.pace__chart text[data-halo] { paint-order: stroke; stroke: var(--p-ground); stroke-width: 5px; stroke-linejoin: round; }
+.pace[data-loud] .pace__chart text { fill: var(--p-ink); }
+.pace[data-loud] .pace__chart text[data-halo] { stroke: var(--p-danger-soft); }
+.pace__chart path { fill: none; }
+.pace__chart [data-of=axis] { stroke: var(--p-line); }
+.pace[data-loud] .pace__chart [data-of=axis] { stroke: var(--p-control); }
+.pace__chart [data-of=now] { stroke: var(--p-control); }
+.pace__chart [data-of=reset] { stroke: var(--p-ink); stroke-width: 1.5; }
+.pace__chart [data-of=wash] { fill: var(--p-fill); }
+.pace[data-loud] .pace__chart [data-of=wash] { fill: color-mix(in srgb, var(--p-little) 10%, transparent); }
+.pace__chart [data-of=band] { fill: var(--pace-ahead); fill-opacity: .16; }
+.pace__chart [data-of=past] { stroke: var(--p-ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.pace__chart [data-of=guessed] { stroke: var(--p-control); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; }
+.pace__chart [data-of=ahead] { stroke: var(--pace-ahead); stroke-width: 2.5; stroke-dasharray: 7 5; }
+.pace__chart [data-of=without] { stroke: var(--p-little); stroke-opacity: .6; stroke-width: 1.5; }
+.pace__chart [data-of=dot] { fill: var(--p-ink); }
+.pace__chart [data-of=end] { fill: var(--pace-ahead); }
+.pace__chart [data-of=out] > circle { fill: var(--p-little); }
+.pace__chart [data-of=out] > path { stroke: var(--p-ground); stroke-width: 2; stroke-linecap: round; }
+
+.paces--unknown { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 52px; box-sizing: border-box; padding: 6px 8px 6px 14px; border-radius: var(--p-radius); box-shadow: inset 0 0 0 1px var(--p-line); color: var(--p-muted); font-size: var(--p-small); }
+.paces--unknown > svg { flex: none; }
+.paces--unknown > p { flex: 1 1 14rem; }
+
+@container paces (max-width: 899px) {
+  .paces__cards { flex-direction: column; }
+  .paces__place { flex: none; }
+  .paces__place:last-child .pace__top { padding-inline-end: 0; }
+  .paces__fold + .paces__place .pace__top { padding-inline-end: 34px; }
+  /* Beside an alarm, those that are well say it in one line */
+  .paces[data-worst] .paces__place:not([data-main]) .pace { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .paces[data-worst] .paces__place:not([data-main]) :is(.pace__chart, .pace__hero) { display: none; }
+}
+@container paces (max-width: 559px) {
+  .pace-line__all { gap: 8px; flex-direction: column; }
+  .pace { grid-template-columns: minmax(0, 1fr); padding: 10px 12px 12px; }
+  .pace__hero { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+  .pace__do { width: 100%; }
+}
+@media (hover: none) { .paces__fold { width: 44px; height: 44px; top: 2px; right: 2px; } .pace__top { padding-block: 4px; } }
+@media (prefers-contrast: more) { .pace-line, .paces--unknown { box-shadow: inset 0 0 0 1px var(--p-control); } .pace { --pace-edge: var(--p-control); } .pace__chart [data-of=without] { stroke-opacity: 1; } }
+@media (forced-colors: active) {
+  .pace, .pace-line, .paces--unknown { border: 1px solid; }
+  .pace[data-loud] { border-width: 3px; }
+  .pace__chart text, .pace__chart text[data-strong] { fill: CanvasText; }
+  .pace__chart text[data-halo] { stroke: Canvas; }
+  .pace__chart :is([data-of=past], [data-of=ahead], [data-of=without], [data-of=axis], [data-of=reset]) { stroke: CanvasText; }
+  .pace__chart :is([data-of=dot], [data-of=end]) { fill: CanvasText; }
+}

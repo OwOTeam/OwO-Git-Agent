@@ -15,6 +15,7 @@ import { Crash } from './Crash';
 import { DesktopLink } from './desktop';
 import { GuideProvider } from './guide';
 import { OpenFileProvider } from './openFile';
+import { PaceWarnings } from './pace';
 import { PlanProvider } from './plans';
 import { QuotaProvider } from './quota';
 import { LargeViewProvider } from './largeView';
@@ -184,6 +185,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                 <UpdateProvider>
                   <QuotaProvider>
                     <PlanProvider>
+                      <PaceWarnings />
                       <RequestsProvider>
                         <VisitsProvider>
                           {desktop && <DesktopLink workspace={workspace} />}

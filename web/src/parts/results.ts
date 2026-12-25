@@ -5,6 +5,7 @@ import {
   CircleQuestionMark,
   CircleX,
   Clock,
+  Equal,
   Ellipsis,
   Hand,
   Hourglass,
@@ -15,6 +16,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
+import type { Mood } from '../api/pace';
 import type { RunState, UseOutcome } from '../api/types';
 import type { ItemState, SeatState } from '../lib/desks';
 import type { Tone } from './kit';
@@ -79,3 +81,12 @@ export const DESK_ITEMS = {
   stopped: DESKS.halted,
   unclear: DESKS.unclear,
 } as const satisfies Record<ItemState, Look>;
+
+/** Whether a limit lasts until it comes back. Yellow is just enough; orange stays for what waits for the user. */
+export const PACES = {
+  unclear: { icon: CircleQuestionMark, tone: 'plain' },
+  enough: { icon: Check, tone: 'good' },
+  tight: { icon: Equal, tone: 'tag' },
+  short: { icon: TriangleAlert, tone: 'problem' },
+  empty: { icon: Ban, tone: 'problem' },
+} as const satisfies Record<Mood, Look>;

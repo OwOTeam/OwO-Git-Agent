@@ -8,6 +8,7 @@ import { useDesks } from '../../logic/desks';
 import { useDeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
 import { ReadFrom } from '../board/TalkSources';
+import { Paces } from '../paces/Paces';
 import { DeskBox } from './DeskBox';
 import { DeskCard } from './DeskCard';
 import { Line } from './Line';
@@ -81,6 +82,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
         )}
         <ReadFrom state={board.sources} />
       </div>
+      <Paces />
       {/* Also above old desks: they say what goes on now, and that is not known then. */}
       {found.error && <Problem error={found.error} onRetry={found.reload} />}
       {!found.error && !view && <Loading />}
