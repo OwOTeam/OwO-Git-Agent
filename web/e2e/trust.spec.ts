@@ -54,6 +54,11 @@ test('sets up signing with GitHub, and commits are verified from then on', async
   await page.getByRole('dialog', { name: 'Add this key to ann?' }).getByRole('button', { name: 'Add public key' }).click();
   await expect(page.getByText('Signed commits and tags appear like this on GitHub.')).toBeVisible();
   await check(page, `${ui}-signing`);
+  // As long as no key is chosen, none may look chosen.
+  const key = page.locator('.keys input').first();
+  await key.evaluate((choice: HTMLInputElement) => (choice.checked = false));
+  await expect.poll(() => colourOf(key)).toBe('grey');
+  await key.evaluate((choice: HTMLInputElement) => (choice.checked = true));
 
   await page.getByRole('button', { name: 'Close' }).first().click();
   await expect(page.getByText('This commit will not be signed.')).toBeHidden();
