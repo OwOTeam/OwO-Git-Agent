@@ -2,8 +2,9 @@
 .paces { container: paces / inline-size; position: relative; display: grid; min-width: 0; color: var(--p-ink); }
 .paces :is(h3, p) { margin: 0; }
 /* One of the two parts is closed. Both stay on the page, so that it opens and closes smoothly */
-.paces__part { display: grid; grid-template-rows: 1fr; min-width: 0; transition: grid-template-rows var(--p-time) ease, opacity var(--p-time) ease, visibility var(--p-time); }
-.paces__part[inert] { grid-template-rows: 0fr; visibility: hidden; opacity: 0; }
+.paces__part { display: grid; grid-template-rows: 1fr; min-width: 0; transition: grid-template-rows var(--p-time) ease, opacity var(--p-time) ease; }
+/* Only what closes waits before it is hidden: what is hidden cannot take the keyboard */
+.paces__part[inert] { grid-template-rows: 0fr; visibility: hidden; opacity: 0; transition: grid-template-rows var(--p-time) ease, opacity var(--p-time) ease, visibility 0s var(--p-time); }
 .paces__part > * { min-width: 0; min-height: 0; overflow: hidden; }
 
 .pace-line { display: flex; gap: 12px; align-items: center; width: 100%; padding: 0 14px; border: 0; border-radius: var(--p-radius); background: none; box-shadow: inset 0 0 0 1px var(--p-line); color: inherit; font: inherit; font-size: var(--p-small); text-align: start; cursor: pointer; }

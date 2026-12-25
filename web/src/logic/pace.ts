@@ -14,6 +14,8 @@ const levels = (name: string) => JSON.parse(localStorage.getItem(name) ?? '{}') 
 
 /** How many rows are on the page. They say themselves what a message would say. */
 let rows = 0;
+/** Milliseconds. A page that has just been opened gets its row a little later than the numbers. */
+const ROW_COMES = 1_500;
 
 interface Choice {
   isOpen: boolean;
@@ -119,23 +121,26 @@ export function PaceWarnings() {
   const { data: plans } = usePlans();
   useEffect(() => {
     if (!plans) return;
-    // An alarm that comes back in the same period is no news.
-    const told = Object.fromEntries(Object.entries(levels(TOLD)).filter(([key]) => isPresent(key, clock())));
-    for (const place of placesOf(plans, clock())) {
-      const alarm = alarmOf(place);
-      if (!alarm || (told[alarm.key] ?? 0) >= alarm.level) continue;
-      told[alarm.key] = alarm.level;
-      if (rows > 0 && document.hasFocus()) continue;
-      const { plan, first } = place;
-      const name = [planName(plan), nameOf(first)].filter(Boolean).join(' · ');
-      notify({
-        tone: 'attention',
-        stays: true,
-        title: t('pace.warn', { name, out: when(first.pace.runs_out_at!), early: early(first.pace) }),
-        action: { label: t('pace.who'), run: () => openSettings('usage') },
-      });
-    }
-    localStorage.setItem(TOLD, JSON.stringify(told));
+    const timer = setTimeout(() => {
+      // An alarm that comes back in the same period is no news.
+      const told = Object.fromEntries(Object.entries(levels(TOLD)).filter(([key]) => isPresent(key, clock())));
+      for (const place of placesOf(plans, clock())) {
+        const alarm = alarmOf(place);
+        if (!alarm || (told[alarm.key] ?? 0) >= alarm.level) continue;
+        told[alarm.key] = alarm.level;
+        if (rows > 0 && document.hasFocus()) continue;
+        const { plan, first } = place;
+        const name = [planName(plan), nameOf(first)].filter(Boolean).join(' · ');
+        notify({
+          tone: 'attention',
+          stays: true,
+          title: t('pace.warn', { name, out: when(first.pace.runs_out_at!), early: early(first.pace) }),
+          action: { label: t('pace.who'), run: () => openSettings('usage') },
+        });
+      }
+      localStorage.setItem(TOLD, JSON.stringify(told));
+    }, ROW_COMES);
+    return () => clearTimeout(timer);
   }, [plans, notify, openSettings, nameOf, when, early, t]);
   return null;
 }
