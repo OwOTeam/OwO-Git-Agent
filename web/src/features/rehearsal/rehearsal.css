@@ -39,7 +39,7 @@
 
 @container (min-width: 34rem) { .stage-frame[data-files] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.4fr); } }
 /* Two names leave some room for what the commit is about */
-@container (max-width: 20rem) { .stage-name { max-width: 34%; } }
+@container (max-width: 20rem) { .stage-name { max-width: 30%; } }
 .rehearsal__play, .rehearsal__both { container-type: inline-size; }
 @media (forced-colors: active) { .stage-dot { background: CanvasText; } .stage-dot[data-marked] { background: Highlight; } }
 

@@ -95,8 +95,9 @@ test('an account without the right sees the rules, but no way to change them', a
   await expect(page.getByText('Not protected')).toHaveCount(0);
 });
 
-test('nobody can delete the default branch, so nobody is warned about it', async ({ page, world }) => {
+test('nobody can delete the default branch, so nobody is warned about it', async ({ page, world, outside }) => {
   const { repo } = shop(world);
+  outside.hub.rules.protected = [];
   await open(page, world, [repo]);
   await openRules(page);
   await expect(page.getByText('Everybody who can push may also force-push main. It is the default branch, so GitHub does not let anybody delete it.')).toBeVisible();
@@ -117,6 +118,7 @@ test('protected branches carry a mark in the list', async ({ page, world, outsid
 
   outside.hub.rules.silent = true;
   await page.reload();
+  await openView(page, 'Branches and backups');
   await expect(page.getByText('Could not find out which branches are protected.')).toBeVisible();
   await expect(marks).toHaveCount(0);
 });
@@ -129,7 +131,7 @@ test('says so if the plan has no such rules', async ({ page, world, outside, ui 
   await expect(page.getByPlaceholder('For example feat/new-idea').first()).toBeVisible();
   await expect(page.getByText('Could not find out which branches are protected.')).toHaveCount(0);
   await openRules(page);
-  await expect(page.getByRole('heading', { name: 'Private repositories need a paid GitHub plan for branch protection.' })).toBeVisible();
+  await expect(page.getByText('Private repositories need a paid GitHub plan for branch protection.', { exact: true })).toBeVisible();
   await check(page, `branch-rules-plan-${ui}`);
 });
 
