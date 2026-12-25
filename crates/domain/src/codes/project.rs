@@ -222,6 +222,16 @@ pub(super) const CODES: &[Code] = &[
         "The folder of the task holds files that Git ignores",
     ),
     code(
+        30_935,
+        "git_would_replace_ignored",
+        "Files that Git ignores would be replaced, and no backup has them",
+    ),
+    code(
+        30_936,
+        "git_would_delete_ignored",
+        "Files that Git ignores would be deleted, and no backup has them",
+    ),
+    code(
         30_307,
         "ai_sensitive_file",
         "The file may contain secrets and is not sent",

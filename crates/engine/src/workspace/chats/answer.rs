@@ -254,6 +254,7 @@ impl Turn<'_> {
                 ..rehearsal
             }))
         } else {
+            self.git.spares_ignored(&wish).await?;
             None
         };
         let question = Question::Git {

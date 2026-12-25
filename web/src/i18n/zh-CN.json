@@ -535,6 +535,8 @@
   "error.git_detached": "当前不在分支上，请先新建一个。",
   "error.git_diverged": "两边都有新提交，请选择合并或变基。",
   "error.git_would_overwrite": "未提交的改动会被覆盖，请先提交或收起来。",
+  "error.git_would_replace_ignored": "这一步会盖掉 Git 忽略的文件：{{detail}}。它们不在备份里。先改名或移到别处，再试一次。",
+  "error.git_would_delete_ignored": "这条命令会删掉 Git 忽略的文件：{{detail}}。它们不在备份里。真的不要了，可以在终端里自己运行。",
   "error.git_dirty": "有未提交的改动，请先提交或收起来。",
   "error.git_no_identity": "Git 还不知道你的名字，请设置 user.name 和 user.email。",
   "error.git_signing": "提交无法签名，请检查 GPG 或 SSH 签名密钥。",

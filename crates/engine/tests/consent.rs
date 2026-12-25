@@ -259,6 +259,39 @@ async fn secrets_are_asked_about_also_without_previews() {
 }
 
 #[tokio::test]
+async fn files_that_only_the_user_has_are_kept_also_without_previews() {
+    let all = Fixture::guarded().await;
+    all.holds("hold git add file.txt").await;
+    let repo = &all._kept.0;
+    repo.write(".gitignore", ".env\n");
+    repo.commit("rules");
+    repo.git(&["switch", "-q", "-c", "other"]);
+    repo.write(".env", "KEY=theirs\n");
+    repo.git(&["add", "--force", ".env"]);
+    repo.git(&["commit", "-q", "-m", "env"]);
+    repo.git(&["switch", "-q", "main"]);
+    repo.write(".env", "KEY=mine\n");
+    for on in [true, false] {
+        let mut settings = all.workspace.settings();
+        settings.rehearse.on = on;
+        all.workspace.save_settings(settings).unwrap();
+        for (args, says) in [
+            (&["switch", "other"][..], "would replace files"),
+            (&["clean", "-fdx"], "would delete files"),
+        ] {
+            let steps = all.now().steps.len();
+            let asked = wish(&repo.path, args);
+            let verdict = all.workspace.git_wish(&all.token(), asked).await;
+            let Verdict::No(why) = verdict.unwrap() else {
+                panic!("{args:?}");
+            };
+            assert!(why.contains(says) && why.contains(": .env."), "{why}");
+            assert_eq!(all.now().steps.len(), steps, "nobody was asked");
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_result_with_secrets_is_not_taken_over_unseen() {
     let all = begin_in("git add file.txt", true).await;
     all.until(State::Asking).await;

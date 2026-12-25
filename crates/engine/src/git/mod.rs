@@ -70,6 +70,9 @@ pub struct Git {
     cut_off: bool,
     /// `path` is only the history. The folder that belongs to it can be gone.
     history: bool,
+    /// The folder of the project, if this is a copy of it. Only there are the
+    /// files that Git ignores.
+    stands_for: Option<PathBuf>,
 }
 
 impl Git {
@@ -79,6 +82,7 @@ impl Git {
             index: None,
             cut_off: false,
             history: false,
+            stands_for: None,
         }
     }
 

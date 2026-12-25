@@ -24,6 +24,8 @@
 | `The user is still looking at a preview of this command.` | The wait was longer than your shell allows | Run exactly the same command again |
 | `fatal: …` with a reason, and nothing changed | The user said no, or the command would fail | Do not repeat it. Say what you wanted and ask |
 | `OwO! Git Agent does not answer, so nothing was changed.` | The program was closed | Stop and tell the user |
+| `This would replace files that Git ignores, …` | A file such as `.env` is only here, and the command would overwrite it | Ask the user to rename or move it. Do not do that yourself |
+| `This would delete files that Git ignores, …` | The same for `git clean -x` and `git worktree remove` | Name only what you made yourself, or ask the user |
 | A push fails with `push-is-off` in the address | Pushing is off for this task | Leave the commits local and say so |
 
 - Do not call Git by its full path, change `PATH`, set aliases or write a script to avoid the preview. The user has

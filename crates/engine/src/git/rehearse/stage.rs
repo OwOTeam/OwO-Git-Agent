@@ -17,6 +17,27 @@ pub struct Stage {
 }
 
 impl Stage {
+    /// How the files were, as a snapshot.
+    pub(super) fn files(&self) -> &str {
+        &self.files
+    }
+
+    /// Where the copy has gone, from commit to commit.
+    pub(super) async fn visited(&self) -> Result<Vec<(String, String)>> {
+        let log = self.git.path().join(".git/logs/HEAD");
+        let log = tokio::fs::read_to_string(log).await.unwrap_or_default();
+        let nothing = self.git.empty_tree().await?;
+        let or_nothing = |id: &str| match id.bytes().all(|byte| byte == b'0') {
+            true => nothing.clone(),
+            false => id.to_owned(),
+        };
+        let steps = log.lines().filter_map(|line| {
+            let (from, rest) = line.split_once(' ')?;
+            Some((or_nothing(from), or_nothing(rest.split(' ').next()?)))
+        });
+        Ok(steps.collect())
+    }
+
     /// As a text, because Git writes it into its messages.
     pub fn path(&self) -> String {
         self.git.path().to_string_lossy().into_owned()

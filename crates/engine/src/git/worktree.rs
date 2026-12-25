@@ -16,6 +16,15 @@ impl Git {
         Ok(folders.map(PathBuf::from).collect())
     }
 
+    /// The further folder that somebody at `from` means. Git also takes the end
+    /// of its path.
+    pub(super) async fn worktree_named(&self, from: &Path, name: &str) -> Result<Option<PathBuf>> {
+        let named = real(&self.path().join(from).join(name));
+        let known = self.worktrees().await?.into_iter().skip(1);
+        let is_it = |folder: &PathBuf| real(folder) == named || folder.ends_with(name);
+        Ok(known.into_iter().find(is_it))
+    }
+
     /// Checks out a new branch in a folder of its own, from the last commit.
     pub async fn add_worktree(&self, folder: &Path, branch: &str) -> Result<()> {
         if let Some(parent) = folder.parent() {

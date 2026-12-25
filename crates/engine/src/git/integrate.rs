@@ -68,9 +68,20 @@ pub enum OperationStep {
 
 /// Rehearsals write their objects into a folder that is deleted afterwards,
 /// so looking at a preview does not grow the repository.
-struct Scratch {
+pub(super) struct Scratch {
     folder: tempfile::TempDir,
     objects: String,
+}
+
+impl Scratch {
+    pub(super) fn env(&self) -> [(&'static str, &str); 2] {
+        // Made from a text by `scratch`, so it is one.
+        let folder = self.folder.path().to_str().unwrap_or_default();
+        [
+            ("GIT_OBJECT_DIRECTORY", folder),
+            ("GIT_ALTERNATE_OBJECT_DIRECTORIES", &self.objects),
+        ]
+    }
 }
 
 impl Git {
@@ -85,6 +96,16 @@ impl Git {
         let published = ahead - self.count(&[&ours, "--not", &theirs, "--remotes"]).await?;
         let local_merges = self.count(&["--merges", &ours, "--not", &theirs]).await?;
 
+        // If neither way is possible, there is nothing to compare.
+        if behind > 0
+            && let Err(error) = self.spare_integrating(source, Strategy::Merge).await
+            && self
+                .spare_integrating(source, Strategy::Rebase)
+                .await
+                .is_err()
+        {
+            return Err(error);
+        }
         let scratch = self.scratch().await?;
         let diverged = ahead > 0 && behind > 0;
         let merge_conflicts = if diverged && base.is_some() {
@@ -142,7 +163,7 @@ impl Git {
         })
     }
 
-    async fn count(&self, revisions: &[&str]) -> Result<u32> {
+    pub(super) async fn count(&self, revisions: &[&str]) -> Result<u32> {
         let mut args = vec!["rev-list", "--count"];
         args.extend(revisions);
         let line = self.line(&args).await?;
@@ -152,7 +173,7 @@ impl Git {
 
     /// The commits `git rebase` would pick, oldest first. Merges are dropped,
     /// and so are changes the other side already contains.
-    async fn commits_to_replay(&self, ours: &str, theirs: &str) -> Result<Vec<String>> {
+    pub(super) async fn commits_to_replay(&self, ours: &str, theirs: &str) -> Result<Vec<String>> {
         let range = format!("{theirs}...{ours}");
         let args = [
             "rev-list",
@@ -197,7 +218,7 @@ impl Git {
 
     /// Merges two commits or trees in memory. Returns the resulting tree and
     /// the conflicted files.
-    async fn rehearse(
+    pub(super) async fn rehearse(
         &self,
         scratch: &Scratch,
         ours: &str,
@@ -214,12 +235,9 @@ impl Git {
         ];
         args.extend(base.as_deref());
         args.extend([ours, theirs]);
-        let folder = scratch.folder.path().to_string_lossy();
-        let env = [
-            ("GIT_OBJECT_DIRECTORY", folder.as_ref()),
-            ("GIT_ALTERNATE_OBJECT_DIRECTORIES", scratch.objects.as_str()),
-        ];
-        let output = self.execute(&args, None, &env, Network::None).await?;
+        let output = self
+            .execute(&args, None, &scratch.env(), Network::None)
+            .await?;
         // 0 means clean and 1 means conflicts. Anything else is a failure.
         if !matches!(output.status.code(), Some(0 | 1)) {
             return Err(failure(&output));
@@ -232,7 +250,7 @@ impl Git {
         Ok((tree, files))
     }
 
-    async fn scratch(&self) -> Result<Scratch> {
+    pub(super) async fn scratch(&self) -> Result<Scratch> {
         let objects = self.line(&["rev-parse", "--git-path", "objects"]).await?;
         let objects = self.path().join(Path::new(&objects));
         Ok(Scratch {
@@ -278,6 +296,7 @@ impl Git {
             Strategy::Merge => ("merge", vec!["merge", "--no-edit", "--no-ff", "--quiet"]),
             Strategy::Rebase => ("rebase", vec!["rebase", "--quiet"]),
         };
+        self.spare_integrating(source, strategy).await?;
         self.backup(action).await?;
         if autostash {
             args.push("--autostash");
@@ -311,6 +330,7 @@ impl Git {
             OperationStep::Skip => "--skip",
             OperationStep::Abort => "--abort",
         };
+        self.spare_stepping(operation.kind, step).await?;
         match (operation.kind, step) {
             (OperationKind::Merge, _) => {}
             // The commits that were moved so far, with the conflicts resolved in them.

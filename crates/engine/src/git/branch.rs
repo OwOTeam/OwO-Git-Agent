@@ -4,6 +4,7 @@ use owo_git_domain::history::{
     BRANCH_FORMAT, Branch, STASH_FORMAT, Stash, parse_branches, parse_stashes,
 };
 
+use super::spare::Writes;
 use super::{Git, Integration};
 use crate::error::{EngineError, Result};
 
@@ -42,6 +43,9 @@ impl Git {
             Err(_) if self.head().await.is_none() => {}
             Err(error) => return Err(error.clone()),
         }
+        if let Ok(start) = &start {
+            self.spare_moving_to(start).await?;
+        }
         self.backup_loose(start.as_deref().ok()).await?;
         self.run(&args).await?;
         Ok(())
@@ -59,20 +63,26 @@ impl Git {
     /// used, and created if it does not exist.
     pub async fn switch(&self, name: &str, remote: bool) -> Result<()> {
         check_revision(name)?;
+        let mut args = vec!["switch", "--no-guess", name];
+        let mut target = format!("refs/heads/{name}");
+        if remote {
+            let (_, local) = name
+                .split_once('/')
+                .ok_or_else(|| EngineError::new("git_unknown_revision", name))?;
+            target = format!("refs/heads/{local}");
+            if self.resolve(&target).await.is_ok() {
+                args = vec!["switch", "--no-guess", local];
+            } else {
+                args = vec!["switch", "--track", name];
+                target = format!("refs/remotes/{name}");
+            }
+        }
+        // Git says it best if there is no such branch.
+        if let Ok(target) = self.resolve(&target).await {
+            self.spare_moving_to(&target).await?;
+        }
         self.backup_loose(None).await?;
-        if !remote {
-            self.run(&["switch", "--no-guess", name]).await?;
-            return Ok(());
-        }
-        let (_, local) = name
-            .split_once('/')
-            .ok_or_else(|| EngineError::new("git_unknown_revision", name))?;
-        let exists = self.resolve(&format!("refs/heads/{local}")).await.is_ok();
-        if exists {
-            self.run(&["switch", "--no-guess", local]).await?;
-        } else {
-            self.run(&["switch", "--track", name]).await?;
-        }
+        self.run(&args).await?;
         Ok(())
     }
 
@@ -93,6 +103,11 @@ impl Git {
     }
 
     pub async fn stash(&self, message: &str) -> Result<()> {
+        // Git puts everything back to the last commit, also what is staged as
+        // deleted and still here.
+        if self.head().await.is_some() {
+            self.spare(&[Writes::All("HEAD")]).await?;
+        }
         let before = self.stashes().await?.len();
         let mut args = vec!["stash", "push", "--include-untracked"];
         if !message.trim().is_empty() {
@@ -109,6 +124,8 @@ impl Git {
     /// Brings a stash back. It is only removed when it applied cleanly.
     pub async fn unstash(&self, index: u32) -> Result<Integration> {
         let name = format!("stash@{{{index}}}");
+        let id = self.resolve(&name).await?;
+        self.spare(&[Writes::Commits(&[id])]).await?;
         let mut result = self.run(&["stash", "pop", "--index", &name]).await;
         if result.is_err() && self.status().await?.conflicts.is_empty() {
             // `--index` fails if the staged part no longer fits. The content

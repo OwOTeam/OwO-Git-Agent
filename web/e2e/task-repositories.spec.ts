@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
@@ -191,3 +191,24 @@ test('ignored files are named before a task is taken back, and again if there ar
   await expect(page.getByText('Everything is as before the task')).toBeVisible();
   expect(existsSync(folder)).toBe(false);
 });
+
+for (const language of ['zh-CN', 'de'] as const) {
+  const words = JSON.parse(readFileSync(join(import.meta.dirname, `../src/i18n/${language}.json`), 'utf8')) as Record<string, string>;
+  test(`the questions about ignored files fit: ${language}`, async ({ page, world, ui }) => {
+    const { folder } = await ready(page, world, '.env\n*.log\n');
+    for (let at = 10; at < 32; at += 1) writeFileSync(join(folder, `${at}.log`), '1\n');
+    await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), language });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await page.locator('[data-tour~="view-tasks"]:visible').first().click();
+    for (const [does, title] of [['accept', 'ignored_title'], ['discard', 'discard_title']] as const) {
+      await page.setViewportSize({ width: 1360, height: 860 });
+      await page.getByRole('button', { name: words[`task.${does}`], exact: true }).click();
+      const question = page.getByRole('dialog', { name: words[`task.${title}`] });
+      await expect(question.getByRole('listitem').filter({ hasText: words['task.ignored_more']!.replace('{{count}}', '2') })).toHaveCount(1);
+      await look(page, `${ui}-task-ignored-${does}-${language}`);
+      await question.getByRole('button', { name: words['common.cancel'], exact: true }).click();
+      await expect(question).toHaveCount(0);
+    }
+  });
+}

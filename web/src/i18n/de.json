@@ -535,6 +535,8 @@
   "error.git_detached": "Du bist auf keinem Branch. Lege zuerst einen an.",
   "error.git_diverged": "Beide Seiten haben neue Commits. Entscheide dich zwischen Merge und Rebase.",
   "error.git_would_overwrite": "Deine nicht committeten Änderungen würden überschrieben. Committe sie zuerst oder lege sie beiseite.",
+  "error.git_would_replace_ignored": "Das würde Dateien ersetzen, die Git ignoriert: {{detail}}. Sie sind in keiner Sicherung. Benenne sie um oder verschiebe sie, und versuch es dann noch einmal.",
+  "error.git_would_delete_ignored": "Dieser Befehl würde Dateien löschen, die Git ignoriert: {{detail}}. Sie sind in keiner Sicherung. Brauchst du sie wirklich nicht, führe ihn selbst im Terminal aus.",
   "error.git_dirty": "Du hast nicht committete Änderungen. Committe sie zuerst oder lege sie beiseite.",
   "error.git_no_identity": "Git kennt deinen Namen noch nicht. Setze user.name und user.email.",
   "error.git_signing": "Der Commit konnte nicht signiert werden. Prüfe deinen GPG- oder SSH-Signaturschlüssel.",

@@ -8,6 +8,7 @@ use owo_git_domain::git_command::{Operation, parts};
 use owo_git_domain::trial;
 use sha2::{Digest, Sha256};
 
+use super::ignored::reaches_files;
 use crate::error::Result;
 use crate::git::Git;
 
@@ -161,6 +162,10 @@ impl Git {
                 "--full-index",
                 "--unified=0",
             ]);
+        }
+        if reaches_files(operation) {
+            // A new one can be in the way by now.
+            note(self.only_here().await?.join("\0").as_bytes());
         }
         if operation == Operation::Pull {
             // What is there by now comes along, too.

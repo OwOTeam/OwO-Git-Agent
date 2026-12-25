@@ -1,6 +1,7 @@
 //! An agent wants to change something with Git. The user sees beforehand what
 //! will happen, and decides.
 
+use std::borrow::Cow;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -28,7 +29,7 @@ pub enum Verdict {
         checked: bool,
     },
     /// The reason is for the agent.
-    No(&'static str),
+    No(Cow<'static, str>),
     /// The user has not decided yet.
     Wait,
 }
@@ -48,12 +49,10 @@ impl Workspace {
         let owed = live.settle(&wish.args);
         let task = live.task();
         if task.permission == Permission::Plan {
-            return Ok(Verdict::No(
-                "This task only makes a plan. Nothing may be changed.",
-            ));
+            return Ok(no("This task only makes a plan. Nothing may be changed."));
         }
         if operation == Operation::Push && !task.push {
-            return Ok(Verdict::No("The user does not allow pushing in this task."));
+            return Ok(no("The user does not allow pushing in this task."));
         }
         let folder = match &task.tree {
             Some(tree) => tree.folder.clone(),
@@ -66,7 +65,7 @@ impl Workspace {
         let here = inside.is_some();
         let folder = inside.as_ref().unwrap_or(&wish.folder);
         if git.reach(folder, &wish.args).await? == Reach::GitFolder {
-            return Ok(Verdict::No(IN_GIT_FOLDER));
+            return Ok(no(IN_GIT_FOLDER));
         }
         let operation = git.operation_of(&wish.args, operation).await;
         // Secrets are a reason to ask even if the user does not want to be asked
@@ -78,10 +77,13 @@ impl Workspace {
         };
         if owed || secrets.is_some() || (here && self.settings().rehearse.wants(operation)) {
             let ask = self.ask_about_wish(&live, &git, operation, &wish, (here, secrets));
-            let verdict = ask.await?;
-            if !matches!(verdict, Verdict::Go { .. }) {
-                return Ok(verdict);
+            match ask.await {
+                Err(error) if error.spares_ignored() => return Ok(keeps(&error)),
+                Ok(Verdict::Go { .. }) => {}
+                other => return other,
             }
+        } else if let Err(error) = git.spares_ignored(&wish).await {
+            return Ok(keeps(&error));
         }
         if here {
             git.keep_before(operation, &wish.args).await?;
@@ -138,7 +140,7 @@ impl Workspace {
                             Some(allowed)
                         }
                         // The task was stopped.
-                        Ok(Err(_)) => return Ok(Verdict::No("The user stopped the task.")),
+                        Ok(Err(_)) => return Ok(no("The user stopped the task.")),
                         Err(_) => None,
                     }
                 }
@@ -183,11 +185,32 @@ impl Workspace {
     }
 }
 
+fn no(why: &'static str) -> Verdict {
+    Verdict::No(Cow::Borrowed(why))
+}
+
+/// Files that Git ignores would be lost. The agent hears which ones, and what
+/// it can do instead.
+fn keeps(error: &EngineError) -> Verdict {
+    let names = &error.detail;
+    Verdict::No(Cow::Owned(if error.code == "git_would_delete_ignored" {
+        format!(
+            "This would delete files that Git ignores, and no backup has them: {names}. \
+             Name only what may go, or ask the user, who can run it in a terminal."
+        )
+    } else {
+        format!(
+            "This would replace files that Git ignores, and no backup has them: {names}. \
+             Ask the user to rename or move them first."
+        )
+    }))
+}
+
 fn verdict(allowed: bool) -> Verdict {
     if allowed {
         Verdict::Go { checked: true }
     } else {
-        Verdict::No("The user looked at the preview and said no. Do not try another way.")
+        no("The user looked at the preview and said no. Do not try another way.")
     }
 }
 

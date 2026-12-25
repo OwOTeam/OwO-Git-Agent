@@ -535,6 +535,8 @@
   "error.git_detached": "You are not on a branch. Create one first.",
   "error.git_diverged": "Both sides have new commits. Decide between merge and rebase.",
   "error.git_would_overwrite": "Your uncommitted changes would be overwritten. Commit them or put them aside first.",
+  "error.git_would_replace_ignored": "This would replace files that Git ignores: {{detail}}. They are in no backup. Rename or move them first, then try again.",
+  "error.git_would_delete_ignored": "This command would delete files that Git ignores: {{detail}}. They are in no backup. If you really don’t need them, run it in a terminal yourself.",
   "error.git_dirty": "You have uncommitted changes. Commit them or put them aside first.",
   "error.git_no_identity": "Git does not know your name yet. Set user.name and user.email.",
   "error.git_signing": "The commit could not be signed. Check your GPG or SSH signing key.",

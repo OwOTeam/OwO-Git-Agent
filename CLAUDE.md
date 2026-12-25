@@ -168,6 +168,7 @@ Git 和服务：
 - 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。换个视图也要保留的，用 `lib/kept.ts` 的 `useKept`，它会自己登记。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 - 改项目设置只用 `changeProject`，改全局设置只用 `saveSettings`，并且只传改了的字段：它们先读最新的再写。整条写回会把别的窗口刚收回的许可又写成允许。
+- 会写文件的新 Git 操作，在备份之前先调用 `Git::spare`，说明会写哪些文件，否则 Git 会默默盖掉被忽略的 `.env`。同时在 `tests/spare.rs` 加一条。
 - 改写项目里已有的文件只用 `Git::write_file`，不要用 `tokio::fs::write`：它先清空再写，硬盘满了原文就没了。
 
 错误码：先在 `crates/domain/src/codes/` 登记（按首位数字分文件），再在三份译文里加 `error.<名称>`，否则测试失败。

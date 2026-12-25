@@ -107,3 +107,21 @@ async fn a_worktree_comes_and_goes() {
     git.remove_worktree(&repo.path).await.unwrap();
     assert!(repo.path.is_dir());
 }
+
+/// What is ignored by now is not in the backup, so its content goes aside.
+#[tokio::test]
+async fn a_file_that_became_ignored_is_not_lost_when_taking_back() {
+    let repo = TestRepo::new();
+    let git = repo.engine();
+    let beginning = git.begin("t1").await.unwrap();
+    repo.write(".gitignore", "file.txt\n");
+    repo.git(&["rm", "-q", "--cached", "file.txt"]);
+    repo.commit("ignore it");
+    repo.write("file.txt", "written later\n");
+    git.take_back(&beginning).await.unwrap();
+    assert_eq!(repo.read("file.txt"), "a\nb\nc\n");
+    let trash = std::fs::read_dir(repo.path.join(".git/owo-trash")).unwrap();
+    let mut kept = trash.map(|entry| entry.unwrap().path().join("file.txt"));
+    let kept = kept.find(|file| file.is_file()).unwrap();
+    assert_eq!(std::fs::read_to_string(kept).unwrap(), "written later\n");
+}

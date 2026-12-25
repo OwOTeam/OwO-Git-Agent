@@ -26,6 +26,16 @@ fn messages_are_the_real_ones() {
             "{message}"
         );
     }
+    let wishes = include_str!("../../engine/src/workspace/tasks/wishes.rs");
+    for message in [
+        "This would replace files that Git ignores, ",
+        "This would delete files that Git ignores, ",
+    ] {
+        assert!(
+            wishes.contains(message) && GIT.contains(message),
+            "{message}"
+        );
+    }
     let bridge = include_str!("../src/bridge.rs");
     let codes = include_str!("../../domain/src/codes/project.rs");
     for (source, message) in [
