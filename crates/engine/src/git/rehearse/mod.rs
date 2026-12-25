@@ -9,6 +9,7 @@
 mod basis;
 mod contact;
 mod copy;
+mod ignored;
 mod moment;
 mod paths;
 mod seal;
@@ -79,6 +80,9 @@ impl Git {
         let own_settings = options.iter().any(|word| {
             matches!(word.as_str(), "-c" | "--config-env") || word.starts_with("--config-env=")
         });
+        if name == "worktree" {
+            self.spare_worktree(&inside, rest).await?;
+        }
         let programs = name.starts_with('!')
             || matches!(name, "filter-branch" | "bisect" | "submodule" | "worktree");
         let starts = |word: &String| {
@@ -118,6 +122,10 @@ impl Git {
             }
             _ => {}
         }
+        let deleted = match name {
+            "clean" => self.cleaned(&inside, rest).await?,
+            _ => Vec::new(),
+        };
         // A pull is a fetch, and then a merge or a rebase of what came.
         let mut start = before.clone();
         if operation == Effect::Does(Operation::Pull) {
@@ -143,6 +151,7 @@ impl Git {
         let at = stage.git.below(&inside);
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let quiet = [("GIT_LITERAL_PATHSPECS", "0")];
+        let since = stage.visited().await?.len();
         let sealed = stage.git.seal().await?;
         let output = at
             .execute(&words, Some(&wish.input), &quiet, Network::None)
@@ -151,8 +160,10 @@ impl Git {
             tracing::warn!("a rehearsal has changed how Git works in its copy");
             return Ok(Some(still("unfamiliar")));
         }
+        self.spare_from(&stage, name, since).await?;
         let after = stage.git.moment().await?;
         let mut rehearsal = self.outcome(stage, &before, after).await?;
+        rehearsal = ignored::with_deleted(rehearsal, deleted);
         if !output.status.success() && rehearsal.conflicts.is_empty() {
             let failure = super::run::failure(&output);
             rehearsal.fails = Some(failure.detail.replace(&there, &here));

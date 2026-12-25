@@ -4,6 +4,7 @@
 pub mod asking;
 pub mod hosted;
 pub mod hub;
+pub mod ignored;
 pub mod pack;
 pub mod server;
 #[cfg(unix)]

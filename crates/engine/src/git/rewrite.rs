@@ -4,6 +4,7 @@ use owo_git_domain::history::{Commit, LOG_FORMAT, parse_log};
 use owo_git_domain::tidy::{TidyError, TidyStep, Todo, plan};
 use serde::{Deserialize, Serialize};
 
+use super::spare::Writes;
 use super::{Git, Integration};
 use crate::error::{EngineError, Result};
 
@@ -46,6 +47,12 @@ impl Git {
     async fn repeat(&self, command: &str, revision: &str) -> Result<Integration> {
         let detail = self.commit_detail(revision).await?;
         self.refuse_during_operation().await?;
+        let commits = [detail.commit.id.clone()];
+        self.spare(&[match command {
+            "revert" => Writes::Backwards(&commits),
+            _ => Writes::Commits(&commits),
+        }])
+        .await?;
         self.backup(command).await?;
         let mut args = vec![command];
         if command == "revert" {
@@ -70,6 +77,9 @@ impl Git {
     pub async fn reset(&self, revision: &str, mode: ResetMode) -> Result<()> {
         let target = self.resolve(revision).await?;
         self.refuse_during_operation().await?;
+        if mode == ResetMode::Hard {
+            self.spare(&[Writes::All(&target)]).await?;
+        }
         self.backup("reset").await?;
         let flag = match mode {
             ResetMode::Soft => "--soft",
@@ -163,6 +173,20 @@ impl Git {
             self.store_text(&list).await?
         );
         let env = [("GIT_SEQUENCE_EDITOR", editor.as_str())];
+        // Git passes over the first commits that stay as they are.
+        let same = todos.iter().zip(&ids);
+        let same = same.take_while(|(todo, id)| matches!(todo, Todo::Pick(it) if it == *id));
+        let same = same.count();
+        let first = known.commits[0].parents.first();
+        let start = same.checked_sub(1).map(|at| &ids[at]).or(first);
+        let mut writes = vec![Writes::Commits(&ids[same..])];
+        if same < ids.len() {
+            writes.extend(start.map(|start| Writes::Between(head, start)));
+        }
+        if autostash {
+            writes.push(Writes::All(head));
+        }
+        self.spare(&writes).await?;
         self.backup("tidy").await?;
         let mut args = vec!["rebase", "--interactive", "--quiet", "--no-autosquash"];
         if autostash {

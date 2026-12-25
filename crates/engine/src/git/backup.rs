@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use super::Git;
 use super::inspect::read_line;
+use super::spare::Writes;
 use crate::error::{EngineError, Result};
 
 const PREFIX: &str = "refs/owo-backup/";
@@ -185,6 +186,8 @@ impl Git {
         }
         match backup.action.as_str() {
             "discard" | "stash" => {
+                let kept = [backup.commit.clone()];
+                self.spare(&[Writes::Commits(&kept)]).await?;
                 self.run(&["stash", "apply", &backup.commit]).await?;
             }
             "delete" => self.branch_for(backup.branch, &backup.commit).await?,
@@ -207,6 +210,7 @@ impl Git {
                     }
                     return Err(EngineError::new("backup_other_branch", backup.branch));
                 }
+                self.spare_moving_to(&backup.commit).await?;
                 let before = self.head().await;
                 // `--keep` stops instead of overwriting uncommitted work.
                 self.run(&["reset", "--keep", &backup.commit])

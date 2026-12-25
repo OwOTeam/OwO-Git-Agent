@@ -45,7 +45,7 @@
 
 ## 先演练，再执行
 
-会改动仓库的操作，界面先调用 `POST /projects/{id}/forecast`。它在副本里试一遍，返回会变成什么样，以及代表当前状态的 `seen`。用户同意后，执行的请求带上 `X-Rehearsed: <seen>`；期间分支、标签、储藏或改动的文件清单变了，就返回 `git_state_changed`，什么也不做，需要重新演练。不带这个请求头时不核对。哪些操作支持它，看契约里引用了 `Rehearsed` 的那些。
+会改动仓库的操作，界面先调用 `POST /projects/{id}/forecast`。它在副本里试一遍，返回会变成什么样，以及代表当前状态的 `seen`。用户同意后，执行的请求带上 `X-Rehearsed: <seen>`；期间分支、标签、储藏或改动的文件清单变了，就返回 `git_state_changed`，什么也不做，需要重新演练。不带这个请求头时不核对。会盖掉被 Git 忽略的文件时，预演和执行都返回 `git_would_replace_ignored`，`details` 里是文件名，什么也不做；内容相同的不算。哪些操作支持它，看契约里引用了 `Rehearsed` 的那些。
 
 ## 分页
 

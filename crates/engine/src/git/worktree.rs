@@ -44,6 +44,15 @@ impl Git {
         Ok(all.into_iter().map(|one| one.path.into()).collect())
     }
 
+    /// The further folder that somebody at `from` means. Git also takes the end
+    /// of its path.
+    pub(super) async fn worktree_named(&self, from: &Path, name: &str) -> Result<Option<PathBuf>> {
+        let named = real(&self.path().join(from).join(name));
+        let known = self.worktrees().await?.into_iter().skip(1);
+        let is_it = |folder: &PathBuf| real(folder) == named || folder.ends_with(name);
+        Ok(known.into_iter().find(is_it))
+    }
+
     /// The branch that everybody starts from: the one that the remote names, or
     /// else `main` or `master`. `None` if nobody can say.
     pub async fn usual_branch(&self) -> Option<String> {

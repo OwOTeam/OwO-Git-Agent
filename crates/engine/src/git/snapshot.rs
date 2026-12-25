@@ -160,6 +160,10 @@ impl Git {
             if file.kind == 'A' {
                 new.push(file.path);
             } else {
+                // Git ignores it by now, so the backup does not have it.
+                if file.kind == 'D' && self.inside(&file.path)?.is_file() {
+                    new.push(file.path.clone());
+                }
                 back.push(file.path);
             }
         }

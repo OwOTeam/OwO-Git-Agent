@@ -51,7 +51,10 @@ impl Git {
     /// `files` is a snapshot, and `now` says where all branches point.
     pub(super) async fn copy_to(&self, folder: &Path, files: &str, now: &Moment) -> Result<Git> {
         tokio::fs::create_dir_all(folder).await?;
-        let copy = Git::cut_off(folder);
+        let copy = Git {
+            stands_for: Some(self.path().to_owned()),
+            ..Git::cut_off(folder)
+        };
         let format = self.line(&["rev-parse", "--show-object-format"]).await?;
         copy.run(&["init", "--quiet", &format!("--object-format={format}")])
             .await?;

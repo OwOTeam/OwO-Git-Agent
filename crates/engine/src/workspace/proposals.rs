@@ -116,6 +116,7 @@ impl Workspace {
             };
             Some(Box::new(rehearsal.revealed()))
         } else {
+            git.spares_ignored(wish).await?;
             None
         };
         Ok(Seen {

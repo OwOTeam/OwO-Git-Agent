@@ -60,6 +60,9 @@ impl Git {
 
     /// Moves the current branch to where its remote branch is known to be.
     pub async fn forward(&self) -> Result<()> {
+        if let Ok(target) = self.resolve("@{upstream}").await {
+            self.spare_moving_to(&target).await?;
+        }
         self.backup("pull").await?;
         self.run(&["merge", "--ff-only", "--quiet", "@{upstream}"])
             .await?;
