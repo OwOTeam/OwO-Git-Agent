@@ -5,6 +5,8 @@
 .queue__item p, .queue__foot p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .queue__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: start; }
 .queue__head code { min-width: 0; font-family: var(--p-mono); font-weight: 600; overflow-wrap: anywhere; }
+/* `--` and names of options stay in one piece where there is room. */
+.queue__head code > span { display: inline-block; max-width: 100%; }
 .queue__foot { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; justify-content: space-between; min-height: var(--p-control-height); }
 .queue__foot > p { flex: 1 1 10rem; }
 .queue__acts { display: flex; gap: 4px; }

@@ -1,4 +1,5 @@
 import { ArrowUpToLine, ListOrdered, Pause, Play, Square, X } from 'lucide-react';
+import { Fragment } from 'react';
 import type { QueueEntry, QueueState } from '../../api/queue';
 import { useI18n } from '../../i18n';
 import { hasStarted, runs, useQueue, useQueueCourse } from '../../logic/queue';
@@ -64,7 +65,14 @@ function Item({ entry, queue, first }: { entry: QueueEntry; queue: ReturnType<ty
   return (
     <li className="queue__item">
       <div className="queue__head">
-        <code data-copyable>{command}</code>
+        <code data-copyable>
+          {command.split(' ').map((word, at) => (
+            <Fragment key={at}>
+              {at > 0 && ' '}
+              <span>{word}</span>
+            </Fragment>
+          ))}
+        </code>
         <Tag {...LOOKS[state]}>{t(`queue.${state}`)}</Tag>
       </div>
       <p className={names.muted} title={entry.folder}>
