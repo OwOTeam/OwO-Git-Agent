@@ -77,6 +77,23 @@ async fn preview_recommends_by_situation() {
 }
 
 #[tokio::test]
+async fn a_conflict_with_the_remote_names_its_branch() {
+    let repo = TestRepo::new();
+    let remote = repo.with_remote();
+    // A clone has this one. It stands for the main branch, and is not a branch.
+    repo.git(&["remote", "set-head", "origin", "main"]);
+    repo.colleague_pushes(&remote, "file.txt", "a\nTHEIRS\nc\n", "theirs");
+    repo.write("file.txt", "a\nMINE\nc\n");
+    repo.commit("mine");
+    repo.git(&["fetch", "-q"]);
+    let git = repo.engine();
+    let merged = git.integrate("origin/main", Strategy::Merge, false).await;
+    assert_eq!(merged.unwrap(), Integration::Conflicts);
+    let theirs = git.conflicts().await.unwrap().theirs;
+    assert_eq!(theirs.name.as_deref(), Some("origin/main"));
+}
+
+#[tokio::test]
 async fn merge_conflict_can_be_resolved_and_undone() {
     let repo = TestRepo::diverged();
     let git = repo.engine();

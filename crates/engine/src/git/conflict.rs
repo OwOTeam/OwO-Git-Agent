@@ -7,6 +7,7 @@ use owo_git_domain::conflict::{
 };
 use owo_git_domain::diff::{fingerprint, is_binary};
 use owo_git_domain::history::Commit;
+use owo_git_domain::labels::LabelKind;
 use owo_git_domain::status::{ConflictEntry, ConflictKind};
 use serde::{Deserialize, Serialize};
 
@@ -145,16 +146,9 @@ impl Git {
         {
             return Some(branch);
         }
-        let points_at = format!("--points-at={commit}");
-        let args = [
-            "for-each-ref",
-            "--format=%(refname:short)",
-            &points_at,
-            "refs/heads",
-            "refs/remotes",
-        ];
-        let names = self.line(&args).await.ok()?;
-        names.lines().next().map(str::to_owned)
+        let mut labels = self.labels(commit).await.ok()?.into_iter();
+        let branch = labels.find(|label| label.kind != LabelKind::Tag);
+        branch.map(|label| label.name)
     }
 
     pub async fn conflict_file(&self, path: &str) -> Result<ConflictFile> {
