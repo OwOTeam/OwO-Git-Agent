@@ -177,7 +177,8 @@ test('one search finds cards wherever they are', async ({ page, world, ui }) => 
   await page.keyboard.press('ControlOrMeta+f');
   await expect(find(page)).toBeFocused();
   await page.keyboard.type('stage:pla');
-  await expect(page.getByRole('option')).toHaveText([/Column\s*Planned\s*4/]);
+  // The lists for the order and the groups have options, too.
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText([/Column\s*Planned\s*4/]);
   await check(page, `${ui}-find-proposals`);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');

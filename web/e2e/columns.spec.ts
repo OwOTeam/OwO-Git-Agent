@@ -57,9 +57,10 @@ test('work waits to be checked, and what is over goes into the archive', async (
   // The archive is folded up and says how much is in it.
   await expect(archive).toContainText('Archive 1');
   await expect(card(archive, 'Mail service')).toBeHidden();
-  // The page must not scroll between pressing and moving: then the card below would be taken.
-  await archive.scrollIntoViewIfNeeded();
-  await card(lane(page, 'Done'), 'User list').dragTo(archive);
+  // It comes up a little as soon as a card is held, so its place is only known then.
+  await hold(page, card(lane(page, 'Done'), 'User list'), archive);
+  await archive.hover();
+  await page.mouse.up();
   await expect(archive).toContainText('Archive 2');
   await expect(page.getByText('Put “User list” into the archive')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).last().click();

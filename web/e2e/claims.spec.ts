@@ -185,7 +185,7 @@ for (const { language, scheme, width, tab, claim } of LOOKS) {
     const repo = shop(world);
     await open(page, world, [repo]);
     const { projects } = await call(page, 'GET', '/projects');
-    const { cards } = await call(page, 'GET', `/projects/${projects[0].id}/board`);
+    const { cards } = await call(page, 'POST', `/projects/${projects[0].id}/board/scan`, {});
     const { id } = cards.find(({ title }: { title: string }) => title === 'Paging');
     for (const wish of [{ agent: 'claude', talk: 'a' }, { agent: 'codex', talk: 'c' }]) {
       await call(page, 'PUT', `/projects/${projects[0].id}/board/cards/${id}/claim`, { ...wish, claimed: true });
