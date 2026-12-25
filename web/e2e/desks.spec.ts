@@ -161,7 +161,7 @@ for (const { language, scheme, width } of LOOKS) {
     await expect(page.getByRole('article')).toHaveCount(7);
     const name = (part: string) => `desks-${part}-${ui}-${language}-${scheme}-${width}`;
     await check(page, name('page'));
-    if (language === 'zh-CN') await expect(needs(page)).toContainText(/等了 2\d 分钟/);
+    if (language === 'zh-CN') await expect(page.locator('.desk-needs')).toContainText(/等了 2\d 分钟/);
     if (width < 640) {
       // Whoever belongs to nobody stands at the edge, like the one that leads.
       const left = async (title: string) => (await desk(page, title).boundingBox())!.x;
