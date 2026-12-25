@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { CardSource, Project, TalkPage } from '../api/types';
 import { useI18n } from '../i18n';
+import { toClipboard } from '../lib/clipboard';
 import { reaches, spotOf } from '../lib/talkSpot';
 import { useResource } from '../lib/useResource';
 import { resumeCommand } from './cardWords';
@@ -28,7 +29,7 @@ export function useOpenTalk(project: Project) {
     if (allowed(source)) tools.open({ kind: 'talk', project, source, toWords });
   };
   const copy = async (source: CardSource) => {
-    await navigator.clipboard.writeText(resumeCommand(source));
+    await toClipboard(resumeCommand(source));
     notify({ tone: 'ok', title: t('board.resume_copied') });
   };
   const open = async (source: CardSource) => {

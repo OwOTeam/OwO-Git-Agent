@@ -938,6 +938,7 @@
   "github.key_page": "打开添加 GPG 公钥的页面",
   "github.key_place": "也可以自己找：Settings → SSH and GPG keys，点“GPG keys”那一栏的“New GPG key”。别贴到“SSH keys”那一栏。",
   "github.key_paste": "把整段贴进“Key”，标题随便写，点“Add GPG key”。",
+  "github.by_hand_signed_out": "加好以后，这里仍会显示没有登录：登录后才查得到你的账号里有哪些公钥。签名不受影响。GitHub 说已经有这把时，不用再加。",
   "tag.title": "标签",
   "tag.empty": "还没有标签",
   "tag.empty_hint": "标签用来标记一个提交，例如一次发布。",

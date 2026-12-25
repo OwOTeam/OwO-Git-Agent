@@ -1,7 +1,7 @@
 import { BadgeCheck, Check, Copy, ExternalLink, KeyRound, LogIn, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
-import { useSigning, type SigningSettings as State } from '../logic/signing';
+import { usePublicKey, useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
 import { KeySteps, MissingTool, TokenSteps } from './GitHubSetup';
 
@@ -273,13 +273,23 @@ export function Account({ state }: { state: State }) {
       {key && (
         <Disclose summary={t('github.by_hand')}>
           <KeySteps>
-            <Button icon={Copy} busy={busy === 'copy'} onClick={state.copyPublicKey}>
-              {t('signing.copy')}
-            </Button>
+            <CopyKey fingerprint={key.fingerprint} />
           </KeySteps>
+          {!account && <p className={names.muted}>{t('github.by_hand_signed_out')}</p>}
         </Disclose>
       )}
       {github.error && <p className={names.muted}>{explain(github.error)}</p>}
     </Card>
+  );
+}
+
+function CopyKey({ fingerprint }: { fingerprint: string }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  const { busy, copy } = usePublicKey(fingerprint);
+  return (
+    <Button icon={Copy} busy={busy} onClick={copy}>
+      {t('signing.copy')}
+    </Button>
   );
 }

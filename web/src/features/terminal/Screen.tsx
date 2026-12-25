@@ -5,6 +5,7 @@ import { ClipboardPaste, Copy, Eraser } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { api } from '../../api/client';
 import { useI18n } from '../../i18n';
+import { toClipboard } from '../../lib/clipboard';
 import { isMac, shortcut } from '../../lib/platform';
 import { useMenu } from '../../logic/menu';
 import { useShell } from '../../logic/shell';
@@ -77,7 +78,7 @@ export default function Screen({ path, label, onEnd }: Props) {
       const copies = isMac ? event.metaKey : event.ctrlKey && event.shiftKey;
       if (event.type === 'keydown' && copies && event.key.toLowerCase() === 'c' && screen.hasSelection()) {
         event.preventDefault();
-        void navigator.clipboard.writeText(screen.getSelection());
+        void toClipboard(screen.getSelection());
         return false;
       }
       // This one closes the panel again.
@@ -131,7 +132,7 @@ export default function Screen({ path, label, onEnd }: Props) {
             icon: Copy,
             hint: isMac ? shortcut('C') : 'Ctrl+Shift+C',
             disabled: !terminal.current?.hasSelection(),
-            run: () => void navigator.clipboard.writeText(terminal.current!.getSelection()),
+            run: () => void toClipboard(terminal.current!.getSelection()),
           },
           { label: t('menu.paste'), icon: ClipboardPaste, run: () => void paste() },
           null,

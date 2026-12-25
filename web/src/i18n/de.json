@@ -938,6 +938,7 @@
   "github.key_page": "Seite für GPG-Schlüssel öffnen",
   "github.key_place": "Oder such sie selbst: Settings, SSH and GPG keys, dann „New GPG key“ neben „GPG keys“. Unter „SSH keys“ ist er falsch.",
   "github.key_paste": "Füg alles bei „Key“ ein, wähl irgendeinen Titel und klick auf „Add GPG key“.",
+  "github.by_hand_signed_out": "Danach bist du hier weiterhin nicht angemeldet. Erst nach dem Anmelden sieht das Programm, welche Schlüssel dein Konto hat. Signieren geht auch so. Wenn GitHub den Schlüssel schon kennt, ist nichts mehr zu tun.",
   "tag.title": "Tags",
   "tag.empty": "Noch keine Tags",
   "tag.empty_hint": "Ein Tag markiert einen Commit, zum Beispiel eine Veröffentlichung.",

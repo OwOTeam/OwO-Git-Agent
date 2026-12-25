@@ -2,6 +2,7 @@ import { CircleHelp, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../../i18n';
 import { MARKS } from '../../lib/boardMarks';
+import { toClipboard } from '../../lib/clipboard';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import './board.css';
@@ -33,7 +34,7 @@ function Content() {
   const { Button, Card, names } = useKit();
   const rule = t('board_help.rule');
   const copy = async () => {
-    await navigator.clipboard.writeText(rule);
+    await toClipboard(rule);
     notify({ tone: 'ok', title: t('menu.copied') });
   };
   const list = (names: string[]) => (

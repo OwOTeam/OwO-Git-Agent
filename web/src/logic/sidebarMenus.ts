@@ -25,6 +25,7 @@ import type { Tree } from '../api/trees';
 import type { Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
+import { toClipboard } from '../lib/clipboard';
 import type { Group } from '../lib/filter';
 import type { MenuEntry } from '../lib/menu';
 import { useMenu } from './menu';
@@ -126,7 +127,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
       label: t('project.copy_path'),
       icon: Copy,
       run: () =>
-        void navigator.clipboard.writeText(project.path).then(() => notify({ tone: 'ok', title: t('menu.copied') })),
+        void toClipboard(project.path).then(() => notify({ tone: 'ok', title: t('menu.copied') })),
     },
     null,
     { label: t('sync.fetch'), icon: RefreshCw, run: () => void contact(project, 'fetch', t('sync.fetch_done')) },

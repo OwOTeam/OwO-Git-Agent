@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useI18n } from '../i18n';
+import { toClipboard } from '../lib/clipboard';
 import type { MenuEntry } from '../lib/menu';
 import { shortcut } from '../lib/platform';
 import { useShell } from './shell';
@@ -80,7 +81,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
       event.preventDefault();
       const selected = String(getSelection() ?? '').trim();
       const copy = async () => {
-        await navigator.clipboard.writeText(selected);
+        await toClipboard(selected);
         notify({ tone: 'ok', title: t('menu.copied') });
       };
       show(event, 'OwO! Git Agent', [

@@ -938,6 +938,7 @@
   "github.key_page": "Open the page for GPG keys",
   "github.key_place": "Or find it yourself: Settings, SSH and GPG keys, then “New GPG key” next to “GPG keys”. Do not add it under “SSH keys”.",
   "github.key_paste": "Paste all of it into “Key”, choose any title, and press “Add GPG key”.",
+  "github.by_hand_signed_out": "Afterwards you are still not signed in here. Only after signing in can this program see which keys your account has. Signing works without it. If GitHub says that it knows the key already, there is nothing left to do.",
   "tag.title": "Tags",
   "tag.empty": "No tags yet",
   "tag.empty_hint": "A tag marks a commit, for example a release.",
