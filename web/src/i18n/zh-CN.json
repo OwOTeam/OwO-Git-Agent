@@ -915,7 +915,7 @@
   "github.copy_command": "复制命令",
   "github.look_again": "再找一次",
   "github.tool_page": "官网 cli.github.com",
-  "github.tool_on_linux": "在 Linux 上怎么装",
+  "github.tool_on_linux": "Linux 安装说明",
   "github.gh_found": "找到了，现在可以登录",
   "github.gh_still_missing": "还是没有找到 GitHub 的工具",
   "github.use_token": "改用令牌",

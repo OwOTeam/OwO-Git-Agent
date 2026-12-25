@@ -38,8 +38,8 @@ for (const [platform, command] of [
     await expect(page.getByText(command, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Copy command' }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
-    await expect(page.getByRole('link', { name: 'The tool on cli.github.com' })).toHaveAttribute('href', 'https://cli.github.com');
-    await expect(page.getByRole('link', { name: 'How to install it on Linux' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'More on cli.github.com' })).toHaveAttribute('href', 'https://cli.github.com');
+    await expect(page.getByRole('link', { name: 'Guide for Linux' })).toHaveCount(0);
     await page.getByText('Use a token instead').click();
     await check(page, `${ui}-github-tool-${platform}`);
   });
@@ -50,7 +50,7 @@ test('finds the tool of GitHub as soon as it is there', async ({ page, world, ou
   await onSystem(page, 'Linux');
   await open(page, world, [world.repo('shop')]);
   await openSigning(page);
-  const guide = page.getByRole('link', { name: 'How to install it on Linux' });
+  const guide = page.getByRole('link', { name: 'Guide for Linux' });
   await expect(guide).toHaveAttribute('href', 'https://github.com/cli/cli/blob/trunk/docs/install_linux.md');
   await expect(page.getByRole('button', { name: 'Copy command' })).toHaveCount(0);
   const again = page.getByRole('button', { name: 'Look again' });

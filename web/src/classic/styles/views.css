@@ -132,7 +132,10 @@ circle.lane--5 { fill: var(--color-lane-5); }
 /* Lists in dialogs */
 .path-line { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-sm); align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
 .checklist { max-height: 320px; overflow-y: auto; }
-.checklist label { display: flex; gap: var(--space-sm); align-items: center; min-height: var(--row); overflow-wrap: anywhere; }
+.checklist label { display: flex; flex-wrap: wrap; gap: 0 var(--space-sm); align-items: center; min-height: var(--row); overflow-wrap: anywhere; }
+.checklist label > .mono { flex: 1 1 11rem; min-width: 0; }
+/* On a narrow page, it goes below the path instead of taking its place. */
+.checklist label > .muted { flex: none; margin-inline-start: auto; }
 .settings { display: grid; gap: var(--space-lg); }
 .switcher { display: grid; gap: 2px; }
 .switcher li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-sm); align-items: center; min-height: 44px; padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; overflow-wrap: anywhere; }
