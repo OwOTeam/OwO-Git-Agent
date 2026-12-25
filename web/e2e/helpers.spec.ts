@@ -91,6 +91,31 @@ test('the service ends although nobody has answered a question', async ({ page, 
   expect(repo.git('branch', '--show-current')).toBe('main');
 });
 
+test('a push says which tags it sends and which it deletes', async ({ page, world, model, ui }) => {
+  const repo = await start(page, world);
+  const remote = join(world.folder, 'tags.git');
+  repo.git('tag', 'v0');
+  repo.git('clone', '-q', '--bare', '.', remote);
+  repo.git('remote', 'add', 'origin', remote);
+  repo.git('fetch', '-q');
+  repo.git('tag', 'v1');
+  repo.git('tag', 'v2');
+  await useModel(page, model);
+  const asked = page.getByRole('alert').filter({ hasText: 'The AI wants to:' });
+  model.rounds = [[{ name: 'propose_git', input: { args: ['push', '--tags'] } }]];
+  await ask(page, 'Publish the tags.');
+  await expect(asked).toContainText('Sends 2 tags: v1, v2');
+  await expect(asked).not.toContainText('Nothing will change.');
+  await check(page, `${ui}-push-tags`);
+  await asked.getByRole('button', { name: 'Don’t' }).click();
+  model.rounds = [[{ name: 'propose_git', input: { args: ['push', '--delete', 'origin', 'v0'] } }]];
+  await page.getByLabel('Your question').fill('Remove the old one.');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(asked).toContainText('Deletes the tag v0 on the remote');
+  await asked.getByRole('button', { name: 'Don’t' }).click();
+  expect(repo.git('--git-dir', remote, 'tag')).toBe('v0');
+});
+
 test('a server of the user is added, tested, asked about once, and taken back', async ({ page, world, model, ui }) => {
   await start(page, world);
   await useModel(page, model);

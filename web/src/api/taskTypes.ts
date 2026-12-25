@@ -76,6 +76,8 @@ export interface Rehearsal {
   files: TouchedFile[];
   files_total: number;
   deleted_total: number;
+  /** Tags that a push sends (A), replaces (M) or deletes (D) on the remote. No picture shows them. */
+  tags: TouchedFile[];
   conflicts: string[];
   fails: string | null;
   unknown: 'starts_programs' | 'too_large' | 'unfamiliar' | 'elsewhere' | null;

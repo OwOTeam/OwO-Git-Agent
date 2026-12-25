@@ -18104,6 +18104,7 @@
      "files",
      "files_total",
      "deleted_total",
+     "tags",
      "conflicts",
      "fails",
      "unknown",
@@ -18144,6 +18145,27 @@
      "deleted_total": {
       "type": "integer",
       "description": "How many of all are deleted"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind",
+        "path"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string"
+        },
+        "path": {
+         "type": "string",
+         "description": "Name of the tag"
+        }
+       }
+      },
+      "description": "Tags that a push sends (A), replaces (M) or deletes (D) on the remote. No picture shows them"
      },
      "conflicts": {
       "type": "array",

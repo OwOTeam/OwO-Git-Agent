@@ -12,7 +12,7 @@ const picture = (dots: [id: string, from?: string][], pointers: Record<string, s
   unstaged_total: 0,
   staged_total: 0,
 });
-const rehearsal = (before: HistoryPicture, after: HistoryPicture): Rehearsal => ({ before, after, files: [], files_total: 0, deleted_total: 0, conflicts: [], fails: null, unknown: null, secrets: null });
+const rehearsal = (before: HistoryPicture, after: HistoryPicture): Rehearsal => ({ before, after, files: [], files_total: 0, deleted_total: 0, tags: [], conflicts: [], fails: null, unknown: null, secrets: null });
 
 test('a rebase moves commits, and nothing is new or gone', () => {
   const shown = rehearsal(picture([['m'], ['t2'], ['t1'], ['base']]), picture([['n2', 't2'], ['n1', 't1'], ['m'], ['base']]));

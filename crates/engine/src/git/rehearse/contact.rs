@@ -2,7 +2,7 @@
 
 use owo_git_domain::failure::classify;
 use owo_git_domain::git_command::pushes_to;
-use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal};
+use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal, sent_tags};
 
 use crate::error::{EngineError, Result};
 use crate::git::Git;
@@ -10,8 +10,9 @@ use crate::git::run::{Network, failure};
 
 impl Git {
     pub(super) async fn rehearse_push(&self, rest: &[String], before: Moment) -> Result<Rehearsal> {
-        let (after, _, fails) = self.ask_remote(rest, &before).await?;
+        let (after, told, fails) = self.ask_remote(rest, &before).await?;
         Ok(Rehearsal {
+            tags: sent_tags(&told),
             fails: fails.map(|refused| refused.detail),
             ..self.compare_moments(&before, &after).await?
         })
@@ -26,8 +27,9 @@ impl Git {
     ) -> Result<(Moment, String, Option<EngineError>)> {
         // The last word counts, so ours come after those of the agent. Hooks of
         // the project are programs, too.
-        let alone = format!("--recurse-submodules={}", self.submodules_on_push().await?);
-        let mut args = vec!["push", "--porcelain", &alone];
+        let alone = self.alone_on_push().await?;
+        let mut args = vec!["push", "--porcelain"];
+        args.extend(alone.iter().map(String::as_str));
         let end = rest
             .iter()
             .position(|word| word == "--")

@@ -112,6 +112,18 @@ impl Git {
         Ok(words)
     }
 
+    /// What every push of the program says, so that settings of the user cannot
+    /// add anything that no preview shows: submodules, and with
+    /// `push.followTags` all tags with a text that lead to the commits. Whoever
+    /// asks for them in the command gets them, because the last word counts.
+    pub async fn alone_on_push(&self) -> Result<[String; 2]> {
+        let submodules = self.submodules_on_push().await?;
+        Ok([
+            format!("--recurse-submodules={submodules}"),
+            "--no-follow-tags".to_owned(),
+        ])
+    }
+
     /// The value of `--recurse-submodules` for every push. A setting of the
     /// user can make Git push submodules along, and no preview would say so.
     /// With `check`, Git only makes sure that they were pushed before. That
@@ -125,9 +137,9 @@ impl Git {
     }
 
     pub(super) async fn send(&self, words: &[String]) -> Result<()> {
-        let alone = format!("--recurse-submodules={}", self.submodules_on_push().await?);
-        let mut args = vec!["push", "--quiet", &alone];
-        args.extend(words.iter().map(String::as_str));
+        let alone = self.alone_on_push().await?;
+        let mut args = vec!["push", "--quiet"];
+        args.extend(alone.iter().chain(words).map(String::as_str));
         self.run_network(&args, Network::Foreground).await?;
         Ok(())
     }

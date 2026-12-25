@@ -1,5 +1,5 @@
-//! Pushing a project does not push its submodules along, whatever the settings
-//! of the user say: no preview shows them.
+//! Pushing sends what was asked for and nothing else, whatever the settings of
+//! the user say: no submodules and no tags. No preview would show them.
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -154,4 +154,79 @@ async fn the_check_of_the_user_still_counts() {
     both.project.git(&["-C", "part", "push", "-q"]);
     git.push(PushMode::Normal).await.unwrap();
     assert_eq!(both.arrived(&both.remote, "."), ["refs/heads/main"]);
+}
+
+/// Two tags with a text lead to a commit that is not on the remote yet. The
+/// user wants Git to send such tags along.
+fn with_tags() -> (TestRepo, PathBuf) {
+    let repo = TestRepo::new();
+    let remote = repo.with_remote();
+    repo.write("file.txt", "changed\n");
+    repo.commit("change something");
+    for name in ["v1", "v2"] {
+        repo.git(&["-c", "tag.gpgsign=false", "tag", "-a", "-m", name, name]);
+    }
+    repo.git(&["config", "push.followTags", "true"]);
+    (repo, remote)
+}
+
+fn names_in(repo: &TestRepo, remote: &Path) -> Vec<String> {
+    let there = repo.git(&["ls-remote", "--refs", remote.to_str().unwrap()]);
+    let names = there.lines().filter_map(|line| line.split_once('\t'));
+    names.map(|(_, name)| name.to_owned()).collect()
+}
+
+fn wish(repo: &TestRepo, args: &[&str]) -> Wish {
+    Wish {
+        args: args.iter().map(|&word| word.to_owned()).collect(),
+        folder: repo.path.clone(),
+        input: Vec::new(),
+        editor: false,
+    }
+}
+
+#[tokio::test]
+async fn no_tag_goes_along_that_nobody_mentioned() {
+    let (repo, remote) = with_tags();
+    let git = repo.engine();
+    git.push(PushMode::Normal).await.unwrap();
+    assert_eq!(names_in(&repo, &remote), ["refs/heads/main"]);
+    git.push_tags(&["v1".to_owned()], true).await.unwrap();
+    let both = ["refs/heads/main", "refs/tags/v1"];
+    assert_eq!(names_in(&repo, &remote), both);
+
+    let (repo, remote) = with_tags();
+    let push = repo.engine().carry_out(&["push".to_owned()]).await.unwrap();
+    assert!(push.0, "{}", push.1);
+    assert_eq!(names_in(&repo, &remote), ["refs/heads/main"]);
+}
+
+#[tokio::test]
+async fn an_agent_sends_tags_only_if_the_rehearsal_says_so() {
+    let (repo, remote) = with_tags();
+    let git = repo.engine();
+    let shown = async |args: &[&str]| {
+        let shown = git.rehearse_wish(&wish(&repo, args)).await;
+        let shown = shown.unwrap().unwrap();
+        assert_eq!((&shown.fails, &shown.unknown), (&None, &None), "{args:?}");
+        let tags = shown.tags.iter();
+        tags.map(|tag| format!("{} {}", tag.kind, tag.path))
+            .collect::<Vec<_>>()
+    };
+    let carried_out = async |args: &[&str]| {
+        let pushing = Pushing::Alone(git.submodules_on_push().await.unwrap());
+        let mut push = command(Path::new("git"), &repo.path, &pushing);
+        let output = push.args(args).output().await.unwrap();
+        assert!(output.status.success(), "{output:?}");
+        names_in(&repo, &remote)
+    };
+    assert!(shown(&["push"]).await.is_empty());
+    assert_eq!(carried_out(&["push"]).await, ["refs/heads/main"]);
+
+    // Whoever writes it gets it, and everybody sees it before.
+    let along = ["push", "--follow-tags"];
+    assert_eq!(shown(&along).await, ["A v1", "A v2"]);
+    let all = ["refs/heads/main", "refs/tags/v1", "refs/tags/v2"];
+    assert_eq!(carried_out(&along).await, all);
+    assert_eq!(shown(&["push", "--delete", "origin", "v2"]).await, ["D v2"]);
 }

@@ -113,7 +113,16 @@ impl Workspace {
         });
         let usual = git.default_remote().await.ok();
         let usual = remotes.iter().find(|one| Some(&one.name) == usual.as_ref());
-        let remote = follows.or(usual)?;
+        // Each goes where its own command sends it. Only `git push` without a
+        // name asks the current branch.
+        let remote = match plan {
+            Plan::PushTags { .. } => usual,
+            Plan::DeleteRemoteBranch { name } => {
+                let (words, ..) = git.words_to_delete(name).await.ok()?;
+                remotes.iter().find(|one| words.contains(&one.name))
+            }
+            _ => follows.or(usual),
+        }?;
         let url = remote.push_url.as_ref().unwrap_or(&remote.url);
         let place = github_repository(url.strip_suffix(".wiki.git").unwrap_or(url));
         let public = match &place {

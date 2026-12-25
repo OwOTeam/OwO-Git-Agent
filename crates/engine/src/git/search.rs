@@ -143,8 +143,8 @@ impl Git {
         let alone;
         if words.first() == Some(&"push") {
             // As in the preview the user has agreed to.
-            alone = format!("--recurse-submodules={}", self.submodules_on_push().await?);
-            words.insert(1, &alone);
+            alone = self.alone_on_push().await?;
+            words.splice(1..1, alone.iter().map(String::as_str));
         }
         let network = if contact {
             Network::Foreground

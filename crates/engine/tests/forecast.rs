@@ -331,3 +331,41 @@ async fn without_previews_the_state_is_still_compared() {
     let changed = world.repo.engine().is_still(Some(&found.seen)).await;
     assert_eq!(changed.unwrap_err().code, "git_state_changed");
 }
+
+/// The branch follows one remote, and tags go to another.
+#[tokio::test]
+async fn every_push_names_the_remote_it_goes_to() {
+    let repo = TestRepo::new();
+    let origin = repo.with_remote();
+    let fork = repo.path.with_file_name("fork.git");
+    let (from, to) = (origin.to_str().unwrap(), fork.to_str().unwrap());
+    repo.git(&["clone", "-q", "--bare", from, to]);
+    repo.git(&["remote", "add", "fork", to]);
+    repo.git(&["push", "-q", "origin", "main:old"]);
+    repo.git(&["fetch", "-q", "--all"]);
+    repo.git(&["branch", "-q", "--set-upstream-to=fork/main", "main"]);
+    repo.write("mine.txt", "x\n");
+    repo.commit("feat: mine");
+    repo.git(&["-c", "tag.gpgsign=false", "tag", "v1"]);
+    let world = World::of(repo).await;
+    for (plan, remote, url) in [
+        (json!({ "does": "push", "mode": "normal" }), "fork", to),
+        (
+            json!({ "does": "push_tags", "names": ["v1"] }),
+            "origin",
+            from,
+        ),
+        (
+            json!({ "does": "delete_remote_branch", "name": "origin/old" }),
+            "origin",
+            from,
+        ),
+    ] {
+        let goes = world.look(plan.clone()).await.unwrap().to.unwrap();
+        assert_eq!(
+            (goes.remote.as_str(), goes.url.as_str()),
+            (remote, url),
+            "{plan}"
+        );
+    }
+}

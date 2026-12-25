@@ -28,19 +28,24 @@ interface FactsProps {
 export function Facts({ rehearsal, quiet = false, fetches = false }: FactsProps) {
   const { t } = useI18n();
   const { Note, names } = useKit();
-  const { conflicts, fails, unknown, files, after } = rehearsal;
+  const { conflicts, fails, unknown, files, tags, after } = rehearsal;
   const { gone, unstashed } = useMemo(() => outcome(rehearsal), [rehearsal]);
   const count = total(rehearsal.files_total, files);
   const deleted = total(rehearsal.deleted_total, files.filter((file) => file.kind === 'D'));
   const there = fetches ? onlyRemote(rehearsal, gone).length : 0;
   const here = gone.length - there;
+  const named = (gone: boolean) => tags.filter((tag) => (tag.kind === 'D') === gone).map((tag) => tag.path);
+  const [sent, taken] = [named(false), named(true)];
+  const some = (names: string[]) => ({ count: names.length, names: names.slice(0, 5).join(', ') + (names.length > 5 ? ' …' : '') });
   const facts = [
     count > 0 && t('rehearse.files', { count }),
     deleted > 0 && t('rehearse.deleted', { count: deleted }),
     here > 0 && t('rehearse.gone', { count: here }),
     there > 0 && t('rehearse.gone_there', { count: there }),
     unstashed && t('rehearse.stash_gone'),
-    !quiet && !unknown && !fails && !files.length && !gone.length && isStill(rehearsal) && t('rehearse.nothing'),
+    sent.length > 0 && t('rehearse.tags', some(sent)),
+    taken.length > 0 && t('rehearse.tags_deleted', some(taken)),
+    !quiet && !unknown && !fails && !files.length && !tags.length && !gone.length && isStill(rehearsal) && t('rehearse.nothing'),
   ].filter(Boolean);
   return (
     <>

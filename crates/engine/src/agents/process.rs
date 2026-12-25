@@ -148,8 +148,9 @@ mod tests {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pushing {
     Allowed,
-    /// Allowed, but Git does not push submodules along: the preview does not
-    /// show them. The value is that of `push.recurseSubmodules`.
+    /// Allowed, but Git pushes neither submodules nor tags along that nobody
+    /// asked for: the preview does not show them. The value is that of
+    /// `push.recurseSubmodules`.
     Alone(&'static str),
     /// Git refuses it, for every way to call it. Fetching still works. An agent
     /// that removes the variables on purpose is not stopped.
@@ -175,6 +176,7 @@ pub fn command(program: &Path, folder: &Path, pushing: &Pushing) -> Command {
         Pushing::Allowed => {}
         Pushing::Alone(submodules) => {
             rules.push(("push.recurseSubmodules".to_owned(), submodules));
+            rules.push(("push.followTags".to_owned(), "false"));
         }
         Pushing::Refused { remotes, push_only } => {
             // The longest address wins. So the whole ones come first, or a rule

@@ -98,6 +98,10 @@ pub struct Rehearsal {
     pub files_total: usize,
     #[serde(default)]
     pub deleted_total: usize,
+    /// Tags that a push sends, replaces or deletes on the remote: a letter as
+    /// for files, and the name. No picture shows them.
+    #[serde(default)]
+    pub tags: Vec<Touched>,
     /// Files that will be in conflict. Git then stops halfway.
     pub conflicts: Vec<String>,
     /// Why the command will fail, in the words of Git.
@@ -135,6 +139,25 @@ pub struct Trace {
 pub struct Touched {
     pub kind: char,
     pub path: String,
+}
+
+/// Reads what `git push --porcelain` says about tags, in lines such as
+/// `*\trefs/tags/v1:refs/tags/v1\t[new tag]`.
+pub fn sent_tags(told: &str) -> Vec<Touched> {
+    let read = |line: &str| {
+        let mut fields = line.split('\t');
+        let kind = match fields.next()? {
+            "*" => 'A',
+            "+" | " " => 'M',
+            "-" => 'D',
+            // It is there already, or the remote refuses it.
+            _ => return None,
+        };
+        let (_, to) = fields.next()?.split_once(':')?;
+        let path = to.strip_prefix("refs/tags/")?.to_owned();
+        Some(Touched { kind, path })
+    };
+    told.lines().filter_map(read).collect()
 }
 
 /// Names whose commit is another one, new, or gone.
@@ -316,5 +339,18 @@ mod tests {
         ];
         let (_, new) = draw(&before, &after, &commits);
         assert_eq!(new.dots[0].from, None);
+    }
+
+    #[test]
+    fn says_what_happens_to_tags() {
+        let told = "To /srv/shop.git\n \trefs/heads/main:refs/heads/main\ta..b\n\
+                    *\trefs/tags/v1:refs/tags/v1\t[new tag]\n\
+                    +\trefs/tags/v2:refs/tags/v2\ta...b (forced update)\n\
+                    -\t:refs/tags/v3\t[deleted]\n\
+                    =\trefs/tags/v4:refs/tags/v4\t[up to date]\n\
+                    !\trefs/tags/v5:refs/tags/v5\t[rejected] (already exists)\nDone\n";
+        let tags = sent_tags(told);
+        let read: Vec<_> = tags.iter().map(|t| (t.kind, t.path.as_str())).collect();
+        assert_eq!(read, [('A', "v1"), ('M', "v2"), ('D', "v3")]);
     }
 }
