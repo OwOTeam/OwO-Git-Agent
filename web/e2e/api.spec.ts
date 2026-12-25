@@ -194,6 +194,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('delete', '/board/summary');
   await useLists(on, repo);
   await on('delete', '/board/cards/{card}', { card });
+  await on('post', '/board/cards/{card}/restore', { card });
   await on('post', '/fetch');
   await on('post', '/pull');
   await on('post', '/push', {}, { mode: 'normal' });

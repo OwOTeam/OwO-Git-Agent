@@ -4,8 +4,8 @@ use owo_git_domain::board::order::{Beside, Rule};
 use owo_git_domain::board::{Board, Card, Origin, Stage, labels};
 use owo_git_domain::diff::fingerprint;
 
-use super::Workspace;
 use super::board::{BoardView, now, now_nanos};
+use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 
 const MAX_TITLE: usize = 200;
@@ -53,11 +53,32 @@ impl Workspace {
     /// Only for cards written by hand. The others would come back with the
     /// next scan, so they are moved to "dropped" instead.
     pub fn remove_card(&self, id: &str, card: &str) -> Result<BoardView> {
-        self.change_board(id, |board| {
+        let mut removed = None;
+        let view = self.change_board(id, |board| {
             if find_card(board, card)?.origin != Origin::Manual {
                 return Err(EngineError::code("bad_request"));
             }
-            board.cards.retain(|other| other.id != card);
+            let at = board.cards.iter().position(|other| other.id == card);
+            removed = at.map(|at| (at, board.cards.remove(at)));
+            Ok(())
+        })?;
+        if let Some(removed) = removed {
+            lock(&self.boards.removed).insert(id.to_owned(), removed);
+        }
+        Ok(view)
+    }
+
+    /// Takes back the last [`Self::remove_card`] of a project, with labels,
+    /// importance, place and claims.
+    pub fn restore_card(&self, id: &str, card: &str) -> Result<BoardView> {
+        let removed = lock(&self.boards.removed).get(id).cloned();
+        let Some((at, removed)) = removed.filter(|(_, removed)| removed.id == card) else {
+            return Err(EngineError::new("unknown_card", card));
+        };
+        self.change_board(id, |board| {
+            if board.card(card).is_none() {
+                board.cards.insert(at.min(board.cards.len()), removed);
+            }
             Ok(())
         })
     }

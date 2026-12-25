@@ -126,6 +126,26 @@ async fn labels_and_importance_stay_when_the_board_is_read_again() {
 }
 
 #[tokio::test]
+async fn a_removed_card_comes_back_with_all_that_belongs_to_it() {
+    let it = fixture().await;
+    let add = |title| it.workspace.add_card(&it.id, title, "", Stage::Idea);
+    add("First").unwrap();
+    let board = add("Second").unwrap();
+    let id = card(&board, "First").card.id.clone();
+    let labels = list(&["!mine"]);
+    it.workspace.label_card(&it.id, &id, &labels).unwrap();
+    let before = it.workspace.weigh_card(&it.id, &id, Some(3)).unwrap();
+
+    let without = it.workspace.remove_card(&it.id, &id).unwrap();
+    assert_eq!(titles(&without), ["Second"]);
+    assert_eq!(it.workspace.restore_card(&it.id, &id).unwrap(), before);
+    // A second click changes nothing, and nothing else can come back.
+    assert_eq!(it.workspace.restore_card(&it.id, &id).unwrap(), before);
+    let error = it.workspace.restore_card(&it.id, "other").unwrap_err();
+    assert_eq!(error.code, "unknown_card");
+}
+
+#[tokio::test]
 async fn labels_are_written_into_the_line_the_user_has_seen() {
     let it = fixture().await;
     let board = it.scan().await;

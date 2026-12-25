@@ -341,6 +341,7 @@
 | `POST /cards` | `{ title, note, stage }`，自己记一张 |
 | `PUT /cards/{card}` | `{ title, note, stage, unsorted? }`，修改或移动。`stage` 为 `dropped` 表示放弃。`unsorted` 为真时放回“待分类”，只限来自文件的卡片。做完的旧事合成的卡片只能是 `done` 或 `archived`。放不了时返回 `bad_request` |
 | `DELETE /cards/{card}` | 只能删除自己记的；其他卡片返回 `bad_request`，请改为放弃 |
+| `POST /cards/{card}/restore` | 撤销最近一次删除，标签、重要程度、位置和认领都还在。服务重启后就不能撤销，返回 `unknown_card` |
 | `PUT /cards/{card}/tick` | `{ ticked }`，勾上或取消文件里对应的方框，只改那一个字符。方框已经不在时返回 `file_changed`，文件不变 |
 | `PUT /cards/{card}/labels` | `{ labels, line? }`，换掉全部标签，最多四个有效。不带 `line` 时只记在看板里，重新读取后还在；带上时写进文件里那一行，`line` 是用户看到的原文，对不上就返回 `file_changed`，文件不变 |
 | `POST /cards/{card}/labels/preview` | `{ labels }`，写进文件会改什么：`{ path, line, old, new, card }`，`card` 是写入后卡片的新编号。计划文件改的是大标题；没有地方可写时返回 `file_changed` |

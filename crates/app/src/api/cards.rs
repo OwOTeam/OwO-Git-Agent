@@ -17,6 +17,7 @@ pub fn routes() -> Router<App> {
             "/projects/{id}/board/cards/{card}",
             put(change).delete(remove),
         )
+        .route("/projects/{id}/board/cards/{card}/restore", post(restore))
         .route("/projects/{id}/board/cards/{card}/tick", put(tick))
         .route("/projects/{id}/board/cards/{card}/labels", put(label))
         .route(
@@ -79,6 +80,13 @@ async fn remove(
     Path((id, card)): Path<(String, String)>,
 ) -> Reply<BoardView> {
     reply(app.workspace.remove_card(&id, &card)?)
+}
+
+async fn restore(
+    State(app): State<App>,
+    Path((id, card)): Path<(String, String)>,
+) -> Reply<BoardView> {
+    reply(app.workspace.restore_card(&id, &card)?)
 }
 
 #[derive(Deserialize)]

@@ -2,7 +2,7 @@
 //! result. Only `summarize_board` and `propose_names` send anything away, under
 //! the same conditions as every other AI feature.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -14,7 +14,7 @@ use owo_git_domain::board::order::Rule;
 use owo_git_domain::board::question::question;
 use owo_git_domain::board::summary::SummaryReply;
 use owo_git_domain::board::trash::Trashed;
-use owo_git_domain::board::{Board, Listed, Overview};
+use owo_git_domain::board::{Board, Card, Listed, Overview};
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
 use owo_git_domain::redact::Masked;
@@ -52,6 +52,9 @@ pub(super) struct Boards {
     pub(super) library: Library,
     /// A board is read, changed and saved as a whole.
     saving: Mutex<()>,
+    /// The last card that was removed from each project, and its place. Only
+    /// for "Undo", so it is not saved.
+    pub(super) removed: Mutex<HashMap<String, (usize, Card)>>,
 }
 
 impl Boards {
@@ -59,6 +62,7 @@ impl Boards {
         Boards {
             library: Library::new(home),
             saving: Mutex::default(),
+            removed: Mutex::default(),
         }
     }
 }

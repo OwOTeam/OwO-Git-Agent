@@ -6641,6 +6641,45 @@
     }
    }
   },
+  "/projects/{id}/board/cards/{card}/restore": {
+   "post": {
+    "summary": "Take back the last deletion of a card, as long as the service runs",
+    "operationId": "postProjectsIdBoardCardsCardRestore",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/cards/{card}/tick": {
    "put": {
     "summary": "Tick or clear the box of a card in its file",
