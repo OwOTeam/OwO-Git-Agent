@@ -204,13 +204,43 @@ async fn a_push_stopped_too_late_has_arrived() {
     );
 }
 
+/// Then the server cannot have taken it, so nobody has to answer.
 #[tokio::test(flavor = "multi_thread")]
-async fn says_so_if_nobody_knows() {
+async fn what_was_not_complete_is_not_there() {
     let test = Fixture::new("--rate 1000000").await;
     commit_large(&test.repo, "video.bin", 4 * MEGABYTE);
     let running = test.push();
     test.until(|view| view.bytes > Some(500_000)).await;
     // The server cannot be reached any more.
+    test.repo.git(&["config", "core.sshCommand", "false"]);
+    test.stop_when(|_| true).await;
+    assert_eq!(running.await.unwrap().unwrap_err().code, "transfer_stopped");
+    assert_eq!(test.last().unwrap().end.unwrap().outcome, Outcome::Stopped);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_that_breaks_is_told_as_such() {
+    let test = Fixture::new("--rate 2000000 --drop 1500000").await;
+    let before = has(&test.remote);
+    commit_large(&test.repo, "video.bin", 4 * MEGABYTE);
+    let error = test.push().await.unwrap().unwrap_err();
+    assert_eq!(error.code, "git_network", "{}", error.detail);
+    let view = test.last().unwrap();
+    assert_eq!(view.end.unwrap().outcome, Outcome::Failed);
+    assert!(view.bytes > Some(500_000));
+    assert_eq!(has(&test.remote), before);
+}
+
+/// Everything was sent, and then the server cannot be reached any more. This
+/// takes as long as the program goes on asking.
+#[tokio::test(flavor = "multi_thread")]
+async fn says_so_if_nobody_knows() {
+    let test = Fixture::new("").await;
+    works_for(&test.remote, 60);
+    test.repo.write("notes.txt", "small\n");
+    test.repo.commit("add notes");
+    let running = test.push();
+    test.until(|view| view.step == Step::Server).await;
     test.repo.git(&["config", "core.sshCommand", "false"]);
     test.stop_when(|_| true).await;
     assert_eq!(running.await.unwrap().unwrap_err().code, "push_unconfirmed");

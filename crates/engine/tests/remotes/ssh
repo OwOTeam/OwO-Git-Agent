@@ -5,6 +5,7 @@ goes on when this program is ended.
 
 --rate N         bytes in a second, in both directions
 --pause AFTER S  after so many bytes to the server, nothing for S seconds
+--drop N         the line breaks after so many bytes to the server
 --silent         the server never answers
 """
 import argparse, os, sys, threading, time
@@ -12,6 +13,7 @@ import argparse, os, sys, threading, time
 options = argparse.ArgumentParser()
 options.add_argument("--rate", type=int, default=0)
 options.add_argument("--pause", nargs=2, type=float)
+options.add_argument("--drop", type=int)
 options.add_argument("--silent", action="store_true")
 options.add_argument("rest", nargs=argparse.REMAINDER)
 options = options.parse_args()
@@ -39,7 +41,7 @@ def serve(command):
     return to_there, from_there
 
 
-def carry(source, target, pause=None):
+def carry(source, target, pause=None, drop=None):
     passed = 0
     while piece := os.read(source, 16384):
         try:
@@ -48,6 +50,8 @@ def carry(source, target, pause=None):
         except BrokenPipeError:
             break
         passed += 16384
+        if drop and passed > drop:
+            os._exit(255)
         if options.rate:
             time.sleep(16384 / options.rate)
         if pause and passed > pause[0]:
@@ -57,5 +61,5 @@ def carry(source, target, pause=None):
 
 
 to_server, from_server = serve(options.rest[-1])
-threading.Thread(target=carry, args=(0, to_server, options.pause), daemon=True).start()
+threading.Thread(target=carry, args=(0, to_server, options.pause, options.drop), daemon=True).start()
 carry(from_server, 1)

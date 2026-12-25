@@ -40,10 +40,16 @@ impl Git {
             Ok(output) => return Ok(Some(output)),
             Err(error) => error,
         };
-        if !matches!(error.code, "git_timeout" | "transfer_stopped") {
+        let handed = transfer.handed();
+        let cut_off = match error.code {
+            "git_timeout" | "transfer_stopped" => true,
+            // The connection was lost under way, not refused at the start.
+            "git_network" => handed != Handed::Nothing,
+            _ => false,
+        };
+        if !cut_off {
             return Err(error);
         }
-        let handed = transfer.handed();
         // Deleting sends nothing, and an agent can switch the numbers off.
         let certain = watched.is_some() && !deletes(words);
         if certain && handed == Handed::Nothing {
@@ -80,8 +86,9 @@ impl Git {
                 {
                     return Fate::Arrived;
                 }
-                Ok(_) if !may_come => return Fate::NotThere,
-                Err(_) if !may_come => return Fate::Unknown,
+                // Something was missing at the end, so it cannot be there,
+                // even if the server cannot be reached any more.
+                _ if !may_come => return Fate::NotThere,
                 _ => {}
             }
             if Instant::now() + PAUSE >= until {

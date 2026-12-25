@@ -64,6 +64,12 @@ const RULES: &[(&str, &str)] = &[
     ("patch does not apply", "git_outdated_view"),
     ("patch failed", "git_outdated_view"),
     ("hook", "git_hook_failed"),
+    // Last, because Git says these after the actual reason, too.
+    ("hung up unexpectedly", "git_network"),
+    ("unexpected disconnect", "git_network"),
+    ("RPC failed", "git_network"),
+    ("Broken pipe", "git_network"),
+    ("early EOF", "git_network"),
 ];
 
 /// Finds the code for an error text. Git runs with an English locale, so the
@@ -202,6 +208,20 @@ mod tests {
             (
                 " ! [rejected]        GH013 -> GH013 (fetch first)",
                 "git_push_rejected",
+            ),
+            // The line broke while a push was under way.
+            (
+                "send-pack: unexpected disconnect while reading sideband packet\nfatal: the remote end hung up unexpectedly",
+                "git_network",
+            ),
+            (
+                "error: RPC failed; curl 55 Send failure: Broken pipe",
+                "git_network",
+            ),
+            // The same words, but the server has said why.
+            (
+                "git@github.com: Permission denied (publickey).\nfatal: the remote end hung up unexpectedly",
+                "git_auth_failed",
             ),
         ];
         for (text, code) in cases {

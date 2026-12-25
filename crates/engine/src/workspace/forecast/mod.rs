@@ -113,7 +113,10 @@ impl Workspace {
             }
             None => (turn.await?, git),
         };
-        git.tell(Step::Rehearsing);
+        // A pull fetches first and is tried out afterwards.
+        if !matches!(plan, Plan::Pull) {
+            git.tell(Step::Rehearsing);
+        }
         let look = self.settings().rehearse.wants(plan.operation(&git).await?);
         let trial = try_out(&git, plan, &folder, look).await?;
         let to = match trial.nothing {

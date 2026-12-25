@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use owo_git_domain::transfer::{Kind, Step};
 use serde::Serialize;
@@ -15,10 +15,22 @@ use crate::transfer::{Load, Outcome, Peer, Transfer};
 /// Long enough for a window that was closed and is opened again.
 const KEPT: Duration = Duration::from_secs(60);
 
-#[derive(Default)]
 pub(super) struct Transfers {
     last: AtomicU64,
     all: Mutex<Vec<Entry>>,
+}
+
+/// A window remembers which results it has shown, also when the program was
+/// started again. So the numbers go on from the time, and none comes twice.
+impl Default for Transfers {
+    fn default() -> Self {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let start = now.map_or(0, |passed| passed.as_millis());
+        Self {
+            last: AtomicU64::new(u64::try_from(start).unwrap_or(0)),
+            all: Mutex::default(),
+        }
+    }
 }
 
 #[derive(Clone)]
