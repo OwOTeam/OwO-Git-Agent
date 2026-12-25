@@ -10,6 +10,8 @@ interface Props {
   load?: LoadPicture;
   /** From `useOnlinePictures`, and only for texts of a project. */
   online?: LoadOnline;
+  /** Draws formulas and diagrams. Only for texts of a project as well. */
+  figures?: boolean;
   link?: (address: string) => PageLink | null;
   /** Where links to other files lead, if they can be seen somewhere. */
   outside?: (address: string) => string | null;
@@ -21,12 +23,12 @@ interface Props {
 const nothing: LoadPicture = () => Promise.resolve(null);
 
 /** Written text as it is meant to be read. It may come from anybody. */
-export function Prose({ text, kind = 'file', load = nothing, online, link, outside, onLink, beside }: Props) {
+export function Prose({ text, kind = 'file', load = nothing, online, figures, link, outside, onLink, beside }: Props) {
   const rows = useMemo(() => {
-    const blocks = kind === 'html' ? [{ key: text, html: text }] : readBlocks(text, kind);
+    const blocks = kind === 'html' ? [{ key: text, html: text }] : readBlocks(text, kind, figures);
     return blocks.map((block) => ({ type: 'same' as const, before: block, after: block }));
-  }, [text, kind]);
-  const pictures = useMemo(() => ({ before: load, after: load, online }), [load, online]);
+  }, [text, kind, figures]);
+  const pictures = useMemo(() => ({ before: load, after: load, online, figures }), [load, online, figures]);
   const follow = (event: MouseEvent) => {
     const target = (event.target as Element).closest<HTMLElement>('a[data-name]');
     if (!target) return;

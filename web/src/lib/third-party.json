@@ -127,6 +127,13 @@
    "part": "service"
   },
   {
+   "name": "@fontsource/stix-two-math",
+   "version": "5.3.1",
+   "license": "OFL-1.1",
+   "url": "https://github.com/fontsource/font-files",
+   "part": "interface"
+  },
+  {
    "name": "fs4",
    "version": "1.1.1",
    "license": "MIT OR Apache-2.0",
@@ -209,6 +216,13 @@
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/RustCrypto/hashes",
    "part": "service"
+  },
+  {
+   "name": "mermaid",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
   },
   {
    "name": "mime_guess",
@@ -328,6 +342,13 @@
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/composefs/tar-rs",
    "part": "service"
+  },
+  {
+   "name": "temml",
+   "version": "0.14.1",
+   "license": "MIT",
+   "url": "https://github.com/ronkok/Temml",
+   "part": "interface"
   },
   {
    "name": "tempfile",
@@ -1716,6 +1737,265 @@
    "license": "MIT",
    "url": "https://github.com/Gilnaa/memoffset",
    "part": "service"
+  },
+  {
+   "name": "@mermaid-js/core",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-agentflow",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-architecture",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-block",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-c4",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-class",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-cynefin",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-er",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-eventmodeling",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-flowchart",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-gantt",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-gitgraph",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-info",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-ishikawa",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-journey",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-json",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-kanban",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-mindmap",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-packet",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-pie",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-quadrant",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-radar",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-railroad",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-requirement",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-sankey",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-sequence",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-state",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-timeline",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-treemap",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-treeview",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-usecase",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-venn",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-wardley",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-xychart",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/diagram-zenuml",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/mermaid-base",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
+  },
+  {
+   "name": "@mermaid-js/shared",
+   "version": "13.0.0",
+   "license": "MIT",
+   "url": "https://github.com/mermaid-js/mermaid",
+   "part": "interface"
   },
   {
    "name": "mime",

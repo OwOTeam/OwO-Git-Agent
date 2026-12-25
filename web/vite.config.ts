@@ -33,6 +33,15 @@ function pdfFiles(): Plugin {
 
 export default defineConfig({
   plugins: [react(), pdfFiles()],
+  // The styles for formulas ask for a font that comes in a package of its own.
+  resolve: {
+    alias: {
+      './STIXTwoMath.woff2': join(
+        import.meta.dirname,
+        'node_modules/@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2',
+      ),
+    },
+  },
   build: {
     target: 'es2023',
     // The diagram library has a way to run styles as code. It is off unless

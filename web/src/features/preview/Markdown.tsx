@@ -11,7 +11,7 @@ import type { PreviewProps } from './FileContent';
 export default function Markdown({ project, file, heading, before, after }: PreviewProps) {
   const { Loading, Problem } = useKit();
   const read = useFrom([before, after], async () => {
-    const [one, two] = await Promise.all([before, after].map(async (blob) => (blob ? readBlocks(await blob.text()) : [])));
+    const [one, two] = await Promise.all([before, after].map(async (blob) => (blob ? readBlocks(await blob.text(), 'file', true) : [])));
     return alignBlocks(one!, two!);
   });
   const online = useOnlinePictures();
@@ -23,7 +23,7 @@ export default function Markdown({ project, file, heading, before, after }: Prev
       const path = resolvePath(place.entry ?? place.path, address);
       return path ? readFile(project, place.entry ? { ...place, entry: path } : { ...place, path }) : null;
     };
-    return { before: from(file.before), after: from(file.after), online };
+    return { before: from(file.before), after: from(file.after), online, figures: true };
   }, [file.before?.commit, file.after?.commit, file.path, file.version, project, online]);
   if (read.error) return <Problem error={read.error} />;
   if (!read.data) return <Loading />;

@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
-import { Marked, type Token, type Tokens } from 'marked';
+import { Marked, type Token, type TokenizerAndRendererExtension, type Tokens } from 'marked';
 import type { Block } from './blocks';
+import { formulas } from './formulas';
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
 
@@ -12,39 +13,36 @@ const renderer = {
     `<pre><code data-lang="${escape(lang?.trim().split(/\s/)[0] ?? '')}">${escape(text)}\n</code></pre>\n`,
 };
 
-const marked = new Marked({ gfm: true, renderer });
+/** `[[Page]]` or `[[Words|Page]]`, as in a wiki. */
+const wikiLink: TokenizerAndRendererExtension = {
+  name: 'wikiLink',
+  level: 'inline',
+  start: (text) => text.indexOf('[['),
+  tokenizer(text) {
+    const found = /^\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/.exec(text);
+    if (!found) return undefined;
+    const [raw, first, second] = found;
+    return { type: 'wikiLink', raw, words: first!.trim(), target: (second ?? first)!.trim() };
+  },
+  renderer: ({ words, target }) => {
+    const [text, address] = [words, target].map(escape);
+    const picture = /\.(png|jpe?g|gif|webp|svg)$/i.test(words);
+    return picture ? `<img src="${text}" alt="">` : `<a href="${address}">${text}</a>`;
+  },
+};
 
-/** The same, and `[[Page]]` or `[[Words|Page]]` as in a wiki. */
-const wiki = new Marked({
-  gfm: true,
-  renderer,
-  extensions: [
-    {
-      name: 'wikiLink',
-      level: 'inline',
-      start: (text) => text.indexOf('[['),
-      tokenizer(text) {
-        const found = /^\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/.exec(text);
-        if (!found) return undefined;
-        const [raw, first, second] = found;
-        return { type: 'wikiLink', raw, words: first!.trim(), target: (second ?? first)!.trim() };
-      },
-      renderer: ({ words, target }) => {
-        const [text, address] = [words, target].map(escape);
-        const picture = /\.(png|jpe?g|gif|webp|svg)$/i.test(words);
-        return picture ? `<img src="${text}" alt="">` : `<a href="${address}">${text}</a>`;
-      },
-    },
-  ],
-});
+const reader = (...extensions: TokenizerAndRendererExtension[]) => new Marked({ gfm: true, renderer, extensions });
+const plain = { file: reader(), wiki: reader(wikiLink) };
+const withFormulas = { file: reader(...formulas), wiki: reader(wikiLink, ...formulas) };
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
 /** The parts of a page of a wiki, for whoever needs its structure and not its looks. */
-export const readTokens = (text: string): Token[] => wiki.lexer(text.replace(FRONT_MATTER, ''));
+export const readTokens = (text: string): Token[] => plain.wiki.lexer(text.replace(FRONT_MATTER, ''));
 
-export function readBlocks(text: string, kind: 'file' | 'wiki' = 'file'): Block[] {
-  const parser = kind === 'wiki' ? wiki : marked;
+/** `figures`: formulas are kept apart, for whoever draws them. Otherwise `$` is a sign like any other. */
+export function readBlocks(text: string, kind: 'file' | 'wiki' = 'file', figures = false): Block[] {
+  const parser = (figures && text.includes('$') ? withFormulas : plain)[kind];
   const front = text.match(FRONT_MATTER);
   const blocks: Block[] = [];
   const add = (token: Token) => blocks.push({ key: token.raw.trim(), html: parser.parser([token]) });
@@ -106,7 +104,7 @@ export function buildBlock(html: string, { external, online, link: find, gone, o
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'dialog', 'audio', 'video', 'source', 'picture'],
     FORBID_ATTR: ['style', 'class', 'id', 'name', 'srcset', 'background', 'tabindex', 'role'],
     ALLOW_DATA_ATTR: false,
-    ADD_ATTR: ['data-lang'],
+    ADD_ATTR: ['data-lang', 'data-formula'],
     ALLOW_ARIA_ATTR: false,
   });
   if (!part) return document.createDocumentFragment();

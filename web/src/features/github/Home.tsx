@@ -60,7 +60,7 @@ export function Home({ project, repository, readme, head }: SectionProps) {
               {path}
             </p>
             {markdown ? (
-              <Prose {...{ text, load, online, link, outside }} onLink={follow} beside={titled && counts} />
+              <Prose {...{ text, load, online, link, outside }} figures onLink={follow} beside={titled && counts} />
             ) : (
               <pre className="hub-home__plain">{text}</pre>
             )}

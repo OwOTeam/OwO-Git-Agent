@@ -6,6 +6,7 @@ import type { Piece } from '../lib/highlight';
 import type { Job } from '../lib/highlightWorker';
 import { later } from '../lib/later';
 import { useKit } from '../parts/kit';
+import { useNear } from '../parts/useNear';
 
 const load = async () => ({
   ...(await import('../lib/highlight')),
@@ -174,18 +175,7 @@ export function CodeRows<Line>({
 
 function RowsPart({ always, children }: { always: boolean; children: (near: boolean) => ReactNode }) {
   const box = useRef<HTMLTableSectionElement>(null);
-  const [near, setNear] = useState(always);
-  useEffect(() => {
-    if (near) return;
-    // Newer than the types: the distance also counts inside areas that scroll.
-    const options = { rootMargin: '1200px', scrollMargin: '1200px' } as IntersectionObserverInit;
-    const watch = new IntersectionObserver(
-      (entries) => entries.some((entry) => entry.isIntersecting) && setNear(true),
-      options,
-    );
-    watch.observe(box.current!);
-    return () => watch.disconnect();
-  }, [near]);
+  const near = useNear(box, always);
   return <tbody ref={box}>{children(near)}</tbody>;
 }
 

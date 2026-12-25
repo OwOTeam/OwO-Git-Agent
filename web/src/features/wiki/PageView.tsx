@@ -44,7 +44,7 @@ export function PageView({ project, state, page }: Props) {
   if (!data) return <Loading />;
   const reading = (
     <div className="wiki-page__text" ref={area}>
-      <Prose text={text.text ?? ''} kind={kind} load={load} online={online} link={link} onLink={follow} />
+      <Prose text={text.text ?? ''} kind={kind} load={load} online={online} figures link={link} onLink={follow} />
     </div>
   );
   return (
@@ -93,6 +93,7 @@ export function PageView({ project, state, page }: Props) {
                 text={footer.data}
                 kind={state.footer!.format === 'html' ? 'html' : 'wiki'}
                 online={online}
+                figures
                 link={state.link(state.footer!.path)}
                 onLink={follow}
               />

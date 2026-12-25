@@ -4,6 +4,9 @@ import { guessLanguage, highlight, languageOf, tooLong } from './highlight';
 export function colourBlocks(part: DocumentFragment, note: string) {
   for (const code of part.querySelectorAll<HTMLElement>('pre > code')) {
     const text = code.textContent ?? '';
+    const name = code.dataset.lang;
+    // Whoever names a language that is not known here had a reason for it.
+    if (name && !languageOf(name)) continue;
     if (tooLong(text)) {
       const line = document.createElement('p');
       line.className = 'code-note';
@@ -11,8 +14,6 @@ export function colourBlocks(part: DocumentFragment, note: string) {
       code.parentElement!.before(line);
       continue;
     }
-    const name = code.dataset.lang;
-    // Whoever names a language that is not known here had a reason for it.
     const language = name ? languageOf(name) : guessLanguage(text);
     if (!language) continue;
     code.replaceChildren(

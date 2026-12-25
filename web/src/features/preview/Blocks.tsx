@@ -2,7 +2,7 @@ import { ArrowDown } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type RefObject, type SyntheticEvent } from 'react';
 import { useI18n } from '../../i18n';
 import type { Row } from '../../lib/align';
-import type { Block } from '../../lib/blocks';
+import { alignBlocks, type Block } from '../../lib/blocks';
 import { buildBlock, type PageLink } from '../../lib/markdown';
 import { showHeading } from '../../lib/wiki';
 import { changedRanges, markRanges } from '../../lib/words';
@@ -10,6 +10,7 @@ import { useLargePicture } from '../../logic/largeView';
 import type { LoadOnline } from '../../logic/onlinePictures';
 import { useKit } from '../../parts/kit';
 import { useHighlighter } from '../code';
+import { useFigures } from './figures';
 
 /** Finds a picture that a text mentions. Null if it is not to be had. */
 export type LoadPicture = (address: string) => Promise<Blob | null>;
@@ -19,6 +20,8 @@ export interface Pictures {
   after: LoadPicture;
   /** Only where the user may want pictures from the internet. */
   online?: LoadOnline;
+  /** Draws formulas and diagrams. Only for texts of a project, never for answers of a model. */
+  figures?: boolean;
 }
 
 /** What a change looks like in the page, whatever kind of document it is. */
@@ -88,8 +91,26 @@ export function BlockPage({ rows, both, pictures, heading }: PageProps & { headi
   );
 }
 
+/**
+ * Names for the rows. While somebody types, each part keeps its name, also if
+ * a line above moves it. So its pictures and diagrams stay where they are.
+ */
+function useNames(rows: Row<Block>[]) {
+  const last = useRef(new Map<Block, number>());
+  const count = useRef(0);
+  return useMemo(() => {
+    const names = new Map<Block, number>();
+    for (const { before, after } of alignBlocks([...last.current.keys()], rows.map((row) => (row.after ?? row.before)!))) {
+      if (after) names.set(after, (before && last.current.get(before)) ?? count.current++);
+    }
+    last.current = names;
+    return [...names.values()];
+  }, [rows]);
+}
+
 export function BlockRows({ rows, both, pictures, link, outside }: PageProps) {
   const { t } = useI18n();
+  const names = useNames(rows);
   return (
     <>
       {both && (
@@ -99,7 +120,7 @@ export function BlockRows({ rows, both, pictures, link, outside }: PageProps) {
         </div>
       )}
       {rows.map((row, at) => (
-        <Line key={at} {...{ row, both, pictures, link, outside }} />
+        <Line key={names[at]} {...{ row, both, pictures, link, outside }} />
       ))}
     </>
   );
@@ -124,8 +145,10 @@ function Line({ row, both, pictures, link, outside }: { row: Row<Block> } & Omit
     }
     return { old, fresh };
   }, [row, t, link, outside, highlighter, pictures.online]);
-  const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} online={pictures.online} />;
-  const after = built.fresh && <Part part={built.fresh} block={row.after!} load={pictures.after} online={pictures.online} />;
+  const { online, figures } = pictures;
+  const changed = row.type === 'changed';
+  const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} {...{ online, figures, changed }} />;
+  const after = built.fresh && <Part part={built.fresh} block={row.after!} load={pictures.after} {...{ online, figures, changed }} />;
   if (!both) return after ?? before;
   const label = row.type === 'same' ? undefined : t(`preview.${row.type === 'removed' ? 'deleted' : row.type}`);
   return (
@@ -162,9 +185,12 @@ interface PartProps {
   block: Block;
   load: LoadPicture;
   online?: LoadOnline;
+  figures?: boolean;
+  /** There is another version of it beside. */
+  changed: boolean;
 }
 
-function Part({ part, block, load, online }: PartProps) {
+function Part({ part, block, load, online, figures, changed }: PartProps) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const openLarge = useLargePicture();
@@ -173,11 +199,12 @@ function Part({ part, block, load, online }: PartProps) {
   useLayoutEffect(() => {
     box.current?.replaceChildren(part.cloneNode(true));
   }, [part]);
+  const diagrams = useFigures(box, part, figures, changed);
 
   useEffect(() => {
     const gone = new AbortController();
     const addresses: string[] = [];
-    for (const image of box.current?.querySelectorAll('img') ?? []) {
+    for (const image of box.current?.querySelectorAll<HTMLImageElement>('img:not(.figure img)') ?? []) {
       const offer = () => !gone.signal.aborted && offerLarge(image, t('preview.enlarge_name', { name: image.alt || '…' }));
       if (image.complete && image.naturalWidth) offer();
       else image.addEventListener('load', offer, { once: true });
@@ -221,7 +248,12 @@ function Part({ part, block, load, online }: PartProps) {
   const onKeys = (event: KeyboardEvent) => {
     if (event.key === 'Enter' || event.key === ' ') enlarge(event);
   };
-  const text = <div className="md-text" ref={box} onClick={enlarge} onKeyDown={onKeys} />;
+  const text = (
+    <>
+      <div className="md-text" ref={box} onClick={enlarge} onKeyDown={onKeys} />
+      {diagrams}
+    </>
+  );
   if (!block.label && !block.indent && !block.mark) return text;
   return (
     <div className="md-item" data-mark={block.mark} style={{ marginInlineStart: `${(block.indent ?? 0) * 1.5}em` }}>

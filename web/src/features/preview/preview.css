@@ -118,6 +118,36 @@
 .md-text table { border-collapse: collapse; }
 .md-text :is(th, td) { padding: 4px 10px; border: 1px solid var(--v-control); text-align: start; }
 
+/* Formulas and diagrams. What is too wide moves inside its own box, and nothing gets out of it. */
+.md-text[data-formulas] { overflow: auto hidden; contain: paint; }
+.md-text [data-formula='alone'] { display: block; text-align: center; }
+.md-text [data-formula] math { overflow-wrap: normal; }
+.md-text div[data-formula] { margin-bottom: 0.6em; }
+/* Not drawn yet, or not possible: then it is code. */
+.md-text [data-formula]:not(:has(math)) { font-family: var(--v-mono); font-size: 0.9em; text-align: start; white-space: pre-wrap; }
+.md-text [data-formula] pre { margin: 0; font-size: 1em; }
+.md-text [data-formula][data-changed] { border-bottom: 2px solid var(--v-add); }
+.md-cell--before [data-formula][data-changed] { border-bottom: 2px dashed var(--v-del); }
+/* As on GitHub, only what has a number of its own shows one. */
+.md-text .tml-eqn::before { content: none; }
+.figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap-small); margin: 0 0 0.6em; }
+.figure--waiting { min-height: 8rem; place-content: center; border: 1px solid var(--v-line); border-radius: var(--v-radius); }
+.figure .sight { background: var(--v-ground); }
+.figure .sight img { max-width: none; }
+/* Next to its other version it shrinks to half at most, so that one sees as much as possible of both. */
+.md-row .figure .sight__open { width: 100%; }
+.md-row .figure .sight img { min-width: calc(var(--wide) / 2); max-width: 100%; }
+.figure figcaption { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.figure figcaption > * { grid-row: 1; }
+.figure figcaption > :first-child { grid-column: 1 / -1; min-width: 0; }
+.figure figcaption > .figure__source { grid-row: 2; }
+.figure__tools { z-index: 1; grid-column: 2; display: flex; }
+.figure__do { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; }
+.figure__source pre { margin: 0; }
+.figure-note { display: inline-flex; gap: 0.5em; align-items: baseline; margin: 0; color: var(--p-alarm); font-size: var(--v-small); }
+.figure-note[data-calm] { color: var(--v-muted); }
+.figure-note svg { flex: none; width: 1.1em; height: 1.1em; align-self: center; }
+
 /* A list item, a numbered heading, a note of the speaker, a chart */
 .md-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.6em; align-items: baseline; }
 .md-item .md-text { grid-column: 2; }
