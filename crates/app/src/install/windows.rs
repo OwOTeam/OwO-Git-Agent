@@ -11,20 +11,21 @@ use super::{Folders, NAME, icon, remove_file, replace_program, write};
 /// Windows offers shortcuts only through COM, and PowerShell reaches it
 /// without another library. The paths arrive as variables: as part of the
 /// text, a quotation mark in a folder name would become code.
-const MAKE_SHORTCUT: &str = "$ErrorActionPreference = 'Stop'; \
-    $menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
+const MAKE_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $menu ($env:OWO_NAME + '.lnk'))); \
     $link.TargetPath = $env:OWO_PROGRAM; $link.Arguments = $env:OWO_ARGUMENTS; \
     $link.IconLocation = $env:OWO_ICON; $link.WindowStyle = 7; $link.Save()";
 
 const REMOVE_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
-    Remove-Item -ErrorAction SilentlyContinue (Join-Path $menu ($env:OWO_NAME + '.lnk'))";
+    $link = Join-Path $menu ($env:OWO_NAME + '.lnk'); \
+    if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link }";
 
 /// The task manager can turn a shortcut in the folder for the start off. It
 /// remembers that here, and an odd first number means off.
-const FORGET_CHOICE: &str = "Remove-ItemProperty -ErrorAction SilentlyContinue \
-    -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder' \
-    -Name ($env:OWO_NAME + '.lnk')";
+const FORGET_CHOICE: &str = "$name = $env:OWO_NAME + '.lnk'; \
+    $key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder'; \
+    $known = Get-ItemProperty -ErrorAction SilentlyContinue -Path $key; \
+    if ($known -and ($known.PSObject.Properties.Name -contains $name)) { Remove-ItemProperty -Path $key -Name $name }";
 const STARTS: &str = "$name = $env:OWO_NAME + '.lnk'; \
     $there = Test-Path (Join-Path ([Environment]::GetFolderPath($env:OWO_FOLDER)) $name); \
     $choice = (Get-ItemProperty -ErrorAction SilentlyContinue \
@@ -86,9 +87,12 @@ pub fn set_start(_entry: &Path, program: Option<&PathBuf>) -> Result<()> {
     powershell(FORGET_CHOICE, START, program, "").map(|_| ())
 }
 
+/// Without `exit 0`, PowerShell also ends with an error if the last command only
+/// found nothing to do. Real errors end it before.
 fn powershell(script: &str, folder: &str, program: &Path, arguments: &str) -> Result<String> {
+    let script = format!("$ErrorActionPreference = 'Stop'; {script}; exit 0");
     let output = Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .env("OWO_NAME", NAME)
         .env("OWO_FOLDER", folder)
         .env("OWO_PROGRAM", program)
