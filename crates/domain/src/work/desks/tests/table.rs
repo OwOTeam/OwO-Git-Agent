@@ -246,19 +246,14 @@ fn done_is_only_what_leaves_nothing_open() {
 
 #[test]
 fn an_answer_in_several_lines_ends_once() {
-    let question = Some("Go on?".to_owned());
+    let text = "Go on?".to_owned();
+    let question = Some(text.clone());
     let endings = vec![
         said(60),
-        ended(
-            62,
-            Closing::Said {
-                question: question.clone(),
-            },
-        ),
+        ended(62, Closing::Said { question }),
         ended(63, Closing::Stopped),
     ];
     let scene = Scene::new(Presence::Idle, vec![asked(0)], endings);
-    let text = question.unwrap();
     assert_eq!(scene.last(), (State::Halted, Doing::Asked { text }));
     assert_eq!(
         states(&scene.spells()),
