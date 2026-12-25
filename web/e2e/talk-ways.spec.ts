@@ -164,7 +164,8 @@ for (const { language, scheme, width } of LOOKS) {
     await check(page, `${name}-map`);
     const arrange = page.locator('.talk-map__bar').getByRole('group').first().getByRole('button');
     await arrange.nth(1).click();
-    await expect(page.locator('.shared-thing')).toHaveCount(1);
+    // The file, and the branch of the two that are in the same folder.
+    await expect(page.locator('.shared-thing')).toHaveCount(2);
     await check(page, `${name}-shared`);
     await arrange.nth(2).click();
     await expect(page.locator('.talk-free > li')).toHaveCount(5);

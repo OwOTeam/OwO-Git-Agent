@@ -55,6 +55,10 @@ test('deciding against a card keeps its new labels, and saving nothing changes n
   await window.getByLabel('Add a label').fill('money');
   await window.getByLabel('Add a label').press('Enter');
   await window.getByRole('button', { name: 'Decide against it' }).click();
+  // The card is from a file, so it asks where the label belongs.
+  const where = page.getByRole('dialog').filter({ hasText: 'Write the labels into the file, too?' });
+  await where.getByRole('radio', { name: 'Only keep them on the board' }).check();
+  await where.getByRole('button', { name: 'Save' }).click();
   await expect(window).toBeHidden();
   const { cards } = await call(page, 'GET', base);
   const found = cards.find(({ title }: { title: string }) => title === 'Export');
@@ -136,12 +140,12 @@ test('an own order that a move replaces can be brought back', async ({ page, wor
   await order.selectOption('mine');
   await expect(titles(planned)).toHaveText(own);
 
-  // A move that did not work is not read out as one.
+  // A move that did not work is not read out as one. The words from before stay.
   await page.route(`**${base}/cards/*/place`, (route) => route.abort());
-  await titles(planned).first().focus();
+  await titles(planned).nth(1).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect(page.getByRole('alert').first()).toBeVisible();
-  await expect(page.getByText(/is now 2 of 3/)).toHaveCount(0);
+  await expect(page.getByText(/is now 3 of 3/)).toHaveCount(0);
 });
 
 test('a card that leaves the visible part of its column stays in sight', async ({ page, world }) => {

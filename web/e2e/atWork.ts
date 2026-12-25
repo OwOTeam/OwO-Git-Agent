@@ -143,7 +143,7 @@ export async function conversations(page: Page, world: World, more?: (repo: Repo
   await open(page, world, [repo]);
   await openView(page, 'Board');
   await parts(page).getByRole('button', { name: 'Conversations' }).click();
-  await expect(list(page, 'Claude Code').getByRole('listitem').filter({ hasText: 'Sort the customers' })).toBeVisible();
+  await expect(list(page, 'Claude Code').getByRole('button', { name: 'Sort the customers', exact: true })).toBeVisible();
   return repo;
 }
 
