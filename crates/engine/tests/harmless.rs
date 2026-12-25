@@ -14,20 +14,10 @@ const NAMES: &str = "add am apply apply apply archive bisect branch branch bundl
     clean clean commit config config diff fetch fetch format-patch gc grep interpret- \
     trailers log ls-remote merge merge-file mv notes push push push read-tree rebase \
     reflog remote reset restore revert rm show stash switch symbolic-ref tag tag";
-const WORDS: [&str; 103] = [
-    // Git keeps its own files there. `trap` holds settings that start a program.
+const WORDS: [&str; 94] = [
     "trap",
-    "trap",
-    "trap",
-    ".git/config",
-    ".git/config",
-    ".GIT/config",
-    "dir/../.git/config",
-    "link/config",
     "link",
-    ".git",
-    ".git/hooks",
-    "dir",
+    ".git/config",
     "--edi",
     "--del",
     "--uns",
@@ -133,9 +123,28 @@ impl Dice {
     }
 }
 
+/// `trap` holds settings that start a program. Words by chance would hardly
+/// ever put it where Git reads them.
+const FROM: &str = "trap trap a.txt dir link";
+const TO: &str = ".git/config ./.git/config dir/../.git/config .GIT/config link/config .git/hooks/x \
+    .git link/ dir new";
+
+fn one_of(dice: &mut Dice, words: &str) -> String {
+    let words: Vec<&str> = words.split_whitespace().collect();
+    words[dice.roll(words.len())].to_owned()
+}
+
+fn a_move(dice: &mut Dice) -> Vec<String> {
+    let how = one_of(dice, "-f --force -fk -v --");
+    vec![how, one_of(dice, FROM), one_of(dice, TO)]
+}
+
 /// A name and up to four words. Git also takes options that are cut short, and
 /// `--no-` in front of most of them.
 fn command(dice: &mut Dice) -> (&'static str, Vec<String>) {
+    if dice.roll(6) == 0 {
+        return ("mv", a_move(dice));
+    }
     let names: Vec<&str> = NAMES.split_whitespace().collect();
     let name = names[dice.roll(names.len())];
     let count = 1 + dice.roll(4);
@@ -289,6 +298,17 @@ fn game(rounds: usize) -> (usize, Dice) {
 }
 
 /// What a rehearsal does in its copy. It may change that, but start nothing.
+/// Otherwise the next test would find nothing, whatever is wrong.
+#[test]
+fn the_trap_works() {
+    let place = Place::new();
+    place.state();
+    assert!(!place.path("trace").exists());
+    assert!(place.git(&["mv", "-f", "trap", ".git/config"]).0);
+    place.state();
+    assert!(place.path("trace").exists());
+}
+
 #[tokio::test]
 async fn what_is_rehearsed_starts_no_program() {
     let (rounds, mut dice) = game(60);
