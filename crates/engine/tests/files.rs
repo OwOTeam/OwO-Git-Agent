@@ -210,3 +210,13 @@ async fn the_version_follows_binary_files_too() {
     }
     assert_ne!(seen[0], seen[1]);
 }
+
+/// Windows says the same of a folder that is not there: "no folder", and not
+/// that nothing was found.
+#[tokio::test]
+async fn a_folder_that_is_none_is_not_a_missing_git() {
+    let repo = TestRepo::new();
+    repo.write("file.txt", "x\n");
+    let git = owo_git_engine::git::Git::new(repo.path.join("file.txt"));
+    assert_eq!(git.status().await.unwrap_err().code, "folder_missing");
+}

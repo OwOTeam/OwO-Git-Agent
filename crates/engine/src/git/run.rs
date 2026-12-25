@@ -252,15 +252,17 @@ pub(super) fn failure(output: &Output) -> EngineError {
     EngineError::new(classify(&text), text)
 }
 
-/// The system says "not found" for a missing program and for a missing folder.
+/// A missing program and a missing folder can look the same. Windows says that
+/// a folder that is not there is no folder.
 fn spawn_error(command: &Command, error: std::io::Error) -> EngineError {
-    if error.kind() != std::io::ErrorKind::NotFound {
-        return error.into();
-    }
-    match command.as_std().get_current_dir() {
-        Some(folder) if !folder.is_dir() => {
-            EngineError::new("folder_missing", folder.display().to_string())
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    let folder = command.as_std().get_current_dir();
+    match error.kind() {
+        NotFound | NotADirectory if folder.is_some_and(|folder| !folder.is_dir()) => {
+            let folder = folder.unwrap_or(Path::new("")).display();
+            EngineError::new("folder_missing", folder.to_string())
         }
-        _ => EngineError::new("git_not_found", error.to_string()),
+        NotFound => EngineError::new("git_not_found", error.to_string()),
+        _ => error.into(),
     }
 }
