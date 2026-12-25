@@ -57,7 +57,7 @@ function Part({ part, view, onSelect, all }: PartProps) {
         <h2>
           {/* What is chosen stays visible on the right, also when its list is folded. */}
           <button type="button" className="change-part__fold" aria-expanded={open} aria-current={(!open && selected !== null) || undefined} onClick={part.toggle}>
-            <ChevronRight size={16} aria-hidden data-open={open || undefined} />
+            <ChevronRight size={14} aria-hidden data-open={open || undefined} />
             <span>
               {label} <span className="change-part__count">{number(files.length)}</span>
             </span>
