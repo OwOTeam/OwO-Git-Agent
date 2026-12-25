@@ -110,6 +110,8 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 
 有源码时也可以用 `scripts/setup.sh --remove` 或 `scripts\setup.ps1 -Remove`。程序正在运行时会先退出；还有事没做完就停下来说明，`--force` 照样卸载。设置和项目列表会保留。Windows 不能删除正在运行的程序，所以它自己的文件会先移到系统的临时文件夹，由 Windows 以后清理。
 
+从菜单打开却打不开时，会有一条消息说明原因，例如没有装 Git，或者端口被别的程序占用。
+
 首次打开时有一个简短的引导：选语言和外观、添加项目、看一遍各个功能在哪里。每一步都能跳过，以后可以在“设置 → 通用”里重看。添加项目时可以直接导入 Sublime Merge 的列表（只读取，不改动那边），也可以扫描一个文件夹。
 
 ## 使用

@@ -71,6 +71,7 @@ pub(super) const CODES: &[Code] = &[
         "mcp_program_missing",
         "The program of the MCP server was not found",
     ),
+    code(109, "git_too_old", "Git 2.45 or newer is needed"),
     code(
         930,
         "git_no_permission",

@@ -1,39 +1,85 @@
 //! Opens the interface. The service keeps running in the background, so the
 //! terminal is free again and the next start is faster.
 
+use std::io::IsTerminal;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
+use owo_git_domain::release::is_too_old;
+use owo_git_engine::git::git_version;
+use owo_git_engine::speak::Speaker;
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
 
 use crate::cli::OpenOptions;
 use crate::client::{self, Running};
-use crate::{desktop, logging, window};
+use crate::{desktop, install, logging, window};
 
 const START_TRIES: u32 = 100;
 const TRY_EVERY: Duration = Duration::from_millis(100);
 
+/// What to do, for people who see nothing but this.
+const GET_GIT: &str = "Get it from https://git-scm.com/downloads and open OwO! Git Agent again.";
+
+/// Opens the interface. From the menu of the system, nobody sees what is
+/// printed, so a failure is told in another way: here on Linux and macOS, by the
+/// starter on Windows. At the start of the system it only goes into the log.
 pub async fn open(port: u16, options: &OpenOptions) -> Result<()> {
+    let home = Home::locate()?;
+    let mut log = None;
+    if options.in_tray {
+        log = logging::to_console_and_file(&logging::folder(&home)).ok();
+    } else {
+        logging::to_console();
+    }
+    let opened = show(port, options, &home).await;
+    if let Err(error) = &opened {
+        if options.in_tray {
+            tracing::error!(code = error.code, detail = error.detail, "not opened");
+        } else if cfg!(unix) && !std::io::stderr().is_terminal() {
+            let text = crate::in_words(error);
+            Speaker::of(&home).say(install::NAME, &text).await;
+        }
+    }
+    drop(log);
+    opened
+}
+
+async fn show(port: u16, options: &OpenOptions, home: &Home) -> Result<()> {
     // Relative to where the command was typed, not to where the service runs.
     let path = options.path.as_deref().map(std::path::absolute);
     let path = path.transpose()?;
-    let home = Home::locate()?;
     if options.wait {
         // If it does not come, it is started below.
-        let _ = wait_for_service(port, &home).await;
+        let _ = wait_for_service(port, home).await;
     }
     if matches!(client::find(port).await?, Running::No) {
+        // The service would end at once, and only its log would say why.
+        check_git().await?;
         start(&std::env::current_exe()?, port)?;
-        wait_for_service(port, &home).await?;
+        wait_for_service(port, home).await?;
     }
-    let url = client::link(port, &home, path.as_deref()).await?;
-    let shown = !options.browser && desktop::show(&url, &home, options.in_tray).await;
+    let url = client::link(port, home, path.as_deref()).await?;
+    let shown = !options.browser && desktop::show(&url, home, options.in_tray).await;
     if shown || options.in_tray {
         return Ok(());
     }
-    window::show(&url, options.browser, &home)
+    window::show(&url, options.browser, home)
+}
+
+async fn check_git() -> Result<()> {
+    let found = git_version().await.map_err(|error| match error.code {
+        "git_not_found" => EngineError::new("git_not_found", GET_GIT),
+        _ => error,
+    })?;
+    // Only on Windows, where the menu finds the same Git as a terminal. On macOS
+    // it finds the old one of Apple, whatever the user has installed.
+    if cfg!(windows) && is_too_old(&found) {
+        let text = format!("This one is {found}. {GET_GIT}");
+        return Err(EngineError::new("git_too_old", text));
+    }
+    Ok(())
 }
 
 /// Starts a program as the service, independent of this process.

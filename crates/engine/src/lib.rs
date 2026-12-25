@@ -23,7 +23,7 @@ mod pictures;
 pub mod queue;
 pub mod skills;
 pub mod space;
-mod speak;
+pub mod speak;
 pub mod store;
 pub mod talks;
 mod terminal;

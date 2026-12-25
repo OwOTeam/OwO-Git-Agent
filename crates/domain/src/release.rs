@@ -27,6 +27,17 @@ pub fn is_newer(found: &str, own: &str) -> bool {
     }
 }
 
+/// Whether this Git lacks what rehearsals need (ADR-0002). Its version can have
+/// more than three parts, such as `2.45.1.windows.1`. One that nobody can read
+/// is not called old.
+pub fn is_too_old(git: &str) -> bool {
+    let mut parts = git.split('.').map(str::parse::<u64>);
+    match (parts.next(), parts.next()) {
+        (Some(Ok(major)), Some(Ok(minor))) => (major, minor) < (2, 45),
+        _ => false,
+    }
+}
+
 /// The name the release process gives an archive, without its ending.
 /// `None` where it builds nothing.
 pub fn package(tag: &str, system: &str, processor: &str) -> Option<String> {
@@ -77,6 +88,16 @@ mod tests {
             "v",
         ] {
             assert!(!is_newer(found, "0.1.0"), "{found}");
+        }
+    }
+
+    #[test]
+    fn knows_a_git_that_is_too_old() {
+        for old in ["2.44.9", "2.39.5", "1.99.0", "2.44.0.windows.1"] {
+            assert!(is_too_old(old), "{old}");
+        }
+        for fine in ["2.45.0", "2.45.1.windows.1", "2.56.1", "3.0.0", "", "next"] {
+            assert!(!is_too_old(fine), "{fine}");
         }
     }
 
