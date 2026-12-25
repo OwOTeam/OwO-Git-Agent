@@ -130,6 +130,12 @@ test('turns off, deletes, and makes it again', async ({ page, world, outside, ui
   own.add({ name: 'Keep main safe', rules: [{ type: 'non_fast_forward' }] });
   await open(page, world, [shop(world).repo]);
   await openRules(page);
+  // Taking away the last rule would end the protection without asking.
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await dialog(page).getByRole('checkbox', { name: /^No force pushes/ }).uncheck();
+  await expect(dialog(page)).toContainText('To end the protection, turn the ruleset off or delete it.');
+  await expect(dialog(page).getByRole('button', { name: 'Next' })).toBeDisabled();
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Turn off', exact: true }).click();
   await expect(line(page, 'Force push')).toHaveText('Force pushNot allowedAllowed');
   await dialog(page).getByRole('button', { name: 'Turn off', exact: true }).click();

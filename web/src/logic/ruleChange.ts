@@ -69,6 +69,8 @@ export function useRuleChange({ project, branch, job, onClose, onDone, onNext }:
   const change = (more: Partial<Draft>) => draft && setChanged({ ...draft, ...more });
   const wish = (more: Partial<RuleWish>) => draft && change({ wish: { ...draft.wish, ...more } });
   const taken = draft !== null && (form.data?.names ?? []).includes(draft.name.trim());
+  // Saving a ruleset without rules would end the protection without saying so.
+  const bare = draft !== null && asksNothing(draft.wish) && !form.data?.others.length;
   const save = () =>
     run('save', async () => {
       let done: RulesDone;
@@ -95,7 +97,7 @@ export function useRuleChange({ project, branch, job, onClose, onDone, onNext }:
     change,
     wish,
     /** Why one cannot go on. */
-    missing: !draft ? null : !draft.name.trim() ? 'no_name' : taken ? 'name_taken' : job.does === 'create' && asksNothing(draft.wish) ? 'nothing' : null,
+    missing: !draft ? null : !draft.name.trim() ? 'no_name' : taken ? 'name_taken' : bare ? (job.does === 'create' ? 'nothing' : 'nothing_left') : null,
     preview,
     compares,
     compare: () => setCompares(true),

@@ -83,6 +83,7 @@ function Fill({ state }: { state: RuleChange }) {
   const { t } = useI18n();
   const { Field, names } = useKit();
   const { draft, change, wish, form, missing } = state;
+  const bare = missing === 'nothing' || missing === 'nothing_left';
   const { name, wish: asked, admins } = draft!;
   const { others, more_exceptions, branches } = form.data!;
   const tick = (label: string, checked: boolean, onChange: (on: boolean) => void, hint?: string) => (
@@ -97,7 +98,7 @@ function Fill({ state }: { state: RuleChange }) {
   return (
     <div className={names.stack}>
       <p className={names.muted}>{t('rule_change.for_branches', { branches: branchNames(t, branches) })}</p>
-      <Field label={t('rule_change.name')} hint={missing && missing !== 'nothing' ? t(`rule_change.${missing}`) : undefined}>
+      <Field label={t('rule_change.name')} hint={missing && !bare ? t(`rule_change.${missing}`) : undefined}>
         <input className={names.input} value={name} maxLength={100} onChange={(event) => change({ name: event.target.value })} />
       </Field>
       <fieldset className="rule-pick">
@@ -127,7 +128,7 @@ function Fill({ state }: { state: RuleChange }) {
         {more_exceptions > 0 && <p className={names.muted}>{t('rule_change.more_exceptions', { count: more_exceptions })}</p>}
       </fieldset>
       {others.length > 0 && <p className={names.muted}>{t('rule_change.others_stay', { rules: others.map((rule) => ruleWords(t, rule).text).join(t('branch_rule.between')) })}</p>}
-      {missing === 'nothing' && <p className={names.muted}>{t('rule_change.nothing')}</p>}
+      {bare && <p className={names.muted}>{t(`rule_change.${missing}`)}</p>}
     </div>
   );
 }

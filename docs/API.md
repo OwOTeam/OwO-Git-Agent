@@ -266,7 +266,7 @@
 | `POST /pulls/{number}/state`、`/ready` | `{ open }`；结束草稿 |
 | `GET /branch-rules?branch` | GitHub 对一个分支的要求：`{ branch, sets, older, resting, repeated, removed, manages, pages }`。`sets` 是正在生效的规则集，`older` 是旧的分支保护，`resting` 是停用或试运行的规则集。`older.sight` 为 `part` 时只有一部分，为 `hidden` 时 GitHub 说受保护、但没有说是什么。每条规则带 `exception`：这个账号能不能例外。分支可以还不存在。`repeated` 是旧保护和规则集都有的要求，`removed` 是在本程序里删掉、还能重新建立的规则集。套餐不支持时返回 `branch_rules_plan`。只读 |
 | `GET /branch-rules/form?branch&set?` | 修改一个规则集时能改哪些、现在是什么；不带 `set` 时给出新建的推荐设置。`others` 是这里不能改、会原样保留的规则；`names` 是已经用掉的名称；`checks` 是最近运行过的检查，没查到时为 `null`。看不全的规则集返回 `branch_rules_incomplete`，组织或企业的返回 `branch_rules_elsewhere` |
-| `POST /branch-rules/preview { branch, plan }` | 比较这个分支现在和改后的规则，不改任何东西。`plan.does` 是 `create`、`change`、`switch`、`delete` 或 `restore`。`before` 和 `after` 把对这个分支生效的全部规则合在一起算，以最严的为准。`warnings` 是会把自己挡在外面的情况 |
+| `POST /branch-rules/preview { branch, plan }` | 比较这个分支现在和改后的规则，不改任何东西。`plan.does` 是 `create`、`change`、`switch`、`delete` 或 `restore`。`before` 和 `after` 把对这个分支生效的全部规则合在一起算，以最严的为准。`warnings` 是会把自己挡在外面的情况。新建和修改至少要有一条规则，否则返回 `bad_request` |
 | `POST /branch-rules/change { branch, plan, seen }` | 照预览执行，对仓库里所有人生效。`seen` 来自预览；GitHub 上的规则变过时返回 `branch_rules_changed`，什么也不写。`works` 说 GitHub 有没有让它对这个分支生效，`as_shown` 说存下来的和预览是否一致，`kept` 用来恢复成之前的内容。断线时不重发 |
 | `GET /pulls/{number}/rules` | GitHub 说不能合并时，是哪些规则没有满足：`{ branch, told, obstacles }`，和 `/forecast` 的 `rules` 相同；`reviews` 是这个 PR 还差的批准。只读 |
 | `GET /protected-branches` | `{ remote, branches, more }`：受保护的分支名，不管是哪一种保护；`remote` 是这个仓库在本机的名称，例如 `origin`。只读 |

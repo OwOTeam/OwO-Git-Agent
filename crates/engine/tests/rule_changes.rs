@@ -381,4 +381,17 @@ async fn warns_and_says_if_github_does_not_follow() {
     assert!(done.as_shown && !done.works);
     let nothing = create(Wish::default());
     assert_eq!(world.look(&nothing).await.unwrap_err().code, "bad_request");
+    // Nor can a ruleset lose its last rule. Rules that stay as they are count.
+    let mut known = odd();
+    known["rules"] = json!([{ "type": "deletion" }]);
+    for (set, fine) in [(known, false), (odd(), true)] {
+        let world = World::of(Rulesets::with(7, set)).await;
+        let nothing_left = RulesPlan::Change {
+            set: 7,
+            name: "Keep main safe".to_owned(),
+            wish: Wish::default(),
+            admins: false,
+        };
+        assert_eq!(world.look(&nothing_left).await.is_ok(), fine);
+    }
 }

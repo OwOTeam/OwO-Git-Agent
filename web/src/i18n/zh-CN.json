@@ -2351,6 +2351,7 @@
   "rule_change.no_name": "要有一个名称。",
   "rule_change.name_taken": "已经有一个规则集叫这个名称。",
   "rule_change.nothing": "至少选一条规则。",
+  "rule_change.nothing_left": "至少留一条规则。想取消保护，就停用或删除这个规则集。",
   "rule_change.rules": "规则",
   "rule_change.pick_force_push": "不能强制推送",
   "rule_change.pick_force_push_hint": "已经推送的提交不会被覆盖。",

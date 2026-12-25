@@ -2351,6 +2351,7 @@
   "rule_change.no_name": "Ein Name fehlt.",
   "rule_change.name_taken": "Diesen Namen hat schon ein anderer Regelsatz.",
   "rule_change.nothing": "Wähle mindestens eine Regel.",
+  "rule_change.nothing_left": "Lass mindestens eine Regel stehen. Soll der Schutz enden, schalte den Regelsatz aus oder lösche ihn.",
   "rule_change.rules": "Regeln",
   "rule_change.pick_force_push": "Kein Force-Push",
   "rule_change.pick_force_push_hint": "Gepushte Commits können nicht überschrieben werden.",

@@ -211,7 +211,13 @@ impl Workspace {
                 may_be_changed(github, place, &old).await?;
                 let (name, wish) = check(name, wish)?;
                 let body = change(&old, &name, &wish, *admins);
-                (old.clone(), with(&old, &body), Send::Change(*set, body))
+                let new = with(&old, &body);
+                let left = read_ruleset(&new);
+                // That would end the protection without saying so.
+                if left.wish.is_empty() && left.others.is_empty() {
+                    return Err(EngineError::new("bad_request", "wish"));
+                }
+                (old, new, Send::Change(*set, body))
             }
             RulesPlan::Switch { set, on } => {
                 let old = github.ruleset(place, *set).await?;

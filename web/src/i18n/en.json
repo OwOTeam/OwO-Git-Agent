@@ -2351,6 +2351,7 @@
   "rule_change.no_name": "It needs a name.",
   "rule_change.name_taken": "Another ruleset has this name already.",
   "rule_change.nothing": "Choose at least one rule.",
+  "rule_change.nothing_left": "Keep at least one rule. To end the protection, turn the ruleset off or delete it.",
   "rule_change.rules": "Rules",
   "rule_change.pick_force_push": "No force pushes",
   "rule_change.pick_force_push_hint": "Commits that were pushed cannot be overwritten.",
