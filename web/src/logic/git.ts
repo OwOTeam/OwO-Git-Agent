@@ -94,7 +94,7 @@ export function useGit(project: Project) {
     });
     if (!answer) return;
     const { option } = answer;
-    const lines = [`${t(`git.reset_${option}`)}. ${t(`git.reset_${option}_hint`)}`];
+    const lines = [t(`git.reset_${option}`), t(`git.reset_${option}_hint`)];
     const body = { commit: commit.id, mode: option };
     await carry(
       { does: 'reset', ...body },
