@@ -214,6 +214,12 @@ for (const { language, scheme, width, menu, all, more } of LOOKS) {
     const window = dialog(page);
     await expect(window.locator('.package').first()).toBeVisible();
     await check(page, `${ui}-packages-${language}-${width}`);
+    // The field to search in ends where everything else does.
+    const beside = await window.locator('.packages__find').evaluate((row) => {
+      const end = (one: Element) => one.getBoundingClientRect().right;
+      return end(row) - end(row.querySelector('input')!);
+    });
+    expect(Math.abs(beside)).toBeLessThan(1);
     // A name that is far too long, with everything about it.
     const long = window.locator('.package', { hasText: 'an-organization' }).first();
     await long.click();
@@ -222,7 +228,7 @@ for (const { language, scheme, width, menu, all, more } of LOOKS) {
     // Hundreds of lines.
     const brought = window.getByText(more).first();
     await brought.click();
-    await window.getByRole('button', { name: /100/ }).first().click();
+    await window.getByRole('button', { name: /^(再显示 100 个|100 weitere anzeigen)$/ }).first().click();
     await expect(window.locator('.package').nth(150)).toBeAttached();
     await window.locator('.package').nth(140).scrollIntoViewIfNeeded();
     await check(page, `${ui}-packages-${language}-${width}-many`);

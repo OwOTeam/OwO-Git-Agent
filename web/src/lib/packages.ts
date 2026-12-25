@@ -58,3 +58,7 @@ export const noLicences = ({ packages }: PackageGroup) => packages.every((one) =
 
 /** How many lines there are after the next click on "more". */
 export const nextStep = (shown: number, all: number, step: number) => Math.min(all, shown + step);
+
+/** One sentence after the other. Chinese has no space between them. */
+export const sentences = (...all: (string | false)[]) =>
+  all.filter(Boolean).reduce<string>((text, next) => (text && !text.endsWith('。') ? `${text} ${next}` : `${text}${next}`), '');

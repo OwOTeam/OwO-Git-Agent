@@ -5,8 +5,8 @@
 .packages__sum { font-size: var(--p-title); font-weight: 600; line-height: 1.45; }
 .packages__find { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; }
 .packages__find > input { flex: 1 1 14rem; min-width: 0; }
-/* Read aloud as soon as it says something. Until then it takes no space. */
-.packages__find > :empty { position: absolute; }
+/* The number beside it is read aloud, so it is there before it says something */
+.packages__find:has(> span:empty) { gap: 0; }
 .packages__part { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .packages__part > h3 { padding-block: 4px; font-size: inherit; font-weight: 600; }
 .packages__files { overflow-wrap: anywhere; }

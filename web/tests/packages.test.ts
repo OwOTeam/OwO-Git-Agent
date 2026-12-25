@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Package, PackageGroup, PackagesView } from '../src/api/packages';
-import { addUp, nextStep, noLicences, search, systemNames } from '../src/lib/packages';
+import { addUp, nextStep, noLicences, search, sentences, systemNames } from '../src/lib/packages';
 
 const one = (name: string, more: Partial<Package> = {}): Package => ({
   name,
@@ -78,5 +78,10 @@ describe('packages', () => {
   it('shows more in steps, but not more than there is', () => {
     expect(nextStep(50, 384, 200)).toBe(250);
     expect(nextStep(250, 384, 200)).toBe(384);
+  });
+
+  it('puts a space between sentences only where the language has one', () => {
+    expect(sentences('One.', 'Two.')).toBe('One. Two.');
+    expect(sentences('一。', false, '二。')).toBe('一。二。');
   });
 });

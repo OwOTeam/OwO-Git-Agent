@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, SquareTerminal } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { Package, PackageKind } from '../../api/packages';
 import { useI18n } from '../../i18n';
-import { MANAGERS, nextStep, systemNames } from '../../lib/packages';
+import { MANAGERS, nextStep, sentences, systemNames } from '../../lib/packages';
 import { useKit } from '../../parts/kit';
 
 const STEP = 100;
@@ -106,14 +106,18 @@ function Details({ one, kind }: { one: Package; kind: PackageKind }) {
   return (
     <dl className="package-facts">
       <Fact name={t('packages.version')}>
-        {one.version === null
-          ? t('packages.version_unknown_text')
-          : t('packages.version_text', { version: one.version })}
-        {one.asked.length > 0 && ` ${t('packages.asked', { wanted: one.asked.join(', ') })}`}
+        {sentences(
+          one.version === null
+            ? t('packages.version_unknown_text')
+            : t('packages.version_text', { version: one.version }),
+          one.asked.length > 0 && t('packages.asked', { wanted: one.asked.join(', ') }),
+        )}
       </Fact>
       <Fact name={t('packages.reason')}>
-        {t(one.direct ? 'packages.reason_direct' : 'packages.reason_brought')}
-        {one.aliases.length > 0 && ` ${t('packages.alias', { names: one.aliases.join(', ') })}`}
+        {sentences(
+          t(one.direct ? 'packages.reason_direct' : 'packages.reason_brought'),
+          one.aliases.length > 0 && t('packages.alias', { names: one.aliases.join(', ') }),
+        )}
       </Fact>
       <Fact name={t('packages.use')}>{said(one.only_dev, 'use')}</Fact>
       <Fact name={t('packages.licence')}>
