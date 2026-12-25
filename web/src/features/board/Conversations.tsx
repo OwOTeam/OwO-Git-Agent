@@ -19,7 +19,7 @@ import { part } from '../../parts/part';
 import { ClashLines } from './Bonds';
 import { Conversation } from './Conversation';
 import { Features } from './Features';
-import { BesideLine } from './Background';
+import { BesideLine, Week } from './Background';
 import { Presence } from './Presence';
 import { ReadFrom } from './TalkSources';
 import { TalkTiles } from './TalkTiles';
@@ -57,6 +57,7 @@ export function Conversations({ project, state }: { project: Project; state: Boa
         <p className={names.muted}>{t(all ? 'talks.text_all' : 'talks.text')}</p>
         <ReadFrom state={state.sources} />
       </div>
+      {view && <Week times={view.week} />}
       {groups.length > 0 && (
         <div className="actors__ways">
           <Views

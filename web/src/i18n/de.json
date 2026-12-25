@@ -1798,6 +1798,8 @@
   "talks.jobs_unclear": "{{count}} unklar und nicht mitgezählt",
   "talks.jobs_more": "{{count}} weitere anzeigen",
   "talks.jobs_most": "Nur die letzten {{count}} werden aufgeführt.",
+  "talks.week": "Im Hintergrund, letzte 7 Tage: {{what}}",
+  "talks.week_note": "Was gleichzeitig lief, zählt einmal, auch bei mehreren Gesprächen. In den Aufzeichnungen von Codex stehen solche Befehle nicht, daher fehlen sie hier.",
   "talks.job_test": "Tests und Prüfungen",
   "talks.job_build": "Bauen und Installieren",
   "talks.job_download": "Herunterladen",

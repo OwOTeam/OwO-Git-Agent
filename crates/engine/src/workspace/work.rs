@@ -72,6 +72,9 @@ pub struct WorkView {
     /// What two conversations have in common. Those that disturb each other
     /// come first.
     pub bonds: Vec<Bond>,
+    /// How long the commands in the background took that began within a week,
+    /// by category. What ran at the same time counts once, whoever ran it.
+    pub week: Vec<Took>,
     /// Conversations without news for longer, which are not in the list.
     pub older: usize,
     /// Conversations in the trash. They are never in the list.
@@ -156,6 +159,7 @@ impl Workspace {
         Ok(WorkView {
             actors: played.iter().map(view).collect(),
             bonds,
+            week: this_week(&played),
             older,
             trashed,
         })
@@ -267,6 +271,13 @@ impl Workspace {
         check_commits(&git, &mut played).await?;
         Ok(played)
     }
+}
+
+fn this_week(played: &[Played]) -> Vec<Took> {
+    let since = Lately::Week.since().unwrap_or_default();
+    let mut jobs = jobs(played.iter().flat_map(|one| &one.acts));
+    jobs.retain(|job| job.from >= since);
+    took(&jobs)
 }
 
 /// The work trees, also those that are gone.

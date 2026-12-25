@@ -1798,6 +1798,8 @@
   "talks.jobs_unclear": "{{count}} unclear and not counted",
   "talks.jobs_more": "Show {{count}} more",
   "talks.jobs_most": "Only the latest {{count}} are listed.",
+  "talks.week": "In the background, last 7 days: {{what}}",
+  "talks.week_note": "What ran at the same time counts once, also if several conversations ran it. The records of Codex do not name such commands, so they are missing.",
   "talks.job_test": "Tests and checks",
   "talks.job_build": "Building and installing",
   "talks.job_download": "Downloading",

@@ -16,6 +16,12 @@ test('the board shows who worked in the project, and what each one does', async 
   // A conversation of Codex is called after its first request.
   await expect(list(page, 'Codex').getByRole('listitem')).toContainText('Print the invoices');
 
+  // Two tests ran side by side, so the time they shared counts once.
+  const week = page.getByText('In the background, last 7 days: Tests and checks 6 min');
+  await week.click();
+  await expect(page.getByText('What ran at the same time counts once')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Time for each kind of command' })).toContainText('6 min (10 min one after the other)');
+
   await page.getByRole('button', { name: 'Show 1 older one' }).click();
   await expect(claude).toHaveCount(3);
   await expect(page.getByRole('button', { name: /older one/ })).toHaveCount(0);

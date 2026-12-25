@@ -93,6 +93,30 @@ async fn lists_what_runs_in_the_background() {
 }
 
 #[tokio::test]
+async fn a_week_counts_what_two_conversations_ran_together_once() {
+    let it = fixture().await;
+    let tests = |begin_at: i64, end_at: i64, id: &str| {
+        let mut events = begin(begin_at, id, "cargo test", "").to_vec();
+        events.push(notice(end_at, id, "completed"));
+        events
+    };
+    // The first one is older than a week.
+    let mut events = vec![user(8 * 24 * 60, json!("Test it"))];
+    events.extend(tests(8 * 24 * 60 - 1, 8 * 24 * 60 - 50, "t0"));
+    events.extend(tests(30, 20, "t1"));
+    it.claude("a", "Engine", &events);
+    let mut events = vec![user(40, json!("Test it, too"))];
+    events.extend(tests(26, 16, "t2"));
+    it.claude("b", "Web", &events);
+
+    let week = it.work().await.week;
+    let week: Vec<_> = week.iter().map(|one| (one.category, one.count)).collect();
+    assert_eq!(week, [(Category::Test, 2)]);
+    let took = &it.work().await.week[0];
+    assert_eq!((took.seconds, took.added), (840, 1200));
+}
+
+#[tokio::test]
 async fn helpers_of_helpers_stay_with_the_one_that_sent_them() {
     let it = fixture().await;
     let call = |at, id: &str, title: &str| {

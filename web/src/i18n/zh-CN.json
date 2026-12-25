@@ -1798,6 +1798,8 @@
   "talks.jobs_unclear": "另有 {{count}} 条不清楚",
   "talks.jobs_more": "再显示 {{count}} 条",
   "talks.jobs_most": "只列出最近的 {{count}} 条。",
+  "talks.week": "最近 7 天的后台命令：{{what}}",
+  "talks.week_note": "同时跑的只算一次，几个对话一起跑也一样。Codex 的记录里没有后台命令，不在内。",
   "talks.job_test": "测试和检查",
   "talks.job_build": "构建和安装",
   "talks.job_download": "下载",

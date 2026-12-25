@@ -25199,6 +25199,7 @@
     "required": [
      "actors",
      "bonds",
+     "week",
      "older",
      "trashed"
     ],
@@ -25215,6 +25216,13 @@
        "$ref": "#/components/schemas/WorkBond"
       },
       "description": "What two of the conversations have in common. Those that disturb each other come first, then those with the most reasons"
+     },
+     "week": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/JobTime"
+      },
+      "description": "How long the commands in the background took that began within a week, by category. What ran at the same time counts once, also if two conversations ran it"
      },
      "older": {
       "type": "integer",

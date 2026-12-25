@@ -111,6 +111,8 @@ export interface WorkView {
   actors: WorkActor[];
   /** Those that disturb each other come first, then those with the most in common. */
   bonds: WorkBond[];
+  /** The commands in the background that began within a week, by category. */
+  week: JobTime[];
   /** Conversations without news for longer, which are not in the list. */
   older: number;
   trashed: number;

@@ -84,11 +84,7 @@ export function Background({ page: { actor, jobs, took } }: { page: WorkPage }) 
   const shown = all ? jobs : jobs.slice(0, FIRST);
   return (
     <Card title={t('talks.jobs_title', { count })}>
-      <ul className="chore-kinds" aria-label={t('talks.jobs_kinds')}>
-        {took.map((one) => (
-          <Kind key={one.category} time={one} />
-        ))}
-      </ul>
+      <Kinds times={took} />
       <ul className="chores" aria-label={t('talks.jobs')}>
         {shown.map((job) => (
           <Job key={job.id} job={job} />
@@ -101,6 +97,34 @@ export function Background({ page: { actor, jobs, took } }: { page: WorkPage }) 
       )}
       {all && count > jobs.length && <p className={names.muted}>{t('talks.jobs_most', { count: MOST })}</p>}
     </Card>
+  );
+}
+
+function Kinds({ times }: { times: JobTime[] }) {
+  const { t } = useI18n();
+  return (
+    <ul className="chore-kinds" aria-label={t('talks.jobs_kinds')}>
+      {times.map((one) => (
+        <Kind key={one.category} time={one} />
+      ))}
+    </ul>
+  );
+}
+
+/** One line above all conversations: how much time went into tests, builds and waiting. */
+export function Week({ times }: { times: JobTime[] }) {
+  const { t, span } = useI18n();
+  const { Disclose, names } = useKit();
+  const told = times.filter(({ seconds }) => seconds > 0).sort((one, other) => other.seconds - one.seconds);
+  if (!told.length) return null;
+  const words = told.map(({ category, seconds }) => `${t(`talks.job_${category}`)} ${span(seconds)}`);
+  return (
+    <Disclose summary={t('talks.week', { what: words.join(' · ') })}>
+      <div className="actors__week">
+        <Kinds times={times} />
+        <p className={names.muted}>{t('talks.week_note')}</p>
+      </div>
+    </Disclose>
   );
 }
 
