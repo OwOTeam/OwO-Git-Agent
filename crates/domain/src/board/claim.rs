@@ -5,8 +5,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::find::TITLE_CHARS;
-use super::{Agent, Board, Card, Talk, shorten};
+use super::{Agent, Board, Card, Talk};
 
 /// A conversation of the project, as the last scan saw it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,7 +58,7 @@ impl Known {
         Known {
             agent: talk.agent,
             talk: talk.id.clone(),
-            title: shorten(&talk.title, TITLE_CHARS),
+            title: talk.name(),
             model: talk.model.clone(),
             at: talk.updated_at.clone(),
         }
@@ -166,13 +165,17 @@ impl Board {
             if claimed || !seen.insert(&source.talk) {
                 continue;
             }
-            let model = self.known_talk(source.agent, &source.talk);
-            let model = model.map(|known| known.model.clone());
+            let known = self.known_talk(source.agent, &source.talk);
+            let model = known.map(|known| known.model.clone());
+            let title = match known {
+                Some(known) if source.title.is_empty() => known.title.clone(),
+                _ => source.title.clone(),
+            };
             workers.push(Worker {
                 agent: source.agent,
                 talk: Some(source.talk.clone()),
                 task: None,
-                title: source.title.clone(),
+                title,
                 model: model.filter(|model| !model.is_empty()),
                 at: source.at.clone(),
                 claimed: false,
@@ -276,6 +279,18 @@ mod tests {
         assert_eq!(worker.model.as_deref(), Some("claude-opus-5-6"));
         own(&mut board).unclaim(Some("old"), None);
         assert!(names(&board, Origin::Manual).is_empty());
+    }
+
+    #[test]
+    fn a_conversation_without_a_title_is_called_what_the_user_wants() {
+        let mut nameless = talk("c", "sort the user list", "gpt-6.2-sol", "10");
+        nameless.title.clear();
+        let mut board = Board::default();
+        scan(&mut board, &[nameless]);
+        let card = board.cards[0].clone();
+        assert_eq!(board.more.talks[0].title, card.title);
+        assert_eq!(board.workers(&card)[0].title, card.title);
+        assert!(card.title.contains("user list"), "{}", card.title);
     }
 
     #[test]

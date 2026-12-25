@@ -75,11 +75,7 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> (Finding, String) {
     own.sort_by(|a, b| a.at.cmp(&b.at));
     let begins = own.first().copied().unwrap_or(&first);
     let name = match titles[0].name {
-        // "Hello" comes before what the user wants.
-        "" => own
-            .iter()
-            .map(|ask| wish(&ask.text))
-            .find(|wish| says_something(wish)),
+        "" => wanted(&own),
         name => Some(name.to_owned()),
     };
     let former = former_title(titles[0].name, &begins.text);
@@ -105,6 +101,25 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> (Finding, String) {
         at: latest.updated_at.clone(),
     };
     (finding, former)
+}
+
+/// What the user wants first. "Hello" comes before that.
+fn wanted(own: &[&Ask]) -> Option<String> {
+    let mut wishes = own.iter().map(|ask| wish(&ask.text));
+    wishes.find(|wish| says_something(wish))
+}
+
+impl Talk {
+    /// What it is called. Codex gives no titles, so then it is what the user
+    /// wants, like the title of its card.
+    pub fn name(&self) -> String {
+        let title = shorten(&self.title, TITLE_CHARS);
+        if !title::read(&title).name.is_empty() {
+            return title;
+        }
+        let own: Vec<&Ask> = self.own_requests().collect();
+        headline(&wanted(&own).unwrap_or_else(|| shorten(self.opening(), TITLE_CHARS)))
+    }
 }
 
 /// Without a mark, the task list and the end of the conversation decide.

@@ -158,7 +158,7 @@ impl Workspace {
                 let own = talks.iter().find(|talk| talk.id == found.id);
                 Record {
                     agent: found.agent,
-                    title: own.map_or(found.title, |talk| talk.title.clone()),
+                    title: own.map_or(found.title, Talk::name),
                     answers: own.map_or_else(BTreeSet::new, |talk| talk.course.answers.clone()),
                     folder: found.folder.to_string_lossy().into_owned(),
                     id: found.id,
