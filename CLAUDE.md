@@ -156,6 +156,7 @@ Git 和服务：
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 点按钮打开的菜单用 `parts/Lifted.tsx`，不要自己写 `<div className="menu">`：提示在浏览器的顶层，会把普通元素盖住。
+- 提示的位置由 `parts/useFreePlace.ts` 决定：哪里挡住按钮就自动挪开。不要为某个按钮单独写样式去避让；测试用 `e2e/checks.ts` 的 `leavesButtonsFree`。
 - 旧版本更新时会调用新版本的 `install --shell`、`serve --port` 和 `open --wait --in-tray`，不要改名或改变意思（ADR-0022）。
 - 往用户的项目里放通用技能包只经过 `skills/pack.rs`：它判断有没有被改过、会不会写到项目外面。放的是链接，指向数据文件夹里唯一的一份；链接含有本机路径，必须用 `Git::hide` 挡在 Git 外面。没得到同意的项目不自动更新。
 - 新的弹窗如果会自己出现，要等别的弹窗关闭（`logic/skillPack.ts` 的 `PackOffer`），并在 `e2e/world.ts` 里默认关掉，否则会挡住其他测试。

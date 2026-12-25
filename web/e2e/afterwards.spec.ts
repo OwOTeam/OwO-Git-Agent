@@ -125,3 +125,21 @@ test('a message does not cover the menu that was opened', async ({ page, world, 
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });
+
+test('a message leaves the question and its button free', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.commit('init');
+  repo.write('.git/index.lock', '');
+  repo.write('a.txt', '2\n');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Stage all' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByLabel('Your question').fill('What is new?');
+  for (const width of [1360, 900, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: 'Send' }).click({ trial: true, timeout: 3000 });
+  }
+});

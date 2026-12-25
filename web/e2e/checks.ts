@@ -225,3 +225,32 @@ export async function colourOf(label: Locator) {
     return ground === 'grey' ? name(getComputedStyle(picture ?? element).color) : ground;
   });
 }
+
+/** What a message lies on and could be clicked otherwise. Rows of a list can be scrolled. */
+const underMessages = (page: Page) =>
+  page.evaluate(() => {
+    const messages = [...document.querySelectorAll('.toast, .notice')];
+    const top = messages[0]?.closest('dialog') ?? document;
+    const controls = [...top.querySelectorAll('button, a[href], input, select, textarea, [role=tab]')];
+    const shown = controls.filter((control) => {
+      if (control.closest('.toast, .notice, li, [role=treeitem]')) return false;
+      const { left, top, width, height } = control.getBoundingClientRect();
+      return document.elementsFromPoint(left + width / 2, top + height / 2).includes(control);
+    });
+    return messages.flatMap((message) => {
+      const a = message.getBoundingClientRect();
+      const hit = shown.filter((control) => {
+        const b = control.getBoundingClientRect();
+        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      });
+      return hit.map((control) => control.outerHTML.slice(0, 120));
+    });
+  });
+
+/** A message is there, completely on the screen, and leaves every button free. */
+export async function leavesButtonsFree(page: Page, words: string | RegExp) {
+  const message = page.locator('.toast, .notice').filter({ hasText: words });
+  await expect(message).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => underMessages(page), { timeout: 2000 }).toEqual([]);
+  await expect(message).toBeVisible();
+}

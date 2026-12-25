@@ -1,4 +1,4 @@
-import { check, colourOf, settled } from './checks';
+import { check, colourOf, leavesButtonsFree, settled } from './checks';
 import { diverged, expect, open, openView, plan, test } from './world';
 
 const SHOTS = process.env.SCREENSHOTS;
@@ -56,3 +56,47 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(await colour(/conflict/i, 'attention')).toBe('orange');
   });
 }
+
+test('a message covers no button of a conflict', async ({ page, world, ui }) => {
+  const repo = diverged(world);
+  await open(page, world, [repo]);
+  const area = await plan(page, ui, 'main', 'topic');
+  await area.getByRole('button', { name: 'Merge' }).click();
+  await page.getByRole('button', { name: /greeting.txt/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Save and mark as resolved' })).toBeVisible();
+  await leavesButtonsFree(page, /conflict/i);
+});
+
+test('a message covers no button of the wiki', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('wiki/Home.md', 'one\n');
+  repo.commit('first');
+  await open(page, world, [repo]);
+  await openView(page, 'Wiki');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.locator('.cm-content').click();
+  await page.keyboard.type('two ');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  // These come after the message, in the place of the editor.
+  await expect(page.getByRole('button', { name: 'Rename' })).toBeVisible();
+  await leavesButtonsFree(page, /saved/i);
+});
+
+test('a message covers no button of a window or a narrow page', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.commit('init');
+  repo.write('.git/index.lock', '');
+  repo.write('a.txt', '2\n');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Stage all' }).click();
+  await leavesButtonsFree(page, /./);
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  for (const tab of ['General', 'About']) {
+    await page.getByRole('tab', { name: tab }).click();
+    await leavesButtonsFree(page, /./);
+  }
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await leavesButtonsFree(page, /./);
+});
