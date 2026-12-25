@@ -1,4 +1,5 @@
 import type { Reply } from './hub';
+import { HubRulesets } from './hub-rulesets';
 
 export interface FakeRule {
   type: string;
@@ -18,6 +19,8 @@ export const rule = (type: string, parameters?: object, id = 7): FakeRule => ({
 
 /** What GitHub demands of the branch `main`, in both of its ways. Nothing at first. */
 export class HubRules {
+  /** Those that can be changed. The others below are only for reading. */
+  readonly own = new HubRulesets();
   active: FakeRule[] = [];
   /** Names by number. */
   names: Record<number, string> = { 7: 'Keep main safe', 9: 'Rules of the club' };
@@ -39,23 +42,24 @@ export class HubRules {
   /** A private repository without a paid plan. */
   planless = false;
 
-  answer(method: string, path: string): Reply | undefined {
-    if (method !== 'GET') return undefined;
+  answer(method: string, path: string, body: string): Reply | undefined {
+    const own = this.own.answer(method, path, body);
+    if (own || method !== 'GET') return own;
     const ours = /^\/(rules|rulesets|branches)[/?]/.test(path);
     if (!ours) return undefined;
     if (this.silent) return { status: 503, body: { message: 'Not now' } };
     if (this.planless && !path.startsWith('/branches/')) {
       return { status: 403, body: { message: 'Upgrade to GitHub Pro or make this repository public to enable this feature.' } };
     }
-    if (path.startsWith('/rules/branches/main?')) return { body: this.active };
+    if (path.startsWith('/rules/branches/main?')) return { body: [...this.active, ...this.own.active()] };
     if (path.startsWith('/rules/branches/')) return { body: [] };
     if (path.startsWith('/rulesets?')) {
       const source = { target: 'branch', source_type: 'Repository', source: 'ann/shop' };
-      return { body: this.resting.map((set) => ({ ...source, ...set })) };
+      return { body: [...this.resting.map((set) => ({ ...source, ...set })), ...this.own.sets] };
     }
     const id = Number(path.match(/^\/rulesets\/(\d+)$/)?.[1]);
     if (id) return this.names[id] ? { body: { id, name: this.names[id], current_user_can_bypass: this.bypass } } : { status: 404, body: {} };
-    if (path.startsWith('/branches?protected=true')) return { body: this.protected.map((name) => ({ name, protected: true })) };
+    if (path.startsWith('/branches?protected=true')) return { body: (this.own.active().length ? ['main'] : this.protected).map((name) => ({ name, protected: true })) };
     const name = decodeURIComponent(path.replace('/branches/', ''));
     if (!this.there.includes(name) && !this.protected.includes(name)) return { status: 404, body: { message: 'Branch not found' } };
     return { body: { name, protected: this.protected.includes(name) } };

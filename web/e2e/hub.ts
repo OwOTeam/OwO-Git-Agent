@@ -58,7 +58,7 @@ export class Hub {
     if (path === '/contents/docs/plan.svg') {
       return { body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="teal"/></svg>' };
     }
-    return this.rules.answer(method!, path) ?? this.actions(method!, path, url) ?? this.publishing(method!, path, body, url) ?? this.changes(method!, path, body);
+    return this.rules.answer(method!, path, body) ?? this.actions(method!, path, url) ?? this.publishing(method!, path, body, url) ?? this.changes(method!, path, body);
   }
 
   private repository() {
@@ -165,6 +165,7 @@ export class Hub {
     const repository = (part: object) => ({ body: { data: { repository: part } } });
     const { query, variables } = JSON.parse(body);
     if (/refUpdateRule|branchProtectionRules/.test(query)) return this.rules.graphql(variables);
+    if (query.includes('rulesets(')) return this.rules.own.graphql();
     if (query.startsWith('mutation')) return { body: { data: { markPullRequestReadyForReview: { pullRequest: { number: 13 } } } } };
     const talk = { nodes: this.comments.map((text) => ({ author: { login: 'ann' }, body: text, createdAt: TIME, url: 'https://github.com/x' })) };
     const page = <T,>(nodes: T[]) => ({ totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes });

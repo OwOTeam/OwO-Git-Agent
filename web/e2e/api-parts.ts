@@ -359,4 +359,28 @@ export async function useBranchRules(on: On, rules: HubRules) {
   expect(held.obstacles).toHaveLength(5);
   await on('get', '/integrate/rules', { source: 'main' });
   expect((await on('get', '/github/protected-branches')).data).toEqual({ remote: 'origin', branches: ['main'], more: false });
+  await changeRules(on, rules);
+}
+
+/** Every way to change a ruleset, and one that comes too late. */
+async function changeRules(on: On, rules: HubRules) {
+  const branch = 'main';
+  const act = async (plan: object) => {
+    const { seen } = (await on('post', '/github/branch-rules/preview', {}, { branch, plan })).data;
+    return (await on('post', '/github/branch-rules/change', {}, { branch, plan, seen })).data;
+  };
+  const { wish } = (await on('get', '/github/branch-rules/form', { branch })).data;
+  const strict = { ...wish, pull_request: true, approvals: 3, signatures: true, checks: ['never seen'] };
+  const { data } = await on('post', '/github/branch-rules/preview', {}, { branch, plan: { does: 'create', name: 'New', wish: strict, admins: false } });
+  expect(data.warnings.map((warning: { kind: string }) => warning.kind)).toEqual(['alone', 'unsigned', 'never_ran']);
+  const { set } = await act({ does: 'create', name: 'New', wish, admins: true });
+  await on('get', '/github/branch-rules/form', { branch, set: String(set) });
+  const late = await on('post', '/github/branch-rules/change', {}, { branch, plan: { does: 'delete', set }, seen: 'old' });
+  expect(late.data).toMatchObject({ code: '30900_branch_rules_changed' });
+  await act({ does: 'change', set, name: 'New', wish: { ...wish, approvals: 1, pull_request: true }, admins: false });
+  await act({ does: 'switch', set, on: false });
+  const { kept } = await act({ does: 'delete', set });
+  expect((await on('get', '/github/branch-rules', { branch })).data.removed).toMatchObject([{ key: kept, name: 'New' }]);
+  await act({ does: 'restore', kept });
+  expect(rules.own.sent.map(({ method }) => method)).toEqual(['POST', 'PUT', 'PUT', 'DELETE', 'POST']);
 }
