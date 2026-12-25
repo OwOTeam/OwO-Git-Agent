@@ -147,7 +147,7 @@
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx`、`TreeMap.tsx`、`SharedMap.tsx`、`FreeMap.tsx`、`TalkTimeline.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`timeline.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 | FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
-| FR-126 | 看清项目用了哪些别人的包：直接用的和带进来的、版本、许可、是不是只在开发时用、安装时会不会运行脚本；没有写的是“未知”，不支持的和读不懂的写明原因。现在有 npm 和 Cargo | `domain/packages`、`engine/packages`、`workspace/packages.rs`、`api/packages.rs`、`lib/packages.ts`、`logic/packages.ts`、`features/packages` | `domain/packages`、`engine/packages/tests.rs`、`tests/packages.rs`、`packages.test`、`packages.spec` |
+| FR-126 | 看清项目用了哪些别人的包：直接用的和带进来的、版本、许可、是不是只在开发时用、安装时会不会运行脚本；没有写的是“未知”，不支持的和读不懂的写明原因。现在有 npm、pnpm、Yarn、Cargo、Go 和 Dart（含 Flutter） | `domain/packages`、`engine/packages`、`workspace/packages.rs`、`api/packages.rs`、`lib/packages.ts`、`logic/packages.ts`、`features/packages` | `domain/packages`、`engine/packages/tests`、`tests/packages.rs`、`tests/packages_more.rs`、`packages.test`、`packages.spec` |
 | FR-128 | md 文件、GitHub 首页的 README 和 Wiki 直接显示 Mermaid 图和公式，写错的显示源码并说明错在哪里 | `lib/formulas.ts`、`lib/figures/`、`features/preview/figures.tsx`、`features/preview/Drawing.tsx`、`parts/useNear.ts` | `figures.test`、`figures.spec` |
 | FR-129 | 工位：一眼看出今天谁在做什么、做到哪一步、后台每一项的结果；PM 在主位，它派出的对话和子代理围着它，最多 6 个，其余收成一行 | `domain/work/desks`、`workspace/desks.rs`、`app/api/work.rs`、`logic/desks.ts`、`logic/deskWords.ts`、`lib/desks.ts`、`lib/seats.ts`、`features/desks` | `domain/work/desks/tests`、`tests/desks.rs`、`desks.test`、`desks.spec` |
 | FR-130 | 只有要用户处理的才标橙、才有编号；小卡片写着任务、最后的话、和 PM 的往来、分支和文件夹 | `domain/work/desks/needs.rs`、`domain/work/quotes.rs`、`features/desks/Needs.tsx`、`features/desks/DeskCard.tsx` | `desks/tests/around.rs`、`tests/desks.rs`、`desks.spec` |
@@ -1558,22 +1558,28 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.90 依赖包：看清用了哪些（FR-126）
 
-取舍见 [ADR-0052](adr/0052-read-lists-of-packages.md)，后面几步见[方案](plans/2026-12-25-packages.md)。现在做好的是名单：npm 和 Cargo。
+取舍见 [ADR-0052](adr/0052-read-lists-of-packages.md)，后面几步见[方案](plans/2026-12-25-packages.md)。现在做好的是名单：npm、pnpm、Yarn、Cargo、Go 和 Dart（含 Flutter）。
 
 **名单从哪里来**
 
-- `Git::files_where` 列出认识的文件名（`domain/packages/files.rs`），再读旁边的锁文件，被忽略的也读。`node_modules` 里面的和 `cargo vendor` 放进来的（旁边有 `.cargo-checksum.json`）不算项目自己的。
+- `Git::files_where` 列出认识的文件名（`domain/packages/files.rs`），再读旁边的锁文件，被忽略的也读。`node_modules` 里面的、`cargo vendor` 放进来的（旁边有 `.cargo-checksum.json`）和 `go mod vendor` 放进来的（`vendor/modules.txt`）不算项目自己的。
 - 一个锁文件一组。没有锁文件的清单，归到上层最近的、锁文件里有它名字的那一组；Cargo 的工作区没有锁文件时按位置归。都不是就自成一组，并写明旁边没有锁文件。
 - **npm**：读第 2、3 版格式。谁是直接用的，按 Node 的办法从清单所在的文件夹逐层往上找 `node_modules/<名称>`。许可、只在开发时用、安装脚本和系统，锁文件里都有；没写安装脚本就是没有。
 - **Cargo**：锁文件不分用途。从各个清单的普通依赖和构建依赖出发，能走到的都算“要用到”；只从开发依赖走得到的，才是“只在开发时用”。走到项目自己的另一部分就停，它有自己的清单。少了清单时写“未知”。同一个包有几个版本时，用清单里写的要求（`version.rs` 的 `fits`）区分是哪一个。
+- **`package.json` 的三种锁文件**：清单只读一次（`package_json.rs`），锁文件各有一个模块，都满足同一个 trait `Locks`：哪些文件夹是项目的一部分，以及最后的名单。旁边有几个锁文件时按 npm、pnpm、Yarn、Bun 的顺序取第一个。
+- **pnpm**：读 `lockfileVersion` 9（pnpm 9 到 12 写的）和 6（pnpm 8），12 和 9 一样。锁文件写明每个部分选中了哪一条，不用猜；是不是只在开发时用，从各部分的普通依赖和开发依赖分别往下走得出。写着 `catalog:` 的，换成锁文件里记的要求。pnpm 11 起，文件里可能有两份文档：前一份只取 `configDependencies`，pnpm 自己不算。第 13 版还是试验，写“还不支持”。
+- **Yarn**：第 1 版是它自己的格式，第 2 到 4 版是 YAML。条目的名称就是清单里写的要求，按原文去找；找不到原文时，只有一种版本才算数，几种版本就写“未知”。第 1 版不写有哪些部分，按 `package.json` 的 `workspaces` 判断。有一条没人用，或者有一条对不上，就说明少看了什么，这时“只在开发时用”写“未知”。Yarn 自己打的小补丁（`patch:`）和原来的包算一个。
+- **Go**：没有锁文件，版本就在 `go.mod` 里。`// indirect` 的是带进来的；写在 `tool` 里的算直接用的，虽然 Go 也给它标 `// indirect`。`go.work` 里的几个模块一起编译，所以合成一组，版本取最高的；它常被忽略，所以自己去每个模块的上层找。`replace` 换成别的模块时显示换过的，换成本机文件夹的算自己的代码。Go 不写哪些只给测试用，一律“未知”；下载和编译都不运行包里的代码，这是 [Go 的承诺](https://go.dev/blog/supply-chain)，所以写“不会运行脚本”。
+- **`go.sum` 不当名单用**，它会留着没在用的版本。只在 `go.mod` 是 Go 1.16 或更早的写法时读它：里面有 `go.mod` 没写的模块，就说明名单不全（错误码 967）。
+- **Dart**：`pubspec.lock` 写明了直接、开发和间接，但不写谁带来谁。间接的包只有在项目全是普通依赖、或者全是开发依赖时才说得准，否则“未知”。写着 `resolution: workspace` 的归到上层的工作区。随 SDK 来的（例如 `flutter`）没有自己的版本，锁文件里的 `0.0.0` 不显示。
 - 同一个包、同一个版本、同一个来源，不管放在几处都算一个。项目自己的部分不进名单，只写有几个。
 - 改过名的包显示真名，详情里写项目叫它什么。清单里写的是网址时不显示，里面可能有密码。
 
 **怎么显示**
 
 - 先说结论：“直接用了多少个，它们又带来多少个”，再说包是什么、为什么值得知道。每组先列直接用的；带进来的收起来，点开才看。每行只有名称、版本、许可和特别之处，点一下才有整句的说明。
-- **不知道的写“未知”**。整组都查不到的（Cargo 的许可）在名单下面说一次，不在每行重复。没读全时写明实际可能更多。
-- **不支持的不能像“没有”**：别的语言单独一张卡片；pnpm、Yarn、Bun 和第 1 版 npm 锁文件仍列出清单里直接写的包，并说明为什么没有版本。
+- **不知道的写“未知”**。整组都查不到的（只有 npm 的锁文件写许可）在名单下面说一次，不在每行重复；每种文件缺什么写在 `lib/packages.ts` 的 `LIMITS`。没读全时写明实际可能更多。
+- **不支持的不能像“没有”**：别的语言单独一张卡片；Bun、太旧或太新的锁文件仍列出清单里直接写的包，并说明为什么没有版本。
 - 坏文件只影响自己那一组，写出文件和行号。
 - 窗口最下面写明没有联网，也没有发出任何东西。
 
@@ -1582,10 +1588,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 | 什么 | 多少 |
 | --- | --- |
 | 清单 | 500 份，外层文件夹的先读；每份 1 MB，合计 4 MB |
-| 锁文件 | npm 32 MB，Cargo 4 MB；一个项目合计 100 MB |
+| 锁文件 | npm 32 MB，pnpm 和 Yarn 16 MB，`go.sum` 8 MB，Cargo 和 Dart 4 MB；一个项目合计 100 MB |
 | 名单 | 20,000 个，先留直接用的；总数照写 |
-| 逗号、括号等 | npm 200 万个，Cargo 30 万个，防止几 MB 的文件占满内存 |
+| 逗号、括号、换行等 | npm 200 万个，pnpm 和 Yarn 60 万个，Cargo 和 Dart 30 万个，Go 20 万个，防止几 MB 的文件占满内存 |
 | TOML 里 `a.b.c` 的长度 | 17 段，见 ADR-0052 |
+| YAML 的层数 | 40 层；代表另一个值的写法（`*a`）一律不收，否则很小的文件能变得很大 |
+| 往上找 `go.work` | 40 层 |
 
 一次只读一个项目，在单独的线程里解析。超过上限就写明，不会悄悄少掉。
 
@@ -2163,7 +2171,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 工作流需要输入项时要到网页上启动。评论只显示最近 50 条。
 - 代码编辑器没有补全、跳转和错误检查。没保存的内容在关闭窗口后丢失。文件树不能新建、改名和删除文件。
 - Wiki 改名不会更新其他页面里的链接。
-- 依赖包只读 npm 和 Cargo 的名单，不能查新版本、漏洞，也看不出是谁带进来的。Cargo 的包查不到许可和构建脚本。子模块里的包要在子模块自己的项目里看。锁文件列出所有系统要用的包，Cargo 没有写哪些在这台电脑上用不到，也会列出没有启用的可选功能要用的包。
+- 依赖包只读名单（npm、pnpm、Yarn、Cargo、Go、Dart），不能查新版本、漏洞，也看不出是谁带进来的。只有 npm 的锁文件写许可，其他的都是“未知”。Go 1.16 和更早的 `go.mod` 不写全。不读 `pubspec_overrides.yaml` 和 `.yarnrc.yml`，所以 Yarn 的 `catalog:` 只显示用着的版本，不显示要求。子模块里的包要在子模块自己的项目里看。锁文件列出所有系统要用的包，Cargo 没有写哪些在这台电脑上用不到，也会列出没有启用的可选功能要用的包。
 - Mermaid 图里的字不能直接选中，要从源码里复制；图上的 HTML 标签按原样显示，图标库里的图标不显示，图里写的主题不用。单独的 `.mmd` 文件、AI 的回答、Issue、PR 和发布说明里只显示源码。C4 图里自己指定浅底色时，字仍是白的，要同时指定字色。公式的画法在 Firefox 和 Safari 上没有试过。
 - 插件带来的 skills 不显示；已安装的 skill 可以关闭，不能在这里删除，本程序自带的除外。
 

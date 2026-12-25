@@ -182,9 +182,19 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 **依赖包**：在项目上点右键打开。包是别人写好、你的程序直接拿来用的代码。窗口先用一句话说项目直接用了多少个包，它们又带来多少个，再逐个列出名称、版本和许可。
 
 - 点开一个包，看它为什么在这里、做好的程序要不要用它、安装时会不会运行自己的脚本。可以按名称查找。
-- 现在能读 npm（`package-lock.json` 第 2、3 版）和 Cargo。Go、Dart、Python、pnpm、Yarn 等会写明“还不支持”，不会当成没有。
-- 文件里没有写的就写“未知”。例如 Cargo 不写许可。哪份文件读不懂、在第几行也会写明，不影响别的。
-- 只读项目里的文件：不联网，不运行 npm 或 Cargo，也不改任何东西。现在还不能查新版本和漏洞。
+- 现在能读这些，其他的（Python、Java、Bun 等）会写明“还不支持”，不会当成没有：
+
+  | 包管理器 | 读什么 |
+  | --- | --- |
+  | npm | `package.json`，`package-lock.json` 第 2、3 版 |
+  | pnpm | `package.json`，`pnpm-lock.yaml` 第 6、9 版（pnpm 8 到 12） |
+  | Yarn | `package.json`，`yarn.lock`（Yarn 1 到 4） |
+  | Cargo | `Cargo.toml`，`Cargo.lock` |
+  | Go | `go.mod`，`go.work`；旧写法再看 `go.sum` |
+  | Dart 和 Flutter | `pubspec.yaml`，`pubspec.lock` |
+
+- 文件里没有写的就写“未知”。例如只有 npm 的锁文件写了许可。哪份文件读不懂、在第几行也会写明，不影响别的。
+- 只读项目里的文件：不联网，不运行任何包管理器，也不改任何东西。现在还不能查新版本和漏洞。
 
 ### 历史和贡献者
 

@@ -152,7 +152,7 @@ Git 和服务：
 - 测试用的压缩包在 `crates/engine/tests/archives`，由 7-Zip 和 Info-ZIP 生成，不要用自己的代码重新生成。
 - 定时刷新的数据每次都是新对象，由它算出的内容会跟着重画，表现为闪烁。内容可能很长或要在后台计算时，给 `useResource` 传 `same`；测试用 `e2e/checks.ts` 的 `movedMeanwhile`。
 - 网络图片只经过 `engine/pictures.rs`，它挡住本机和局域网的地址；不要另外发请求，也不要把地址写进日志。`useOnlinePictures` 只给项目自己的文字用，**不要给 AI 的回答用**：模型能把读到的内容写进图片地址（ADR-0032）。
-- 依赖包的清单和锁文件来自项目，不可信：解析前先过 `packages/mod.rs` 的 `text_of`（个数上限），TOML 再过 `depth.rs`，否则一个很长的 `a.b.c…` 就能让程序崩溃。读它们用 `Git::small_file`。不要为了列出包去运行 npm 或 Cargo（ADR-0052）。查不到的是“未知”，不支持的不能显示成“没有”。
+- 依赖包的清单和锁文件来自项目，不可信：解析前先过 `packages/mod.rs` 的 `text_of`（个数上限），TOML 再过 `depth.rs`，否则一个很长的 `a.b.c…` 就能让程序崩溃；YAML 只经过 `yaml.rs`，它限制层数、不收别名。读它们用 `Git::small_file`。不要为了列出包去运行 npm、Cargo、Go 等包管理器（ADR-0052）。查不到的是“未知”，不支持的不能显示成“没有”。
 - 图和公式只用 `features/preview/figures.tsx`，由显示文字的部件主动传入 `figures`；**不要给 AI 的回答用**。Mermaid 画出的 SVG 只能放进 `<img>`，不要插进页面；公式只经过 `lib/figures/mathml.ts` 的允许清单（ADR-0053）。
 - 列出改动的文件用 `features/files/ChangedFiles.tsx`（“改动”页是 `ChangeLists.tsx`），它们有列表和文件夹两种视图，不要另写。记住收起了什么用 `lib/folds.ts` 的 `useFolds`；会合并的文件夹再加 `lib/tree.ts` 的 `openFolders`，否则收起的会自己展开。
 - 显示代码一律用 `features/code.tsx`，不要直接写文字；它负责语言、后台上色和“太长”的说明。
@@ -230,7 +230,7 @@ Git 和服务：
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
 | 可预览的格式 | `lib/formats.ts`、`lib/fileIcon.ts`、声音和影片还有 `domain/media.rs`（由测试比对）、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
-| 支持的包管理器、锁文件的格式 | 先核对现行格式；`domain/packages`、`engine/packages`、`tests/packages.rs` 的样例；`README.md` 的“依赖包”、`docs/DESIGN.md` 5.90 |
+| 支持的包管理器、锁文件的格式 | 先核对现行格式；`domain/packages`、`engine/packages`、`tests/packages.rs` 和 `tests/packages_more.rs` 的样例、`lib/packages.ts` 的 `LIMITS`；`README.md` 的“依赖包”、`docs/DESIGN.md` 5.90 |
 | Mermaid、Temml 的版本 | 先看安全公告；`figures.test`、`figures.spec`，并看一遍截图；`docs/THIRD_PARTY.md`、ADR-0053 里的体积 |
 | 任何依赖的增减和升级 | 运行 `scripts/third_party.py`，更新“关于”页的清单 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进不可商用的程序，不能是 GPL 或 AGPL（ADR-0028） |
