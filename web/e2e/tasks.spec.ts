@@ -22,7 +22,7 @@ async function start(page: Page, world: World, allowed = true) {
   await open(page, world, [repo]);
   if (allowed) {
     const { projects } = await call(page, 'GET', '/projects');
-    await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
+    await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy: 'allow' });
     await page.reload();
   }
   await openView(page, 'Tasks');
@@ -121,10 +121,8 @@ test('works in a worktree, asks for consent first, and leaves a branch', async (
   const repo = await start(page, world, false);
   await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
   await begin(page, 'make something', 'Codex', 'Automatic');
-  // Nobody has decided yet whether a cloud may see the code.
-  const consent = page.getByRole('dialog');
-  await expect(consent).toContainText('Codex');
-  await consent.getByRole('button', { name: /Allow/ }).first().click();
+  // Nobody has decided yet whether an agent may read the files.
+  await page.getByRole('dialog').getByRole('button', { name: 'Allow for this project' }).click();
   await expect(page.getByText('Ready to review').first()).toBeVisible();
   expect(repo.git('status', '--porcelain')).toBe('?? notes.txt');
   await page.getByRole('button', { name: 'Accept' }).click();
@@ -134,6 +132,49 @@ test('works in a worktree, asks for consent first, and leaves a branch', async (
   const branch = repo.git('branch', '--list', 'task/*').trim();
   expect(repo.git('log', '-1', '--format=%s', branch)).toBe('feat: make something');
   expect(repo.git('worktree', 'list').split('\n')).toHaveLength(1);
+});
+
+test('agents are asked about separately, in words that are true for them', async ({ page, world, ui }) => {
+  await start(page, world, false);
+  const { projects } = await call(page, 'GET', '/projects');
+  // Somebody who has said yes to "Ask AI" before there was a second question.
+  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
+  await page.reload();
+  await openView(page, 'Tasks');
+  await expect(page.getByText('Codex opens files by itself, .env and keys included. Nothing is masked.')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Run a check afterwards' }).check();
+  await page.getByRole('textbox', { name: /^Command/ }).fill('true');
+  await begin(page, 'make something', 'Codex', 'Automatic');
+  const asked = page.getByRole('dialog');
+  await expect(asked.getByRole('heading', { name: 'May agents read the files of shop?' })).toBeVisible();
+  await expect(asked).toContainText('It opens files by itself, .env and key files included. Nothing is masked.');
+  await expect(asked).not.toContainText('left out, and known kinds of tokens');
+  await check(page, `${ui}-agent-consent`);
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  // A "no" costs nothing of what was written.
+  await expect(page.getByRole('textbox', { name: 'What should be done?' })).toHaveValue('make something');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await asked.getByRole('button', { name: 'Allow for this project' }).click();
+  await expect(page.getByText('Ready to review').first()).toBeVisible();
+  // Saving the check for the project does not take the answer back.
+  const now = (await call(page, 'GET', '/projects')).projects[0];
+  expect(now).toMatchObject({ ai_policy: 'allow', agent_policy: 'allow', check: { command: 'true' } });
+});
+
+test('both permissions can be changed in the settings of the project', async ({ page, world, ui }) => {
+  await start(page, world);
+  await page.getByRole('button', { name: /^shop/ }).first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Project settings' }).click();
+  const agents = page.getByLabel('Agents and the files of this project');
+  await expect(agents).toHaveValue('allow');
+  await agents.selectOption('ask');
+  await check(page, `${ui}-project-permissions`);
+  await page.getByLabel('AI and the code of this project').selectOption('local_only');
+  // Agents are never local.
+  await expect(agents).toBeDisabled();
+  await page.getByRole('button', { name: 'Save' }).click();
+  const saved = async () => (await call(page, 'GET', '/projects')).projects[0];
+  await expect.poll(saved).toMatchObject({ ai_policy: 'local_only', agent_policy: 'ask' });
 });
 
 test('a result with a password in it is shown before it becomes a branch', async ({ page, world }) => {

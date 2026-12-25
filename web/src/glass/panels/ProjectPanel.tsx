@@ -1,11 +1,12 @@
 import { ChartPie, FolderOpen, Trash2 } from 'lucide-react';
-import type { AiPolicy, Project } from '../../api/types';
+import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useLogo } from '../../logic/logo';
 import { useProjectSettings } from '../../logic/projects';
 import { useTools } from '../../logic/tools';
 import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
+import { AiChoices } from '../../features/AiChoices';
 import { HookChoice } from '../../features/secrets/HookChoice';
 import { Btn, Field } from '../kit';
 
@@ -74,15 +75,7 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
           />
           {t('project.pinned')}
         </label>
-        <Field label={t('project.ai')} hint={t('project.ai_hint')}>
-          <select value={draft.ai_policy} onChange={(event) => change({ ai_policy: event.target.value as AiPolicy })}>
-            {(['ask', 'allow', 'local_only'] as const).map((policy) => (
-              <option key={policy} value={policy}>
-                {t(`project.ai_${policy}`)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <AiChoices draft={draft} change={change} />
       </div>
       <div className="card">
         <HookChoice project={project} />

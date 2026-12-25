@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, follow, toApiError, type ApiError } from '../api/client';
 import type { Forecast } from '../api/forecast';
-import type { AiPolicy, AssistEvent, Project, Settings } from '../api/types';
+import type { AssistEvent, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
 import { oneByOne } from '../lib/oneByOne';
 import { announceUsage } from '../lib/changed';
 import { tellOutside } from '../lib/desktop';
+import type { Consent } from './consent';
 
 export interface Notice {
   id: number;
@@ -69,7 +70,7 @@ export interface Shell {
   /** For something about a project that the service has saved by itself. */
   reloadProjects: () => Promise<void>;
   /** Asks whether a cloud model may see the code of a project. */
-  consent: { project: Project; provider: string; answer: (policy: AiPolicy | null) => void } | null;
+  consent: Consent | null;
   /** Runs what sends code to a cloud: asks for consent when it is needed. `null` means refused. */
   permit: <T>(project: Project, run: () => Promise<T>) => Promise<T | null>;
   /** Runs an AI feature: asks for consent first when it is needed. */
@@ -205,7 +206,10 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
 
   const changeProject = useCallback<Shell['changeProject']>(
     async (project, change) => {
-      await api.put(`/projects/${project.id}`, { ...project, ...change });
+      // What is on screen can be older, for example right after another answer.
+      const { projects } = await api.get<{ projects: Project[] }>('/projects');
+      const now = projects.find(({ id }) => id === project.id) ?? project;
+      await api.put(`/projects/${project.id}`, { ...now, ...change });
       await onProjectChanged();
     },
     [onProjectChanged],
@@ -217,12 +221,14 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
         return await run();
       } catch (reason) {
         const error = toApiError(reason);
-        if (error.code !== 'ai_consent_needed') throw error;
-        const policy = await new Promise<AiPolicy | null>((resolve) => {
-          const asked = {
+        const agent = error.code === 'agent_consent_needed';
+        if (!agent && error.code !== 'ai_consent_needed') throw error;
+        const policy = await new Promise<Parameters<Consent['answer']>[0]>((resolve) => {
+          const asked: Consent = {
             project,
             provider: error.detail,
-            answer: (policy: AiPolicy | null) => {
+            agent,
+            answer: (policy) => {
               consents.done(asked);
               resolve(policy);
             },
@@ -230,7 +236,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
           consents.add(asked);
         });
         if (!policy) return null;
-        await changeProject(project, { ai_policy: policy });
+        await changeProject(project, agent ? { agent_policy: 'allow' } : { ai_policy: policy });
         return policy === 'allow' ? run() : null;
       }
     },

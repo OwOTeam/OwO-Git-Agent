@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use common::pack::*;
 use owo_git_domain::board::Agent;
-use owo_git_domain::model::AiPolicy;
+use owo_git_domain::model::AgentPolicy;
 use owo_git_domain::skill_pack::CopyState;
 use owo_git_domain::task::{Permission, State};
 use owo_git_engine::workspace::NewTask;
@@ -126,7 +126,7 @@ async fn a_task_with_its_own_folder_has_it_too() {
     let mut world = World::new(&[".codex"]).await;
     world.workspace = world.workspace.with_agents(Path::new("/no"), &codex);
     let mut entry = world.workspace.repo(&world.project).unwrap();
-    entry.ai_policy = AiPolicy::Allow;
+    entry.agent_policy = AgentPolicy::Allow;
     world.workspace.update(entry).unwrap();
     world.install(true, &[COMMON]).await;
     let copy = world.source();

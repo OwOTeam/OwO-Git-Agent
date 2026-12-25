@@ -214,6 +214,9 @@ test('sets up a model and asks before code leaves the computer', async ({ page, 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Write with AI' }).click();
   await expect(page.getByRole('heading', { name: 'May a cloud model read the code of code?' })).toBeVisible();
+  // Here the program decides what is sent. For agents it says something else.
+  await expect(page.getByRole('dialog')).toContainText('Files such as .env and keys are left out');
+  await expect(page.getByRole('dialog')).not.toContainText('opens files by itself');
   await page.getByRole('button', { name: 'Local models only' }).click();
   await page.getByRole('button', { name: 'Write with AI' }).click();
   await expect(page.getByText('This project allows only local models.')).toBeVisible();

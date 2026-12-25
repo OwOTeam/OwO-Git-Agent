@@ -20,6 +20,7 @@ export type Motion = 'system' | 'on' | 'off';
 export type Theme = 'system' | 'light' | 'dark';
 export type Language = 'en' | 'zh-CN' | 'de';
 export type AiPolicy = 'ask' | 'local_only' | 'allow';
+export type AgentPolicy = 'ask' | 'allow';
 
 export interface Project {
   id: string;
@@ -28,6 +29,8 @@ export interface Project {
   group: string;
   pinned: boolean;
   ai_policy: AiPolicy;
+  /** Whether tasks may be given to an agent. */
+  agent_policy: AgentPolicy;
   logo: LogoChoice;
   /** Folder with the wiki. Null: it is looked for. */
   wiki: string | null;

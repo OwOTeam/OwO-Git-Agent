@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
+import { consentWords } from '../logic/consent';
 import { useShell } from '../logic/shell';
 import { QuestionBody } from '../features/QuestionBody';
 import { hasPictures } from '../features/rehearsal/Pictures';
@@ -20,18 +21,18 @@ export function Alerts() {
         <Asked key={question.id} question={question} />
       )}
       {consent && (
-        <Alert title={t('consent.title', { project: consent.project.name })} onCancel={() => consent.answer(null)}>
-          <p>{t('consent.text', { provider: consent.provider })}</p>
+        <Alert title={t(consentWords(consent).title, { project: consent.project.name })} onCancel={() => consent.answer(null)}>
+          <p>{t(consentWords(consent).text, { provider: consent.provider })}</p>
           <ul className="bullets">
-            <li>{t('consent.sent')}</li>
-            <li>{t('consent.withheld')}</li>
-            <li>{t('consent.change')}</li>
+            {consentWords(consent).lines.map((line) => (
+              <li key={line}>{t(line)}</li>
+            ))}
           </ul>
           <div className="choices">
             <Btn data-focus onClick={() => consent.answer(null)}>
               {t('common.cancel')}
             </Btn>
-            <Btn onClick={() => consent.answer('local_only')}>{t('consent.local_only')}</Btn>
+            {!consent.agent && <Btn onClick={() => consent.answer('local_only')}>{t('consent.local_only')}</Btn>}
             <Btn kind="primary" onClick={() => consent.answer('allow')}>
               {t('consent.allow')}
             </Btn>

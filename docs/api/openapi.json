@@ -11877,6 +11877,14 @@
        "allow"
       ]
      },
+     "agent_policy": {
+      "type": "string",
+      "enum": [
+       "ask",
+       "allow"
+      ],
+      "description": "Whether tasks may be given to an agent, which opens files by itself. Left out: ask"
+     },
      "logo": {
       "$ref": "#/components/schemas/LogoChoice"
      },

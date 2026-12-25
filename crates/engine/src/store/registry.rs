@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::diff::fingerprint;
-use owo_git_domain::model::{AiPolicy, LogoChoice, RepoEntry};
+use owo_git_domain::model::{AgentPolicy, AiPolicy, LogoChoice, RepoEntry};
 use serde::{Deserialize, Serialize};
 
 use super::files::{read_json, write_json};
@@ -96,6 +96,7 @@ pub fn new_entry(root: &Path) -> RepoEntry {
         group: name(root.parent()),
         pinned: false,
         ai_policy: AiPolicy::Ask,
+        agent_policy: AgentPolicy::Ask,
         logo: LogoChoice::Auto,
         wiki: None,
         chat_model: None,

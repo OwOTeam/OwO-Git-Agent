@@ -28,7 +28,10 @@ export function NewTaskForm({ state }: { state: TasksState }) {
           onChange={(event) => setText(event.target.value)}
         />
       </Field>
-      <Choice label={t('task.agent')}>
+      <Choice
+        label={t('task.agent')}
+        hint={t(choice.tree ? 'task.reads_tree' : 'task.reads', { agent: AGENT_NAMES[choice.agent] })}
+      >
         <Views
           label={t('task.agent')}
           value={choice.agent}

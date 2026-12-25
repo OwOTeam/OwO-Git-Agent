@@ -21,6 +21,8 @@ pub struct RepoEntry {
     #[serde(default)]
     pub ai_policy: AiPolicy,
     #[serde(default)]
+    pub agent_policy: AgentPolicy,
+    #[serde(default)]
     pub logo: LogoChoice,
     /// Folder with the wiki. `None` means it is looked for.
     #[serde(default)]
@@ -66,6 +68,17 @@ pub enum AiPolicy {
     Ask,
     /// Only models on this computer or a private network may see the code.
     LocalOnly,
+    Allow,
+}
+
+/// Whether tasks may be given to an agent. Not the same as [`AiPolicy`]: an
+/// agent opens files by itself, and nothing is left out or masked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentPolicy {
+    /// Not decided yet, also in files from before there was this question.
+    #[default]
+    Ask,
     Allow,
 }
 

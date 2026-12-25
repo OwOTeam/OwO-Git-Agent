@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use common::TestRepo;
 use owo_git_domain::board::Agent;
-use owo_git_domain::model::AiPolicy;
+use owo_git_domain::model::AgentPolicy;
 use owo_git_domain::task::{Check, Permission, State};
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{NewTask, Workspace};
@@ -36,7 +36,7 @@ async fn fixture_in(home: tempfile::TempDir, data: &Path) -> Fixture {
     let workspace = Arc::new(workspace.with_agents(Path::new("/no/claude"), &codex));
     let repo = TestRepo::new();
     let mut entry = workspace.add(&repo.path).await.unwrap();
-    entry.ai_policy = AiPolicy::Allow;
+    entry.agent_policy = AgentPolicy::Allow;
     let id = workspace.update(entry).unwrap().id;
     Fixture {
         repo,

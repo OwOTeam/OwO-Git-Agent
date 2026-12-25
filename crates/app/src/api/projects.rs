@@ -59,7 +59,7 @@ async fn restore(State(app): State<App>, Json(entry): Json<RepoEntry>) -> Reply<
     reply(app.workspace.restore(entry)?)
 }
 
-/// Name, group, pin, AI permission and model. The path is fixed.
+/// Name, group, pin, permissions for AI and model. The path is fixed.
 async fn update(
     State(app): State<App>,
     Path(id): Path<String>,

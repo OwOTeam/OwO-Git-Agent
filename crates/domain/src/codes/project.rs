@@ -202,6 +202,11 @@ pub(super) const CODES: &[Code] = &[
         "The project allows only local models",
     ),
     code(
+        30_931,
+        "agent_consent_needed",
+        "The project does not allow agents yet",
+    ),
+    code(
         30_307,
         "ai_sensitive_file",
         "The file may contain secrets and is not sent",

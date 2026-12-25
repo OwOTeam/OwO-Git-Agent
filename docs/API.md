@@ -84,7 +84,7 @@
 | `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error }]` |
 | `GET /projects/summaries` | 所有项目的状态摘要 |
 | `GET /projects/standings` | GitHub 上的项目：公开或私有、所有者、`relation`（`own`、`organization`、`external` 或 `null`）、`fork_of`。没有登录时是空列表 |
-| `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可、wiki 文件夹；`path` 不可改 |
+| `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可（`ai_policy`）、智能体的许可（`agent_policy`）、wiki 文件夹；`path` 不可改 |
 | `DELETE /projects/{id}` | 从列表移除并返回该项；不碰文件夹 |
 | `POST /projects/restore` | 放回刚移除的项 |
 | `POST /projects/{id}/folder` | 在文件管理器中打开 |
@@ -271,7 +271,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。项目不允许云端时返回 `ai_consent_needed` |
+| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
 | `GET`、`DELETE /projects/{id}/tasks/{task}` | 一个任务和它的全部过程，运行时每秒读一次；从列表删除已结束的 |
 | `POST …/{task}/say`、`…/stop` | 接着说；停止 |
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求 |

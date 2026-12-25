@@ -4,6 +4,7 @@ import { hasPictures } from '../../features/rehearsal/Pictures';
 import { useQuestion } from '../../logic/question';
 import { useShell, type Notice, type Shell } from '../../logic/shell';
 import { useI18n } from '../../i18n';
+import { consentWords } from '../../logic/consent';
 import { OnTop } from '../../parts/OnTop';
 import { MESSAGES } from '../../parts/results';
 import { Button, Dialog, IconButton } from './ui';
@@ -47,23 +48,27 @@ export function Notices() {
       )}
       {consent && (
         <Dialog
-          title={t('consent.title', { project: consent.project.name })}
+          title={t(consentWords(consent).title, { project: consent.project.name })}
           size="small"
           onClose={() => consent.answer(null)}
           footer={
             <>
-              <Button onClick={() => consent.answer('local_only')}>{t('consent.local_only')}</Button>
+              {consent.agent ? (
+                <Button onClick={() => consent.answer(null)}>{t('common.cancel')}</Button>
+              ) : (
+                <Button onClick={() => consent.answer('local_only')}>{t('consent.local_only')}</Button>
+              )}
               <Button tone="primary" onClick={() => consent.answer('allow')}>
                 {t('consent.allow')}
               </Button>
             </>
           }
         >
-          <p>{t('consent.text', { provider: consent.provider })}</p>
+          <p>{t(consentWords(consent).text, { provider: consent.provider })}</p>
           <ul className="bullets">
-            <li>{t('consent.sent')}</li>
-            <li>{t('consent.withheld')}</li>
-            <li>{t('consent.change')}</li>
+            {consentWords(consent).lines.map((line) => (
+              <li key={line}>{t(line)}</li>
+            ))}
           </ul>
         </Dialog>
       )}

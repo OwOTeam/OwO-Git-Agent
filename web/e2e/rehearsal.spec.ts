@@ -28,7 +28,7 @@ async function start(page: Page, world: World) {
   repo.git('switch', '-q', 'topic');
   await open(page, world, [repo]);
   const { projects } = await call(page, 'GET', '/projects');
-  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
+  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow', agent_policy: 'allow' });
   await page.reload();
   await openView(page, 'Tasks');
   return repo;

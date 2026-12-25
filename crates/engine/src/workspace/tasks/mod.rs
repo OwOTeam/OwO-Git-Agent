@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use owo_git_domain::board::Agent;
-use owo_git_domain::model::{AiPolicy, RepoEntry};
+use owo_git_domain::model::{AgentPolicy, AiPolicy, RepoEntry};
 use owo_git_domain::task::{Check, Permission, State, branch, title};
 use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
@@ -278,16 +278,17 @@ impl Workspace {
         self.tasks.running.wait().await;
     }
 
-    /// Code goes to the provider of the agent, so the project has to allow it.
+    /// The agent opens files by itself and sends them to its provider. A yes
+    /// for the other AI features, which leave out secrets, is not one for this.
     fn may_see(&self, repo: &RepoEntry, agent: Agent) -> Result<()> {
         let name = match agent {
             Agent::Claude => "Claude Code",
             Agent::Codex => "Codex",
         };
-        match repo.ai_policy {
-            AiPolicy::Allow => Ok(()),
-            AiPolicy::Ask => Err(EngineError::new("ai_consent_needed", name)),
-            AiPolicy::LocalOnly => Err(EngineError::code("ai_local_only")),
+        match (repo.ai_policy, repo.agent_policy) {
+            (AiPolicy::LocalOnly, _) => Err(EngineError::code("ai_local_only")),
+            (_, AgentPolicy::Ask) => Err(EngineError::new("agent_consent_needed", name)),
+            (_, AgentPolicy::Allow) => Ok(()),
         }
     }
 

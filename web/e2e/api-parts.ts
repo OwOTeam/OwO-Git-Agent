@@ -44,7 +44,7 @@ export async function useHelpers(api: Client, on: On, id: string, model: Model) 
 /** A task from its beginning to its end, and what belongs to agents. */
 export async function useTasks(api: Client, on: On, id: string) {
   const project = (await api.call('get', '/projects')).data.projects.find((item: { id: string }) => item.id === id);
-  await api.call('put', '/projects/{id}', { id }, { ...project, ai_policy: 'allow' });
+  await api.call('put', '/projects/{id}', { id }, { ...project, agent_policy: 'allow' });
   const begin = async (text: string) => {
     const body = { agent: 'codex', permission: 'manual', tree: false, push: false, model: null, text, check: { command: 'true', rounds: 0 } };
     return (await on('post', '/tasks', {}, body)).data.id as string;
