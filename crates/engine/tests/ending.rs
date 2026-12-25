@@ -25,8 +25,14 @@ struct Fixture {
 
 async fn fixture() -> Fixture {
     let home = tempfile::tempdir().unwrap();
+    let data = home.path().to_owned();
+    fixture_in(home, &data).await
+}
+
+/// `data` is what the program knows its folder as.
+async fn fixture_in(home: tempfile::TempDir, data: &Path) -> Fixture {
     let codex = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents/codex");
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = Workspace::open(Home::isolated_in(data)).unwrap();
     let workspace = Arc::new(workspace.with_agents(Path::new("/no/claude"), &codex));
     let repo = TestRepo::new();
     let mut entry = workspace.add(&repo.path).await.unwrap();
@@ -89,6 +95,27 @@ async fn a_task_that_cannot_begin_leaves_nothing() {
         .begin_task(&all.id, new(true, None))
         .await
         .unwrap();
+}
+
+/// Git names the real folder, the program the one it was told.
+#[tokio::test]
+async fn a_folder_behind_a_link_goes_as_well() {
+    let home = tempfile::tempdir().unwrap();
+    let (real, link) = (home.path().join("real"), home.path().join("link"));
+    std::fs::create_dir(&real).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let all = fixture_in(home, &link).await;
+    let task = all.workspace.begin_task(&all.id, new(true, None)).await;
+    let task = task.unwrap();
+    while all.workspace.task(&all.id, &task.id).unwrap().state != State::Ready {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let folder = task.tree.unwrap().folder;
+    assert!(folder.starts_with(&link) && folder.is_dir());
+    let gone = all.workspace.discard_task(&all.id, &task.id).await;
+    assert_eq!(gone.unwrap().state, State::Discarded);
+    assert!(!folder.exists());
+    assert_eq!(all.repo.git(&["branch", "--list", "task/*"]), "");
 }
 
 #[tokio::test]

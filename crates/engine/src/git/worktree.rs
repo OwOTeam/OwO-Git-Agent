@@ -39,8 +39,12 @@ impl Git {
     /// Deletes such a folder with everything in it. The branch stays.
     pub async fn remove_worktree(&self, folder: &Path) -> Result<()> {
         let known = self.worktrees().await?;
+        // Git writes where a folder really is. Ours may lead through a link, as
+        // everything in the temporary folder of macOS does.
+        let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let own = real(folder);
         // The first one is the project itself.
-        if !known.iter().skip(1).any(|other| other == folder) {
+        if !known.iter().skip(1).any(|other| real(other) == own) {
             // Somebody removed it by hand. Git only has to forget it.
             self.run(&["worktree", "prune"]).await?;
             return Ok(());
