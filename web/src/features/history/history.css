@@ -7,7 +7,8 @@
 :root[data-theme='dark'] .history-switch [aria-pressed='true'] .counted__number { color: inherit; }
 .counted__number--short { display: none; }
 @container (max-width: 20rem) {
-  .history-switch .seg button { padding-inline: var(--p-gap); }
+  /* Some systems have much wider letters. */
+  .history-switch .seg button { padding-inline: var(--p-gap); font-size: var(--p-small); }
   .counted__number--full { display: none; }
   .counted__number--short { display: inline; }
 }
