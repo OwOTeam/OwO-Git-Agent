@@ -10,6 +10,8 @@ import { FileProblem } from '../files/TooLarge';
 export interface PreviewProps extends Contents {
   project: Project;
   file: ChangedFile;
+  /** A heading to begin at, in a text that has some. */
+  heading?: string;
 }
 
 // Each kind is loaded when it is needed: most files are plain text.
@@ -33,7 +35,17 @@ const KEY = 'owo-file-view';
  * A changed file, either as what it is meant to be (a picture, a page) or as
  * its lines. `children` are the lines, which each interface draws itself.
  */
-export function FileContent({ project, file, children }: { project: Project; file: ChangedFile; children: ReactNode }) {
+export function FileContent({
+  project,
+  file,
+  heading,
+  children,
+}: {
+  project: Project;
+  file: ChangedFile;
+  heading?: string;
+  children: ReactNode;
+}) {
   const { t } = useI18n();
   const { Views } = useKit();
   const [view, setView] = useState(() => localStorage.getItem(KEY) ?? 'preview');
@@ -61,7 +73,7 @@ export function FileContent({ project, file, children }: { project: Project; fil
           />
         </div>
       )}
-      {choice && view === 'source' ? children : <Preview project={project} file={file} format={format} />}
+      {choice && view === 'source' ? children : <Preview {...{ project, file, heading, format }} />}
     </div>
   );
 }
@@ -69,10 +81,12 @@ export function FileContent({ project, file, children }: { project: Project; fil
 function Preview({
   project,
   file,
+  heading,
   format,
 }: {
   project: Project;
   file: ChangedFile;
+  heading?: string;
   format: Exclude<Format, 'archive'>;
 }) {
   const { t } = useI18n();
@@ -82,5 +96,5 @@ function Preview({
   if (!contents.data) return <Loading />;
   if (contents.data.elsewhere) return <p className="preview-note">{t('preview.lfs')}</p>;
   const Shown = PREVIEWS[format];
-  return <Shown project={project} file={file} {...contents.data} />;
+  return <Shown {...{ project, file, heading }} {...contents.data} />;
 }

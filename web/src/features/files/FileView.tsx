@@ -15,11 +15,13 @@ import { FileProblem, TooLarge } from './TooLarge';
 interface Props {
   project: Project;
   path: string;
+  /** A heading to begin at. */
+  heading?: string;
   onClose: () => void;
 }
 
 /** One file of the project: to read, and to change if it is text. */
-export function FileView({ project, path, onClose }: Props) {
+export function FileView({ project, path, heading, onClose }: Props) {
   const { t, size } = useI18n();
   const { Button, Empty, Loading, Page, Tag, names } = useKit();
   const state = useProjectFile(project, path);
@@ -59,7 +61,7 @@ export function FileView({ project, path, onClose }: Props) {
         {data && (
           <div className="file-page__body">
             {format && !(state.editing && hasSource(path)) ? (
-              <FileContent project={project} file={shown}>
+              <FileContent project={project} file={shown} heading={heading}>
                 {editor}
               </FileContent>
             ) : text ? (

@@ -1645,6 +1645,8 @@
   "wiki.pages": "Seiten",
   "wiki.others": "Weitere Seiten",
   "wiki.missing": "Diese Seite gibt es noch nicht. Klicken, um sie anzulegen",
+  "wiki.gone": "Datei fehlt",
+  "wiki.gone_text": "„{{path}}“ gehört nicht zu den Dateien dieses Projekts",
   "wiki.holds": "Enthält die offene oder eine geänderte Seite",
   "wiki.page_changed": "geändert",
   "wiki.sidebar": "Seitenleiste",

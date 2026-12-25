@@ -25,6 +25,8 @@ export const splitTabs = (tabs: Tab[]) => ({
 export interface OpenedFile {
   path: string;
   at: number;
+  /** The heading somebody wants to see, by its address. */
+  heading?: string;
 }
 
 /** One project: its state, the open tab and the contact with its remote. */

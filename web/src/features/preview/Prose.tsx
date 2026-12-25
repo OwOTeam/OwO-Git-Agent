@@ -31,8 +31,8 @@ export function Prose({ text, kind = 'file', load = nothing, online, link, outsi
     const target = (event.target as Element).closest<HTMLElement>('a[data-name]');
     if (!target) return;
     event.preventDefault();
-    const { page = null, name = '', anchor = '' } = target.dataset;
-    onLink?.({ page, name, anchor });
+    const { page = null, name = '', anchor = '', opens } = target.dataset;
+    onLink?.({ page, name, anchor, file: opens });
   };
   // Links are real links, so the keyboard reaches them and clicks as well.
   return (

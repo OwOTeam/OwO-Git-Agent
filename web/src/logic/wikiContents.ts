@@ -12,6 +12,12 @@ export interface ContentsRow extends TreeLine {
   page: string | null;
   /** A page that is still to be written, by the name it was asked for. */
   missing: string | null;
+  /** Another file of the project, by its path. */
+  file: string | null;
+  /** The project has no such file. */
+  gone: boolean;
+  /** A heading in it. */
+  anchor: string;
   /** Something on the web. */
   url: string | null;
   changed: boolean;
@@ -46,9 +52,9 @@ export function useContents(project: Project, state: WikiState) {
   const current = state.creating === null ? state.page?.path : undefined;
   const data = state.wiki.data;
 
+  const find = state.link(sidebar?.path ?? '');
   const nodes = useMemo(() => {
     const byHand = written.data ? readContents(written.data) : null;
-    const find = state.link(sidebar?.path ?? '');
     const seen = new Set<string>();
     const node = (above: string, entry: Entry, at: number, all: Entry[]): Node => {
       const again = all.slice(0, at).filter((other) => other.title === entry.title).length;
@@ -60,7 +66,10 @@ export function useContents(project: Project, state: WikiState) {
         id,
         title: entry.title,
         page,
-        missing: link && link.page === null ? link.name : null,
+        missing: link && link.page === null && link.file === undefined ? link.name : null,
+        file: link?.file ?? null,
+        gone: link?.gone ?? false,
+        anchor: link?.anchor ?? '',
         url: !link && entry.address && /^https?:/i.test(entry.address) ? entry.address : null,
         changed: false,
         folder: entry.children.length > 0,
@@ -79,7 +88,7 @@ export function useContents(project: Project, state: WikiState) {
       top.push({ ...node('', others, 0, [others]), id: '/*', shut: true });
     }
     return top;
-  }, [written.data, data, t]);
+  }, [written.data, data, find, t]);
 
   const isOpen = (node: Node) => folds[node.id] ?? !node.shut;
   const rows = useMemo(() => {

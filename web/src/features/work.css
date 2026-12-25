@@ -61,6 +61,8 @@
 }
 .prose-text { min-width: 0; }
 .prose-text a[data-missing] { color: var(--v-muted); text-decoration: underline dashed; }
+.prose-text a[data-gone] { color: inherit; text-decoration: none; }
+.prose-text span[data-gone] { color: var(--v-muted); font-size: var(--v-small); }
 /* One row: which wiki on the left, what to do with it on the right */
 .wiki-bar { display: flex; gap: var(--v-gap-small); align-items: center; justify-content: space-between; min-width: 0; }
 .wiki-bar > :first-child { flex: 0 1 auto; min-width: 0; }
@@ -77,6 +79,7 @@
 .toc__row[data-missing] .toc__name { text-decoration: underline dashed; text-underline-offset: 4px; color: var(--v-muted); }
 .toc__row[aria-disabled] { color: var(--v-muted); font-size: var(--v-small); cursor: default; }
 .toc__row[aria-disabled]:hover { background: none; }
+.toc__note { flex: none; margin-inline-start: auto; color: var(--v-muted); font-size: var(--v-small); font-weight: 400; }
 .toc__row > svg { flex: none; color: var(--v-muted); }
 .toc__fold { display: grid; flex: none; place-items: center; width: 14px; color: var(--v-muted); }
 .toc__fold svg { transition: transform var(--v-time); }

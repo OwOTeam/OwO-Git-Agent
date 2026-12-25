@@ -8,7 +8,7 @@ import { fileLines, readText, stamp, unify } from '../src/lib/lines';
 import { readBlocks } from '../src/lib/markdown';
 import { waysToIgnore } from '../src/lib/newRule';
 import { buildTree, findFiles, foldersOf, visibleRows } from '../src/lib/tree';
-import { findPage, slug } from '../src/lib/wiki';
+import { around, findPage, placeOf, slug, steadyLinks } from '../src/lib/wiki';
 
 const FILES = ['README.md', 'src/main/java/App.java', 'src/main/java/Zoo.java', 'docs/a10.md', 'docs/a9.md', 'a/one.txt', 'a/b/two.txt'];
 
@@ -103,6 +103,69 @@ describe('links in a wiki', () => {
     expect(to('https://example.com/Home')).toBeNull();
     expect(to('https://github.com/ann/demo/wikipedia')).toBeNull();
     expect(to('javascript:alert(1)')).toBeNull();
+  });
+
+  describe('that leave its folder', () => {
+    const files = ['docs/DESIGN.md', 'docs/a b.png', 'docs/wiki/Home.md', 'docs/wiki/guide/Set-up.md', 'docs/wiki/LICENSE', 'src/main.ts'];
+    const project = around('docs/wiki', { files, truncated: false });
+    const out = (address: string, from = 'Home.md', near = project) => findPage(address, from, pages, url, near);
+
+    it('open the file if the project has it', () => {
+      expect(out('../DESIGN.md#Teil-1')).toEqual({ page: null, name: '', anchor: 'Teil-1', file: 'docs/DESIGN.md' });
+      expect(out('../../src/main.ts')?.file).toBe('src/main.ts');
+      expect(out('../../DESIGN.md', 'guide/Set-up.md')?.file).toBe('docs/DESIGN.md');
+      expect(out('../a%20b.png?raw=1')?.file).toBe('docs/a b.png');
+      expect(out('/docs/DESIGN.md')?.file).toBe('docs/DESIGN.md');
+      // A name alone does not make it a page, wherever the file lies.
+      expect(out('LICENSE')?.file).toBe('docs/wiki/LICENSE');
+      expect(out('../wiki/Home.md')?.page).toBe('Home.md');
+    });
+
+    it('say so if there is no such file, and never offer a page', () => {
+      expect(out('../PLAN.md')).toMatchObject({ page: null, file: 'docs/PLAN.md', gone: true });
+      expect(out('../PLAN')).toMatchObject({ file: 'docs/PLAN', gone: true });
+      // Nobody knows yet, or there are too many to know: opening it will tell.
+      for (const list of [undefined, { files, truncated: true }]) {
+        const link = out('../PLAN.md', 'Home.md', around('docs/wiki', list));
+        expect(link?.file).toBe('docs/PLAN.md');
+        expect(link?.gone).toBeUndefined();
+      }
+    });
+
+    it('lead nowhere outside the project, from the wiki of GitHub, and to folders', () => {
+      expect(out('../../../other.md')).toBeNull();
+      expect(out('../../src')).toBeNull();
+      expect(to('../DESIGN.md')).toBeNull();
+      expect(to('../../blob/main/src/main.ts')).toBeNull();
+      expect(to('../wiki/Set-up')?.page).toBe('guide/Set-up.md');
+      expect(findPage('../other.md', 'Home.md', pages, url, around('', { files: ['Home.md'], truncated: false }))).toBeNull();
+    });
+
+    it('still offer pages that are to be written in the wiki', () => {
+      expect(out('New page')).toEqual({ page: null, name: 'New page', anchor: '' });
+      expect(out('Next.md', 'guide/Set-up.md')).toEqual({ page: null, name: 'guide/Next', anchor: '' });
+      expect(out('../Next.md', 'guide/Set-up.md')).toEqual({ page: null, name: 'Next', anchor: '' });
+      expect(out('image.png')).toBeNull();
+    });
+
+    it('know the place of a picture', () => {
+      expect(placeOf('docs/wiki', 'guide/Set-up.md', '../a.png')).toEqual({ whole: 'docs/wiki/a.png', inside: 'a.png' });
+      expect(placeOf('docs/wiki', 'Home.md', '../a.png')).toEqual({ whole: 'docs/a.png', inside: null });
+      expect(placeOf('', 'Home.md', '../a.png')).toEqual({ whole: null, inside: null });
+    });
+  });
+
+  it('stay the same function until an answer changes', () => {
+    const links = steadyLinks();
+    const answer = (file: string) => () => ({ page: null, name: '', anchor: '', file });
+    const first = links('Home.md', 1, answer('a'));
+    first('x');
+    expect(links('Home.md', 1, answer('b'))).toBe(first);
+    expect(links('Home.md', 2, answer('a'))).toBe(first);
+    const second = links('Home.md', 3, answer('b'));
+    expect(second).not.toBe(first);
+    expect(second('x')?.file).toBe('b');
+    expect(links('Other.md', 3, answer('b'))).not.toBe(second);
   });
 
   it('are written in two ways', () => {

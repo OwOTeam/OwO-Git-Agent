@@ -76,6 +76,10 @@ export interface PageLink {
   name: string;
   /** A heading on the page. */
   anchor: string;
+  /** A file of the project that is no page, by its path in the project. */
+  file?: string;
+  /** The project has no such file. */
+  gone?: boolean;
 }
 
 interface Options {
@@ -84,6 +88,8 @@ interface Options {
   online?: boolean;
   /** Finds pages. Without it, or if it returns null, a link leads nowhere. */
   link?: (address: string) => PageLink | null;
+  /** What to say about a link to a file that is not there: next to it, and in full. */
+  gone?: (file: string) => { note: string; full: string };
   /** The full address of what lies next to the text, if it can be seen somewhere else. */
   outside?: (address: string) => string | null;
 }
@@ -93,7 +99,7 @@ interface Options {
  * be anybody's: no scripts, no styles, no forms, no names that this interface
  * uses itself, and nothing is fetched from the internet by the page.
  */
-export function buildBlock(html: string, { external, online, link: find, outside }: Options): DocumentFragment {
+export function buildBlock(html: string, { external, online, link: find, gone, outside }: Options): DocumentFragment {
   const part = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: { html: true },
@@ -117,12 +123,24 @@ export function buildBlock(html: string, { external, online, link: find, outside
     const whole = /^[a-z][a-z\d+.-]*:|^\/\//i.test(written) || !written;
     const target = find?.(written);
     const address = (!whole && !target && outside?.(written)) || written;
-    if (target) {
+    if (target?.gone) {
+      const { note = '', full = target.file } = gone?.(target.file!) ?? {};
+      link.removeAttribute('href');
+      link.title = full!;
+      link.dataset.gone = '';
+      const words = document.createElement('span');
+      words.dataset.gone = '';
+      words.textContent = note;
+      link.after(' ', words);
+    } else if (target) {
       // Followed by the interface, which knows how to show the page.
       link.href = '#';
       link.dataset.name = target.name;
       link.dataset.anchor = target.anchor;
-      if (target.page === null) link.dataset.missing = '';
+      if (target.file !== undefined) {
+        link.dataset.opens = target.file;
+        link.title = target.file;
+      } else if (target.page === null) link.dataset.missing = '';
       else link.dataset.page = target.page;
     } else if (/^(https?:|mailto:)/i.test(address)) {
       link.href = address;

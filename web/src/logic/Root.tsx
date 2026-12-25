@@ -51,7 +51,7 @@ export interface Workspace {
   setDialog: (dialog: DialogName | null) => void;
   /** The file of the project that is open, if there is one. */
   file: OpenedFile | null;
-  openFile: (path: string | null) => void;
+  openFile: (path: string | null, heading?: string) => void;
   /** Project whose settings are open. */
   edited: Project | null;
   edit: (project: Project | null) => void;
@@ -148,8 +148,8 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
     select,
     refresh,
     file: (project && files[project.id]) ?? null,
-    openFile: (path) =>
-      project && setFiles({ ...files, [project.id]: path === null ? null : { path, at: Date.now() } }),
+    openFile: (path, heading) =>
+      project && setFiles({ ...files, [project.id]: path === null ? null : { path, at: Date.now(), heading } }),
     dialog,
     setDialog,
     edited,

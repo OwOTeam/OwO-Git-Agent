@@ -1645,6 +1645,8 @@
   "wiki.pages": "页面",
   "wiki.others": "其他页面",
   "wiki.missing": "还没有这一页，点一下新建",
+  "wiki.gone": "找不到文件",
+  "wiki.gone_text": "这个项目的文件里没有 {{path}}",
   "wiki.holds": "里面有当前页或有改动的页面",
   "wiki.page_changed": "有改动",
   "wiki.sidebar": "侧栏",

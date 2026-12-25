@@ -8,7 +8,7 @@ import { BlockPage, type LoadPicture } from './Blocks';
 import type { PreviewProps } from './FileContent';
 
 /** Written text as it is meant to be read, with what changed in it. */
-export default function Markdown({ project, file, before, after }: PreviewProps) {
+export default function Markdown({ project, file, heading, before, after }: PreviewProps) {
   const { Loading, Problem } = useKit();
   const read = useFrom([before, after], async () => {
     const [one, two] = await Promise.all([before, after].map(async (blob) => (blob ? readBlocks(await blob.text()) : [])));
@@ -27,5 +27,5 @@ export default function Markdown({ project, file, before, after }: PreviewProps)
   }, [file.before?.commit, file.after?.commit, file.path, file.version, project, online]);
   if (read.error) return <Problem error={read.error} />;
   if (!read.data) return <Loading />;
-  return <BlockPage rows={read.data} both={Boolean(before && after)} pictures={pictures} />;
+  return <BlockPage rows={read.data} both={Boolean(before && after)} pictures={pictures} heading={heading} />;
 }

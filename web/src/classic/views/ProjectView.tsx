@@ -164,7 +164,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
             <BranchesView project={project} status={data} refresh={refresh} onIntegrate={state.setSource} />
           )}
           {data && tab === 'file' && file && (
-            <FileView key={file.path} project={project} path={file.path} onClose={onCloseFile} />
+            <FileView key={file.path} project={project} path={file.path} heading={file.heading} onClose={onCloseFile} />
           )}
           {data && tab === 'tasks' && <TasksView project={project} onChanged={onChanged} />}
           {data && tab === 'board' && <BoardView key={project.id} project={project} />}

@@ -182,7 +182,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
               />
             )}
             {common && tab === 'file' && file && (
-              <FileView key={file.path} project={project} path={file.path} onClose={onCloseFile} />
+              <FileView key={file.path} project={project} path={file.path} heading={file.heading} onClose={onCloseFile} />
             )}
             {common && tab === 'tasks' && <TasksView project={project} onChanged={onChanged} />}
             {common && tab === 'board' && <BoardPane project={project} />}

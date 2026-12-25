@@ -208,10 +208,86 @@ for (const { language, scheme, width } of LOOKS) {
   });
 }
 
+/** A wiki in a folder of the project, with links to what lies around it. */
+async function besideTheCode(page: Page, world: World) {
+  const repo = world.repo('shop');
+  repo.write(
+    'docs/wiki/Home.md',
+    '# Welcome\n\nRead [the design](../DESIGN.md#how-it-is-built), [the code](../../src/main.ts) and [the plan](../PLAN.md). ' +
+      'There is [a neighbour](../../../other.md), and later [[Set up]].\n\n![Drawing](../drawing.svg)\n',
+  );
+  repo.write('docs/wiki/_Sidebar.md', '- [Home](Home)\n- [Design](../DESIGN.md)\n- [Plan for the whole of next year](../PLAN.md)\n- [[Set up]]\n');
+  repo.write('docs/DESIGN.md', `# Design\n\n${'Some words.\n\n'.repeat(80)}## How it is built\n\nWith care.\n\n${'More words.\n\n'.repeat(80)}`);
+  repo.write('docs/drawing.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="teal"/></svg>\n');
+  repo.write('src/main.ts', 'const total = 1;\n');
+  repo.commit('docs: wiki');
+  await open(page, world, [repo]);
+  await openView(page, 'Wiki');
+  return repo;
+}
+
+test('links to files around the wiki open them', async ({ page, world }) => {
+  const repo = await besideTheCode(page, world);
+  const text = page.locator('.wiki-page__text');
+  // Only what somebody can still write in the wiki is offered as a new page.
+  await expect(text.locator('[data-missing]')).toHaveText(['Set up']);
+  await expect(text.getByRole('link')).toHaveText(['the design', 'the code', 'Set up']);
+  // There is no such file, so nothing can be opened.
+  await expect(text).toContainText('the plan file missing');
+  await expect(text.getByText('the plan', { exact: true })).toHaveAttribute('title', '“docs/PLAN.md” is not among the files of this project');
+  // Pictures lie there as well. Once one is drawn, it can be opened in large.
+  await expect(text.getByRole('button', { name: 'Enlarge Drawing' })).toBeVisible();
+
+  await text.getByRole('link', { name: 'the code' }).click();
+  await expect(page.getByRole('heading', { name: 'src/main.ts' })).toBeVisible();
+  await expect(page.locator('.code-editor')).toContainText('const total');
+  await openView(page, 'Wiki');
+  await text.getByRole('link', { name: 'the design' }).click();
+  await expect(page.getByRole('heading', { name: 'docs/DESIGN.md' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'How it is built' })).toBeInViewport();
+
+  // The contents lead there as well.
+  await openView(page, 'Wiki');
+  await expect(line(page, /^Plan/)).toHaveAttribute('aria-disabled', 'true');
+  await line(page, 'Design').click();
+  await expect(page.getByRole('heading', { name: 'docs/DESIGN.md' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Design', exact: true })).toBeInViewport();
+
+  // Once somebody wrote it, it is a link like the others.
+  await openView(page, 'Wiki');
+  repo.write('docs/PLAN.md', '# Plan\n');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await text.getByRole('link', { name: 'the plan' }).click();
+  await expect(page.getByRole('heading', { name: 'docs/PLAN.md' })).toBeVisible();
+});
+
+for (const { language, scheme, width } of [
+  { language: 'en', scheme: 'dark', width: 1360 },
+  { language: 'zh-CN', scheme: 'light', width: 860 },
+  { language: 'de', scheme: 'light', width: 320 },
+  { language: 'de', scheme: 'dark', width: 320 },
+] as const) {
+  test(`links around the wiki look right: ${language}, ${scheme}, ${width}px`, async ({ page, world, ui }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await besideTheCode(page, world);
+    const settings = await call(page, 'GET', '/settings');
+    await call(page, 'PUT', '/settings', { ...settings, language });
+    await page.setViewportSize({ width, height: 860 });
+    await page.reload();
+    await openView(page, 'Wiki');
+    await expect(page.locator('.toc__note')).toBeVisible();
+    await check(page, `${ui}-wiki-links-${language}-${scheme}-${width}-1`);
+    await page.locator('.toc__row').first().click();
+    await expect(page.locator('.wiki-page__text span[data-gone]')).toBeVisible();
+    await check(page, `${ui}-wiki-links-${language}-${scheme}-${width}-2-page`);
+  });
+}
+
 test('looking again at a page draws nothing twice', async ({ page, world }) => {
   const repo = world.repo('shop');
-  repo.write('wiki/Home.md', '# Welcome\n\nSee [[Setup]].\n\n![Plan](plan.svg)\n\n```js\nconst a = 1;\n```\n');
+  repo.write('wiki/Home.md', '# Welcome\n\nSee [[Setup]] and [the code](../src/a.ts).\n\n![Plan](plan.svg)\n\n```js\nconst a = 1;\n```\n');
   repo.write('wiki/Setup.md', '# Setup\n');
+  repo.write('src/a.ts', 'const a = 1;\n');
   repo.write('wiki/_Footer.md', 'Back to [[Home]]\n');
   repo.write('wiki/plan.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40"/></svg>\n');
   repo.commit('docs: wiki');
@@ -221,4 +297,7 @@ test('looking again at a page draws nothing twice', async ({ page, world }) => {
   await expect(page.locator('.prose-text .code-keyword')).toBeVisible();
   await expect(page.getByText('Back to')).toBeVisible();
   expect(await movedMeanwhile(page, page.locator('.prose-text').first(), '/wiki?')).toBe(0);
+  // A file that no link leads to changes nothing here either.
+  repo.write('src/b.ts', 'const b = 2;\n');
+  expect(await movedMeanwhile(page, page.locator('.prose-text').first(), '/files')).toBe(0);
 });

@@ -1,10 +1,11 @@
 import { Pencil, Trash2 } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Project, WikiPage } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { resolvePath, type PageLink } from '../../lib/markdown';
-import { slug } from '../../lib/wiki';
+import type { PageLink } from '../../lib/markdown';
+import { showHeading } from '../../lib/wiki';
 import { useOnlinePictures } from '../../logic/onlinePictures';
+import { useOpenFile } from '../../logic/openFile';
 import { useWikiPart, useWikiText, type WikiState } from '../../logic/wiki';
 import { useKit } from '../../parts/kit';
 import { EditActions, Editor, Refused } from '../files/TextPane';
@@ -27,23 +28,15 @@ export function PageView({ project, state, page }: Props) {
   const [side, setSide] = useState('write');
   const area = useRef<HTMLDivElement>(null);
   const online = useOnlinePictures();
-  const { read } = state;
-  const load = useCallback(
-    async (address: string) => {
-      const path = resolvePath(page.path, address);
-      return path ? read(path) : null;
-    },
-    [state.place, page.path],
-  );
-  const version = state.wiki.data?.pages;
-  const link = useMemo(() => state.link(page.path), [version, page.path]);
-  const follow = ({ page: target, name, anchor }: PageLink) => {
-    if (target === null) state.startCreating(name);
+  const openFile = useOpenFile();
+  const { picture } = state;
+  const load = useCallback((address: string) => picture(page.path, address), [picture, page.path]);
+  const link = state.link(page.path);
+  const follow = ({ page: target, name, anchor, file }: PageLink) => {
+    if (file !== undefined) openFile(file, anchor);
+    else if (target === null) state.startCreating(name);
     else if (target !== page.path) state.open(target);
-    else {
-      const headings = [...(area.current?.querySelectorAll<HTMLElement>('[data-level]') ?? [])];
-      headings.find((heading) => slug(heading.textContent ?? '') === anchor.toLowerCase())?.scrollIntoView();
-    }
+    else showHeading(area.current, anchor);
   };
   const kind = page.format === 'html' ? 'html' : 'wiki';
   const { data, error } = text.file;

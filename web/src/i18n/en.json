@@ -1645,6 +1645,8 @@
   "wiki.pages": "Pages",
   "wiki.others": "Other pages",
   "wiki.missing": "This page does not exist yet. Click to create it",
+  "wiki.gone": "file missing",
+  "wiki.gone_text": "“{{path}}” is not among the files of this project",
   "wiki.holds": "Holds the open page or one that changed",
   "wiki.page_changed": "changed",
   "wiki.sidebar": "Sidebar",

@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import type { Row } from '../../lib/align';
 import type { Block } from '../../lib/blocks';
 import { buildBlock, type PageLink } from '../../lib/markdown';
+import { showHeading } from '../../lib/wiki';
 import { changedRanges, markRanges } from '../../lib/words';
 import { useLargePicture } from '../../logic/largeView';
 import type { LoadOnline } from '../../logic/onlinePictures';
@@ -59,10 +60,14 @@ interface PageProps {
 }
 
 /** A text of one piece with its changes. */
-export function BlockPage({ rows, both, pictures }: PageProps) {
+export function BlockPage({ rows, both, pictures, heading }: PageProps & { heading?: string }) {
   const { t } = useI18n();
   const area = useRef<HTMLDivElement>(null);
   const changes = rows.filter((row) => row.type !== 'same').length;
+  const drawn = rows.length > 0;
+  useEffect(() => {
+    if (heading && drawn) showHeading(area.current, heading);
+  }, [heading, drawn]);
   return (
     <div className="md">
       {both && (
@@ -105,8 +110,9 @@ function Line({ row, both, pictures, link, outside }: { row: Row<Block> } & Omit
   const highlighter = useHighlighter([row.before, row.after].some((block) => block?.html.includes('<pre')));
   const built = useMemo(() => {
     const external = (alt: string) => t('preview.external', { name: alt || '…' });
+    const gone = (path: string) => ({ note: t('wiki.gone'), full: t('wiki.gone_text', { path }) });
     const [old, fresh] = [row.before, row.after].map(
-      (block) => block && buildBlock(block.html, { external, online: Boolean(pictures.online), link, outside }),
+      (block) => block && buildBlock(block.html, { external, online: Boolean(pictures.online), link, gone, outside }),
     );
     for (const part of [old, fresh]) if (part) highlighter?.colourBlocks(part, t('code.too_long'));
     if (row.type === 'changed' && old && fresh) {

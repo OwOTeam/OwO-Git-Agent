@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { treeKey } from '../../lib/treeKeys';
+import { useOpenFile } from '../../logic/openFile';
 import type { WikiState } from '../../logic/wiki';
 import { useContents, type ContentsRow } from '../../logic/wikiContents';
 import { useKit } from '../../parts/kit';
@@ -12,6 +13,7 @@ export function Contents({ project, state }: { project: Project; state: WikiStat
   const { t } = useI18n();
   const { Loading, useShowRight } = useKit();
   const showRight = useShowRight();
+  const openFile = useOpenFile();
   const { rows, current, loading, toggle } = useContents(project, state);
   const box = useRef<HTMLDivElement>(null);
   /** The row the keyboard is at. Only this one can be reached with Tab. */
@@ -35,6 +37,7 @@ export function Contents({ project, state }: { project: Project; state: WikiStat
   };
   const press = (row: ContentsRow) => {
     setAt(row.id);
+    if (row.file !== null && !row.gone) return openFile(row.file, row.anchor);
     if (row.url) window.open(row.url, '_blank', 'noopener,noreferrer');
     else if (row.page) state.open(row.page);
     else if (row.missing !== null) state.startCreating(row.missing);
@@ -83,7 +86,8 @@ interface RowProps {
 
 function Row({ row, current, reachable, onPress, onReach, onFold }: RowProps) {
   const { t } = useI18n();
-  const leads = row.page !== null || row.missing !== null || row.url !== null;
+  const leads = row.page !== null || row.missing !== null || row.url !== null || (row.file !== null && !row.gone);
+  const hint = row.missing !== null ? t('wiki.missing') : row.gone ? t('wiki.gone_text', { path: row.file ?? '' }) : (row.file ?? row.url);
   return (
     <div
       className="toc__row"
@@ -97,7 +101,7 @@ function Row({ row, current, reachable, onPress, onReach, onFold }: RowProps) {
       data-row={row.id}
       data-group={(row.folder && !leads) || undefined}
       data-missing={row.missing !== null || undefined}
-      title={row.missing !== null ? t('wiki.missing') : (row.url ?? undefined)}
+      title={hint ?? undefined}
       style={{ '--depth': row.depth } as CSSProperties}
       onClick={onPress}
       onFocus={onReach}
@@ -115,6 +119,7 @@ function Row({ row, current, reachable, onPress, onReach, onFold }: RowProps) {
         </span>
       )}
       <span className="toc__name">{row.title}</span>
+      {row.gone && <span className="toc__note">{t('wiki.gone')}</span>}
       {row.url && <ArrowUpRight size={14} aria-hidden />}
       {(row.changed || row.holds) && (
         <span className="toc__dot" role="img" aria-label={t(row.changed ? 'wiki.page_changed' : 'wiki.holds')} />

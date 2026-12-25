@@ -64,7 +64,7 @@
 | FR-31 | 用本地或云端模型归纳看板，可撤销 | `board/question.rs`、`board/summary.rs` | `summary.rs`、`board.rs`（模拟服务器）、`board.spec` |
 | FR-32 | Word、PowerPoint、Excel 按内容对比：改了哪个词、哪一页、哪个单元格 | `lib/office`、`features/preview/Office`、`features/preview/Sheets` | `office.test`、`office.spec` |
 | FR-33 | 侧边栏显示当前项目的文件树，带图标和改动标记；打开文件查看，需要时修改 | `git/files.rs`、`lib/tree.ts`、`logic/files.ts`、`features/files` | `work.test`、`tree.spec` |
-| FR-34 | 把项目里的文件夹或 GitHub 的 wiki 当作 wiki 阅读、编辑、提交、推送 | `domain/wiki.rs`、`workspace/wiki.rs`、`lib/wiki.ts`、`logic/wiki.ts`、`features/wiki` | `wiki.rs`、`work.test`、`wiki.spec` |
+| FR-34 | 把项目里的文件夹或 GitHub 的 wiki 当作 wiki 阅读、编辑、提交、推送；链接可以通向项目里的其他文件 | `domain/wiki.rs`、`workspace/wiki.rs`、`lib/wiki.ts`、`logic/wiki.ts`、`features/wiki` | `wiki.rs`、`work.test`、`wiki.spec` |
 | FR-35 | 在 GitHub 上新建仓库，可选择是否推送 | `github/repos.rs`、`workspace/hosting.rs`、`logic/hosting.ts` | `publishing.rs`（模拟 GitHub）、`hub.spec` |
 | FR-36 | 查看 CI 的运行和日志，重跑、停止、手动启动 | `domain/workflow.rs`、`github/actions.rs`、`logic/runs.ts` | `hosting.rs`、`hub.spec` |
 | FR-37 | 用标签发布版本：说明、草稿、附件 | `github/releases.rs`、`logic/releases.ts` | `hosting.rs`、`hub.spec` |
@@ -374,7 +374,17 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 ADR-0014。
 
 - **找文件夹**：叫 `wiki`、或带有 `Home`、`_Sidebar` 的文件夹优先，其次 `docs`，再其次其他含有页面的顶层文件夹；隐藏文件夹不算。用户的选择存进 `projects.json`。都没有时用 `wiki/`，新建第一页时才创建它。
-- **找页面**：先按相对路径，再按页面名。空格和连字符等价，不分大小写。指向本仓库 wiki 网址的链接也在这里打开。找不到的显示为虚线，点击后可以新建。
+- **找页面**：先按相对路径，再按页面名。空格和连字符等价，不分大小写。指向本仓库 wiki 网址的链接也在这里打开。wiki 里还没有的页面显示为虚线，点击后可以新建。
+- **指向 wiki 外面的链接**（`lib/wiki.ts` 的 `findPage`）：
+
+  | 链接指向 | 显示 |
+  | --- | --- |
+  | 项目里的文件，不论格式 | 点了在“文件”里打开；带 `#标题` 的，Markdown 预览会跳到那个标题 |
+  | 项目里没有的文件 | 不能点，旁边写“找不到文件”，不提供新建 |
+  | 项目外面，或者一个文件夹 | 不能点 |
+
+  有没有这个文件看 `GET /files` 的列表，所以被 Git 忽略的也算没有。还没查到或文件太多没列全时先当作有，打开时再说明原因。以 `/` 开头的地址先从 wiki 里找，再从项目的根目录找。页面里的图片用同样的规则。GitHub 的 wiki 是单独的仓库，`../` 不会通向项目或别处。
+- **不重画**：定时刷新后，只要一页里的链接答案没变，就沿用同一个函数（`steadyLinks`），所以项目里多出别的文件时，正在看的页面和图片不动。
 - **提交**：先 `git add` 这个文件夹，再 `git commit --only`，暂存区里的其他改动不受影响。合并或变基进行中时拒绝。
 - **GitHub 的 wiki** 克隆在数据文件夹里，沿用项目自己的提交身份和签名设置。同步时先取后推；两边都有新提交就变基，有冲突则中止，两边都不变。
 - 页面和 5.13 的 Markdown 用同一个清洗函数，`.html` 也一样。

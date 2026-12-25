@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useI18n } from '../../i18n';
 import { formatOf } from '../../lib/formats';
 import { beginsWithTitle, resolvePath, type PageLink } from '../../lib/markdown';
-import { slug } from '../../lib/wiki';
+import { showHeading } from '../../lib/wiki';
 import { readHosted } from '../../logic/hosting';
 import { useOnlinePictures } from '../../logic/onlinePictures';
 import { useKit } from '../../parts/kit';
@@ -38,11 +38,7 @@ export function Home({ project, repository, readme, head }: SectionProps) {
       return found && base + found.split('/').map(encodeURIComponent).join('/') + (anchor ? `#${anchor}` : '');
     };
   }, [repository.url, repository.default_branch, path]);
-  const follow = ({ anchor }: PageLink) => {
-    const headings = [...(area.current?.querySelectorAll<HTMLElement>('[data-level]') ?? [])];
-    const wanted = decodeURIComponent(anchor).toLowerCase();
-    headings.find((heading) => slug(heading.textContent ?? '') === wanted)?.scrollIntoView();
-  };
+  const follow = ({ anchor }: PageLink) => showHeading(area.current, decodeURIComponent(anchor));
   const markdown = formatOf(path) === 'markdown';
   const titled = useMemo(() => markdown && beginsWithTitle(text), [markdown, text]);
   const counts = repository.private ? null : <Popularity repository={repository} />;

@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Project, Status, Wiki, WikiPage, WikiPlace } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import { mimeOf } from '../lib/formats';
-import type { PageLink } from '../lib/markdown';
 import { sameContent, useResource } from '../lib/useResource';
-import { findPage } from '../lib/wiki';
+import { around, findPage, placeOf, steadyLinks } from '../lib/wiki';
 import { someOf } from './agree';
+import { readFile } from './content';
 import { hasDraft, useText } from './files';
 import { usePush } from './push';
 import { useRehearsed } from './rehearsed';
@@ -41,8 +41,19 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
   const [message, setMessage] = useState<string | null>(null);
   const { data } = wiki;
   const pages = data?.pages ?? [];
-  // The same function for the same page, or the page would be drawn again and its pictures with it.
-  const links = useMemo(() => new Map<string, (address: string) => PageLink | null>(), [data]);
+  // Pages link to other files of the project, too.
+  const files = useResource(
+    place === 'project' ? project.id : null,
+    () => api.get<{ files: string[]; truncated: boolean }>(`/projects/${project.id}/files`),
+    15_000,
+    sameContent,
+  );
+  /** Another object whenever a link may lead somewhere else. */
+  const lists = useMemo(
+    () => ({ project: place === 'project' && data ? around(data.folder, files.data) : null }),
+    [place, data, files.data],
+  );
+  const [links] = useState(steadyLinks);
   const special = (kind: WikiPage['kind']) => pages.find((page) => page.kind === kind);
   const page = pages.find((item) => item.path === chosen) ?? special('home') ?? pages.find((item) => item.kind === 'page');
   const reload = async () => {
@@ -54,6 +65,17 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     setCreating(null);
   };
   const read = async (path: string) => new Blob([await api.bytes(`${base}/file`, { place, path })], { type: mimeOf(path) });
+  /** A picture that a page mentions. It may lie elsewhere in the project. */
+  const folder = data?.folder ?? '';
+  const picture = useCallback(
+    async (from: string, address: string) => {
+      const { whole, inside } = placeOf(folder, from, address);
+      const beside = () => (place === 'project' && whole ? readFile(project, { path: whole, place: 'folder' }) : null);
+      if (inside === null) return beside();
+      return address.startsWith('/') ? read(inside).catch(beside) : read(inside);
+    },
+    [project.id, place, folder],
+  );
 
   // Names of what changed say more than "update wiki".
   const names = (data?.changed ?? []).map((path) => path.slice(path.lastIndexOf('/') + 1).replace(/\.\w+$/, ''));
@@ -110,14 +132,12 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     page,
     open,
     read,
+    picture,
     busy,
     reload,
     isChanged: (path: string) => data?.changed.includes(path) || hasDraft(wikiKey(project, place, path)),
-    link: (from: string) => {
-      const known = links.get(from) ?? ((address: string) => findPage(address, from, pages, data?.url ?? null));
-      links.set(from, known);
-      return known;
-    },
+    link: (from: string) =>
+      links(from, lists, (address) => findPage(address, from, pages, data?.url ?? null, lists.project)),
     chooseFolder: (folder: string) =>
       run('folder', async () => {
         await api.put(`/projects/${project.id}`, { ...project, wiki: folder });
