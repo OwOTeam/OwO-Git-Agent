@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { FileChange, FileDiff, Hunk, Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
@@ -146,21 +146,31 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
   const draftKey = `owo-draft-${project.id}`;
   const [message, setMessage] = useState(() => localStorage.getItem(draftKey) ?? '');
   const [amend, setAmend] = useState(false);
+  /** The message of the last commit, while it stands there to be changed. */
+  const borrowed = useRef<string | null>(null);
+  const amending = useRef(false);
 
   const suggesting = busy === 'suggest';
   // A half-written message survives switching projects and closing the window.
   // Half an answer does not: until it is complete, the old text is kept.
   useEffect(() => {
     if (suggesting) return;
-    if (message) localStorage.setItem(draftKey, message);
+    if (message && message !== borrowed.current) localStorage.setItem(draftKey, message);
     else localStorage.removeItem(draftKey);
   }, [draftKey, message, suggesting]);
 
   const changeAmend = (next: boolean) => {
     setAmend(next);
-    if (next && !message.trim()) {
+    amending.current = next;
+    if (!next) {
+      // It belongs to the last commit, and not to a new one.
+      if (message === borrowed.current) setMessage('');
+      borrowed.current = null;
+    } else if (!message.trim()) {
       void run('last', async () => {
         const last = await api.get<{ message: string }>(`/projects/${project.id}/commits/HEAD`);
+        if (!amending.current) return;
+        borrowed.current = last.message;
         setMessage(last.message);
       });
     }
@@ -197,6 +207,8 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
       await api.post(`/projects/${project.id}/commits`, { message, amend, accepted });
       setMessage('');
       setAmend(false);
+      amending.current = false;
+      borrowed.current = null;
       await refresh();
       notify({ tone: 'ok', title: t('commit.done') });
     });
