@@ -151,7 +151,13 @@ impl Git {
     pub async fn file_diff(&self, path: &str, staged: bool, untracked: bool) -> Result<FileDiff> {
         if untracked {
             let file = self.inside(path)?;
-            let info = tokio::fs::symlink_metadata(&file).await?;
+            let info = match tokio::fs::symlink_metadata(&file).await {
+                // Just deleted. Git finds no difference either then.
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    return Ok(parse_diff(path, b""));
+                }
+                info => info?,
+            };
             if !info.is_file() || info.len() > MAX_FILE_BYTES {
                 let version = format!("{}-{:?}", info.len(), info.modified().ok());
                 return Ok(FileDiff::without_content(path, info.is_file(), version));

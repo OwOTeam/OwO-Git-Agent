@@ -36,6 +36,9 @@ async fn stages_single_hunks_and_refuses_outdated_ones() {
 
     let error = git.apply_hunk("n.txt", second, false).await.unwrap_err();
     assert_eq!(error.code, "git_outdated_view");
+    // A new file that was just deleted: the list still has it for a moment.
+    let gone = git.file_diff("gone.txt", false, true).await.unwrap();
+    assert!(gone.hunks.is_empty() && !gone.binary);
     let staged = git.file_diff("n.txt", true, false).await.unwrap();
     git.apply_hunk("n.txt", &staged.hunks[0].fingerprint, true)
         .await
