@@ -14,11 +14,15 @@ export const isClosed = (state: TaskState) => state === 'accepted' || state === 
 
 type Choice = Omit<NewTask, 'text' | 'check'>;
 
-/** What was chosen last in a project. Pushing is decided anew every time. */
+/**
+ * What was chosen last in a project. Pushing, and an agent that asks for
+ * nothing, are decided anew for every task.
+ */
 const USUAL = { permission: 'auto', tree: false, push: false, model: null } as const;
 const remembered = (project: Project, agent: Choice['agent']): Choice => {
   const text = localStorage.getItem(`owo-task-${project.id}`);
-  return { ...USUAL, agent, ...(text ? (JSON.parse(text) as Partial<Choice>) : {}), push: false };
+  const last: Choice = { ...USUAL, agent, ...(text ? (JSON.parse(text) as Partial<Choice>) : {}), push: false };
+  return last.permission === 'full' ? { ...last, permission: USUAL.permission } : last;
 };
 
 /** The tasks of a project, and the one that is shown. */
@@ -31,7 +35,8 @@ export function useTasks(project: Project) {
   const [draft, setDraft] = useKept<{ text: string; card: Card | null }>(`task:${project.id}`, { text: '', card: null });
   const { text } = draft;
   const [writing, setWriting] = useState(text !== '');
-  const [choice, setChoice] = useState(() => remembered(project, settings.default_agent ?? 'codex'));
+  const usual = () => remembered(project, settings.default_agent ?? 'codex');
+  const [choice, setChoice] = useState(usual);
   const change = (part: Partial<Choice>) => {
     const next = { ...choice, ...part };
     setChoice(next);
@@ -59,6 +64,7 @@ export function useTasks(project: Project) {
       // reason to start it a second time.
       const given = draft.card;
       setDraft({ text: '', card: null });
+      setChoice(usual());
       setWriting(false);
       choose(task.id);
       await list.reload();

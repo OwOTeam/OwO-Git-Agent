@@ -2061,7 +2061,7 @@
   "task.permission_manual_hint": "Asks you before it changes files or runs commands.",
   "task.permission_auto_hint": "A second model checks each step and stops risky ones.",
   "task.permission_full_hint": "Runs everything without asking.",
-  "task.full_warning": "The agent can then change anything on this computer. Only for projects you trust.",
+  "task.full_warning": "The agent can then change anything on this computer. Only for projects you trust, and only for this task.",
   "task.tree": "Work in a new worktree",
   "task.tree_on": "Starts from the last commit, on a branch of its own. Your folder stays as it is.",
   "task.tree_off": "Works right in your folder, with your uncommitted changes. You can take everything back.",

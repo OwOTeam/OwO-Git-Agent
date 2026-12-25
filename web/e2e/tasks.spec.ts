@@ -161,6 +161,28 @@ test('agents are asked about separately, in words that are true for them', async
   expect(now).toMatchObject({ ai_policy: 'allow', agent_policy: 'allow', check: { command: 'true' } });
 });
 
+test('an agent that asks for nothing is chosen anew for every task', async ({ page, world }) => {
+  await start(page, world);
+  const { projects } = await call(page, 'GET', '/projects');
+  // As it was saved when this was still remembered.
+  await page.evaluate((id) => localStorage.setItem(`owo-task-${id}`, JSON.stringify({ permission: 'full', tree: true })), projects[0].id);
+  await page.reload();
+  await openView(page, 'Tasks');
+  const permission = (name: string) => page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name });
+  await expect(permission('Automatic')).toHaveAttribute('aria-pressed', 'true');
+  // The other choices are still there.
+  await expect(page.getByRole('checkbox', { name: 'Work in a new worktree' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'May push' }).check();
+  await begin(page, 'make something', 'Codex', 'Everything');
+  await expect(page.getByText('Ready to review').first()).toBeVisible();
+  await page.getByRole('button', { name: 'New task' }).click();
+  await expect(permission('Everything')).toHaveAttribute('aria-pressed', 'false');
+  await expect(permission('Automatic')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('checkbox', { name: 'May push' })).not.toBeChecked();
+  await permission('Everything').click();
+  await expect(page.getByText(/only for this task/)).toBeVisible();
+});
+
 test('both permissions can be changed in the settings of the project', async ({ page, world, ui }) => {
   await start(page, world);
   await page.getByRole('button', { name: /^shop/ }).first().click({ button: 'right' });

@@ -2061,7 +2061,7 @@
   "task.permission_manual_hint": "改文件、运行命令前先问你。",
   "task.permission_auto_hint": "由另一个模型检查每一步，拦下有风险的。",
   "task.permission_full_hint": "什么都不问，直接做。",
-  "task.full_warning": "这样它能改动这台电脑上的任何东西。只用在你信任的项目里。",
+  "task.full_warning": "这样它能改动这台电脑上的任何东西。只用在你信任的项目里，只对这个任务有效。",
   "task.tree": "在新的 worktree 里做",
   "task.tree_on": "从最后一次提交开始，用单独的分支。你的文件夹不受影响。",
   "task.tree_off": "直接在你的文件夹里做，包括还没提交的改动。之后可以整个撤回。",

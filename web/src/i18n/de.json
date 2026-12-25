@@ -2061,7 +2061,7 @@
   "task.permission_manual_hint": "Fragt dich, bevor er Dateien ändert oder Befehle ausführt.",
   "task.permission_auto_hint": "Ein zweites Modell prüft jeden Schritt und hält riskante auf.",
   "task.permission_full_hint": "Führt alles ohne Rückfrage aus.",
-  "task.full_warning": "Der Agent kann dann alles auf diesem Computer ändern. Nur für Projekte, denen du vertraust.",
+  "task.full_warning": "Der Agent kann dann alles auf diesem Computer ändern. Nur für Projekte, denen du vertraust, und nur für diese Aufgabe.",
   "task.tree": "In einem neuen Worktree arbeiten",
   "task.tree_on": "Beginnt beim letzten Commit auf einem eigenen Branch. Dein Ordner bleibt, wie er ist.",
   "task.tree_off": "Arbeitet direkt in deinem Ordner, mit deinen nicht committeten Änderungen. Alles lässt sich zurücknehmen.",
