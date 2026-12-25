@@ -122,6 +122,7 @@
 | FR-90 | 看板的“待验收”和“归档”；拖到不能放的地方时说明原因；0.1.0 仍能读新版本写的看板 | `domain/board/rest.rs`、`domain/board/title.rs`、`workspace/board_files.rs`、`lib/places.ts`、`logic/cardDrag.ts`、`features/board/Archive`、`features/board/DropNote` | `rest.rs`、`merge.rs`、`board_files.rs`、`places.test`、`columns.spec` |
 | FR-91 | 待办文件里早就做完的合成一张卡片，点开看每一条 | `domain/board/finished.rs`、`features/board/Finished` | `finished.rs`、`board_files.rs`、`columns.spec` |
 | FR-105 | 每个标签写明是不是和服务器一致，列出服务器独有的，勾选后一起推送和取回；两边不一样的只说明，不移动 | `domain/remote_tag.rs`、`git/tag.rs`、`workspace/tags.rs`、`api/tags.rs`、`lib/tagSync.ts`、`logic/tags.ts`、`features/TagSync` | `domain/remote_tag.rs`、`tests/tags.rs`、`forecast.rs`、`tagSync.test`、`tag-sync.spec` |
+| FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -952,6 +953,15 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **没有远程**时不比较，也不联网，和以前一样只有本机的标签。
 - **一起同步**（`features/TagSync.tsx` 的 `SyncWindow`）：分“要推送的”和“要取回的”两组，一开始什么都不勾，因为标签推送之后就收不回来。先取回，再推送，各走一次演练；没签名的照样先提醒，不同意就停在那里，已经取回的保留。
 - **不移动标签**：取回用不带 `--force` 的 `git fetch`，只写所选的 `refs/tags/…`，本机已有的同名标签由 Git 拒绝；推送同样不带 `--force`。想用服务器上的，由用户删除本机的，再取回。取回不改 `FETCH_HEAD`，因为“上次获取”的时间看的是它。
+
+### 5.70 一个提交里的文件夹（FR-106）
+
+- **两种视图，一个部件**：`features/files/ChangedFiles.tsx` 用在历史和“比较”里。默认是列表，和以前一样；“文件夹”只显示改过的文件。
+- **不另写一份树**：行由 `lib/tree.ts` 的 `buildTree` 和 `visibleRows` 算出，只有一个子文件夹的合成一行。每行的样子和方向键在 `features/files/TreeLine.tsx`，侧边栏的文件树用的也是它。
+- **数字**是文件夹里和更下层一共改了几个文件（`countInside`），读屏软件读出完整的说法。改动的种类只写在文件上。
+- **收起的文件夹**只记到换提交为止，新选的提交总是全部展开。切换视图时，选中的文件所在的文件夹会展开，所以不会找不到它。
+- **选过的视图**存在浏览器的 `owo-files-view`，对所有项目生效；同时显示的几处一起变。
+- 文件的右键菜单两种视图相同。文件夹没有右键菜单。
 
 ## 6. 数据
 

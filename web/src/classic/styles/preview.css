@@ -11,7 +11,7 @@
 /* Large text or a low window must not squeeze either of the two lists. */
 .sidebar__files[data-open] { flex: 1.4 1 0; min-height: min(13rem, 45%); }
 .sidebar__files .input { min-height: var(--row); }
-@media (pointer: coarse) { .sidebar__files { --v-tree-row: var(--row); } }
+@media (pointer: coarse) { .sidebar__files, .changed-tree { --v-tree-row: var(--row); } }
 
 /* One file over the whole width */
 .whole { height: 100%; padding: var(--space-md) var(--page) var(--page); }

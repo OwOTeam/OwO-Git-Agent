@@ -75,7 +75,7 @@ circle.lane--4 { fill: var(--color-lane-4); }
 circle.lane--5 { fill: var(--color-lane-5); }
 .commit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); padding-top: var(--space-md); }
 .commit__diff { min-width: 0; }
-.commit .files { max-height: 240px; overflow-y: auto; }
+.commit .files, .commit .changed-tree { max-height: 240px; overflow-y: auto; }
 .page { display: grid; grid-template-columns: minmax(0, 1200px); gap: var(--space-md); justify-content: center; padding: var(--page); }
 
 /* Branches */

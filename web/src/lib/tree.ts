@@ -74,6 +74,13 @@ export function findFiles(files: string[], query: string, most: number): string[
   return [...hits.filter(inName), ...hits.filter((file) => !inName(file))].slice(0, most);
 }
 
+/** How many of the files lie in each folder, however deep. */
+export function countInside(files: string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const folder of files.flatMap(foldersOf)) counts.set(folder, (counts.get(folder) ?? 0) + 1);
+  return counts;
+}
+
 /** `src/a/b.ts` lies in `src` and `src/a`. */
 export const foldersOf = (path: string) =>
   path.split('/').slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join('/'));

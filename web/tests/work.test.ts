@@ -7,7 +7,7 @@ import { FOLDER_ICONS, folderIcon } from '../src/lib/fileIcon';
 import { fileLines, readText, stamp, unify } from '../src/lib/lines';
 import { readBlocks } from '../src/lib/markdown';
 import { waysToIgnore } from '../src/lib/newRule';
-import { buildTree, findFiles, foldersOf, visibleRows } from '../src/lib/tree';
+import { buildTree, countInside, findFiles, foldersOf, visibleRows } from '../src/lib/tree';
 import { around, findPage, placeOf, slug, steadyLinks } from '../src/lib/wiki';
 
 const FILES = ['README.md', 'src/main/java/App.java', 'src/main/java/Zoo.java', 'docs/a10.md', 'docs/a9.md', 'a/one.txt', 'a/b/two.txt'];
@@ -51,6 +51,11 @@ describe('the tree of files', () => {
     expect(shown(further, 'a/')).toEqual(['/b/c.js', '/b/']);
     expect(shown([rule('file', '/c.js')], 'a/')).toEqual(['/c.js']);
     expect(waysToIgnore([], null)).toEqual({ ways: [], folders: [] });
+  });
+
+  it('counts the files in a folder and in all folders below it', () => {
+    const counts = countInside(['src/main/App.java', 'src/main/util/Text.java', 'src/x.ts', 'README.md']);
+    expect(Object.fromEntries(counts)).toEqual({ src: 3, 'src/main': 2, 'src/main/util': 1 });
   });
 
   it('has a picture for every folder it names', () => {

@@ -12,6 +12,7 @@ import { useTools } from '../../logic/tools';
 import { Graph } from '../../parts/Graph';
 import { Labels, readLabels } from '../../parts/Labels';
 import { CommitFacts } from '../../features/commit/CommitFacts';
+import { ChangedFiles } from '../../features/files/ChangedFiles';
 import { HistorySwitch } from '../../features/history/HistorySwitch';
 import { FileContent } from '../../features/preview/FileContent';
 import { SignatureMark } from '../../features/SignatureMark';
@@ -19,7 +20,7 @@ import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { People } from '../../features/people/People';
 import { Btn, Empty, Icon, IconBtn, Loading, Problem } from '../kit';
-import { Diff, Files, type PaneProps } from './shared';
+import { Diff, type PaneProps } from './shared';
 
 export function HistoryPane(props: PaneProps) {
   const parts = useHistoryParts(props.project, props.status);
@@ -175,18 +176,24 @@ function CommitDetails({ project, status, id, checked, onFollow }: DetailProps) 
   if (detail.error) return <Problem error={detail.error} onRetry={detail.reload} />;
   if (!detail.data) return <Loading />;
   const { files } = detail.data;
+  const title = (
+    <>
+      {t('history.files')} <span className="muted">{files.length}</span>
+    </>
+  );
   return (
     <>
       <CommitFacts {...{ project, status, subject, body, checked }} detail={detail.data} onSelect={onFollow} />
       <section className="card">
-        <h2>
-          {t('history.files')} <span className="muted">{files.length}</span>
-        </h2>
         {files.length === 0 ? (
-          <p className="missing">{t('history.no_files')}</p>
+          <>
+            <h2>{title}</h2>
+            <p className="missing">{t('history.no_files')}</p>
+          </>
         ) : (
-          <Files
-            label={t('history.files')}
+          <ChangedFiles
+            key={id}
+            title={title}
             files={files}
             selected={file?.path ?? null}
             onSelect={(item) => setPath(item.path)}

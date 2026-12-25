@@ -2,7 +2,7 @@ import { Info } from 'lucide-react';
 import { CardTitle } from '../parts/CardTitle';
 import { iconFor, type Kit } from '../parts/kit';
 import { DiffView } from './components/DiffView';
-import { FileList } from './components/FileList';
+import { FileList, Kind } from './components/FileList';
 import { Badge, Button, Claim, Dialog, Empty, Field, IconButton, Loading, Problem } from './components/ui';
 
 const TONES = {
@@ -24,6 +24,7 @@ export const kit: Kit = {
   Window: ({ wide, ...rest }) => <Dialog size={wide ? 'large' : 'medium'} {...rest} />,
   Empty,
   Files: FileList,
+  Kind,
   Diff: DiffView,
   Field,
   Choice: ({ label, hint, children }) => (

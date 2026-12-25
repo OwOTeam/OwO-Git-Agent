@@ -1,25 +1,14 @@
-import { ChevronRight, ChevronsDownUp, Eye, EyeOff } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
-import type { ChangeKind, Project } from '../../api/types';
+import { ChevronsDownUp, Eye, EyeOff } from 'lucide-react';
+import { useEffect } from 'react';
+import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import type { TreeRow } from '../../lib/tree';
-import { treeKey } from '../../lib/treeKeys';
 import { useFiles } from '../../logic/files';
 import { useMenu } from '../../logic/menu';
 import { useTreeMenu } from '../../logic/menus';
-import { FileIcon, FolderIcon } from '../../parts/FileIcon';
 import { useKit } from '../../parts/kit';
+import { LETTERS } from '../../parts/letters';
 import { useFirst } from '../../parts/useFirst';
-
-const LETTERS: Record<ChangeKind, string> = {
-  added: 'A',
-  modified: 'M',
-  deleted: 'D',
-  renamed: 'R',
-  copied: 'C',
-  type_changed: 'T',
-  untracked: 'U',
-};
+import { TreeLine, useTreeWalk } from './TreeLine';
 
 interface Props {
   project: Project;
@@ -36,27 +25,10 @@ export function FileTree({ project, opened, onOpen }: Props) {
   const entries = useTreeMenu(project, onOpen);
   const { list, searching, ignored } = state;
   const { first: rows, left, more } = useFirst(state.rows, state.rows.findIndex((row) => row.path === opened) + 1);
-  const box = useRef<HTMLDivElement>(null);
-  /** The row the keyboard is at. Only this one can be reached with Tab. */
-  const [at, setAt] = useState<string | null>(null);
-  const active = rows.find((row) => row.path === at) ?? rows.find((row) => row.path === opened) ?? rows[0];
+  const { box, active, setAt, go, press, onKeyDown } = useTreeWalk({ rows, selected: opened, toggle: state.toggle, onOpen });
   useEffect(() => {
     box.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
-  }, [opened]);
-
-  const go = (row: TreeRow | undefined) => {
-    if (!row) return;
-    setAt(row.path);
-    box.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(row.path)}"]`)?.focus();
-  };
-  const press = (row: TreeRow) => {
-    setAt(row.path);
-    if (row.folder) state.toggle(row.path);
-    else onOpen(row.path);
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (active && treeKey(event.key, rows, active, { go, toggle: (row) => state.toggle(row.path), press })) event.preventDefault();
-  };
+  }, [box, opened]);
   return (
     <div className="files-tree">
       <div className="files-tree__find">
@@ -102,72 +74,42 @@ export function FileTree({ project, opened, onOpen }: Props) {
         onKeyDown={onKeyDown}
         hidden={!rows.length}
       >
-        {rows.map((row) => (
-          <Row
-            key={row.path}
-            row={row}
-            kind={state.marks.kinds.get(row.path)}
-            inside={row.folder && state.marks.folders.has(row.path)}
-            opened={row.path === opened}
-            reachable={row === active}
-            onPress={() => press(row)}
-            onMenu={(event) => {
-              setAt(row.path);
-              menu.open(event, row.path, entries(row, state.marks.kinds.get(row.path), state.marks.fresh.has(row.path)));
-            }}
-          />
-        ))}
+        {rows.map((row) => {
+          const kind = state.marks.kinds.get(row.path);
+          return (
+            <TreeLine
+              key={row.path}
+              row={row}
+              selected={row.path === opened}
+              reachable={row === active}
+              data-kind-of={kind}
+              data-ignored={row.ignored || undefined}
+              onClick={() => press(row)}
+              onContextMenu={(event) => {
+                setAt(row.path);
+                menu.open(event, row.path, entries(row, kind, state.marks.fresh.has(row.path)));
+              }}
+            >
+              {kind && (
+                <abbr className="tree-row__mark" title={t(`change.${kind}`)}>
+                  {LETTERS[kind]}
+                </abbr>
+              )}
+              {row.ignored && (
+                <abbr className="tree-row__mark" title={t('tree.ignored')}>
+                  I
+                </abbr>
+              )}
+              {row.folder && state.marks.folders.has(row.path) && (
+                <span className="tree-row__dot" role="img" aria-label={t('tree.changed_inside')} />
+              )}
+            </TreeLine>
+          );
+        })}
       </div>
       {left > 0 && <Button onClick={more}>{t('files.more', { count: left })}</Button>}
       {ignored.more && <p className={names.muted}>{t('tree.ignored_more')}</p>}
       {list.data?.truncated && <p className={names.muted}>{t('tree.truncated')}</p>}
-    </div>
-  );
-}
-
-interface RowProps {
-  row: TreeRow;
-  kind: ChangeKind | undefined;
-  /** Something in the folder changed. */
-  inside: boolean;
-  opened: boolean;
-  reachable: boolean;
-  onPress: () => void;
-  onMenu: (event: MouseEvent) => void;
-}
-
-function Row({ row, kind, inside, opened, reachable, onPress, onMenu }: RowProps) {
-  const { t } = useI18n();
-  return (
-    <div
-      className="tree-row"
-      role="treeitem"
-      aria-level={row.depth + 1}
-      aria-expanded={row.folder ? row.open : undefined}
-      aria-selected={opened}
-      tabIndex={reachable ? 0 : -1}
-      data-path={row.path}
-      data-kind-of={kind}
-      data-ignored={row.ignored || undefined}
-      title={row.path}
-      style={{ '--depth': row.depth } as CSSProperties}
-      onClick={onPress}
-      onContextMenu={onMenu}
-    >
-      <span className="tree-row__fold">{row.folder && <ChevronRight size={14} aria-hidden data-open={row.open || undefined} />}</span>
-      {row.folder ? <FolderIcon name={row.name} open={row.open} /> : <FileIcon path={row.path} />}
-      <span className="tree-row__name">{row.name}</span>
-      {kind && (
-        <abbr className="tree-row__mark" title={t(`change.${kind}`)}>
-          {LETTERS[kind]}
-        </abbr>
-      )}
-      {row.ignored && (
-        <abbr className="tree-row__mark" title={t('tree.ignored')}>
-          I
-        </abbr>
-      )}
-      {inside && <span className="tree-row__dot" role="img" aria-label={t('tree.changed_inside')} />}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { CodeRows, Pieces, PlainNote, useDiffColours } from '../../features/code
 import { LineEditor } from '../../features/LineEditor';
 import { LineNumber } from '../../features/LineNumber';
 import { FileIcon } from '../../parts/FileIcon';
+import { LETTERS } from '../../parts/letters';
 import { useFirst } from '../../parts/useFirst';
 import { Btn, Empty } from '../kit';
 
@@ -19,15 +20,15 @@ export interface PaneProps {
   refresh: () => Promise<void>;
 }
 
-const LETTERS: Record<ChangeKind, string> = {
-  added: 'A',
-  modified: 'M',
-  deleted: 'D',
-  renamed: 'R',
-  copied: 'C',
-  type_changed: 'T',
-  untracked: 'U',
-};
+/** What happened to a file. */
+export function Kind({ of }: { of: ChangeKind }) {
+  const { t } = useI18n();
+  return (
+    <abbr className={`kind ${of}`} title={t(`change.${of}`)}>
+      {LETTERS[of]}
+    </abbr>
+  );
+}
 
 interface FilesProps {
   files: FileChange[];
@@ -52,7 +53,6 @@ export function Files(props: FilesProps) {
 
 /** The whole row can be clicked; buttons for one file are at its end. */
 function Rows({ files, selected, onSelect, actions, menu, label }: FilesProps) {
-  const { t } = useI18n();
   const { open } = useMenu();
   return (
     <ul className="rows" aria-label={label}>
@@ -67,9 +67,7 @@ function Rows({ files, selected, onSelect, actions, menu, label }: FilesProps) {
               title={file.old_path ? `${file.old_path} → ${file.path}` : file.path}
               onClick={() => onSelect(file)}
             >
-              <abbr className={`kind ${file.kind}`} title={t(`change.${file.kind}`)}>
-                {LETTERS[file.kind]}
-              </abbr>
+              <Kind of={file.kind} />
               <FileIcon path={file.path} />
               <span className="name">{file.path.slice(cut)}</span>
               <span className="place">{file.path.slice(0, cut)}</span>

@@ -4,18 +4,19 @@ import { useI18n } from '../../i18n';
 import type { MenuEntry } from '../../lib/menu';
 import { useMenu } from '../../logic/menu';
 import { FileIcon } from '../../parts/FileIcon';
+import { LETTERS } from '../../parts/letters';
 import { useFirst } from '../../parts/useFirst';
 import { Button } from './ui';
 
-const LETTERS: Record<ChangeKind, string> = {
-  added: 'A',
-  modified: 'M',
-  deleted: 'D',
-  renamed: 'R',
-  copied: 'C',
-  type_changed: 'T',
-  untracked: 'U',
-};
+/** What happened to a file. */
+export function Kind({ of }: { of: ChangeKind }) {
+  const { t } = useI18n();
+  return (
+    <abbr className={`kind kind--${of}`} title={t(`change.${of}`)}>
+      {LETTERS[of]}
+    </abbr>
+  );
+}
 
 interface Props {
   files: FileChange[];
@@ -39,7 +40,6 @@ export function FileList(props: Props) {
 }
 
 function Rows({ files, selected, onSelect, actions, menu, label }: Props) {
-  const { t } = useI18n();
   const { open } = useMenu();
   return (
     <ul className="files" aria-label={label}>
@@ -57,9 +57,7 @@ function Rows({ files, selected, onSelect, actions, menu, label }: Props) {
               title={file.old_path ? `${file.old_path} → ${file.path}` : file.path}
               onClick={() => onSelect(file)}
             >
-              <abbr className={`kind kind--${file.kind}`} title={t(`change.${file.kind}`)}>
-                {LETTERS[file.kind]}
-              </abbr>
+              <Kind of={file.kind} />
               <FileIcon path={file.path} />
               <span className="files__name">{file.path.slice(cut)}</span>
               <span className="files__folder">{file.path.slice(0, cut)}</span>

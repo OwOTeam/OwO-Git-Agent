@@ -1,7 +1,7 @@
 import { TriangleAlert, type LucideIcon } from 'lucide-react';
 import { createContext, useContext, type ComponentType, type MouseEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
-import type { FileChange, FileDiff } from '../api/types';
+import type { ChangeKind, FileChange, FileDiff } from '../api/types';
 import type { MenuEntry } from '../lib/menu';
 
 export interface ButtonProps {
@@ -63,6 +63,8 @@ export interface Kit {
     /** For a right click on a file. */
     menu?: (file: FileChange) => MenuEntry[];
   }>;
+  /** The letter for what happened to a file, as in the list of `Files`. */
+  Kind: ComponentType<{ of: ChangeKind }>;
   Diff: ComponentType<{
     diff: FileDiff;
     /** Makes the numbers of the lines buttons, for a remark on a line. */

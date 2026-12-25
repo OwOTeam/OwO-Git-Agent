@@ -5,6 +5,7 @@ import type { Comparison, FileDiff, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useResource } from '../../lib/useResource';
 import { useKit } from '../../parts/kit';
+import { ChangedFiles } from '../files/ChangedFiles';
 
 const short = (name: string) => (/^[0-9a-f]{40,64}$/.test(name) ? name.slice(0, 8) : name);
 
@@ -14,7 +15,7 @@ const short = (name: string) => (/^[0-9a-f]{40,64}$/.test(name) ? name.slice(0, 
  */
 export function Compare({ project, from, to }: { project: Project; from: string; to: string }) {
   const { t, ago } = useI18n();
-  const { Card, Diff, Empty, Files, Loading, Problem, names } = useKit();
+  const { Card, Diff, Empty, Loading, Problem, names } = useKit();
   const [path, setPath] = useState<string | null>(null);
   const base = `/projects/${project.id}/compare`;
   const found = useResource(`${from}:${to}`, () => api.get<Comparison>(base, { from, to }));
@@ -54,9 +55,9 @@ export function Compare({ project, from, to }: { project: Project; from: string;
         </Card>
       )}
       {files.length > 0 && (
-        <Card title={t('compare.files', { count: files.length })}>
-          <Files
-            label={t('history.files')}
+        <Card>
+          <ChangedFiles
+            title={t('compare.files', { count: files.length })}
             files={files}
             selected={file?.path ?? null}
             onSelect={(item) => setPath(item.path)}

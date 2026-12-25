@@ -4,7 +4,7 @@ import { iconFor, type Kit } from '../parts/kit';
 import { Columns, Whole } from './Columns';
 import { useFrame } from './frame';
 import { Btn, Empty, Field, Icon, IconBtn, Loading, Problem, Seg, Statement } from './kit';
-import { Diff, Files } from './panes/shared';
+import { Diff, Files, Kind } from './panes/shared';
 import { Window } from './Window';
 
 const TONES = {
@@ -28,6 +28,7 @@ export const kit: Kit = {
   Window,
   Empty,
   Files,
+  Kind,
   Diff,
   Field,
   Choice: ({ label, hint, children }) => (

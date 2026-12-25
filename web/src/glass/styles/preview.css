@@ -10,7 +10,7 @@
 .hover-card{background:var(--glass-thick);backdrop-filter:var(--glass-fx);border-radius:var(--r2);box-shadow:var(--rim),var(--shadow)} @media (forced-colors:active){.hover-card{border:1px solid ButtonBorder!important}}
 /* 边栏下半：当前项目的文件 */
 .side-files{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);flex:none;min-height:0;padding-top:var(--s1);border-top:1px solid var(--line)} .side-files[data-open]{flex:1.4 1 0;min-height:min(13rem,45%)} .side .grow{flex:1 1 0} /* 字很大或窗口很矮时，两个列表都留有位置 */
-.side-files .inp{min-height:var(--ctl-s);padding-block:0;border-radius:var(--pill);font-size:var(--f2)} .side-files .icon-btn{width:var(--ctl-s);height:var(--ctl-s)} .side-files .tree-row{font-size:var(--f2)} @media (pointer:coarse){.side-files{--v-tree-row:44px}}
+.side-files .inp{min-height:var(--ctl-s);padding-block:0;border-radius:var(--pill);font-size:var(--f2)} .side-files .icon-btn{width:var(--ctl-s);height:var(--ctl-s)} .side-files .tree-row{font-size:var(--f2)} @media (pointer:coarse){.side-files,.changed-tree{--v-tree-row:44px}}
 /* 卡片会裁掉直角，所以最后一段的编辑框用和卡片一样的圆角 */
 .diff .part:last-child>.editor:last-child{border-radius:0 0 var(--r2) var(--r2)}
 .part-do{display:flex;flex:none;gap:var(--s1);align-items:center}

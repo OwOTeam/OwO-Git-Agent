@@ -12,12 +12,12 @@ import { useTools } from '../../logic/tools';
 import { Graph } from '../../parts/Graph';
 import { Labels, readLabels } from '../../parts/Labels';
 import { CommitFacts } from '../../features/commit/CommitFacts';
+import { ChangedFiles } from '../../features/files/ChangedFiles';
 import { HistorySwitch } from '../../features/history/HistorySwitch';
 import { FileContent } from '../../features/preview/FileContent';
 import { SignatureMark } from '../../features/SignatureMark';
 import { People } from '../../features/people/People';
 import { DiffView } from '../components/DiffView';
-import { FileList } from '../components/FileList';
 import { Button, Empty, IconButton, Loading, Problem } from '../components/ui';
 
 interface Props {
@@ -166,18 +166,24 @@ function CommitView({ project, status, id, checked, onFollow }: DetailProps) {
   if (detail.error) return <Problem error={detail.error} onRetry={detail.reload} />;
   if (!detail.data) return <Loading />;
   const { files } = detail.data;
+  const title = (
+    <>
+      {t('history.files')} <span className="muted">{files.length}</span>
+    </>
+  );
   return (
     <article className="commit">
       <CommitFacts {...{ project, status, subject, body, checked }} detail={detail.data} onSelect={onFollow} />
       <section className="panel">
-        <h2>
-          {t('history.files')} <span className="muted">{files.length}</span>
-        </h2>
         {files.length === 0 ? (
-          <p className="hint">{t('history.no_files')}</p>
+          <>
+            <h2>{title}</h2>
+            <p className="hint">{t('history.no_files')}</p>
+          </>
         ) : (
-          <FileList
-            label={t('history.files')}
+          <ChangedFiles
+            key={id}
+            title={title}
             files={files}
             selected={file?.path ?? null}
             onSelect={(item) => setPath(item.path)}
