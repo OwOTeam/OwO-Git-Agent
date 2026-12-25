@@ -155,6 +155,8 @@
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
 | FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
 | FR-113 | 外部的智能体能申请 Git 操作：用户看过预演再同意，由本程序执行；每次都问，最多等 10 分钟，能停掉某个智能体的申请 | `domain/requests.rs`、`domain/hidden.rs`、`workspace/proposals.rs`、`workspace/requests`、`workspace/connect.rs`、`app/bridge.rs`、`logic/requests.tsx`、`features/visits/RequestWindow.tsx` | `domain/requests.rs`、`hidden.rs`、`tests/requests`、`connect.rs`、`requests.spec` |
+| FR-137 | “改动”里“未暂存”和“已暂存”各自能收起，两处一起切换成文件夹视图。文件夹能整个暂存、取消暂存和放弃；收起的部分看得出有冲突或选中的文件；提交区一直看得到 | `logic/changeLists.ts`、`logic/changedTree.ts`、`lib/folds.ts`、`lib/tree.ts`、`features/files/ChangeLists`、`ChangedFolders`、`FilesViews` | `work.test`、`change-folders.spec` |
+| FR-138 | 关联图里的文件按文件夹合并，两百个文件也不用滚动；能在原地展开，点文件夹的名字列出全部文件，能查找，点一个去看它的改动；撞车的文件收起时也写出来 | `lib/sharedFolders.ts`、`logic/talkMap.ts`、`features/board/SharedMap`、`SharedFiles` | `sharedFolders.test`、`shared-folders.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1161,7 +1163,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **关系图**有三种排法，选择对所有项目生效（`logic/talkMap.ts`，外框是 `TalkMap.tsx` 和 `map.css`）：思维导图看上下级，关联图看共同的任务、分支和文件，神经元图让关系多的自己靠到一起。
 - **思维导图**（`TreeMap.tsx`）是从左到右的树：项目、智能体、对话、它派出的对话。上级不在列表里的放在最上一层；记录说不通、绕成圈时也不会漏掉谁（`lib/actors.ts` 的 `treeOf`）。子代理先收起，写着个数。
 - 树就是一层套一层的列表，方框由浏览器排，线是边框。所以文字放大、换行都不会错位，键盘和读屏软件也能逐个走到。试过先用 `@maxgraph/core` 算位置：它的排法要先建一整张自己的图，还要事先知道每个方框多大，画一棵树用不上。
-- **关联图**（`SharedMap.tsx`、`lib/shared.ts`）分两列：左边是对话，右边是把它们连起来的任务、分支和文件，外加指定给对话的任务，所以也看得出哪些任务在同一个对话里做。右边每一项靠近自己的对话，线就少交叉。文件最多 30 个，留撞车的和连得最多的，其余写个数；和别人没有共同内容的对话也只写个数。
+- **关联图**（`SharedMap.tsx`、`lib/shared.ts`）分两列：左边是对话，右边是把它们连起来的任务、分支和文件，外加指定给对话的任务，所以也看得出哪些任务在同一个对话里做。右边每一项靠近自己的对话，线就少交叉。文件按文件夹合成几格，见 5.100；和别人没有共同内容的对话只写个数。
 - **神经元图**（`FreeMap.tsx`、`lib/spread.ts`）自己算位置：方框互相推开，有线的互相拉近，最后保证谁也不压着谁。没有随机数，对话和关系不变，图就不变，定时重读时不会跳。实线带箭头，从派出的指向被派出的。没有用 `@maxgraph/core`，因为它得先建一整张自己的图，这里只要几十行。
 - **时间线**（`TalkTimeline.tsx`、`lib/timeline.ts`，规则在 `domain/work/times.rs`）：一行一个对话，子代理算在里面；能切换今天、最近 7 天（今天和之前 6 天）和全部。停 10 分钟以上才留空；对话在等的命令和子代理算在工作，后台命令不算。左边的名字不跟着滚动，打开时停在最右边的“现在”。每行还用文字写着工作了多久、和谁撞车多久，色块的起止时间读屏软件也读得到。
 - **撞车的那一段**从两个对话都改过同一个文件（同一个文件夹里）开始，到其中一个一小时没有动静为止，和“正在进行”是同一个一小时；只标在它自己工作的时候。色块更高，不只靠颜色。对话在哪个分支只知道最近的一次，所以按分支算的那种，过去的可能不准。
@@ -1219,10 +1221,10 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.70 一个提交里的文件夹（FR-106）
 
-- **两种视图，一个部件**：`features/files/ChangedFiles.tsx` 用在历史和“比较”里。默认是列表，和以前一样；“文件夹”只显示改过的文件。
-- **不另写一份树**：行由 `lib/tree.ts` 的 `buildTree` 和 `visibleRows` 算出，只有一个子文件夹的合成一行。每行的样子和方向键在 `features/files/TreeLine.tsx`，侧边栏的文件树用的也是它。
+- **两种视图，一个部件**：`features/files/ChangedFiles.tsx` 用在历史、“比较”和任务的改动里，“改动”页见 5.100。默认是列表，和以前一样；“文件夹”只显示改过的文件。
+- **不另写一份树**：行由 `lib/tree.ts` 的 `buildTree` 和 `visibleRows` 算出，只有一个子文件夹的合成一行。整棵树是 `features/files/ChangedFolders.tsx`，每行的样子和方向键在 `features/files/TreeLine.tsx`，侧边栏的文件树用的也是它。
 - **数字**是文件夹里和更下层一共改了几个文件（`countInside`），读屏软件读出完整的说法。改动的种类只写在文件上。
-- **收起的文件夹**只记到换提交为止，新选的提交总是全部展开。切换视图时，选中的文件所在的文件夹会展开，所以不会找不到它。
+- **收起的文件夹**只记到换提交为止，新选的提交总是全部展开。切换视图时，选中的文件所在的文件夹会展开，所以不会找不到它。之后把那个文件夹收起来，它就显示为选中。
 - **选过的视图**存在浏览器的 `owo-files-view`，对所有项目生效；同时显示的几处一起变。
 - 文件的右键菜单两种视图相同。文件夹没有右键菜单。
 
@@ -1704,6 +1706,29 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - Codex 的文档：[MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) 的“Other configuration options”，[配置参考](https://learn.chatgpt.com/docs/config-file/config-reference)
 - Codex 的源码（0.169.0）：[默认时限](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/codex-mcp/src/rmcp_client.rs)，[怎么计时](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/rmcp-client/src/rmcp_client.rs)（`active_time_timeout`），[取消](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/rmcp-client/src/request_cancellation.rs)，[进度](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/rmcp-client/src/logging_client_handler.rs)（`on_progress`）
 - MCP 规范 2026-07-28：[取消和时限](https://modelcontextprotocol.io/specification/2026-07-28/basic/utilities/cancellation)
+
+### 5.100 改动和关联图里的文件夹（FR-137、FR-138）
+
+**“改动”页**
+
+- **一个切换管两处**：`features/files/ChangeLists.tsx` 画出“未暂存”和“已暂存”，两套界面只给“全部暂存”那个按钮和周围的排列。视图存在 `owo-changes-view`，和提交历史的 `owo-files-view` 分开：看历史和准备提交是两回事。
+- **收起了什么按项目记**：分类在 `owo-changes-parts:<项目>`，文件夹在 `owo-changes-folders:<项目>:<分类>`，都由 `lib/folds.ts` 的 `useFolds` 读写，Wiki 的目录也用它。浏览器没有空间时，只在这一页打开期间有效。
+- **收起的不会自己展开**：里面只剩一个子文件夹时，两层会合成一行，行的路径随之变成里面那个。所以外层收起就算里层也收起（`openFolders`），展开时连同外层一起改。
+- **收起时看得出里面有什么**：选中的文件由收起的文件夹代表（`rowFor`），整个分类收起时是标题。有冲突的文件列在“冲突”里，不在这两处；所以“未暂存”的标题一直写着冲突的个数，文件夹写着离自己最近的那几个（`countAt`）。
+- **对整个文件夹操作**：行尾的按钮暂存或取消暂存，放弃在右键菜单里。放弃和单个文件走同一个 `discard`，先问，并列出文件。里面有子模块时，先处理文件，再打开子模块自己的窗口。
+- **键盘**：Tab 只到当前行和它的按钮，不用走过几百行。暂存一个文件后它的行消失，焦点移到接替它的那一行，页面不滚动。
+- **提交区**：玻璃界面的本来就浮在下面。经典界面宽的时候只有列表滚动；760px 以下整页滚动，提交区贴在下边，窗口矮于 700px 时不贴，免得挡住列表。
+- **别处的文件列表**：任务的改动换成了同一个部件。没有换的：冲突的列表（每行是冲突的种类和进度，不是改动），预演的图（文件要在图上移动，最多画几个），储藏（只有名称，不列文件）。
+
+**关联图**
+
+- **合到哪一层**由 `lib/sharedFolders.ts` 算：自己直接有两个以上文件的文件夹各占一格；超过 8 格时，从最深的开始往上合。只有一个文件的文件夹不算，直接写文件。中间没有分叉的几层写成一行。
+- **8 格**是量出来的：每格约 55px，在 1360 × 860 的窗口里正好不用滚动。
+- **不跳动**：展开过的文件夹一直有自己的一格，不会因为别处多了文件而并进上一层。
+- **线**接到看得见的那一格：收起时接到文件夹，每个对话一条；展开时接到里面的文件和文件夹（`endsOf`）。
+- **撞车的藏不住**：收起的文件夹标橙，写个数，并列出最多 3 个。展开很大的文件夹时先画 20 个，撞车的和展开的优先，其余在窗口里。
+- **窗口**（`SharedFiles.tsx`）列出文件夹里全部有关的文件和改它的对话。点一个：还没提交就到“改动”里看，已经提交就看它的历史（`useShowChange`）。
+- 思维导图、神经元图和“有关的对话”不列文件：依据里最多写几个名字，其余写个数，所以不用收起。
 
 ## 6. 数据
 
