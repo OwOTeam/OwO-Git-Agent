@@ -126,6 +126,7 @@
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
 | FR-125 | 排队的命令：已经通过的不重做，空间不够先清理再等，分清是代码的问题还是别的原因 | `domain/queue` 的 `kind`、`record`、`space`、`surroundings`，`engine/queue` 的 `state`、`tools`、`builds`、`room`、`caches` | 同左，`app/tests/queue_results.rs` |
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
+| FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/failure.rs`、`git/arrival.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`tests/branch_rules_ahead.rs`、`ruleWords.test`、`rules-ahead.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1078,6 +1079,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **最多等 4 秒**，和“仓库是否公开”同时问。Git 自己先拒绝时不再等。没查到、只查到一部分、全部查到，分别是 `Told` 的三个值。
 - **本机合并**：`GET /integrate/rules` 单独问，不拖慢合并的预演。merge 按多一个合并提交算；rebase 改写了那边已有的提交时，之后要强制推送。
 - **PR 不能合并时**（`rules_of_pull`）：GitHub 已经说被挡住，所以只指出是哪条：没人批准、哪些检查没通过。规则里的检查名不带工作流的名称，用 `Check.context` 比较。
+- **界面**：`ForecastView` 用 `Obstacles` 按三种说法分组，同一个规则集的几条放在一起，名称就是去 GitHub 的链接；打不开设置页的账号，旧保护只显示名称。需要 PR 时多一个“新建分支”（`Question.detour`），它从当前的提交开始。推送按钮一直能点。合并的预演里，merge 和 rebase 结果不同才写在各自的卡片里，相同就在下面写一次（`laterPush`）。
+- **没查到只说一次**：公开还是私有也没查到时，两件事合成一句。
 - **真的被拒绝后**（`domain/failure.rs` 的 `refused_by_github`）：`GH006`、`GH013` 变成 `git_push_rules`，只留下 GitHub 写的原因；`GH013` 里提到推送保护的是 `git_push_secrets`。
 
 ## 6. 数据

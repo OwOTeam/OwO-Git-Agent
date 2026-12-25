@@ -9,7 +9,7 @@ import { useShell, type Question } from './shell';
 const TRIES = 4;
 
 const sameResult = (a: Forecast, b: Forecast) =>
-  a.rehearsal !== null && sameContent(a.rehearsal, b.rehearsal) && sameContent(a.to, b.to);
+  a.rehearsal !== null && sameContent([a.rehearsal, a.to, a.rules], [b.rehearsal, b.to, b.rules]);
 
 interface Wish<T> {
   plan: Plan;

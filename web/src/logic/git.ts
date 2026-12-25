@@ -3,6 +3,7 @@ import type { Branch, Commit, Outcome, Project, Remote } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import type { Plan } from '../api/forecast';
+import { useBranchOff } from './branchOff';
 import { useCopy } from './copy';
 import { useRehearsed } from './rehearsed';
 import { useAction, useShell, type Question } from './shell';
@@ -17,6 +18,7 @@ export function useGit(project: Project) {
   const { t } = useI18n();
   const { ask, confirm, notify } = useShell();
   const rehearse = useRehearsed(project);
+  const branchOff = useBranchOff();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}`;
 
@@ -103,23 +105,7 @@ export function useGit(project: Project) {
     );
   };
   /** `start` is a commit or a branch. */
-  const branchFrom = async (start: string, label: string) => {
-    const lines = [t('git.branch_text', { start: label })];
-    const answer = await ask({
-      title: t('git.branch_title'),
-      lines,
-      input: { label: t('git.branch_name'), value: '', placeholder: t('branch.new_placeholder') },
-      confirm: t('common.next'),
-      easy: true,
-    });
-    if (!answer) return;
-    const body = { name: answer.text, start };
-    await carry(
-      { does: 'branch', ...body },
-      { title: t('branch.create_title', { branch: answer.text }), lines, confirm: t('branch.create'), easy: true },
-      { path: 'branches', body, done: t('git.branched', { branch: answer.text }) },
-    );
-  };
+  const branchFrom = (start: string, label: string) => branchOff(project, start, label);
   const rename = async (branch: Branch) => {
     const answer = await ask({
       title: t('git.rename_title'),

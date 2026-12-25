@@ -1,6 +1,7 @@
 import { GitMerge, GitPullRequestArrow, MessageCircleQuestion, ThumbsUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Preview, Project, Strategy } from '../../api/types';
+import { LaterPush } from '../../features/rehearsal/LaterPush';
 import { useI18n } from '../../i18n';
 import { stopText, useIntegration } from '../../logic/integration';
 import { useKit } from '../../parts/kit';
@@ -71,6 +72,7 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                 >
                   <li>{t('integrate.merge_what', { source, target })}</li>
                   <Outcome files={data.merge_conflicts} />
+                  <Stopped lines={plan.later.merge} />
                 </Option>
                 <Option
                   name="rebase"
@@ -90,6 +92,7 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                   {data.published > 0 && (
                     <li className="warning-text">{t('integrate.published', { count: data.published })}</li>
                   )}
+                  <Stopped lines={plan.later.rebase} />
                 </Option>
               </div>
               {data.changed_on_both.length > 0 && (
@@ -114,6 +117,7 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
               </div>
             </>
           )}
+          <LaterPush later={plan.later} />
           {data.incoming.length > 0 && (
             <Disclose summary={t('integrate.incoming', { count: data.behind, source })}>
               <ul className="bullets">
@@ -164,6 +168,15 @@ function Option({ name, data, reason, icon, disabled, busy, onStart, children }:
       </Button>
     </section>
   );
+}
+
+/** What GitHub will say to the push afterwards. */
+function Stopped({ lines }: { lines: string[] }) {
+  return lines.map((line) => (
+    <li key={line} className="warning-text">
+      {line}
+    </li>
+  ));
 }
 
 function Outcome({ files, stop }: { files: string[]; stop?: string | null }) {

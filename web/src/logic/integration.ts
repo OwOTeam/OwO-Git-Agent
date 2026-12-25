@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { api, toApiError } from '../api/client';
 import { rehearsed } from '../api/forecast';
+import type { RulesAfter } from '../api/branchRules';
 import type { Outcome, Preview, Project, Strategy } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
+import { laterPush } from '../lib/ruleWords';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -17,6 +19,12 @@ export function useIntegration(project: Project, source: string, onDone: () => P
   const preview = useResource(`${project.id}:${source}`, () => api.get<Preview>(url, { source }));
   const data = preview.data;
   const target = data?.branch ?? 'HEAD';
+  const diverged = data !== undefined && ['merge', 'rebase'].includes(data.advice.strategy);
+  // GitHub is asked separately, so that the preview is there at once.
+  const asks = data !== undefined && data.advice.strategy !== 'nothing';
+  const rules = useResource(asks ? `${project.id}:${source}:${data.seen}` : null, () =>
+    api.get<RulesAfter | null>(`${url}/rules`, { source }),
+  );
 
   const start = (strategy: Strategy) =>
     run(strategy, async () => {
@@ -40,7 +48,9 @@ export function useIntegration(project: Project, source: string, onDone: () => P
     data,
     target,
     /** Both sides have commits, so there is something to choose. */
-    diverged: data !== undefined && ['merge', 'rebase'].includes(data.advice.strategy),
+    diverged,
+    /** What GitHub will say when the result is pushed. */
+    later: laterPush(t, rules.data, diverged),
     blocked: Boolean(data?.dirty) && !autostash,
     reason: data && t(`reason.${data.advice.reason}`, { source, target, count: data.published }),
     autostash,

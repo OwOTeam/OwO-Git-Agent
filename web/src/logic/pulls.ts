@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { api, toApiError } from '../api/client';
+import type { RulesAhead } from '../api/branchRules';
 import type { MergeMethod, Pull, PullDetail, PullPage } from '../api/types';
 import { useI18n } from '../i18n';
 import { useKept } from '../lib/kept';
+import { useResource } from '../lib/useResource';
 import type { HubProps } from './hosting';
 import { useComment, useEntries, type ListState } from './issues';
 import { useLively, usePages } from './pages';
@@ -89,6 +91,11 @@ export function usePull(hub: HubProps, number: number, onChanged: () => Promise<
     // GitHub works out whether it can be merged only after being asked.
     (pull) => pull.state === 'open' && (pull.merge === 'unknown' || pull.check_list.some((check) => !isOver(check.state))),
   );
+  const pull = detail.data;
+  const blocked = pull?.state === 'open' && pull.merge === 'blocked';
+  // Asked again as soon as something that rules look at is different.
+  const facts = blocked && JSON.stringify([project.id, number, pull.commit, pull.review, pull.check_list.map((check) => check.state)]);
+  const rules = useResource(facts || null, () => api.get<RulesAhead>(`${base}/rules`));
   const comment = useComment(base, async (body) => {
     await api.post(`/projects/${project.id}/github/issues/${number}/comments`, { body });
     await detail.reload();
@@ -100,6 +107,8 @@ export function usePull(hub: HubProps, number: number, onChanged: () => Promise<
   const again = () => Promise.all([detail.reload(), onChanged()]);
   return {
     detail,
+    /** Which rules are in the way, if GitHub says that there are some. */
+    rules,
     comment,
     busy,
     method,

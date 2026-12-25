@@ -5,6 +5,7 @@ import type { HubProps } from '../../logic/hosting';
 import { usePull, usePulls, type PullsState } from '../../logic/pulls';
 import { useKit } from '../../parts/kit';
 import { GitHubLink, OutLink } from '../../parts/OutLink';
+import { Obstacles } from '../rehearsal/Obstacles';
 import type { SectionProps } from './GitHubView';
 import { ListHead, PagedList, ReviewTag, StateTag, Talk } from './parts';
 
@@ -197,6 +198,7 @@ function MergeCard({ hub, state, pull }: { hub: HubProps; state: ReturnType<type
     <Card title={t('pull.merge')}>
       <div className={names.stack}>
         {pull.merge === 'ready' ? <p>{t('pull.merge_ready')}</p> : <Note>{t(`pull.merge_${pull.merge}`)}</Note>}
+        {pull.merge === 'blocked' && <InTheWay state={state} url={pull.url} />}
         {possible && (
           <>
             {methods.length > 1 && (
@@ -223,5 +225,37 @@ function MergeCard({ hub, state, pull }: { hub: HubProps; state: ReturnType<type
         )}
       </div>
     </Card>
+  );
+}
+
+/** Which rules of the target branch are not met. */
+function InTheWay({ state, url }: { state: ReturnType<typeof usePull>; url: string }) {
+  const { t } = useI18n();
+  const { Loading, names } = useKit();
+  const { data, loading, error } = state.rules;
+  if (loading) return <Loading />;
+  const there = <OutLink href={url}>{t('hub.open_page')}</OutLink>;
+  if (error || !data?.obstacles.length) {
+    return (
+      <p className="hub-by">
+        <span className={names.muted}>{t('rule_ahead.pull_unknown')}</span> {there}
+      </p>
+    );
+  }
+  return (
+    <>
+      <Obstacles
+        obstacles={data.obstacles}
+        title={(verdict) => t(`rule_ahead.pull_${verdict}`)}
+        advice={(verdict) =>
+          verdict === 'excepted' && (
+            <p className="hub-by">
+              <span>{t('rule_ahead.pull_anyway')}</span> {there}
+            </p>
+          )
+        }
+      />
+      {data.told === 'part' && <p className={names.muted}>{t('rule_ahead.pull_part')}</p>}
+    </>
   );
 }

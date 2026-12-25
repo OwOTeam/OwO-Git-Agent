@@ -94,3 +94,38 @@ export interface ProtectedBranches {
   /** There are further ones. */
   more: boolean;
 }
+
+/** `maybe` depends on something that only GitHub knows. `excepted`: forbidden, but not for this account. */
+export type Verdict = 'blocked' | 'maybe' | 'excepted';
+
+/** A rule that stands in the way. */
+export interface Obstacle {
+  verdict: Verdict;
+  rule: BranchRule;
+  origin: RuleOrigin;
+  owner: string;
+  /** Name of the ruleset. */
+  set: string;
+  /** Empty if this account cannot open it. */
+  page: string;
+}
+
+/** How much GitHub told. `nothing`: it did not answer in time, or not to this account. */
+export type Told = 'all' | 'part' | 'nothing';
+
+export interface RulesAhead {
+  /** On GitHub. */
+  branch: string;
+  told: Told;
+  /** The worst first. */
+  obstacles: Obstacle[];
+}
+
+/** What a later push meets, depending on how something is brought in now. */
+export interface RulesAfter {
+  branch: string;
+  told: Told;
+  /** Also for a fast-forward. */
+  merge: Obstacle[];
+  rebase: Obstacle[];
+}

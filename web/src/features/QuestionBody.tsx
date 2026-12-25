@@ -7,7 +7,7 @@ import { ForecastView } from './rehearsal/ForecastView';
 /** What has to be entered or chosen before a question can be answered. */
 export function QuestionBody({ question, state }: { question: Question; state: ReturnType<typeof useQuestion> }) {
   const { Field, names } = useKit();
-  const { input, options } = question;
+  const { input, options, detour } = question;
   const shared = {
     className: names.input,
     value: state.text,
@@ -18,7 +18,20 @@ export function QuestionBody({ question, state }: { question: Question; state: R
   return (
     <>
       {question.groups && <Groups groups={question.groups} />}
-      {question.forecast && <ForecastView forecast={question.forecast} />}
+      {question.forecast && (
+        <ForecastView
+          forecast={question.forecast}
+          detour={
+            detour && {
+              label: detour.label,
+              run: () => {
+                state.cancel();
+                detour.run();
+              },
+            }
+          }
+        />
+      )}
       {input && (
         <Field label={input.label} hint={input.hint}>
           {input.lines ? (

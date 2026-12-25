@@ -27,6 +27,8 @@ export class HubRules {
   /** The older protection: all of it, and the part for everybody. */
   older: { branchProtectionRule: object | null; refUpdateRule: object | null } = { branchProtectionRule: null, refUpdateRule: null };
   administrator = true;
+  /** What the reviews of the pull request come to. */
+  review = 'APPROVED';
   protected: string[] = [];
   /** GitHub does not answer questions about rules. */
   silent = false;

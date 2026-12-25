@@ -21114,7 +21114,8 @@
       "description": "Name of the ruleset"
      },
      "page": {
-      "type": "string"
+      "type": "string",
+      "description": "On GitHub. Empty if this account cannot open it"
      }
     },
     "description": "A rule of a branch that stands in the way"

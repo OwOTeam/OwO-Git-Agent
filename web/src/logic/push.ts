@@ -2,6 +2,7 @@ import { api, toApiError } from '../api/client';
 import type { Forecast } from '../api/forecast';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
+import { useBranchOff } from './branchOff';
 import { useRehearse } from './rehearsed';
 import { useSecretCheck } from './secrets';
 import type { Question } from './shell';
@@ -18,9 +19,15 @@ export function usePushOf() {
   const { t } = useI18n();
   const check = useSecretCheck();
   const rehearse = useRehearse();
+  const branchOff = useBranchOff();
   return async (project: Project, { about, replace = false }: Options = {}): Promise<boolean> => {
     const accepted = await check(project, { before: 'push' });
     if (!accepted) return false;
+    // The commits here come along to the new branch.
+    const detour = {
+      label: t('git.branch_title'),
+      run: () => void branchOff(project, null, t('rule_ahead.here')),
+    };
     const send = async (mode: 'normal' | 'force_with_lease', question: (forecast: Forecast) => Question) => {
       const act = (headers: Record<string, string>) =>
         api.post(`/projects/${project.id}/push`, { mode, accepted }, headers);
@@ -34,6 +41,7 @@ export function usePushOf() {
         confirm: t('sync.push'),
         // What everybody has seen cannot be taken back.
         easy: to?.public === false,
+        detour,
         ...about,
       }));
     } catch (reason) {
@@ -43,6 +51,7 @@ export function usePushOf() {
         lines: [t('sync.force_text'), t('sync.force_when')],
         confirm: t('sync.force'),
         danger: true,
+        detour,
       }));
     }
   };

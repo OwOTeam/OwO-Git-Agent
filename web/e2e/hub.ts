@@ -180,7 +180,7 @@ export class Hub {
     }
     const pull = {
       id: 'PR_1', ...this.pull, isDraft: false, url: 'https://github.com/x', createdAt: TIME, author: { login: 'bob' }, headRefName: 'topic',
-      baseRefName: 'main', headRefOid: 'c0ffee', isCrossRepository: false, reviewDecision: 'APPROVED', comments: { totalCount: this.comments.length },
+      baseRefName: 'main', headRefOid: 'c0ffee', isCrossRepository: false, reviewDecision: this.rules.review, comments: { totalCount: this.comments.length },
       body: HOSTILE, mergeStateStatus: this.pull.merge, changedFiles: 3, additions: 40, deletions: 8, talk,
       reviews: { nodes: [{ author: { login: 'eva' }, body: 'Looks good.', state: 'APPROVED', submittedAt: TIME, url: 'https://github.com/x' }] },
       commits: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS', contexts: { nodes: [

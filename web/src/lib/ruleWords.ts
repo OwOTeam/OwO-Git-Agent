@@ -1,5 +1,6 @@
-import type { BranchRule, Demand, RuleException } from '../api/branchRules';
+import type { BranchRule, Demand, Obstacle, RuleException, RulesAfter } from '../api/branchRules';
 import type { Translate } from '../i18n';
+import { sameContent } from './useResource';
 
 const many = (names: string[]) => names.join(', ');
 
@@ -49,4 +50,44 @@ export function ruleWords(t: Translate, rule: Demand): { text: string; more: str
 export function commonException(rules: BranchRule[]): RuleException | null {
   const first = rules[0]?.exception ?? null;
   return rules.every((rule) => rule.exception === first) ? first : null;
+}
+
+/** Rules of one ruleset together, so that its name is there only once. */
+export function bySource(obstacles: Obstacle[]): Obstacle[][] {
+  const groups = new Map<string, Obstacle[]>();
+  for (const obstacle of obstacles) {
+    const { origin, owner, set, page } = obstacle;
+    const key = JSON.stringify([origin, owner, set, page]);
+    groups.set(key, [...(groups.get(key) ?? []), obstacle]);
+  }
+  return [...groups.values()];
+}
+
+/** What the push after a merge or rebase will meet. Each line is a sentence. */
+export interface Later {
+  /** The same whichever way is taken, so it does not help to choose. */
+  both: string[];
+  merge: string[];
+  rebase: string[];
+  unknown: string | null;
+}
+
+/** `diverged`: there are two ways to choose from. */
+export function laterPush(t: Translate, rules: RulesAfter | null | undefined, diverged: boolean): Later {
+  const nothing: Later = { both: [], merge: [], rebase: [], unknown: null };
+  if (!rules) return nothing;
+  const { branch, told } = rules;
+  // Whoever is excepted gets through, so there is nothing to say.
+  const lines = (obstacles: Obstacle[]) =>
+    (['blocked', 'maybe'] as const).flatMap((verdict) => {
+      const found = obstacles.filter((obstacle) => obstacle.verdict === verdict);
+      const words = [...new Set(found.map(({ rule }) => ruleWords(t, rule).text))];
+      return words.length ? [t(`rule_ahead.later_${verdict}`, { branch, rules: words.join('; ') })] : [];
+    });
+  const [merge, rebase] = [lines(rules.merge), lines(rules.rebase)];
+  // Silence would look as if there were no rules.
+  const silent = told !== 'all' && merge.length + rebase.length === 0;
+  if (silent) return { ...nothing, unknown: t('rule_ahead.later_unknown', { branch }) };
+  if (!diverged || sameContent(merge, rebase)) return { ...nothing, both: merge };
+  return { ...nothing, merge, rebase };
 }

@@ -1,3 +1,4 @@
+import type { RulesAhead } from './branchRules';
 import type { Rehearsal, TidyStep, WikiPlace } from './types';
 
 /** For a merge or rebase that waits for the user. */
@@ -40,6 +41,8 @@ export interface Forecast {
   /** Null if the user does not want to see it for this kind of operation. */
   rehearsal: Rehearsal | null;
   to: Target | null;
+  /** Null if this is not about a branch on GitHub. */
+  rules: RulesAhead | null;
 }
 
 /** Sent along when something is carried out. The service refuses if there is another state by then. */

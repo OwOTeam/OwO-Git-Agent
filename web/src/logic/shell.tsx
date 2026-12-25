@@ -32,6 +32,8 @@ export interface Question {
   groups?: { title: string; items: string[] }[];
   /** What it will do, tried out beforehand. */
   forecast?: Forecast;
+  /** What helps instead if the branch only takes pull requests. Offered next to that rule. */
+  detour?: { label: string; run: () => void };
   confirm: string;
   /** For actions that take something away. */
   danger?: boolean;

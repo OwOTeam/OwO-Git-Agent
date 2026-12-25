@@ -1,6 +1,7 @@
 import { Check, Info, GitMerge, GitPullRequestArrow, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project } from '../../api/types';
+import { LaterPush } from '../../features/rehearsal/LaterPush';
 import { useI18n } from '../../i18n';
 import { stopText, useIntegration } from '../../logic/integration';
 import { Btn, Disclose, Icon, Loading, Problem, Statement } from '../kit';
@@ -67,6 +68,7 @@ export function Plan({ project, source, onDone }: Props) {
             >
               <Point>{t('integrate.merge_what', { source, target })}</Point>
               <Outcome files={data.merge_conflicts} />
+              <Stopped lines={plan.later.merge} />
             </Way>
             <Way
               name="rebase"
@@ -87,6 +89,7 @@ export function Plan({ project, source, onDone }: Props) {
                   <span>{t('integrate.published', { count: data.published })}</span>
                 </li>
               )}
+              <Stopped lines={plan.later.rebase} />
             </Way>
           </div>
           {plan.explanation ? (
@@ -112,6 +115,7 @@ export function Plan({ project, source, onDone }: Props) {
           )}
         </>
       )}
+      <LaterPush later={plan.later} />
       {data.incoming.length > 0 && (
         <Disclose summary={t('integrate.incoming', { count: data.behind, source })}>
           <ul className="bullets">
@@ -166,6 +170,16 @@ function Point({ children }: { children: ReactNode }) {
       <span>{children}</span>
     </li>
   );
+}
+
+/** What GitHub will say to the push afterwards. */
+function Stopped({ lines }: { lines: string[] }) {
+  return lines.map((line) => (
+    <li key={line} className="bad">
+      <Icon of={TriangleAlert} />
+      <span>{line}</span>
+    </li>
+  ));
 }
 
 function Outcome({ files, stop }: { files: string[]; stop?: string | null }) {

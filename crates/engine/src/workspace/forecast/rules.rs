@@ -135,12 +135,21 @@ impl Workspace {
 
 fn known(rules: Option<Applied>) -> (Told, Vec<RuleSet>) {
     let Some(Applied {
-        mut sets, older, ..
+        mut sets,
+        older,
+        manages,
     }) = rules
     else {
         return (Told::Nothing, Vec::new());
     };
-    sets.extend(older.set);
+    sets.extend(older.set.map(|set| match manages {
+        true => set,
+        // Only administrators can open the settings.
+        false => RuleSet {
+            page: String::new(),
+            ..set
+        },
+    }));
     match older.sight {
         Sight::Hidden => (Told::Part, sets),
         _ => (Told::All, sets),
