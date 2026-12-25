@@ -226,10 +226,8 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
                     onClick={() => go(option.id)}
                   >
                     <Icon of={ICONS[option.id]} />
-                    <span className="tab-text">
-                      <span className="tab-name">{name}</span>
-                      {option.count ? <span className="tab-count">{` ${option.count}`}</span> : null}
-                    </span>
+                    <span>{name}</span>
+                    {option.count ? <span className="tab-count">{` ${option.count}`}</span> : null}
                   </button>
                 );
               })}
