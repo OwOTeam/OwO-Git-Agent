@@ -1,4 +1,4 @@
-import { check, movedMeanwhile } from './checks';
+import { check, settled, movedMeanwhile } from './checks';
 import { expect, open, test } from './world';
 
 const OLD = 'export const one = 1;\n// the end\n';
@@ -64,6 +64,7 @@ test('both sides of a conflict and the result have colours', async ({ page, worl
   await result.fill('export const one = "both";\n');
   await expect(page.locator('.code-field .code-string')).toHaveText('"both"');
   // The colours lie exactly below the letters that are typed.
+  await settled(page);
   const box = (name: string) =>
     page.locator(`.code-field ${name}`).evaluate((part) => part.getBoundingClientRect().toJSON());
   const [field, colours] = [await box('textarea'), await box('pre')];
