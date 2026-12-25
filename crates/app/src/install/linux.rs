@@ -7,6 +7,9 @@ use owo_git_engine::Result;
 use super::autostart::{COMMAND, write_or_remove};
 use super::{Folders, NAME, icon, remove_file, replace_program, write};
 
+/// Other programs that lie next to this one.
+pub const BESIDE: [&str; 0] = [];
+
 struct Places {
     program: PathBuf,
     entry: PathBuf,

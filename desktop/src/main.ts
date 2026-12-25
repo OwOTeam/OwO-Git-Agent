@@ -116,7 +116,7 @@ function keepLoaded(shown: BrowserWindow, origin: string) {
 function startThroughProgram() {
   const known = program ?? recall().program;
   if (!known) throw new Error('Please start "owo-git-agent" instead. It opens this window.');
-  spawn(known, ['open'], { detached: true, stdio: 'ignore' }).unref();
+  spawn(known, ['open'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   app.exit(0);
 }
 

@@ -8,6 +8,9 @@ use owo_git_engine::{EngineError, Result};
 use super::autostart::{COMMAND, write_or_remove};
 use super::{Folders, NAME, icon, replace_program, write};
 
+/// Other programs that lie next to this one.
+pub const BESIDE: [&str; 0] = [];
+
 const IDENTIFIER: &str = "team.owo.git-agent";
 
 fn bundle(folders: &Folders) -> PathBuf {
