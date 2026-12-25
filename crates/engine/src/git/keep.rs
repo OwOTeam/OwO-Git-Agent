@@ -1,9 +1,12 @@
 //! What a command of an agent takes away is saved before it runs. A preview
 //! promises that, and without a preview nobody has seen it coming.
 
+use std::path::Path;
+
 use owo_git_domain::git_command::{
     Operation, Parts, moves, parts, pushes_all, pushes_to, replaces,
 };
+use owo_git_domain::trial;
 
 use super::Git;
 use crate::error::Result;
@@ -18,9 +21,16 @@ const ADDING: [&str; 6] = [
     "-v",
 ];
 
+/// What `git stash` does without taking one off the list for good. `pop` puts it
+/// into the folder.
+const KEEPS_STASHES: [&str; 5] = ["apply", "branch", "pop", "push", "save"];
+/// What `git worktree` does without taking a folder or its record away.
+const KEEPS_FOLDERS: [&str; 5] = ["add", "lock", "move", "repair", "unlock"];
+
 impl Git {
     /// Before an agent does something the user has agreed to, or did not want
-    /// to be asked about. What only adds something needs no way back.
+    /// to be asked about. What only adds something needs no way back. `args` are
+    /// all words of the command, see `Wish::words`.
     pub async fn keep_before(&self, operation: Operation, args: &[String]) -> Result<()> {
         use Operation::{Branch, Commit, Fetch, Push, Stage, Tag};
         let Some(Parts { name, rest, .. }) = parts(args) else {
@@ -46,10 +56,70 @@ impl Git {
         if alone {
             return Ok(());
         }
+        self.keep_stashes(name, rest).await?;
+        let what = rest.first().map_or("", String::as_str);
+        if name == "worktree" && !KEEPS_FOLDERS.contains(&what) {
+            self.keep_loose_commits().await?;
+        }
         self.backup("task").await?;
         self.backup_unmoved().await?;
         if operation != Commit && self.head().await.is_some() {
             self.keep_for_later().await?;
+        }
+        Ok(())
+    }
+
+    /// Stashes that a command takes off their list. Nothing else leads to them.
+    async fn keep_stashes(&self, name: &str, rest: &[String]) -> Result<()> {
+        let mut one = None;
+        match name {
+            "stash" => {
+                let words = trial::read(name, rest).map(|read| read.words);
+                match words.as_deref() {
+                    Some([]) => return Ok(()),
+                    Some([what, ..]) if KEEPS_STASHES.contains(what) => return Ok(()),
+                    Some(["drop"]) => one = Some("0"),
+                    Some(["drop", which]) => one = Some(which),
+                    _ => {}
+                }
+            }
+            // The list is the reflog of `refs/stash`.
+            "reflog" => {}
+            "update-ref" if rest.iter().any(|word| word.contains("stash")) => {}
+            _ => return Ok(()),
+        }
+        let all = self.line(&["stash", "list", "--format=%H"]).await?;
+        let mut wanted: Vec<&str> = all.lines().collect();
+        if let Some(which) = one {
+            let number = which.trim_start_matches("refs/");
+            let number = number.trim_start_matches("stash@{").trim_end_matches('}');
+            // Another way to name one, such as a time, can mean any of them.
+            if let Ok(at) = number.parse::<usize>() {
+                wanted = wanted.get(at).copied().into_iter().collect();
+            }
+        }
+        let known = self.backups().await?;
+        wanted.retain(|commit| known.iter().all(|backup| backup.commit != *commit));
+        // The newest one last, so that it is on top of the list again.
+        for commit in wanted.into_iter().rev() {
+            self.store_backup("stash", "", commit).await?;
+        }
+        Ok(())
+    }
+
+    /// Commits in further folders that have no branch. The only note about them
+    /// goes with the folder, or with the record of one that is gone.
+    async fn keep_loose_commits(&self) -> Result<()> {
+        for one in self.checkouts().await?.into_iter().skip(1) {
+            let (None, Some(head)) = (&one.branch, &one.head) else {
+                continue;
+            };
+            if self.only_at(head, 1).await?.is_empty() {
+                continue;
+            }
+            let folder = Path::new(&one.path).file_name().unwrap_or_default();
+            let name = format!("from-{}", folder.to_string_lossy());
+            self.keep_commits(&name, head).await?;
         }
         Ok(())
     }

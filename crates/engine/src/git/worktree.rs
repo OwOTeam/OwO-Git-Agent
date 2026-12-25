@@ -45,12 +45,15 @@ impl Git {
     }
 
     /// The further folder that somebody at `from` means. Git also takes the end
-    /// of its path.
+    /// of its path, if there is only one like that.
     pub(super) async fn worktree_named(&self, from: &Path, name: &str) -> Result<Option<PathBuf>> {
+        let known = self.worktrees().await?;
+        let mut ends = known.iter().filter(|folder| folder.ends_with(name));
+        if let (Some(only), None) = (ends.next(), ends.next()) {
+            return Ok(Some(only.clone()));
+        }
         let named = real(&self.path().join(from).join(name));
-        let known = self.worktrees().await?.into_iter().skip(1);
-        let is_it = |folder: &PathBuf| real(folder) == named || folder.ends_with(name);
-        Ok(known.into_iter().find(is_it))
+        Ok(known.into_iter().find(|folder| real(folder) == named))
     }
 
     /// The branch that everybody starts from: the one that the remote names, or

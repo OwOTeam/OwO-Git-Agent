@@ -108,7 +108,11 @@ impl Workspace {
         // First, so that a change in the meantime counts as one.
         let basis = git.basis(*operation, &wish.args).await?;
         let secrets = self.traces(project, git, wish).await;
-        let rehearsal = if self.settings().rehearse.wants(*operation) || secrets.is_some() {
+        // If nobody can say what it does, the user hears that in any case.
+        let is_shown = self.settings().rehearse.wants(*operation)
+            || secrets.is_some()
+            || !git.passes_unseen(wish).await?;
+        let rehearsal = if is_shown {
             let rehearsal = git.rehearse_wish(wish).await?;
             let rehearsal = Rehearsal {
                 secrets: secrets.clone(),
@@ -116,7 +120,6 @@ impl Workspace {
             };
             Some(Box::new(rehearsal.revealed()))
         } else {
-            git.spares_ignored(wish).await?;
             None
         };
         Ok(Seen {
@@ -162,7 +165,7 @@ impl Workspace {
         if basis != seen.basis || self.traces(project, git, wish).await != seen.secrets {
             return Ok(Carried::Changed);
         }
-        git.keep_before(*operation, &wish.args).await?;
+        git.keep_before(*operation, &wish.words()).await?;
         let (fine, said) = git.carry_out(&wish.folder, &wish.args).await?;
         let after = git.status().await?;
         let answer = json!({

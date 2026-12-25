@@ -41,6 +41,23 @@ impl Git {
         Ok(found)
     }
 
+    /// Those whose history is in their folder, with a slash. Git deletes or
+    /// replaces them as a whole, and a backup only has the name of a commit. Asks
+    /// Git instead of reading every folder, because agents run many commands.
+    pub(super) async fn repositories_apart(&self) -> Result<Vec<String>> {
+        let args = ["ls-files", "-z", "--others", "--exclude-standard"];
+        let listed = String::from_utf8_lossy(&self.run(&args).await?).into_owned();
+        // Of everything else that is new, Git names the files.
+        let new = listed.split('\0').filter(|path| path.ends_with('/'));
+        let mut found: Vec<String> = new.map(str::to_owned).collect();
+        for one in self.noted_submodules().await? {
+            if self.path().join(&one.path).join(".git").is_dir() {
+                found.push(one.path + "/");
+            }
+        }
+        Ok(found)
+    }
+
     /// Those without a commit. There is nothing to note, so Git refuses to add
     /// anything at all while there is one.
     pub(super) async fn repositories_without_commit(&self) -> Result<Vec<String>> {

@@ -33,4 +33,9 @@ pub(super) const CODES: &[Code] = &[
         "git_would_delete_ignored",
         "Files that Git ignores would be deleted, and no backup has them",
     ),
+    code(
+        30_937,
+        "git_would_lose_work",
+        "Work that is in no commit and no backup would be lost",
+    ),
 ];

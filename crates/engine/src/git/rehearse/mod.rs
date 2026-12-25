@@ -6,6 +6,7 @@
 //! everything else is not rehearsed, before anything else happens with it. The
 //! copy only takes over settings that are known to be harmless, too.
 
+mod apart;
 mod basis;
 mod contact;
 mod copy;
@@ -26,6 +27,7 @@ use owo_git_domain::trial;
 
 use super::Git;
 use super::run::{Network, base_command, success};
+use super::worktree::shared_storage;
 use crate::error::Result;
 
 /// Writing more files than this takes longer than anybody wants to wait.
@@ -43,6 +45,9 @@ const STARTS_PROGRAMS: [&str; 9] = [
     "--edit",
     "--upload",
 ];
+/// Options in front of the command that do the same.
+const BRINGS_PROGRAMS: [&str; 3] = ["-c", "--config-env", "--exec-path"];
+
 /// A command as an agent gave it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wish {
@@ -51,6 +56,20 @@ pub struct Wish {
     pub input: Vec<u8>,
     /// It brought an editor of its own, which would be a program to start.
     pub editor: bool,
+}
+
+impl Wish {
+    /// The words of the command, and those of the list that `update-ref` reads.
+    pub fn words(&self) -> Vec<String> {
+        let mut words = self.args.clone();
+        if parts(&self.args).is_some_and(|parts| parts.name == "update-ref") {
+            let list = String::from_utf8_lossy(&self.input);
+            let named = list.split(|c: char| c.is_whitespace() || c == '\0');
+            let named = named.filter(|word| !word.is_empty());
+            words.extend(named.map(str::to_owned));
+        }
+        words
+    }
 }
 
 impl Git {
@@ -74,45 +93,14 @@ impl Git {
         let Some(inside) = self.place_in(options, &wish.folder).await else {
             return Ok(None);
         };
+        self.spare_apart(&inside, name, rest).await?;
         let before = self.moment().await?;
-        let operation = effect(&wish.args);
         let still = |why: &str| Git::still(&before, Some(why));
-        let own_settings = options.iter().any(|word| {
-            matches!(word.as_str(), "-c" | "--config-env") || word.starts_with("--config-env=")
-        });
-        if name == "worktree" {
-            self.spare_worktree(&inside, rest).await?;
+        if let Some(why) = self.why_not_tried(wish, &inside).await? {
+            return Ok(Some(still(why)));
         }
-        let programs = name.starts_with('!')
-            || matches!(name, "filter-branch" | "bisect" | "submodule" | "worktree");
-        let starts = |word: &String| {
-            word.starts_with("--receive")
-                || STARTS_PROGRAMS
-                    .iter()
-                    .any(|option| word.starts_with(option))
-        };
-        let Some(others) = trial::read(name, rest)
-            .map(|read| read.words)
-            .filter(|_| !wish.editor && !own_settings)
-        else {
-            let named = wish.editor || own_settings || programs || rest.iter().any(starts);
-            return Ok(Some(still(if named {
-                "starts_programs"
-            } else {
-                "unfamiliar"
-            })));
-        };
-        let contacts = [Operation::Push, Operation::Fetch, Operation::Pull].map(Effect::Does);
-        if contacts.contains(&operation) && !self.is_known_place(&others).await? {
-            return Ok(Some(still("unfamiliar")));
-        }
-        if !self.goes_on_quietly().await? {
-            return Ok(Some(still("starts_programs")));
-        }
-        // Before anybody has agreed, nothing is written outside of the copy.
-        if self.reach(&self.path().join(&inside), &wish.args).await? != Reach::Project {
-            return Ok(Some(still("unfamiliar")));
-        }
+        let operation = effect(&wish.args);
+        let others = trial::read(name, rest).map_or(Vec::new(), |read| read.words);
         match operation {
             Effect::Does(Operation::Push) => {
                 return Ok(Some(self.rehearse_push(rest, before).await?));
@@ -161,6 +149,9 @@ impl Git {
             return Ok(Some(still("unfamiliar")));
         }
         self.spare_from(&stage, name, since).await?;
+        if name == "rm" {
+            self.lost_with_rm(&stage.git, &rest).await?.refuse()?;
+        }
         let after = stage.git.moment().await?;
         let mut rehearsal = self.outcome(stage, &before, after).await?;
         rehearsal = ignored::with_deleted(rehearsal, deleted);
@@ -169,6 +160,53 @@ impl Git {
             rehearsal.fails = Some(failure.detail.replace(&there, &here));
         }
         Ok(Some(rehearsal))
+    }
+
+    /// Why a command is not tried out, as a word for the interface. `inside` is
+    /// where it runs. Reads only a little, and starts nothing of the command.
+    async fn why_not_tried(&self, wish: &Wish, inside: &Path) -> Result<Option<&'static str>> {
+        let Some(Parts {
+            options,
+            name,
+            rest,
+        }) = parts(&wish.args)
+        else {
+            return Ok(None);
+        };
+        let read = trial::read(name, rest);
+        let Some(read) = read.filter(|_| !wish.editor && trial::brings_nothing(options)) else {
+            let brings = |word: &String| {
+                let option = word.split('=').next().unwrap_or_default();
+                BRINGS_PROGRAMS.contains(&option)
+            };
+            let starts = |word: &String| {
+                word.starts_with("--receive")
+                    || STARTS_PROGRAMS
+                        .iter()
+                        .any(|option| word.starts_with(option))
+            };
+            let programs = name.starts_with('!')
+                || matches!(name, "filter-branch" | "bisect" | "submodule" | "worktree");
+            let named =
+                wish.editor || programs || options.iter().any(brings) || rest.iter().any(starts);
+            return Ok(Some(if named {
+                "starts_programs"
+            } else {
+                "unfamiliar"
+            }));
+        };
+        let contacts = [Operation::Push, Operation::Fetch, Operation::Pull].map(Effect::Does);
+        if contacts.contains(&effect(&wish.args)) && !self.is_known_place(&read.words).await? {
+            return Ok(Some("unfamiliar"));
+        }
+        if !self.goes_on_quietly().await? {
+            return Ok(Some("starts_programs"));
+        }
+        // Before anybody has agreed, nothing is written outside of the copy.
+        if self.reach(&self.path().join(inside), &wish.args).await? != Reach::Project {
+            return Ok(Some("unfamiliar"));
+        }
+        Ok(None)
     }
 
     /// Whether a command talks to a remote of the project, or to the project
@@ -192,32 +230,50 @@ impl Git {
         Ok(trial::goes_on_quietly(&found[0], &found[1]))
     }
 
+    /// The same repository in another folder, if the command is about that one.
+    /// What is not committed there is as much the user's as it is here.
+    pub async fn beside(&self, wish: &Wish) -> Option<Git> {
+        let options = parts(&wish.args).map_or(&[][..], |parts| parts.options);
+        let (top, _) = place_of(options, &wish.folder).await?;
+        let is_ours = shared_storage(&top)? == shared_storage(self.path())?;
+        is_ours.then(|| Git::new(top))
+    }
+
     /// The folder inside of the project in which the command works.
     async fn place_in(&self, options: &[String], folder: &Path) -> Option<PathBuf> {
-        let mut command = base_command(Some(folder));
-        // Only options that say where, in the order in which they came.
-        let mut words = options.iter();
-        while let Some(word) = words.next() {
-            match word.as_str() {
-                "-C" | "--git-dir" | "--work-tree" => {
-                    command.arg(word).arg(words.next()?);
-                }
-                "-c" | "--namespace" | "--config-env" | "--exec-path" => {
-                    words.next();
-                }
-                word if word.starts_with("--git-dir=") || word.starts_with("--work-tree=") => {
-                    command.arg(word);
-                }
-                _ => {}
-            }
-        }
-        command.args(["rev-parse", "--show-toplevel", "--show-prefix"]);
-        let output = success(command.output().await.ok()?).ok()?;
-        let text = String::from_utf8_lossy(&output).into_owned();
-        let (top, prefix) = text.split_once('\n')?;
+        let (top, inside) = place_of(options, folder).await?;
         let own = self.path().canonicalize().ok()?;
-        (Path::new(top).canonicalize().ok()? == own).then(|| prefix.trim_end().into())
+        (top == own).then_some(inside)
     }
+}
+
+/// The top of the repository that a command is about, and the folder in it.
+async fn place_of(options: &[String], folder: &Path) -> Option<(PathBuf, PathBuf)> {
+    let mut command = base_command(Some(folder));
+    // Only options that say where, in the order in which they came.
+    let mut words = options.iter();
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "-C" | "--git-dir" | "--work-tree" => {
+                command.arg(word).arg(words.next()?);
+            }
+            "-c" | "--attr-source" | "--config-env" | "--exec-path" | "--namespace" => {
+                words.next();
+            }
+            word if word.starts_with("--git-dir=") || word.starts_with("--work-tree=") => {
+                command.arg(word);
+            }
+            _ => {}
+        }
+    }
+    command.args(["rev-parse", "--show-toplevel", "--show-prefix"]);
+    let output = success(command.output().await.ok()?).ok()?;
+    let text = String::from_utf8_lossy(&output).into_owned();
+    let (top, prefix) = text.split_once('\n')?;
+    Some((
+        Path::new(top).canonicalize().ok()?,
+        prefix.trim_end().into(),
+    ))
 }
 
 /// The copy cannot reach the remote. What came before is already in it.

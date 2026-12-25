@@ -1,21 +1,22 @@
-//! What a command of an agent would do to files that Git ignores. The copy does
-//! not have them, so a preview would not show it.
+//! What a command of an agent would do to files that Git ignores, and to other
+//! repositories in the folder. The copy does not have them, so a preview would
+//! not show it.
 
 use std::collections::HashSet;
 use std::path::Path;
 
-use owo_git_domain::git_command::{Effect, Operation, effect, parts};
+use owo_git_domain::git_command::{Effect, Operation, Parts, effect, parts};
 use owo_git_domain::rehearsal::{Rehearsal, Touched};
 use owo_git_domain::trial;
 
+use super::apart::{DELETES, LOSES, Lost};
 use super::stage::Stage;
 use crate::error::{EngineError, Result};
 use crate::git::run::{Network, success};
-use crate::git::spare::{Writes, Written, named};
+use crate::git::spare::{Writes, Written};
 use crate::git::{Git, Wish};
 
 const REPLACES: &str = "git_would_replace_ignored";
-const DELETES: &str = "git_would_delete_ignored";
 
 /// Whether an operation can write or delete files that nobody named.
 pub(super) fn reaches_files(operation: Operation) -> bool {
@@ -24,30 +25,52 @@ pub(super) fn reaches_files(operation: Operation) -> bool {
 }
 
 impl Git {
-    /// For a command that is carried out without a preview. Refuses it for the
-    /// same reasons as the preview does. What cannot be tried out passes.
-    pub async fn spares_ignored(&self, wish: &Wish) -> Result<()> {
+    /// Whether a command may run although nobody wants to see it beforehand. It
+    /// may not if nobody can say what it does, or if no backup could bring back
+    /// what it takes away. Fails for the same reasons as the preview does.
+    pub async fn passes_unseen(&self, wish: &Wish) -> Result<bool> {
         let operation = match effect(&wish.args) {
             Effect::Does(operation) => operation,
             Effect::Unknown => Operation::Other,
-            Effect::Looks => return Ok(()),
+            Effect::Looks => return Ok(true),
         };
-        let trees = parts(&wish.args).is_some_and(|parts| parts.name == "worktree");
-        let none = !trees && self.only_here().await?.is_empty();
-        if none || !reaches_files(operation) {
-            return Ok(());
+        let Some(Parts {
+            options,
+            name,
+            rest,
+        }) = parts(&wish.args)
+        else {
+            return Ok(true);
+        };
+        let Some(inside) = self.place_in(options, &wish.folder).await else {
+            return Ok(true);
+        };
+        if self.why_not_tried(wish, &inside).await?.is_some() {
+            self.spare_apart(&inside, name, rest).await?;
+            return Ok(false);
         }
-        match self.rehearse_wish(wish).await {
-            Err(error) if error.spares_ignored() => Err(error),
-            _ => Ok(()),
+        if !reaches_files(operation) {
+            return Ok(true);
         }
+        // Without a first commit, there is nothing to hang a backup on.
+        let is_kept = self.head().await.is_some() && !self.is_too_large().await?;
+        let removes_submodules = name == "rm" && self.declares_submodules();
+        let nothing_hidden = !removes_submodules
+            && self.only_here().await?.is_empty()
+            && self.repositories_apart().await?.is_empty();
+        if nothing_hidden {
+            return Ok(is_kept);
+        }
+        let shown = self.rehearse_wish(wish).await?;
+        Ok(is_kept && shown.is_none_or(|shown| shown.unknown.is_none()))
     }
 
     /// After the command `name` ran in the copy: everything it has written there,
     /// also what it took away again on its way.
     pub(super) async fn spare_from(&self, stage: &Stage, name: &str, since: usize) -> Result<()> {
         let mine = self.only_here().await?;
-        if mine.is_empty() {
+        let others = self.repositories_apart().await?;
+        if mine.is_empty() && others.is_empty() {
             return Ok(());
         }
         let copy = &stage.git;
@@ -71,34 +94,22 @@ impl Git {
         let hidden = String::from_utf8_lossy(&hidden).into_owned();
         let names = hidden.split('\0').filter(|name| !name.is_empty());
         all.extend(copy.as_written(names.map(str::to_owned).collect()).await?);
-        self.refuse_replacing(&mine, all).await
-    }
-
-    /// Removing a further folder of the project takes ignored files along, even
-    /// without `--force`.
-    pub(super) async fn spare_worktree(&self, from: &Path, rest: &[String]) -> Result<()> {
-        let [what, names @ ..] = rest else {
-            return Ok(());
-        };
-        let name = names.iter().rfind(|word| !word.starts_with('-'));
-        let (Some(name), "remove") = (name, what.as_str()) else {
-            return Ok(());
-        };
-        let Some(folder) = self.worktree_named(from, name).await? else {
-            return Ok(());
-        };
-        let lost = Git::new(folder).only_here().await?;
-        match named(lost) {
-            Some(names) => Err(EngineError::new(DELETES, names)),
-            None => Ok(()),
-        }
+        self.refuse_replacing(&mine, all.clone()).await?;
+        let replaced = self.refuse_replacing(&others, all).await;
+        replaced.map_err(|error| match error.code {
+            REPLACES => EngineError::new(LOSES, error.detail),
+            _ => error,
+        })
     }
 
     /// Ignored files that `git clean -x` deletes, as Git says itself. Refuses if
-    /// some of them cannot be made again. `inside` is where the command runs.
+    /// some of them cannot be made again, or if another repository goes, as with
+    /// two `-f`. `inside` is where the command runs.
     pub(super) async fn cleaned(&self, inside: &Path, rest: &[String]) -> Result<Vec<String>> {
         let read = trial::read("clean", rest);
-        if !read.is_some_and(|read| read.letters.contains(['x', 'X'])) {
+        let hidden = read.is_some_and(|read| read.letters.contains(['x', 'X']));
+        let others = self.repositories_apart().await?;
+        if !hidden && others.is_empty() {
             return Ok(Vec::new());
         }
         // Only looks. All options are known here, and the last word counts.
@@ -134,9 +145,17 @@ impl Git {
             };
             removed.iter().any(hit)
         };
-        let lost = self.only_here().await?.into_iter().filter(goes);
-        if let Some(names) = named(lost.collect()) {
-            return Err(EngineError::new(DELETES, names));
+        let mine = match hidden {
+            true => self.only_here().await?,
+            false => Vec::new(),
+        };
+        let lost = Lost {
+            ignored: mine.into_iter().filter(goes).collect(),
+            work: others.into_iter().filter(goes).collect(),
+        };
+        lost.refuse()?;
+        if !hidden {
+            return Ok(Vec::new());
         }
         let all = self.ignored_files().await?;
         Ok(all.into_iter().filter(goes).collect())
@@ -169,12 +188,8 @@ pub(super) fn with_deleted(mut rehearsal: Rehearsal, names: Vec<String>) -> Rehe
 }
 
 impl EngineError {
-    /// Whether something was refused to keep files that Git ignores.
-    pub fn spares_ignored(&self) -> bool {
-        self.what_is_kept().is_some()
-    }
-
-    /// The same in words for an agent: which files, and what it can do instead.
+    /// If something was refused to keep what no backup has: which files, and what
+    /// an agent can do instead.
     pub fn what_is_kept(&self) -> Option<String> {
         let names = &self.detail;
         match self.code {
@@ -185,6 +200,11 @@ impl EngineError {
             REPLACES => Some(format!(
                 "This would replace files that Git ignores, and no backup has them: {names}. \
                  Ask the user to rename or move them first."
+            )),
+            LOSES => Some(format!(
+                "This would delete work that is in no commit and no backup: {names}. \
+                 Commit it where it is or move it away first, or ask the user, who can run it \
+                 in a terminal."
             )),
             _ => None,
         }

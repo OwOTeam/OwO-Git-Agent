@@ -9,7 +9,7 @@ use std::path::Path;
 use common::TestRepo;
 use common::asking::{ask, chat_server, fixture};
 use common::ignored::*;
-use owo_git_domain::chat::Consent;
+use owo_git_domain::chat::{Consent, Question};
 use owo_git_domain::git_command::Operation;
 use owo_git_domain::rehearsal::Rehearsal;
 use owo_git_domain::task::Outcome;
@@ -30,7 +30,7 @@ async fn rehearsed(repo: &TestRepo, line: &str) -> Result<Rehearsal, (&'static s
     let git = repo.engine();
     let shown = git.rehearse_wish(&wish).await;
     // Without a preview, the answer is the same.
-    let plain = git.spares_ignored(&wish).await;
+    let plain = git.passes_unseen(&wish).await;
     assert_eq!(plain.is_err(), shown.is_err(), "{line}");
     let shown = shown.map_err(|error| (error.code, error.detail))?;
     Ok(shown.unwrap())
@@ -163,6 +163,32 @@ async fn the_ai_cannot_propose_it() {
             assert_eq!(all.repo.read(".env"), MINE);
         }
     }
+}
+
+/// It asks in any case. But then the user has to hear that nobody could try it.
+#[tokio::test]
+async fn the_ai_says_what_cannot_be_rehearsed_also_without_previews() {
+    let calls = [("propose_git", json!({ "args": ["rebase", "--abort"] }))];
+    let server = chat_server(&calls).await;
+    let repo = TestRepo::diverged();
+    // It has stopped, and would start the program again later on.
+    assert!(!repo.try_git(&["rebase", "--exec", "false", "main"]).0);
+    let all = fixture(repo, "ollama", &server.url).await;
+    let mut settings = all.workspace.settings();
+    settings.rehearse.on = false;
+    all.workspace.save_settings(settings).unwrap();
+    let (_, questions, changed) = ask(&all, Consent::No).await;
+    let [
+        Question::Git {
+            rehearsal: Some(shown),
+            ..
+        },
+    ] = &questions[..]
+    else {
+        panic!("{questions:?}");
+    };
+    assert_eq!(shown.unknown.as_deref(), Some("starts_programs"));
+    assert!(!changed);
 }
 
 /// The files of a submodule are its own, and Git replaces them just the same.

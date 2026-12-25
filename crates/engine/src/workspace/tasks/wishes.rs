@@ -10,6 +10,7 @@ use owo_git_domain::git_command::{Effect, Operation, effect, only_git, written};
 use owo_git_domain::proposal::IN_GIT_FOLDER;
 use owo_git_domain::rehearsal::{Rehearsal, Traces};
 use owo_git_domain::task::{Permission, State, Step};
+use owo_git_domain::trial::can_be_tried;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
@@ -58,10 +59,21 @@ impl Workspace {
             Some(tree) => tree.folder.clone(),
             None => self.repo(&live.project())?.path.into(),
         };
-        let git = Git::new(folder);
+        let mut git = Git::new(folder);
+        let mut inside = git.folder_of(&wish).await;
+        let mut shown = wish.args.clone();
+        // The project can be open in more than one folder, and what is not
+        // committed in the others is not in a backup either.
+        if inside.is_none()
+            && let Some(other) = git.beside(&wish).await
+        {
+            inside = other.folder_of(&wish).await;
+            git = other;
+            let place = wish.folder.to_string_lossy().into_owned();
+            shown.splice(0..0, ["-C".to_owned(), place]);
+        }
         // What an agent does elsewhere, such as in the folder of a test, is not
         // rehearsed. But nothing that was promised to be asked about is left out.
-        let inside = git.folder_of(&wish).await;
         let here = inside.is_some();
         let folder = inside.as_ref().unwrap_or(&wish.folder);
         if git.reach(folder, &wish.args).await? == Reach::GitFolder {
@@ -75,24 +87,25 @@ impl Workspace {
         } else {
             None
         };
-        if owed || secrets.is_some() || (here && self.settings().rehearse.wants(operation)) {
-            let ask = self.ask_about_wish(&live, &git, operation, &wish, (here, secrets));
+        let wanted = here && self.settings().rehearse.wants(operation);
+        let asks = owed || secrets.is_some() || wanted;
+        // What nobody can try out is asked about even if nobody wants to see it.
+        // After a failure, the question fails in the same way and says why.
+        if asks || (here && !git.passes_unseen(&wish).await.unwrap_or(false)) {
+            let line = written(&shown);
+            let ask = self.ask_about_wish(&live, &git, operation, (&wish, &line), (here, secrets));
             match ask.await {
                 Ok(Verdict::Go { .. }) => {}
-                Err(error) => {
-                    return error
-                        .what_is_kept()
-                        .map(|why| Verdict::No(why.into()))
-                        .ok_or(error);
-                }
+                Err(error) => return refused(error),
                 other => return other,
             }
-        } else if let Err(error) = git.spares_ignored(&wish).await {
-            let why = error.what_is_kept().unwrap_or_else(|| error.to_string());
-            return Ok(Verdict::No(why.into()));
         }
         if here {
-            git.keep_before(operation, &wish.args).await?;
+            // Somebody may have gone on working in there since the question.
+            if let Err(error) = git.spares_apart(&wish).await {
+                return refused(error);
+            }
+            git.keep_before(operation, &wish.words()).await?;
         }
         Ok(Verdict::Go { checked: here })
     }
@@ -102,7 +115,7 @@ impl Workspace {
         live: &Live,
         git: &Git,
         operation: Operation,
-        wish: &Wish,
+        (wish, line): (&Wish, &str),
         (here, secrets): (bool, Option<Traces>),
     ) -> Result<Verdict> {
         let id = name_of(wish);
@@ -137,12 +150,7 @@ impl Workspace {
                             });
                             rehearsal.secrets = secrets;
                             lock(&live.shown).insert(id.clone(), basis);
-                            live.ask_git(
-                                &id,
-                                operation,
-                                &written(&wish.args),
-                                rehearsal.revealed(),
-                            )?
+                            live.ask_git(&id, operation, line, rehearsal.revealed())?
                         }
                     };
                     match tokio::time::timeout_at(until, answer).await {
@@ -188,7 +196,7 @@ impl Workspace {
         let Effect::Does(operation) = effect(&args) else {
             return false;
         };
-        let later = self.settings().rehearse.wants(operation);
+        let later = self.settings().rehearse.wants(operation) || !can_be_tried(&args);
         if later {
             live.owe(args);
         }
@@ -198,6 +206,12 @@ impl Workspace {
 
 fn no(why: &'static str) -> Verdict {
     Verdict::No(Cow::Borrowed(why))
+}
+
+/// To keep something is an answer for the agent. Everything else is an error.
+fn refused(error: EngineError) -> Result<Verdict> {
+    let why = error.what_is_kept().ok_or(error)?;
+    Ok(Verdict::No(why.into()))
 }
 
 fn verdict(allowed: bool) -> Verdict {

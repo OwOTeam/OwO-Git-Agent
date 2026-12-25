@@ -49,17 +49,23 @@ impl Git {
     /// `None` if there are more files than anybody wants to wait for. `start`
     /// says where the branches point in the copy.
     pub async fn stage_for_trial(&self, start: &Moment) -> Result<Option<Stage>> {
-        let files = self.snapshot().await?;
-        let listed = self
-            .run(&["ls-tree", "-r", "-z", "--name-only", &files])
-            .await?;
-        if listed.iter().filter(|byte| **byte == 0).count() > MOST_FILES {
+        if self.is_too_large().await? {
             return Ok(None);
         }
+        let files = self.snapshot().await?;
         let folder = tempfile::tempdir()?;
         let place = folder.path().join("copy");
         let git = self.copy_to(&place, &files, start).await?;
         Ok(Some(Stage { folder, git, files }))
+    }
+
+    /// Whether a copy of all files takes too long.
+    pub(super) async fn is_too_large(&self) -> Result<bool> {
+        let args = ["ls-files", "-z", "--cached", "--others"];
+        let listed = self
+            .run(&[&args[..], &["--exclude-standard"]].concat())
+            .await?;
+        Ok(listed.iter().filter(|byte| **byte == 0).count() > MOST_FILES)
     }
 
     /// Both pictures. `after` comes from the stage, maybe with something it
