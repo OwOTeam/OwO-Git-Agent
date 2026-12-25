@@ -1,6 +1,6 @@
 //! What is left of the subscriptions the agents are signed in with.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
 use owo_git_domain::board::Agent;
@@ -28,6 +28,8 @@ pub(super) struct Plans {
     file: std::path::PathBuf,
     all: Mutex<BTreeMap<String, Plan>>,
     paces: Paces,
+    /// Alarms whose time had come, each by its subscription and its reset.
+    overdue: Mutex<BTreeSet<(String, i64)>>,
     /// The last answer, or why there was none. Not kept over a restart.
     accounts: Mutex<BTreeMap<String, Result<Account>>>,
     /// The programs are asked once, however many windows want to know.
@@ -40,6 +42,7 @@ impl Plans {
         Ok(Plans {
             all: Mutex::new(read_json(&file)?.unwrap_or_default()),
             paces: Paces::open(home),
+            overdue: Mutex::default(),
             accounts: Mutex::default(),
             asking: tokio::sync::Mutex::default(),
             file,
@@ -55,14 +58,31 @@ impl Plans {
         Ok(())
     }
 
-    /// What a program has just told.
-    fn learn(&self, id: &str, windows: &[Window]) -> Result<()> {
+    /// What a program has just told: all limits, or only some of them.
+    fn learn(&self, id: &str, windows: &[Window], is_all: bool) -> Result<()> {
         let now = now();
-        self.paces.read(id, windows, now);
+        self.paces.read(id, windows, is_all, now);
         self.change(id, |plan| {
-            plan.windows = windows.to_vec();
+            if is_all {
+                plan.windows = windows.to_vec();
+            } else {
+                plan.update(windows);
+            }
             plan.checked_at = now;
         })
+    }
+
+    /// Something should be used up by now. Whether it is shows one more
+    /// reading, and only one for each period, even if nobody answers.
+    fn is_overdue(&self, id: &str) -> bool {
+        let now = now();
+        let mut looked_up = lock(&self.overdue);
+        looked_up.retain(|(_, reset)| *reset > now);
+        let mut is_new = false;
+        for reset in self.paces.overdue(id, now) {
+            is_new |= looked_up.insert((id.to_owned(), reset));
+        }
+        is_new
     }
 }
 
@@ -119,7 +139,7 @@ impl Workspace {
                 .map_or(0, |plan| plan.checked_at);
             // Whoever never used an agent here does not want it to be started.
             let known = lock(&self.plans.accounts).contains_key(id);
-            checked > 0 && (!known || now() - checked > FRESH)
+            checked > 0 && (!known || now() - checked > FRESH || self.plans.is_overdue(id))
         };
         let ask = async |(agent, id, _): (Agent, &str, &str)| {
             if refresh || old(id) {
@@ -147,18 +167,27 @@ impl Workspace {
         // A project could bring settings of its own.
         let folder = &self.home.data;
         std::fs::create_dir_all(folder)?;
-        let answer = account(agent, self.program_of(agent), folder).await;
+        let had_limits = lock(&self.plans.all)
+            .get(id)
+            .is_some_and(|plan| !plan.windows.is_empty());
+        let answer = match account(agent, self.program_of(agent), folder).await {
+            // A subscription does not lose its limits. The answer was incomplete.
+            Ok(account) if account.subscription && account.windows.is_empty() && had_limits => {
+                Err(EngineError::new("agent_failed", "no limits"))
+            }
+            answer => answer,
+        };
         if let Ok(account) = &answer {
-            self.plans.learn(id, &account.windows)?;
+            self.plans.learn(id, &account.windows, true)?;
         }
         lock(&self.plans.accounts).insert(id.to_owned(), answer);
         Ok(())
     }
 
-    /// Codex also tells while it works.
+    /// Codex also tells while it works, but only the limit it has just used.
     pub(super) fn see_plan(&self, agent: Agent, windows: &[Window]) {
         for (_, id, _) in AGENTS.iter().filter(|(other, _, _)| *other == agent) {
-            if let Err(error) = self.plans.learn(id, windows) {
+            if let Err(error) = self.plans.learn(id, windows, false) {
                 tracing::warn!(%error, "limits not written down");
             }
         }

@@ -129,3 +129,65 @@ async fn damaged_readings_do_not_keep_the_program_from_starting() {
             .contains("\"claude\"")
     );
 }
+
+#[tokio::test]
+async fn silence_ends_no_limit() {
+    let home = tempfile::tempdir().unwrap();
+    let reset = now() + 2 * HOUR;
+    read_before(home.path(), reset, &[(60, 30), (30, 45)]);
+    says(home.path(), 60, reset);
+    let workspace = open(home.path());
+    assert_eq!(outlook(&workspace).await.readings.len(), 3);
+    let claude = async || {
+        let plans = workspace.plans(true).await.unwrap();
+        let plan = plans.into_iter().find(|plan| plan.agent == Agent::Claude);
+        plan.unwrap()
+    };
+    let none = json!({ "usage_report": { "rate_limits": { "limits": [] } } }).to_string();
+    for silence in ["", "{\"type\":\"assistant\"}\n", none.as_str()] {
+        std::fs::write(home.path().join("claude.says"), silence).unwrap();
+        let plan = claude().await;
+        assert_eq!(plan.error, Some("agent_failed"), "{silence}");
+        assert_eq!(plan.windows[0].left, 40);
+        assert_eq!(plan.windows[0].pace.readings.len(), 3);
+    }
+
+    // Whoever signs out has no subscription any more.
+    let script = "#!/bin/sh\ncase \"$1\" in auth) echo '{\"loggedIn\":false}';; esac\n";
+    std::fs::write(home.path().join("claude"), script).unwrap();
+    let plan = claude().await;
+    assert_eq!((plan.error, plan.windows.len()), (None, 0));
+}
+
+#[tokio::test]
+async fn what_should_be_used_up_is_looked_up_only_once_more() {
+    let home = tempfile::tempdir().unwrap();
+    let reset = now() + 2 * HOUR;
+    // Two percent a minute, so the rest was enough until two minutes ago.
+    read_before(home.path(), reset, &[(47, 10), (7, 90)]);
+    let window = json!({ "minutes": 300, "scope": null, "used": 90, "resets_at": reset });
+    let plans = json!({ "claude": { "windows": [window], "checked_at": now() } });
+    std::fs::write(
+        Home::isolated_in(home.path()).data.join("plans.json"),
+        json!({ "schema_version": 1, "content": plans }).to_string(),
+    )
+    .unwrap();
+    // Nobody answers, and each question is counted.
+    let script = "#!/bin/sh\ncase \"$1\" in auth) echo '{\"loggedIn\":true,\"authMethod\":\"claude.ai\"}';; *) echo x >> \"$0.asked\";; esac\n";
+    std::fs::write(agent(home.path()), script).unwrap();
+    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = workspace.with_agents(&home.path().join("claude"), Path::new("/no/codex"));
+
+    let mut asked = Vec::new();
+    for _ in 0..4 {
+        let plans = workspace.plans(false).await.unwrap();
+        let plan = plans.into_iter().find(|plan| plan.agent == Agent::Claude);
+        let pace = plan.unwrap().windows.remove(0).pace;
+        assert_eq!(pace.mood, Mood::Short);
+        assert!(pace.runs_out_at.unwrap() <= now(), "{pace:?}");
+        let questions = std::fs::read_to_string(home.path().join("claude.asked")).unwrap();
+        asked.push(questions.lines().count());
+    }
+    // The first one is because the program was just started.
+    assert_eq!(asked, [1, 2, 2, 2]);
+}

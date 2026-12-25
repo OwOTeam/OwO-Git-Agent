@@ -20,6 +20,9 @@ const SAME_RESET: i64 = 5 * 60;
 const GIVEN_BACK: u8 = 2;
 /// Seconds. Codex tells its limits many times while it works.
 const OFTEN: i64 = 60;
+/// Seconds. A clock that is set right, or two answers at the same time, go
+/// back so far at most.
+const STEP_BACK: i64 = 5 * 60;
 
 /// How things stand, from calm to urgent.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -64,6 +67,11 @@ impl Track {
     /// Whether anything has changed that is worth writing down.
     pub fn read(&mut self, window: &Window, now: i64) -> bool {
         let used = window.used.min(100);
+        // A small step back is no new period: it counts as the same moment.
+        let now = match self.readings.last() {
+            Some((at, _)) if *at - now <= STEP_BACK => now.max(*at),
+            _ => now,
+        };
         if !self.goes_on(window, now) {
             *self = Track {
                 minutes: window.minutes,
@@ -100,7 +108,7 @@ impl Track {
         true
     }
 
-    /// Whether this is still the same period. A clock that was set back
+    /// Whether this is still the same period. A clock that was set back far
     /// begins a new one.
     fn goes_on(&self, window: &Window, now: i64) -> bool {
         let same = match (self.resets_at, window.resets_at) {

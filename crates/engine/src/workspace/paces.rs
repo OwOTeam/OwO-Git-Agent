@@ -31,12 +31,13 @@ impl Paces {
         }
     }
 
-    /// Never fails: what is left is known all the same.
-    pub fn read(&self, id: &str, windows: &[Window], now: i64) {
+    /// Never fails: what is left is known all the same. With `is_all`, limits
+    /// that are not among them no longer exist.
+    pub fn read(&self, id: &str, windows: &[Window], is_all: bool, now: i64) {
         let mut all = lock(&self.all);
         let tracks = all.entry(id.to_owned()).or_default();
         let before = tracks.len();
-        tracks.retain(|track| windows.iter().any(|window| track.is_of(window)));
+        tracks.retain(|track| !is_all || windows.iter().any(|window| track.is_of(window)));
         let mut is_new = tracks.len() != before;
         for window in windows {
             let place = tracks.iter().position(|track| track.is_of(window));
@@ -51,10 +52,51 @@ impl Paces {
         }
     }
 
+    /// When the limits come back that should be used up by now.
+    pub fn overdue(&self, id: &str, now: i64) -> Vec<i64> {
+        let all = lock(&self.all);
+        let tracks = all.get(id).into_iter().flatten();
+        let outlooks = tracks.map(|track| track.outlook(now));
+        outlooks
+            .filter(|outlook| outlook.runs_out_at.is_some_and(|out| out <= now))
+            .filter_map(|outlook| outlook.resets_at)
+            .collect()
+    }
+
     pub fn outlook(&self, id: &str, window: &Window, now: i64) -> Outlook {
         let all = lock(&self.all);
         let tracks = all.get(id).into_iter().flatten();
         let track = tracks.into_iter().find(|track| track.is_of(window));
         track.map_or_else(|| Track::default().outlook(now), |track| track.outlook(now))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn window(scope: Option<&str>, used: u8) -> Window {
+        Window {
+            minutes: Some(300),
+            scope: scope.map(str::to_owned),
+            used,
+            resets_at: Some(18_000),
+        }
+    }
+
+    #[test]
+    fn only_a_whole_answer_ends_a_limit() {
+        let folder = tempfile::tempdir().unwrap();
+        let paces = Paces::open(&Home::isolated_in(folder.path()));
+        let read = |scope, now| paces.outlook("codex", &window(scope, 0), now).readings;
+        let both = [window(None, 10), window(Some("Mini"), 20)];
+        paces.read("codex", &both, true, 1_000);
+        // As Codex tells it while it works.
+        paces.read("codex", &[window(Some("Mini"), 25)], false, 2_000);
+        assert_eq!(read(None, 2_000), [(1_000, 10)]);
+        assert_eq!(read(Some("Mini"), 2_000), [(1_000, 20), (2_000, 25)]);
+        paces.read("codex", &[window(None, 12)], true, 3_000);
+        assert_eq!(read(None, 3_000), [(1_000, 10), (3_000, 12)]);
+        assert!(read(Some("Mini"), 3_000).is_empty());
     }
 }

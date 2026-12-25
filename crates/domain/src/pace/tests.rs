@@ -233,6 +233,24 @@ fn keeps_few_readings() {
 }
 
 #[test]
+fn a_clock_that_is_set_right_forgets_nothing() {
+    let mut track = track(&steady(30.0, 120));
+    let before = track.readings.len();
+    // Two answers can also arrive in the other order.
+    assert!(track.read(&window(61), START + 120 * 60 - 1));
+    assert_eq!(track.readings.len(), before + 1);
+    assert_eq!(track.readings.last(), Some(&(START + 120 * 60, 61)));
+    let found = track.outlook(START + 120 * 60);
+    assert_eq!(found.mood, Mood::Short, "{found:?}");
+    assert!(found.at_reset.unwrap().high < 200, "{:?}", found.at_reset);
+    track.read(&window(62), START + 115 * 60);
+    assert_eq!(track.readings.len(), before + 2);
+    // That far back, nothing fits any more.
+    track.read(&window(62), START + 114 * 60);
+    assert_eq!(track.readings, [(START + 114 * 60, 62)]);
+}
+
+#[test]
 fn a_week_is_judged_by_its_last_day() {
     let week = 7 * 24 * HOUR;
     let mut track = Track::default();

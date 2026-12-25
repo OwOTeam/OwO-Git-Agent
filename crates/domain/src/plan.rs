@@ -23,6 +23,11 @@ pub struct Window {
 }
 
 impl Window {
+    /// Whether both are about the same limit, at whatever time.
+    pub fn is_same(&self, other: &Window) -> bool {
+        self.minutes == other.minutes && self.scope == other.scope
+    }
+
     /// Percent that is left at that moment. After the reset, all of it is.
     pub fn left(&self, now: i64) -> u8 {
         if self.resets_at.is_some_and(|at| at <= now) {
@@ -54,6 +59,16 @@ pub struct Plan {
 impl Plan {
     pub fn threshold(&self) -> u8 {
         self.threshold.unwrap_or(USUAL_THRESHOLD)
+    }
+
+    /// Takes over some of the limits. The others stay as they were.
+    pub fn update(&mut self, windows: &[Window]) {
+        for window in windows {
+            match self.windows.iter_mut().find(|old| old.is_same(window)) {
+                Some(old) => old.clone_from(window),
+                None => self.windows.push(window.clone()),
+            }
+        }
     }
 
     pub fn level(&self, window: &Window, now: i64) -> Level {
@@ -93,6 +108,26 @@ mod tests {
         assert!(["free", "plus", "pro"].into_iter().all(is_personal));
         let shared = ["team", "business", "edu_plus", "unknown", ""];
         assert!(!shared.into_iter().any(is_personal));
+    }
+
+    #[test]
+    fn news_about_one_limit_leaves_the_others_alone() {
+        let model = |used| Window {
+            scope: Some("Mini".into()),
+            ..window(used, None)
+        };
+        let mut plan = Plan {
+            windows: vec![window(10, None), model(20)],
+            ..Plan::default()
+        };
+        plan.update(&[model(25)]);
+        assert_eq!(plan.windows, [window(10, None), model(25)]);
+        let week = Window {
+            minutes: Some(10_080),
+            ..window(5, None)
+        };
+        plan.update(std::slice::from_ref(&week));
+        assert_eq!(plan.windows, [window(10, None), model(25), week]);
     }
 
     #[test]

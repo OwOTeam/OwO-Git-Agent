@@ -104,23 +104,37 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
         lines(program, folder, &usage)
     );
     // Printed over several lines.
-    let status: Value = serde_json::from_str(&status?).unwrap_or_default();
+    let status: Value = serde_json::from_str(&status?)
+        .map_err(|_| EngineError::new("agent_failed", "no status"))?;
     let method = status["authMethod"].as_str().unwrap_or_default();
-    let usage = usage.unwrap_or_default();
-    let messages = usage
-        .lines()
-        .filter_map(|line| serde_json::from_str(line).ok());
-    let windows: Vec<Window> = messages
-        .flat_map(|message: Value| windows(&message["usage_report"]["rate_limits"]))
-        .collect();
     let signed_in = status["loggedIn"] == true;
+    let by_login = signed_in && method == "claude.ai";
+    let limits = usage.map(|usage| reported(&usage));
+    // Without a subscription, there is nothing to report. With one, silence
+    // does not mean that there are no limits.
+    let limits = match limits {
+        Ok(None) if by_login => return Err(EngineError::new("agent_failed", "no limits")),
+        Err(error) if by_login => return Err(error),
+        limits => limits.ok().flatten().unwrap_or_default(),
+    };
+    let windows: Vec<Window> = limits.iter().flat_map(windows).collect();
     Ok(Account {
         signed_in,
-        subscription: signed_in && (method == "claude.ai" || !windows.is_empty()),
+        subscription: by_login || (signed_in && !windows.is_empty()),
         gateway: has_gateway(folder),
         windows,
         ..Account::default()
     })
+}
+
+/// What the messages say about limits, or `None` if none of them does.
+fn reported(usage: &str) -> Option<Vec<Value>> {
+    let messages = usage
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok());
+    let limits = messages.map(|message| message["usage_report"]["rate_limits"].clone());
+    let limits: Vec<Value> = limits.filter(Value::is_object).collect();
+    (!limits.is_empty()).then_some(limits)
 }
 
 /// How requests without a key are paid. A token or a cloud can stand behind it
@@ -205,6 +219,15 @@ mod tests {
         std::fs::write(file, settings.to_string()).unwrap();
         // The computer that runs this may have one of its own.
         assert!(has_gateway(folder.path()), "{before}");
+    }
+
+    #[test]
+    fn no_word_about_limits_is_not_the_same_as_no_limits() {
+        assert_eq!(reported(""), None);
+        assert_eq!(reported("not JSON\n{\"type\":\"assistant\"}\n"), None);
+        let none = json!({ "usage_report": { "rate_limits": { "limits": [] } } });
+        let found = reported(&format!("{{}}\n{none}\n")).unwrap();
+        assert!(found.iter().flat_map(windows).next().is_none());
     }
 
     #[test]
