@@ -96,7 +96,7 @@ export function ModelFields({
           disabled={!efforts.length}
           onChange={(event) => onChange({ model: now.model, effort: event.target.value || null })}
         >
-          <option value="">{!efforts.length ? t('model.no_effort') : usual ? t('model.usual', { effort: usual }) : t('model.usual_unknown')}</option>
+          <option value="">{!efforts.length ? t('model.no_effort') : usual ? t('model.usual_effort', { effort: usual }) : t('model.usual_unknown')}</option>
           {[...efforts, ...(now.effort && !efforts.includes(now.effort) ? [now.effort] : [])].map((effort) => (
             <option key={effort} value={effort}>
               {effort}
@@ -104,7 +104,7 @@ export function ModelFields({
           ))}
         </select>
       </Field>
-      {(error || offers?.error) && <p className={names.muted}>{t('model.no_list', { agent: name })}</p>}
+      {(error || offers?.error) && <p className={names.muted}>{t('model.no_offers', { agent: name })}</p>}
     </div>
   );
 }

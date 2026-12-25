@@ -24,6 +24,13 @@ describe('texts', () => {
     }
   });
 
+  it('have each key only once, because the last one would silently win', () => {
+    for (const language of ['en', 'de', 'zh-CN']) {
+      const keys = [...sources('web/src/i18n', new RegExp(`^${language}\\.json$`)).matchAll(/^ {2}"([^"]+)":/gm)].map((match) => match[1]!);
+      expect(keys.length).toBe(Object.keys(en).length);
+    }
+  });
+
   it('exist for every key the interface uses', () => {
     const used = [...sources('web/src', /\.tsx?$/).matchAll(/\bt\(\s*'([\w.]+)'/g)].map((match) => match[1]!);
     expect(used.length).toBeGreaterThan(100);
