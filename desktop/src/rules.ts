@@ -1,4 +1,5 @@
 /** Decisions without any window, so that they can be tested. */
+import { posix, win32 } from 'node:path';
 
 /** The service listens on this computer only. */
 export const HOST = '127.0.0.1';
@@ -39,6 +40,20 @@ function parse(address: string): URL | null {
 export function argument(name: string, args: readonly string[]): string | null {
   const start = `--${name}=`;
   return args.find((arg) => arg.startsWith(start))?.slice(start.length) ?? null;
+}
+
+/**
+ * Where the program can be, seen from the file of this window, best first. A pin
+ * in the taskbar or the Dock remembers this file only, and starts it without a word.
+ */
+export function programsNear(own: string, platform: string): string[] {
+  const { dirname, join } = platform === 'win32' ? win32 : posix;
+  const from = (...way: string[]) => join(dirname(own), ...way);
+  // The first one opens no window of a console.
+  if (platform === 'win32') return [from('..', 'owo-git-agent-start.exe'), from('..', 'owo-git-agent.exe')];
+  // This bundle lies in `Contents/Resources/window` of the installed one.
+  if (platform === 'darwin') return [from('..', '..', '..', '..', '..', 'MacOS', 'owo-git-agent')];
+  return [from('..', '..', 'bin', 'owo-git-agent')];
 }
 
 export const isColour = (value: unknown): value is string => typeof value === 'string' && COLOUR.test(value);

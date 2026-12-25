@@ -5,17 +5,16 @@
  */
 import { app, dialog, ipcMain, type BrowserWindow, type IpcMainEvent } from 'electron';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import type { Asked, Closing, TrayWords } from './bridge';
 import { CHANNELS } from './bridge';
 import { load, wordsFor } from './load';
-import { recall, remember } from './memory';
 import { setMenu } from './menu';
-import { argument, HOST, isColour, isOurs, oneLine, originOf, projectOf } from './rules';
+import { argument, HOST, isColour, isOurs, oneLine, originOf, programsNear, projectOf } from './rules';
 import { TrayIcon } from './tray';
 import { BAR, createWindow } from './window';
 
 const link = argument('link', process.argv);
-const program = argument('program', process.argv);
 const folder = argument('data', process.argv);
 /** Only the icon next to the clock, as at the start of the system. */
 const inTray = process.argv.includes('--in-tray');
@@ -23,9 +22,14 @@ const inTray = process.argv.includes('--in-tray');
 const leave = process.argv.includes('--leave');
 /** How this ends if there was one. The program knows it too (`desktop.rs`). */
 const TOLD = 3;
+/** By this, the taskbar of Windows knows which windows and pins belong together. */
+const APP_ID = 'team.owo.git-agent';
+/** The installed program this window belongs to. */
+const near = programsNear(process.execPath, process.platform).find((place) => existsSync(place));
+const program = argument('program', process.argv) ?? near;
 // Before anything else: it decides which other window counts as the same one.
 if (folder) app.setPath('userData', folder);
-if (process.platform === 'win32') app.setAppUserModelId('team.owo.git-agent');
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 // Chromium loads things by itself, dictionaries for example. The window needs
 // nothing but the service, so it cannot find any other computer.
 app.commandLine.appendSwitch('host-resolver-rules', `MAP * ~NOTFOUND, EXCLUDE ${HOST}`);
@@ -39,7 +43,9 @@ let quitting = false;
 /** The page does not answer any more, or is not there. */
 let hung = false;
 
-if (!app.requestSingleInstanceLock({ link, inTray, leave })) {
+if (!link && !leave && program) {
+  startThroughProgram(program);
+} else if (!app.requestSingleInstanceLock({ link, inTray, leave })) {
   app.exit(leave ? TOLD : 0);
 } else if (leave) {
   app.exit(0);
@@ -57,12 +63,12 @@ if (!app.requestSingleInstanceLock({ link, inTray, leave })) {
 
 async function start() {
   const origin = link && originOf(link);
-  if (!link || !origin) return startThroughProgram();
-  if (program) remember({ program });
+  if (!origin) throw new Error('Please start "owo-git-agent" instead. It opens this window.');
   await checkService(origin);
   setMenu(quit);
   tray = new TrayIcon({ show, fetch: () => ask({ type: 'fetch' }), quit });
   window = createWindow(origin, inTray);
+  pinProgram(window);
   window.on('close', (event) => {
     if (quitting) return;
     // A page that is broken cannot be asked, and must not keep the window open.
@@ -112,12 +118,22 @@ function keepLoaded(shown: BrowserWindow, origin: string) {
   });
 }
 
-/** Opened by the system itself, for example from the Dock: the program knows how to begin. */
-function startThroughProgram() {
-  const known = program ?? recall().program;
-  if (!known) throw new Error('Please start "owo-git-agent" instead. It opens this window.');
+/** Opened by the system itself, from a pin in the taskbar or the Dock: the program knows how to begin. */
+function startThroughProgram(known: string) {
   spawn(known, ['open'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   app.exit(0);
+}
+
+/** A pin in the taskbar of Windows then starts the program at once, not this file. */
+function pinProgram(shown: BrowserWindow) {
+  if (process.platform !== 'win32' || !near) return;
+  shown.setAppDetails({
+    appId: APP_ID,
+    appIconPath: process.execPath,
+    appIconIndex: 0,
+    relaunchCommand: `"${near}" open`,
+    relaunchDisplayName: 'OwO! Git Agent',
+  });
 }
 
 /** Another program could listen on the port. It must not get the sign-in code. */

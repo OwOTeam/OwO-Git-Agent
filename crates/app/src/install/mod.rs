@@ -140,12 +140,13 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
 
 pub fn uninstall() -> Result<()> {
     let folders = folders()?;
-    autostart::remove()?;
     let shell = shell_folder(&system::program(&folders));
-    // The other one is left if an installation was broken off.
-    for folder in [shell.with_extension("new"), shell] {
-        patiently(|| gone(std::fs::remove_dir_all(&folder))).map_err(failed_at(&folder))?;
-    }
+    // Left if an installation was broken off.
+    let new = shell.with_extension("new");
+    patiently(|| gone(std::fs::remove_dir_all(&new))).map_err(failed_at(&new))?;
+    // `tidy` removes what this moves away.
+    move_away(&shell)?;
+    autostart::remove()?;
     for place in tidy() {
         println!("Still in use, so it stays: {}", place.display());
     }
@@ -210,7 +211,7 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
         EngineError::new("install_failed", format!("{}: {error}", to.display()))
     };
     // Complete before it takes the place of the old one, which may be running.
-    let (new, old) = (to.with_extension("new"), aside::free_name(&to));
+    let new = to.with_extension("new");
     remove_folder(&new)?;
     copy_folder(from, &new, &copy).map_err(failed)?;
     if cfg!(target_os = "linux") {
@@ -219,21 +220,26 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
             desktop::rule(&desktop::program_in(&to)),
         )?;
     }
-    if to.exists() {
-        // A folder, unlike a program, keeps its name while something in it runs.
-        patiently(|| std::fs::rename(&to, &old)).map_err(|error| {
-            let text = "Is a window still open? Close it and run this again.";
-            EngineError::new(
-                "install_failed",
-                format!("{}: {error}\n{text}", to.display()),
-            )
-        })?;
-    }
+    let old = move_away(&to)?;
     patiently(|| std::fs::rename(&new, &to)).map_err(failed)?;
     // On Windows, files of a window that is still open stay until the next time.
     let _ = std::fs::remove_dir_all(&old);
     println!("Desktop window: {}", to.display());
     Ok(())
+}
+
+/// Gives the folder of the window another name. That fails as a whole while
+/// something in it runs, so nothing is missing from a window that has to stay.
+fn move_away(shell: &Path) -> Result<PathBuf> {
+    let old = aside::free_name(shell);
+    patiently(|| gone(std::fs::rename(shell, &old))).map_err(|error| {
+        let text = "Is a window still open? Close it and run this again.";
+        EngineError::new(
+            "install_failed",
+            format!("{}: {error}\n{text}", shell.display()),
+        )
+    })?;
+    Ok(old)
 }
 
 /// On Windows, a program that has just ended holds its files a little longer.

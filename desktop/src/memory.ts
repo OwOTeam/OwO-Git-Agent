@@ -6,8 +6,6 @@ import type { Remembered } from './rules';
 /** What the shell itself has to know before there is a page. */
 interface Memory {
   window?: Remembered;
-  /** The program that starts the service and this window. */
-  program?: string;
 }
 
 const file = () => join(app.getPath('userData'), 'shell.json');

@@ -148,6 +148,15 @@ try {
         Start-Sleep -Seconds 4
     }
 
+    # A pin in the taskbar can know this file only.
+    Watch-Step 'From the file of the window' {
+        [void](Invoke-Service 'Post' '/quit' @{})
+        Wait-Until 'the end of the service' 30 { -not (Test-Service) }
+        Start-Process (Join-Path $folder 'window\owo-git-agent-window.exe')
+        try { Wait-Until 'the service' 60 { Test-Service } } catch { [void]$wrong.Add('The file of the window does not start the program') }
+        Start-Sleep -Seconds 4
+    }
+
     $before = Get-ServiceProcess
     Watch-Step 'Installed again while it runs' {
         # Not in this console: what the program starts would hold on to its output.

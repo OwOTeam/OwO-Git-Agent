@@ -142,15 +142,29 @@ async fn installing_by_hand_ends_the_old_version_and_starts_the_new_one() {
     assert!(!done && said.contains("text that is not saved"), "{said}");
     assert!(world.installed().exists());
     world.say_unsaved("no").await;
-    let (done, said) = world.try_uninstall(&[]);
-    assert!(done, "{said}");
-    assert_eq!(world.version().await, None);
-    assert!(!world.installed().exists());
     let window = if cfg!(windows) {
         world.installed().with_file_name("window")
     } else {
         world.at("home/.local/lib/owo-git-agent")
     };
+    if cfg!(windows) {
+        // Something in there is in use, so it stays, and all of it.
+        let files = || {
+            let files = std::fs::read_dir(&window).unwrap();
+            files.map(|file| file.unwrap().path()).collect::<Vec<_>>()
+        };
+        let before = files();
+        let used = std::fs::File::open(&before[0]).unwrap();
+        let (done, said) = world.try_uninstall(&[]);
+        assert!(!done && said.contains("Is a window still open"), "{said}");
+        assert_eq!(files(), before);
+        assert!(world.installed().exists());
+        drop(used);
+    }
+    let (done, said) = world.try_uninstall(&[]);
+    assert!(done, "{said}");
+    assert_eq!(world.version().await, None);
+    assert!(!world.installed().exists());
     assert!(!window.exists());
     if cfg!(windows) {
         assert!(!world.installed().parent().unwrap().exists());

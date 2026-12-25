@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { argument, isColour, isOurs, mayOpenOutside, oneLine, originOf, placeOf, projectOf } from '../src/rules';
+import { argument, isColour, isOurs, mayOpenOutside, oneLine, originOf, placeOf, programsNear, projectOf } from '../src/rules';
 
 test('only a link to the service on this computer is opened', () => {
   assert.equal(originOf('http://127.0.0.1:7421/owo-git-agent#code=ab&project=1f'), 'http://127.0.0.1:7421');
@@ -43,6 +43,19 @@ test('reads the command line', () => {
   const args = ['shell', '--link=http://127.0.0.1:1/#code=a=b', '--links=x'];
   assert.equal(argument('link', args), 'http://127.0.0.1:1/#code=a=b');
   assert.equal(argument('program', args), null);
+});
+
+test('finds the program from a pin that knows only the file of the window', () => {
+  const windows = 'C:\\Users\\a b\\OwO! Git Agent';
+  assert.deepEqual(programsNear(`${windows}\\window\\owo-git-agent-window.exe`, 'win32'), [
+    `${windows}\\owo-git-agent-start.exe`,
+    `${windows}\\owo-git-agent.exe`,
+  ]);
+  const bundle = '/Users/a/Applications/OwO! Git Agent.app/Contents';
+  const inner = `${bundle}/Resources/window/OwO! Git Agent.app/Contents/MacOS/owo-git-agent-window`;
+  assert.deepEqual(programsNear(inner, 'darwin'), [`${bundle}/MacOS/owo-git-agent`]);
+  const linux = '/home/a/.local';
+  assert.deepEqual(programsNear(`${linux}/lib/owo-git-agent/owo-git-agent-window`, 'linux'), [`${linux}/bin/owo-git-agent`]);
 });
 
 test('takes only what it expects from the page', () => {
