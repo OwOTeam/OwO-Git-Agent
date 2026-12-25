@@ -77,6 +77,8 @@ export interface GitHubKey {
 }
 
 export interface GitHubState {
+  /** Of the computer the program runs on: `windows`, `macos`, `linux` or another name. */
+  system: string;
   gh_installed: boolean;
   account: { login: string; manages_keys: boolean | null } | null;
   source: 'gh' | 'token' | null;

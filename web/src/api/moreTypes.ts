@@ -230,6 +230,13 @@ export interface Candidate {
   added: boolean;
 }
 
+/** What is on the list of Sublime Merge. */
+export interface SublimeProjects {
+  projects: Candidate[];
+  /** How many more there are without a repository in their folder, such as on a drive that is not connected. */
+  missing: number;
+}
+
 /** What became of one folder that was to be added. */
 export interface AddResult {
   path: string;

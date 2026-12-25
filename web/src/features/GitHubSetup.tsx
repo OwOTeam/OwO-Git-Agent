@@ -1,7 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useI18n } from '../i18n';
-import { system } from '../lib/platform';
 import { useKit } from '../parts/kit';
 import { OutLink } from '../parts/OutLink';
 import { Address } from './Address';
@@ -9,14 +8,23 @@ import { Address } from './Address';
 const TOOL = 'https://cli.github.com';
 const TOOL_ON_LINUX = 'https://github.com/cli/cli/blob/trunk/docs/install_linux.md';
 /** The user runs it. This program installs nothing. */
-const COMMANDS = { windows: 'winget install --id GitHub.cli -e', mac: 'brew install gh', linux: null };
+const COMMANDS: Record<string, string> = { windows: 'winget install --id GitHub.cli -e', macos: 'brew install gh' };
 
-const RIGHTS = ['repo', 'workflow', 'write:gpg_key'];
+const RIGHTS = ['repo', 'workflow'];
+/** Only for whoever manages signing keys here. */
+const FOR_KEYS = 'write:gpg_key';
 /** GitHub ticks the boxes that are named in `scopes`. */
 const NEW_TOKEN = `https://github.com/settings/tokens/new?scopes=${RIGHTS.join(',')}`;
 
+interface MissingToolProps {
+  /** Where the program runs. This page can be open on another computer. */
+  system: string;
+  busy: boolean;
+  onLook: () => void;
+}
+
 /** How to get the command line tool of GitHub, which is needed to sign in. */
-export function MissingTool({ busy, onLook }: { busy: boolean; onLook: () => void }) {
+export function MissingTool({ system, busy, onLook }: MissingToolProps) {
   const { t } = useI18n();
   const { Button, Note, names } = useKit();
   const command = COMMANDS[system];
@@ -47,7 +55,7 @@ export function TokenSteps({ children }: { children: ReactNode }) {
     <ol className="setup-steps">
       <li>
         <OutLink href={NEW_TOKEN}>{t('github.token_page')}</OutLink>
-        <p>{t('github.token_rights', { rights: RIGHTS.join(', ') })}</p>
+        <p>{t('github.token_rights', { rights: RIGHTS.join(', '), keys: FOR_KEYS })}</p>
       </li>
       <li>{t('github.token_create')}</li>
       <li>{children}</li>

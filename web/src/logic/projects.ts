@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { Candidate, Project, Summary } from '../api/types';
+import type { Candidate, Project, SublimeProjects, Summary } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { useAdding } from './adding';
 import { useAction, useShell } from './shell';
@@ -15,8 +15,22 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   /** Searched without a result, so it may become a repository itself. */
   const [empty, setEmpty] = useState<string | null>(null);
+  /** On the list of Sublime Merge, but without a folder that can be opened now. */
+  const [missing, setMissing] = useState(0);
+  const searches = useRef(0);
 
-  const show = async (candidates: Candidate[], searched?: string) => {
+  /** Only the last search counts: one before it can take longer, or fail later. */
+  const search = async (look: () => Promise<{ projects: Candidate[]; missing?: number; searched?: string }>) => {
+    const turn = ++searches.current;
+    try {
+      const { projects, ...rest } = await look();
+      if (turn === searches.current) await show(projects, rest);
+    } catch (error) {
+      if (turn === searches.current) throw error;
+    }
+  };
+  const show = async (candidates: Candidate[], { missing = 0, searched }: { missing?: number; searched?: string }) => {
+    setMissing(missing);
     setEmpty(!candidates.length && searched ? searched : null);
     setFound(candidates);
     setChosen(new Set(candidates.filter((item) => !item.added).map((item) => item.path)));
@@ -27,7 +41,7 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
   const scan = (named = folder) =>
     run('scan', async () => {
       const searched = named.trim();
-      await show(await api.post<Candidate[]>('/discover/folder', { folder: searched }), searched);
+      await search(async () => ({ projects: await api.post<Candidate[]>('/discover/folder', { folder: searched }), searched }));
     });
   const fresh = found?.filter((item) => !item.added).length ?? 0;
 
@@ -40,6 +54,7 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
     /** For the list: without anything to tick, the keyboard needs the list itself to scroll it. */
     listFocus: fresh ? undefined : 0,
     empty,
+    missing,
     chosen,
     toggle: (path: string) => {
       const next = new Set(chosen);
@@ -52,7 +67,7 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
       setFolder(path);
       void scan(path);
     },
-    importSublime: () => run('sublime', async () => show(await api.get<Candidate[]>('/discover/sublime-merge'))),
+    importSublime: () => run('sublime', () => search(() => api.get<SublimeProjects>('/discover/sublime-merge'))),
     add: () =>
       run('add', async () => {
         const added = await add([...chosen]);

@@ -107,6 +107,10 @@ async fn dropped(State(app): State<App>, Json(body): Json<Dropped>) -> Reply<Vec
     reply(app.workspace.find_dropped(body).await?)
 }
 
-async fn sublime(State(app): State<App>) -> Reply<Vec<Candidate>> {
-    reply(app.workspace.candidates(sublime_merge_projects()?))
+async fn sublime(State(app): State<App>) -> Reply<Value> {
+    let list = sublime_merge_projects()?;
+    reply(json!({
+        "projects": app.workspace.candidates(list.there),
+        "missing": list.missing,
+    }))
 }

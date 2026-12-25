@@ -8,6 +8,7 @@ import { useI18n, type Translate } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { inFolder } from '../lib/folders';
 import { sameContent, useResource } from '../lib/useResource';
+import { addToOpen } from './adding';
 import { useAction, useShell, type Question } from './shell';
 import { describeLoss } from '../lib/submodules';
 import { useTools } from './tools';
@@ -66,11 +67,10 @@ export function FamilyProvider({ projects, trees, parts, open, select, children 
       isTree: (project) => parent(project) !== project.id,
       go: async ({ id, path }) => {
         try {
-          if (!has(id)) {
-            await api.post('/projects', { paths: [path] });
-            await reloadProjects();
-          }
-          select(id);
+          if (has(id)) return select(id);
+          const added = await addToOpen(path);
+          await reloadProjects();
+          select(added.id);
         } catch (error) {
           fail(error);
         }

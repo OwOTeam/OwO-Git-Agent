@@ -55,6 +55,9 @@ pub enum AccountSource {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GitHubState {
+    /// Of this computer. The page can be open on another one.
+    pub system: &'static str,
+    /// It was found. That it was not does not prove that it is missing.
     pub gh_installed: bool,
     pub account: Option<Account>,
     pub source: Option<AccountSource>,
@@ -144,6 +147,7 @@ impl Workspace {
             (login.code.clone(), login.error)
         };
         let mut state = GitHubState {
+            system: std::env::consts::OS,
             gh_installed,
             account: None,
             source: None,

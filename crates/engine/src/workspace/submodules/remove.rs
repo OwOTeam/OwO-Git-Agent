@@ -11,7 +11,7 @@ use super::view::{Look, look_at};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Home, stamp};
 use crate::workspace::Workspace;
-use crate::workspace::trees::complete;
+use crate::workspace::places::complete;
 
 /// Names of ignored files that are shown before a folder is deleted.
 const MOST_NAMES: usize = 200;

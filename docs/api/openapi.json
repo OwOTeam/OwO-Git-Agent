@@ -776,9 +776,24 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/Candidate"
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "projects",
+          "missing"
+         ],
+         "properties": {
+          "projects": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Candidate"
+           }
+          },
+          "missing": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "How many more are on its list without a repository in their folder"
+          }
          }
         }
        }
@@ -17853,6 +17868,7 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
+     "system",
      "gh_installed",
      "account",
      "source",
@@ -17862,8 +17878,13 @@
      "keys"
     ],
     "properties": {
+     "system": {
+      "type": "string",
+      "description": "Of the computer the program runs on: windows, macos, linux or another name"
+     },
      "gh_installed": {
-      "type": "boolean"
+      "type": "boolean",
+      "description": "Whether the program found it"
      },
      "account": {
       "anyOf": [

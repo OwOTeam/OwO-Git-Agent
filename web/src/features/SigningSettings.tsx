@@ -212,7 +212,7 @@ export function Account({ state }: { state: State }) {
         </Button>
       </div>
     ) : (
-      <MissingTool busy={busy === 'look'} onLook={state.lookAgain} />
+      <MissingTool system={data.system} busy={busy === 'look'} onLook={state.lookAgain} />
     );
   return (
     <Card title="GitHub">

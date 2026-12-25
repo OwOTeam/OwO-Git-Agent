@@ -13,7 +13,8 @@ use serde::Serialize;
 pub use change::{Farewell, NewTree, Oblivion};
 pub use view::{BranchView, Elsewhere, TreeSize, TreeView};
 
-use super::{Workspace, lock, without_prefix};
+use super::places::{complete, without_prefix};
+use super::{Workspace, lock};
 use crate::error::Result;
 use crate::git::{branch_in, further_folders, shared_storage};
 use crate::store::new_entry;
@@ -108,12 +109,6 @@ impl Workspace {
         repos.sort_by_key(|repo| !Path::new(&repo.path).join(".git").is_dir());
         repos
     }
-}
-
-/// Written as in the list of projects, so that both can be compared.
-pub(super) fn complete(path: &Path) -> PathBuf {
-    let whole = path.canonicalize().map(without_prefix);
-    whole.unwrap_or_else(|_| path.to_owned())
 }
 
 fn folders_beside(repo: &RepoEntry) -> Vec<PathBuf> {

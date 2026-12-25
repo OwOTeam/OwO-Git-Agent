@@ -9,7 +9,8 @@ use owo_git_domain::submodule::Loss;
 use owo_git_domain::task::State;
 use serde::{Deserialize, Serialize};
 
-use super::super::trees::{TaskMark, complete};
+use super::super::places::complete;
+use super::super::trees::TaskMark;
 use super::super::{Before, Workspace, lock};
 use super::live::{Live, Task, Tree};
 use crate::error::{EngineError, Result};

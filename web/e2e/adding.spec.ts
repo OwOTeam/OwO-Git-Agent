@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync } from 'node:fs';
+import { mkdirSync, renameSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
@@ -71,6 +71,46 @@ test('an empty list of Sublime Merge is an answer, too', async ({ page, world })
   await openAdd(page);
   await button(page, 'Take over from Sublime Merge').click();
   await expect(answer(page, 'The list of Sublime Merge is empty.')).toBeInViewport({ ratio: 1 });
+});
+
+test('projects of Sublime Merge on a drive that is not connected are named, not denied', async ({ page, world }) => {
+  world.sublimeMerge([join(world.folder, 'drive/shop'), join(world.folder, 'drive/blog')]);
+  await open(page, world, [world.repo('other')]);
+  await openAdd(page);
+  await button(page, 'Take over from Sublime Merge').click();
+  const words = 'Found 2 projects, but their folders cannot be opened right now.';
+  await expect(answer(page, words)).toBeInViewport({ ratio: 1 });
+  await expect(button(page, /^Add \d/)).toHaveCount(0);
+});
+
+test('a project and its worktree are as new after adding as before', async ({ page, world }) => {
+  const shop = world.repo('shop');
+  shop.write('a.txt', '1\n');
+  shop.commit('init');
+  shop.git('worktree', 'add', '-q', '-b', 'fix', join(world.projects, 'shop-fix'));
+  await open(page, world, [world.repo('other')]);
+  await openAdd(page);
+  await search(page, world.projects);
+  await expect(answer(page, 'Found 3 projects, 2 are new. Choose and add.')).toBeVisible();
+  await button(page, 'Add 2 projects').click();
+  await expect(success(page)).toContainText('Added 2 projects: shop, shop-fix');
+});
+
+test('a project that moved and left a link behind is still known', async ({ page, world }) => {
+  test.skip(process.platform === 'win32', 'links need special rights there');
+  const shop = world.repo('code/shop');
+  await open(page, world, [shop]);
+  renameSync(join(world.projects, 'code'), join(world.projects, 'archive'));
+  symlinkSync(join(world.projects, 'archive'), join(world.projects, 'code'));
+  await openAdd(page);
+  for (const name of ['code/shop', 'archive/shop']) {
+    await search(page, join(world.projects, name));
+    await expect(answer(page, 'This project is on your list already.'), name).toBeVisible();
+    await expect(warning(page, '“shop” is on the list already'), name).toBeVisible();
+    await warning(page, '“shop”').getByRole('button', { name: 'Dismiss' }).click();
+  }
+  // What is on the list keeps the path that it was added with.
+  expect(await paths(page)).toEqual([shop.path]);
 });
 
 test('a project that is there already is a warning, whatever its folder is called', async ({ page, world, ui }) => {
@@ -210,6 +250,36 @@ test('the guide can pick a folder as well', async ({ page, world, ui }) => {
   await choose(page).click();
   await expect(answer(page, 'Found 1 project. Choose and add.')).toBeVisible();
   await check(page, `${ui}-pick-guide`);
+  await button(page, 'Add 1 project').click();
+  await expect(success(page)).toContainText('Added shop');
+  await dialog(page).getByRole('textbox', { name: 'Folder' }).fill(world.projects);
+  await button(page, 'Search').click();
+  // It would open behind the guide, where nobody sees it.
+  await expect(warning(page, '“shop” is on the list already')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open it' })).toHaveCount(0);
+});
+
+test('a slow search does not take the place of a later one', async ({ page, world }) => {
+  const [shop, blog] = [world.repo('group/shop'), world.repo('blog')];
+  world.sublimeMerge([shop.path]);
+  await open(page, world, [world.repo('other')]);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route('**/discover/folder', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openAdd(page);
+  await search(page, world.projects);
+  await button(page, 'Take over from Sublime Merge').click();
+  const words = 'Found 1 project. Choose and add.';
+  await expect(answer(page, words)).toBeVisible();
+  const late = page.waitForResponse('**/discover/folder');
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(300);
+  await expect(answer(page, words)).toBeVisible();
+  await expect(dialog(page).getByText(blog.path)).toHaveCount(0);
 });
 
 for (const [where, picks] of [['a browser', undefined], ['an older window', null]] as const) {

@@ -5,10 +5,10 @@ import { useKit } from '../parts/kit';
 import { TakeoverOffer } from './takeover/Entries';
 
 /** What a search came to, in a sentence. */
-function answerOf({ found, fresh, empty }: AddProjects, t: Translate): string {
+function answerOf({ found, fresh, empty, missing }: AddProjects, t: Translate): string {
   // The offer to take the folder over says it itself.
   if (!found || empty) return '';
-  if (!found.length) return t('add.sublime_empty');
+  if (!found.length) return missing ? t('add.sublime_missing', { count: missing }) : t('add.sublime_empty');
   if (!fresh) return t('add.all_known', { count: found.length });
   const total = t('add.found', { count: found.length });
   return fresh === found.length ? t('add.all_new', { found: total }) : t('add.some_new', { found: total, count: fresh });

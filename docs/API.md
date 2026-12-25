@@ -91,7 +91,7 @@
 | `POST /projects/{id}/folder` | 在文件管理器中打开 |
 | `POST /discover/folder` | `{ folder }` → `[{ path, added }]`。`folder` 可以用 `~` 开头。里面没有仓库、它自己又在某个仓库里时，返回那个仓库 |
 | `POST /discover/dropped` | 拖进窗口的文件或文件夹在哪里：`{ name, folder, size?, modified?, children? }` → `[{ path, repository }]`。浏览器不提供路径，所以按名称、大小和修改时间查找，最多 4 秒 |
-| `GET /discover/sublime-merge` | 同上，来自 Sublime Merge |
+| `GET /discover/sublime-merge` | `{ projects: [{ path, added }], missing }`，来自 Sublime Merge。`missing` 是列表里另外还有几个，但文件夹里现在没有仓库，例如硬盘没插上 |
 | `POST /takeover/look` | `{ folder }` → `{ path, obstacle, branch }`：能不能在这个文件夹里执行 `git init`，不改动它。`obstacle` 为 `null` 或 `{ code, repositories }`，`code` 是 `takeover_…` 之一；`branch` 是建议的默认分支名 |
 | `POST /takeover` | `{ folder, branch }` → 新的项目。重新检查一遍再执行 `git init`，不提交；有障碍时返回对应的 `takeover_…` |
 
@@ -280,7 +280,7 @@
 | `GET`、`PUT /signing?project` | 生效的设置；修改 `{ scope: "all" \| "project", key, sign_commits, sign_tags }` |
 | `POST /signing/keys` | `{ name, email, passphrase }` → `{ fingerprint }` |
 | `GET /signing/keys/{fingerprint}/public` | `{ public_key }` |
-| `GET /github` | 账号、权限、账号里的密钥、进行中的登录 |
+| `GET /github` | 账号、权限、账号里的密钥、进行中的登录；`system` 是服务所在的系统，`gh_installed` 是有没有找到 `gh` |
 | `POST`、`DELETE /github/login` | 开始登录 → `{ code, url }`；取消 |
 | `PUT`、`DELETE /github/token` | 检查并保存令牌；删除 |
 | `POST /github/keys` | `{ fingerprint }`，把公钥添加到账号 |

@@ -16,7 +16,8 @@ use owo_git_domain::follow::{Deed, Happened, Live, Seen, Step};
 use owo_git_domain::work::places::placed;
 use serde::{Deserialize, Serialize};
 
-use super::{Workspace, lock, without_prefix};
+use super::places::without_prefix;
+use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::follow::{Ear, HookView, look, set};
 use crate::git::Git;

@@ -8,7 +8,8 @@ use owo_git_domain::status::ChangeKind;
 use owo_git_domain::takeover::{NewFile, Suggestion, suggest_rules};
 use serde::Serialize;
 
-use super::{Workspace, without_prefix};
+use super::Workspace;
+use super::places::{around, without_prefix};
 use crate::error::{EngineError, Result};
 use crate::git::{Around, Git};
 use crate::store::{new_entry, scan_for_repositories};
@@ -155,18 +156,12 @@ async fn obstacle(path: &Path) -> Result<Option<Obstacle>> {
     if is_too_wide(path, user.as_deref()) {
         return because("takeover_too_wide", Vec::new());
     }
-    match Git::new(path).surroundings().await? {
+    match around(path, path).await? {
         Around::Storage => return because("takeover_git_folder", Vec::new()),
-        Around::Repository(root) => {
-            let root = root.canonicalize().map(without_prefix).unwrap_or(root);
-            if root == path {
-                return because("takeover_known", vec![root]);
-            }
-            // Many keep their settings in a repository around everything else.
-            if !Git::new(&root).leaves_out(path).await? {
-                return because("takeover_inside", vec![root]);
-            }
+        Around::Repository(root) if root == path => {
+            return because("takeover_known", vec![root]);
         }
+        Around::Repository(root) => return because("takeover_inside", vec![root]),
         Around::Nothing => {}
     }
     if path.join(".git").symlink_metadata().is_ok() {

@@ -87,6 +87,54 @@ async fn a_search_marks_what_is_known_under_any_name() {
     assert_eq!(marked, expected);
 }
 
+#[tokio::test]
+async fn what_a_project_brings_along_is_as_new_as_itself() {
+    let repo = TestRepo::new();
+    repo.write("x", "1\n");
+    repo.git(&["add", "-A"]);
+    repo.git(&["commit", "-qm", "init"]);
+    let home = tempfile::tempdir().unwrap();
+    let further = home.path().join("fix");
+    repo.git(&["worktree", "add", "-q", "-b", "fix", &text(&further)]);
+    let workspace = workspace(home.path());
+    let both = [text(&repo.path), text(&further)];
+    let before = workspace.candidates(both.iter().map(PathBuf::from).collect());
+    assert!(before.iter().all(|one| !one.added));
+
+    let results = workspace.add_many(&both).await;
+    assert!(results.iter().all(|one| !one.known && one.repo.is_some()));
+    // It belongs to the project and is none of its own.
+    assert_eq!(workspace.repos().len(), 1);
+    let again = workspace.add_many(&both).await;
+    assert!(again.iter().all(|one| one.known));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_project_that_moved_is_known_through_the_link_it_left() {
+    let repo = TestRepo::new();
+    let home = tempfile::tempdir().unwrap();
+    let old = home.path().join("code");
+    let new = home.path().join("archive");
+    std::fs::create_dir(&old).unwrap();
+    std::fs::rename(repo.path.join(".git"), old.join(".git")).unwrap();
+    let workspace = workspace(home.path());
+    let entry = workspace.add(&old).await.unwrap();
+    std::fs::rename(&old, &new).unwrap();
+    std::os::unix::fs::symlink(&new, &old).unwrap();
+
+    let names = [text(&old), text(&new)];
+    let found = workspace.candidates(names.iter().map(PathBuf::from).collect());
+    let path = names[0].clone();
+    assert_eq!(found, [Candidate { path, added: true }]);
+    for one in workspace.add_many(&names).await {
+        assert!(one.known, "{}", one.path);
+        assert_eq!(one.repo.as_ref(), Some(&entry));
+    }
+    // Its path stays as it was written down.
+    assert_eq!(workspace.repos(), [entry]);
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_link_to_a_known_project_is_not_new() {

@@ -26,14 +26,28 @@ pub fn sublime_session_exists() -> bool {
     session_file().is_some()
 }
 
-/// Open tabs first, then recently used projects. Folders that are gone or no
-/// longer a repository are left out.
-pub fn sublime_merge_projects() -> Result<Vec<PathBuf>> {
+/// What is on the list of Sublime Merge.
+#[derive(Debug, PartialEq, Eq)]
+pub struct SublimeProjects {
+    /// Open tabs first, then recently used projects.
+    pub there: Vec<PathBuf>,
+    /// How many more there are without a repository in their folder. It can be
+    /// on a drive that is not connected.
+    pub missing: usize,
+}
+
+pub fn sublime_merge_projects() -> Result<SublimeProjects> {
     let file = session_file().ok_or_else(|| EngineError::code("no_sublime_merge"))?;
     let bytes = std::fs::read(&file)?;
-    let mut paths = read_session(&bytes)?;
-    paths.retain(|path| path.join(".git").exists());
-    Ok(paths)
+    Ok(sorted_out(read_session(&bytes)?))
+}
+
+fn sorted_out(paths: Vec<PathBuf>) -> SublimeProjects {
+    let all = paths.len();
+    let there = paths.into_iter().filter(|path| path.join(".git").exists());
+    let there: Vec<PathBuf> = there.collect();
+    let missing = all - there.len();
+    SublimeProjects { there, missing }
 }
 
 fn read_session(bytes: &[u8]) -> Result<Vec<PathBuf>> {
@@ -82,5 +96,16 @@ mod tests {
         assert_eq!(paths, [PathBuf::from("/a"), PathBuf::from("/b")]);
         assert!(read_session(b"{").is_err());
         assert_eq!(read_session(b"{}"), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn counts_what_is_not_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let shop = folder.path().join("shop");
+        std::fs::create_dir_all(shop.join(".git")).unwrap();
+        let sorted = sorted_out(vec![folder.path().join("drive/blog"), shop.clone()]);
+        let (there, missing) = (vec![shop], 1);
+        assert_eq!(sorted, SublimeProjects { there, missing });
+        assert_eq!(sorted_out(Vec::new()).missing, 0);
     }
 }

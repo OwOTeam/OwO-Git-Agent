@@ -29,6 +29,7 @@ mod packages;
 mod papers;
 mod people;
 mod pictures;
+mod places;
 mod plans;
 mod proposals;
 mod providers;
@@ -300,13 +301,4 @@ impl Workspace {
 /// every change replaces a whole value.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Windows marks absolute paths with `\\?\`, which other programs do not
-/// understand.
-fn without_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
-    match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
-        Some(plain) if !plain.starts_with("UNC") => plain.into(),
-        _ => path,
-    }
 }

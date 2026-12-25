@@ -6,6 +6,7 @@ import { announce } from '../lib/changed';
 import { mimeOf } from '../lib/formats';
 import { sameContent, useResource } from '../lib/useResource';
 import { around, findPage, placeOf, steadyLinks } from '../lib/wiki';
+import { addToOpen } from './adding';
 import { someOf } from './agree';
 import { readFile } from './content';
 import { hasDraft, useText } from './files';
@@ -223,7 +224,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     /** The wiki becomes a project, with all tools for a conflict. */
     openAsProject: () =>
       run('project', async () => {
-        await api.post('/projects', { paths: [conflict] });
+        await addToOpen(conflict!);
         setConflict(null);
         await onChanged();
       }),

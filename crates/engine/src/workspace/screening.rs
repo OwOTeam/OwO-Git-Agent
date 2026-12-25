@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Workspace;
 use super::board::now;
-use super::trees::complete;
+use super::places::complete;
 use super::wiki::WikiPlace;
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Wish};

@@ -15,6 +15,7 @@ use crate::error::{EngineError, Result};
 use crate::git::{Around, Git, OperationKind, Start, stamp};
 use crate::store::{new_entry, typed_folder};
 use crate::workspace::Workspace;
+use crate::workspace::places::around;
 
 /// Names of ignored files that are shown before a folder is deleted.
 const MOST_NAMES: usize = 200;
@@ -213,16 +214,10 @@ async fn is_outside(folder: &Path) -> Result<()> {
     };
     let rest = folder.strip_prefix(ground).unwrap_or(folder);
     let ground = complete(ground);
-    let outer = match Git::new(&ground).surroundings().await? {
+    let outer = match around(&ground, &ground.join(rest)).await? {
         Around::Nothing => return Ok(()),
         Around::Storage => ground,
-        Around::Repository(root) => {
-            let root = complete(&root);
-            if Git::new(&root).leaves_out(&ground.join(rest)).await? {
-                return Ok(());
-            }
-            root
-        }
+        Around::Repository(root) => root,
     };
     Err(EngineError::new("tree_inside", outer.display().to_string()))
 }
