@@ -1,4 +1,4 @@
-import { agree, expect, open, test } from './world';
+import { agree, expect, open, openView, test } from './world';
 
 /** What an action leaves behind: what is written, said and shown when it is over. */
 
@@ -28,4 +28,21 @@ test('the message of the last commit goes away again with the tick', async ({ pa
   await expect(message).toHaveValue('feat: first');
   await page.reload();
   await expect(message).toHaveValue('');
+});
+
+test('a revert that stops says so, and not that the next commit stops', async ({ page, world }) => {
+  const repo = world.repo('code');
+  for (const text of ['one', 'two', 'three']) {
+    repo.write('a.txt', `${text}\n`);
+    repo.commit(`feat: ${text}`);
+  }
+  await open(page, world, [repo]);
+  await openView(page, 'History');
+  const row = page.getByRole('list', { name: 'History' }).getByRole('listitem').filter({ hasText: 'feat: two' });
+  await row.click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: /revert/ }).click();
+  await agree(page, 'Undo with a new commit (revert)');
+  const said = page.locator('.on-top');
+  await expect(said).toContainText('There are conflicts to resolve');
+  await expect(said).not.toContainText('The next commit');
 });

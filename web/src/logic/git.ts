@@ -22,7 +22,7 @@ export function useGit(project: Project) {
 
   const say = (outcome: unknown, done: string) => {
     const stopped = (outcome as Outcome | undefined)?.result === 'conflicts';
-    notify({ tone: stopped ? 'attention' : 'ok', title: stopped ? t('operation.next_conflict') : done });
+    notify({ tone: stopped ? 'attention' : 'ok', title: stopped ? t('integrate.stopped') : done });
   };
   const act = (name: string, action: () => Promise<unknown>, done: string) =>
     run(name, () =>
