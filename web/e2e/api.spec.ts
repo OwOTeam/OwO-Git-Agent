@@ -1,27 +1,21 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { useBoard } from './api-board';
 import {
   useBranchRules,
-  useClaims,
   useFolders,
   useForecast,
   useHelpers,
   useIgnoreRules,
   useLeaks,
-  useLists,
-  useMarks,
-  useNames,
   useQueue,
   useSecretCheck,
   useSkillPack,
   useTasks,
-  useTrash,
-  useWork,
   type On,
 } from './api-parts';
 import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
-import { talk } from './talks';
 import { diverged, expect } from './world';
 
 // The service is the same for both interfaces, so once is enough.
@@ -172,26 +166,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   expect((await on('get', '/chats')).data).toEqual([]);
 
   await api.call('get', '/talk-sources');
-  await on('get', '/board');
-  talk(world, repo, 'a', { title: '[WIP] Greeting', request: 'Greet everybody', reply: 'Done.\n\nNot done yet:\n- Greet in German\n' });
-  talk(world, repo, 'b', { request: 'Greet nobody', rested: true });
-  await on('post', '/board/scan', {}, {});
-  await useTrash(on);
-  const board = await on('post', '/board/cards', {}, { title: 'Greet in French', note: '', stage: 'idea' });
-  const card = board.data.cards.find((item: { origin: string }) => item.origin === 'manual').id;
-  await on('put', '/board/cards/{card}', { card }, { title: 'Greet in French', note: 'later', stage: 'planned' });
-  await on('get', '/board/lookup', { text: 'greet everybody in German' });
-  await useMarks(on, card);
-  await useClaims(on, card);
-  await useWork(on);
-  await useNames(on, model);
-  model.reply = JSON.stringify({ overview: 'o', cards: [{ title: 't', note: 'n', stage: 'doing', conversations: [1], replaces: [1] }] });
-  await on('post', '/assist/board', {}, { language: 'en' });
-  model.reply = 'ok';
-  await on('delete', '/board/summary');
-  await useLists(on, repo);
-  await on('delete', '/board/cards/{card}', { card });
-  await on('post', '/board/cards/{card}/restore', { card });
+  await useBoard(on, world, repo, model);
   await on('post', '/fetch');
   await on('post', '/pull');
   await on('post', '/push', {}, { mode: 'normal' });

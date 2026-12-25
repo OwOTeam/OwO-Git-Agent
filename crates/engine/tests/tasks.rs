@@ -123,9 +123,8 @@ async fn asks_before_it_writes_and_goes_on_later() {
     )));
     let changes = all.workspace.task_changes(&all.id, &task.id).await.unwrap();
     assert_eq!(changes.files.len(), 1);
-    let diff = all
-        .workspace
-        .task_diff(&all.id, &task.id, &changes.now, "hello.txt", None);
+    let (own, now) = (&all.workspace, &changes.now);
+    let diff = own.task_diff(&all.id, &task.id, now, "hello.txt", None);
     assert_eq!(diff.await.unwrap().hunks.len(), 1);
 
     // The conversation goes on after the service was started again.
