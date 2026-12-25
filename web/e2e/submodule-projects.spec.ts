@@ -13,7 +13,8 @@ const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const short = (commit: string) => commit.slice(0, 8);
 /** In the list of conflicts. The sidebar can have a row with the same name. */
 const fileOf = (page: Page) => page.getByRole('tabpanel').getByRole('button', { name: /^libs\/图 标/ }).first();
-const noted = (repo: Repo) => repo.git('rev-parse', `:${PLACE}`);
+/** The commit in the index. During a conflict there is one for each side instead, and `rev-parse` would end the test. */
+const noted = (repo: Repo) => / (\w+) 0\t/.exec(repo.git('ls-files', '--stage', '--', PLACE))?.[1];
 
 test('a submodule can be opened like a project, below the one it belongs to', async ({ page, world, ui }) => {
   const { repo } = used(world);
