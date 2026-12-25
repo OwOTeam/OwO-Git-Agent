@@ -62,7 +62,7 @@ impl Workspace {
     }
 }
 
-fn reaches(played: &[Played], board: &Board) -> Vec<Reach> {
+pub(super) fn reaches(played: &[Played], board: &Board) -> Vec<Reach> {
     let mut reaches: Vec<Reach> = Vec::new();
     let mut places: BTreeMap<(&'static str, &str), usize> = BTreeMap::new();
     let mut real = RealFolders::default();

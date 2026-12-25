@@ -1,6 +1,6 @@
 //! The line as the interfaces show it.
 
-use owo_git_domain::queue::{Importance, Ticket, Who};
+use owo_git_domain::queue::{Importance, Run, Ticket, Who};
 use serde::Serialize;
 
 use super::{Line, now};
@@ -88,6 +88,12 @@ impl Line {
             places: queue.at_once.max(1),
             entries,
         })
+    }
+
+    /// Everything that ran since a moment, oldest first.
+    pub fn runs_since(&self, from: i64) -> Result<Vec<Run>> {
+        self.runs_of_all()
+            .between(from, now() + 1, |run: &Run| run.at)
     }
 
     pub fn set(&self, paused: bool, places: usize) -> Result<()> {

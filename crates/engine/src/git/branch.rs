@@ -1,5 +1,7 @@
 //! Branches and stashes.
 
+use std::collections::BTreeSet;
+
 use owo_git_domain::history::{
     BRANCH_FORMAT, Branch, STASH_FORMAT, Stash, parse_branches, parse_stashes,
 };
@@ -30,6 +32,14 @@ impl Git {
             "refs/remotes",
         ];
         Ok(parse_branches(&self.run(&args).await?))
+    }
+
+    /// Only the names of the branches that are here, which is fast.
+    pub async fn branch_names(&self) -> Result<BTreeSet<String>> {
+        let args = ["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"];
+        let names = self.run(&args).await?;
+        let names = String::from_utf8_lossy(&names);
+        Ok(names.lines().map(str::to_owned).collect())
     }
 
     /// Creates a branch and switches to it.

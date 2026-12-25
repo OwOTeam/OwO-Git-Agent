@@ -3,27 +3,12 @@
 
 mod common;
 
-use common::talks::{ago, answer, find, fixture, result, user};
+use common::talks::{answer, begin, find, fixture, notice, result, user};
 use owo_git_domain::board::Agent;
 use owo_git_domain::work::End;
 use owo_git_domain::work::apart::Tally;
 use owo_git_domain::work::category::Category;
 use serde_json::{Value, json};
-
-/// A command in the background, from its call to the answer that it runs.
-fn begin(at: i64, id: &str, command: &str, note: &str) -> [Value; 2] {
-    let input = json!({ "command": command, "description": note, "run_in_background": true });
-    let mut runs = result(at, id, "It runs in the background.");
-    runs["toolUseResult"] = json!({ "backgroundTaskId": format!("task-{id}") });
-    [answer(at, id, "Bash", input), runs]
-}
-
-fn notice(at: i64, id: &str, status: &str) -> Value {
-    let text = format!(
-        "<task-notification>\n<task-id>task-{id}</task-id>\n<status>{status}</status>\n</task-notification>"
-    );
-    json!({ "type": "queue-operation", "timestamp": ago(at), "content": text })
-}
 
 #[tokio::test]
 async fn lists_what_runs_in_the_background() {

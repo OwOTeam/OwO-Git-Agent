@@ -69,6 +69,22 @@ pub fn result(at: i64, id: &str, output: &str) -> Value {
     )
 }
 
+/// A command in the background, from its call to the answer that it runs.
+pub fn begin(at: i64, id: &str, command: &str, note: &str) -> [Value; 2] {
+    let input = json!({ "command": command, "description": note, "run_in_background": true });
+    let mut runs = result(at, id, "It runs in the background.");
+    runs["toolUseResult"] = json!({ "backgroundTaskId": format!("task-{id}") });
+    [answer(at, id, "Bash", input), runs]
+}
+
+/// What Claude Code writes when it has ended.
+pub fn notice(at: i64, id: &str, status: &str) -> Value {
+    let text = format!(
+        "<task-notification>\n<task-id>task-{id}</task-id>\n<status>{status}</status>\n</task-notification>"
+    );
+    json!({ "type": "queue-operation", "timestamp": ago(at), "content": text })
+}
+
 impl Fixture {
     pub fn write(&self, file: &Path, events: &[Value]) {
         let file = self.home.path().join("agents").join(file);

@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use owo_git_domain::board::Agent;
-use owo_git_engine::workspace::{Lately, Timeline, WorkPage, WorkView};
+use owo_git_engine::workspace::{DeskPage, DesksView, Lately, Timeline, WorkPage, WorkView};
 use serde::Deserialize;
 
 use super::{App, Reply, reply};
@@ -17,6 +17,8 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/board/work", get(list))
         .route("/projects/{id}/board/work/{agent}/{actor}", get(read))
         .route("/projects/{id}/board/timeline", get(timeline))
+        .route("/projects/{id}/board/desks", get(desks))
+        .route("/projects/{id}/board/desks/{agent}/{actor}", get(desk))
 }
 
 #[derive(Deserialize)]
@@ -40,6 +42,29 @@ async fn timeline(
     Query(which): Query<Which>,
 ) -> Reply<Timeline> {
     reply(app.workspace.timeline(&id, which.lately).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Since {
+    since: String,
+}
+
+async fn desks(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(from): Query<Since>,
+) -> Reply<DesksView> {
+    reply(app.workspace.desks(&id, &from.since).await?)
+}
+
+async fn desk(
+    State(app): State<App>,
+    Path((id, agent, actor)): Path<(String, Agent, String)>,
+    Query(from): Query<Since>,
+) -> Reply<DeskPage> {
+    let page = app.workspace.desk(&id, agent, &actor, &from.since);
+    reply(page.await?)
 }
 
 #[derive(Deserialize)]

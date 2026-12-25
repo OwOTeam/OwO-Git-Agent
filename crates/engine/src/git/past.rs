@@ -1,6 +1,8 @@
 //! Looks back: where a commit is, who wrote a line, what HEAD did, and how two
 //! branches differ.
 
+use std::collections::HashMap;
+
 use owo_git_domain::blame::{Blame, parse_blame};
 use owo_git_domain::contributors::{CONTRIBUTORS_FORMAT, Contributors, gather};
 use owo_git_domain::diff::{FileDiff, parse_diff};
@@ -8,6 +10,7 @@ use owo_git_domain::history::Commit;
 use owo_git_domain::labels::{LABEL_FORMAT, Label, parse_labels};
 use owo_git_domain::reflog::{REFLOG_FORMAT, Step, parse_reflog};
 use owo_git_domain::status::FileChange;
+use owo_git_domain::time::seconds;
 use serde::Serialize;
 
 use super::Git;
@@ -16,6 +19,8 @@ use crate::error::{EngineError, Result};
 
 const MAX_STEPS: &str = "--max-count=200";
 const MAX_COMMITS: u32 = 200;
+/// A branch can jump to something that has nothing to do with it.
+const MOST_NEW: &str = "--max-count=5000";
 /// A commit at the beginning of a project is in every branch.
 const MAX_BRANCHES: &str = "--count=200";
 
@@ -121,6 +126,55 @@ impl Git {
         // A long history takes a moment, and other requests go on meanwhile.
         let counted = tokio::task::spawn_blocking(move || gather(&output)).await;
         counted.map_err(|error| EngineError::new("io_failed", error.to_string()))
+    }
+
+    /// What happened to a branch since a moment: its steps, newest first and
+    /// with the one before, and the parents of every commit that is new since
+    /// then. Empty if there is no such branch, or nothing happened.
+    pub async fn moves(
+        &self,
+        branch: &str,
+        since: i64,
+    ) -> Result<(Vec<Step>, HashMap<String, Vec<String>>)> {
+        let name = format!("refs/heads/{branch}");
+        if self.resolve(&name).await.is_err() {
+            return Ok(Default::default());
+        }
+        let args = [
+            "reflog",
+            "show",
+            "-z",
+            "--date=unix",
+            MAX_STEPS,
+            REFLOG_FORMAT,
+            &name,
+        ];
+        let mut steps = parse_reflog(&self.run(&args).await?);
+        let is_new = |step: &Step| seconds(&step.date).is_some_and(|at| at >= since);
+        let new = steps.iter().take_while(|step| is_new(step)).count();
+        steps.truncate(new + 1);
+        let (Some(before), true) = (steps.get(new), new > 0) else {
+            return Ok(Default::default());
+        };
+        let mut wanted: Vec<&str> = steps[..new].iter().map(|step| &step.commit[..]).collect();
+        let before = format!("^{}", before.commit);
+        wanted.push(&before);
+        let args = [
+            "rev-list",
+            "--parents",
+            "--ignore-missing",
+            MOST_NEW,
+            "--stdin",
+        ];
+        let input = wanted.join("\n");
+        let output = self.run_with_input(&args, input.as_bytes()).await?;
+        let text = String::from_utf8_lossy(&output);
+        let lines = text.lines().filter_map(|line| {
+            let mut ids = line.split(' ').map(str::to_owned);
+            Some((ids.next()?, ids.collect()))
+        });
+        let parents = lines.collect();
+        Ok((steps, parents))
     }
 
     /// Where HEAD was before, newest first.
