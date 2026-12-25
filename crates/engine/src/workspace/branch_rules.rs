@@ -1,10 +1,11 @@
-//! What GitHub demands of a branch, from both kinds of protection. Nothing is
-//! changed there (ADR-0046).
+//! What GitHub demands of a branch, from both kinds of protection (ADR-0046).
+//! Changes are in `rule_changes`.
 
-use owo_git_domain::branch_rules::{Origin, Rule, RuleSet};
+use owo_git_domain::branch_rules::{Demand, Origin, Rule, RuleSet, repeated};
 use serde::Serialize;
 
 use super::Workspace;
+use super::kept_rules::KeptRules;
 use crate::error::{EngineError, Result};
 use crate::github::{ActiveSet, GitHub, Place, Protected, RestingSet};
 
@@ -42,6 +43,10 @@ pub struct BranchRules {
     pub older: OlderView,
     /// Rulesets of the repository that stop nothing at the moment.
     pub resting: Vec<RestingSet>,
+    /// What both kinds demand. It would still count without the older one.
+    pub repeated: Vec<Demand>,
+    /// Rulesets that were deleted here and can be made again.
+    pub removed: Vec<KeptRules>,
     /// The account may change the rules of the repository.
     pub manages: bool,
     pub pages: RulePages,
@@ -94,8 +99,16 @@ impl Workspace {
         )?;
         let repository = format!("https://github.com/{}/{}", place.0, place.1);
         let settings = if applied.manages { "/settings" } else { "" };
+        let older = applied.older.set.as_ref();
+        let repeated = older.map(|older| repeated(older, &applied.sets));
+        let removed = match applied.manages {
+            true => self.removed_rules(id),
+            false => Vec::new(),
+        };
         Ok(BranchRules {
             branch: branch.to_owned(),
+            repeated: repeated.unwrap_or_default(),
+            removed,
             sets: applied.sets,
             older: applied.older,
             resting,
@@ -151,6 +164,7 @@ fn ruleset(place: &Place, set: ActiveSet, manages: bool) -> RuleSet {
         exception: set.exception,
     });
     RuleSet {
+        id: Some(set.id),
         origin: set.origin,
         owner: set.owner,
         name: set.name,
@@ -173,6 +187,7 @@ fn older(place: &Place, protected: Protected, no_rulesets: bool) -> OlderView {
     OlderView {
         sight: if found.whole { Sight::All } else { Sight::Part },
         set: Some(RuleSet {
+            id: None,
             origin: Origin::Older,
             owner: String::new(),
             name: found.pattern,

@@ -7,6 +7,7 @@ fn set(rules: &[(Demand, Exception)]) -> Vec<RuleSet> {
         exception: *exception,
     });
     vec![RuleSet {
+        id: None,
         origin: Origin::Repository,
         owner: String::new(),
         name: "Keep main".to_owned(),

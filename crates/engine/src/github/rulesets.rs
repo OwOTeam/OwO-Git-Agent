@@ -13,7 +13,10 @@ use crate::error::{EngineError, Result};
 const AT_ONCE: usize = 100;
 const MOST_PAGES: u32 = 10;
 /// Options of a pull request that have words in this program.
-const KNOWN_OPTIONS: [&str; 6] = [
+const KNOWN_OPTIONS: [&str; 7] = [
+    // Only about pull requests that Copilot opens on its own. GitHub switches
+    // it on by itself, so every rule would seem to have something special.
+    "require_extra_approval_for_unattributed_changes",
     "allowed_merge_methods",
     "dismiss_stale_reviews_on_push",
     "require_code_owner_review",
@@ -48,6 +51,7 @@ pub enum Rest {
 /// A ruleset that stops nothing at the moment.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RestingSet {
+    pub id: u64,
     pub name: String,
     pub rest: Rest,
     pub origin: Origin,
@@ -132,6 +136,7 @@ impl GitHub {
                 number(&set["id"])
             );
             Some(RestingSet {
+                id: number(&set["id"]),
                 name: text(&set["name"]),
                 rest,
                 origin,
@@ -204,7 +209,7 @@ pub(super) fn page(set: &Value) -> Option<String> {
     page.starts_with("https://github.com/").then_some(page)
 }
 
-fn demands(rule: &Value) -> Vec<Demand> {
+pub(super) fn demands(rule: &Value) -> Vec<Demand> {
     let options = &rule["parameters"];
     let words = |name: &str| list(&options[name], text);
     // Lists of objects, of which one field is worth showing.

@@ -220,6 +220,11 @@ pub(super) const CODES: &[Code] = &[
         "This is no picture, or it is too large",
     ),
     code(
+        40_900,
+        "branch_rules_no_right",
+        "The account or its token may not change the rules on GitHub",
+    ),
+    code(
         40_901,
         "branch_rules_plan",
         "The plan on GitHub does not include rules for branches",

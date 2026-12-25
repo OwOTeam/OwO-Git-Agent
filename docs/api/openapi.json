@@ -10423,6 +10423,166 @@
     }
    }
   },
+  "/projects/{id}/github/branch-rules/form": {
+   "get": {
+    "summary": "What can be changed of a ruleset, or a proposal for a new one. Only reads",
+    "operationId": "getRulesForm",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "branch",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "set",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Without it, a new one is proposed"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RulesForm"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/branch-rules/preview": {
+   "post": {
+    "summary": "What a change to a ruleset would do to the branch. Changes nothing",
+    "operationId": "previewRules",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "branch",
+         "plan"
+        ],
+        "properties": {
+         "branch": {
+          "type": "string"
+         },
+         "plan": {
+          "$ref": "#/components/schemas/RulesPlan"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RulesPreview"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/github/branch-rules/change": {
+   "post": {
+    "summary": "Makes, changes, switches or deletes a ruleset on GitHub. For everybody",
+    "operationId": "changeRules",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "branch",
+         "plan",
+         "seen"
+        ],
+        "properties": {
+         "branch": {
+          "type": "string"
+         },
+         "plan": {
+          "$ref": "#/components/schemas/RulesPlan"
+         },
+         "seen": {
+          "type": "string",
+          "description": "From the preview. Refused with `branch_rules_changed` if something is different by now"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RulesDone"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/github/protected-branches": {
    "get": {
     "summary": "Names of all protected branches, whatever protects them",
@@ -27454,6 +27614,7 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
+     "id",
      "origin",
      "owner",
      "name",
@@ -27461,6 +27622,17 @@
      "rules"
     ],
     "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "description": "Null for the older protection"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "origin": {
       "enum": [
        "repository",
@@ -27498,6 +27670,8 @@
      "sets",
      "older",
      "resting",
+     "repeated",
+     "removed",
      "manages",
      "pages"
     ],
@@ -27548,6 +27722,7 @@
        "type": "object",
        "additionalProperties": false,
        "required": [
+        "id",
         "name",
         "rest",
         "origin",
@@ -27555,6 +27730,9 @@
         "page"
        ],
        "properties": {
+        "id": {
+         "type": "integer"
+        },
         "name": {
          "type": "string"
         },
@@ -27581,6 +27759,20 @@
       },
       "description": "Rulesets that stop nothing at the moment"
      },
+     "repeated": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RuleDemand"
+      },
+      "description": "What the older protection demands although a ruleset demands it as well"
+     },
+     "removed": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/KeptRules"
+      },
+      "description": "Deleted here. The newest first"
+     },
      "manages": {
       "type": "boolean",
       "description": "The account may change the rules of the repository"
@@ -27603,6 +27795,762 @@
      }
     },
     "description": "What GitHub demands of a branch, from both kinds of protection"
+   },
+   "RuleDemand": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "enum": [
+         "no_force_push",
+         "no_deletion",
+         "no_creation",
+         "no_update",
+         "chosen_people",
+         "locked",
+         "no_merge_commits",
+         "signatures",
+         "conversations",
+         "merge_queue",
+         "quality",
+         "coverage",
+         "licenses",
+         "copilot_review",
+         "for_tags"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "approvals",
+       "code_owners",
+       "last_push",
+       "again",
+       "more"
+      ],
+      "properties": {
+       "kind": {
+        "const": "pull_request"
+       },
+       "approvals": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "code_owners": {
+        "type": "boolean"
+       },
+       "last_push": {
+        "type": "boolean"
+       },
+       "again": {
+        "type": "boolean",
+        "description": "New commits make an approval void"
+       },
+       "more": {
+        "type": "boolean",
+        "description": "There are options that this program has no words for"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "ways"
+      ],
+      "properties": {
+       "kind": {
+        "const": "merge_ways"
+       },
+       "ways": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "names",
+       "up_to_date",
+       "not_for_new"
+      ],
+      "properties": {
+       "kind": {
+        "const": "checks"
+       },
+       "names": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "up_to_date": {
+        "type": "boolean"
+       },
+       "not_for_new": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "places"
+      ],
+      "properties": {
+       "kind": {
+        "const": "deployments"
+       },
+       "places": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "files"
+      ],
+      "properties": {
+       "kind": {
+        "const": "workflows"
+       },
+       "files": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "tools"
+      ],
+      "properties": {
+       "kind": {
+        "const": "scans"
+       },
+       "tools": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "of",
+       "how",
+       "text",
+       "not"
+      ],
+      "properties": {
+       "kind": {
+        "const": "pattern"
+       },
+       "of": {
+        "enum": [
+         "message",
+         "author",
+         "committer",
+         "branch"
+        ]
+       },
+       "how": {
+        "enum": [
+         "starts_with",
+         "ends_with",
+         "contains",
+         "regex"
+        ]
+       },
+       "text": {
+        "type": "string"
+       },
+       "not": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "list"
+      ],
+      "properties": {
+       "kind": {
+        "const": "paths"
+       },
+       "list": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "most"
+      ],
+      "properties": {
+       "kind": {
+        "const": "path_length"
+       },
+       "most": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "list"
+      ],
+      "properties": {
+       "kind": {
+        "const": "extensions"
+       },
+       "list": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "most"
+      ],
+      "properties": {
+       "kind": {
+        "const": "file_size"
+       },
+       "most": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "In megabytes"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "name"
+      ],
+      "properties": {
+       "kind": {
+        "const": "unknown"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "description": "Never left out: it can stop a push as well"
+     }
+    ],
+    "description": "A rule without saying whom it is for"
+   },
+   "RuleWish": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "no_force_push",
+     "no_deletion",
+     "pull_request",
+     "approvals",
+     "conversations",
+     "checks",
+     "signatures",
+     "no_merge_commits"
+    ],
+    "properties": {
+     "no_force_push": {
+      "type": "boolean"
+     },
+     "no_deletion": {
+      "type": "boolean"
+     },
+     "pull_request": {
+      "type": "boolean",
+      "description": "Changes only through pull requests"
+     },
+     "approvals": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+     },
+     "conversations": {
+      "type": "boolean",
+      "description": "All of them have to be resolved"
+     },
+     "checks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the checks that have to pass"
+     },
+     "signatures": {
+      "type": "boolean"
+     },
+     "no_merge_commits": {
+      "type": "boolean"
+     }
+    },
+    "description": "The rules that can be changed here"
+   },
+   "KeptRules": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "key",
+     "name",
+     "at"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "description": "A ruleset that was deleted here and can be made again"
+   },
+   "RulesForm": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "set",
+     "name",
+     "wish",
+     "admins",
+     "others",
+     "more_exceptions",
+     "branches",
+     "names",
+     "checks"
+    ],
+    "properties": {
+     "set": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "description": "Null for a new one"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "wish": {
+      "$ref": "#/components/schemas/RuleWish"
+     },
+     "admins": {
+      "type": "boolean",
+      "description": "Administrators of the repository may do it anyway"
+     },
+     "others": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RuleDemand"
+      },
+      "description": "Rules that cannot be changed here and stay as they are"
+     },
+     "more_exceptions": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People, teams and apps that may do it anyway. They stay"
+     },
+     "branches": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Patterns such as `refs/heads/main` or `~DEFAULT_BRANCH`"
+     },
+     "names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Taken by other rulesets"
+     },
+     "checks": {
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Checks that have run lately. Null if nobody knows"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "description": "What a ruleset says now, or a proposal for a new one"
+   },
+   "RulesPlan": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "name",
+       "wish",
+       "admins"
+      ],
+      "properties": {
+       "does": {
+        "const": "create"
+       },
+       "name": {
+        "type": "string"
+       },
+       "wish": {
+        "$ref": "#/components/schemas/RuleWish"
+       },
+       "admins": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "set",
+       "name",
+       "wish",
+       "admins"
+      ],
+      "properties": {
+       "does": {
+        "const": "change"
+       },
+       "set": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "wish": {
+        "$ref": "#/components/schemas/RuleWish"
+       },
+       "admins": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "set",
+       "on"
+      ],
+      "properties": {
+       "does": {
+        "const": "switch"
+       },
+       "set": {
+        "type": "integer"
+       },
+       "on": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "set"
+      ],
+      "properties": {
+       "does": {
+        "const": "delete"
+       },
+       "set": {
+        "type": "integer"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "kept"
+      ],
+      "properties": {
+       "does": {
+        "const": "restore"
+       },
+       "kept": {
+        "type": "string",
+        "description": "The key of what was kept before a change"
+       }
+      }
+     }
+    ],
+    "description": "What to do with a ruleset"
+   },
+   "RuleStanding": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "wish",
+     "admins",
+     "on"
+    ],
+    "properties": {
+     "wish": {
+      "$ref": "#/components/schemas/RuleWish"
+     },
+     "admins": {
+      "type": "boolean"
+     },
+     "on": {
+      "type": "boolean",
+      "description": "The ruleset counts at all"
+     }
+    },
+    "description": "What counts for the branch, from all rules together"
+   },
+   "RuleWarning": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "approvals"
+      ],
+      "properties": {
+       "kind": {
+        "const": "alone"
+       },
+       "approvals": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "description": "Too few people can push for so many approvals, and nobody can approve their own pull request"
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "const": "unsigned"
+       }
+      },
+      "description": "Commits of this project are not signed now"
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "names"
+      ],
+      "properties": {
+       "kind": {
+        "const": "never_ran"
+       },
+       "names": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Checks that have not run lately"
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "const": "private"
+       }
+      },
+      "description": "GitHub may not follow rules in private repositories without a paid plan"
+     }
+    ]
+   },
+   "RulesPreview": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "seen",
+     "name",
+     "before",
+     "after",
+     "branches",
+     "except",
+     "others",
+     "more_exceptions",
+     "warnings",
+     "nothing"
+    ],
+    "properties": {
+     "seen": {
+      "type": "string",
+      "description": "Goes along with the change. It is another one as soon as something is different on GitHub"
+     },
+     "name": {
+      "type": "string"
+     },
+     "before": {
+      "$ref": "#/components/schemas/RuleStanding"
+     },
+     "after": {
+      "$ref": "#/components/schemas/RuleStanding"
+     },
+     "branches": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "except": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "others": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RuleDemand"
+      },
+      "description": "Rules that stay as they are or, with `delete`, go as well"
+     },
+     "more_exceptions": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RuleWarning"
+      }
+     },
+     "nothing": {
+      "type": "boolean",
+      "description": "There is nothing to change"
+     }
+    },
+    "description": "Both states, side by side"
+   },
+   "RulesDone": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "set",
+     "works",
+     "as_shown",
+     "kept"
+    ],
+    "properties": {
+     "set": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "description": "The number of the ruleset. Null if it was deleted"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "works": {
+      "type": "boolean",
+      "description": "GitHub follows it for this branch or, if it was switched off, no longer does"
+     },
+     "as_shown": {
+      "type": "boolean",
+      "description": "GitHub keeps exactly what the preview has shown"
+     },
+     "kept": {
+      "anyOf": [
+       {
+        "type": "string",
+        "description": "With this key, it can be put back as it was"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
    },
    "ProtectedBranches": {
     "type": "object",

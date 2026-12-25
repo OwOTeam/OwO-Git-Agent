@@ -224,11 +224,16 @@ mod tests {
             remote: \n\
             remote: - Cannot force-push to this branch\n\
             remote: \n\
+            remote: - Commits must have verified signatures.\n\
+            remote:   Found 1 violation:\n\
+            remote: \n\
+            remote:   c0ffee\n\
+            remote: \n\
             To github.com:ann/shop.git\n \
             ! [remote rejected] main -> main (push declined due to repository rule violations)\n\
             error: failed to push some refs to 'github.com:ann/shop.git'";
-        let reasons =
-            "Changes must be made through a pull request.\nCannot force-push to this branch";
+        let reasons = "Changes must be made through a pull request.\n\
+            Cannot force-push to this branch\nCommits must have verified signatures.";
         assert_eq!(told(rulesets), ("git_push_rules", reasons.to_owned()));
 
         let older = "remote: error: GH006: Protected branch update failed for refs/heads/secrets.\n\
@@ -236,6 +241,12 @@ mod tests {
             ! [remote rejected] secrets -> secrets (protected branch hook declined)";
         let reason = "Changes have been requested.".to_owned();
         assert_eq!(told(older), ("git_push_rules", reason));
+
+        let list = "remote: error: GH006: Protected branch update failed for refs/heads/main.\n\
+            remote: \n\
+            remote: - 2 of 2 required status checks are expected.";
+        let reason = "2 of 2 required status checks are expected.".to_owned();
+        assert_eq!(told(list), ("git_push_rules", reason));
 
         let short = "remote: error: GH006: Protected branch update failed for refs/heads/main.";
         assert!(told(short).1.contains("refs/heads/main"));

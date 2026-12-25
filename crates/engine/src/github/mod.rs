@@ -11,6 +11,8 @@ mod pulls;
 mod readme;
 mod releases;
 mod repos;
+mod ruleset_body;
+mod ruleset_change;
 mod rulesets;
 mod standing;
 mod tag_rules;
@@ -37,6 +39,9 @@ pub use releases::{Asset, Release, ReleaseNotes, ReleasePage, ReleaseText};
 pub use repos::{NewRepository, Owner, Repository};
 /// What an uploaded file is passed on as.
 pub use reqwest::Body;
+pub use ruleset_body::{
+    Said, change, holds, new as new_ruleset, read as read_ruleset, whole, with,
+};
 pub use rulesets::{ActiveSet, Rest, RestingSet};
 pub use standing::{Relation, Standing};
 
@@ -153,6 +158,12 @@ async fn refusal(response: Response) -> EngineError {
         .get("x-ratelimit-remaining")
         .is_some_and(|left| left == "0");
     let wait = headers.contains_key("retry-after");
+    // What a token would have to be allowed.
+    let needed = headers.get("x-accepted-github-permissions");
+    let needed = needed
+        .filter(|_| status == 403)
+        .and_then(|it| it.to_str().ok());
+    let needed = needed.map(str::to_owned);
     let answer: Value = response.json().await.unwrap_or_default();
     let message = text(&answer["message"]);
     // MATCHED: "You have exceeded a secondary rate limit."
@@ -169,6 +180,9 @@ async fn refusal(response: Response) -> EngineError {
         _ => "github_failed",
     };
     let mut reasons = vec![format!("{status} {message}")];
+    if let Some(needed) = needed {
+        reasons.push(format!("needs {needed}"));
+    }
     for error in answer["errors"].as_array().into_iter().flatten() {
         // Some are sentences, some name a field.
         let field = [&error["field"], &error["code"]].map(text).join(" ");

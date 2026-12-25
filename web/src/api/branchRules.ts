@@ -60,6 +60,8 @@ export type RuleOrigin = 'repository' | 'organization' | 'enterprise' | 'older';
 
 /** Rules that were set up together. */
 export interface RuleSet {
+  /** Its number on GitHub. The older protection has none. */
+  id: number | null;
   origin: RuleOrigin;
   /** The organization or enterprise. Empty for the repository itself. */
   owner: string;
@@ -69,6 +71,7 @@ export interface RuleSet {
 }
 
 export interface RestingRuleSet {
+  id: number;
   name: string;
   rest: 'off' | 'trial';
   origin: RuleOrigin;
@@ -86,6 +89,10 @@ export interface BranchRules {
     set: RuleSet | null;
   };
   resting: RestingRuleSet[];
+  /** What the older protection demands although a ruleset demands it as well. */
+  repeated: Demand[];
+  /** Deleted here, and can be made again. */
+  removed: KeptRules[];
   /** The account may change the rules of the repository. */
   manages: boolean;
   pages: { rulesets: string; older: string };
@@ -132,4 +139,86 @@ export interface RulesAfter {
   /** Also for a fast-forward. */
   merge: Obstacle[];
   rebase: Obstacle[];
+}
+
+/** The rules that can be changed here. */
+export interface RuleWish {
+  no_force_push: boolean;
+  no_deletion: boolean;
+  pull_request: boolean;
+  approvals: number;
+  conversations: boolean;
+  checks: string[];
+  signatures: boolean;
+  no_merge_commits: boolean;
+}
+
+export interface KeptRules {
+  key: string;
+  name: string;
+  at: string;
+}
+
+export interface RulesForm {
+  /** Null for a new one. */
+  set: number | null;
+  name: string;
+  wish: RuleWish;
+  /** The administrators of the repository may do it anyway. */
+  admins: boolean;
+  /** Rules that stay as they are. */
+  others: Demand[];
+  more_exceptions: number;
+  branches: string[];
+  /** Taken by other rulesets. */
+  names: string[];
+  /** Checks that have run lately. Null if nobody knows. */
+  checks: string[] | null;
+}
+
+export type RulesPlan =
+  | { does: 'create'; name: string; wish: RuleWish; admins: boolean }
+  | { does: 'change'; set: number; name: string; wish: RuleWish; admins: boolean }
+  | { does: 'switch'; set: number; on: boolean }
+  | { does: 'delete'; set: number }
+  /** Puts back what was changed or deleted here. */
+  | { does: 'restore'; kept: string };
+
+/** What counts for the branch, from all rules together. */
+export interface RuleStanding {
+  wish: RuleWish;
+  /** Administrators may do it anyway, as far as this ruleset is concerned. */
+  admins: boolean;
+  /** This ruleset counts at all. */
+  on: boolean;
+}
+
+export type RuleWarning =
+  /** Nobody can approve a pull request of their own. */
+  | { kind: 'alone'; approvals: number }
+  | { kind: 'unsigned' }
+  | { kind: 'never_ran'; names: string[] }
+  | { kind: 'private' };
+
+export interface RulesPreview {
+  seen: string;
+  name: string;
+  before: RuleStanding;
+  after: RuleStanding;
+  /** Patterns such as `refs/heads/main` or `~DEFAULT_BRANCH`. */
+  branches: string[];
+  except: string[];
+  others: Demand[];
+  more_exceptions: number;
+  warnings: RuleWarning[];
+  nothing: boolean;
+}
+
+export interface RulesDone {
+  set: number | null;
+  /** GitHub follows it for this branch. */
+  works: boolean;
+  /** GitHub keeps exactly what the preview has shown. */
+  as_shown: boolean;
+  kept: string | null;
 }

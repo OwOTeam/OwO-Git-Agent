@@ -206,6 +206,7 @@ fn known(rules: Option<Applied>) -> (Told, Vec<RuleSet>) {
         true => set,
         // Only administrators can open the settings.
         false => RuleSet {
+            id: None,
             page: String::new(),
             ..set
         },

@@ -7,12 +7,16 @@ mod ahead;
 mod ahead_tests;
 mod name_pattern;
 mod older;
+mod overlap;
+mod wish;
 
 use serde::Serialize;
 
 pub use ahead::{Arrival, Candidate, Obstacle, Verdict, before_merge, before_push};
 pub use name_pattern::fits;
 pub use older::{Account, Older};
+pub use overlap::repeated;
+pub use wish::{MOST_APPROVALS, Surroundings, Warning, Wish, can_change, warnings};
 
 /// One thing that is demanded or forbidden.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -169,6 +173,8 @@ pub enum Origin {
 /// Rules that were set up together: a ruleset, or the older protection.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RuleSet {
+    /// Its number on GitHub. The older protection has none.
+    pub id: Option<u64>,
     pub origin: Origin,
     /// The organization or enterprise. Empty for the repository itself.
     pub owner: String,

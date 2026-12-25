@@ -27,6 +27,7 @@ fn ruleset(place: &Place, set: &Value) -> RuleSet {
         format!("https://github.com/{}/{}/rules/{id}", place.0, place.1)
     };
     RuleSet {
+        id: None,
         origin,
         owner,
         name: text(&set["name"]),
