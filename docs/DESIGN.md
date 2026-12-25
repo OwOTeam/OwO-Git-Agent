@@ -1525,7 +1525,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **时限按墙上的钟算**（`Deadline`）：电脑睡眠时程序自己的钟会停，所以两个钟哪个先到算哪个。
 - **在哪个文件夹执行**：智能体可以用 `inside` 说明，不说就是它启动时所在的文件夹。`checkout -- .` 只影响那个文件夹，弹窗里写明是哪个。
 - **看不见的字符要看得见**（`domain/hidden.rs`）：命令、文件名、分支名和提交标题里改变方向的、没有形状的和控制字符，显示成 `⟨U+202E⟩` 这样。任务和“问 AI”的预演也一样。
-- **等多久**（`domain/requests.rs` 的 `patience`）：智能体自己的时限减 10 秒，最多 10 分钟。Claude Code 约 30 分钟没有动静才断，所以等满 10 分钟；Codex 读它的设置；不认识的按 60 秒算。
+- **等多久**（`domain/requests.rs` 的 `patience`）：智能体自己的时限减 10 秒，最多 10 分钟。Claude Code 约 30 分钟没有动静才断，所以等满 10 分钟；Codex 读它的设置，没设就按文档的 60 秒算；不认识的也按 60 秒。
 - **Codex 的时限**（`workspace/connect.rs`）：接上时把我们那一段的 `tool_timeout_sec` 设成 600，别的一个字都不动。读不懂就不写；写完用 `codex mcp get --json` 核对，读不出就恢复原文，接上仍然算成功。以前接上的不自动改，只提示并给一个按钮。
 - **能收回**：`bridge.rs` 同时处理几条消息，收到 `notifications/cancelled` 或智能体关闭时断开那一次请求。外部智能体的 `/mcp` 请求断开就停（`finish_changes` 不管它），已经开始的 Git 另有任务，不会中断。
 - **同时的数量**：一个对话一个，全部最多 5 个。从本程序派出去的任务没有这个工具，它们有自己的预演（5.43）。
@@ -1535,6 +1535,26 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **看得见的窗口**每 3 秒问一次有没有新的申请。藏在后台的窗口改用 `GET /agents/requests?after=`，由服务在有变化时马上回答，最长 25 秒一轮，因为浏览器会放慢后台的定时器。藏起来的浏览器标签页不问，它也发不了通知。
 - **系统通知**只写智能体、哪种操作和项目，不写命令。没有窗口在看时，由服务在 8 秒后显示，点它打不开申请。
 - 申请和结局记在 5.74 的清单里，每个一行，不记命令。
+
+**智能体自己等多久**（2026-12-25 核对，Claude Code 2.1.358，Codex 0.169.0 和当天的主干）。官方文档没写的，Codex 看公开的源码，Claude Code 的源码不公开，写“没有写”。
+
+| 问题 | Claude Code | Codex |
+| --- | --- | --- |
+| 默认时限 | 整个调用约 28 小时；本机的服务器 30 分钟没有回答也没有进度就中止 | 文档写 60 秒，源码是 300 秒（`DEFAULT_TOOL_TIMEOUT`） |
+| 在哪里改 | 每个服务器的 `timeout`，或环境变量 `MCP_TOOL_TIMEOUT`、`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`，单位都是毫秒 | 每个服务器的 `tool_timeout_sec`，单位是秒 |
+| 能不能按工具设 | 没有写，只有按服务器 | 不能。每个工具只能设 `approval_mode` 和 `output_token_limit` |
+| 超时后发不发 `notifications/cancelled` | **没有写** | 文档没写；源码里会发，等待的一方一放弃就发 |
+| 进度通知能不能延长 | 只重置“没有动静”的 30 分钟，不延长 `timeout` 和总时限 | 文档没写；源码里只记日志，不延长 |
+| 另外 | 主对话里超过 2 分钟转到后台，继续等。从 `/tasks` 停掉后 Claude 收不到结果，但“服务器可能仍会做完” | 等用户填写 MCP 表单（elicitation）时，时限暂停计算 |
+
+MCP 规范只说超时后“应当”取消那个请求，不是必须。所以不能指望对方一定告诉我们，我们自己的时限要先到。
+
+来源：
+
+- Claude Code：[MCP](https://code.claude.com/docs/en/mcp) 的“Time limits on MCP tool calls”和“Automatic backgrounding of long tool calls”，[环境变量](https://code.claude.com/docs/en/env-vars)
+- Codex 的文档：[MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) 的“Other configuration options”，[配置参考](https://learn.chatgpt.com/docs/config-file/config-reference)
+- Codex 的源码（0.169.0）：[默认时限](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/codex-mcp/src/rmcp_client.rs)，[怎么计时](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/rmcp-client/src/rmcp_client.rs)（`active_time_timeout`），[取消](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/rmcp-client/src/request_cancellation.rs)，[进度](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/rmcp-client/src/logging_client_handler.rs)（`on_progress`）
+- MCP 规范 2026-07-28：[取消和时限](https://modelcontextprotocol.io/specification/2026-07-28/basic/utilities/cancellation)
 
 ## 6. 数据
 
@@ -1675,7 +1695,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - “问 AI”的工具用本机的 Qwen3.5-9B 实际试过；Claude、OpenAI 和 DeepSeek 只用替身测试过。ChatGPT 用真实的 Pro 账号登录成功过（2026-12-25），提问和从 Codex 查剩余额度还没有用真实的同一个账号核对过。
 - MCP 服务器只支持令牌，不支持网页登录。
 - 外部智能体的名字是它自己报的，没法核实。清单只看得到通过 `owo-git-agent mcp` 做的事。“暂停”挡住的是这些工具，挡不住它在自己的终端里直接读文件或运行 Git。任务里的 Codex 会不会把环境变量传给用户自己接上的 MCP 服务器没有验证过；不传的话，同一个任务也会出现在清单里。
-- 申请 Git 操作（5.77）只用替身试过。没有用真的 Claude Code 和 Codex 核对：Codex 设了 600 秒后是不是真等那么久，超时后会不会发“取消”，确认方式设成 `writes` 时会不会再问一遍。按名字停掉的智能体改名就能绕过。没有窗口时的系统通知点了打不开申请。
+- 申请 Git 操作（5.77）只用替身试过。没有用真的 Claude Code 和 Codex 跑过。时限按文档和 Codex 的源码核对过（5.77 末尾）；Claude Code 超时或被停掉后会不会发“取消”，官方没有写。用户自己把 Claude Code 的时限调到 10 分钟以下时，它会比我们先放弃，而我们不知道。Codex 的确认方式设成 `writes` 时，会先由它自己再问一遍，因为这个工具不是只读的。按名字停掉的智能体改名就能绕过。没有窗口时的系统通知点了打不开申请。
 - 智能体任务只在 Linux 上实际运行过。Codex 用真实账号试过手动模式；Claude Code 用真程序加本地假模型试过四种模式，它的自动审查、额度和真实账号都没有验证。
 - 历史里的密钥只查本机有的内容：远程上已经删除的分支、没有获取的提交、别人的 fork、GitHub 的拉取请求和 wiki 都查不到。没有窗口时的系统通知只在 Linux 上试过，Windows 和 macOS 的没有实际运行过。
 - 自己的操作在演练和执行之间，如果只是一个本来就改过的文件又变了，不会重新演练。文件太多的项目不演练，只有普通的确认框。
