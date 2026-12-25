@@ -80,7 +80,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /projects` | `{ projects, sublime_merge }` |
+| `GET /projects` | `{ projects, trees, sublime_merge }`。`trees` 是这些项目的其他工作目录（worktree）：`{ parent, project, branch, task }`，`project.id` 能用在所有 `/projects/{id}` 的接口里，但它不在项目列表中 |
 | `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error }]` |
 | `GET /projects/summaries` | 所有项目的状态摘要 |
 | `GET /projects/standings` | GitHub 上的项目：公开或私有、所有者、`relation`（`own`、`organization`、`external` 或 `null`）、`fork_of`。没有登录时是空列表 |
@@ -143,6 +143,14 @@
 | `GET /contributors` | `{ people, others, commits }`，每个人带每周的数字，最多 100 人 |
 | `GET /storage` | 重新统计占用的空间：总量、按 Git 的四种身份、所在磁盘、最大的 50 个文件、同一仓库的其他工作树、第一层文件夹 |
 | `GET /storage/folder?path=` | 上次统计时某个文件夹里的内容，最多 40 项，其余合计 |
+| `GET /trees` | 同一仓库的全部工作目录，主文件夹在最前：路径、分支、改动的文件数、锁定的原因、是不是任务建的、文件夹还在不在 |
+| `POST /trees` | `{ folder, start }` → 新的工作目录。`start` 是 `{ of: "branch", name, remote }`、`{ of: "new", name, start }` 或 `{ of: "commit", commit }` |
+| `GET /trees/suggestion?branch=` | `{ folder }`：主文件夹旁边一个还不存在的位置 |
+| `GET /trees/{tree}/size` | `{ size, ignored }`，每次重新统计 |
+| `GET /trees/{tree}/farewell` | 删除它会丢掉什么：改动、不在任何分支里的提交、忽略的文件（最多 200 个）、子模块的历史、里面的其他仓库。不改动任何东西 |
+| `POST /trees/{tree}/delete` | 删除这个文件夹，分支留着；改动和不在分支里的提交先存进备份。请求头 `X-Rehearsed` 带上 `farewell` 给的 `seen` |
+| `PUT /trees/{tree}/lock` | `{ reason }`：锁定，原因可以为空；`null` 解除锁定 |
+| `POST /trees/forget` | `{ trees }`：清理文件夹已经不在的记录。还在的和锁定的不动 |
 | `GET /compare?from&to` | `{ ahead, behind, commits, files }`，从 `from` 的角度看 `to` 多了什么 |
 | `GET /compare/diff?from&to&path&old_path` | 其中一个文件的差异 |
 | `POST /pick`、`POST /revert` | `{ commit }` → `{ result }` |

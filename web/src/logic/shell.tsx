@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, follow, toApiError, type ApiError } from '../api/client';
 import type { Forecast } from '../api/forecast';
+import type { Tree } from '../api/trees';
 import type { AssistEvent, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
 import { inTurn } from '../lib/inTurn';
@@ -211,8 +212,10 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
     async (project, change) => {
       await inTurn(async () => {
         // What is on screen can be older, for example right after another answer.
-        const { projects } = await api.get<{ projects: Project[] }>('/projects');
-        const now = projects.find(({ id }) => id === project.id) ?? project;
+        const { projects, trees } = await api.get<{ projects: Project[]; trees: Tree[] }>('/projects');
+        // A further folder has the settings of its project, and is not on the list itself.
+        const all = [...projects, ...trees.map((tree) => tree.project)];
+        const now = all.find(({ id }) => id === project.id) ?? project;
         await api.put(`/projects/${project.id}`, { ...now, ...change });
       });
       await onProjectChanged();

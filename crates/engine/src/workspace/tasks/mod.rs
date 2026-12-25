@@ -29,7 +29,7 @@ use super::board::{fingerprint_now, now};
 use super::{Workspace, lock};
 use crate::agents::{self, Order};
 use crate::error::{EngineError, Result};
-use crate::git::Git;
+use crate::git::{Git, Start};
 use crate::store::Home;
 
 const MOST_LETTERS: usize = 200_000;
@@ -152,7 +152,8 @@ impl Workspace {
 
     pub async fn begin_task(self: &Arc<Self>, id: &str, new: NewTask) -> Result<Task> {
         let text = checked(&new.text)?;
-        let repo = self.repo(id)?;
+        let repo = self.project(id)?;
+        let id = repo.id.as_str();
         self.may_see(&repo, new.agent)?;
         if new.check.as_ref().is_some_and(|check| !check.is_valid()) {
             return Err(EngineError::new("bad_request", "check"));
@@ -169,7 +170,11 @@ impl Workspace {
                 folder: self.tasks.trees.join(&repo.id).join(short),
                 branch: branch(&title, &task_id),
             };
-            git.add_worktree(&tree.folder, &tree.branch).await?;
+            let start = Start::New {
+                name: tree.branch.clone(),
+                start: None,
+            };
+            git.add_worktree(&tree.folder, &start).await?;
             self.link_skill_pack(&repo, &tree.folder).await;
             Some(tree)
         } else {
@@ -185,7 +190,6 @@ impl Workspace {
                 return Err(error);
             }
         };
-        drop(guard);
         let task = Task {
             id: task_id.clone(),
             title,
@@ -206,6 +210,8 @@ impl Workspace {
             tries: 0,
         };
         let live = Arc::new(Live::new(task, &self.task_folder(id)?)?);
+        // From here on, the notes say that the folder belongs to the task.
+        drop(guard);
         lock(&self.tasks.live).insert(task_id, Arc::clone(&live));
         if let Err(error) = self.run_task(&repo, &live, text).await {
             // Nothing has happened yet, so nothing should be left of it.
@@ -220,7 +226,7 @@ impl Workspace {
     /// Goes on with a task that has ended its turn.
     pub async fn say_to_task(self: &Arc<Self>, id: &str, task: &str, text: &str) -> Result<Task> {
         let text = checked(text)?;
-        let repo = self.repo(id)?;
+        let repo = self.project(id)?;
         let live = self.live_task(id, task)?;
         let now = live.task();
         if now.state.is_closed() {
@@ -314,7 +320,7 @@ impl Workspace {
 
     fn task_folder(&self, id: &str) -> Result<PathBuf> {
         // The id comes from an address. Only known projects have a folder.
-        Ok(self.tasks.folder.join(self.repo(id)?.id))
+        Ok(self.tasks.folder.join(self.project(id)?.id))
     }
 
     fn live_task(&self, id: &str, task: &str) -> Result<Arc<Live>> {

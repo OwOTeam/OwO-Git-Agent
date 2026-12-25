@@ -41,6 +41,7 @@ crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数
 web/src/logic   两套界面共用的全部行为
 web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、终端、贡献者、占用空间、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、接管文件夹、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、接管文件夹、工作目录、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -83,7 +84,8 @@ Git 和服务：
 - `GIT_LITERAL_PATHSPECS` 只在命令含 `--` 时设置。全局设置会让 `git stash --include-untracked` 漏掉文件。
 - Git 报告的是文件夹的真实位置。拿它和自己记的路径比较之前，两边都先 `canonicalize`，否则路径里有链接时（macOS 的临时文件夹就是）会认不出来。
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
-- 改动仓库的接口必须用 `git_exclusive`；访问远程用 `remote_locks`，否则卡住的服务器会挡住提交。
+- 改动仓库的接口必须用 `git_exclusive`；访问远程用 `git_with_remote` 或 `lock_remote`，否则卡住的服务器会挡住提交。锁按仓库分，同一个仓库的几个 worktree 共用一把（`workspace/locks.rs`），不要按项目编号另建锁。
+- 打开的可能是项目的另一个工作目录（worktree），它的编号不在项目列表里。运行 Git 用 `repo(id)`；按项目保存的东西（看板、任务、对话、标记、用量）用 `project(id)` 或 `project_id(id)`。界面里对应 `useFamily().home(project)`（设计文档 5.65）。
 - 非 GET 请求在独立任务里执行完，关窗口也不会中断 Git（`finish_changes`）。AI 请求相反：断开就取消，避免继续计费。
 - GitHub 的令牌只能发给接口地址；要请求别的地址（日志、下载）就不带令牌。`github/mod.rs` 的 `request_to` 会带上令牌，用之前先核对地址。
 - 删掉整个文件夹之前，先用 `git/inner.rs` 查里面有没有别的 Git 仓库，并让用户看到：它们不进提交，也不进备份。没有提交的仓库还会让 `git add --all` 整个失败，要存快照就用 `Git::snapshot`，它会绕开。

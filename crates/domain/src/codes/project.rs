@@ -334,6 +334,43 @@ pub(super) const CODES: &[Code] = &[
         "Nothing can be written into the folder",
     ),
     code(
+        30_847,
+        "tree_folder_taken",
+        "There is something in the folder already",
+    ),
+    code(
+        30_848,
+        "tree_inside",
+        "The folder is in a repository that would want to commit it",
+    ),
+    code(
+        30_849,
+        "tree_main",
+        "The folder in which the repository was made has to stay",
+    ),
+    code(30_850, "tree_unknown", "The repository has no such folder"),
+    code(
+        30_851,
+        "tree_of_task",
+        "The folder belongs to a task that is not finished",
+    ),
+    code(30_852, "tree_locked", "The folder is locked"),
+    code(
+        30_853,
+        "tree_listed",
+        "The folder is in the list of projects by itself",
+    ),
+    code(
+        30_854,
+        "tree_busy",
+        "A terminal is still open in the folder",
+    ),
+    code(
+        30_855,
+        "tree_holds_tree",
+        "Another folder of the repository is inside this one",
+    ),
+    code(
         30_856,
         "task_holds_repositories",
         "The folder of the task holds other Git repositories",

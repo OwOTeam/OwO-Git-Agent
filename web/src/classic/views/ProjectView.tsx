@@ -29,8 +29,10 @@ import { MoreViews } from '../../features/MoreViews';
 import { LeakBar } from '../../features/leaks/LeakBar';
 import { FirstCommitHint } from '../../features/takeover/Entries';
 import { TasksView } from '../../features/tasks/TasksView';
+import { TreeMark } from '../../features/trees/Trees';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
+import { useFamily } from '../../logic/trees';
 import { useTabRow } from '../../parts/useTabRow';
 import { ProjectLogo } from '../../features/pictures';
 import { TerminalDock } from '../../features/terminal/Dock';
@@ -77,6 +79,8 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
   const { first, more } = phone ? splitTabs(state.tabs) : { first: state.tabs, more: [] };
   const { status, data, refresh, tab, setTab, busy } = state;
   const { terminals, showTerminal } = useTools();
+  // The board and the tasks are the same in every folder.
+  const home = useFamily().home(project);
   const typing = terminals.has(project.id);
   const row = useTabRow(tab);
   const over = useMedia('(max-width: 1180px)') && assistant && !covered;
@@ -89,6 +93,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           <IconButton icon={Menu} className="only-narrow" label={t('sidebar.open')} onClick={onMenu} />
           <ProjectLogo project={project} size={28} />
           <h1 title={project.path}>{project.name}</h1>
+          <TreeMark project={project} />
           {standing && <StandingTags standing={standing} />}
           {data && (
             <button type="button" className="branch-button" onClick={() => setTab('branches')}>
@@ -168,8 +173,8 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           {data && tab === 'file' && file && (
             <FileView key={file.path} project={project} path={file.path} heading={file.heading} onClose={onCloseFile} />
           )}
-          {data && tab === 'tasks' && <TasksView project={project} onChanged={onChanged} />}
-          {data && tab === 'board' && <BoardView key={project.id} project={project} />}
+          {data && tab === 'tasks' && <TasksView project={home} onChanged={onChanged} />}
+          {data && tab === 'board' && <BoardView key={home.id} project={home} />}
           {data && tab === 'wiki' && <WikiView project={project} status={data} refresh={refresh} onChanged={onChanged} />}
           {data && tab === 'github' && <GitHubView project={project} status={data} refresh={refresh} />}
         </main>

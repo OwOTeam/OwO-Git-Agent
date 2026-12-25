@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { Before, Screening } from '../api/secrets';
+import type { TreeStart } from '../api/trees';
 import type { CardSource, Project } from '../api/types';
 
 /** A window for something that is not needed all the time. */
@@ -11,6 +12,10 @@ export type Tool =
   | { kind: 'steps'; project: Project }
   /** What takes up space on the disk. */
   | { kind: 'storage'; project: Project }
+  /** All folders of the repository. */
+  | { kind: 'trees'; project: Project }
+  /** Makes another one. `first` is what was chosen before. */
+  | { kind: 'new_tree'; project: Project; first?: TreeStart }
   /** The rules for ignored files. */
   | { kind: 'ignore'; project: Project }
   /** Adds a rule for a new file. */

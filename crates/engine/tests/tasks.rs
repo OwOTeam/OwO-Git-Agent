@@ -231,6 +231,10 @@ async fn a_folder_of_its_own_becomes_a_branch() {
     assert!(!all.repo.path.join("made.txt").exists());
     let tree = ready.tree.unwrap();
     assert!(tree.branch.starts_with("task/make-it-"));
+    // Nobody else decides about its folder.
+    let trees = all.workspace.trees(&all.id).await.unwrap();
+    let removed = all.workspace.remove_tree(&all.id, &trees[1].id, None);
+    assert_eq!(removed.await.unwrap_err().code, "tree_of_task");
     all.accept(&task.id, "feat: make it").await.unwrap();
     assert!(!tree.folder.exists());
     assert_eq!(

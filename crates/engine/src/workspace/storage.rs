@@ -109,6 +109,11 @@ async fn count(git: &Git) -> Result<Counted> {
     Ok(Counted { root, view })
 }
 
+/// Only the sums.
+pub(super) async fn space_of(git: &Git) -> Result<Space> {
+    Ok(count_folder(git).await?.0.space)
+}
+
 async fn count_folder(git: &Git) -> Result<(Folder, Vec<BigFile>, u64)> {
     let kinds = git.kinds().await?;
     let place = git.path().to_path_buf();

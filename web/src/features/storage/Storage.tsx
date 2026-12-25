@@ -1,9 +1,10 @@
-import { ChevronRight, File, Folder, RefreshCw } from 'lucide-react';
+import { ChevronRight, File, Folder, FolderTree, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { Project, Storage as Counted, StorageKind, StorageLevel } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { below, KINDS, wayTo } from '../../lib/storage';
 import { useStorage } from '../../logic/storage';
+import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { Treemap } from './Treemap';
 import './storage.css';
@@ -33,7 +34,7 @@ export function Storage({ project }: { project: Project }) {
       {error && <Problem error={error} onRetry={() => open('')} />}
       {level && <Look project={project} level={level} onOpen={open} />}
       <Largest files={data.largest} />
-      <Worktrees trees={data.worktrees} />
+      <Worktrees project={project} trees={data.worktrees} />
       <div className="storage__end">
         <span className={names.muted}>{t('storage.counted', { ago: ago(data.counted_at) })}</span>
         <Button icon={RefreshCw} kind="quiet" busy={counting} onClick={() => void countAgain()}>
@@ -240,9 +241,10 @@ function Largest({ files }: { files: Counted['largest'] }) {
   );
 }
 
-function Worktrees({ trees }: { trees: Counted['worktrees'] }) {
+function Worktrees({ project, trees }: { project: Project; trees: Counted['worktrees'] }) {
   const { t, size } = useI18n();
-  const { Card, names } = useKit();
+  const { Button, Card, names } = useKit();
+  const tools = useTools();
   if (!trees.length) return null;
   return (
     <Card title={t('storage.worktrees')}>
@@ -258,6 +260,11 @@ function Worktrees({ trees }: { trees: Counted['worktrees'] }) {
           />
         ))}
       </ul>
+      <div className={names.row}>
+        <Button icon={FolderTree} onClick={() => tools.open({ kind: 'trees', project })}>
+          {t('trees.manage')}
+        </Button>
+      </div>
     </Card>
   );
 }

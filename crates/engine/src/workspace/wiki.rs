@@ -187,8 +187,8 @@ impl Workspace {
     /// from there first, then the ones from here.
     pub async fn sync_wiki(&self, id: &str, accepted: &[String], seen: Option<&str>) -> Result<()> {
         let shelf = self.shelf(id, WikiPlace::Github).await?;
-        let _remote = self.remote_locks.wait(&shelf.key).await;
-        let _guard = self.locks.wait(&shelf.key).await;
+        let _remote = self.lock_remote(&shelf.key).await;
+        let _guard = self.lock_changes(&shelf.key).await;
         let git = &shelf.git;
         if !git.path().join(".git").exists() {
             let url = self.wiki_url(id).await?;
@@ -273,7 +273,7 @@ impl Workspace {
         place: WikiPlace,
     ) -> Result<(Shelf, OwnedMutexGuard<()>)> {
         let shelf = self.shelf(id, place).await?;
-        let guard = self.locks.wait(&shelf.key).await;
+        let guard = self.lock_changes(&shelf.key).await;
         Ok((shelf, guard))
     }
 

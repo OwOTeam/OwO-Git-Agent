@@ -1,5 +1,6 @@
 import { useI18n } from '../../i18n';
 import { useTools } from '../../logic/tools';
+import { useFamily } from '../../logic/trees';
 import { useKit } from '../../parts/kit';
 import { TalkConsent } from '../board/TalkSources';
 import { ModelWindow } from '../chats/ModelPicker';
@@ -11,6 +12,8 @@ import { PackWindow } from '../pack/PackWindow';
 import { QueueWindow } from '../queue/QueueWindow';
 import { Secrets } from '../secrets/Secrets';
 import { Storage } from '../storage/Storage';
+import { NewTree } from '../trees/NewTree';
+import { Trees } from '../trees/Trees';
 import { Compare } from './Compare';
 import { FileStory } from './FileStory';
 import { Remotes } from './Remotes';
@@ -24,6 +27,7 @@ export function Tools() {
   const { t } = useI18n();
   const { tool, close } = useTools();
   const { Window } = useKit();
+  const { home } = useFamily();
   if (!tool) return null;
   if (tool.kind === 'consent') return <TalkConsent onClose={close} />;
   if (tool.kind === 'queue') return <QueueWindow onClose={close} />;
@@ -65,6 +69,14 @@ export function Tools() {
           <Storage project={project} />
         </Window>
       );
+    case 'trees':
+      return (
+        <Window title={`${t('trees.title')} · ${home(project).name}`} wide onClose={close}>
+          <Trees project={project} />
+        </Window>
+      );
+    case 'new_tree':
+      return <NewTree project={project} first={tool.first} onClose={close} />;
     case 'ignore':
       return (
         <Window title={`${t('ignore.title')} · ${project.name}`} wide onClose={close}>

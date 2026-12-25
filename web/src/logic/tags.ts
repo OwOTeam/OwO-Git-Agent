@@ -10,6 +10,7 @@ import { useProjectSigning } from './signing';
 import { useRehearsed } from './rehearsed';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell, type Question } from './shell';
+import { useFamily } from './trees';
 
 /** Which remote the tags of a project are compared with, if somebody chose one. */
 const REMOTE = 'owo-tags-remote:';
@@ -86,7 +87,9 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
   // Not only this program adds remotes and changes addresses. Another one is another question to the server.
   const remotes = useResource(`remotes:${project.id}`, () => api.get<Remote[]>(`/projects/${project.id}/remotes`), 15_000, sameContent);
   useChanged(project.id, remotes.reload);
-  const [kept, keep] = useState(() => localStorage.getItem(REMOTE + project.id));
+  // The same for all folders of the project.
+  const choice = REMOTE + useFamily().home(project).id;
+  const [kept, keep] = useState(() => localStorage.getItem(choice));
   const wanted = remotes.data?.some((one) => one.name === kept) ? kept! : undefined;
   // Slow and not always possible, so the list does not wait for it.
   const server = useResource(remotes.data ? JSON.stringify([project.id, wanted, remotes.data]) : null, () =>
@@ -188,7 +191,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     server,
     remotes,
     compareWith: (name: string) => {
-      localStorage.setItem(REMOTE + project.id, name);
+      localStorage.setItem(choice, name);
       keep(name);
     },
     /** Asks the server again. */

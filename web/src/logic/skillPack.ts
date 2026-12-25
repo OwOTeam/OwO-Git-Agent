@@ -7,6 +7,7 @@ import { useResource } from '../lib/useResource';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
+import { useFamily } from './trees';
 
 /** An empty id stands for all projects, as in the settings. */
 const at = (project: string) => (project ? `?project=${encodeURIComponent(project)}` : '');
@@ -16,7 +17,9 @@ const at = (project: string) => (project ? `?project=${encodeURIComponent(projec
  * copies get newer, and where nobody has decided yet, it asks. Closing the
  * question puts it off until the program is opened again.
  */
-export function PackOffer({ project }: { project: Project | undefined }) {
+export function PackOffer({ project: shown }: { project: Project | undefined }) {
+  const { home } = useFamily();
+  const project = shown && home(shown);
   const { t } = useI18n();
   const { notify } = useShell();
   const { open } = useTools();

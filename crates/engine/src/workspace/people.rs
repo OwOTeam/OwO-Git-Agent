@@ -7,7 +7,8 @@ use std::sync::Mutex;
 use owo_git_domain::contributors::Contributors;
 use serde::Serialize;
 
-use super::{Locks, Workspace, lock};
+use super::locks::Named;
+use super::{Workspace, lock};
 use crate::error::Result;
 use crate::git::Git;
 
@@ -27,7 +28,7 @@ pub(super) struct Counts {
     people: Mutex<HashMap<String, (String, Contributors)>>,
     /// Whoever asks for the same people meanwhile waits for the first answer
     /// instead of counting them again.
-    people_locks: Locks,
+    people_locks: Named,
 }
 
 /// Something that changes when a branch moves, or when the older commits of a

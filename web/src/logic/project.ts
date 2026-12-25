@@ -11,6 +11,7 @@ import { usePullOf } from './pull';
 import { usePush } from './push';
 import { useRehearsed } from './rehearsed';
 import { useAction, useShell } from './shell';
+import { useFamily } from './trees';
 
 export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'tasks' | 'board' | 'wiki' | 'github';
 
@@ -69,7 +70,7 @@ export function useProject(
   useEffect(() => {
     if (hasConflicts) setTab('conflicts');
   }, [hasConflicts]);
-  useHandover(project.id, useCallback(() => setTab('tasks'), []));
+  useHandover(useFamily().home(project).id, useCallback(() => setTab('tasks'), []));
   useOpenTab(project.id, setTab);
   // A file that is chosen in the tree is what the user wants to see.
   const fileAt = file?.at;

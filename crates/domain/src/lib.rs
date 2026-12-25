@@ -57,3 +57,4 @@ pub mod usage;
 pub mod wiki;
 pub mod words;
 pub mod workflow;
+pub mod worktree;

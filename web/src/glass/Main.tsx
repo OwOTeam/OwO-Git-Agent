@@ -6,6 +6,7 @@ import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
 import { useShell } from '../logic/shell';
 import { useTakeover } from '../logic/takeover';
+import { useFamily } from '../logic/trees';
 import { ContextMenu } from '../features/ContextMenu';
 import { DropArea } from '../features/DropArea';
 import { Guide } from '../features/guide/Guide';
@@ -54,6 +55,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
   const [side, setSide] = useState(WIDE.matches && localStorage.getItem(SIDE_KEY) !== 'off');
   const toggle = useRef<HTMLButtonElement>(null);
   const { projects, project, summaries, dialog, setDialog, edited, edit } = workspace;
+  const family = useFamily();
+  /** What is known about a project is known about its further folders. */
+  const home = project && family.home(project);
 
   // The sidebar makes room by itself when the window gets narrow.
   useEffect(() => {
@@ -126,8 +130,8 @@ export function Main({ workspace }: { workspace: Workspace }) {
           <ProjectFrame
             key={project.id}
             project={project}
-            summary={summaries.get(project.id)}
-            standing={workspace.standings.get(project.id)}
+            summary={summaries.get(home!.id)}
+            standing={workspace.standings.get(home!.id)}
             onChanged={workspace.refresh}
             file={workspace.file}
             onCloseFile={() => workspace.openFile(null)}

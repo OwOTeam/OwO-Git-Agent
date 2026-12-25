@@ -94,7 +94,7 @@ impl BoardView {
 
 impl Workspace {
     pub fn board(&self, id: &str) -> Result<BoardView> {
-        let project = PathBuf::from(self.repo(id)?.path);
+        let project = PathBuf::from(self.project(id)?.path);
         Ok(BoardView::new(&self.load_board(id)?, &project))
     }
 
@@ -218,7 +218,7 @@ impl Workspace {
         language: Language,
         progress: &ProgressSender,
     ) -> Result<BoardView> {
-        let repo = self.repo(id)?;
+        let repo = self.project(id)?;
         // Before the work, so that a missing permission is asked for at once.
         let model = self.model_for(&repo).await?;
         self.scan_board(id, None, None).await?;
@@ -260,7 +260,7 @@ impl Workspace {
 
     fn board_file(&self, id: &str) -> Result<PathBuf> {
         // Also makes sure that the id is one of ours and not a path.
-        let id = self.repo(id)?.id;
+        let id = self.project(id)?.id;
         Ok(self.home.data.join("boards").join(format!("{id}.json")))
     }
 
@@ -276,7 +276,7 @@ impl Workspace {
         change: impl FnOnce(&mut Board) -> Result<()>,
     ) -> Result<BoardView> {
         let file: &Path = &self.board_file(id)?;
-        let project = PathBuf::from(self.repo(id)?.path);
+        let project = PathBuf::from(self.project(id)?.path);
         let _saving = lock(&self.boards.saving);
         let before = read_board(file)?;
         let mut board = before.clone();

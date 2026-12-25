@@ -128,6 +128,7 @@
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
 | FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
 | FR-100 | 接管还没有 Git 的文件夹：先说明会发生什么，同意后才 `git init`；接着建议忽略规则，准备第一次提交 | `domain/takeover.rs`、`git/init.rs`、`workspace/takeover.rs`、`api/takeover.rs`、`logic/takeover.tsx`、`logic/openTab.ts`、`features/takeover` | `domain/takeover.rs`、`tests/takeover.rs`、`rules.test`、`takeover.spec`、`ask.spec` |
+| FR-101 | 管理同一个仓库的其他工作目录（worktree）：列出、新建、切换过去、锁定、删除、清理不在了的 | `domain/worktree.rs`、`git/worktree.rs`、`workspace/trees`、`workspace/locks.rs`、`api/trees.rs`、`logic/trees.tsx`、`features/trees` | `domain/worktree.rs`、`tests/trees.rs`、`tests/trees_ending.rs`、`trees.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1107,6 +1108,21 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 关掉窗口以后，只要还没有提交过，“改动”页上方一直有“准备第一次提交”。
 - **恢复原样**：从列表移除，再删掉 `.git`。程序只说明步骤和路径，不代删：里面可能已经有用户的历史。
 
+### 5.65 其他工作目录（FR-101）
+
+一个仓库可以同时在几个文件夹里打开，每个文件夹一个分支，Git 叫它 worktree。它们共用历史、分支、收起的改动和设置，只有打开的文件和暂存区是自己的。
+
+- **不是另一个项目**（[ADR-0037](adr/0037-further-folders-belong-to-their-project.md)）：它们不写进 `projects.json`，每次从 Git 的记录里读出来（`workspace/trees`）。编号和项目一样由路径算出，所以所有 `/projects/{id}` 的接口都能直接用。侧边栏把它们列在所属项目的下面，只在打开着这个项目时显示，最多 5 个。
+- **两种编号**：`Workspace::repo(id)` 是打开的那个文件夹，用来运行 Git；`Workspace::project(id)` 是它所属的项目，看板、任务、对话、AI 许可、不是密钥的标记、历史里的密钥和用量都按它存。在工作目录里改这些设置，改的是项目。
+- 用户自己把工作目录加进过项目列表的，仍然是单独的项目，也不能在这里删除。
+- **锁按仓库，不按文件夹**（`workspace/locks.rs`）：几个文件夹共用一份历史，两边同时提交会互相妨碍。锁的名称是 Git 存历史的那个文件夹。访问远程的锁也一样，并且仍然和改动的锁分开。
+- **任务建的由任务管理**：只要任务的记录还在并且没有结束，就不能在这里删除、锁定或清理；记录读不出来也算。没有记录的是残留，可以删。
+- **放在哪**：建议放在主文件夹旁边，名称是“项目-分支”。放在一个仓库里面会被当成要提交的内容，所以拒绝，除非那个仓库忽略了这个位置。建不成时不留下新分支。
+- **分支只能在一个文件夹里打开**，这是 Git 的规则。分支列表写明它在哪，“切换”换成“去那个文件夹”。那个文件夹已经不在时照实说，按钮换成“管理工作目录”，在那里清理记录。
+- **删除之前**先列出会丢什么（`Farewell`），默认停在“取消”。没提交的改动和不在任何分支里的提交存进备份，在主文件夹里也能恢复；忽略的文件、只在那里的子模块历史和里面的其他仓库找不回来，所以逐个列出。Git 把里面的其他仓库当成一个新文件，备份里只会有它的编号，所以不能算进“没提交的改动”。里面还有同一个项目的另一个工作目录时不能删，要先删里面那个。列出之后又变了，就重新列一次再问。里面开着终端时先要关掉。删除的命令从主文件夹运行。
+- 新的工作目录里没有忽略的文件。项目装了通用技能包时，像任务的文件夹一样再放一次链接。
+- 大小一个一个统计，不同时读，免得硬盘忙不过来。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -1251,6 +1267,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 费用只是估算：价格写在程序里，服务商改价后要更新程序或自己填写；不知道中国节假日，所以 DeepSeek 在节假日会算贵；中途停止的请求通常没有用量。安装这个版本之前的请求没有记录。
 - 单个文件的差异最多显示 6000 行，没有行内差异。
 - 差异只含改动附近的几行，从多行注释或多行文字中间开始时，前几行的颜色可能不对。没写语言、也没有明显特征的代码块按原样显示。
+- 工作目录（worktree）不能在程序里移动，也不能给忽略的文件（例如 `.env`）自动做副本。
 - 不支持子模块管理：推送不带子模块，也不提醒还有没推送的子模块。整理提交时不能拆分一个提交，也不能改动已经推送的提交。
 - 就地编辑没有补全，适合改几行，不代替编辑器。
 - 自己的窗口在 Windows 和 macOS 上只由 CI 打包和安装，还没有人打开用过，也没有签名。没有签名时，macOS 不显示系统通知。

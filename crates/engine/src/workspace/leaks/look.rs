@@ -82,9 +82,10 @@ impl Workspace {
 
     /// Looks at everything that is new since the last time, at once.
     pub async fn look_at_history(&self, id: &str, asked: bool) {
-        let Ok(repo) = self.repo(id) else {
+        let Ok(repo) = self.project(id) else {
             return;
         };
+        let id = repo.id.as_str();
         if !asked && !self.settings().check_history || !Path::new(&repo.path).is_dir() {
             return;
         }
@@ -192,7 +193,7 @@ impl Workspace {
             && long_ago(tags_at)
             && let Ok(remote) = git.default_remote().await
         {
-            let guard = self.remote_locks.wait(id).await;
+            let guard = self.lock_remote(id).await;
             let tags = git.remote_tags(&remote, true).await;
             drop(guard);
             // Without a connection, the next look asks again.

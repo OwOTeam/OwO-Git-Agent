@@ -5,6 +5,7 @@ import {
   Copy,
   EyeOff,
   FolderOpen,
+  FolderTree,
   KeyRound,
   ListTree,
   Pencil,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { api } from '../api/client';
+import type { Tree } from '../api/trees';
 import type { Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
@@ -29,6 +31,7 @@ import { usePullOf } from './pull';
 import { usePushOf } from './push';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
+import { useFamily, useTreeActions } from './trees';
 
 interface SidebarMenuProps extends ProjectMenuProps {
   folded: ReturnType<typeof useClosedGroups>;
@@ -39,13 +42,14 @@ interface SidebarMenuProps extends ProjectMenuProps {
 export function useSidebarMenus({ folded, groups, ...rest }: SidebarMenuProps) {
   const { t } = useI18n();
   const { open } = useMenu();
-  const ofProject = useProjectMenu(rest);
+  const { ofProject, ofTree } = useProjectMenu(rest);
   const ofGroup = useGroupMenu({
     ...folded,
     setAll: (closed) => folded.setClosed(closed ? groups.map((group) => group.name) : []),
   });
   return {
     project: (event: MouseEvent, project: Project) => open(event, project.name, ofProject(project)),
+    tree: (event: MouseEvent, tree: Tree) => open(event, tree.project.name, ofTree(tree)),
     group: (event: MouseEvent, { name, projects }: Group) =>
       open(event, name || t('sidebar.no_group'), ofGroup(name, projects)),
   };
@@ -64,6 +68,8 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
   const { run } = useAction();
   const tools = useTools();
   const { remove } = useRemoveProject(onChanged);
+  const family = useFamily();
+  const trees = useTreeActions();
   const take = usePullOf();
   const send = usePushOf();
   const save = (project: Project, change: Partial<Project>) => run('save', () => changeProject(project, change));
@@ -98,7 +104,8 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
     });
     if (answer) await save(project, { group: answer.text });
   };
-  const entries = (project: Project): MenuEntry[] => [
+  /** What works in any folder. */
+  const inFolder = (project: Project): MenuEntry[] => [
     {
       label: t('project.open_folder'),
       icon: FolderOpen,
@@ -122,6 +129,14 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
     { label: t('sync.fetch'), icon: RefreshCw, run: () => void contact(project, 'fetch', t('sync.fetch_done')) },
     { label: t('sync.pull'), icon: ArrowDownToLine, run: () => void contact(project, 'pull', t('sync.pulled')) },
     { label: t('sync.push'), icon: ArrowUpFromLine, run: () => void contact(project, 'push', t('sync.pushed')) },
+  ];
+  const manage = (project: Project): MenuEntry => ({
+    label: t('trees.title'),
+    icon: FolderTree,
+    run: () => tools.open({ kind: 'trees', project }),
+  });
+  const ofProject = (project: Project): MenuEntry[] => [
+    ...inFolder(project),
     { label: t('remote.title'), icon: Unplug, run: () => tools.open({ kind: 'remotes', project }) },
     null,
     {
@@ -130,6 +145,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
       run: () => void save(project, { pinned: !project.pinned }),
     },
     { label: t('project.move'), icon: ListTree, run: () => void move(project) },
+    manage(project),
     { label: t('storage.title'), icon: ChartPie, run: () => tools.open({ kind: 'storage', project }) },
     { label: t('leaks.title'), icon: KeyRound, run: () => tools.open({ kind: 'leaks', project }) },
     { label: t('ignore.title'), icon: EyeOff, run: () => tools.open({ kind: 'ignore', project }) },
@@ -137,7 +153,20 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
     null,
     { label: t('project.remove'), icon: Trash2, danger: true, run: () => void remove(project) },
   ];
-  return entries;
+  const ofTree = (tree: Tree): MenuEntry[] => [
+    ...inFolder(tree.project),
+    null,
+    manage(tree.project),
+    {
+      label: t('trees.remove'),
+      icon: Trash2,
+      danger: true,
+      // What a task has made, it also takes away.
+      disabled: tree.task,
+      run: () => void trees.remove(family.home(tree.project), { ...tree.project, branch: tree.branch }),
+    },
+  ];
+  return { ofProject, ofTree };
 }
 
 interface GroupMenuProps {

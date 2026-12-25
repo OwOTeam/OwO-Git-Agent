@@ -1,6 +1,6 @@
 //! What a task changed, and what becomes of it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use owo_git_domain::diff::FileDiff;
@@ -9,6 +9,7 @@ use owo_git_domain::submodule::Loss;
 use owo_git_domain::task::State;
 use serde::{Deserialize, Serialize};
 
+use super::super::trees::{TaskMark, complete};
 use super::super::{Before, Workspace, lock};
 use super::live::{Live, Task, Tree};
 use crate::error::{EngineError, Result};
@@ -148,6 +149,35 @@ impl Workspace {
         Ok(tree
             .map(|tree| tree.folder)
             .filter(|folder| folder.is_dir()))
+    }
+
+    /// The task that a folder was made for and still belongs to. Notes that
+    /// cannot be read count too: better leave such a folder alone.
+    pub(in super::super) fn task_in(&self, folder: &Path) -> Option<TaskMark> {
+        let within = folder.strip_prefix(complete(&self.tasks.trees)).ok()?;
+        let mut parts = within.iter().map(|part| part.to_string_lossy());
+        let (project, short) = (parts.next()?, parts.next()?);
+        let notes = std::fs::read_dir(self.tasks.folder.join(&*project)).ok()?;
+        let names = notes.flatten().map(|note| note.file_name());
+        let names = names.filter_map(|name| name.into_string().ok());
+        let mut marks = names.filter_map(|name| {
+            let task = name.strip_suffix(".json")?;
+            if !task.starts_with(&*short) {
+                return None;
+            }
+            let title = match self.live_task(&project, task) {
+                Ok(live) => {
+                    let task = live.task();
+                    if task.state.is_closed() {
+                        return None;
+                    }
+                    Some(task.title)
+                }
+                Err(_) => None,
+            };
+            Some(TaskMark { title })
+        });
+        marks.next()
     }
 
     /// Undoes the preparations of a task that never began.

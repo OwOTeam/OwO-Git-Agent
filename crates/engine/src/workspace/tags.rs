@@ -102,7 +102,7 @@ impl Workspace {
         accepted: &[String],
         seen: Option<&str>,
     ) -> Result<()> {
-        let _remote = self.remote_locks.wait(id).await;
+        let _remote = self.lock_remote(id).await;
         let git = self.git(id)?;
         git.is_still(seen).await?;
         let before = Before::PushTags {
@@ -131,8 +131,10 @@ impl Workspace {
         self.home.data.join("tags")
     }
 
+    /// All folders of a repository have the same tags.
     fn answer_file(&self, id: &str) -> PathBuf {
-        self.server_tags_folder().join(format!("{id}.json"))
+        let project = self.project_id(id);
+        self.server_tags_folder().join(format!("{project}.json"))
     }
 
     /// Only for the time without a connection, so it may be missing.

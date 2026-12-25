@@ -94,7 +94,7 @@ impl Workspace {
         }
         // Several settings belong together, and Git refuses to write two at once.
         let _guard = match project {
-            Some(id) => Some(self.locks.wait(id).await),
+            Some(id) => Some(self.lock_changes(id).await),
             None => None,
         };
         let git = self.signing_place(project)?;

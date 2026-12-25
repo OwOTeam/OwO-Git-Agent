@@ -11,6 +11,7 @@ import {
   useSkillPack,
   useTakeover,
   useTasks,
+  useTrees,
   type On,
 } from './api-parts';
 import { Client, contract, type Method } from './client';
@@ -275,6 +276,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/revert', {}, { commit: 'HEAD' });
   await on('post', '/reset', {}, { commit: 'HEAD~2', mode: 'hard' });
   await on('post', '/pick', {}, { commit: 'lane@{1}~1' });
+  await useTrees(on, api, repo);
   await useIgnoreRules(on, repo);
   await useSecretCheck(on, repo);
   await useTakeover(api, join(world.projects, 'bare'));

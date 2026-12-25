@@ -54,7 +54,7 @@ const RULES: &[(&str, &str)] = &[
     (": needs merge", "conflicts_left"),
     ("already exists", "git_exists"),
     ("is not a valid branch name", "git_bad_name"),
-    ("already used by worktree", "git_used_by_worktree"),
+    ("used by worktree", "git_used_by_worktree"),
     ("already checked out at", "git_used_by_worktree"),
     ("detected dubious ownership", "git_unsafe_owner"),
     ("not a git repository", "git_not_a_repository"),

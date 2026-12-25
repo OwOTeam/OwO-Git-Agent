@@ -10,12 +10,13 @@ use serde::{Deserialize, Serialize};
 
 use super::Workspace;
 use super::board::now;
+use super::trees::complete;
 use super::wiki::WikiPlace;
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Wish};
 pub(super) use crate::keyed::digest;
 use crate::keyed::new_key;
-use crate::store::{read_json, write_json};
+use crate::store::{new_entry, read_json, write_json};
 
 const MARKS: &str = "not-secret.json";
 /// Name of the key in the store for secrets.
@@ -190,23 +191,22 @@ impl Workspace {
         index: Option<&Path>,
     ) -> Result<Vec<Finding>> {
         let git = Git::new(root).with_index(index.map(Path::to_path_buf));
-        let repos = self.repos();
-        let known = repos.iter().find(|repo| Path::new(&repo.path) == root);
-        let id = known.map(|repo| repo.id.as_str()).unwrap_or_default();
         let report = git.screen_staged(false).await?;
-        Ok(self.screening(id, report).await?.findings)
+        let id = new_entry(&complete(root)).id;
+        Ok(self.screening(&id, report).await?.findings)
     }
 
     pub fn not_secret(&self, id: &str) -> Result<Vec<Mark>> {
-        Ok(self.marks()?.projects.remove(id).unwrap_or_default())
+        let id = self.project_id(id);
+        Ok(self.marks()?.projects.remove(&id).unwrap_or_default())
     }
 
     /// Remembers that these are not secrets.
     pub async fn mark_not_secret(&self, id: &str, new: Vec<Mark>) -> Result<()> {
-        self.repo(id)?;
+        let id = self.project(id)?.id;
         let _guard = self.marks_lock.lock().await;
         let mut marks = self.marks()?;
-        let known = marks.projects.entry(id.to_owned()).or_default();
+        let known = marks.projects.entry(id).or_default();
         for mark in new {
             if !known.iter().any(|one| one.id == mark.id) {
                 known.push(Mark { at: now(), ..mark });
@@ -216,9 +216,10 @@ impl Workspace {
     }
 
     pub async fn mark_secret_again(&self, id: &str, ids: &[String]) -> Result<()> {
+        let id = self.project_id(id);
         let _guard = self.marks_lock.lock().await;
         let mut marks = self.marks()?;
-        if let Some(known) = marks.projects.get_mut(id) {
+        if let Some(known) = marks.projects.get_mut(&id) {
             known.retain(|mark| !ids.contains(&mark.id));
         }
         self.save_marks(&marks)

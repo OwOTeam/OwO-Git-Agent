@@ -4,6 +4,7 @@
 mod common;
 
 use common::TestRepo;
+use owo_git_engine::git::Start;
 
 /// Staged, changed and new files next to each other.
 fn busy() -> TestRepo {
@@ -95,7 +96,11 @@ async fn a_worktree_comes_and_goes() {
     let repo = busy();
     let git = repo.engine();
     let folder = repo.path.with_file_name("trees").join("one");
-    git.add_worktree(&folder, "task/one").await.unwrap();
+    let start = Start::New {
+        name: "task/one".to_owned(),
+        start: None,
+    };
+    git.add_worktree(&folder, &start).await.unwrap();
     assert!(folder.join("file.txt").is_file() && !folder.join("new.txt").exists());
     std::fs::write(folder.join("rest.txt"), "x").unwrap();
     git.remove_worktree(&folder).await.unwrap();

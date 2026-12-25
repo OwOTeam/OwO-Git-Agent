@@ -115,7 +115,8 @@ impl Workspace {
         project: &str,
         feature: Feature,
     ) -> Result<Answer> {
-        let mut entry = self.ledger.begin(model, project, feature);
+        let project = self.project_id(project);
+        let mut entry = self.ledger.begin(model, &project, feature);
         let reply = ask(model, request, progress, &mut entry.bill).await?;
         let record = entry.record();
         let source = Source {

@@ -162,6 +162,13 @@ export interface CommitDetail extends Commit {
   files: FileChange[];
 }
 
+export interface Elsewhere {
+  id: string;
+  path: string;
+  /** The folder is gone, and only Git still remembers it. */
+  missing: boolean;
+}
+
 export interface Branch {
   name: string;
   remote: boolean;
@@ -173,6 +180,8 @@ export interface Branch {
   behind: number;
   date: string;
   subject: string;
+  /** Another folder of the repository in which it is open. Git allows only one. */
+  elsewhere: Elsewhere | null;
 }
 
 export interface Stash {

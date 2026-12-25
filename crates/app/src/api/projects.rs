@@ -33,6 +33,7 @@ pub fn routes() -> Router<App> {
 async fn list(State(app): State<App>) -> Reply<Value> {
     reply(json!({
         "projects": app.workspace.repos(),
+        "trees": app.workspace.all_trees(),
         "sublime_merge": sublime_session_exists(),
     }))
 }
@@ -116,9 +117,11 @@ async fn sublime(State(app): State<App>) -> Reply<Vec<Value>> {
     reply(candidates(&app, sublime_merge_projects()?))
 }
 
-/// Marks folders that are already on the list.
+/// Marks folders that are already on the list, or belong to a project there.
 fn candidates(app: &App, paths: Vec<PathBuf>) -> Vec<Value> {
-    let known = app.workspace.repos();
+    let trees = app.workspace.all_trees();
+    let trees = trees.into_iter().map(|tree| tree.project);
+    let known: Vec<RepoEntry> = app.workspace.repos().into_iter().chain(trees).collect();
     let paths = paths.into_iter().map(|path| path.display().to_string());
     paths
         .map(|path| json!({ "added": known.iter().any(|repo| repo.path == path), "path": path }))

@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Cloud,
   Ellipsis,
+  FolderInput,
   GitBranchPlus,
   GitMerge,
   History,
@@ -20,6 +21,7 @@ import { useMenu } from '../../logic/menu';
 import { useBranchMenu, useStashMenu, useTagMenu } from '../../logic/menus';
 import { useTags } from '../../logic/tags';
 import { useTools } from '../../logic/tools';
+import { useElsewhere } from '../../logic/trees';
 import { Labels } from '../../parts/Labels';
 import { SignatureMark } from '../../features/SignatureMark';
 import { TagActions, TagForm } from '../../features/TagParts';
@@ -39,6 +41,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
   const { branches, busy } = state;
   const guard = useProtectedBranches(project);
   const tools = useTools();
+  const place = useElsewhere(project);
   const menu = useMenu();
   const { entries } = useBranchMenu({
     project,
@@ -52,6 +55,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
     <BranchRow
       key={branch.name}
       branch={branch}
+      other={branch.elsewhere && place(branch.name, branch.elsewhere)}
       busy={busy === branch.name}
       canIntegrate={state.canIntegrate(branch)}
       isSame={state.isSame(branch)}
@@ -128,6 +132,8 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
 
 interface RowProps {
   branch: Branch;
+  /** The way to the folder in which it is open. */
+  other: ReturnType<ReturnType<typeof useElsewhere>> | null;
   current: string | null;
   /** Its name on GitHub, if it is protected there. */
   guarded: string | null;
@@ -141,8 +147,10 @@ interface RowProps {
   onMenu: (event: MouseEvent) => void;
 }
 
-function BranchRow({ branch, current, guarded, busy, canIntegrate, isSame, onSwitch, onIntegrate, onDelete, onMenu }: RowProps) {
+function BranchRow(props: RowProps) {
+  const { branch, other, current, guarded, busy, canIntegrate, isSame, onSwitch, onIntegrate, onDelete, onMenu } = props;
   const { t, ago } = useI18n();
+  const { elsewhere } = branch;
   return (
     <li className={branch.current ? 'branches__current' : ''} onContextMenu={onMenu}>
       <div className="branches__text">
@@ -150,6 +158,7 @@ function BranchRow({ branch, current, guarded, busy, canIntegrate, isSame, onSwi
           {branch.name}
           {branch.current && <Badge tone="current">{t('branch.current')}</Badge>}
           {guarded && <ProtectedMark name={guarded} />}
+          {elsewhere && <Badge title={elsewhere.path}>{t('trees.in_other')}</Badge>}
           {branch.upstream_gone && <Badge tone="warning">{t('branch.gone')}</Badge>}
           {branch.behind > 0 && (
             <Badge title={t('sidebar.behind', { count: branch.behind })}>
@@ -168,13 +177,20 @@ function BranchRow({ branch, current, guarded, busy, canIntegrate, isSame, onSwi
           {branch.subject} · {ago(branch.date)}
         </span>
         {isSame && <span className="muted">{t('branch.same_commit')}</span>}
+        {elsewhere?.missing && <span className="muted">{other!.text}</span>}
       </div>
       <div className="branches__actions">
         {!branch.current && (
           <>
-            <Button busy={busy} onClick={onSwitch}>
-              {t('branch.switch')}
-            </Button>
+            {other ? (
+              <Button icon={FolderInput} title={elsewhere?.path} onClick={other.run}>
+                {other.label}
+              </Button>
+            ) : (
+              <Button busy={busy} onClick={onSwitch}>
+                {t('branch.switch')}
+              </Button>
+            )}
             {canIntegrate && (
               <Button
                 icon={GitMerge}
@@ -184,7 +200,7 @@ function BranchRow({ branch, current, guarded, busy, canIntegrate, isSame, onSwi
                 {t('branch.integrate')}
               </Button>
             )}
-            {!branch.remote && (
+            {!branch.remote && !elsewhere && (
               <IconButton icon={Trash2} label={t('branch.delete_label', { branch: branch.name })} onClick={onDelete} />
             )}
           </>

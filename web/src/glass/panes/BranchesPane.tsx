@@ -1,4 +1,4 @@
-import { Cloud, Ellipsis, GitBranch, Search, Trash2 } from 'lucide-react';
+import { Cloud, Ellipsis, FolderInput, GitBranch, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Branch } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -8,6 +8,7 @@ import { useProtectedBranches } from '../../logic/branchRules';
 import { useMenu } from '../../logic/menu';
 import { useBranchMenu } from '../../logic/menus';
 import { useTools } from '../../logic/tools';
+import { useElsewhere } from '../../logic/trees';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Empty, Icon, IconBtn, Loading, Problem, Seg } from '../kit';
@@ -67,6 +68,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
   const guard = useProtectedBranches(project);
   const all = branches.data ?? [];
   const tools = useTools();
+  const place = useElsewhere(project);
   const menu = useMenu();
   const { entries } = useBranchMenu({
     project,
@@ -81,6 +83,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
   });
   const openMenu = (event: MouseEvent, branch: Branch) => menu.open(event, branch.name, entries(branch));
   const chosen = all.find((branch) => branch.name === source) ?? all.find((branch) => branch.current) ?? all[0];
+  const other = chosen?.elsewhere && place(chosen.name, chosen.elsewhere);
   const list = (title: string, rows: Branch[], more?: ReactNode) =>
     (rows.length > 0 || more) && (
       <section className="stack">
@@ -168,7 +171,17 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
               <IconBtn icon={Ellipsis} label={t('git.more')} onClick={(event) => openMenu(event, chosen)} />
             </div>
             <BranchFacts branch={chosen} />
-            {!chosen.current && (
+            {other && (
+              <>
+                <p className="muted">{other.text}</p>
+                <div className="row">
+                  <Btn icon={FolderInput} onClick={other.run}>
+                    {other.label}
+                  </Btn>
+                </div>
+              </>
+            )}
+            {!chosen.current && !chosen.elsewhere && (
               <div className="row">
                 <Btn busy={busy === chosen.name} onClick={() => state.switchTo(chosen)}>
                   {t('branch.switch_to')}
@@ -219,6 +232,7 @@ function BranchRow({ branch, current, guarded, onSelect, onMenu }: RowProps) {
             <span className="name">{branch.name}</span>
             {branch.current && <span className="tag current">{t('branch.current')}</span>}
             {guarded && <ProtectedMark name={guarded} />}
+            {branch.elsewhere && <span className="tag">{t('trees.in_other')}</span>}
           </span>
           <span className="small muted">
             {branch.subject} · {ago(branch.date)}

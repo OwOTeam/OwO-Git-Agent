@@ -7,6 +7,7 @@ import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
 import { useShell } from '../logic/shell';
 import { useTakeover } from '../logic/takeover';
+import { useFamily } from '../logic/trees';
 import { ContextMenu } from '../features/ContextMenu';
 import { DropArea } from '../features/DropArea';
 import { Guide } from '../features/guide/Guide';
@@ -40,6 +41,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
   useCover(covered, '.shell--drawer .sidebar', '.only-narrow', () => setDrawer(false));
   const [folded, setFolded] = useState(localStorage.getItem(FOLDED_KEY) === 'yes');
   const { projects, project, summaries, dialog, setDialog, edited, edit } = workspace;
+  const family = useFamily();
+  /** What is known about a project is known about its further folders. */
+  const home = project && family.home(project);
   const fold = (next: boolean) => {
     setFolded(next);
     localStorage.setItem(FOLDED_KEY, next ? 'yes' : 'no');
@@ -81,8 +85,8 @@ export function Main({ workspace }: { workspace: Workspace }) {
           <ProjectView
             key={project.id}
             project={project}
-            summary={summaries.get(project.id)}
-            standing={workspace.standings.get(project.id)}
+            summary={summaries.get(home!.id)}
+            standing={workspace.standings.get(home!.id)}
             onChanged={workspace.refresh}
             file={workspace.file}
             onCloseFile={() => workspace.openFile(null)}

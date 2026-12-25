@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { api, type ApiError } from '../api/client';
+import type { Tree } from '../api/trees';
 import type { Project, Settings, Standing, Summary } from '../api/types';
 import { browserLanguage, LanguageProvider } from '../i18n';
 import { applyAppearance } from '../lib/appearance';
@@ -22,6 +23,7 @@ import { ShellProvider, useShell } from './shell';
 import { PackOffer } from './skillPack';
 import { TakeoverProvider } from './takeover';
 import { ToolsProvider, useTools } from './tools';
+import { FamilyProvider } from './trees';
 import { UpdateProvider } from './update';
 
 /** What an interface has to provide. Everything else is shared. */
@@ -45,6 +47,7 @@ export interface Workspace {
   summaries: Map<string, Summary>;
   /** Only projects on GitHub, and only while signed in there. */
   standings: Map<string, Standing>;
+  /** Also a further folder of a project, which is not in the list above. */
   project: Project | undefined;
   select: (id: string) => void;
   refresh: () => Promise<void>;
@@ -87,6 +90,7 @@ export function Root({ parts, start, startProject }: Props) {
 }
 
 const LAST_KEY = 'owo-last-project';
+const NO_TREES: Tree[] = [];
 
 interface LoadedProps {
   parts: InterfaceParts;
@@ -98,7 +102,7 @@ interface LoadedProps {
 function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const list = useResource(
     'projects',
-    () => api.get<{ projects: Project[]; sublime_merge: boolean }>('/projects'),
+    () => api.get<{ projects: Project[]; trees: Tree[]; sublime_merge: boolean }>('/projects'),
     30_000,
   );
   const summaries = useResource('summaries', () => api.get<Summary[]>('/projects/summaries'), 20_000);
@@ -126,13 +130,21 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const whose = useMemo(() => new Map((standings.data ?? []).map((item) => [item.id, item])), [standings.data]);
 
   const projects = list.data?.projects ?? [];
+  const trees = list.data?.trees ?? NO_TREES;
   // A project that was just added is not in the answer yet.
   const { reload: reloadStandings } = standings;
   useEffect(() => {
     if (projects.length) void reloadStandings();
   }, [projects.length, reloadStandings]);
   useHostingChanged(reloadStandings);
-  const project = projects.find((item) => item.id === selected) ?? projects[0];
+  const parent = useRef<string>(undefined);
+  const tree = trees.find((item) => item.project.id === selected);
+  const find = (id: string | null | undefined) => projects.find((item) => item.id === id);
+  // If its folder is gone, the project of a tree is the next best thing.
+  const project = find(selected) ?? tree?.project ?? find(parent.current) ?? projects[0];
+  useEffect(() => {
+    if (tree) parent.current = tree.parent;
+  }, [tree]);
   useEffect(() => {
     document.title = windowTitle(project?.name);
   }, [project?.name]);
@@ -159,29 +171,31 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const { Main } = parts;
   return (
     <ShellProvider settings={settings} onSettings={onSettings} onProjectChanged={refresh}>
-      <MenuProvider>
-        <ToolsProvider>
-          <GuideProvider>
-            <Shortcuts project={project} onSwitch={() => setDialog('switch')}>
-              <UpdateProvider>
-                <QuotaProvider>
-                  <PlanProvider>
-                    {desktop && <DesktopLink workspace={workspace} />}
-                    <PackOffer project={project} />
-                    <OpenFileProvider value={workspace.openFile}>
-                      <LargeViewProvider>
-                        <TakeoverProvider>
-                          <Main workspace={workspace} />
-                        </TakeoverProvider>
-                      </LargeViewProvider>
-                    </OpenFileProvider>
-                  </PlanProvider>
-                </QuotaProvider>
-              </UpdateProvider>
-            </Shortcuts>
-          </GuideProvider>
-        </ToolsProvider>
-      </MenuProvider>
+      <FamilyProvider projects={projects} trees={trees} open={project} select={select}>
+        <MenuProvider>
+          <ToolsProvider>
+            <GuideProvider>
+              <Shortcuts project={project} onSwitch={() => setDialog('switch')}>
+                <UpdateProvider>
+                  <QuotaProvider>
+                    <PlanProvider>
+                      {desktop && <DesktopLink workspace={workspace} />}
+                      <PackOffer project={project} />
+                      <OpenFileProvider value={workspace.openFile}>
+                        <LargeViewProvider>
+                          <TakeoverProvider>
+                            <Main workspace={workspace} />
+                          </TakeoverProvider>
+                        </LargeViewProvider>
+                      </OpenFileProvider>
+                    </PlanProvider>
+                  </QuotaProvider>
+                </UpdateProvider>
+              </Shortcuts>
+            </GuideProvider>
+          </ToolsProvider>
+        </MenuProvider>
+      </FamilyProvider>
     </ShellProvider>
   );
 }

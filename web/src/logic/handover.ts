@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { Card, Issue, Project, Run, RunJob } from '../api/types';
 import { useI18n } from '../i18n';
+import { useFamily } from './trees';
 
 const NAME = 'owo-handover';
 /** A description of somebody else can be very long. */
@@ -38,8 +39,10 @@ export function useHandover(project: string, run: () => void) {
 }
 
 /** Writes down for the agent what the user would otherwise have to copy. */
-export function useWork(project: Project) {
+export function useWork(shown: Project) {
   const { t } = useI18n();
+  // Tasks belong to the project, whichever of its folders is open.
+  const project = useFamily().home(shown);
   return {
     card: (card: Card) => {
       const steps = card.open_steps.map((step) => `- ${step}`).join('\n');

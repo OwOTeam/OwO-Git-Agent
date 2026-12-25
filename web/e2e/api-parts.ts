@@ -175,6 +175,29 @@ export async function useTakeover(api: Client, folder: string) {
   await api.call('delete', '/projects/{id}', { id: project.id });
 }
 
+/** Another folder of the repository: made, looked at, locked, and deleted. */
+export async function useTrees(on: On, api: Client, repo: Repo) {
+  repo.git('branch', 'apart');
+  const { folder } = (await on('get', '/trees/suggestion', { branch: 'apart' })).data;
+  const start = { of: 'branch', name: 'apart', remote: false };
+  const { id: tree } = (await on('post', '/trees', {}, { folder, start })).data;
+  expect((await on('post', '/trees', {}, { folder, start })).data).toMatchObject({ code: '30847_tree_folder_taken' });
+  const { projects, trees } = (await api.call('get', '/projects')).data;
+  expect(projects.some((project: { id: string }) => project.id === tree)).toBe(false);
+  expect(trees).toMatchObject([{ parent: projects[0].id, project: { id: tree, path: folder }, branch: 'apart', task: false }]);
+  const branches = (await on('get', '/branches')).data;
+  expect(branches.find((branch: { name: string }) => branch.name === 'apart').elsewhere).toEqual({ id: tree, path: folder, missing: false });
+  expect((await on('get', '/trees')).data).toMatchObject([{ main: true, changed: 0 }, { id: tree, locked: null, task: null }]);
+  await on('get', '/trees/{tree}/size', { tree });
+  await on('put', '/trees/{tree}/lock', { tree }, { reason: '' });
+  expect((await on('get', '/trees/{tree}/farewell', { tree })).data).toMatchObject({ code: '30852_tree_locked' });
+  await on('put', '/trees/{tree}/lock', { tree }, { reason: null });
+  const { seen } = (await on('get', '/trees/{tree}/farewell', { tree })).data;
+  await on('post', '/trees/{tree}/delete', { tree }, {}, { 'x-rehearsed': seen });
+  await on('post', '/trees/forget', {}, { trees: [] });
+  repo.git('branch', '-D', 'apart');
+}
+
 /** What looks like a password stops a commit, until somebody says it is none. */
 export async function useSecretCheck(on: On, repo: Repo) {
   repo.write('app.ini', 'password = never-log-this-password\n');

@@ -9,16 +9,18 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
+import { Fragment, useState, type MouseEvent } from 'react';
 import type { Project, Standing, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { filterProjects, groupProjects } from '../lib/filter';
 import { shortcut } from '../lib/platform';
 import { FileTree } from '../features/files/FileTree';
 import { QueueMark } from '../features/queue/QueueMark';
+import { TreeRows } from '../features/trees/TreeRows';
 import { describeSummary, useClosedGroups, useTreeOpen } from '../logic/projects';
 import { useShell } from '../logic/shell';
 import { useSidebarMenus } from '../logic/sidebarMenus';
+import { useFamily } from '../logic/trees';
 import { useUpdate } from '../logic/update';
 import { ProjectStates } from '../parts/ProjectStates';
 import { StandingMark } from '../parts/Standing';
@@ -67,17 +69,22 @@ export function Side({
   const hits = filterProjects(projects, query);
   const { pinned, groups } = groupProjects(hits, language);
   const menus = useSidebarMenus({ folded, groups, onSelect, onEdit, onChanged });
+  const { home } = useFamily();
+  const homeId = project && home(project).id;
   const row = (project: Project) => (
-    <Row
-      key={project.id}
-      project={project}
-      summary={summaries.get(project.id)}
-      standing={standings.get(project.id)}
-      current={project.id === selected}
-      onSelect={() => onSelect(project.id)}
-      onEdit={() => onEdit(project)}
-      onMenu={(event) => menus.project(event, project)}
-    />
+    <Fragment key={project.id}>
+      <Row
+        project={project}
+        summary={summaries.get(project.id)}
+        standing={standings.get(project.id)}
+        current={project.id === selected}
+        inUse={project.id === homeId}
+        onSelect={() => onSelect(project.id)}
+        onEdit={() => onEdit(project)}
+        onMenu={(event) => menus.project(event, project)}
+      />
+      <TreeRows project={project} onSelect={onSelect} onMenu={menus.tree} />
+    </Fragment>
   );
   return (
     <nav className="side glass thick" aria-label={t('sidebar.label')} inert={inert}>
@@ -164,15 +171,17 @@ interface RowProps {
   summary: Summary | undefined;
   standing: Standing | undefined;
   current: boolean;
+  /** It, or one of its further folders, is open. */
+  inUse: boolean;
   onSelect: () => void;
   onEdit: () => void;
   onMenu: (event: MouseEvent) => void;
 }
 
-function Row({ project, summary, standing, current, onSelect, onEdit, onMenu }: RowProps) {
+function Row({ project, summary, standing, current, inUse, onSelect, onEdit, onMenu }: RowProps) {
   const { t } = useI18n();
   return (
-    <li className="proj" onContextMenu={onMenu} data-tour={current ? 'project' : undefined}>
+    <li className="proj" onContextMenu={onMenu} data-tour={inUse ? 'project' : undefined}>
       <button
         type="button"
         className="side-b"

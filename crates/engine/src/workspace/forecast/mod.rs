@@ -77,12 +77,12 @@ impl Workspace {
         }
         // In this order, as everywhere else.
         let _remote = match plan.meets_remote() {
-            true => Some(self.remote_locks.wait(&key).await),
+            true => Some(self.lock_remote(&key).await),
             false => None,
         };
         let _guard = match plan.only_asks() {
             true => None,
-            false => Some(self.locks.wait(&key).await),
+            false => Some(self.lock_changes(&key).await),
         };
         let look = self.settings().rehearse.wants(plan.operation(&git).await?);
         let trial = try_out(&git, plan, &folder, look).await?;

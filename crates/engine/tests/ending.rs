@@ -13,7 +13,7 @@ use common::TestRepo;
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::AgentPolicy;
 use owo_git_domain::task::{Check, Permission, State};
-use owo_git_engine::git::Git;
+use owo_git_engine::git::{Git, Start};
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{NewTask, Workspace};
 
@@ -132,7 +132,11 @@ async fn the_end_of_a_task_forgets_no_other_folder() {
     let all = fixture_in(home, &link).await;
     let stick = all.repo.path.with_file_name("stick");
     let git = Git::new(&all.repo.path);
-    git.add_worktree(&stick, "stick").await.unwrap();
+    let start = Start::New {
+        name: "stick".to_owned(),
+        start: None,
+    };
+    git.add_worktree(&stick, &start).await.unwrap();
     std::fs::remove_dir_all(&stick).unwrap();
     let task = all.workspace.begin_task(&all.id, new(true, None)).await;
     let task = task.unwrap();

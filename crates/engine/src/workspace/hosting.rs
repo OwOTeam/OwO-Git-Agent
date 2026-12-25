@@ -57,7 +57,7 @@ impl Workspace {
 
     /// Creates a repository on GitHub, makes it the remote and pushes if wanted.
     pub async fn publish(&self, id: &str, new: &NewRemote) -> Result<Published> {
-        let _remote = self.remote_locks.wait(id).await;
+        let _remote = self.lock_remote(id).await;
         let (git, guard) = self.git_exclusive(id).await?;
         // Checked first, so that no empty repository is left behind.
         if git.has_remote(REMOTE).await? {

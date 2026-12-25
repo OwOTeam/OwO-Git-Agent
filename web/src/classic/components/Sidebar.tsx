@@ -11,16 +11,18 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
+import { Fragment, useState, type MouseEvent } from 'react';
 import type { Project, Standing, Summary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { filterProjects, groupProjects } from '../../lib/filter';
 import { shortcut } from '../../lib/platform';
 import { FileTree } from '../../features/files/FileTree';
 import { QueueMark } from '../../features/queue/QueueMark';
+import { TreeRows } from '../../features/trees/TreeRows';
 import { describeSummary, useClosedGroups, useTreeOpen } from '../../logic/projects';
 import { useShell } from '../../logic/shell';
 import { useSidebarMenus } from '../../logic/sidebarMenus';
+import { useFamily } from '../../logic/trees';
 import { useUpdate } from '../../logic/update';
 import { NAME } from '../../lib/version';
 import { ProjectStates } from '../../parts/ProjectStates';
@@ -70,19 +72,25 @@ export function Sidebar({
   const hits = folded ? projects : filterProjects(projects, query);
   const { pinned, groups } = groupProjects(hits, language);
   const menus = useSidebarMenus({ folded: groupsClosed, groups, onSelect, onEdit, onChanged });
+  const { home } = useFamily();
+  const homeId = project && home(project).id;
 
   const row = (project: Project) => (
-    <Row
-      key={project.id}
-      project={project}
-      summary={summaries.get(project.id)}
-      standing={standings.get(project.id)}
-      current={project.id === selected}
-      folded={folded}
-      onSelect={() => onSelect(project.id)}
-      onEdit={() => onEdit(project)}
-      onMenu={(event) => menus.project(event, project)}
-    />
+    <Fragment key={project.id}>
+      <Row
+        project={project}
+        summary={summaries.get(project.id)}
+        standing={standings.get(project.id)}
+        // The narrow rail has no room for further folders.
+        current={project.id === (folded ? homeId : selected)}
+        inUse={project.id === homeId}
+        folded={folded}
+        onSelect={() => onSelect(project.id)}
+        onEdit={() => onEdit(project)}
+        onMenu={(event) => menus.project(event, project)}
+      />
+      {!folded && <TreeRows project={project} onSelect={onSelect} onMenu={menus.tree} />}
+    </Fragment>
   );
   const settings = (
     <IconButton
@@ -199,13 +207,15 @@ interface RowProps {
   summary: Summary | undefined;
   standing: Standing | undefined;
   current: boolean;
+  /** It, or one of its further folders, is open. */
+  inUse: boolean;
   folded: boolean;
   onSelect: () => void;
   onEdit: () => void;
   onMenu: (event: MouseEvent) => void;
 }
 
-function Row({ project, summary, standing, current, folded, onSelect, onEdit, onMenu }: RowProps) {
+function Row({ project, summary, standing, current, inUse, folded, onSelect, onEdit, onMenu }: RowProps) {
   const { t } = useI18n();
   const state = summary && describeSummary(summary, t);
   const main = {
@@ -218,7 +228,7 @@ function Row({ project, summary, standing, current, folded, onSelect, onEdit, on
     return (
       <li
         className={`row ${current ? 'row--current' : ''}`}
-        data-tour={current ? 'project' : undefined}
+        data-tour={inUse ? 'project' : undefined}
         onContextMenu={onMenu}
       >
         <button {...main} className="row__initials" title={`${project.name}\n${state ?? ''}`} aria-label={project.name}>
@@ -231,7 +241,7 @@ function Row({ project, summary, standing, current, folded, onSelect, onEdit, on
   return (
     <li
       className={`row ${current ? 'row--current' : ''}`}
-      data-tour={current ? 'project' : undefined}
+      data-tour={inUse ? 'project' : undefined}
       onContextMenu={onMenu}
     >
       <button {...main} className="row__main" title={project.path}>

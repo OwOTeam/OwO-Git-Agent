@@ -8,7 +8,7 @@ impl Workspace {
     /// `seen` is the state in which the user agreed, here and below. Then what
     /// was shown is what comes, and not what else is on the remote by now.
     pub async fn pull(&self, id: &str, seen: Option<&str>) -> Result<()> {
-        let _remote = self.remote_locks.wait(id).await;
+        let _remote = self.lock_remote(id).await;
         let (git, _guard) = self.git_exclusive(id).await?;
         if seen.is_none() {
             return git.pull().await;
@@ -25,7 +25,7 @@ impl Workspace {
         accepted: &[String],
         seen: Option<&str>,
     ) -> Result<()> {
-        let _remote = self.remote_locks.wait(id).await;
+        let _remote = self.lock_remote(id).await;
         let git = self.git(id)?;
         git.is_still(seen).await?;
         self.stop_secrets(id, &Before::Push, accepted).await?;

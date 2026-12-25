@@ -3,8 +3,9 @@
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::{delete, get, post};
-use owo_git_domain::history::{Branch, Stash};
+use owo_git_domain::history::Stash;
 use owo_git_engine::git::{Backup, PushMode};
+use owo_git_engine::workspace::BranchView;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -30,8 +31,8 @@ pub fn routes() -> Router<App> {
         )
 }
 
-async fn branches(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Branch>> {
-    reply(app.workspace.git(&id)?.branches().await?)
+async fn branches(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<BranchView>> {
+    reply(app.workspace.branches(&id).await?)
 }
 
 #[derive(Deserialize)]

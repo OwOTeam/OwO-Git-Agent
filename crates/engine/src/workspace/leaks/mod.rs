@@ -104,6 +104,7 @@ impl Workspace {
     /// Looks at the history of a project soon. What the user asked for comes
     /// first, and also if looking by itself is turned off.
     pub fn look_back(&self, id: &str, asked: bool) {
+        let id = &self.project_id(id);
         {
             let mut queue = lock(&self.leaks.queue);
             let known = queue.waiting.iter().position(|(one, _)| one == id);

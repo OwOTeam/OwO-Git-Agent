@@ -7,6 +7,8 @@ import {
   EyeOff,
   FileClock,
   FileText,
+  FolderInput,
+  FolderTree,
   GitBranchPlus,
   GitCompare,
   GitMerge,
@@ -32,6 +34,7 @@ import { canIntegrate, type useStashes } from './branches';
 import { useGit } from './git';
 import type { Tags } from './tags';
 import { useTools } from './tools';
+import { useFamily } from './trees';
 
 /** Everything that can be done with a commit, for its menu and its page. */
 export function useCommitMenu(project: Project, status: Status) {
@@ -55,6 +58,11 @@ export function useCommitMenu(project: Project, status: Status) {
         icon: GitBranchPlus,
         disabled: !ready,
         run: () => void git.branchFrom(commit.id, commit.id.slice(0, 8)),
+      },
+      {
+        label: t('trees.open_commit'),
+        icon: FolderTree,
+        run: () => tools.open({ kind: 'new_tree', project, first: { of: 'commit', commit: commit.id } }),
       },
       {
         label: t('git.compare_head'),
@@ -94,14 +102,29 @@ export function useBranchMenu({ project, status, branches, onSwitch, onDelete, o
   const { t } = useI18n();
   const git = useGit(project);
   const tools = useTools();
+  const family = useFamily();
   const ready = !status.operation;
+  /** Git opens a branch in one folder only. */
+  const ways = (branch: Branch): MenuEntry[] => {
+    const { elsewhere, name, remote } = branch;
+    if (elsewhere) return [{ label: t('trees.go'), icon: FolderInput, run: () => void family.go(elsewhere) }];
+    return [
+      {
+        label: t('branch.switch_to'),
+        icon: Waypoints,
+        disabled: branch.current || !ready,
+        run: () => onSwitch(branch),
+      },
+      {
+        label: t('trees.open_branch'),
+        icon: FolderTree,
+        disabled: branch.current,
+        run: () => tools.open({ kind: 'new_tree', project, first: { of: 'branch', name, remote } }),
+      },
+    ];
+  };
   const entries = (branch: Branch): MenuEntry[] => [
-    {
-      label: t('branch.switch_to'),
-      icon: Waypoints,
-      disabled: branch.current || !ready,
-      run: () => onSwitch(branch),
-    },
+    ...ways(branch),
     {
       label: t('git.branch_from'),
       icon: GitBranchPlus,
@@ -157,7 +180,7 @@ export function useBranchMenu({ project, status, branches, onSwitch, onDelete, o
           label: t('branch.delete'),
           icon: Trash2,
           danger: true,
-          disabled: branch.current,
+          disabled: branch.current || branch.elsewhere !== null,
           run: () => onDelete(branch),
         },
   ];

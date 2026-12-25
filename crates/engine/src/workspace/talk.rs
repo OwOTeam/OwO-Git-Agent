@@ -53,7 +53,7 @@ impl Workspace {
     }
 
     pub(super) async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
-        let repo = self.repo(id)?;
+        let repo = self.project(id)?;
         let project = PathBuf::from(&repo.path);
         // Agents often work in further checkouts of the same repository.
         let mut folders = Git::new(&repo.path).worktrees().await?;
@@ -136,7 +136,7 @@ impl Workspace {
         // Claude looks for conversations by the folder it is started in. A
         // work tree may be gone, and then the project is the best guess.
         let held = self.boards.library.folder(agent, talk)?;
-        let project = PathBuf::from(self.repo(id)?.path);
+        let project = PathBuf::from(self.project(id)?.path);
         let folder = if held.is_dir() { held } else { project };
         let mut command = Command::new(&self.claude);
         command

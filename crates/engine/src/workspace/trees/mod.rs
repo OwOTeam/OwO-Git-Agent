@@ -1,0 +1,137 @@
+//! Several folders of one repository, each with a branch of its own. They
+//! belong to a project of the list and can be opened like one, with its
+//! settings, but they are no projects themselves (DESIGN 5.65).
+
+mod change;
+mod view;
+
+use std::path::{Path, PathBuf};
+
+use owo_git_domain::model::RepoEntry;
+use serde::Serialize;
+
+pub use change::{Farewell, NewTree};
+pub use view::{BranchView, Elsewhere, TreeSize, TreeView};
+
+use super::{Workspace, lock, without_prefix};
+use crate::error::Result;
+use crate::git::{branch_in, further_folders, shared_storage};
+use crate::store::new_entry;
+
+/// A folder that exists, for the list of projects.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OpenTree {
+    /// The project it belongs to.
+    pub parent: String,
+    /// With the settings of that project, and an id that works like one.
+    pub project: RepoEntry,
+    /// `None` if there is a commit instead of a branch.
+    pub branch: Option<String>,
+    /// A task of an agent works there.
+    pub task: bool,
+}
+
+/// Why a folder is left to a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TaskMark {
+    /// `None` if the notes about the task cannot be read.
+    pub title: Option<String>,
+}
+
+impl Workspace {
+    /// The further folders of all projects. Only reads a few small files.
+    pub fn all_trees(&self) -> Vec<OpenTree> {
+        let repos = self.parents();
+        let mut trees: Vec<OpenTree> = Vec::new();
+        for repo in &repos {
+            for folder in folders_beside(repo) {
+                let project = entry_for(&folder, repo);
+                let known = repos.iter().any(|repo| repo.id == project.id)
+                    || trees.iter().any(|tree| tree.project.id == project.id);
+                if known {
+                    continue;
+                }
+                trees.push(OpenTree {
+                    parent: repo.id.clone(),
+                    branch: branch_in(&folder),
+                    task: self.task_in(&folder).is_some(),
+                    project,
+                });
+            }
+        }
+        trees
+    }
+
+    /// The project that this folder belongs to. Conversations, the board and
+    /// what is known about secrets are kept for the project.
+    pub(super) fn project(&self, id: &str) -> Result<RepoEntry> {
+        let known = lock(&self.registry).get(id);
+        known.or_else(|unknown| self.tree_of(id).map(|(_, parent)| parent).ok_or(unknown))
+    }
+
+    /// The same for what is kept even if the project is unknown.
+    pub(super) fn project_id(&self, id: &str) -> String {
+        self.project(id)
+            .map_or_else(|_| id.to_owned(), |project| project.id)
+    }
+
+    /// A further folder by its id, and the project it belongs to.
+    pub(super) fn tree_of(&self, id: &str) -> Option<(RepoEntry, RepoEntry)> {
+        self.parents().into_iter().find_map(|repo| {
+            let folders = folders_beside(&repo).into_iter();
+            let mut entries = folders.map(|folder| entry_for(&folder, &repo));
+            let entry = entries.find(|entry| entry.id == id)?;
+            Some((entry, repo))
+        })
+    }
+
+    /// Settings of a further folder are those of its project.
+    pub(super) fn update_parent(&self, entry: RepoEntry) -> Result<RepoEntry> {
+        let parent = self.project(&entry.id)?;
+        let (folder, wanted) = (PathBuf::from(&entry.path), parent.clone());
+        let updated = lock(&self.registry).update(RepoEntry {
+            id: wanted.id,
+            path: wanted.path,
+            name: wanted.name,
+            group: wanted.group,
+            pinned: wanted.pinned,
+            ..entry
+        })?;
+        Ok(entry_for(&folder, &updated))
+    }
+
+    /// Folders in which a repository was made come first, so that the others
+    /// belong to them.
+    fn parents(&self) -> Vec<RepoEntry> {
+        let mut repos = self.repos();
+        repos.sort_by_key(|repo| !Path::new(&repo.path).join(".git").is_dir());
+        repos
+    }
+}
+
+/// Written as in the list of projects, so that both can be compared.
+pub(super) fn complete(path: &Path) -> PathBuf {
+    let whole = path.canonicalize().map(without_prefix);
+    whole.unwrap_or_else(|_| path.to_owned())
+}
+
+fn folders_beside(repo: &RepoEntry) -> Vec<PathBuf> {
+    let place = Path::new(&repo.path);
+    let Some(shared) = shared_storage(place) else {
+        return Vec::new();
+    };
+    let folders = further_folders(&shared).into_iter().map(without_prefix);
+    folders.filter(|folder| folder != place).collect()
+}
+
+/// The folder with the settings of its project.
+fn entry_for(folder: &Path, parent: &RepoEntry) -> RepoEntry {
+    let RepoEntry { id, path, name, .. } = new_entry(folder);
+    RepoEntry {
+        id,
+        path,
+        name,
+        pinned: false,
+        ..parent.clone()
+    }
+}

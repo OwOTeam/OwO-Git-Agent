@@ -111,7 +111,8 @@ impl Workspace {
     }
 
     pub async fn leaks(&self, id: &str) -> Result<LeaksView> {
-        let repo = self.repo(id)?;
+        let repo = self.project(id)?;
+        let id = repo.id.as_str();
         let git = Git::new(&repo.path);
         let marks = self.not_secret(id)?;
         let is_marked = |id: &str| marks.iter().any(|mark| mark.id == id);
@@ -181,7 +182,7 @@ impl Workspace {
     }
 
     pub async fn answer_leak(&self, id: &str, leak: &str, answer: Answer) -> Result<()> {
-        self.repo(id)?;
+        let id = &self.project(id)?.id;
         let known = self.leaks.record(id, |record| {
             let known = record.leaks.iter_mut().find(|one| one.id == leak)?;
             // "Not a secret" is kept with the marks, so that commits know it too.

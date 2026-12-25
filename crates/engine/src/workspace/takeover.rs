@@ -63,7 +63,7 @@ impl Workspace {
     /// have changed since the user saw it. Commits nothing.
     pub async fn take_over(&self, folder: &Path, branch: &str) -> Result<RepoEntry> {
         let path = complete(folder)?;
-        let _guard = self.locks.wait(&new_entry(&path).id).await;
+        let _guard = self.lock_changes(&new_entry(&path).id).await;
         if let Some(Obstacle { code, repositories }) = obstacle(&path).await? {
             return Err(EngineError::new(code, repositories.join("\n")));
         }

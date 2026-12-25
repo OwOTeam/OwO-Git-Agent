@@ -233,7 +233,8 @@ impl Workspace {
             }
             Caller::User => {
                 let folder = Path::new(input["folder"].as_str().unwrap_or_default());
-                let mut repos = self.repos();
+                let trees = self.all_trees().into_iter().map(|tree| tree.project);
+                let mut repos: Vec<_> = self.repos().into_iter().chain(trees).collect();
                 // The innermost project, if one lies in another.
                 repos.sort_by_key(|repo| std::cmp::Reverse(repo.path.len()));
                 let found = repos
@@ -247,8 +248,7 @@ impl Workspace {
                     AiPolicy::Ask => return Err(EngineError::code("ai_consent_needed")),
                     AiPolicy::LocalOnly => return Err(EngineError::code("ai_local_only")),
                 }
-                let path = repo.path.clone().into();
-                Ok((repo, path))
+                Ok((self.project(&repo.id)?, repo.path.into()))
             }
         }
     }

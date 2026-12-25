@@ -337,6 +337,7 @@
          "additionalProperties": false,
          "required": [
           "projects",
+          "trees",
           "sublime_merge"
          ],
          "properties": {
@@ -345,6 +346,13 @@
            "items": {
             "$ref": "#/components/schemas/Project"
            }
+          },
+          "trees": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Tree"
+           },
+           "description": "Further folders of the projects. They work like projects but are not in the list"
           },
           "sublime_merge": {
            "type": "boolean"
@@ -6376,6 +6384,386 @@
         }
        }
       }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/trees": {
+   "get": {
+    "summary": "All folders of the repository, the main one first",
+    "operationId": "getProjectsIdTrees",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TreeView"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Make another folder with a branch or a commit in it",
+    "operationId": "postProjectsIdTrees",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "folder",
+         "start"
+        ],
+        "properties": {
+         "folder": {
+          "type": "string",
+          "description": "A whole path, free or empty. `~` stands for the folder of the user"
+         },
+         "start": {
+          "$ref": "#/components/schemas/TreeStart"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Project"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/trees/suggestion": {
+   "get": {
+    "summary": "A free place next to the project for this branch",
+    "operationId": "getProjectsIdTreesSuggestion",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "branch",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "folder"
+         ],
+         "properties": {
+          "folder": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/trees/forget": {
+   "post": {
+    "summary": "Take folders that are gone out of the records of Git. Others stay",
+    "operationId": "postProjectsIdTreesForget",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "trees"
+        ],
+        "properties": {
+         "trees": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/trees/{tree}/size": {
+   "get": {
+    "summary": "Count what a folder takes up on the disk",
+    "operationId": "getProjectsIdTreesTreeSize",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tree",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "size",
+          "ignored"
+         ],
+         "properties": {
+          "size": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "ignored": {
+           "type": "integer",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/trees/{tree}/farewell": {
+   "get": {
+    "summary": "What would go away together with a folder. Changes nothing",
+    "operationId": "getProjectsIdTreesTreeFarewell",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tree",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Farewell"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/trees/{tree}/delete": {
+   "post": {
+    "summary": "Delete a folder. Its branch stays; changes and lone commits go into a backup",
+    "operationId": "postProjectsIdTreesTreeDelete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tree",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/trees/{tree}/lock": {
+   "put": {
+    "summary": "Protect a folder from deletion, or stop doing so",
+    "operationId": "putProjectsIdTreesTreeLock",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tree",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "reason"
+        ],
+        "properties": {
+         "reason": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "`null` unlocks. The reason can be empty"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -13119,7 +13507,8 @@
      "ahead",
      "behind",
      "date",
-     "subject"
+     "subject",
+     "elsewhere"
     ],
     "properties": {
      "name": {
@@ -13161,6 +13550,35 @@
      },
      "subject": {
       "type": "string"
+     },
+     "elsewhere": {
+      "description": "Another folder of the repository in which the branch is open",
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "path",
+         "missing"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "missing": {
+          "type": "boolean",
+          "description": "The folder is gone, and only Git still remembers it"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -20788,6 +21206,291 @@
        "type": "string"
       },
       "description": "Folders with a repository of their own. They are never taken in"
+     }
+    }
+   },
+   "Tree": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "parent",
+     "project",
+     "branch",
+     "task"
+    ],
+    "properties": {
+     "parent": {
+      "type": "string"
+     },
+     "project": {
+      "$ref": "#/components/schemas/Project"
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "task": {
+      "type": "boolean"
+     }
+    }
+   },
+   "TreeView": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "path",
+     "name",
+     "main",
+     "bare",
+     "listed",
+     "branch",
+     "head",
+     "locked",
+     "missing",
+     "task",
+     "changed",
+     "operation"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "main": {
+      "type": "boolean"
+     },
+     "bare": {
+      "type": "boolean"
+     },
+     "listed": {
+      "type": "boolean",
+      "description": "In the list of projects by itself"
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "head": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "locked": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The reason, which can be empty. `null` if it is not locked"
+     },
+     "missing": {
+      "type": "boolean"
+     },
+     "task": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "title"
+        ],
+        "properties": {
+         "title": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The task that made it. Without a title if its notes cannot be read"
+     },
+     "changed": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "operation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OperationKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "TreeStart": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "of",
+       "name",
+       "remote"
+      ],
+      "properties": {
+       "of": {
+        "const": "branch"
+       },
+       "name": {
+        "type": "string"
+       },
+       "remote": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "of",
+       "name",
+       "start"
+      ],
+      "properties": {
+       "of": {
+        "const": "new"
+       },
+       "name": {
+        "type": "string"
+       },
+       "start": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "of",
+       "commit"
+      ],
+      "properties": {
+       "of": {
+        "const": "commit"
+       },
+       "commit": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   },
+   "Farewell": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "seen",
+     "changes",
+     "ignored",
+     "more_ignored",
+     "commits",
+     "submodules",
+     "repositories",
+     "operation"
+    ],
+    "properties": {
+     "seen": {
+      "type": "string",
+      "description": "For the header `X-Rehearsed`"
+     },
+     "changes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "ignored": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "more_ignored": {
+      "type": "boolean"
+     },
+     "commits": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Commit"
+      },
+      "description": "On no branch"
+     },
+     "submodules": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "repositories": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Other repositories in the folder, which no backup has"
+     },
+     "operation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OperationKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },

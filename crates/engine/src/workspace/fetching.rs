@@ -68,10 +68,12 @@ impl Workspace {
     }
 
     pub async fn fetch(&self, id: &str, background: bool) -> Result<()> {
-        let _remote = self.remote_locks.wait(id).await;
-        let result = self.git(id)?.fetch(background).await;
+        let (git, _remote) = self.git_with_remote(id).await?;
+        // What comes in is there for all folders of the project.
+        let id = &self.project(id)?.id;
+        let result = git.fetch(background).await;
         let mut fetches = lock(&self.fetches);
-        let state = fetches.entry(id.to_owned()).or_default();
+        let state = fetches.entry(id.clone()).or_default();
         state.tried_at = now();
         match &result {
             Ok(()) => {

@@ -37,6 +37,7 @@ mod talk;
 mod talks;
 mod tasks;
 mod terminals;
+mod trees;
 mod usage;
 mod wiki;
 
@@ -137,6 +138,7 @@ pub fn router(app: App) -> Router {
         .merge(hosting::routes())
         .merge(ignore::routes())
         .merge(takeover::routes())
+        .merge(trees::routes())
         .merge(talk::routes())
         .merge(wiki::routes())
         .merge(logo::routes())

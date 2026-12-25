@@ -16,6 +16,7 @@ mod github;
 mod hosting;
 mod keys;
 mod leaks;
+mod locks;
 mod logo;
 mod papers;
 mod people;
@@ -38,17 +39,17 @@ mod talk;
 mod tasks;
 mod terminals;
 mod tools;
+mod trees;
 mod updates;
 mod usage;
 mod wiki;
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use owo_git_domain::model::{RepoEntry, Settings};
 use serde::Serialize;
-use tokio::sync::OwnedMutexGuard;
 
 pub use board::BoardView;
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
@@ -80,6 +81,7 @@ pub use talk::TalkPage;
 pub use tasks::{Agreed, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;
 pub use tools::{Caller, TOOLS, Tool, explain};
+pub use trees::{BranchView, Elsewhere, Farewell, NewTree, OpenTree, TreeSize, TreeView};
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};
@@ -102,12 +104,7 @@ pub struct Workspace {
     settings: Mutex<Settings>,
     providers: Mutex<ProviderSettings>,
     secrets: SecretStore,
-    /// One lock per project, so that two commands never change the same
-    /// repository at once.
-    locks: Locks,
-    /// Separate locks for contact with a remote. A server that does not answer
-    /// must not keep the user from committing.
-    remote_locks: Locks,
+    locks: locks::Locks,
     fetches: Mutex<HashMap<String, FetchState>>,
     github: github::Access,
     counts: people::Counts,
@@ -139,17 +136,6 @@ pub struct Workspace {
     pictures: crate::pictures::OnlinePictures,
 }
 
-/// Locks by project id.
-#[derive(Default)]
-struct Locks(Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>);
-
-impl Locks {
-    async fn wait(&self, id: &str) -> OwnedMutexGuard<()> {
-        let lock = lock(&self.0).entry(id.to_owned()).or_default().clone();
-        lock.lock_owned().await
-    }
-}
-
 /// Result for one folder when several are added.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AddResult {
@@ -169,8 +155,7 @@ impl Workspace {
                 read_json(&home.config.join("providers.json"))?.unwrap_or_default(),
             ),
             secrets: SecretStore::new(&home),
-            locks: Locks::default(),
-            remote_locks: Locks::default(),
+            locks: locks::Locks::default(),
             fetches: Mutex::default(),
             github: github::Access::new(&home),
             counts: people::Counts::default(),
@@ -214,8 +199,10 @@ impl Workspace {
         lock(&self.registry).all().to_vec()
     }
 
+    /// A project, or a further folder of one with the settings of the project.
     pub fn repo(&self, id: &str) -> Result<RepoEntry> {
-        lock(&self.registry).get(id)
+        let known = lock(&self.registry).get(id);
+        known.or_else(|unknown| self.tree_of(id).map(|(tree, _)| tree).ok_or(unknown))
     }
 
     /// Adds the repository that contains `path`.
@@ -226,7 +213,12 @@ impl Workspace {
         }
         let root = Git::new(path).root().await?;
         let root = root.canonicalize().map(without_prefix).unwrap_or(root);
-        let added = lock(&self.registry).add(new_entry(&root))?;
+        let entry = new_entry(&root);
+        // A further folder of a project belongs to it already.
+        if let Ok(known) = self.repo(&entry.id) {
+            return Ok(known);
+        }
+        let added = lock(&self.registry).add(entry)?;
         self.look_back(&added.id, false);
         Ok(added)
     }
@@ -255,6 +247,9 @@ impl Workspace {
     }
 
     pub fn update(&self, entry: RepoEntry) -> Result<RepoEntry> {
+        if lock(&self.registry).get(&entry.id).is_err() {
+            return self.update_parent(entry);
+        }
         lock(&self.registry).update(entry)
     }
 
@@ -265,16 +260,6 @@ impl Workspace {
 
     pub fn git(&self, id: &str) -> Result<Git> {
         Ok(Git::new(self.repo(id)?.path))
-    }
-
-    /// For commands that change something. Keep the guard until they finish.
-    pub async fn git_exclusive(&self, id: &str) -> Result<(Git, OwnedMutexGuard<()>)> {
-        Ok((self.git(id)?, self.locks.wait(id).await))
-    }
-
-    /// For contact with a remote that changes nothing in the folder.
-    pub async fn git_with_remote(&self, id: &str) -> Result<(Git, OwnedMutexGuard<()>)> {
-        Ok((self.git(id)?, self.remote_locks.wait(id).await))
     }
 
     pub async fn commit(

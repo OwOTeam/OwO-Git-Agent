@@ -292,14 +292,14 @@ impl Workspace {
             Operation::Fetch | Operation::Pull | Operation::Push
         );
         let _remote = if contact {
-            Some(self.remote_locks.wait(project).await)
+            Some(self.lock_remote(project).await)
         } else {
             None
         };
         let _own = if matches!(operation, Operation::Fetch | Operation::Push) {
             None
         } else {
-            Some(self.locks.wait(project).await)
+            Some(self.lock_changes(project).await)
         };
         let git = self.git(project)?;
         let args = &wish.args;

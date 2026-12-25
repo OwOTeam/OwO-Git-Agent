@@ -207,7 +207,7 @@ impl Workspace {
 
     fn chat_folder(&self, id: &str) -> Result<PathBuf> {
         // The id comes from an address. Only known projects have a folder.
-        let id = self.repo(id)?.id;
+        let id = self.project(id)?.id;
         Ok(self.home.data.join("chats").join(id))
     }
 

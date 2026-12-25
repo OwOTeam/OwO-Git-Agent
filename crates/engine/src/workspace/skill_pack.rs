@@ -137,10 +137,9 @@ impl Workspace {
 
     /// Whoever installs it has said yes, and whoever takes it away has said no.
     fn remember_answer(&self, project: &str, pack: &Pack) -> Result<()> {
-        let mut registry = lock(&self.registry);
-        let mut entry = registry.get(project)?;
+        let mut entry = self.project(project)?;
         entry.skill_pack = Some(pack.project.iter().any(PackPlace::has_copy));
-        registry.update(entry).map(drop)
+        lock(&self.registry).update(entry).map(drop)
     }
 
     /// A task has a folder of its own, where files that Git does not see are

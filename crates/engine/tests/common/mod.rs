@@ -8,6 +8,7 @@ pub mod pack;
 pub mod server;
 #[cfg(unix)]
 pub mod task_folder;
+pub mod trees;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -37,6 +38,14 @@ impl TestRepo {
         repo.write("file.txt", "a\nb\nc\n");
         repo.commit("base");
         repo
+    }
+
+    /// A folder that is there already, such as a further one of a repository.
+    pub fn at(path: impl Into<PathBuf>) -> Self {
+        TestRepo {
+            _folder: tempfile::tempdir().unwrap(),
+            path: path.into(),
+        }
     }
 
     pub fn empty() -> Self {
@@ -88,10 +97,7 @@ impl TestRepo {
                 other.to_str().unwrap(),
             ]);
         }
-        let other = TestRepo {
-            _folder: tempfile::tempdir().unwrap(),
-            path: other,
-        };
+        let other = TestRepo::at(other);
         other.configure();
         other.git(&["pull", "-q", "--ff-only"]);
         other.write(file, text);

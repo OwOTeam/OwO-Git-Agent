@@ -61,6 +61,8 @@ pub use search::compare_texts;
 pub use snapshot::Beginning;
 pub use sync::PushMode;
 pub use tag::NewTag;
+pub use worktree::Start;
+pub(crate) use worktree::{branch_in, further_folders, shared_storage};
 
 /// A handle on one repository. It holds no state besides places, so it can be
 /// created for every request.
