@@ -264,7 +264,8 @@ fn tasks(board: &Board, wish: &TaskWish) -> Result<Vec<Task>> {
     new.map(Ok).into_iter().chain(cards).collect()
 }
 
-/// Lists with a card for each box. The ones that the board reads come first.
+/// Lists with a card for each box. The ones that the board reads come first, and
+/// then the ones that are not deep in a folder.
 async fn places(git: &Git, board: &Board) -> Result<Vec<TaskPlace>> {
     let shelf = shelf_of(git, &board.files).await?;
     let lists = shelf
@@ -277,7 +278,7 @@ async fn places(git: &Git, board: &Board) -> Result<Vec<TaskPlace>> {
             used,
         })
         .collect();
-    places.sort_by_key(|place| !place.used);
+    places.sort_by_key(|place| (!place.used, place.path.matches('/').count()));
     if places.is_empty() {
         for path in NEW_LISTS {
             places.push(TaskPlace {

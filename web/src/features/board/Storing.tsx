@@ -111,9 +111,11 @@ function Committing({ storing, plan, words }: { storing: Storing; plan: TaskPlan
   const { Diff, Disclose, Field, Note, names } = useKit();
   const { hinder, pending } = plan;
   const { commit, readers, message } = storing;
+  // Before the user has chosen a file, nothing can be said about one.
+  const isOpen = !storing.placeOfPlan(plan);
   return (
     <>
-      {hinder ? (
+      {isOpen ? null : hinder ? (
         <p className={names.muted}>{t(`storing.hinder_${hinder}`)}</p>
       ) : (
         <label className={names.check}>
@@ -121,7 +123,7 @@ function Committing({ storing, plan, words }: { storing: Storing; plan: TaskPlan
           {t('storing.commit_now')}
         </label>
       )}
-      {commit && !hinder && (
+      {commit && !hinder && !isOpen && (
         <>
           <Field label={t('storing.message')}>
             <input
@@ -143,12 +145,12 @@ function Committing({ storing, plan, words }: { storing: Storing; plan: TaskPlan
           )}
         </>
       )}
-      {!hinder && readers === 'public' && (
+      {(isOpen || !hinder) && readers === 'public' && (
         <p className="store__public">
           <Globe size={16} aria-hidden /> <span>{t('storing.public')}</span>
         </p>
       )}
-      {!hinder && readers === 'unknown' && <p className={names.muted}>{t('storing.maybe_public')}</p>}
+      {(isOpen || !hinder) && readers === 'unknown' && <p className={names.muted}>{t('storing.maybe_public')}</p>}
     </>
   );
 }
