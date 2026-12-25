@@ -4,6 +4,7 @@
 //! rule can be tested with plain strings. For Go readers: think of this crate
 //! as an `internal/domain` package that imports only the standard library.
 
+pub mod address;
 pub mod advice;
 pub mod blame;
 pub mod board;

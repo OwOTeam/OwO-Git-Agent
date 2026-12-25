@@ -147,6 +147,8 @@ fn takes_four_kinds_of_address() {
     assert!(is_same("https://ann:secret@h.test/a", "https://h.test/a"));
     assert!(!is_same("git@h.test:a", "h.test:a"));
     assert!(!is_same("https://h.test/a", "https://x.test/a"));
+    // Otherwise it would count as one that the user has agreed to.
+    assert!(!is_same("https://x.test?@h.test/a", "https://h.test/a"));
 }
 
 #[test]
@@ -181,6 +183,13 @@ fn refuses_what_could_do_harm() {
         ("[h.test:22]:lib.git", Problem::Kind),
         ("https://h.test/wo rd", Problem::Odd),
         ("https://h.test?x/a", Problem::Odd),
+        ("https://h.test?@known.test/a", Problem::Odd),
+        ("https://h.test#@known.test/a", Problem::Odd),
+        (r"https://h.test\@known.test/a", Problem::Odd),
+        ("https://h.test%3f@known.test/a", Problem::Odd),
+        ("ssh://h.test%2F@known.test/a", Problem::Odd),
+        ("https://h.test@x@known.test/a", Problem::Odd),
+        ("https://h.test:known.test/a", Problem::Odd),
         ("https://g\u{456}thub.com/a", Problem::Odd),
         ("", Problem::Odd),
     ] {

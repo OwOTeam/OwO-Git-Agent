@@ -6,9 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use owo_git_domain::address::{github_repository, remote_host};
 use owo_git_domain::leaks::{DAY, Reach, is_certain};
 use owo_git_domain::secrets::{Found, Kind};
-use owo_git_domain::signature::{github_repository, remote_host};
 
 use super::super::fetching::now;
 use super::super::screening::{digest, hint_of};

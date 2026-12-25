@@ -1,7 +1,7 @@
 //! Where a plan sends something.
 
+use owo_git_domain::address::github_repository;
 use owo_git_domain::pushed::{Destination, Sent};
-use owo_git_domain::signature::github_repository;
 use serde::Serialize;
 use tokio::time::Instant;
 

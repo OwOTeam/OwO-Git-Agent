@@ -2,9 +2,10 @@
 
 use std::collections::HashMap;
 
+use owo_git_domain::address::github_repository;
 use owo_git_domain::signature::{
-    CHECK_FORMAT, Signature, SignatureKind, SignedObject, github_repository, parse_checks,
-    parse_objects, parse_tag_check,
+    CHECK_FORMAT, Signature, SignatureKind, SignedObject, parse_checks, parse_objects,
+    parse_tag_check,
 };
 
 use super::Git;

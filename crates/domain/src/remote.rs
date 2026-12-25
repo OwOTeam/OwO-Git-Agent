@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::address::without_password;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Remote {
     pub name: String,
@@ -47,23 +49,6 @@ pub fn parse_remotes(output: &[u8]) -> Vec<Remote> {
         }
     }
     remotes
-}
-
-/// `https://ann:secret@host/x` becomes `https://ann@host/x`.
-pub fn without_password(url: &str) -> (String, bool) {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return (url.to_owned(), false);
-    };
-    let end = rest.find('/').unwrap_or(rest.len());
-    let Some(at) = rest[..end].rfind('@') else {
-        return (url.to_owned(), false);
-    };
-    match rest[..at].split_once(':') {
-        Some((user, _)) => (format!("{scheme}://{user}{}", &rest[at..]), true),
-        // A token alone, as in `https://ghp_x@github.com/a/b`.
-        None if scheme.starts_with("http") => (format!("{scheme}://{}", &rest[at + 1..]), true),
-        None => (url.to_owned(), false),
-    }
 }
 
 #[cfg(test)]

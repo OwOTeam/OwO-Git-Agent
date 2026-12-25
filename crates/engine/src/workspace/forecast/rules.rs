@@ -1,12 +1,12 @@
 //! What the rules of a branch on GitHub have to say about it (ADR-0048). They
 //! are only told. Nothing is held back because of them.
 
+use owo_git_domain::address::github_repository;
 use owo_git_domain::advice::Strategy;
 use owo_git_domain::branch_rules::{
     Arrival, Candidate, Obstacle, RuleSet, before_merge, before_push,
 };
 use owo_git_domain::pushed::Sent;
-use owo_git_domain::signature::github_repository;
 use serde::Serialize;
 use tokio::task::JoinSet;
 use tokio::time::Instant;

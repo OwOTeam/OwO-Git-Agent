@@ -4,6 +4,7 @@
 use serde::Serialize;
 
 use super::Problem;
+use crate::address::{is_local, split, without_password};
 
 /// The same kinds for `GIT_ALLOW_PROTOCOL`, whatever the settings say.
 pub const PROTOCOLS: &str = "https:ssh:http:git";
@@ -63,45 +64,34 @@ pub fn read_address(url: &str) -> Result<Address, Problem> {
     if outside.contains("::") {
         return Err(Problem::Program);
     }
-    let (encrypted, place, path) = match url.split_once("://") {
-        Some((scheme, rest)) => {
-            let encrypted = match scheme {
-                "https" | "ssh" => true,
-                "http" | "git" => false,
-                "file" => return Err(Problem::Local),
-                _ => return Err(Problem::Kind),
-            };
-            let (place, path) = rest.split_once('/').ok_or(Problem::Incomplete)?;
-            (encrypted, place, path)
-        }
+    let encrypted = match url.split_once("://") {
+        Some(("https" | "ssh", _)) => true,
+        Some(("http" | "git", _)) => false,
+        Some(("file", _)) => return Err(Problem::Local),
+        Some(_) => return Err(Problem::Kind),
         None if is_local(url) => return Err(Problem::Local),
         None if url.contains('[') => return Err(Problem::Kind),
         // `git@host:path`, which is short for SSH.
-        None => {
-            let (place, path) = url.split_once(':').ok_or(Problem::Local)?;
-            // What is left of `https://…` after too many `../`.
-            if ["https", "http", "ssh", "git", "file"].contains(&place) {
-                return Err(Problem::Incomplete);
-            }
-            (true, place, path)
-        }
+        None => true,
     };
-    let user_ends = place.rfind('@').map_or(0, |at| at + 1);
-    let host = host_of(&place[user_ends..]);
-    if place.starts_with('-') || host.starts_with('-') {
-        return Err(Problem::Program);
-    }
-    if host.is_empty() || host == "." || path.trim_matches('/').is_empty() {
+    let parts = split(url).ok_or(Problem::Local)?;
+    let short = parts.scheme.is_none();
+    // What is left of `https://…` after too many `../`.
+    if short && ["https", "http", "ssh", "git", "file"].contains(&parts.host) {
         return Err(Problem::Incomplete);
     }
-    // Letters of other alphabets can look like those of a known host.
-    let plain = |c: char| c.is_ascii_alphanumeric() || ".-_[]:".contains(c);
-    if !host.chars().all(plain) || url.contains(char::is_whitespace) {
+    if parts.host.starts_with('-') || parts.user.is_some_and(|user| user.starts_with('-')) {
+        return Err(Problem::Program);
+    }
+    if matches!(parts.host, "" | ".") || parts.path.trim_matches('/').is_empty() {
+        return Err(Problem::Incomplete);
+    }
+    if !parts.clear || url.contains(char::is_whitespace) {
         return Err(Problem::Odd);
     }
     Ok(Address {
-        url: crate::remote::without_password(url).0,
-        host: host.to_ascii_lowercase(),
+        url: without_password(url).0,
+        host: parts.host.to_ascii_lowercase(),
         encrypted,
     })
 }
@@ -109,31 +99,15 @@ pub fn read_address(url: &str) -> Result<Address, Problem> {
 /// Whether both lead to the same place. The name of a user in front makes no
 /// difference for a website.
 pub fn is_same(one: &str, other: &str) -> bool {
-    let short = |url: &str| match url.split_once("://") {
-        Some((scheme, rest)) if scheme.starts_with("http") => {
-            let end = rest.find('/').unwrap_or(rest.len());
-            let from = rest[..end].rfind('@').map_or(0, |at| at + 1);
-            format!("{scheme}://{}", &rest[from..])
-        }
+    let short = |url: &str| match split(url) {
+        Some(parts) if parts.clear => match parts.scheme {
+            Some(scheme) if scheme.starts_with("http") => {
+                let from = parts.user.map_or(0, |user| user.len() + 1);
+                format!("{scheme}://{}", &url[scheme.len() + 3 + from..])
+            }
+            _ => url.to_owned(),
+        },
         _ => url.to_owned(),
     };
     short(one) == short(other)
-}
-
-/// Without the port.
-fn host_of(place: &str) -> &str {
-    if place.starts_with('[') {
-        return place.split_inclusive(']').next().unwrap_or(place);
-    }
-    place.split(':').next().unwrap_or(place)
-}
-
-/// A path, as Git decides it: nothing with a colon before the first slash. A
-/// single letter in front of the colon is a disk of Windows.
-fn is_local(url: &str) -> bool {
-    let before = url.split(['/', '\\']).next().unwrap_or_default();
-    match before.split_once(':') {
-        None => true,
-        Some((disk, _)) => disk.len() == 1 && disk.starts_with(|c: char| c.is_ascii_alphabetic()),
-    }
 }

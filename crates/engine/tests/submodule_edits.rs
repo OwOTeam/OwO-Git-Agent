@@ -143,6 +143,9 @@ async fn only_an_address_that_was_shown_is_contacted() {
         ("https://ann:secret@example.com/lib.git", Problem::Password),
         ("https://token@example.com/lib.git", Problem::Password),
         ("https://example.com", Problem::Incomplete),
+        ("https://other.example?@example.com/x", Problem::Odd),
+        ("ssh://other.example%2f@example.com/x", Problem::Odd),
+        ("other.example#@example.com:lib.git", Problem::Odd),
         ("", Problem::Odd),
     ] {
         assert_eq!(look(url).await, Some(problem), "{url}");

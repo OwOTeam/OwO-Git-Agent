@@ -1,7 +1,7 @@
 //! What a project has on GitHub besides its commits. Most of it needs only
 //! the account and the repository; here is what also needs the project itself.
 
-use owo_git_domain::signature::{github_repository, remote_host};
+use owo_git_domain::address::{github_repository, remote_host};
 use owo_git_domain::workflow::starts_by_hand;
 use serde::{Deserialize, Serialize};
 

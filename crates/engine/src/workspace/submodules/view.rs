@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
+use owo_git_domain::address::{split, without_password};
 use owo_git_domain::status::{ChangeKind, Status};
 use owo_git_domain::submodule::{
     Address, Declared, Noted, Problem, Standing, is_place, is_plain, is_same, read_address, resolve,
@@ -234,7 +235,8 @@ impl Facts {
     /// What an address of the user leads to: the complete one, and the one that
     /// is contacted. `own` is the submodule, if it is here already.
     pub async fn offer(&self, url: &str, own: Option<&Git>) -> Result<Checked<(String, Address)>> {
-        if owo_git_domain::remote::without_password(url).1 {
+        let clear = split(url).is_some_and(|parts| parts.clear);
+        if clear && without_password(url).1 {
             return Ok(Err(Problem::Password));
         }
         let whole = match resolve(url, self.base.as_deref()) {
@@ -279,7 +281,7 @@ impl Facts {
 
 /// Without a password.
 fn shortened(url: &str) -> String {
-    owo_git_domain::remote::without_password(url).0
+    without_password(url).0
 }
 
 /// The address that is contacted in the end. The settings of the user can turn
