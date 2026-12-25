@@ -8,6 +8,7 @@ import { useResource } from '../lib/useResource';
 import { someOf, useAgree } from './agree';
 import { changedFile } from './content';
 import { useEditing } from './editing';
+import { openTab } from './openTab';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 import { useTurnCheck } from './submodules';
@@ -18,6 +19,23 @@ interface Selection {
   staged: boolean;
 }
 
+/** The change that another view leads to, until this one has opened. */
+let wanted: (Selection & { project: string }) | null = null;
+
+/** Shows what changed in a file: here, as long as it is not committed, and otherwise its history. */
+export function useShowChange(project: Project) {
+  const tools = useTools();
+  const { run } = useAction();
+  return (path: string) =>
+    run('show', async () => {
+      const { staged, unstaged } = await api.get<Status>(`/projects/${project.id}/status`);
+      const isIn = (files: FileChange[]) => files.some((file) => file.path === path);
+      if (!isIn(unstaged) && !isIn(staged)) return tools.open({ kind: 'file', project, path, view: 'history' });
+      wanted = { project: project.id, path, staged: !isIn(unstaged) };
+      openTab(project, 'changes');
+    });
+}
+
 /** Changed files, the difference of the selected one, and what to do with them. */
 export function useChanges(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
@@ -25,7 +43,8 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
   const agree = useAgree();
   const { open } = useTools();
   const { busy, run } = useAction();
-  const [chosen, setChosen] = useState<Selection | null>(null);
+  const [chosen, setChosen] = useState<Selection | null>(() => (wanted?.project === project.id ? wanted : null));
+  useEffect(() => void (wanted = null), []);
   const base = `/projects/${project.id}`;
 
   const list = (staged: boolean) => (staged ? status.staged : status.unstaged);

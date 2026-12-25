@@ -7,7 +7,7 @@ import { FOLDER_ICONS, folderIcon } from '../src/lib/fileIcon';
 import { fileLines, readText, stamp, unify } from '../src/lib/lines';
 import { readBlocks } from '../src/lib/markdown';
 import { waysToIgnore } from '../src/lib/newRule';
-import { buildTree, countInside, findFiles, foldersOf, rowId, visibleRows } from '../src/lib/tree';
+import { buildTree, countAt, countInside, filesIn, findFiles, foldersOf, openFolders, rowFor, rowId, visibleRows } from '../src/lib/tree';
 import { around, findPage, placeOf, slug, steadyLinks } from '../src/lib/wiki';
 
 const FILES = ['README.md', 'src/main/java/App.java', 'src/main/java/Zoo.java', 'docs/a10.md', 'docs/a9.md', 'a/one.txt', 'a/b/two.txt'];
@@ -188,4 +188,28 @@ describe('links in a wiki', () => {
     expect(readBlocks('[[Set up]]')[0]!.html).not.toContain('<a');
     expect(slug(' Was ist neu? (Teil 1) ')).toBe('was-ist-neu-teil-1');
   });
+});
+
+it('what is folded stays so, also when it is the last folder in there', () => {
+  const rows = (files: string[], folds: Record<string, boolean>) => visibleRows(buildTree(files), openFolders(countInside(files).keys(), folds));
+  const names = (files: string[], folds: Record<string, boolean>) => rows(files, folds).map((row) => row.name);
+  expect(names(['src/a.ts', 'src/lib/b.ts'], {})).toEqual(['src', 'lib', 'b.ts', 'a.ts']);
+  expect(names(['src/a.ts', 'src/lib/b.ts'], { src: false })).toEqual(['src']);
+  // `a.ts` was staged. Now both folders share a row.
+  expect(names(['src/lib/b.ts'], { src: false })).toEqual(['src/lib']);
+});
+
+it('a file in a folded folder is seen on that folder', () => {
+  const files = ['src/a.ts', 'src/lib/b.ts'];
+  const rows = visibleRows(buildTree(files), openFolders(countInside(files).keys(), { 'src/lib': false }));
+  expect(rowFor(rows, 'src/a.ts')).toMatchObject({ path: 'src/a.ts', folder: false });
+  expect(rowFor(rows, 'src/lib/b.ts')).toMatchObject({ path: 'src/lib', folder: true });
+  expect(rowFor(rows, 'gone.ts')).toBeUndefined();
+  // Files that are not in the list count for the folder that is closest to them.
+  expect([...countAt(rows, ['src/lib/deep/x.ts', 'src/y.ts', 'src/other/z.ts', 'top.ts'])]).toEqual([['src/lib', 1], ['src', 2]]);
+});
+
+it('takes the files of one folder, and not those of its neighbour', () => {
+  const files = ['src/a.ts', 'src/lib/b.ts', 'src-old/c.ts', 'src'].map((path) => ({ path }));
+  expect(filesIn('src', files).map(({ path }) => path)).toEqual(['src/a.ts', 'src/lib/b.ts']);
 });

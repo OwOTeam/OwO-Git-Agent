@@ -90,6 +90,18 @@ export function rivals(world: World, repo: Repo) {
   write(join(placeOf(world, cwd), 'f.jsonl'), edits(24 * 60, 'f1', 'Print the list', 'Let me print the list', join(tree, 'src/sort.ts')));
 }
 
+/** Two more that changed all of these files, one after the other. */
+export function crowd(world: World, repo: Repo, files: string[]) {
+  const cwd = realpathSync(repo.path);
+  for (const [id, title, hours] of [['g', 'Rename everything', 26], ['h', 'Tidy everything', 50]] as const) {
+    const edits = files.flatMap((file, at) => [
+      uses(hours * 60, `${id}${at}`, 'Edit', { file_path: join(cwd, file) }),
+      result(hours * 60, `${id}${at}`, 'ok'),
+    ]);
+    write(join(placeOf(world, cwd), `${id}.jsonl`), [{ type: 'custom-title', customTitle: title }, { ...user(hours * 60, title), cwd }, ...edits]);
+  }
+}
+
 /** A conversation that is at work, with a helper. */
 function work(world: World, repo: Repo, commit: string) {
   const cwd = realpathSync(repo.path);

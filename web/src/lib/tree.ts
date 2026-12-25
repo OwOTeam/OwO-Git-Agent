@@ -1,6 +1,6 @@
 /** Files of a project as a tree, the way editors show them. */
 
-interface Folder {
+export interface Folder {
   path: string;
   name: string;
   folders: Map<string, Folder>;

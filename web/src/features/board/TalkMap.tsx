@@ -10,6 +10,7 @@ import { useKit } from '../../parts/kit';
 import { BondWindow } from './Bonds';
 import { FreeMap } from './FreeMap';
 import { MapLines } from './MapLines';
+import { SharedFiles } from './SharedFiles';
 import { SharedMap } from './SharedMap';
 import { TreeMap } from './TreeMap';
 import './map.css';
@@ -31,7 +32,7 @@ export default function TalkMap({ project, state, talks }: Props) {
   const { t, percent } = useI18n();
   const { Button, IconButton, Views, names } = useKit();
   const { area, sheet, scale, smaller, larger, fit, handlers } = useSheet();
-  const map = useTalkMap(state, talks);
+  const map = useTalkMap(project, state, talks);
   const { arrangement, lines, bond } = map;
   const gap = lines.length ? WIDE_GAP : GAP;
   const note = arrangement === 'shared' ? 'talks.map_shared' : lines.some(({ kind }) => kind !== 'known') ? 'talks.map_lines' : 'talks.map_solid';
@@ -62,6 +63,7 @@ export default function TalkMap({ project, state, talks }: Props) {
         </div>
       </div>
       <p className={names.muted}>{t(note)}</p>
+      {map.listed !== null && <SharedFiles project={project} map={map} folder={map.listed} />}
       {bond && <BondWindow bond={bond} state={state} talks={talks} onOpen={map.open} onClose={map.close} />}
     </div>
   );
