@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { useVisits, useVisitWords } from '../../logic/visits';
 import { useKit } from '../../parts/kit';
 import { RESULTS, type Look } from '../../parts/results';
+import { FollowedList } from '../follow/FollowedList';
 import './visits.css';
 
 /** Which agents outside of this program used it, and for what. */
@@ -20,6 +21,7 @@ export function VisitsWindow({ onClose }: { onClose: () => void }) {
         <>
           <PauseSwitch />
           <StoppedAgents />
+          <FollowedList />
           {data.visits.length === 0 ? (
             <Empty icon={Bot} title={t('visits.none')}>
               <p className={names.muted}>{t('visits.none_hint')}</p>

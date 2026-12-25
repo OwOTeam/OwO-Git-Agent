@@ -58,7 +58,7 @@ interface Tools {
   close: () => void;
   /** Projects whose terminal is visible. */
   terminals: ReadonlySet<string>;
-  showTerminal: (project: Project, visible: boolean) => void;
+  showTerminal: (project: { id: string }, visible: boolean) => void;
 }
 
 const Context = createContext<Tools | null>(null);

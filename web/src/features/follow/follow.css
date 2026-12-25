@@ -1,0 +1,2 @@
+.hook-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.hook-entries { max-height: 40vh; overflow: auto; }

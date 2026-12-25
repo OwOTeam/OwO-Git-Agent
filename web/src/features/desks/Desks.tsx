@@ -8,6 +8,7 @@ import { useDesks } from '../../logic/desks';
 import { useDeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
 import { ReadFrom } from '../board/TalkSources';
+import { ProjectFollow } from '../follow/ProjectFollow';
 import { Paces } from '../paces/Paces';
 import { DeskBox } from './DeskBox';
 import { DeskCard } from './DeskCard';
@@ -65,6 +66,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
         words={words}
         doing={words.now(look.spell, at)}
         sender={desk.chief && desk.chief !== lead?.id ? words.nameOf(desk.chief) : ''}
+        age={view?.followed && state.replay.at === null ? t(desk.live ? 'desks.live' : 'desks.late') : ''}
         tint={tint}
         isLead={desk === lead}
         isAlone={desk !== lead && !isTeam}
@@ -91,6 +93,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
           <p>{t(read.length ? 'desks.none_text' : 'desks.unread_text')}</p>
         </Empty>
       )}
+      {view && read.length > 0 && <ProjectFollow project={project} isFollowed={view.followed} onDone={found.reload} />}
       {rows.length > 0 && (
         <>
           <Needs state={state} words={words} />

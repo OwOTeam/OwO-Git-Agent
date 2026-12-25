@@ -15,6 +15,8 @@ interface Props {
   doing: string;
   /** Whoever sent it, if that is not the one all lines come from. */
   sender: string;
+  /** How old it is what the desk says. Empty if that needs no words. */
+  age: string;
   tint: string;
   isLead?: boolean;
   /** It neither leads nor works for the one that does. */
@@ -27,7 +29,7 @@ export const isAsleep = ({ state }: DeskLook) => state === 'unclear' || state ==
 
 /** One desk. While times are played, most of them stay as they are. */
 export const DeskBox = memo(
-  function DeskBox({ desk, look, words, doing, sender, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
+  function DeskBox({ desk, look, words, doing, sender, age, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
     const { t } = useI18n();
     const id = useId();
     const { items, need, spell, state } = look;
@@ -47,7 +49,7 @@ export const DeskBox = memo(
             <StateTag state={state} />
           </span>
         </div>
-        <p className="desk__kind">{words.kind(desk)}</p>
+        <p className="desk__kind">{[words.kind(desk), age].filter(Boolean).join(' · ')}</p>
         <p className="desk__doing" id={`${id}doing`}>
           {doing}
         </p>

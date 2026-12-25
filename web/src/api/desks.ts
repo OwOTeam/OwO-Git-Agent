@@ -13,6 +13,8 @@ export type DeskWhy = 'limit' | 'login' | 'space' | 'service' | 'unknown';
 /** Empty texts mean that the agent said nothing about it. */
 export type DeskDoing =
   | { kind: 'thinks' | 'reads' | 'looks_up' | 'plans' | 'shows_plan' | 'wants_permission' | 'cut_off' | 'finished' | 'stopped' }
+  /** It asked in its own terminal. Whether the user has answered is not known. */
+  | { kind: 'asked_you'; about: DeskDoing }
   | { kind: 'edits'; path: string }
   | { kind: 'runs' | 'queues'; note: string; category: JobCategory }
   | { kind: 'calls'; server: string; tool: string }
@@ -77,6 +79,8 @@ export interface Desk {
   asked: number[];
   spells: DeskSpell[];
   items: DeskItem[];
+  /** Its hooks say at once what it does. Otherwise it is some seconds old. */
+  live: boolean;
 }
 
 export type DeskEventKind = 'handed_out' | 'told' | 'returned' | 'asked' | 'broke' | 'merged' | 'cut_off';
@@ -95,6 +99,7 @@ export interface DeskEvent {
 export type DeskNeed = { who: string; from: number; to: number | null } & (
   | { why: 'question'; text: string }
   | { why: 'plan' | 'permission' }
+  | { why: 'unanswered'; about: DeskDoing }
   | { why: 'failed'; cause: DeskWhy; what: string }
   | { why: 'long'; what: string }
   | { why: 'clash'; with: string }
@@ -104,6 +109,8 @@ export interface DesksView {
   desks: Desk[];
   events: DeskEvent[];
   needs: DeskNeed[];
+  /** The user follows agents here, so there can be news at any moment. */
+  followed: boolean;
 }
 
 /** What was said at one desk. Every text is short and without secrets. */

@@ -192,3 +192,6 @@
   .desk, .desk-needs, .desk-line, .desk-times, .desk-mark, .desk-number { border: 1px solid; }
   .desk[data-need] { outline: 3px solid Highlight; }
 }
+
+/* Above the desks: whether what they show is known at once. */
+.desks__follow { display: grid; gap: var(--p-gap); min-width: 0; }

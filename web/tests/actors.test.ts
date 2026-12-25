@@ -12,6 +12,7 @@ const actor = (id: string, part: Partial<WorkActor> = {}): WorkActor => ({
   branch: null,
   parent: null,
   presence: 'quiet',
+  hook: null,
   began_at: '2026-12-25T10:00:00Z',
   active_at: '2026-12-25T10:00:00Z',
   going: false,

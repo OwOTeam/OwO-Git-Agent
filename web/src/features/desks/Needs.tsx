@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n';
 import type { DesksState } from '../../logic/desks';
 import type { DeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
+import { AnsweredButton } from './Answered';
 
 /** On top of everything: only what nobody else can do, with the same numbers as at the desks. */
 export function Needs({ state, words }: { state: DesksState; words: DeskWords }) {
@@ -41,6 +42,7 @@ export function Needs({ state, words }: { state: DesksState; words: DeskWords })
               <b>{words.nameOf(need.who)}</b> <span data-copyable>{words.need(need)}</span>{' '}
               <small>{t('desks.waits', { time: words.minutes(state.now - need.from) })}</small>
             </p>
+            {need.why === 'unanswered' && <AnsweredButton state={state} who={need.who} since={need.from} />}
             <Button kind={at === 0 ? 'primary' : undefined} label={t('desks.look_at', { name: words.nameOf(need.who) })} onClick={() => open(need.who)}>
               {t('desks.look')}
             </Button>

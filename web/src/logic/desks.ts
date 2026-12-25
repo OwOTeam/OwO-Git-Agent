@@ -6,6 +6,7 @@ import { isMoving } from '../lib/appearance';
 import { dayBefore, eventsUntil, lookAt, needsAt, rangeOf } from '../lib/desks';
 import { around, leadsOf, seated } from '../lib/seats';
 import { sameContent, useResource } from '../lib/useResource';
+import { useAnswered, useFollowNews } from './follow';
 import { useReplay } from './replay';
 
 const FRESH = 5_000;
@@ -64,6 +65,8 @@ export function useDesks(project: Project, read: Agent[]) {
   if (found.data) last.current = found.data;
   const view = found.data ?? last.current;
   const desks = view?.desks ?? [];
+  useFollowNews(project.id, view?.followed ?? false, found.reload);
+  const answer = useAnswered(project.id, found.reload);
 
   const replay = useReplay(rangeOf(desks, since, now));
   const at = replay.at ?? now;
@@ -90,6 +93,7 @@ export function useDesks(project: Project, read: Agent[]) {
     project,
     found,
     view,
+    answer,
     since: from,
     now,
     at,

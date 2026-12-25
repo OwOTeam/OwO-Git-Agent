@@ -47,12 +47,16 @@ export function useDeskWords(desks: Desk[]) {
         return t('desks.does_left', { count: one.steps });
       case 'broke':
         return failure(one.what, one.why);
+      case 'asked_you':
+        return t('desks.does_asked_you', { what: doing(one.about, at) });
+      case 'asks':
+        // A hook does not tell the question, and the records do so a moment later.
+        return one.text ? t('desks.does_asks', { text: one.text }) : t('desks.does_asks_plain');
       case 'watches':
       case 'edits':
       case 'calls':
       case 'loads':
       case 'uses':
-      case 'asks':
       case 'asked': {
         const { kind, ...values } = one;
         return t(`desks.does_${kind}`, values);
@@ -81,11 +85,13 @@ export function useDeskWords(desks: Desk[]) {
     need: (need: DeskNeed): string => {
       switch (need.why) {
         case 'question':
-          return need.text;
+          return need.text || t('desks.does_asks_plain');
         case 'plan':
           return t('desks.does_shows_plan');
         case 'permission':
           return t('desks.does_wants_permission');
+        case 'unanswered':
+          return doing({ kind: 'asked_you', about: need.about }, need.from);
         case 'failed':
           return failure(need.what, need.cause);
         case 'long':

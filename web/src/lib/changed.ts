@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 const NAME = 'owo-changed';
 const HOSTING = 'owo-hosting';
+const HOOKS = 'owo-hooks';
 
 interface Change {
   project: string;
@@ -73,5 +74,16 @@ export function useQueueChanged(run: () => void) {
   useEffect(() => {
     addEventListener(QUEUE, run);
     return () => removeEventListener(QUEUE, run);
+  }, [run]);
+}
+
+/** Tells that the hook of an agent or the consent of a project came or went. */
+export const announceHooks = () => dispatchEvent(new Event(HOOKS));
+
+export function useHooksChanged(run: () => unknown) {
+  useEffect(() => {
+    const listen = () => void run();
+    addEventListener(HOOKS, listen);
+    return () => removeEventListener(HOOKS, listen);
   }, [run]);
 }

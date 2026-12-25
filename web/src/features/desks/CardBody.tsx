@@ -5,6 +5,7 @@ import { useDeskPage, type DesksState } from '../../logic/desks';
 import type { DeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
 import { Address } from '../Address';
+import { AnsweredButton } from './Answered';
 import { Exchange } from './Exchange';
 import { ItemMark, StateTag, Steps } from './Marks';
 
@@ -30,11 +31,20 @@ export function CardBody({ desk, state, words }: Props) {
       <p className="desk-card__line">
         <StateTag state={now} />
         {since !== null && <span className={names.muted}>{t('desks.since', { time: words.time(since), span: words.minutes(at - since) })}</span>}
+        {state.replay.at === null && <span className={names.muted}>{t(desk.live ? 'desks.live' : 'desks.late')}</span>}
       </p>
       <div className="desk-card__doing">
         <p data-copyable>{doing}</p>
         {act !== doing && <p className={names.muted}>{act}</p>}
         <Steps steps={spell?.steps ?? null} />
+        {spell?.doing.kind === 'asked_you' && state.replay.at === null && (
+          <>
+            <p className={names.muted}>{t('desks.answered_hint')}</p>
+            <div className={names.row}>
+              <AnsweredButton state={state} who={desk.id} since={spell.from} />
+            </div>
+          </>
+        )}
       </div>
       {page?.task && (
         <section>

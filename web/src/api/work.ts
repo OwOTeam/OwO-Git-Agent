@@ -86,6 +86,8 @@ export interface WorkActor {
   /** So many commands in the background and helpers, by their end. */
   beside: Record<WorkEnd, number>;
   totals: WorkTotals;
+  /** What its hook says. `null` if it is not followed right now. */
+  hook: 'asks' | 'goes' | null;
 }
 
 /** What two conversations have in common although no record says so. */

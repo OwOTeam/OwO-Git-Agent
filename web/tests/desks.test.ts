@@ -13,6 +13,7 @@ const desk = (id: string, more: Partial<Desk> = {}): Desk => ({
   title: id,
   role: null,
   is_helper: false,
+  live: false,
   chief: null,
   leads: false,
   below: 0,
