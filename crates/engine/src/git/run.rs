@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Output, Stdio};
 use std::time::{Duration, Instant};
 
-use owo_git_domain::failure::classify;
+use owo_git_domain::failure::{classify, refused_by_github};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 
@@ -254,7 +254,10 @@ pub(super) fn failure(output: &Output) -> EngineError {
     if text.is_empty() {
         text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     }
-    EngineError::new(classify(&text), text)
+    match refused_by_github(&text) {
+        Some(refusal) => EngineError::new(refusal.code, refusal.words),
+        None => EngineError::new(classify(&text), text),
+    }
 }
 
 /// A missing program and a missing folder can look the same. Windows says that

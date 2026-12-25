@@ -2,10 +2,14 @@
 //! ways to protect a branch: rulesets, and the older branch protection. Both
 //! apply at the same time, so both are told with the same words (ADR-0046).
 
+mod ahead;
+#[cfg(test)]
+mod ahead_tests;
 mod older;
 
 use serde::Serialize;
 
+pub use ahead::{Arrival, Candidate, Obstacle, Verdict, before_merge, before_push};
 pub use older::{Account, Older};
 
 /// One thing that is demanded or forbidden.

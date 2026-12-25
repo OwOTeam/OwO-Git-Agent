@@ -66,6 +66,9 @@ const RULES: &[(&str, &str)] = &[
 /// Finds the code for an error text. Git runs with an English locale, so the
 /// text is always English. The first match wins.
 pub fn classify(stderr: &str) -> &'static str {
+    if let Some(refusal) = refused_by_github(stderr) {
+        return refusal.code;
+    }
     RULES
         .iter()
         .find(|(text, _)| stderr.contains(text))
@@ -74,12 +77,67 @@ pub fn classify(stderr: &str) -> &'static str {
 
 /// All codes `classify` can return.
 pub fn codes() -> impl Iterator<Item = &'static str> {
-    RULES.iter().map(|(_, code)| *code).chain(["git_failed"])
+    let others = ["git_failed", BY_RULES, FOR_SECRETS];
+    RULES.iter().map(|(_, code)| *code).chain(others)
+}
+
+const BY_RULES: &str = "git_push_rules";
+const FOR_SECRETS: &str = "git_push_secrets";
+
+/// Why GitHub itself did not take a push.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub code: &'static str,
+    /// What GitHub says about it, without everything around it.
+    pub words: String,
+}
+
+/// GitHub answers with `GH006` for the older branch protection and with `GH013`
+/// for rulesets. It uses the second one for secrets in a push, too, and those
+/// have nothing to do with the branch.
+pub fn refused_by_github(stderr: &str) -> Option<Refusal> {
+    // MATCHED: "remote: error: GH013: Repository rule violations found for refs/heads/main."
+    let number = ["error: GH006:", "error: GH013:"];
+    if !number.iter().any(|number| stderr.contains(number)) {
+        return None;
+    }
+    let told = stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix("remote:"));
+    let told: Vec<&str> = told
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    let points = told.iter().filter_map(|line| line.strip_prefix("- "));
+    // MATCHED: "- GITHUB PUSH PROTECTION" and "- Push cannot contain secrets"
+    let secret = points
+        .clone()
+        .any(|point| point.contains("PUSH PROTECTION") || point.contains("contain secrets"));
+    if secret {
+        // Says where they are and how to go on, but not what they are.
+        let words = told.join("\n");
+        return Some(Refusal {
+            code: FOR_SECRETS,
+            words,
+        });
+    }
+    // The older protection gives a reason as "error: ...", or as a list, too.
+    let errors = told.iter().filter_map(|line| line.strip_prefix("error: "));
+    let errors = errors.filter(|line| !line.starts_with("GH0"));
+    let reasons: Vec<&str> = points.chain(errors).collect();
+    let words = match reasons.is_empty() {
+        true => told.join("\n"),
+        false => reasons.join("\n"),
+    };
+    Some(Refusal {
+        code: BY_RULES,
+        words,
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::classify;
+    use super::{classify, refused_by_github};
 
     #[test]
     fn known_messages_get_their_own_code() {
@@ -137,9 +195,67 @@ mod tests {
                 "conflicts_left",
             ),
             ("something new", "git_failed"),
+            // Only a name.
+            (
+                " ! [rejected]        GH013 -> GH013 (fetch first)",
+                "git_push_rejected",
+            ),
         ];
         for (text, code) in cases {
             assert_eq!(classify(text), code, "{text}");
         }
+    }
+
+    fn told(text: &str) -> (&'static str, String) {
+        let refusal = refused_by_github(text).unwrap();
+        assert_eq!(classify(text), refusal.code);
+        (refusal.code, refusal.words)
+    }
+
+    #[test]
+    fn a_rule_of_the_branch_is_named_in_the_words_of_github() {
+        let rulesets = "remote: error: GH013: Repository rule violations found for refs/heads/main.\n\
+            remote: Review all repository rules at https://github.com/ann/shop/rules?ref=refs%2Fheads%2Fmain\n\
+            remote: \n\
+            remote: - Changes must be made through a pull request.\n\
+            remote: \n\
+            remote: - Cannot force-push to this branch\n\
+            remote: \n\
+            To github.com:ann/shop.git\n \
+            ! [remote rejected] main -> main (push declined due to repository rule violations)\n\
+            error: failed to push some refs to 'github.com:ann/shop.git'";
+        let reasons =
+            "Changes must be made through a pull request.\nCannot force-push to this branch";
+        assert_eq!(told(rulesets), ("git_push_rules", reasons.to_owned()));
+
+        let older = "remote: error: GH006: Protected branch update failed for refs/heads/secrets.\n\
+            remote: error: Changes have been requested.\n \
+            ! [remote rejected] secrets -> secrets (protected branch hook declined)";
+        let reason = "Changes have been requested.".to_owned();
+        assert_eq!(told(older), ("git_push_rules", reason));
+
+        let short = "remote: error: GH006: Protected branch update failed for refs/heads/main.";
+        assert!(told(short).1.contains("refs/heads/main"));
+        assert_eq!(refused_by_github("remote: error: something else"), None);
+    }
+
+    #[test]
+    fn a_secret_is_not_a_rule_of_the_branch() {
+        let text = "remote: error: GH013: Repository rule violations found for refs/heads/main.\n\
+            remote: \n\
+            remote: - GITHUB PUSH PROTECTION\n\
+            remote:   —————————————————————————————————————————\n\
+            remote:     Resolve the following violations before pushing again\n\
+            remote: \n\
+            remote:     - Push cannot contain secrets\n\
+            remote: \n\
+            remote:       —— GitHub Personal Access Token ——————————————\n\
+            remote:        locations:\n\
+            remote:          - commit: 0123456789\n\
+            remote:            path: config.ini:3\n \
+            ! [remote rejected] main -> main (push declined due to repository rule violations)";
+        let (code, words) = told(text);
+        assert_eq!(code, "git_push_secrets");
+        assert!(words.contains("path: config.ini:3") && !words.contains("remote:"));
     }
 }

@@ -224,4 +224,14 @@ pub(super) const CODES: &[Code] = &[
         "branch_rules_plan",
         "The plan on GitHub does not include rules for branches",
     ),
+    code(
+        40_902,
+        "git_push_rules",
+        "A rule of the branch on GitHub does not allow this push",
+    ),
+    code(
+        40_903,
+        "git_push_secrets",
+        "GitHub found a secret in the push and did not take it",
+    ),
 ];
