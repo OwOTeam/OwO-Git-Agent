@@ -3262,7 +3262,7 @@
   "plan.credits_spent": "Zusätzliche Credits: {{spent}} in diesem Zeitraum verbraucht",
   "plan.credits_spent_of": "Zusätzliche Credits: {{spent}} von {{cap}} in diesem Zeitraum verbraucht",
   "plan.credits_some": "Es gibt zusätzliche Credits. Wie viele noch da sind, ist unbekannt.",
-  "plan.then_credits": "Danach zahlen Credits",
+  "plan.then_credits": "Ist es aufgebraucht, zahlen Credits",
   "plan.on_credits": "Aufgebraucht. Ab jetzt zahlen Credits",
   "plan.then_wait": "Danach musst du bis {{time}} warten",
   "plan.warn_low": "{{name}}: nur noch {{left}} %",

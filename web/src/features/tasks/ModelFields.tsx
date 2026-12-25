@@ -53,9 +53,14 @@ export function ModelFields({
   };
   const from = value ? 'task' : follows ? follows.level : 'agent';
   const means = findOffer(offers, now.model)?.means;
+  const hints = [
+    next && t(`model.from_${from}`, { agent: name }),
+    // What a short name such as "opus" stands for.
+    means && now.model !== means && t('model.means', { model: means }),
+  ].filter(Boolean);
   return (
     <div className="model-fields">
-      <Field label={t('model.model')} hint={next && t(`model.from_${from}`, { agent: name })}>
+      <Field label={t('model.model')} hint={hints.join(' · ') || undefined}>
         <select className={names.input} value={chosen} onChange={(event) => choose(event.target.value)}>
           {follows && (
             <option value={FOLLOW}>
@@ -84,7 +89,7 @@ export function ModelFields({
           />
         </Field>
       )}
-      <Field label={t('model.effort')} hint={means && now.model !== means ? t('model.means', { model: means }) : undefined}>
+      <Field label={t('model.effort')}>
         <select
           className={names.input}
           value={now.effort ?? ''}

@@ -3262,7 +3262,7 @@
   "plan.credits_spent": "Credits beside it: {{spent}} spent in this period",
   "plan.credits_spent_of": "Credits beside it: {{spent}} of {{cap}} spent in this period",
   "plan.credits_some": "There are credits beside it. How many are left is unknown.",
-  "plan.then_credits": "After that, credits pay",
+  "plan.then_credits": "Once it is used up, credits pay",
   "plan.on_credits": "Used up. What comes now is paid with credits",
   "plan.then_wait": "After that you have to wait until {{time}}",
   "plan.warn_low": "{{name}}: only {{left}}% left",

@@ -60,8 +60,12 @@ test('a task gets the chosen model, and the project can keep it', async ({ page,
   await page.getByRole('button', { name: 'Follow the settings again' }).click();
   await expect(shown(page)).toHaveText('What Codex takes by itself: gpt-5.5 · medium');
   await page.setViewportSize({ width: 360, height: 800 });
-  for (const [language, another] of [['de', 'Neue Aufgabe'], ['zh-CN', '新任务']] as const) {
+  for (const [language, view, another] of [
+    ['de', 'Aufgaben', 'Neue Aufgabe'],
+    ['zh-CN', '任务', '新任务'],
+  ] as const) {
     await speak(page, language);
+    await openView(page, view);
     await page.getByRole('button', { name: another }).first().click();
     await page.locator('.model-fields').scrollIntoViewIfNeeded();
     await check(page, `${ui}-models-form-${language}`);
@@ -118,7 +122,7 @@ test('shows the plan and the credits beside it', async ({ page, world, ui }) => 
   await expect(claude).toContainText('Max');
   await expect(claude).toContainText('$12.40 of $50.00 spent in this period');
   await expect(list.getByRole('listitem').filter({ hasText: 'Codex' })).toContainText('Credits beside it: 1,240 left');
-  await expect(page.locator('.toast, .notice').filter({ hasText: 'only 15% left' })).toContainText('After that, credits pay');
+  await expect(page.locator('.toast, .notice').filter({ hasText: 'only 15% left' })).toContainText('Once it is used up, credits pay');
   await page.getByRole('tab', { name: 'Usage' }).click();
   const limits = page.getByRole('list', { name: 'Subscriptions' });
   await expect(limits.getByRole('listitem')).toHaveCount(5);
