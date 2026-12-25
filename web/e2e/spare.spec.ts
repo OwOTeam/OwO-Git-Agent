@@ -30,9 +30,7 @@ for (const language of ['en', 'zh-CN', 'de'] as const) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     for (const [width, height] of [[1360, 860], [320, 640]] as const) {
       await page.setViewportSize({ width, height });
-      // The buttons of a branch do not fit in German there, see docs/TODO.md.
-      const tooWide = ui === 'classic' && language === 'de' && width === 320;
-      if (!tooWide) await check(page, `${ui}-spare-${language}-${width}`);
+      await check(page, `${ui}-spare-${language}-${width}`);
     }
     expect(repo.git('branch', '--show-current')).toBe('main');
     expect(readFileSync(join(repo.path, '.env'), 'utf8')).toBe('KEY=mine\n');
