@@ -19,17 +19,17 @@ const SHOWN = 'owo-board-part:';
 const ENDS = ['running', 'done', 'failed', 'stopped', 'unclear'] as const;
 
 const WAY = 'owo-board-talks';
-/** Narrower than this, a map is mostly beside the window. */
+/** Narrower than this, a map and the times are mostly beside the window. */
 const WIDE = '(min-width: 860px)';
 
-export const WAYS = ['list', 'tiles', 'map'] as const;
+export const WAYS = ['list', 'tiles', 'map', 'time'] as const;
 export type Way = (typeof WAYS)[number];
 
 /** How the conversations are shown. The choice counts for all projects. */
 export function useWay() {
   const [way, setWay] = useState<Way>(() => {
     const known = WAYS.find((one) => one === localStorage.getItem(WAY)) ?? 'list';
-    return known === 'map' && !matchMedia(WIDE).matches ? 'list' : known;
+    return (known === 'map' || known === 'time') && !matchMedia(WIDE).matches ? 'list' : known;
   });
   const choose = (next: Way) => {
     localStorage.setItem(WAY, next);

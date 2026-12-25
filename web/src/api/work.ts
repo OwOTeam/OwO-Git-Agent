@@ -116,6 +116,27 @@ export interface WorkView {
   trashed: number;
 }
 
+export interface TimeSpan {
+  from: string;
+  to: string;
+}
+
+/** One conversation in the course of time, with its helpers. */
+export interface TimeRow {
+  title: string;
+  going: boolean;
+  agent: Agent;
+  id: string;
+  /** Without breaks of up to ten minutes. */
+  busy: TimeSpan[];
+  /** The parts of `busy` in which it was in the way of another one. */
+  clashes: { agent: Agent; id: string; times: TimeSpan[] }[];
+}
+
+export interface Timeline {
+  rows: TimeRow[];
+}
+
 type Deed =
   | { kind: 'asked'; by: string | null }
   | { kind: 'answered'; model: string }

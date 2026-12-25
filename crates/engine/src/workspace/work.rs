@@ -114,9 +114,15 @@ pub struct WorkPage {
     pub total: usize,
 }
 
+/// What the conversations of a while did, and how many others there are.
+pub(super) struct AtWork {
+    pub played: Vec<Played>,
+    pub older: usize,
+    pub trashed: usize,
+}
+
 impl Workspace {
-    /// Who worked in the project lately.
-    pub async fn work(&self, id: &str, lately: Lately) -> Result<WorkView> {
+    pub(super) async fn lately_at_work(&self, id: &str, lately: Lately) -> Result<AtWork> {
         let since = lately.since();
         let (talks, trashed) = self.talks_at_work(id).await?;
         let known = talks.len();
@@ -125,10 +131,23 @@ impl Workspace {
             .filter(|talk| since.as_ref().is_none_or(|since| talk.updated_at >= *since))
             .collect();
         let older = known - talks.len();
-        let played = self.play(id, &talks).await?;
+        Ok(AtWork {
+            played: self.play(id, &talks).await?,
+            older,
+            trashed,
+        })
+    }
+
+    /// Who worked in the project lately.
+    pub async fn work(&self, id: &str, lately: Lately) -> Result<WorkView> {
+        let found = self.lately_at_work(id, lately).await?;
+        let AtWork {
+            played,
+            older,
+            trashed,
+        } = found;
         let bonds = self.bonds(id, &played).await?;
         tracing::info!(
-            talks = talks.len(),
             actors = played.len(),
             bonds = bonds.len(),
             older,

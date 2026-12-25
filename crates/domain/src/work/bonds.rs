@@ -21,10 +21,13 @@ pub struct Reach {
     /// It is worked on now.
     pub going: bool,
     pub branch: Option<String>,
-    /// The files it changed: the work tree, and the path inside of it.
-    pub files: BTreeSet<(String, String)>,
+    /// The files it changed, and when it did so for the first time, in seconds
+    /// since 1970. A file is its work tree and the path inside of it.
+    pub files: BTreeMap<(String, String), i64>,
     /// The ids of the cards it works on.
     pub cards: BTreeSet<String>,
+    /// When something happened there, from its beginning to its end.
+    pub moments: Vec<(i64, i64)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -76,11 +79,11 @@ pub fn bonds(reaches: &[Reach], usual: Option<&str>) -> Vec<Bond> {
     let mut found = Vec::new();
     for (at, one) in reaches.iter().enumerate() {
         for other in &reaches[at + 1..] {
-            let together: BTreeSet<&str> = one
+            let together = one
                 .files
-                .intersection(&other.files)
-                .map(|(_, path)| &path[..])
-                .collect();
+                .keys()
+                .filter(|file| other.files.contains_key(file));
+            let together: BTreeSet<&str> = together.map(|(_, path)| &path[..]).collect();
             let branch = one.branch().filter(|name| other.branch() == Some(*name));
             let both_go = one.going && other.going;
             // A branch can only be checked out once. An agent that says it is
@@ -117,7 +120,7 @@ pub fn bonds(reaches: &[Reach], usual: Option<&str>) -> Vec<Bond> {
 }
 
 impl Reach {
-    fn party(&self) -> Party {
+    pub(super) fn party(&self) -> Party {
         Party {
             agent: self.agent,
             id: self.id.clone(),
@@ -125,19 +128,19 @@ impl Reach {
     }
 
     fn paths(&self) -> BTreeSet<&str> {
-        self.files.iter().map(|(_, path)| &path[..]).collect()
+        self.files.keys().map(|(_, path)| &path[..]).collect()
     }
 
     /// `HEAD` is what agents write when no branch is checked out.
-    fn branch(&self) -> Option<&str> {
+    pub(super) fn branch(&self) -> Option<&str> {
         self.branch.as_deref().filter(|name| *name != "HEAD")
     }
 
     /// Whether both changed anything in the same work tree.
     fn shares_folder(&self, other: &Reach) -> bool {
-        let folders: BTreeSet<&String> = other.files.iter().map(|(folder, _)| folder).collect();
+        let folders: BTreeSet<&String> = other.files.keys().map(|(folder, _)| folder).collect();
         self.files
-            .iter()
+            .keys()
             .any(|(folder, _)| folders.contains(folder))
     }
 }
@@ -150,7 +153,7 @@ mod tests {
     fn reach(id: &str, going: bool, branch: &str, files: &[&str]) -> Reach {
         let split = |file: &&str| {
             let (folder, path) = file.split_once(':').unwrap();
-            (folder.to_owned(), path.to_owned())
+            ((folder.to_owned(), path.to_owned()), 0)
         };
         Reach {
             agent: Agent::Claude,
@@ -159,6 +162,7 @@ mod tests {
             branch: Some(branch.to_owned()),
             files: files.iter().map(split).collect(),
             cards: BTreeSet::new(),
+            moments: Vec::new(),
         }
     }
 

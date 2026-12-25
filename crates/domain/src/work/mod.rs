@@ -16,6 +16,7 @@ mod programs;
 pub mod record;
 pub mod scene;
 pub mod spent;
+pub mod times;
 pub mod totals;
 
 use std::collections::BTreeMap;

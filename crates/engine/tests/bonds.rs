@@ -5,14 +5,16 @@ mod common;
 
 use common::talks::{Fixture, answer, fixture, result, user};
 use owo_git_domain::work::bonds::Bond;
+use owo_git_engine::workspace::Lately;
 use serde_json::{Value, json};
 
 /// A conversation that changed one file, given by its whole path.
 fn edits(at: i64, file: &str, branch: &str) -> Vec<Value> {
+    let id = format!("t{at}");
     let mut events = vec![
         user(at, json!("Change something")),
-        answer(at - 1, "t1", "Edit", json!({ "file_path": file })),
-        result(at - 1, "t1", "ok"),
+        answer(at - 1, &id, "Edit", json!({ "file_path": file })),
+        result(at - 1, &id, "ok"),
     ];
     for event in &mut events {
         event["gitBranch"] = json!(branch);
@@ -100,4 +102,29 @@ async fn a_helper_works_for_its_conversation() {
         (&bonds[0].0[..], &bonds[0].1.files[..]),
         ("ab", &["src/a.rs".to_owned()][..])
     );
+}
+
+#[tokio::test]
+async fn the_timeline_shows_breaks_and_the_part_that_clashes() {
+    let it = fixture().await;
+    let file = it.file("src/a.rs");
+    let file = file.to_str().unwrap();
+    let mut events = edits(200, file, "main");
+    events.extend(edits(18, file, "main"));
+    it.claude("a", "Sorting", &events);
+    it.claude("b", "Paging", &edits(20, file, "x"));
+    it.open("a", "busy");
+
+    let found = it.workspace.timeline(&it.id, Lately::Week).await.unwrap();
+    let row = |id: &str| found.rows.iter().find(|one| one.row.who.id == id).unwrap();
+    let (a, b) = (row("a"), row("b"));
+    assert_eq!((&a.title[..], a.going, b.going), ("Sorting", true, false));
+    // It rested for three hours.
+    assert_eq!((a.row.busy.len(), b.row.busy.len()), (2, 1));
+    // They met only after the break, although one had known the file for long.
+    assert_eq!(a.row.clashes.len(), 1);
+    let meeting = &a.row.clashes[0];
+    assert_eq!((&meeting.with.id[..], meeting.times.len()), ("b", 1));
+    assert!(meeting.times[0].from >= a.row.busy[1].from);
+    assert_eq!(b.row.clashes[0].with.id, "a");
 }

@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use owo_git_domain::board::Agent;
-use owo_git_engine::workspace::{Lately, WorkPage, WorkView};
+use owo_git_engine::workspace::{Lately, Timeline, WorkPage, WorkView};
 use serde::Deserialize;
 
 use super::{App, Reply, reply};
@@ -16,6 +16,7 @@ pub fn routes() -> Router<App> {
     Router::new()
         .route("/projects/{id}/board/work", get(list))
         .route("/projects/{id}/board/work/{agent}/{actor}", get(read))
+        .route("/projects/{id}/board/timeline", get(timeline))
 }
 
 #[derive(Deserialize)]
@@ -31,6 +32,14 @@ async fn list(
     Query(which): Query<Which>,
 ) -> Reply<WorkView> {
     reply(app.workspace.work(&id, which.lately).await?)
+}
+
+async fn timeline(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(which): Query<Which>,
+) -> Reply<Timeline> {
+    reply(app.workspace.timeline(&id, which.lately).await?)
 }
 
 #[derive(Deserialize)]

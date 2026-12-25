@@ -1,0 +1,31 @@
+/* When the conversations were at work. The names stay while the times scroll */
+.timeline { --timeline-who: 15rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); justify-items: start; min-width: 0; }
+.timeline > p { margin: 0; }
+.timeline__area { position: relative; justify-self: stretch; min-width: 0; max-height: max(20rem, calc(var(--page-height) - 16rem)); overflow: auto; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); }
+.timeline__area:focus-visible { outline: 3px solid var(--p-accent); outline-offset: -3px; }
+.timeline__sheet { box-sizing: border-box; min-width: max(100%, calc(var(--timeline-width) + var(--timeline-who))); }
+.timeline__sheet ul { margin: 0; padding: 0; list-style: none; }
+.timeline__ticks { position: sticky; z-index: 3; top: 0; height: 32px; margin-inline-start: var(--timeline-who); overflow: clip; border-bottom: 1px solid var(--p-line); background: var(--p-ground); color: var(--p-muted); font-size: var(--p-tiny); font-variant-numeric: tabular-nums; }
+.timeline__ticks > span { position: absolute; top: 8px; padding-inline-start: 5px; white-space: nowrap; }
+.timeline__ticks > [data-day] { color: var(--p-ink); font-weight: 600; }
+.timeline__row { display: grid; grid-template-columns: var(--timeline-who) minmax(0, 1fr); }
+.timeline__row + .timeline__row { border-top: 1px solid var(--p-line); }
+.timeline__who { position: sticky; z-index: 2; left: 0; display: grid; align-content: center; gap: 2px; min-width: 0; padding: 8px 12px; border-inline-end: 1px solid var(--p-line); background: var(--p-ground); font-size: var(--p-small); overflow-wrap: anywhere; }
+/* The bars run below it, so it must not let them through */
+.timeline__who:hover { background: linear-gradient(var(--p-hover), var(--p-hover)), var(--p-ground); }
+.timeline__who .actor__name { font-size: .9375rem; }
+.timeline__who:has(.actor__name:focus-visible) { outline: 3px solid var(--p-accent); outline-offset: -3px; }
+.timeline__track { position: relative; min-height: 44px; overflow: clip; }
+.timeline__line { position: absolute; inset-block: 0; border-inline-start: 1px solid var(--p-line); opacity: .5; }
+.timeline__line[data-day] { opacity: 1; }
+.timeline__busy { position: absolute; top: calc(50% - 7px); box-sizing: border-box; min-width: 4px; height: 14px; border-radius: 4px; background: var(--p-muted); }
+.timeline__row[data-going] .timeline__busy { background: var(--p-accent); }
+/* Higher, too, because colour alone does not reach everybody */
+.timeline__row .timeline__busy--clash { top: calc(50% - 12px); height: 24px; background: var(--p-alarm); }
+@media (forced-colors: active) { .timeline__busy { border: 2px solid CanvasText; } }
+/* Without room for a column, the names stand above their times */
+@media (max-width: 649.98px) {
+  .timeline { --timeline-who: 0px; }
+  .timeline__row { grid-template-columns: minmax(0, 1fr); }
+  .timeline__who { width: max-content; max-width: calc(100vw - 5rem); box-sizing: border-box; padding-block: 10px 0; border: 0; }
+}

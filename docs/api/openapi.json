@@ -6583,6 +6583,52 @@
     }
    }
   },
+  "/projects/{id}/board/timeline": {
+   "get": {
+    "summary": "When the conversations were at work, and when two of them got in each other’s way",
+    "operationId": "getProjectsIdBoardTimeline",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "lately",
+      "in": "query",
+      "required": false,
+      "description": "Whose work is read: of those with news within an hour, within a week, or of all",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "now",
+        "week",
+        "all"
+       ],
+       "default": "week"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Timeline"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/cards": {
    "post": {
     "summary": "Write down a card",
@@ -24196,6 +24242,108 @@
      "unclear": {
       "type": "integer",
       "minimum": 0
+     }
+    }
+   },
+   "TimeSpan": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to"
+    ],
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     }
+    }
+   },
+   "Timeline": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "rows"
+    ],
+    "properties": {
+     "rows": {
+      "type": "array",
+      "description": "Conversations without their helpers, whoever was active last first",
+      "items": {
+       "$ref": "#/components/schemas/TimeRow"
+      }
+     }
+    }
+   },
+   "TimeRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "title",
+     "going",
+     "agent",
+     "id",
+     "busy",
+     "clashes"
+    ],
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "going": {
+      "type": "boolean",
+      "description": "It is worked on now"
+     },
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "busy": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TimeSpan"
+      },
+      "description": "When it was at work, with its helpers. Breaks of up to ten minutes are not shown"
+     },
+     "clashes": {
+      "type": "array",
+      "description": "The parts of `busy` in which it was in the way of another one",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "agent",
+        "id",
+        "times"
+       ],
+       "properties": {
+        "agent": {
+         "type": "string",
+         "enum": [
+          "claude",
+          "codex"
+         ]
+        },
+        "id": {
+         "type": "string"
+        },
+        "times": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TimeSpan"
+         },
+         "description": "In order, and without overlaps"
+        }
+       }
+      }
      }
     }
    },

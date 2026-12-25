@@ -145,6 +145,7 @@
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx`、`TreeMap.tsx`、`SharedMap.tsx`、`FreeMap.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`conversations.spec`、`talk-ways.spec` |
+| FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx`、`TreeMap.tsx`、`SharedMap.tsx`、`FreeMap.tsx`、`TalkTimeline.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`timeline.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
@@ -1128,12 +1129,15 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **详情**：目标、步骤、文件、提交、它派出的、对应的卡片、用量和费用。提交带说明的第一行。在别的工作树里改的文件只写在哪，不能点开，因为这个项目里的同名文件可能不一样，也可能没有。
 - **点提交**去历史（`logic/goto.ts`，和把任务交给智能体用同样的办法：先放好，再通知，那一页打开时来取）。那个提交不在当前列表里也能显示。窄窗口里直接显示详情。
 - **从卡片跳过来**只在这一次切到“对话”，不改记住的选择。
-- **三种看法**：列表、平铺、关系图，选择对所有项目生效。平铺多写三行以内的说明，取自这个对话自己的卡片。窗口窄于 860px 时，上次选了关系图也先显示列表。
+- **四种看法**：列表、平铺、关系图、时间线，选择对所有项目生效。平铺多写三行以内的说明，取自这个对话自己的卡片。窗口窄于 860px 时，上次选了关系图或时间线也先显示列表。
 - **关系图**有三种排法，选择对所有项目生效（`logic/talkMap.ts`，外框是 `TalkMap.tsx` 和 `map.css`）：思维导图看上下级，关联图看共同的任务、分支和文件，神经元图让关系多的自己靠到一起。
 - **思维导图**（`TreeMap.tsx`）是从左到右的树：项目、智能体、对话、它派出的对话。上级不在列表里的放在最上一层；记录说不通、绕成圈时也不会漏掉谁（`lib/actors.ts` 的 `treeOf`）。子代理先收起，写着个数。
 - 树就是一层套一层的列表，方框由浏览器排，线是边框。所以文字放大、换行都不会错位，键盘和读屏软件也能逐个走到。试过先用 `@maxgraph/core` 算位置：它的排法要先建一整张自己的图，还要事先知道每个方框多大，画一棵树用不上。
 - **关联图**（`SharedMap.tsx`、`lib/shared.ts`）分两列：左边是对话，右边是把它们连起来的任务、分支和文件，外加指定给对话的任务，所以也看得出哪些任务在同一个对话里做。右边每一项靠近自己的对话，线就少交叉。文件最多 30 个，留撞车的和连得最多的，其余写个数；和别人没有共同内容的对话也只写个数。
 - **神经元图**（`FreeMap.tsx`、`lib/spread.ts`）自己算位置：方框互相推开，有线的互相拉近，最后保证谁也不压着谁。没有随机数，对话和关系不变，图就不变，定时重读时不会跳。实线带箭头，从派出的指向被派出的。没有用 `@maxgraph/core`，因为它得先建一整张自己的图，这里只要几十行。
+- **时间线**（`TalkTimeline.tsx`、`lib/timeline.ts`，规则在 `domain/work/times.rs`）：一行一个对话，子代理算在里面；能切换今天、最近 7 天（今天和之前 6 天）和全部。停 10 分钟以上才留空；对话在等的命令和子代理算在工作，后台命令不算。左边的名字不跟着滚动，打开时停在最右边的“现在”。每行还用文字写着工作了多久、和谁撞车多久，色块的起止时间读屏软件也读得到。
+- **撞车的那一段**从两个对话都改过同一个文件（同一个文件夹里）开始，到其中一个一小时没有动静为止，和“正在进行”是同一个一小时；只标在它自己工作的时候。色块更高，不只靠颜色。对话在哪个分支只知道最近的一次，所以按分支算的那种，过去的可能不准。
+- 时间线单独用 `GET /board/timeline` 取，只在打开时读，30 秒一次。原来打算从每个对话的“做了什么”里拼，那样要给每个对话各发一次请求。
 - 拖动空白处移动，按钮或 `Ctrl+滚轮` 缩放（`logic/sheet.ts`）；触屏直接滑动。
 - **图上的虚线**（`MapLines.tsx`、`lib/routes.ts`）是推出来的关系，橙色是撞车。浏览器排好方框之后再量位置画线，方框变了就重新量。线上有一个按钮，点线或按钮都能看到依据，键盘也到得了；按钮会避开方框和别的按钮。关联图的线两头已经说明了原因，所以没有按钮。每个对话最多画三条，留依据最多的；撞车一定画；已经有实线的不再画虚线。全部关系在详情的“有关的对话”里。
 - **撞车提醒**在列表、平铺、图和详情里都写成一句话，例如“和‘登录’同时在改 `auth.rs`”，配三角图标，不只靠颜色。

@@ -114,6 +114,29 @@ test('the map can also be arranged by what they have in common, or freely', asyn
   await expect(details(page, 'Mail service')).toBeVisible();
 });
 
+test('the timeline shows who was at work when, and who was in the way', async ({ page, world }) => {
+  await conversations(page, world, (repo) => rivals(world, repo));
+  await page.getByRole('group', { name: 'How they are shown' }).getByRole('button', { name: 'Timeline' }).click();
+  const range = page.getByRole('group', { name: 'Period' });
+  await range.getByRole('button', { name: 'Last 7 days' }).click();
+  const times = page.getByRole('region', { name: 'Timeline' });
+  const row = (name: string) => times.getByRole('listitem').filter({ has: page.getByRole('button', { name, exact: true }) });
+  await expect(times.getByRole('listitem')).toHaveCount(5);
+  await expect(row('Sort the customers')).toContainText(/At work for \d+ min/);
+  await expect(row('Sort the customers')).toContainText('In the way of “Group the customers” for');
+  await expect(row('Group the customers')).toContainText('In the way of “Sort the customers” for');
+  await expect(row('Print the list')).toContainText('At work for');
+  await expect(row('Print the list')).not.toContainText('In the way');
+  // The picture says the same in words.
+  await expect(row('Sort the customers').getByRole('img')).toHaveAttribute('aria-label', /\d:\d\d/);
+
+  // The one from long ago is only read on demand.
+  await range.getByRole('button', { name: 'All' }).click();
+  await expect(times.getByRole('listitem')).toHaveCount(6);
+  await row('First steps').getByRole('button').click();
+  await expect(details(page, 'First steps')).toBeVisible();
+});
+
 for (const { language, scheme, width } of LOOKS) {
   test(`every way to show conversations looks right: ${language}, ${scheme}, ${width}`, async ({ page, world, ui }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -144,6 +167,15 @@ for (const { language, scheme, width } of LOOKS) {
     await arrange.nth(2).click();
     await expect(page.locator('.talk-free > li')).toHaveCount(5);
     await check(page, `${name}-free`);
+    await ways.nth(3).click();
+    for (const [at, range] of ['today', 'week', 'all'].entries()) {
+      await page.locator('.timeline').getByRole('group').getByRole('button').nth(at).click();
+      // Shortly after midnight, nobody has been at work today.
+      if (range !== 'today') await expect(page.locator('.timeline__row').first()).toBeVisible();
+      await check(page, `${name}-${range}`);
+    }
+    await ways.nth(2).click();
+    await arrange.nth(0).click();
     await page.locator('.map-ties button').first().click();
     await check(page, `${name}-why`);
   });

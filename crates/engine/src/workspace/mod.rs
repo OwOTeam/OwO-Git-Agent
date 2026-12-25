@@ -56,6 +56,7 @@ use owo_git_domain::model::{RepoEntry, Settings};
 use serde::Serialize;
 
 pub use board::{BoardView, ClaimWish, NamingCost, OrderView, RemovedTalks, SeenTalk};
+pub use bonds::{TimeRow, Timeline};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
 pub use chatgpt::ChatGptView;
 pub use chats::{Answered, Chat, ChatSummary};

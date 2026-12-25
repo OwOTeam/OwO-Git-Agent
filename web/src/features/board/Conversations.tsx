@@ -27,6 +27,7 @@ import { TrashButton } from './Trash';
 import './talks.css';
 
 const TalkMap = part(() => import('./TalkMap'));
+const TalkTimeline = part(() => import('./TalkTimeline'));
 
 /** On top of the board: its cards, or the conversations behind them. */
 export function PartSwitch({ state }: { state: BoardState }) {
@@ -74,8 +75,9 @@ export function Conversations({ project, state }: { project: Project; state: Boa
         </Empty>
       )}
       {way === 'map' && groups.length > 0 && <TalkMap project={project} state={state} talks={talks} />}
+      {way === 'time' && groups.length > 0 && <TalkTimeline project={project} state={state} onOpen={open} />}
       <div className={`actors__groups actors__groups--${way}`}>
-        {way !== 'map' && groups.map(({ agent, talks: members }) => (
+        {(way === 'list' || way === 'tiles') && groups.map(({ agent, talks: members }) => (
           <section key={agent} className="actors__group" aria-label={AGENT_NAMES[agent]}>
             <h2>
               {AGENT_NAMES[agent]} <span className={names.muted}>{members.length}</span>

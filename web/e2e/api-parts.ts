@@ -427,6 +427,7 @@ export async function useWork(on: On) {
   expect(a).toMatchObject({ agent: 'claude', title: '[WIP] Greeting', presence: 'quiet', going: false });
   // The conversation does not say what it used.
   expect(a.totals).toMatchObject({ spent: null, cost: null });
+  await on('get', '/board/timeline', { lately: 'all' });
   const page = (await on('get', '/board/work/{agent}/{actor}', { agent: 'claude', actor: 'a', limit: '5' })).data;
   expect(page.goal).toBe('Greet everybody');
   expect(page.acts.map(({ kind }: { kind: string }) => kind)).toEqual(['asked', 'answered']);
