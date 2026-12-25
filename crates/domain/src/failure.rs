@@ -49,6 +49,9 @@ const RULES: &[(&str, &str)] = &[
     ("nothing to commit", "git_nothing_to_commit"),
     ("nothing added to commit", "git_nothing_to_commit"),
     ("is not fully merged", "git_branch_unmerged"),
+    ("because you have unmerged files", "conflicts_left"),
+    ("resolve your current index first", "conflicts_left"),
+    (": needs merge", "conflicts_left"),
     ("already exists", "git_exists"),
     ("is not a valid branch name", "git_bad_name"),
     ("already used by worktree", "git_used_by_worktree"),
@@ -124,6 +127,14 @@ mod tests {
             (
                 "error: the branch 'x' is not fully merged",
                 "git_branch_unmerged",
+            ),
+            (
+                "error: Committing is not possible because you have unmerged files.",
+                "conflicts_left",
+            ),
+            (
+                "a.txt: needs merge\nerror: you need to resolve your current index first",
+                "conflicts_left",
             ),
             ("something new", "git_failed"),
         ];

@@ -1,4 +1,4 @@
-import { Check, Minus, PartyPopper, PenLine, Plus, Undo2 } from 'lucide-react';
+import { Check, Minus, PartyPopper, PenLine, Plus, TriangleAlert, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -24,10 +24,10 @@ export function ChangesView({ project, status, refresh }: Props) {
   const { selection, select, diff, busy, stage, unstage, discard } = changes;
   const unstagedMenu = useFileMenu({ project, onStage: (file) => stage([file]), onDiscard: (file) => discard([file]) });
   const stagedMenu = useFileMenu({ project, onUnstage: (file) => unstage([file]) });
-  if (changes.clean) {
+  if (changes.empty) {
     return (
-      <Empty icon={PartyPopper} title={t('changes.clean')}>
-        <p className="muted">{t('changes.clean_hint')}</p>
+      <Empty icon={changes.empty.left ? TriangleAlert : PartyPopper} title={changes.empty.title}>
+        <p className="muted">{changes.empty.hint}</p>
       </Empty>
     );
   }
@@ -169,6 +169,7 @@ function CommitBox({ project, status, refresh }: Props) {
         {t('commit.amend')}
       </label>
       {form.amendsPublished && <p className="warning-text">{t('commit.amend_published')}</p>}
+      {form.blocked && <p className="warning-text">{form.blocked}</p>}
       <UnsignedHint project={project} />
       <div className="inline">
         <Button icon={PenLine} busy={form.busy === 'suggest'} disabled={!form.canSuggest} onClick={form.suggest}>

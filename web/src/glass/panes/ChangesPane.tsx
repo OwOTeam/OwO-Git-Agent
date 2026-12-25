@@ -1,4 +1,4 @@
-import { CheckCheck, Minus, Plus, PenLine, Undo2 } from 'lucide-react';
+import { CheckCheck, Minus, Plus, PenLine, TriangleAlert, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
@@ -23,14 +23,14 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
     changes.select(path, staged);
     showRight();
   };
-  if (changes.clean) {
+  if (changes.empty) {
     return (
       <Columns
         left={
           <>
             {banner}
-            <Empty icon={CheckCheck} title={t('changes.clean')}>
-              <p className="muted">{t('changes.clean_hint')}</p>
+            <Empty icon={changes.empty.left ? TriangleAlert : CheckCheck} title={changes.empty.title}>
+              <p className="muted">{changes.empty.hint}</p>
             </Empty>
           </>
         }
@@ -171,6 +171,7 @@ function CommitForm({ project, status, refresh }: PaneProps) {
         }}
       />
       {form.amendsPublished && <p className="small alarm-ink">{t('commit.amend_published')}</p>}
+      {form.blocked && <p className="small alarm-ink">{form.blocked}</p>}
       <UnsignedHint project={project} />
       <div className="row">
         <label className="pick">

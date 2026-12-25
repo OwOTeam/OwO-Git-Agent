@@ -156,3 +156,25 @@ test('a branch that is switched somewhere else is shown everywhere', async ({ pa
   await expect(places).toContainText('elsewhere', { timeout: 15_000 });
   await expect(page.getByRole('listitem').filter({ hasText: 'feat: start' }).first()).toContainText('elsewhere');
 });
+
+test('files in conflict are neither called clean nor offered to be committed', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: start');
+  repo.write('a.txt', 'mine\n');
+  repo.git('stash', 'push', '-q');
+  repo.write('a.txt', 'yours\n');
+  repo.commit('feat: other');
+  // Stops without an operation that could be continued.
+  expect(() => repo.git('stash', 'pop', '-q')).toThrow();
+  await open(page, world, [repo]);
+  await page.getByRole('tab', { name: /^Changes/ }).click();
+  await expect(page.getByText('1 file is in conflict')).toBeVisible();
+  await expect(page.getByText('Nothing to commit')).toHaveCount(0);
+
+  repo.write('b.txt', 'new\n');
+  repo.git('add', 'b.txt');
+  await page.getByLabel('Commit message').fill('feat: another file');
+  await expect(page.getByText('Resolve the conflicts first, then you can commit.')).toBeVisible();
+  await expect(page.locator('button[type=submit]').filter({ hasText: 'Commit' })).toBeDisabled();
+});

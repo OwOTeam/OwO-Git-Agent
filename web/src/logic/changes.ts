@@ -27,6 +27,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
   const list = (staged: boolean) => (staged ? status.staged : status.unstaged);
   const exists = chosen && list(chosen.staged).some((file) => file.path === chosen.path);
   const first = status.unstaged[0] ?? status.staged[0];
+  const left = status.conflicts.length;
   const selection: Selection | null = exists
     ? chosen
     : first
@@ -114,7 +115,14 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
   const head = status.head ? { place: 'commit' as const, commit: status.head } : null;
 
   return {
-    clean: !first,
+    /** What to say when there is no list. Files in conflict are not part of it. */
+    empty: first
+      ? null
+      : {
+          left,
+          title: left ? t('changes.in_conflict', { count: left }) : t('changes.clean'),
+          hint: t(left ? 'changes.in_conflict_hint' : 'changes.clean_hint'),
+        },
     selection,
     select: (path: string, staged: boolean) => setChosen({ path, staged }),
     diff: { ...diff, data: shown },
@@ -191,7 +199,9 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
         action: { label: t('common.undo'), run: () => setMessage(before) },
       });
     });
-  const ready = message.trim() !== '' && (status.staged.length > 0 || amend) && !status.operation;
+  // Git refuses any commit until then, also without an operation: a stash that was brought back stops like that.
+  const blocked = status.conflicts.length > 0;
+  const ready = message.trim() !== '' && (status.staged.length > 0 || amend) && !status.operation && !blocked;
   const commit = async () => {
     if (!ready || busy) return;
     const agreed = await agree({
@@ -225,6 +235,8 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
     canSuggest: staged > 0,
     commit,
     ready,
+    /** Why nothing can be committed now. An operation has its own bar for that. */
+    blocked: blocked && !status.operation ? t('commit.needs_resolved') : null,
     busy,
     label: t(amend ? 'commit.button_amend' : staged ? 'commit.button' : 'commit.button_none', { count: staged }),
   };
