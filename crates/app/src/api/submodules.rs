@@ -3,6 +3,7 @@
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post, put};
+use owo_git_domain::model::RepoEntry;
 use owo_git_engine::workspace::{
     Advance, NewAddress, NewSubmodule, Newest, Offer, Parting, SubmoduleView, Turn, Updated, Walk,
     Wanted, Way,
@@ -20,6 +21,7 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/submodules/turns", get(turns))
         .route("/projects/{id}/submodules/commits", get(commits))
         .route("/projects/{id}/submodules/add", post(add))
+        .route("/projects/{id}/submodules/open", post(open))
         .route("/projects/{id}/submodules/address", put(redirect))
         .route("/projects/{id}/submodules/address/look", post(offer))
         .route("/projects/{id}/submodules/newest", post(newest))
@@ -132,6 +134,15 @@ async fn advance(
 #[serde(deny_unknown_fields)]
 struct One {
     path: String,
+}
+
+/// Puts it on the list of projects.
+async fn open(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(one): Json<One>,
+) -> Reply<RepoEntry> {
+    reply(app.workspace.open_submodule(&id, &one.path).await?)
 }
 
 /// What would be gone. Changes nothing.

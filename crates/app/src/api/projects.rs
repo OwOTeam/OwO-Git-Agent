@@ -34,6 +34,7 @@ async fn list(State(app): State<App>) -> Reply<Value> {
     reply(json!({
         "projects": app.workspace.repos(),
         "trees": app.workspace.all_trees(),
+        "parts": app.workspace.parts(),
         "sublime_merge": sublime_session_exists(),
     }))
 }

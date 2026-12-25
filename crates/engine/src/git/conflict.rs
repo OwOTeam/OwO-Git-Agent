@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::Git;
 use super::inspect::{CommitRef, Operation, OperationKind};
 use super::run::Network;
+use super::submodule_conflict::SubmoduleSides;
 use crate::error::{EngineError, Result};
 
 const MAX_FILE_BYTES: u64 = 4_000_000;
@@ -62,6 +63,8 @@ pub struct ConflictFile {
     /// chosen. Also set for symbolic links and very large files.
     pub opaque: bool,
     pub segments: Vec<Segment>,
+    /// Only for a submodule. It is one of the opaque ones.
+    pub submodule: Option<SubmoduleSides>,
     /// Identifies the content `segments` was read from.
     pub version: String,
 }
@@ -158,8 +161,16 @@ impl Git {
             kind: entry.kind,
             opaque: true,
             segments: Vec::new(),
+            submodule: None,
             version: String::new(),
         };
+        if let Some(sides) = self.submodule_sides(path).await? {
+            return Ok(ConflictFile {
+                version: sides.version(),
+                submodule: Some(sides),
+                ..opaque
+            });
+        }
         // Without both sides there are no markers in the file.
         let both_sides = matches!(
             entry.kind,
@@ -264,7 +275,7 @@ impl Git {
     }
 
     /// Takes one side for the whole file, deletes it, or accepts it as it is.
-    /// `version` is the text the user saw, if it is one.
+    /// `version` is what the user saw, if it is text or a submodule.
     pub async fn resolve_whole(
         &self,
         path: &str,
@@ -272,24 +283,17 @@ impl Git {
         version: Option<&str>,
     ) -> Result<()> {
         let entry = self.conflict_entry(path).await?;
+        if let Some(sides) = self.submodule_sides(path).await? {
+            if version.is_some_and(|version| version != sides.version()) {
+                return Err(EngineError::code("file_changed"));
+            }
+            return self.settle_submodule(path, choice, &sides).await;
+        }
         if let Some(version) = version.filter(|version| !version.is_empty()) {
             let text = self.conflict_text(path).await?.unwrap_or_default();
             if fingerprint(text.as_bytes()) != version {
                 return Err(EngineError::code("file_changed"));
             }
-        }
-        if let Some([ours, theirs]) = self.submodule_sides(path).await? {
-            let commit = match choice {
-                WholeFile::Ours => ours,
-                WholeFile::Theirs => theirs,
-                WholeFile::Delete => None,
-                // The one that is open in its folder.
-                WholeFile::AsIs => {
-                    self.run(&["add", "--", path]).await?;
-                    return Ok(());
-                }
-            };
-            return self.settle_submodule(path, commit.as_deref()).await;
         }
         let missing = match choice {
             WholeFile::Ours => matches!(

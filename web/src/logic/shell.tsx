@@ -31,8 +31,9 @@ export interface Question {
   items?: string[];
   /** What would happen, in several lists. */
   groups?: { title: string; items: string[] }[];
-  /** What it will do, tried out beforehand. */
+  /** What it will do, tried out beforehand, and in which project. */
   forecast?: Forecast;
+  project?: Project;
   /** What helps instead if the branch only takes pull requests. Offered next to that rule. */
   detour?: { label: string; run: () => void };
   confirm: string;

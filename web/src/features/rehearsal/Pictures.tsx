@@ -1,6 +1,6 @@
 import { RotateCcw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Rehearsal } from '../../api/types';
+import type { Project, Rehearsal } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isMoving } from '../../lib/appearance';
 import { places, play, type Places } from '../../lib/flip';
@@ -23,10 +23,12 @@ interface FactsProps {
   quiet?: boolean;
   /** A fetch sees what others have replaced on the remote, and keeps nothing of that. */
   fetches?: boolean;
+  /** Where the user is asked. Then there is a way to what has to be done first. */
+  project?: Project;
 }
 
 /** What it means in words. */
-export function Facts({ rehearsal, quiet = false, fetches = false }: FactsProps) {
+export function Facts({ rehearsal, project, quiet = false, fetches = false }: FactsProps) {
   const { t } = useI18n();
   const { Note, names } = useKit();
   const { conflicts, fails, unknown, files, tags, after, submodules, unpushed } = rehearsal;
@@ -64,7 +66,7 @@ export function Facts({ rehearsal, quiet = false, fetches = false }: FactsProps)
       )}
       {facts.length > 0 && <p className={names.muted}>{facts.join(' · ')}</p>}
       <MovedSubmodules steps={submodules} />
-      <UnpushedSubmodules unpushed={unpushed} />
+      <UnpushedSubmodules unpushed={unpushed} project={project} />
     </>
   );
 }

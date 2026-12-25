@@ -94,6 +94,7 @@ Git 和服务：
 - `.gitmodules` 里的名称、路径和地址都不可信，用之前先过 `domain/submodule`；联网的命令带 `GIT_ALLOW_PROTOCOL`，更新固定带 `--checkout`。不用 `submodule foreach`、`--recursive` 和 `--force`（设计文档 5.66）。
 - 删掉一个 worktree 之前还要用 `Git::submodule_losses` 查子模块：没推送的提交和没提交的文件会跟着文件夹一起没有。显示差异用 `Difference` 或 `FileContent`，不要直接用 `Diff`，否则子模块只剩两行编号（设计文档 5.67）。
 - 程序自己的 Git 命令不碰子模块：`Git::command` 关掉了 `submodule.recurse`，只有获取除外。要动子模块就走 `workspace/submodules`，它先问用户。
+- 子模块可以是列表里的一个项目。它的 AI 许可是自己的，不要用主项目的；它的 `.git` 是文件，要读里面的东西用 `own_storage`，不要直接拼 `.git/…`。从项目里删掉子模块或工作目录之前，先用 `listed_in` 查里面有没有列表里的项目（设计文档 5.68）。
 - 往项目里写文件先过 `inside` 和 `real_folder`：前者挡住 `..`，后者挡住符号链接。
 - 日志里不要写提交说明、代码、提示词和完整的命令参数。GitHub 令牌、GPG 密钥和口令也不行。
 - 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`、`e2e/hub.ts`）。推送到 github.com 的测试用 `hosted()`，它让一个本地脚本代替 SSH；不要让测试连真的 GitHub。用到替身的测试必须取 `outside`，否则它不启动。

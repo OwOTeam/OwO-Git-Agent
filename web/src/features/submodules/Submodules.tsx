@@ -2,13 +2,14 @@ import { Boxes, Check, CloudDownload, Download, Link2, Plus, RefreshCw, Trash2 }
 import type { Submodule } from '../../api/submodules';
 import type { Project } from '../../api/types';
 import { useI18n, type Translate } from '../../i18n';
-import { canAdvance, canRedirect, canRemove, hasWork, hurdleOf, isBehind } from '../../lib/submodules';
+import { canAdvance, canOpen, canRedirect, canRemove, hasWork, hurdleOf, isBehind } from '../../lib/submodules';
 import { useRemoveSubmodule } from '../../logic/submoduleEdits';
 import { shortened, useSubmodules } from '../../logic/submodules';
 import { useTools } from '../../logic/tools';
 import { useKit, type Tone } from '../../parts/kit';
 import { Labels } from '../../parts/Labels';
 import { Origin, reasonOf } from './parts';
+import { OpenButton } from './StepView';
 import './submodules.css';
 
 /** All submodules: where they are, where they should be, and the way there. */
@@ -101,8 +102,9 @@ function SubmoduleCard({ project, one, onUpdate }: { project: Project; one: Subm
           <p>{reason}</p>
         </Note>
       )}
-      {(work || canAdvance(one) || canRedirect(one) || canRemove(one)) && (
+      {(work || canOpen(one) || canAdvance(one) || canRedirect(one) || canRemove(one)) && (
       <div className={names.row}>
+        {canOpen(one) && <OpenButton project={project} path={one.path} />}
         {work && (
           <Button icon={missing ? Download : RefreshCw} label={t(`submodules.${action}_name`, { path: one.path })} onClick={onUpdate}>
             {t(`submodules.${action}`)}

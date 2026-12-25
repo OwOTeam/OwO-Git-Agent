@@ -338,6 +338,7 @@
          "required": [
           "projects",
           "trees",
+          "parts",
           "sublime_merge"
          ],
          "properties": {
@@ -353,6 +354,27 @@
             "$ref": "#/components/schemas/Tree"
            },
            "description": "Further folders of the projects. They work like projects but are not in the list"
+          },
+          "parts": {
+           "type": "array",
+           "description": "Projects of the list that are submodules of another one there. Only found if Git keeps their history in the storage of that one",
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "project",
+             "parent"
+            ],
+            "properties": {
+             "project": {
+              "type": "string"
+             },
+             "parent": {
+              "type": "string",
+              "description": "The innermost project around it"
+             }
+            }
+           }
           },
           "sublime_merge": {
            "type": "boolean"
@@ -7158,6 +7180,60 @@
            "description": "The folder, as Git writes it"
           }
          }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/open": {
+   "post": {
+    "summary": "Put a submodule on the project list",
+    "description": "It gets the group of the project around it, and its own permission for AI. If it is already on the list, it is returned as it is",
+    "operationId": "postProjectsIdSubmodulesOpen",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Project"
         }
        }
       }
@@ -14726,7 +14802,8 @@
      "kind",
      "opaque",
      "version",
-     "segments"
+     "segments",
+     "submodule"
     ],
     "properties": {
      "path": {
@@ -14805,6 +14882,58 @@
         }
        ]
       }
+     },
+     "submodule": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ours",
+         "theirs",
+         "open"
+        ],
+        "properties": {
+         "ours": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The commit on side A. `null` if it was removed there"
+         },
+         "theirs": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The commit on side B. `null` if it was removed there"
+         },
+         "open": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The commit that is open in its folder. `as_is` records it. `null` if it is not downloaded"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only for a submodule. It has no lines, only commits"
      }
     }
    },

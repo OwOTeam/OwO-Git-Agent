@@ -12,7 +12,7 @@ import type {
 } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { useKept } from '../lib/kept';
-import { useResource } from '../lib/useResource';
+import { sameContent, useResource } from '../lib/useResource';
 import { useAgree } from './agree';
 import { useAction, useShell } from './shell';
 
@@ -49,7 +49,12 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
   const { busy, run } = useAction();
   const [writing, setWriting] = useState(false);
   const base = `/projects/${project.id}/conflicts`;
-  const file = useResource(`${project.id}:${path}`, () => api.get<ConflictFile>(`${base}/file`, { path }));
+  const file = useResource(
+    `${project.id}:${path}`,
+    () => api.get<ConflictFile>(`${base}/file`, { path }),
+    0,
+    sameContent,
+  );
   // They stay when another file or view is opened, as long as the file is the same.
   const place = `${project.id}:${path}:${file.data?.version}`;
   const [texts, setTexts] = useKept<Record<number, string>>(`conflict:${place}`, {});
@@ -98,13 +103,13 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
       });
       if (agreed) await resolve('save', { resolution: { texts, version: file.data!.version } });
     },
-    /** `label` is what the button said, such as "Keep the version from …". */
-    resolveWhole: async (whole: WholeChoice, label: string) => {
+    /** `label` is what the button said, such as "Keep the version from …". `about` is said instead of what holds for a file. */
+    resolveWhole: async (whole: WholeChoice, label: string, about?: { text: string; confirm: string }) => {
       const agreed = await confirm({
         title: `${label}?`,
-        lines: [t(whole === 'as_is' ? 'conflict.as_is_text' : 'conflict.whole_text')],
+        lines: [about?.text ?? t(whole === 'as_is' ? 'conflict.as_is_text' : 'conflict.whole_text')],
         items: [path],
-        confirm: t(whole === 'as_is' ? 'conflict.accept' : 'conflict.whole'),
+        confirm: about?.confirm ?? t(whole === 'as_is' ? 'conflict.accept' : 'conflict.whole'),
         easy: whole === 'as_is',
       });
       if (agreed) await resolve(whole, { whole, version: file.data?.version || null });

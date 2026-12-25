@@ -80,7 +80,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /projects` | `{ projects, trees, sublime_merge }`。`trees` 是这些项目的其他工作目录（worktree）：`{ parent, project, branch, task }`，`project.id` 能用在所有 `/projects/{id}` 的接口里，但它不在项目列表中 |
+| `GET /projects` | `{ projects, trees, parts, sublime_merge }`。`trees` 是这些项目的其他工作目录（worktree）：`{ parent, project, branch, task }`，`project.id` 能用在所有 `/projects/{id}` 的接口里，但它不在项目列表中。`parts` 是列表里属于另一个项目的子模块：`{ project, parent }` |
 | `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error }]` |
 | `GET /projects/summaries` | 所有项目的状态摘要 |
 | `GET /projects/standings` | GitHub 上的项目：公开或私有、所有者、`relation`（`own`、`organization`、`external` 或 `null`）、`fork_of`。没有登录时是空列表 |
@@ -126,8 +126,8 @@
 | `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
 | `POST /operation` | `{ step: "continue" \| "skip" \| "abort" }` → 同上 |
 | `GET /conflicts` | 操作、两侧说明、冲突文件 |
-| `GET /conflicts/file?path` | 拆分后的冲突块和 `version` |
-| `POST /conflicts/resolve` | `{ path, resolution: { texts, version } }` 或 `{ path, whole: "ours" \| "theirs" \| "delete" \| "as_is", version? }`；文件和 `version` 不同时返回 `file_changed` |
+| `GET /conflicts/file?path` | 拆分后的冲突块和 `version`。是子模块时没有冲突块，`submodule` 为 `{ ours, theirs, open }`：两边各自的提交，和文件夹里现在打开的那个；移除了或没下载就是 `null` |
+| `POST /conflicts/resolve` | `{ path, resolution: { texts, version } }` 或 `{ path, whole: "ours" \| "theirs" \| "delete" \| "as_is", version? }`；文件和 `version` 不同时返回 `file_changed`。对子模块只改项目记录的提交，`as_is` 记录现在打开的那个 |
 | `POST /conflicts/reopen` | `{ path }`，恢复冲突重新处理 |
 | `GET`、`POST /stashes` | 列表；收起 `{ message }`，包含未跟踪文件 |
 | `POST /stashes/{index}/apply` | 取回 → `{ result }` |
@@ -158,11 +158,12 @@
 | `GET /submodules/commits?path&from&to&task` | 子模块两个提交之间有什么：`{ standing, more, gone }`，两边各最多 50 个提交。本机比不出来时 `standing` 是 `unknown`。带 `task` 时先看任务的文件夹。不联网 |
 | `POST /submodules/address/look` | `{ url, path? }` → `{ address, written, elsewhere, problem }`：输入的地址最后会联系哪里，或者为什么不能用。不联网。`path` 是已有的子模块 |
 | `POST /submodules/add` | `{ url, seen, path, branch? }` → `{ path }`：下载并暂存。`seen` 是上一条给用户看过的 `address.url`，对不上就返回 `git_state_changed`。失败时什么都不留下 |
+| `POST /submodules/open` | `{ path }` → 项目：把子模块加进项目列表，已经在列表里就原样返回。分组和主项目相同，AI 许可单独问。没下载时返回 `folder_missing` |
 | `PUT /submodules/address` | `{ path, url, seen }`：把新地址写进 `.gitmodules` 并暂存。不联网 |
 | `POST /submodules/newest` | `{ path, url }` → `{ branch, commit, open, standing, more, gone }`：问服务器最新的提交在哪，文件不变。`url` 是用户看过的地址 |
 | `POST /submodules/advance` | `{ path, from, to }` → `{ kept }`：换到 `to` 并暂存。`from` 是用户看到的现在的提交 |
 | `GET /submodules/farewell?path` | 移除以后会失去什么：`{ seen, changes, ignored, more_ignored, unpushed }`。文件夹里还有备份不了的内容时返回 `submodule_holds_repositories` |
-| `POST /submodules/remove` | `{ path }`，带 `X-Rehearsed`：删除文件夹并暂存。改动先进子模块自己的备份，历史留在 `.git/modules` |
+| `POST /submodules/remove` | `{ path }`，带 `X-Rehearsed`：删除文件夹并暂存。改动先进子模块自己的备份，历史留在 `.git/modules`。它或里面的文件夹还在项目列表里时，这个接口和 `farewell` 都返回 `tree_listed` |
 | `GET /compare?from&to` | `{ ahead, behind, commits, files }`，从 `from` 的角度看 `to` 多了什么 |
 | `GET /compare/diff?from&to&path&old_path` | 其中一个文件的差异 |
 | `POST /pick`、`POST /revert` | `{ commit }` → `{ result }` |

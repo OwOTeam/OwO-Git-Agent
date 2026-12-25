@@ -2,6 +2,7 @@ import { Check, EqualApproximately, TriangleAlert } from 'lucide-react';
 import type { BlockSuggestion, ConflictBlock, ConflictKind, Side } from '../../api/types';
 import { Code, CodeLimit } from '../../features/code';
 import { CodeField } from '../../features/CodeField';
+import { SubmoduleConflict } from '../../features/submodules/SubmoduleConflict';
 import { useI18n } from '../../i18n';
 import {
   choicesFor,
@@ -118,7 +119,7 @@ function Resolver({ project, path, ours, theirs, refresh, list }: PaneProps & Si
   const resolver = useResolver(project, path, refresh);
   const { file, blocks, open, suggestion, busy } = resolver;
   const whole = { busy, resolveWhole: resolver.resolveWhole, ours, theirs };
-  const { segments = [], opaque = false, kind } = file.data ?? {};
+  const { segments = [], opaque = false, kind, submodule } = file.data ?? {};
   return (
     <Columns
       left={list}
@@ -164,7 +165,10 @@ function Resolver({ project, path, ours, theirs, refresh, list }: PaneProps & Si
               <p className="small">{t('conflict.ai_note')}</p>
             </Statement>
           )}
-          {file.data && opaque && <WholeFile {...whole} kind={kind} />}
+          {submodule && (
+            <SubmoduleConflict project={project} path={path} sides={submodule} ours={ours} theirs={theirs} resolver={resolver} />
+          )}
+          {file.data && opaque && !submodule && <WholeFile {...whole} kind={kind} />}
           {file.data && !opaque && blocks.length === 0 && (
             <div className="card stack">
               <p>{t('conflict.already_edited')}</p>

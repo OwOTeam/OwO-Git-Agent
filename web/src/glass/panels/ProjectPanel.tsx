@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { useLogo } from '../../logic/logo';
 import { useProjectSettings } from '../../logic/projects';
 import { useTools } from '../../logic/tools';
+import { useFamily } from '../../logic/trees';
 import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
 import { AiChoices } from '../../features/AiChoices';
@@ -22,6 +23,7 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
   const { draft, change, valid, save, remove, openFolder, busy } = useProjectSettings(project, onChanged, onClose);
   const logo = useLogo(project);
   const tools = useTools();
+  const around = useFamily().around(project);
   return (
     <form
       className="stack"
@@ -46,13 +48,15 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
           <Field label={t('project.name')}>
             <input value={draft.name} onChange={(event) => change({ name: event.target.value })} />
           </Field>
-          <Field label={t('project.group')} hint={t('project.group_hint')}>
-            <input
-              list="project-groups"
-              value={draft.group}
-              onChange={(event) => change({ group: event.target.value })}
-            />
-          </Field>
+          {!around && (
+            <Field label={t('project.group')} hint={t('project.group_hint')}>
+              <input
+                list="project-groups"
+                value={draft.group}
+                onChange={(event) => change({ group: event.target.value })}
+              />
+            </Field>
+          )}
         </div>
         <datalist id="project-groups">
           {groups.map((group) => (
@@ -67,14 +71,18 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
             onChange={(choice) => change({ logo: choice })}
           />
         )}
-        <label className="pick">
-          <input
-            type="checkbox"
-            checked={draft.pinned}
-            onChange={(event) => change({ pinned: event.target.checked })}
-          />
-          {t('project.pinned')}
-        </label>
+        {around ? (
+          <p className="muted">{t('submodules.stays_below', { project: around.name })}</p>
+        ) : (
+          <label className="pick">
+            <input
+              type="checkbox"
+              checked={draft.pinned}
+              onChange={(event) => change({ pinned: event.target.checked })}
+            />
+            {t('project.pinned')}
+          </label>
+        )}
         <AiChoices draft={draft} change={change} />
       </div>
       <div className="card">

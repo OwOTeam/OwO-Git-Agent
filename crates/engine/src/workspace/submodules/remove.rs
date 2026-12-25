@@ -11,6 +11,7 @@ use super::view::{Look, look_at};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Home};
 use crate::workspace::Workspace;
+use crate::workspace::trees::complete;
 
 /// Names of ignored files that are shown before a folder is deleted.
 const MOST_NAMES: usize = 200;
@@ -34,7 +35,18 @@ impl Workspace {
     pub async fn before_dropping(&self, id: &str, path: &str) -> Result<Parting> {
         let git = self.git(id)?;
         let look = look_at(&git, path).await?;
+        self.is_unlisted(&git, path)?;
         part(&git, &look).await
+    }
+
+    /// Nobody expects that a project of the list is deleted from another one.
+    fn is_unlisted(&self, git: &Git, path: &str) -> Result<()> {
+        // The folder on the list has no links in its path.
+        let folder = complete(&git.path().join(path));
+        match self.listed_in(&folder) {
+            Some(listed) => Err(EngineError::new("tree_listed", listed.path)),
+            None => Ok(()),
+        }
     }
 
     /// Deletes the folder and stages that. The user commits it.
@@ -42,6 +54,7 @@ impl Workspace {
         let (git, _guard) = self.git_exclusive(id).await?;
         git.submodule_file_is_free().await?;
         let look = look_at(&git, path).await?;
+        self.is_unlisted(&git, path)?;
         let folder = git.path().join(path);
         let _own_guard = self.lock_changes_in(&folder).await;
         let parting = part(&git, &look).await?;

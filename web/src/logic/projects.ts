@@ -117,7 +117,13 @@ export function useProjectSettings(project: Project, onChanged: () => Promise<vo
   };
 }
 
-/** The second line of a project in the list. */
+/** The second line of a project in the list. `around`: the one it is a submodule of. */
+export function describeRow(summary: Summary | undefined, around: Project | undefined, t: Translate): string {
+  const state = summary && describeSummary(summary, t);
+  // Its project comes first: a narrow row does not show all of it.
+  return [around && t('submodules.part_of', { project: around.name }), state].filter(Boolean).join(' · ');
+}
+
 export function describeSummary(summary: Summary, t: Translate): string {
   if (summary.error) return t(`error.${summary.error}`);
   if (summary.operation) return t(`operation.${summary.operation}`);

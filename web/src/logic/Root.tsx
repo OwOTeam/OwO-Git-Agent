@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { api, type ApiError } from '../api/client';
+import type { Part } from '../api/submodules';
 import type { Tree } from '../api/trees';
 import type { Project, Settings, Standing, Summary } from '../api/types';
 import { browserLanguage, LanguageProvider } from '../i18n';
@@ -91,6 +92,7 @@ export function Root({ parts, start, startProject }: Props) {
 
 const LAST_KEY = 'owo-last-project';
 const NO_TREES: Tree[] = [];
+const NO_PARTS: Part[] = [];
 
 interface LoadedProps {
   parts: InterfaceParts;
@@ -102,7 +104,7 @@ interface LoadedProps {
 function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const list = useResource(
     'projects',
-    () => api.get<{ projects: Project[]; trees: Tree[]; sublime_merge: boolean }>('/projects'),
+    () => api.get<{ projects: Project[]; trees: Tree[]; parts: Part[]; sublime_merge: boolean }>('/projects'),
     30_000,
   );
   const summaries = useResource('summaries', () => api.get<Summary[]>('/projects/summaries'), 20_000);
@@ -131,6 +133,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
 
   const projects = list.data?.projects ?? [];
   const trees = list.data?.trees ?? NO_TREES;
+  const ofOthers = list.data?.parts ?? NO_PARTS;
   // A project that was just added is not in the answer yet.
   const { reload: reloadStandings } = standings;
   useEffect(() => {
@@ -171,7 +174,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const { Main } = parts;
   return (
     <ShellProvider settings={settings} onSettings={onSettings} onProjectChanged={refresh}>
-      <FamilyProvider projects={projects} trees={trees} open={project} select={select}>
+      <FamilyProvider projects={projects} trees={trees} parts={ofOthers} open={project} select={select}>
         <MenuProvider>
           <ToolsProvider>
             <GuideProvider>

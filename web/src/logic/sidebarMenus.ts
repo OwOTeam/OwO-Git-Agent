@@ -132,6 +132,15 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
     { label: t('sync.pull'), icon: ArrowDownToLine, run: () => void contact(project, 'pull', t('sync.pulled')) },
     { label: t('sync.push'), icon: ArrowUpFromLine, run: () => void contact(project, 'push', t('sync.pushed')) },
   ];
+  /** A submodule is always where its project is. */
+  const place = (project: Project): MenuEntry[] => [
+    {
+      label: t(project.pinned ? 'project.unpin' : 'project.pin_short'),
+      icon: project.pinned ? PinOff : Pin,
+      run: () => void save(project, { pinned: !project.pinned }),
+    },
+    { label: t('project.move'), icon: ListTree, run: () => void move(project) },
+  ];
   const manage = (project: Project): MenuEntry => ({
     label: t('trees.title'),
     icon: FolderTree,
@@ -141,12 +150,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
     ...inFolder(project),
     { label: t('remote.title'), icon: Unplug, run: () => tools.open({ kind: 'remotes', project }) },
     null,
-    {
-      label: t(project.pinned ? 'project.unpin' : 'project.pin_short'),
-      icon: project.pinned ? PinOff : Pin,
-      run: () => void save(project, { pinned: !project.pinned }),
-    },
-    { label: t('project.move'), icon: ListTree, run: () => void move(project) },
+    ...(family.around(project) ? [] : place(project)),
     manage(project),
     summaries.get(project.id)?.submodules
       ? { label: t('submodules.title'), icon: Boxes, run: () => tools.open({ kind: 'submodules', project }) }

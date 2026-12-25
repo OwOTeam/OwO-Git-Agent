@@ -1,10 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import type { InterfaceId } from '../src/api/types';
 import { check } from './checks';
-import { moved, note, PLACE, shop } from './samples-submodules';
+import { download, moved, note, PLACE, shop, unpushed, used } from './samples-submodules';
 import { agree, call, expect, open, openView, plan, Repo, speak, sync, test as base, type World } from './world';
 
 // What a commit, a rehearsal, a push and a task say about submodules.
@@ -18,19 +17,6 @@ const test = base.extend({
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
 const short = (commit: string) => commit.slice(0, 8);
-
-/** Like `shop`, and the submodule is there. */
-function used(world: World) {
-  const shown = shop(world);
-  download(world, shown.repo.path);
-  return shown;
-}
-
-/** Git reads `ann/icons.git` from a folder of this test. */
-function download(world: World, folder: string) {
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: join(world.folder, 'gitconfig'), GIT_ALLOW_PROTOCOL: 'ssh' };
-  execFileSync('git', ['submodule', '--quiet', 'update', '--init'], { cwd: folder, env });
-}
 
 /** A branch that is one commit further and notes the newest icons. */
 function newer(repo: Repo, commit: string) {
@@ -103,23 +89,6 @@ test('a rehearsal names the submodules that have to follow', async ({ page, worl
   expect(inside.git('rev-parse', 'HEAD')).toBe(versions[0]);
   await expect(page.locator('.submodule-bar')).toContainText('1 submodule has to be updated as well.');
 });
-
-/** The project can be pushed, and needs a commit of the submodule that is only here. */
-function unpushed(world: World) {
-  const shown = used(world);
-  const { repo, inside } = shown;
-  const remote = `${world.folder}/shop.git`;
-  repo.git('clone', '-q', '--bare', '.', remote);
-  repo.git('remote', 'set-url', 'origin', remote);
-  repo.git('fetch', '-q', '--no-recurse-submodules');
-  repo.git('branch', '-q', '--set-upstream-to=origin/main', 'main');
-  inside.git('switch', '-q', '-c', 'mine');
-  inside.write('icon.txt', 'mine\n');
-  inside.commit('feat: my icons');
-  repo.git('add', PLACE);
-  repo.git('commit', '-q', '-m', 'feat: use my icons');
-  return shown;
-}
 
 test('a push warns if others could not download a submodule', async ({ page, world, ui }) => {
   const { repo, inside } = unpushed(world);

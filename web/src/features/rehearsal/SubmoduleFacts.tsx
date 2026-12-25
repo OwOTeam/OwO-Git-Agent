@@ -1,6 +1,9 @@
-import { TriangleAlert } from 'lucide-react';
+import { FolderOpen, TriangleAlert } from 'lucide-react';
 import type { Step, Unpushed } from '../../api/submodules';
+import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { useShell } from '../../logic/shell';
+import { useOpenSubmodule } from '../../logic/submoduleOpen';
 import { shortened } from '../../logic/submodules';
 import { useKit } from '../../parts/kit';
 import './rehearsal.css';
@@ -28,7 +31,7 @@ export function MovedSubmodules({ steps }: { steps: Step[] }) {
 }
 
 /** Whoever gets the project cannot download these. */
-export function UnpushedSubmodules({ unpushed }: { unpushed: Unpushed[] }) {
+export function UnpushedSubmodules({ unpushed, project }: { unpushed: Unpushed[]; project?: Project }) {
   const { t } = useI18n();
   const { names } = useKit();
   if (!unpushed.length) return null;
@@ -39,6 +42,27 @@ export function UnpushedSubmodules({ unpushed }: { unpushed: Unpushed[] }) {
       </p>
       <Lines items={unpushed.map(({ path, commits }) => t('rehearse.unpushed_commits', { path, count: commits }))} />
       <p className={names.muted}>{t('rehearse.unpushed_hint')}</p>
+      {project && <ToSubmodules project={project} paths={unpushed.slice(0, SHOWN).map(({ path }) => path)} />}
+    </div>
+  );
+}
+
+/** Leaves the question, and shows the submodule like any other project. */
+function ToSubmodules({ project, paths }: { project: Project; paths: string[] }) {
+  const { t } = useI18n();
+  const { Button, names } = useKit();
+  const { question } = useShell();
+  const { open, busy } = useOpenSubmodule(project);
+  const go = async (path: string) => {
+    if (await open(path)) question?.answer(null);
+  };
+  return (
+    <div className={names.row}>
+      {paths.map((path) => (
+        <Button key={path} icon={FolderOpen} busy={busy === path} onClick={() => void go(path)}>
+          {paths.length > 1 ? t('submodules.open_name', { path }) : t('rehearse.to_submodule')}
+        </Button>
+      ))}
     </div>
   );
 }

@@ -9,7 +9,7 @@ use super::{Git, check_revision};
 use crate::error::{EngineError, Result};
 
 const FILE: &str = ".gitmodules";
-const IN_FILE: [&str; 2] = ["--file", FILE];
+pub(super) const IN_FILE: [&str; 2] = ["--file", FILE];
 
 impl Git {
     /// Git stages `.gitmodules` as a whole. What the user has changed in it must
@@ -125,12 +125,7 @@ impl Git {
                 self.forget_entry(place, name).await?;
             }
         }
-        let file = self.path().join(FILE);
-        if std::fs::read_to_string(&file).is_ok_and(|text| text.trim().is_empty()) {
-            self.run(&["rm", "--quiet", "--force", "--", FILE]).await?;
-        } else if file.exists() {
-            self.run(&["add", "--", FILE]).await?;
-        }
+        self.stage_declared().await?;
         // Folders that are empty now. Any other one stays.
         let above = Path::new(path).ancestors().skip(1);
         for place in above.filter(|place| !place.as_os_str().is_empty()) {
@@ -141,7 +136,18 @@ impl Git {
         Ok(())
     }
 
-    async fn forget_entry(&self, place: &[&str], name: &str) -> Result<()> {
+    /// Stages `.gitmodules`, or its removal if nothing is left in it.
+    pub(super) async fn stage_declared(&self) -> Result<()> {
+        let file = self.path().join(FILE);
+        if std::fs::read_to_string(&file).is_ok_and(|text| text.trim().is_empty()) {
+            self.run(&["rm", "--quiet", "--force", "--", FILE]).await?;
+        } else if file.exists() {
+            self.run(&["add", "--", FILE]).await?;
+        }
+        Ok(())
+    }
+
+    pub(super) async fn forget_entry(&self, place: &[&str], name: &str) -> Result<()> {
         let section = format!("submodule.{name}");
         let command = |rest: &[&str]| {
             let mut args = vec!["config".to_owned()];

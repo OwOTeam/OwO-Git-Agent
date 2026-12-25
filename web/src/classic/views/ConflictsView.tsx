@@ -2,6 +2,7 @@ import { Check, CheckCircle2, EqualApproximately, FileWarning, Lightbulb } from 
 import type { BlockSuggestion, ConflictBlock, ConflictKind, Project, Side, Status } from '../../api/types';
 import { Code, CodeLimit } from '../../features/code';
 import { CodeField } from '../../features/CodeField';
+import { SubmoduleConflict } from '../../features/submodules/SubmoduleConflict';
 import { useI18n } from '../../i18n';
 import {
   choicesFor,
@@ -99,7 +100,7 @@ function Resolver({ project, path, ours, theirs, refresh }: Sides & { project: P
     );
   }
   if (!file.data) return <Loading />;
-  const { segments, opaque, kind } = file.data;
+  const { segments, opaque, kind, submodule } = file.data;
   return (
     <div className="resolver">
       <header className="resolver__header">
@@ -131,7 +132,10 @@ function Resolver({ project, path, ours, theirs, refresh }: Sides & { project: P
           <p className="hint">{t('conflict.ai_note')}</p>
         </Claim>
       )}
-      {opaque && <WholeFile {...whole} kind={kind} />}
+      {submodule && (
+        <SubmoduleConflict project={project} path={path} sides={submodule} ours={ours} theirs={theirs} resolver={resolver} />
+      )}
+      {opaque && !submodule && <WholeFile {...whole} kind={kind} />}
       {!opaque && blocks.length === 0 && (
         <div className="callout">
           <p>{t('conflict.already_edited')}</p>

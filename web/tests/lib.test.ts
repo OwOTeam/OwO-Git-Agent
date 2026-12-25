@@ -52,4 +52,21 @@ describe('projects', () => {
     expect(groups.map((group) => group.name)).toEqual(['shop', 'work']);
     expect(groups[1]!.projects.map((item) => item.name)).toEqual(['Äpfel', 'shop-api']);
   });
+
+  it('puts what is part of another project right below it', () => {
+    const parts: Record<string, string> = { icons: 'notes', arrows: 'icons', logo: 'web', lost: 'nowhere' };
+    const more = ['icons', 'arrows', 'logo', 'lost'].map((name) => project(name, 'parts', name === 'logo'));
+    const partOf = ({ id }: Project) => parts[id];
+    const { pinned, groups, depth } = groupProjects([...more, ...all], 'en', partOf);
+    const names = (projects: Project[]) => projects.map((item) => item.name);
+    expect(names(pinned)).toEqual(['notes', 'icons', 'arrows']);
+    expect(groups.map((group) => [group.name, ...names(group.projects)])).toEqual([
+      ['parts', 'lost'],
+      ['shop', 'web', 'logo'],
+      ['work', 'Äpfel', 'shop-api'],
+    ]);
+    expect(Object.fromEntries(depth)).toEqual({ icons: 1, arrows: 2, logo: 1 });
+    // While searching, its project can be missing.
+    expect(names(groupProjects(more, 'en', partOf).groups[0]!.projects)).toEqual(['icons', 'arrows', 'lost']);
+  });
 });

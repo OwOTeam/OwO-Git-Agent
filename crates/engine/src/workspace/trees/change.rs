@@ -14,7 +14,7 @@ use super::{complete, entry_for};
 use crate::error::{EngineError, Result};
 use crate::git::{Around, Git, OperationKind, Start};
 use crate::store::{new_entry, typed_folder};
-use crate::workspace::{Workspace, lock};
+use crate::workspace::Workspace;
 
 /// Names of ignored files that are shown before a folder is deleted.
 const MOST_NAMES: usize = 200;
@@ -175,10 +175,11 @@ impl Workspace {
             let inner = inner.display().to_string();
             return Err(EngineError::new("tree_holds_tree", inner));
         }
-        let id = new_entry(&found.place).id;
-        if lock(&self.registry).get(&id).is_ok() {
-            return Err(EngineError::new("tree_listed", path));
+        // Also a submodule in it that was opened as a project.
+        if let Some(listed) = self.listed_in(&found.place) {
+            return Err(EngineError::new("tree_listed", listed.path));
         }
+        let id = new_entry(&found.place).id;
         // The shell would go on in a folder that does not exist any more.
         if self.terminals(&id)?.iter().any(|open| open.running) {
             return Err(EngineError::new("tree_busy", path));

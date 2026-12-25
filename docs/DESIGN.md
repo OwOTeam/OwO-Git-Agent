@@ -131,7 +131,7 @@
 | FR-101 | 管理同一个仓库的其他工作目录（worktree）：列出、新建、切换过去、锁定、删除、清理不在了的 | `domain/worktree.rs`、`git/worktree.rs`、`workspace/trees`、`workspace/locks.rs`、`api/trees.rs`、`logic/trees.tsx`、`features/trees` | `domain/worktree.rs`、`tests/trees.rs`、`tests/trees_ending.rs`、`trees.spec` |
 | FR-102 | 看见子模块在哪个提交、该在哪个提交，下载和更新到项目记录的提交；提交时不会误退 | `domain/submodule`、`git/submodule.rs`、`workspace/submodules`、`api/submodules.rs`、`logic/submodules.ts`、`features/submodules` | `domain/submodule`、`tests/submodules.rs`、`tests/submodule_addresses.rs`、`tests/submodule_commits.rs`、`submodules.test`、`submodules.spec` |
 | FR-103 | 看清子模块变了什么：历史、改动和预演里写明从哪个提交到哪个提交；推送前和任务结束前，说明子模块里有哪些内容还没推送 | `domain/submodule`、`git/submodule_commits.rs`、`git/rehearse/stage.rs`、`workspace/submodules/walk.rs`、`workspace/tasks/result.rs`、`features/submodules/StepView.tsx`、`features/rehearsal/SubmoduleFacts.tsx` | `domain/submodule`、`domain/diff`、`tests/submodule_steps.rs`、`tests/inner_repositories.rs`、`tests/trees_ending.rs`、`submodule-steps.spec` |
-| FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交。都停在“已暂存”，由用户提交 | `domain/submodule`、`git/submodule_edit.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`logic/submoduleEdits.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`submodules.test`、`submodule-edits.spec` |
+| FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -204,6 +204,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - 以工作区里的文件为准，解析冲突标记；共同祖先用 `git merge-file --zdiff3` 另外生成，再按内容对应。
 - 子模块的冲突只关系到记录哪个提交，没有文件可选（`git/submodule_conflict.rs`）：直接把选中那一边的提交写进暂存区。不能用 `git checkout --theirs`，它对子模块什么都不做却返回成功，随后的 `git add` 记下的是文件夹里正好停着的提交。选了已经移除它的那一边时，文件夹原样留在硬盘上。
+  - 界面写出两边各是哪个提交、各有哪些对方没有的提交（`SubmoduleSides`、`SubmoduleConflict.tsx`）。一边包含另一边时说明选它什么都不会少。本机没有这些提交就写“比不出来”，不猜。
+  - 两边都想要时，去子模块里合并，再回来选“用现在打开的”（`as_is`）。文件夹里打开的提交算进 `version`，中途变了就返回 `file_changed`，不会记下用户没看过的提交。
+  - `.gitmodules` 里的那一段跟着选择走：留下子模块的那一边有、这边没有时抄过来，移除时一起删掉。否则会留下没有地址的子模块。
 - 两边用角色描述（`SideRole`），界面标为 A 和 B。
 - 保存时比对文件指纹，文件被别处改过就拒绝；仍有标记也拒绝。
 - AI 建议里“用 A / 用 B / 两者”的文字取自文件，不取自模型；自定义文字会还原被遮盖的机密，并统一换行符。
@@ -1153,7 +1156,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **随文件夹一起丢掉的内容**（`submodule_losses`）：worktree 里子模块的历史存在它自己的 `modules/` 里，删除文件夹时一起删掉。算进去的有没推送的提交（所有分支、储藏和现在停着的）和没提交的文件。子模块的文件夹已经删了、历史还在的，也查。
   - 任务的采用：停下，请用户先在里面推送，不能跳过，否则分支会指着一个谁也没有的提交。撤回和删除工作目录：列出来，同意后才删。同意的是看过的数量，后来变多了就重新问。
 
-### 5.68 增减子模块（FR-104）
+### 5.68 增减和打开子模块（FR-104）
 
 四件事都会改 `.gitmodules` 或记录的提交，做完停在“已暂存”，由用户提交。`.gitmodules` 里有没暂存的改动时先停下（`submodule_file_changed`）：Git 只能整个文件一起暂存，会把用户的改动悄悄带上。
 
@@ -1169,6 +1172,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **换到最新的**：先写明会联系谁，用户点了才获取，然后列出多了和少了哪些提交，再同意一次才切过去。看哪个分支由 `.gitmodules` 的 `branch` 决定，`.` 表示和主项目同名，没写就问服务器的默认分支。
   - 切过去以后马上把新提交暂存（`update-index --cacheinfo`，`ignore = all` 也挡不住）。不暂存的话，提醒条会说它和记录的不一致，劝用户退回去。
   - 里面有没提交的改动、或者地址有变化还没同意时，不显示这个按钮。
+- **当成项目打开**（`workspace/submodules/open.rs`，理由见 ADR-0039）：点“打开”就加进项目列表，历史、分支、看板、提交和推送都和普通项目一样。不自动出现，从列表移除也不删文件。
+  - AI 能不能读，单独问：新项目的许可总是“问我”，不沿用主项目的。主项目自己的文件列表里也没有子模块的文件，所以在主项目里问 AI 读不到它们。
+  - “属于哪个项目”不存，每次读列表时算（`Workspace::parts`）：子模块的历史放在外层那个文件夹的 Git 存储里（`modules`），看 `.git` 文件指向哪里就知道，只读几个小文件。只是碰巧放在项目里面的别的仓库不算。隔了一层没加进列表的，算到再外面那一个。放在其他工作目录里的子模块，算到那个项目。
+  - 侧边栏里排在主项目正下方，往里缩一点，写着“属于 …”。分组和置顶都跟着主项目，所以设置和右键菜单里没有这两项。搜索时主项目不在结果里，它就单独显示。
+  - 还在列表里的子模块，不能从主项目里移除，它所在的工作目录也不能删除（`tree_listed`）：没有人会想到，在一个项目里点移除，另一个项目的文件夹就没了。
+  - 入口有四个：子模块列表、“里面的文件改了”的说明、冲突，以及推送前的提醒。最后一个会先关掉推送的询问，什么都不推送。
 
 ## 6. 数据
 
@@ -1314,7 +1323,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 费用只是估算：价格写在程序里，服务商改价后要更新程序或自己填写；不知道中国节假日，所以 DeepSeek 在节假日会算贵；中途停止的请求通常没有用量。安装这个版本之前的请求没有记录。
 - 单个文件的差异最多显示 6000 行，没有行内差异。
 - 差异只含改动附近的几行，从多行注释或多行文字中间开始时，前几行的颜色可能不对。没写语言、也没有明显特征的代码块按原样显示。
-- 子模块还不能在程序里当成项目打开，要在里面提交和推送得用别的窗口或命令行。推送前会提醒子模块里没推送的提交，但只按本机记得的远程分支判断，而且要用户自己去推送。里面还有子模块时，那一层要用命令行。整理提交时不能拆分一个提交，也不能改动已经推送的提交。
+- 子模块里没推送的提交，只按本机记得的远程分支判断，而且要用户自己去推送。里面还有子模块时，那一层要先把外层加进列表，再从那里管理。早年的 Git 把子模块的历史直接放在它自己的文件夹里，这种打开以后和别的项目并排，不显示“属于”哪个项目。
+- 整理提交时不能拆分一个提交，也不能改动已经推送的提交。
 - 工作目录（worktree）不能在程序里移动，也不能给忽略的文件（例如 `.env`）自动做副本。
 - 就地编辑没有补全，适合改几行，不代替编辑器。
 - 自己的窗口在 Windows 和 macOS 上只由 CI 打包和安装，还没有人打开用过，也没有签名。没有签名时，macOS 不显示系统通知。

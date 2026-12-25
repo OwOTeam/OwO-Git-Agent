@@ -21,6 +21,7 @@ export function QuestionBody({ question, state }: { question: Question; state: R
       {question.forecast && (
         <ForecastView
           forecast={question.forecast}
+          project={question.project}
           detour={
             detour && {
               label: detour.label,

@@ -41,6 +41,9 @@ export function folderFrom(url: string): string {
   return /^\.*$/.test(name) ? '' : name;
 }
 
+/** Its own files and history are on this computer. */
+export const canOpen = ({ open }: Submodule) => open !== null;
+
 /** Whether its server can be asked for something newer, and the user can go there. */
 export const canAdvance = (one: Submodule) => one.open !== null && one.address !== null && !one.offered && !hurdleOf(one);
 

@@ -1,21 +1,28 @@
 import { ArrowRight, GitBranch, GitBranchPlus, Globe, Lock } from 'lucide-react';
 import type { RulesAhead } from '../../api/branchRules';
 import type { Forecast, Target } from '../../api/forecast';
+import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { Question } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { Obstacles } from './Obstacles';
 import { Facts, hasPictures, Pictures } from './Pictures';
 
+interface Props {
+  forecast: Forecast;
+  project?: Project;
+  detour?: Question['detour'];
+}
+
 /** What the user's own operation will do, as part of the question about it. */
-export function ForecastView({ forecast, detour }: { forecast: Forecast; detour?: Question['detour'] }) {
+export function ForecastView({ forecast, project, detour }: Props) {
   const { rehearsal, to } = forecast;
   return (
     <div className="rehearsal">
       {to.map((target) => (
         <Goal key={target.url} to={target} detour={detour} />
       ))}
-      {rehearsal && <Facts rehearsal={rehearsal} quiet />}
+      {rehearsal && <Facts rehearsal={rehearsal} project={project} quiet />}
       {hasPictures(rehearsal) && <Pictures rehearsal={rehearsal!} live />}
     </div>
   );

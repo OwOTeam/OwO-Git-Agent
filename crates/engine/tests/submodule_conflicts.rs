@@ -5,9 +5,10 @@ mod common;
 
 use common::TestRepo;
 use owo_git_domain::status::ConflictKind;
-use owo_git_engine::git::{OperationStep, WholeFile};
+use owo_git_engine::git::{OperationStep, SubmoduleSides, WholeFile};
 
 const PLACE: &str = "libs/图 标";
+const ADDRESS: &str = "../icons.git";
 
 fn note(repo: &TestRepo, commit: &str) {
     let entry = format!("160000,{commit},{PLACE}");
@@ -51,6 +52,9 @@ fn world(with_theirs: bool) -> World {
     let ours = save("ours.txt");
 
     note(&repo, &start);
+    let entry = format!("[submodule \"icons\"]\n\tpath = {PLACE}\n\turl = {ADDRESS}\n");
+    repo.write(".gitmodules", &entry);
+    repo.git(&["add", ".gitmodules"]);
     repo.git(&["commit", "-q", "-m", "icons"]);
     repo.git(&["branch", "other"]);
     note(&repo, &ours);
@@ -59,11 +63,13 @@ fn world(with_theirs: bool) -> World {
     if with_theirs {
         note(&repo, &theirs);
     } else {
+        // As `git rm` does it.
         repo.git(&["update-index", "--force-remove", PLACE]);
+        repo.git(&["rm", "-q", "--cached", ".gitmodules"]);
     }
     repo.git(&["commit", "-q", "-m", "their icons"]);
     repo.git(&["symbolic-ref", "HEAD", "refs/heads/main"]);
-    repo.git(&["reset", "-q"]);
+    repo.git(&["reset", "-q", "--hard"]);
     let (done, said) = repo.try_git(&["merge", "other"]);
     assert!(!done, "{said}");
     World { repo, ours, theirs }
@@ -75,6 +81,12 @@ async fn the_commit_of_the_chosen_side_is_noted() {
     let git = world.repo.engine();
     let file = git.conflict_file(PLACE).await.unwrap();
     assert_eq!((file.kind, file.opaque), (ConflictKind::BothModified, true));
+    let sides = SubmoduleSides {
+        ours: Some(world.ours.clone()),
+        theirs: Some(world.theirs.clone()),
+        open: Some(world.ours.clone()),
+    };
+    assert_eq!(file.submodule, Some(sides));
     for (choice, commit) in [
         (WholeFile::Theirs, &world.theirs),
         (WholeFile::Ours, &world.ours),
@@ -113,11 +125,50 @@ async fn work_in_a_submodule_that_goes_away_stays_on_the_disk() {
     assert_eq!(world.repo.read(&file), "not committed\n");
     assert_eq!(inside(&world.repo, &["rev-parse", "HEAD"]), world.ours);
 
+    let file = world.repo.path.join(".gitmodules");
+    assert!(!file.exists());
+
+    // Whoever keeps it also needs to know where it comes from.
     git.reopen_conflict(PLACE).await.unwrap();
     git.resolve_whole(PLACE, WholeFile::Ours, None)
         .await
         .unwrap();
     assert_eq!(noted(&world.repo), world.ours);
+    let declared = git.declared_submodules().await.unwrap();
+    assert_eq!(declared.len(), 1);
+    assert_eq!(declared[0].url.as_deref(), Some(ADDRESS));
+    // Only the file inside is different, and that is up to the submodule.
+    let status = ["status", "--porcelain", "--ignore-submodules=dirty"];
+    assert_eq!(world.repo.git(&status), "");
+
+    git.reopen_conflict(PLACE).await.unwrap();
+    git.resolve_whole(PLACE, WholeFile::Delete, None)
+        .await
+        .unwrap();
+    assert!(!file.exists());
+}
+
+/// The way to keep the work of both sides.
+#[tokio::test]
+async fn a_merge_inside_the_submodule_can_be_noted() {
+    let world = world(true);
+    let git = world.repo.engine();
+    let before = git.conflict_file(PLACE).await.unwrap();
+    let who = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+    let what = ["-c", "commit.gpgsign=false", "merge", "-q", "side"];
+    inside(&world.repo, &[&who[..], &what].concat());
+    let both = inside(&world.repo, &["rev-parse", "HEAD"]);
+    let choice = WholeFile::AsIs;
+    let old = git
+        .resolve_whole(PLACE, choice, Some(&before.version))
+        .await;
+    assert_eq!(old.unwrap_err().code, "file_changed");
+    let now = git.conflict_file(PLACE).await.unwrap();
+    assert_eq!(now.submodule.unwrap().open.as_ref(), Some(&both));
+    git.resolve_whole(PLACE, choice, Some(&now.version))
+        .await
+        .unwrap();
+    assert_eq!(noted(&world.repo), both);
 }
 
 #[tokio::test]
@@ -125,6 +176,8 @@ async fn works_for_a_submodule_that_is_not_downloaded() {
     let world = world(true);
     std::fs::remove_dir_all(world.repo.path.join(PLACE)).unwrap();
     let git = world.repo.engine();
+    let nothing = git.resolve_whole(PLACE, WholeFile::AsIs, None).await;
+    assert_eq!(nothing.unwrap_err().code, "folder_missing");
     git.resolve_whole(PLACE, WholeFile::Theirs, None)
         .await
         .unwrap();

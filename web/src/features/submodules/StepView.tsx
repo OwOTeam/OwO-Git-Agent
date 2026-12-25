@@ -1,6 +1,8 @@
+import { FolderOpen } from 'lucide-react';
 import type { Step, Walk } from '../../api/submodules';
 import type { Commit, FileDiff, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { useOpenSubmodule } from '../../logic/submoduleOpen';
 import { shortened, useWalk } from '../../logic/submodules';
 import { useKit } from '../../parts/kit';
 import './submodules.css';
@@ -25,13 +27,7 @@ export function StepView({ project, step, task }: Props) {
       </div>
     );
   }
-  if (step.from === step.to) {
-    return (
-      <div className="submodule-step">
-        <p>{t('submodules.step_inside', { to })}</p>
-      </div>
-    );
-  }
+  if (step.from === step.to) return <Inside project={task ? undefined : project} path={step.path} commit={to} />;
   return (
     <div className="submodule-step">
       <p>
@@ -48,6 +44,34 @@ export function StepView({ project, step, task }: Props) {
   );
 }
 
+/** The folder of a task is gone soon, so nobody goes there. */
+function Inside({ project, path, commit }: { project: Project | undefined; path: string; commit: string }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  return (
+    <div className="submodule-step">
+      <p>{t('submodules.step_inside', { to: commit })}</p>
+      {project && (
+        <div className={names.row}>
+          <OpenButton project={project} path={path} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Shows the submodule like any other project. */
+export function OpenButton({ project, path }: { project: Project; path: string }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  const { open, busy } = useOpenSubmodule(project);
+  return (
+    <Button icon={FolderOpen} busy={busy !== null} label={t('submodules.open_name', { path })} onClick={() => void open(path)}>
+      {t('submodules.open_this')}
+    </Button>
+  );
+}
+
 /** The commits that come along, and the ones that are left behind. */
 export function Between({ walk }: { walk: Walk }) {
   const { t } = useI18n();
@@ -60,7 +84,7 @@ export function Between({ walk }: { walk: Walk }) {
   );
 }
 
-function count({ standing }: Walk) {
+export function count({ standing }: Walk) {
   if (standing.is === 'newer') return { more: standing.by, gone: 0 };
   if (standing.is === 'older') return { more: 0, gone: standing.by };
   return standing.is === 'apart' ? { more: standing.extra, gone: standing.missing } : { more: 0, gone: 0 };
@@ -73,13 +97,22 @@ export function title(walk: Walk, t: ReturnType<typeof useI18n>['t']) {
   return gone ? t('submodules.step_back', { count: gone }) : t('submodules.step');
 }
 
-/** `all` can be more than the list has. */
 function Commits({ title, commits, all }: { title: string; commits: Commit[]; all: number }) {
-  const { t, ago, dateTime } = useI18n();
-  const { Card, names } = useKit();
+  const { Card } = useKit();
   if (!commits.length) return null;
   return (
     <Card title={title}>
+      <CommitList commits={commits} all={all} />
+    </Card>
+  );
+}
+
+/** `all` can be more than the list has. */
+export function CommitList({ commits, all }: { commits: Commit[]; all: number }) {
+  const { t, ago, dateTime } = useI18n();
+  const { names } = useKit();
+  return (
+    <>
       <ul className="submodule-commits">
         {commits.map((commit) => (
           <li key={commit.id}>
@@ -92,7 +125,7 @@ function Commits({ title, commits, all }: { title: string; commits: Commit[]; al
         ))}
       </ul>
       {all > commits.length && <p className={names.muted}>{t('compare.more', { count: all - commits.length })}</p>}
-    </Card>
+    </>
   );
 }
 

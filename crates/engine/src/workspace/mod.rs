@@ -77,8 +77,8 @@ pub use signing::{SigningChange, SigningState};
 pub use skill_pack::{PackCheck, PackDone};
 pub use storage::{StorageView, Worktree};
 pub use submodules::{
-    Advance, NewAddress, NewSubmodule, Newest, Offer, Parting, SubmoduleView, Turn, Updated, Walk,
-    Wanted, Way,
+    Advance, NewAddress, NewSubmodule, Newest, Offer, Part, Parting, SubmoduleView, Turn, Updated,
+    Walk, Wanted, Way,
 };
 pub use tags::{ServerTag, ServerTags, Unanswered};
 pub use takeover::{Obstacle, Outlook, Preparation};
@@ -218,10 +218,13 @@ impl Workspace {
         }
         let root = Git::new(path).root().await?;
         let root = root.canonicalize().map(without_prefix).unwrap_or(root);
-        let entry = new_entry(&root);
+        let mut entry = new_entry(&root);
         // A further folder of a project belongs to it already.
         if let Ok(known) = self.repo(&entry.id) {
             return Ok(known);
+        }
+        if let Some(around) = self.project_around(&root) {
+            entry.group = around.group;
         }
         let added = lock(&self.registry).add(entry)?;
         self.look_back(&added.id, false);

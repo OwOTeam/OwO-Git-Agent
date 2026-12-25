@@ -154,3 +154,19 @@ export interface Parting {
   /** Commits that no server has, as far as this computer knows. */
   unpushed: number;
 }
+
+/** The commits a submodule has on both sides of a conflict. */
+export interface SubmoduleSides {
+  /** `null` if a side does not have it any more. */
+  ours: string | null;
+  theirs: string | null;
+  /** `null` if it is not downloaded. */
+  open: string | null;
+}
+
+/** A project of the list that is a submodule of another one there. */
+export interface Part {
+  project: string;
+  /** The innermost project around it. */
+  parent: string;
+}

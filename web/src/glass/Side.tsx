@@ -17,12 +17,13 @@ import { shortcut } from '../lib/platform';
 import { FileTree } from '../features/files/FileTree';
 import { QueueMark } from '../features/queue/QueueMark';
 import { TreeRows } from '../features/trees/TreeRows';
-import { describeSummary, useClosedGroups, useTreeOpen } from '../logic/projects';
+import { describeRow, useClosedGroups, useTreeOpen } from '../logic/projects';
 import { useShell } from '../logic/shell';
 import { useSidebarMenus } from '../logic/sidebarMenus';
 import { useFamily } from '../logic/trees';
 import { useUpdate } from '../logic/update';
 import { ProjectStates } from '../parts/ProjectStates';
+import { inset } from '../parts/inset';
 import { StandingMark } from '../parts/Standing';
 import { ProjectLogo } from '../features/pictures';
 import { Icon, IconBtn } from './kit';
@@ -67,15 +68,17 @@ export function Side({
   const folded = useClosedGroups();
   const tree = useTreeOpen();
   const hits = filterProjects(projects, query);
-  const { pinned, groups } = groupProjects(hits, language);
+  const { home, around } = useFamily();
+  const { pinned, groups, depth } = groupProjects(hits, language, (project) => around(project)?.id);
   const menus = useSidebarMenus({ folded, groups, onSelect, onEdit, onChanged, summaries });
-  const { home } = useFamily();
   const homeId = project && home(project).id;
   const row = (project: Project) => (
     <Fragment key={project.id}>
       <Row
         project={project}
         summary={summaries.get(project.id)}
+        around={around(project)}
+        depth={depth.get(project.id) ?? 0}
         standing={standings.get(project.id)}
         current={project.id === selected}
         inUse={project.id === homeId}
@@ -169,6 +172,9 @@ export function Side({
 interface RowProps {
   project: Project;
   summary: Summary | undefined;
+  /** The project it is a submodule of, and how far below that it is shown. */
+  around: Project | undefined;
+  depth: number;
   standing: Standing | undefined;
   current: boolean;
   /** It, or one of its further folders, is open. */
@@ -178,10 +184,15 @@ interface RowProps {
   onMenu: (event: MouseEvent) => void;
 }
 
-function Row({ project, summary, standing, current, inUse, onSelect, onEdit, onMenu }: RowProps) {
+function Row({ project, summary, around, depth, standing, current, inUse, onSelect, onEdit, onMenu }: RowProps) {
   const { t } = useI18n();
   return (
-    <li className="proj" onContextMenu={onMenu} data-tour={inUse ? 'project' : undefined}>
+    <li
+      className="proj"
+      style={inset(depth)}
+      onContextMenu={onMenu}
+      data-tour={inUse ? 'project' : undefined}
+    >
       <button
         type="button"
         className="side-b"
@@ -195,7 +206,7 @@ function Row({ project, summary, standing, current, inUse, onSelect, onEdit, onM
             <span>{project.name}</span>
             {standing && <StandingMark standing={standing} />}
           </span>
-          <small className={summary?.error ? '' : 'cut'}>{summary && describeSummary(summary, t)}</small>
+          <small className={summary?.error ? '' : 'cut'}>{describeRow(summary, around, t)}</small>
           {summary && <ProjectStates summary={summary} />}
         </span>
         {summary?.error && (

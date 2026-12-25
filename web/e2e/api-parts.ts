@@ -243,6 +243,8 @@ async function useSubmodules(on: On, repo: Repo) {
   expect((await on('get', '/status')).data.submodules).toBe(true);
   const [icons] = (await on('get', '/submodules')).data;
   expect(icons).toMatchObject({ path: 'icons', standing: { is: 'missing' }, noted: first, problem: 'local' });
+  const closed = await on('post', '/submodules/open', {}, { path: 'icons' });
+  expect(closed.data).toMatchObject({ code: '20404_folder_missing' });
   const wanted = { path: 'icons', commit: first, url: null };
   const refused = await on('post', '/submodules/update', {}, { submodules: [wanted] });
   expect(refused.data).toMatchObject([{ path: 'icons', error: 'submodule_refused', detail: 'local' }]);

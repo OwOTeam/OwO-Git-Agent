@@ -2,7 +2,7 @@
 // against that file.
 
 import type { Leaked } from './leaks';
-import type { Inside, Step } from './submodules';
+import type { Inside, Step, SubmoduleSides } from './submodules';
 import type { Label, Updates } from './moreTypes';
 
 export type * from './taskTypes';
@@ -284,6 +284,8 @@ export interface ConflictFile {
   kind: ConflictKind;
   opaque: boolean;
   segments: Segment[];
+  /** Only for a submodule. It is one of the opaque ones. */
+  submodule: SubmoduleSides | null;
   version: string;
 }
 

@@ -42,7 +42,7 @@ export function useRehearse() {
       if (!shown || !sameResult(shown, forecast)) {
         const { lines, ...rest } = typeof question === 'function' ? question(forecast) : question;
         const again = shown ? [t('rehearse.changed')] : [];
-        if (!(await confirm({ ...rest, lines: [...again, ...lines], forecast }))) return null;
+        if (!(await confirm({ ...rest, lines: [...again, ...lines], forecast, project }))) return null;
       }
       try {
         return { result: await act(rehearsed(forecast.seen)) };

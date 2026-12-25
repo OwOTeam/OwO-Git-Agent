@@ -10,7 +10,7 @@ use tokio::sync::Semaphore;
 
 use super::{Workspace, lock};
 use crate::error::Result;
-use crate::git::Git;
+use crate::git::own_storage;
 
 const CHECK_EVERY: Duration = Duration::from_secs(30);
 const PARALLEL_FETCHES: usize = 4;
@@ -94,9 +94,11 @@ impl Workspace {
     pub(super) fn fetch_state(&self, repo: &RepoEntry) -> FetchState {
         let mut fetches = lock(&self.fetches);
         let state = fetches.entry(repo.id.clone()).or_insert_with(|| {
-            let file = Git::new(&repo.path).path().join(".git/FETCH_HEAD");
-            let time = std::fs::metadata(file).and_then(|info| info.modified());
-            let time = time.ok().map(milliseconds);
+            // A submodule keeps it somewhere else.
+            let file = own_storage(Path::new(&repo.path)).map(|own| own.join("FETCH_HEAD"));
+            let info = file.and_then(|file| std::fs::metadata(file).ok());
+            let time = info.and_then(|info| info.modified().ok());
+            let time = time.map(milliseconds);
             FetchState {
                 succeeded_at: time,
                 tried_at: time.unwrap_or(0),

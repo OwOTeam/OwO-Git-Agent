@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, toApiError } from '../api/client';
 import { rehearsed } from '../api/forecast';
+import type { Part } from '../api/submodules';
 import type { Farewell, Tree, TreeSize, TreeStart, TreeView } from '../api/trees';
 import type { Branch, Elsewhere, Project } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
@@ -19,6 +20,10 @@ interface Family {
   /** The project a folder belongs to. A project belongs to itself. */
   home: (project: Project) => Project;
   isTree: (project: Project) => boolean;
+  /** The project on the list that this one is a submodule of. */
+  around: (project: Project) => Project | undefined;
+  /** It is on the list, by itself or below its project. */
+  has: (id: string) => boolean;
   /** The project or the folder that is shown. */
   open: Project | undefined;
   /** Shows a folder. One that is not on the list yet is added. */
@@ -36,24 +41,31 @@ export function useFamily(): Family {
 interface Props {
   projects: Project[];
   trees: Tree[];
+  parts: Part[];
   open: Project | undefined;
   select: (id: string) => void;
   children: ReactNode;
 }
 
 /** Knows which folders belong together. */
-export function FamilyProvider({ projects, trees, open, select, children }: Props) {
+export function FamilyProvider({ projects, trees, parts, open, select, children }: Props) {
   const { fail, reloadProjects } = useShell();
   const value = useMemo<Family>(() => {
     const parent = (project: Project) => trees.find((tree) => tree.project.id === project.id)?.parent ?? project.id;
+    const has = (id: string) => projects.some((one) => one.id === id) || trees.some((tree) => tree.project.id === id);
     return {
+      has,
+      around: (project) => {
+        const part = parts.find((one) => one.project === parent(project));
+        return part && projects.find((one) => one.id === part.parent);
+      },
       open,
       of: (project) => trees.filter((tree) => tree.parent === parent(project)),
       home: (project) => projects.find((one) => one.id === parent(project)) ?? project,
       isTree: (project) => parent(project) !== project.id,
       go: async ({ id, path }) => {
         try {
-          if (!projects.some((one) => one.id === id) && !trees.some((tree) => tree.project.id === id)) {
+          if (!has(id)) {
             await api.post('/projects', { paths: [path] });
             await reloadProjects();
           }
@@ -63,7 +75,7 @@ export function FamilyProvider({ projects, trees, open, select, children }: Prop
         }
       },
     };
-  }, [projects, trees, open, select, fail, reloadProjects]);
+  }, [projects, trees, parts, open, select, fail, reloadProjects]);
   return <Context value={value}>{children}</Context>;
 }
 
