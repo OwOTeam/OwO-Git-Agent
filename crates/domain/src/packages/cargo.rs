@@ -8,7 +8,7 @@ use super::version::fits;
 use super::{Ask, List, Origin, Package, Systems};
 
 /// Versions of one package that are looked at. Real projects have a few.
-const MOST_VERSIONS: usize = 50;
+const MOST_VERSIONS: usize = 20;
 
 /// One entry of the lock file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

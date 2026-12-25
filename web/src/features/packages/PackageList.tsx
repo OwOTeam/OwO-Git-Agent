@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n';
 import { MANAGERS, nextStep, systemNames } from '../../lib/packages';
 import { useKit } from '../../parts/kit';
 
-const STEP = 200;
+const STEP = 100;
 
 interface ListProps {
   label: string;
@@ -73,20 +73,22 @@ function Line({ one, noLicences, open, onToggle, children }: LineProps) {
     <li>
       <button type="button" className="package" aria-expanded={open} onClick={onToggle}>
         <Fold size={16} aria-hidden />
-        <span className="package__text">
-          <span className="package__name">
-            {/* A name in another direction of writing must not turn around what is beside it. */}
-            <bdi>{one.name}</bdi>
-            <span className="package__version">
-              {one.version ??
-                (one.asked.length
-                  ? t('packages.version_wanted', { wanted: one.asked.join(', ') })
-                  : t('packages.version_unknown'))}
+        <span className="package__row">
+          <span className="package__text">
+            <span className="package__name">
+              {/* A name in another direction of writing must not turn around what is beside it. */}
+              <bdi>{one.name}</bdi>
+              <span className="package__version">
+                {one.version ??
+                  (one.asked.length
+                    ? t('packages.version_wanted', { wanted: one.asked.join(', ') })
+                    : t('packages.version_unknown'))}
+              </span>
             </span>
+            {facts.length > 0 && <span className={names.muted}>{facts.join(' · ')}</span>}
           </span>
-          {facts.length > 0 && <span className={names.muted}>{facts.join(' · ')}</span>}
+          {one.script && <Tag icon={SquareTerminal}>{t('packages.script')}</Tag>}
         </span>
-        {one.script && <Tag icon={SquareTerminal}>{t('packages.script')}</Tag>}
       </button>
       {open && children}
     </li>

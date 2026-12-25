@@ -5,6 +5,8 @@
 .packages__sum { font-size: var(--p-title); font-weight: 600; line-height: 1.45; }
 .packages__find { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; }
 .packages__find > input { flex: 1 1 14rem; min-width: 0; }
+/* Read aloud as soon as it says something. Until then it takes no space. */
+.packages__find > :empty { position: absolute; }
 .packages__part { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .packages__part > h3 { padding-block: 4px; font-size: inherit; font-weight: 600; }
 .packages__files { overflow-wrap: anywhere; }
@@ -18,11 +20,13 @@
 .package-list { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin: 0; padding: 0; list-style: none; }
 .package-list > li { min-width: 0; border-top: 1px solid var(--p-line); }
 .package-list > li:first-child { border-top: 0; }
-.package { display: flex; flex-wrap: wrap; gap: 2px var(--p-gap); align-items: center; width: 100%; min-height: var(--p-control-height); padding: 6px 4px; border: 0; border-radius: var(--p-radius-small); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.package { display: flex; gap: var(--p-gap); align-items: center; width: 100%; min-height: var(--p-control-height); padding: 6px 4px; border: 0; border-radius: var(--p-radius-small); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .package:hover { background: var(--p-hover); }
 .package:focus-visible { outline-offset: -2px; }
-.package > svg { flex: none; color: var(--p-muted); }
+/* Beside the first line, also where a name takes several */
+.package > svg { flex: none; align-self: start; margin-top: 3px; color: var(--p-muted); }
 /* The label goes below the name before the name gets narrow */
+.package__row { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 2px var(--p-gap); align-items: center; min-width: 0; }
 .package__text { display: grid; flex: 1 1 11rem; min-width: 0; }
 .package__name { display: flex; flex-wrap: wrap; gap: 0 var(--p-gap); align-items: baseline; min-width: 0; }
 .package__name > * { min-width: 0; overflow-wrap: anywhere; }

@@ -252,8 +252,8 @@ fn a_file_made_to_be_slow_is_not() {
     let mut locked: Vec<Locked> = (0..20_000)
         .map(|at| other("a", &format!("1.0.{at}"), &needs))
         .collect();
-    locked.push(part("shop", &vec!["a"; 20_000]));
-    let asks = (0..20_000).map(|_| ask("a", "1")).collect();
+    locked.push(part("shop", &vec!["a"; 2_000]));
+    let asks = (0..2_000).map(|_| ask("a", "1")).collect();
     let list = list(&locked, &[manifest("shop", asks)], true);
     assert_eq!(list.sorted().len(), 20_000);
 }

@@ -237,6 +237,23 @@ async fn a_file_that_is_too_large_is_not_read() {
     assert_eq!(view.groups[1].direct, 1);
 }
 
+#[tokio::test]
+async fn many_large_manifests_are_not_all_read() {
+    let repo = TestRepo::new();
+    let text = "x".repeat(900_000);
+    for at in 1..=5 {
+        let manifest = format!("{{\"dependencies\": {{\"left-pad\": \"1\"}}, \"a\": \"{text}\"}}");
+        repo.write(&format!("p{at}/package.json"), &manifest);
+    }
+    let view = look(&repo).await;
+    let too_large = view
+        .groups
+        .iter()
+        .filter(|group| group.troubles[0].code == "too_large");
+    // They may have 4 MB together, and whoever does not fit is named.
+    assert_eq!((view.groups.len(), too_large.count()), (5, 1));
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn follows_no_link_out_of_the_project() {

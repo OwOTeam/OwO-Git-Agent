@@ -68,7 +68,7 @@ test('says what a project uses, and tells more on a click', async ({ page, world
   const esbuild = direct.getByRole('button', { name: /^esbuild/ });
   await expect(esbuild).toContainText('0.25.12');
   await expect(esbuild).toContainText('MIT · Only for development');
-  await expect(esbuild).toContainText('Runs a script when installed');
+  await expect(esbuild).toContainText('Runs an install script');
   await esbuild.click();
   await expect(esbuild).toHaveAttribute('aria-expanded', 'true');
   await expect(direct).toContainText('0.25.12 is in use. The project asks for ^0.25.0.');
@@ -138,7 +138,8 @@ test('starts no program, contacts nobody and reads no settings with tokens', asy
   }
   await open(page, world, [repo]);
   const before = calls;
-  const id = (await call(page, 'GET', '/projects'))[0].id as string;
+  const { projects } = await call(page, 'GET', '/projects');
+  const id = projects[0].id as string;
   const view = await call(page, 'GET', `/projects/${id}/packages`);
   expect(view.groups).toHaveLength(3);
   expect(JSON.stringify(view)).not.toContain('never-show-this');
@@ -219,14 +220,16 @@ for (const { language, scheme, width, menu, all, more } of LOOKS) {
     await long.scrollIntoViewIfNeeded();
     await check(page, `${ui}-packages-${language}-${width}-long`);
     // Hundreds of lines.
-    await window.getByRole('button', { name: all }).first().click();
     const brought = window.getByText(more).first();
     await brought.click();
-    await window.getByRole('button', { name: /200/ }).first().click();
-    await expect(window.locator('.package').nth(300)).toBeAttached();
-    await window.locator('.package').nth(290).scrollIntoViewIfNeeded();
+    await window.getByRole('button', { name: /100/ }).first().click();
+    await expect(window.locator('.package').nth(150)).toBeAttached();
+    await window.locator('.package').nth(140).scrollIntoViewIfNeeded();
     await check(page, `${ui}-packages-${language}-${width}-many`);
     await window.locator('.packages__end').scrollIntoViewIfNeeded();
     await check(page, `${ui}-packages-${language}-${width}-end`);
+    const before = await window.locator('.package').count();
+    await window.getByRole('button', { name: all }).first().click();
+    expect(await window.locator('.package').count()).toBeGreaterThan(before);
   });
 }

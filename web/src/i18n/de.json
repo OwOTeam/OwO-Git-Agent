@@ -3540,7 +3540,7 @@
   "packages.not_on": "Nicht unter {{systems}}",
   "packages.version_unknown": "Version unbekannt",
   "packages.version_wanted": "Version unbekannt (verlangt: {{wanted}})",
-  "packages.script": "Startet beim Installieren ein Skript",
+  "packages.script": "Installationsskript",
   "packages.version": "Version",
   "packages.version_text": "In Gebrauch ist {{version}}.",
   "packages.version_unknown_text": "Unbekannt. In keiner Datei steht, welche genau.",

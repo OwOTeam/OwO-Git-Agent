@@ -3540,7 +3540,7 @@
   "packages.not_on": "Not on {{systems}}",
   "packages.version_unknown": "Version unknown",
   "packages.version_wanted": "Version unknown (wanted: {{wanted}})",
-  "packages.script": "Runs a script when installed",
+  "packages.script": "Runs an install script",
   "packages.version": "Version",
   "packages.version_text": "{{version}} is in use.",
   "packages.version_unknown_text": "Unknown. No file says which one exactly.",

@@ -22,6 +22,9 @@ const MOST_NAMED: usize = 20;
 const MOST_PACKAGES: usize = 20_000;
 
 const LARGEST_MANIFEST: u64 = 1_000_000;
+/// Of all manifests together. A usual one has 2 KB, and every wish in it is
+/// compared with the lock file.
+const MOST_MANIFEST_BYTES: u64 = 4_000_000;
 /// A project with 10,000 packages has about 5 MB.
 const LARGEST_NPM_LOCK: u64 = 32_000_000;
 /// The same project would have about 3 MB. This format takes more memory.
@@ -106,11 +109,12 @@ async fn read_all(git: &Git, manifests: &[(Kind, &str)]) -> Vec<Found> {
     let mut reader = Reader {
         git,
         left: MOST_BYTES,
+        left_for_manifests: MOST_MANIFEST_BYTES,
     };
     let mut found = Vec::new();
     for (kind, path) in manifests {
         // It may just have been deleted.
-        let Some(manifest) = reader.read((*path).to_owned(), LARGEST_MANIFEST).await else {
+        let Some(manifest) = reader.manifest(path).await else {
             continue;
         };
         let folder = folder_of(path).to_owned();
@@ -135,6 +139,7 @@ struct Reader<'a> {
     git: &'a Git,
     /// Bytes that may still be read.
     left: u64,
+    left_for_manifests: u64,
 }
 
 impl Reader<'_> {
@@ -147,6 +152,14 @@ impl Reader<'_> {
         };
         self.left -= bytes.as_ref().map_or(0, |bytes| bytes.len() as u64);
         Some(Paper { path, bytes })
+    }
+
+    async fn manifest(&mut self, path: &str) -> Option<Paper> {
+        let most = LARGEST_MANIFEST.min(self.left_for_manifests);
+        let paper = self.read(path.to_owned(), most).await?;
+        let size = paper.bytes.as_ref().map_or(0, Vec::len);
+        self.left_for_manifests -= size as u64;
+        Some(paper)
     }
 
     async fn npm_lock(&mut self, folder: &str) -> Option<Lock> {
