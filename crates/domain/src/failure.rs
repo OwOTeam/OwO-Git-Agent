@@ -2,6 +2,11 @@
 
 // MATCHED: Git and SSH messages. Never translate these.
 const RULES: &[(&str, &str)] = &[
+    // Before the lock: Git names the lock file here too. The colon keeps this
+    // apart from a server that refuses a key.
+    ("': Permission denied", "git_no_permission"),
+    ("Read-only file system", "git_no_permission"),
+    ("insufficient permission for adding", "git_no_permission"),
     ("index.lock", "git_locked"),
     ("Unable to create", "git_locked"),
     ("Authentication failed", "git_auth_failed"),
@@ -79,6 +84,18 @@ mod tests {
             (
                 "fatal: Unable to create '/x/.git/index.lock': File exists.",
                 "git_locked",
+            ),
+            (
+                "fatal: Unable to create '/x/.git/index.lock': Permission denied",
+                "git_no_permission",
+            ),
+            (
+                "fatal: Unable to create '/x/.git/index.lock': Read-only file system",
+                "git_no_permission",
+            ),
+            (
+                "error: insufficient permission for adding an object to repository database .git/objects",
+                "git_no_permission",
             ),
             (
                 "git@github.com: Permission denied (publickey).",

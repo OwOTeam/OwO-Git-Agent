@@ -507,6 +507,7 @@
   "error.git_timeout": "Git 运行超过十分钟，已停止",
   "error.git_failed": "Git 报告了一个问题",
   "error.git_locked": "另一个 Git 程序正在使用这个仓库，请稍后再试。",
+  "error.git_no_permission": "没有权限读写这个项目的文件夹。请检查文件夹的权限，或者它是不是在只读的磁盘上。",
   "error.git_auth_failed": "服务器拒绝登录。请检查 SSH 密钥（ssh-add）或保存的密码。",
   "error.git_host_key": "还不认识这台服务器。请先在终端里连接一次，确认它的密钥。",
   "error.git_network": "无法连接服务器",

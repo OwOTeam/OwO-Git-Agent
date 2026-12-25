@@ -66,6 +66,11 @@ pub(super) const CODES: &[Code] = &[
         "mcp_program_missing",
         "The program of the MCP server was not found",
     ),
+    code(
+        930,
+        "git_no_permission",
+        "This user may not read or write the folder of the project",
+    ),
     // 1: access
     code(10_001, "signed_out", "The request carries no valid token"),
     code(

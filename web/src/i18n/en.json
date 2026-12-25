@@ -507,6 +507,7 @@
   "error.git_timeout": "Git took longer than ten minutes and was stopped",
   "error.git_failed": "Git reported a problem",
   "error.git_locked": "Another Git program is working in this repository. Wait a moment and try again.",
+  "error.git_no_permission": "You are not allowed to read or change the folder of this project. Check its permissions, and whether the disk is read-only.",
   "error.git_auth_failed": "The server refused the sign-in. Check your SSH key (ssh-add) or stored password.",
   "error.git_host_key": "The server is not known yet. Connect to it once in a terminal to confirm its key.",
   "error.git_network": "The server cannot be reached",

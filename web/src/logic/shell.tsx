@@ -112,6 +112,7 @@ const PASSING = [
   'service_unreachable',
   'io_failed',
   'git_locked',
+  'git_no_permission',
   'git_timeout',
   'git_network',
   'git_auth_failed',
