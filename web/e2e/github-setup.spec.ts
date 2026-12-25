@@ -1,0 +1,99 @@
+import { existsSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { check } from './checks';
+import { test } from './outside';
+import { expect, open, speak, type World } from './world';
+
+const TOKENS = 'https://github.com/settings/tokens/new?scopes=repo,workflow,write:gpg_key';
+
+/** The page believes what the browser says about the computer. */
+const onSystem = (page: Page, platform: string) =>
+  page.addInitScript((name) => {
+    Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => ({ platform: name }) });
+  }, platform);
+
+/** As long as this is not called, the tool of GitHub is not on the computer. */
+function withoutTool(world: World) {
+  const [tool, away] = [join(world.folder, 'gh'), join(world.folder, 'gh-later')];
+  renameSync(tool, away);
+  return { install: () => renameSync(away, tool) };
+}
+
+const openSigning = async (page: Page) => {
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'Signing' }).click();
+};
+
+for (const [platform, command] of [
+  ['Windows', 'winget install --id GitHub.cli -e'],
+  ['macOS', 'brew install gh'],
+] as const) {
+  test(`says how to get the tool of GitHub on ${platform}`, async ({ page, world, outside: _, ui }) => {
+    withoutTool(world);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await onSystem(page, platform);
+    await open(page, world, [world.repo('shop')]);
+    await openSigning(page);
+    await expect(page.getByText(command, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Copy command' }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
+    await expect(page.getByRole('link', { name: 'The tool on cli.github.com' })).toHaveAttribute('href', 'https://cli.github.com');
+    await expect(page.getByRole('link', { name: 'How to install it on Linux' })).toHaveCount(0);
+    await page.getByText('Use a token instead').click();
+    await check(page, `${ui}-github-tool-${platform}`);
+  });
+}
+
+test('finds the tool of GitHub as soon as it is there', async ({ page, world, outside: _ }) => {
+  const tool = withoutTool(world);
+  await onSystem(page, 'Linux');
+  await open(page, world, [world.repo('shop')]);
+  await openSigning(page);
+  const guide = page.getByRole('link', { name: 'How to install it on Linux' });
+  await expect(guide).toHaveAttribute('href', 'https://github.com/cli/cli/blob/trunk/docs/install_linux.md');
+  await expect(page.getByRole('button', { name: 'Copy command' })).toHaveCount(0);
+  const again = page.getByRole('button', { name: 'Look again' });
+  await again.click();
+  await expect(page.getByText('The tool of GitHub is still not there')).toBeVisible();
+  // The program only looks. It never installs anything.
+  expect(existsSync(join(world.folder, 'gh'))).toBe(false);
+  tool.install();
+  await again.click();
+  await expect(page.getByText('Found. You can sign in now')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in to GitHub' })).toBeVisible();
+  await expect(again).toHaveCount(0);
+});
+
+test('leads to a new token in three steps', async ({ page, world, outside: _ }) => {
+  await open(page, world, [world.repo('shop')]);
+  await openSigning(page);
+  await page.getByText('Use a token instead').click();
+  const steps = page.locator('.setup-steps > li');
+  await expect(steps).toHaveCount(3);
+  await expect(steps.first().getByRole('link')).toHaveAttribute('href', TOKENS);
+  await expect(steps.first()).toContainText('repo, workflow, write:gpg_key');
+  await steps.last().getByLabel('Paste the token here').fill('token');
+  await steps.last().getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/^Signed in as/)).toBeVisible();
+});
+
+for (const look of [
+  { name: 'phone', width: 320, height: 640, scheme: 'dark', language: 'de', token: 'Stattdessen ein Token verwenden' },
+  { name: 'half', width: 860, height: 900, scheme: 'dark', language: 'zh-CN', token: '改用令牌' },
+] as const) {
+  test(`the way to GitHub fits on a ${look.name} screen`, async ({ page, world, outside: _, ui }) => {
+    withoutTool(world);
+    await onSystem(page, 'Windows');
+    await page.emulateMedia({ colorScheme: look.scheme });
+    await open(page, world, [world.repo('shop')]);
+    await speak(page, look.language);
+    await page.keyboard.press('Control+,');
+    await page.getByRole('dialog').getByRole('tab').nth(3).click();
+    await page.setViewportSize(look);
+    const more = page.locator('details').filter({ hasText: look.token }).locator('summary');
+    await more.click();
+    await more.scrollIntoViewIfNeeded();
+    await check(page, `${ui}-github-${look.name}`);
+  });
+}

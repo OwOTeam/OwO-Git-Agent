@@ -154,12 +154,13 @@ async function barriers(page: Page): Promise<string[]> {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
   // Something that is just moving under a bar that stays in place is small only
-  // until one scrolls on.
+  // until one scrolls on, and under a message until that is closed.
   const underBar = (selector: string) =>
     page.locator(selector).first().evaluate((element) => {
       const { top, bottom } = element.getBoundingClientRect();
       return [...document.querySelectorAll('*')].some((bar) => {
-        if (getComputedStyle(bar).position !== 'sticky' || bar.contains(element)) return false;
+        if (bar.contains(element)) return false;
+        if (getComputedStyle(bar).position !== 'sticky' && !bar.matches('.on-top > *')) return false;
         const box = bar.getBoundingClientRect();
         return box.height > 0 && box.top < bottom && box.bottom > top;
       });
@@ -226,31 +227,36 @@ export async function colourOf(label: Locator) {
   });
 }
 
-/** What a message lies on and could be clicked otherwise. Rows of a list can be scrolled. */
-const underMessages = (page: Page) =>
+/** Where the bars at the top end, in either interface. On a phone, the tabs are at the bottom. */
+const endOfBars = (page: Page) =>
   page.evaluate(() => {
-    const messages = [...document.querySelectorAll('.toast, .notice')];
-    const top = messages[0]?.closest('dialog') ?? document;
-    const controls = [...top.querySelectorAll('button, a[href], input, select, textarea, [role=tab]')];
-    const shown = controls.filter((control) => {
-      if (control.closest('.toast, .notice, li, [role=treeitem]')) return false;
-      const { left, top, width, height } = control.getBoundingClientRect();
-      return document.elementsFromPoint(left + width / 2, top + height / 2).includes(control);
-    });
-    return messages.flatMap((message) => {
-      const a = message.getBoundingClientRect();
-      const hit = shown.filter((control) => {
-        const b = control.getBoundingClientRect();
-        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      });
-      return hit.map((control) => control.outerHTML.slice(0, 120));
-    });
+    const bars = document.querySelectorAll('header.top, .topbar, .operation, .project__main > .leak-bar, .project__main > .submodule-bar, .tabs--main');
+    const boxes = [...bars].map((bar) => bar.getBoundingClientRect());
+    return Math.max(...boxes.filter((box) => box.top < innerHeight / 2).map((box) => box.bottom));
   });
 
-/** A message is there, completely on the screen, and leaves every button free. */
-export async function leavesButtonsFree(page: Page, words: string | RegExp) {
-  const message = page.locator('.toast, .notice').filter({ hasText: words });
+/** So far a message is from the edge on the right and from the bars above it. */
+const DISTANCE = { right: 16, above: 8 };
+
+/**
+ * A message is at the one place there is, with the same distances in both
+ * interfaces, and the window that is open can be closed. Returns the place.
+ */
+export async function inItsPlace(page: Page, words: string | RegExp) {
+  const message = page.locator('.toast, .notice').filter({ hasText: words }).first();
   await expect(message).toBeInViewport({ ratio: 1 });
-  await expect.poll(() => underMessages(page), { timeout: 2000 }).toEqual([]);
-  await expect(message).toBeVisible();
+  await settled(page);
+  const { width } = page.viewportSize()!;
+  const box = (await message.boundingBox())!;
+  const close = page.locator('dialog[open] [data-close], .sheet:not([hidden]) .sheet-h > button').last();
+  let above = await endOfBars(page);
+  if (await close.isVisible()) {
+    // Nothing lies on it. If it would be under the message, that begins below it.
+    await close.click({ trial: true });
+    const button = (await close.boundingBox())!;
+    if (Math.abs(box.y - DISTANCE.above - button.y - button.height) < 1) above = button.y + button.height;
+  }
+  expect({ right: Math.round(width - box.x - box.width), above: Math.round(box.y - above) }).toEqual(DISTANCE);
+  expect(Math.round(box.width)).toBe(Math.min(400, width - 32));
+  return Math.round(box.y);
 }

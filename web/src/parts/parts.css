@@ -244,4 +244,5 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 .setup-command > p, .setup-steps p { margin: 0; }
 .setup-steps { display: grid; gap: 12px; margin: 0; padding-inline-start: 1.5rem; list-style: decimal; }
 .setup-steps > li { min-width: 0; padding-inline-start: 4px; overflow-wrap: anywhere; }
+.setup-steps > li > * + * { margin-top: 8px; }
 .setup-steps > li::marker { color: var(--p-muted); font-variant-numeric: tabular-nums; }

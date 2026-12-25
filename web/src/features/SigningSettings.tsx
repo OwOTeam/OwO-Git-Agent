@@ -176,12 +176,12 @@ export function Account({ state }: { state: State }) {
               onChange={(event) => setToken(event.target.value)}
             />
           </Field>
+          <div className={names.row}>
+            <Button type="submit" busy={busy === 'token'} disabled={!token.trim()}>
+              {t('common.save')}
+            </Button>
+          </div>
         </TokenSteps>
-        <div className={names.row}>
-          <Button type="submit" busy={busy === 'token'} disabled={!token.trim()}>
-            {t('common.save')}
-          </Button>
-        </div>
       </form>
     </Disclose>
   );

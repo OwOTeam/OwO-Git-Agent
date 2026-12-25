@@ -54,7 +54,7 @@ test('the window shows only the service and gives the page nothing else', async 
     Array(3).fill('undefined'),
   );
   expect(await page.evaluate(() => Object.keys(window.owoDesktop!).sort())).toEqual(
-    ['close', 'onAsked', 'platform', 'setClosing', 'setColours', 'setTray', 'show'].sort(),
+    ['chooseFolder', 'close', 'onAsked', 'platform', 'setClosing', 'setColours', 'setTray', 'show'].sort(),
   );
   // Whatever would be opened outside is only noted here.
   await app.evaluate(({ shell }) => {
@@ -83,6 +83,57 @@ test('the window shows only the service and gives the page nothing else', async 
   expect(await permission('notifications')).toBe('granted');
   expect(await permission('geolocation')).toBe('denied');
   expect(await permission('camera')).toBe('denied');
+  await app.evaluate(({ app: shell }) => shell.exit());
+});
+
+test('the user picks a folder in the window of the system, and the page learns only its path', async ({ world }) => {
+  const shop = world.repo('group/shop');
+  const app = await launch(world, await world.start());
+  const page = await app.firstWindow();
+  await expect(page.locator('.winbar')).toBeVisible();
+  // The real one would wait for somebody. This one notes what it was asked for.
+  await app.evaluate(({ dialog, BrowserWindow }, picked) => {
+    const asked: object[] = [];
+    Object.assign(globalThis, { asked });
+    const answers = [
+      { canceled: true, filePaths: [] },
+      { canceled: false, filePaths: [picked, '/etc'] },
+    ];
+    dialog.showOpenDialog = async (parent: unknown, options: object) => {
+      asked.push({ ...options, inside: parent === BrowserWindow.getAllWindows()[0] });
+      await new Promise((done) => setTimeout(done, 300));
+      return answers.shift()!;
+    };
+  }, join(world.projects, 'group'));
+  const asked = () => app.evaluate(() => (globalThis as unknown as { asked: object[] }).asked);
+
+  await page.getByRole('main').getByRole('button', { name: 'Add projects' }).click();
+  const field = page.getByRole('dialog').getByRole('textbox', { name: 'Folder' });
+  const choose = page.getByRole('dialog').getByRole('button', { name: 'Choose folder' });
+  // It begins at the nearest folder that is there.
+  await field.fill(join(shop.path, 'not/yet'));
+  await choose.click();
+  await expect(choose).toBeEnabled();
+  await expect(field).toHaveValue(join(shop.path, 'not/yet'));
+  await choose.click();
+  await expect(field).toHaveValue(join(world.projects, 'group'));
+  await expect(page.getByText('Found 1 project. Choose and add.')).toBeVisible();
+  const options = { defaultPath: shop.path, properties: ['openDirectory', 'createDirectory'], inside: true };
+  expect(await asked()).toEqual([options, options]);
+
+  // A second request while one is open does not open another.
+  const both = page.evaluate(() => Promise.all([window.owoDesktop!.chooseFolder!(''), window.owoDesktop!.chooseFolder!('')]));
+  await both.catch(() => undefined);
+  expect(await asked()).toHaveLength(3);
+  // Nor does anything that is only embedded in the page, or another page.
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (event: object, typed: string) => unknown> })._invokeHandlers;
+    const { mainFrame } = BrowserWindow.getAllWindows()[0]!.webContents;
+    const strangers = [null, { url: mainFrame.url }];
+    Object.assign(globalThis, { refused: strangers.map((senderFrame) => handlers.get('owo:folder')!({ senderFrame }, '')) });
+  });
+  expect(await app.evaluate(() => (globalThis as unknown as { refused: unknown[] }).refused)).toEqual([null, null]);
+  expect(await asked()).toHaveLength(3);
   await app.evaluate(({ app: shell }) => shell.exit());
 });
 

@@ -7,7 +7,7 @@ test('takes over the project list of Sublime Merge', async ({ page, world }) => 
   await open(page, world, []);
   await page.getByRole('main').getByRole('button', { name: 'Add projects' }).click();
   await page.getByRole('button', { name: 'Take over from Sublime Merge' }).click();
-  await expect(page.getByText('2 repositories found')).toBeVisible();
+  await expect(page.getByText('Found 2 projects. Choose and add.')).toBeVisible();
   await page.getByRole('button', { name: 'Add 2 projects' }).click();
   await expect(page.getByRole('navigation').getByRole('button', { name: /alpha/ }).first()).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'alpha' })).toBeVisible();

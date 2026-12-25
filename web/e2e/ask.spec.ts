@@ -117,10 +117,10 @@ test('folders and files that are dropped on the window become projects', async (
   await drop(page, join(other.path, 'only-here.txt'));
   await expect(title).toHaveText('other');
 
-  // Nothing is added twice: the project is shown.
+  // Nothing is added twice. `adding.spec` has the other ways.
   await drop(page, known.path);
-  await expect(title).toHaveText('shop');
-  await expect(page.getByText('shop is in the list already')).toBeVisible();
+  await expect(page.getByText('“shop” is on the list already')).toBeVisible();
+  await expect(title).toHaveText('other');
   await expect(page.getByRole('navigation').getByRole('listitem')).toHaveCount(3);
 
   const plain = world.repo('plain/inner');

@@ -103,7 +103,8 @@ test('a card says who works on it, and can be given to a conversation', async ({
   await expect(dialog).toContainText('Not given to a conversation yet.');
   await page.keyboard.press('Escape');
   await expect(paging).not.toContainText('Claude Code');
-  await page.getByRole('button', { name: 'Undo' }).last().click();
+  // The newest message comes first.
+  await page.locator('.toast, .notice').getByRole('button', { name: 'Undo' }).first().click();
   await expect(paging).toContainText('Single sign-on');
 });
 

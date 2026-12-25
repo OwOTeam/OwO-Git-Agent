@@ -1,4 +1,4 @@
-import { check, colourOf, leavesButtonsFree, settled } from './checks';
+import { check, colourOf, inItsPlace, settled } from './checks';
 import { diverged, expect, open, openView, plan, test } from './world';
 
 const SHOTS = process.env.SCREENSHOTS;
@@ -57,17 +57,18 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('a message covers no button of a conflict', async ({ page, world, ui }) => {
+test('a message is in its place next to a conflict', async ({ page, world, ui }) => {
   const repo = diverged(world);
   await open(page, world, [repo]);
   const area = await plan(page, ui, 'main', 'topic');
   await area.getByRole('button', { name: 'Merge' }).click();
   await page.getByRole('button', { name: /greeting.txt/ }).first().click();
   await expect(page.getByRole('button', { name: 'Save and mark as resolved' })).toBeVisible();
-  await leavesButtonsFree(page, /conflict/i);
+  await inItsPlace(page, /conflict/i);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${ui}-message-conflict.png` });
 });
 
-test('a message covers no button of the wiki', async ({ page, world }) => {
+test('a message is in its place in the wiki', async ({ page, world, ui }) => {
   const repo = world.repo('shop');
   repo.write('wiki/Home.md', 'one\n');
   repo.commit('first');
@@ -79,10 +80,11 @@ test('a message covers no button of the wiki', async ({ page, world }) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   // These come after the message, in the place of the editor.
   await expect(page.getByRole('button', { name: 'Rename' })).toBeVisible();
-  await leavesButtonsFree(page, /saved/i);
+  await inItsPlace(page, /saved/i);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${ui}-message-wiki.png` });
 });
 
-test('a message covers no button of a window or a narrow page', async ({ page, world }) => {
+test('a message stays where it is, whatever opens, and on a narrow page', async ({ page, world, ui }) => {
   const repo = world.repo('code');
   repo.write('a.txt', '1\n');
   repo.commit('init');
@@ -90,14 +92,61 @@ test('a message covers no button of a window or a narrow page', async ({ page, w
   repo.write('a.txt', '2\n');
   await open(page, world, [repo]);
   await page.getByRole('button', { name: 'Stage all' }).click();
-  await leavesButtonsFree(page, /./);
+  const place = await inItsPlace(page, /./);
+  await openView(page, 'History');
+  expect(await inItsPlace(page, /./)).toBe(place);
   await page.getByRole('button', { name: 'Settings' }).first().click();
   for (const tab of ['General', 'About']) {
     await page.getByRole('tab', { name: tab }).click();
-    await leavesButtonsFree(page, /./);
+    expect(await inItsPlace(page, /./)).toBe(place);
+    await check(page, `${ui}-message-settings-${tab}`);
   }
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
-  // Tall enough for a free place somewhere, also with the widest letters.
-  await page.setViewportSize({ width: 390, height: 1040 });
-  await leavesButtonsFree(page, /./);
+  for (const size of [{ width: 390, height: 1040 }, { width: 320, height: 640 }]) {
+    await page.setViewportSize(size);
+    await inItsPlace(page, /./);
+    await check(page, `${ui}-message-${size.width}`);
+  }
 });
+
+test('the newest message is on top, and each can be closed', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.commit('init');
+  repo.write('.git/index.lock', '');
+  repo.write('a.txt', '2\n');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Stage all' }).click();
+  const messages = page.locator('.toast, .notice');
+  await expect(messages).toHaveCount(1);
+  const place = await inItsPlace(page, /Another Git program/);
+  await openView(page, 'History');
+  await page.getByRole('list', { name: 'History' }).getByRole('button', { name: /init/ }).first().click();
+  await page.getByRole('button', { name: 'Copy commit ID' }).click();
+  await expect(messages).toHaveCount(2);
+  await expect(messages.first()).toContainText('Copied');
+  expect(await inItsPlace(page, 'Copied')).toBe(place);
+  // A failure has to be read. What went well goes away by itself.
+  await expect(messages).toHaveCount(1);
+  expect(await inItsPlace(page, /Another Git program/)).toBe(place);
+  await messages.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(messages).toHaveCount(0);
+});
+
+for (const height of [860, 560, 440]) {
+  test(`a window can be closed while a message is shown: ${height}px high`, async ({ page, world, ui }) => {
+    const both = [world.repo('both/first'), world.repo('both/second')];
+    await open(page, world, both);
+    await page.getByRole('button', { name: /^Settings/ }).first().click();
+    await page.getByRole('button', { name: 'Choose a folder', exact: true }).click();
+    // Every window is as wide as the page here, so its button is below the place for messages.
+    await page.setViewportSize({ width: 390, height });
+    const window = page.getByRole('dialog').last();
+    await window.getByLabel('Folder').fill(`${world.projects}/both`);
+    await window.getByRole('button', { name: 'Check' }).click();
+    await window.getByRole('button', { name: 'Add these 2 repositories' }).click();
+    await inItsPlace(page, 'These 2 are on the list already');
+    await check(page, `${ui}-message-window-${height}`);
+    await window.getByRole('button', { name: 'Close' }).click();
+  });
+}
