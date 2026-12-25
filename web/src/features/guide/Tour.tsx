@@ -23,6 +23,7 @@ const STOPS: Stop[] = [
   { id: 'board', target: 'view-board', view: 'board' },
   { id: 'lanes', target: 'view-board', inside: 'board-lanes', view: 'board' },
   { id: 'marks', target: 'view-board', inside: 'board-help', view: 'board' },
+  { id: 'talks', target: 'view-board', inside: 'board-parts', view: 'board' },
   { id: 'github', target: 'view-github', view: 'github' },
   { id: 'files', target: 'files' },
   { id: 'sync', target: 'sync' },

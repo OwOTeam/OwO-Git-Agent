@@ -34,12 +34,14 @@ export function PartSwitch({ state }: { state: BoardState }) {
   const { t } = useI18n();
   const { Views } = useKit();
   return (
-    <Views
-      label={t('talks.parts')}
-      value={state.parts.part}
-      options={PARTS.map((part) => ({ id: part, label: t(`talks.part_${part}`) }))}
-      onChange={(part) => state.parts.show(part as BoardPart)}
-    />
+    <div className="board-parts" data-tour="board-parts">
+      <Views
+        label={t('talks.parts')}
+        value={state.parts.part}
+        options={PARTS.map((part) => ({ id: part, label: t(`talks.part_${part}`) }))}
+        onChange={(part) => state.parts.show(part as BoardPart)}
+      />
+    </div>
   );
 }
 

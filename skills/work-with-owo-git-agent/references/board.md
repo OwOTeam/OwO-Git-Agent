@@ -65,6 +65,20 @@ Goal, decisions and what is not part of it.
 - A plan without boxes waits under “To be sorted”.
 - A work tree or another branch has its own copy of these files. The board reads the folder that the user manages.
 
+## What the user sees of your work
+
+Next to the cards, the board lists the conversations of the project, as a list, a map and a timeline. It is read from
+the records that Claude Code and Codex keep anyway, so there is nothing to report. These habits make it clear:
+
+- **Keep a task list** for work with several steps. The step in progress is shown as what you are doing now.
+- **Describe every command that you run in the background**, in a few words that make sense alone: “Test the engine”, not
+  “Run it”. The user sees these words, and on demand the command. Never write a secret into a command: the program hides
+  the kinds it knows, and it does not know all.
+- **Give subagents and sessions that you start a title** that names their part of the work.
+- **Change files with the tools for it.** Files that a command changed are missing in the list and in the warning about
+  two conversations at the same place.
+- A task on the board can be given to a conversation. Then the card says so, and you need not write your name into it.
+
 ## What the board finds in your answers
 
 - Lines that start with `[todo]`, `[next]` or `[idea]`.

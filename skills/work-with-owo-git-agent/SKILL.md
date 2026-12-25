@@ -60,7 +60,8 @@ Look for tools of a server called `owo` or `owo-git-agent`. They only read, so u
 
 ## The board
 
-The board has four columns: ideas, planned, in progress, done. You fill it by writing normally, in three places:
+The board has five columns: ideas, planned, in progress, to review, done. You fill it by writing normally, in three
+places:
 
 - **Title of the conversation**: `[state-area] Title`, for example `[WIP-backend] Sign-in`. Suggest a title when you
   begin and when you finish. Only the user or a tool made for it renames a conversation.
@@ -69,7 +70,11 @@ The board has four columns: ideas, planned, in progress, done. You fill it by wr
 - **Lines that start with `[todo]`, `[next]` or `[idea]`** in your answers.
 
 The words for the state are always English, in every language: `idea`, `todo`, `WIP`, `waiting`, `review`, `paused`,
-`done`, `deprecated`. All words, limits and examples: [references/board.md](references/board.md).
+`done`, `archived`, `deprecated`. When you have finished and the user still has to check it, that is `review`, and not
+`done`. All words, limits and examples: [references/board.md](references/board.md).
+
+The user can also look at the conversations themselves: your task list, the files you changed, your commits, and what
+you run in the background. What makes this readable is in the same file, under “What the user sees of your work”.
 
 Never edit the files in which the program keeps the board. Tick a box only when the step is really done and checked.
 
@@ -92,7 +97,9 @@ Never edit the files in which the program keeps the board. Tick a box only when 
 
 - First see who else is there: `git worktree list`, `git status`, and the cards in progress.
 - Changes you did not make belong to somebody. Do not edit, commit, stash, format or delete them.
-- For work at the same time, use a work tree and branch of your own. Say in the plan which files you will touch.
+- For work at the same time, use a work tree and branch of your own. Say in the plan which files you will touch. Two
+  conversations that change the same file in one folder are shown to the user in orange, because they overwrite each
+  other. If the user tells you so, stop and ask who goes first.
 - Everybody shares one computer. Builds and tests wait in one line: `owo-git-agent queue -- cargo test`. Output and
   exit code are those of the command. Run it in the background, because waiting can take longer than your tool allows,
   and do something else meanwhile. Exit code 125 means that it was not run, 124 that its own `--limit` was over:
