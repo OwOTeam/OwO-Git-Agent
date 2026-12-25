@@ -142,8 +142,9 @@ impl LanguageModel for Anthropic {
     ) -> Result<Reply> {
         let messages = self.client.beta().messages();
         let call = messages.create_stream(self.params(request)).accumulate();
-        let mut stream = call.await.map_err(call_error)?;
-        bill.reached = true;
+        let answer = call.await;
+        bill.reached = answer.as_ref().err().is_none_or(may_have_worked);
+        let mut stream = answer.map_err(call_error)?;
         report(progress, Progress::Thinking).await?;
         while let Some(event) = stream.try_next().await.map_err(stream_error)? {
             if matches!(event, BetaMessageStreamEvent::ContentBlockStart(_)) {
@@ -226,6 +227,17 @@ fn tokens(usage: &BetaUsage) -> Tokens {
         cached: count(usage.cache_read_input_tokens),
         cache_write: count(usage.cache_creation_input_tokens),
         output: count(Some(usage.output_tokens)),
+    }
+}
+
+/// As in `http::Failed`.
+fn may_have_worked(error: &CallError) -> bool {
+    match error {
+        CallError::Api(api) => !api.status().is_client_error(),
+        CallError::Timeout(timeout) => !timeout.is_connect(),
+        CallError::Connection(lost) => !lost.is_connect(),
+        CallError::Request(_) => false,
+        _ => true,
     }
 }
 

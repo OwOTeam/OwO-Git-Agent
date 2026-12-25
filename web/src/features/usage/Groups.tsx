@@ -47,7 +47,9 @@ export function LocalModels({ usage, state }: { usage: Usage; state: UsageState 
                   {item.time === null
                     ? t('usage.no_time')
                     : [
-                        t('usage.time', { time: timeText(item.time, language) }),
+                        item.timed < item.requests
+                          ? t('usage.time_some', { count: item.timed, number: number(item.timed), time: timeText(item.time, language) })
+                          : t('usage.time', { time: timeText(item.time, language) }),
                         item.speed !== null && t('usage.speed', { number: number(item.speed) }),
                       ]
                         .filter(Boolean)

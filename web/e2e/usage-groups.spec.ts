@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { check, colourOf } from './checks';
-import { DAY, earlier, openUsage, start, write } from './spent';
+import { DAY, dayAgo, earlier, openUsage, start, write } from './spent';
 import { call, expect, test, useModel } from './world';
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -24,10 +24,13 @@ function several(project: string) {
   return [
     line(1, 'ollama', 'gpt-oss:20b-with-a-name-that-is-rather-long', { time: 75_000, writing: 30_000 }),
     line(2, 'ollama', 'gpt-oss:20b-with-a-name-that-is-rather-long', { time: 50_000, writing: 18_000 }),
+    line(1, 'ollama', 'half-known', { time: 3_000, writing: 24_000 }),
+    line(3, 'ollama', 'half-known', {}),
     failed(1, 'ollama', 'qwen3:8b', 'ai_unreachable'),
     failed(1, 'ollama', 'qwen3:8b', 'ai_unreachable'),
     failed(4, 'anthropic', 'claude-sonnet-5-6', 'ai_key_rejected'),
     task('claude-code', 'claude-opus-5-6', { paid: 'plan' }),
+    line(6, 'claude-code', 'claude-opus-5-6', { feature: 'task', paid: 'plan' }),
     task('claude-code', 'claude-sonnet-5-6', { paid: 'key', cost: 1_240_000_000 }),
     task('codex', 'gpt-5.5', { paid: 'key', cost: 310_000_000 }),
   ];
@@ -46,7 +49,9 @@ test('local models and failures have groups of their own', async ({ page, world,
   await expect(long).toContainText('2 requests · 8K tokens sent, 2.4K received');
   await expect(long).toContainText('2 min 5 sec in total · 50 tokens per second');
   // An earlier version did not look at the clock.
-  await expect(local.getByRole('listitem').filter({ hasText: 'qwen3' })).toContainText('The time was not recorded');
+  await expect(local.getByRole('listitem').filter({ hasText: 'qwen3:8b' })).toContainText('The time was not recorded');
+  // Only some of them were measured: the time does not belong to all.
+  await expect(local.getByRole('listitem').filter({ hasText: 'half-known' })).toContainText('1 of them took 3 sec · 50 tokens per second');
   await expect(page.getByRole('list', { name: 'By model' })).not.toContainText('gpt-oss');
 
   const failures = page.getByRole('list', { name: 'Failed requests' });
@@ -54,8 +59,8 @@ test('local models and failures have groups of their own', async ({ page, world,
   await expect(failures.getByRole('listitem').first()).toContainText('The model cannot be reached');
   await expect(failures.getByRole('listitem').first()).toContainText('2 times');
   await expect(failures.getByRole('listitem').last()).toContainText('does not accept the API key');
-  // They are in none of the numbers: 39 from before, and two local ones.
-  await expect(page.locator('.usage-total')).toContainText('Requests41');
+  // They are in none of the numbers: 39 from before, and four local ones.
+  await expect(page.locator('.usage-total')).toContainText('Requests43');
   await local.scrollIntoViewIfNeeded();
   await check(page, `${ui}-usage-local`);
   await failures.scrollIntoViewIfNeeded();
@@ -124,6 +129,10 @@ test('tells a subscription from a key', async ({ page, world, ui }) => {
   await expect(page.getByRole('application', { name: /^Tokens per day/ })).toBeVisible();
   await page.getByRole('group', { name: 'What is counted' }).getByRole('button', { name: 'Cost' }).click();
   await expect(page.getByRole('application', { name: /^Cost per day/ })).toBeVisible();
+  // Only the subscription was used on that day.
+  await page.locator(`[data-day="${dayAgo(6)}"]`).hover();
+  await expect(page.locator('.heat').getByRole('status')).toContainText('Part of your subscription');
+  await page.mouse.move(0, 0);
   await agents.scrollIntoViewIfNeeded();
   await check(page, `${ui}-usage-paid`);
 });

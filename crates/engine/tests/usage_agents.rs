@@ -57,6 +57,11 @@ async fn fixture(key: bool) -> Fixture {
 
 impl Fixture {
     async fn done(&self, agent: Agent, text: &str) -> Task {
+        let task = self.begin(agent, text).await;
+        self.ready(&task.id).await
+    }
+
+    async fn begin(&self, agent: Agent, text: &str) -> Task {
         let new = NewTask {
             agent,
             permission: Permission::Full,
@@ -67,19 +72,30 @@ impl Fixture {
             check: None,
             card: None,
         };
-        let task = self.workspace.begin_task(&self.id, new).await.unwrap();
-        self.ready(&task.id).await
+        self.workspace.begin_task(&self.id, new).await.unwrap()
     }
 
     async fn ready(&self, task: &str) -> Task {
+        self.reaches(task, State::Ready).await
+    }
+
+    async fn reaches(&self, task: &str, state: State) -> Task {
         for _ in 0..1500 {
             let now = self.workspace.task(&self.id, task).unwrap();
-            if now.state == State::Ready {
+            if now.state == state {
                 return now;
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         panic!("{:?}", self.workspace.task(&self.id, task));
+    }
+
+    /// The computer that runs this may send the requests of Claude Code to
+    /// another address, and then nobody knows who pays.
+    async fn elsewhere(&self) -> bool {
+        let plans = self.workspace.plans(true).await.unwrap();
+        let plan = plans.iter().find(|plan| plan.agent == Agent::Claude);
+        plan.unwrap().gateway
     }
 
     fn usage(&self) -> UsageView {
@@ -134,11 +150,7 @@ async fn a_key_costs_something() {
 async fn claude_says_what_its_key_paid() {
     for key in [false, true] {
         let all = fixture(key).await;
-        // The computer that runs this may send requests to another address,
-        // and then nobody knows.
-        let plans = all.workspace.plans(true).await.unwrap();
-        let plan = plans.iter().find(|plan| plan.agent == Agent::Claude);
-        let elsewhere = plan.unwrap().gateway;
+        let elsewhere = all.elsewhere().await;
         let task = all.done(Agent::Claude, "only talk").await;
         assert_eq!(task.tokens.output, 340);
         let usage = all.usage();
@@ -149,5 +161,54 @@ async fn claude_says_what_its_key_paid() {
         };
         assert_eq!(usage.models[0].paid, paid);
         assert_eq!((usage.total.cost, usage.total.unpriced), (cost, unpriced));
+    }
+}
+
+/// Without its last message, Claude Code has not said what it used.
+#[tokio::test]
+async fn a_turn_that_breaks_off_is_written_down() {
+    for (key, text) in [
+        (true, "break off"),
+        (false, "break off"),
+        (true, "break off slowly"),
+    ] {
+        let all = fixture(key).await;
+        let known = !key && !all.elsewhere().await;
+        let task = all.begin(Agent::Claude, text).await;
+        all.reaches(&task.id, State::Failed).await;
+        let usage = all.usage();
+        assert_eq!((usage.total.requests, usage.total.output), (1, 0), "{text}");
+        assert_eq!(usage.models[0].model, "claude-test");
+        // A subscription pays for all of it. Otherwise the sum is too low.
+        assert_eq!(usage.total.unpriced, u64::from(!known), "{key} {text}");
+    }
+}
+
+/// Somebody signs in with a key while the conversation waits.
+#[tokio::test]
+async fn each_turn_is_paid_by_whoever_is_signed_in_then() {
+    for (agent, name) in [(Agent::Claude, "claude"), (Agent::Codex, "codex")] {
+        let mut all = fixture(false).await;
+        let agents = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents");
+        let programs = ["claude", "codex"].map(|name| {
+            let place = all.home.path().join(format!("some-{name}"));
+            std::os::unix::fs::symlink(agents.join(name), &place).unwrap();
+            place
+        });
+        let workspace = Workspace::open(Home::isolated_in(all.home.path())).unwrap();
+        all.workspace = Arc::new(workspace.with_agents(&programs[0], &programs[1]));
+        let elsewhere = agent == Agent::Claude && all.elsewhere().await;
+        let task = all.done(agent, "only talk").await;
+        let place = format!("some-{name}.signed-in-with-a-key");
+        std::fs::write(all.home.path().join(place), "").unwrap();
+        let more = all
+            .workspace
+            .say_to_task(&all.id, &task.id, "only talk more");
+        more.await.unwrap();
+        all.ready(&task.id).await;
+        let mut paid: Vec<_> = all.usage().models.iter().map(|one| one.paid).collect();
+        paid.sort();
+        let both = vec![Some(Paid::Plan), Some(Paid::Key)];
+        assert_eq!(paid, if elsewhere { vec![None] } else { both }, "{name}");
     }
 }

@@ -104,6 +104,7 @@ pub enum Event {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Used {
     pub model: String,
+    /// Nothing if the agent did not say it.
     pub tokens: Tokens,
     /// `None` if that could not be told.
     pub paid: Option<Paid>,

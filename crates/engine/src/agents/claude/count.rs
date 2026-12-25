@@ -23,6 +23,12 @@ pub struct Counter {
     paid: Option<Paid>,
     /// Asks who is signed in while the agent works.
     login: Option<JoinHandle<Option<Paid>>>,
+    /// Beyond the subscription, use costs extra: now, and at some time since
+    /// the last numbers. Nobody says which requests that were.
+    beyond_now: bool,
+    beyond: bool,
+    /// The model that has answered since the last numbers.
+    answered: Option<String>,
     /// Claude Code adds up over the whole process: tokens, and what they cost.
     counted: BTreeMap<String, (Tokens, u64)>,
 }
@@ -40,11 +46,20 @@ impl Counter {
     /// The first message says where the key comes from. Without one, somebody
     /// is signed in, and it has to be known by the time the numbers come.
     pub async fn see_who_pays(&mut self, message: &Value) {
-        if message["type"] == "result"
-            && let Some(login) = self.login.take()
-        {
-            let answer = tokio::time::timeout(LOGIN_TIMEOUT, login).await;
-            self.paid = answer.ok().and_then(|paid| paid.ok()).flatten();
+        match message["type"].as_str() {
+            Some("result") => self.wait_for_login().await,
+            Some("rate_limit_event") => {
+                let limits = &message["rate_limit_info"];
+                self.beyond_now =
+                    limits["isUsingOverage"] == true || limits["overageInUse"] == true;
+                self.beyond |= self.beyond_now;
+            }
+            // Not a word of a model, but of Claude Code itself.
+            Some("assistant") if message["message"]["model"] != "<synthetic>" => {
+                let model = message["message"]["model"].as_str();
+                self.answered = Some(model.unwrap_or_default().to_owned());
+            }
+            _ => {}
         }
         if message["type"] != "system" || message["subtype"] != "init" || self.gateway {
             return;
@@ -62,7 +77,34 @@ impl Counter {
         };
     }
 
+    async fn wait_for_login(&mut self) {
+        if let Some(login) = self.login.take() {
+            let answer = tokio::time::timeout(LOGIN_TIMEOUT, login).await;
+            self.paid = answer.ok().and_then(|paid| paid.ok()).flatten();
+        }
+    }
+
+    /// Who pays for what was used since the last time somebody asked.
+    fn payer(&mut self) -> Option<Paid> {
+        let beyond = std::mem::replace(&mut self.beyond, self.beyond_now);
+        self.paid.filter(|_| !beyond)
+    }
+
+    /// For a turn without a result: the connection broke, or it did not stop.
+    /// A model has worked, and nobody says how much that was.
+    pub async fn give_up(&mut self) -> Option<Event> {
+        let model = self.answered.take()?;
+        self.wait_for_login().await;
+        Some(Event::Used(Used {
+            model,
+            paid: self.payer(),
+            ..Used::default()
+        }))
+    }
+
     pub fn count(&mut self, models: &Value) -> Vec<Event> {
+        self.answered = None;
+        let payer = self.payer();
         let mut events = Vec::new();
         for (model, usage) in models.as_object().into_iter().flatten() {
             let count = |name: &str| usage[name].as_u64().unwrap_or(0);
@@ -83,7 +125,7 @@ impl Counter {
             }
             // A cloud sends a bill of its own.
             let provider = usage["provider"].as_str().unwrap_or("firstParty");
-            let paid = self.paid.filter(|_| provider == "firstParty");
+            let paid = payer.filter(|_| provider == "firstParty");
             let known = dollars.is_some() && usage["costBasis"] != "unknown";
             events.push(Event::Used(Used {
                 model: model.clone(),
@@ -141,5 +183,65 @@ mod tests {
         // Nobody can be asked here, and what is not known is not free.
         assert_eq!(used("none", false, json!({})).await, (None, None));
         assert_eq!(used("something new", false, json!({})).await, (None, None));
+    }
+
+    /// With a subscription, unless the message says something else.
+    async fn hear(counter: &mut Counter, message: Value) {
+        if message["subtype"] == "init" {
+            counter.paid = Some(Paid::Plan);
+        } else {
+            counter.see_who_pays(&message).await;
+        }
+    }
+
+    fn paid(events: &[Event]) -> Vec<Option<Paid>> {
+        let of = |event: &Event| match event {
+            Event::Used(used) => used.paid,
+            _ => panic!("{event:?}"),
+        };
+        events.iter().map(of).collect()
+    }
+
+    #[tokio::test]
+    async fn beyond_the_subscription_nobody_knows_the_cost() {
+        let mut counter = Counter::default();
+        let limits = |beyond: bool| json!({ "type": "rate_limit_event", "rate_limit_info": { "status": "allowed", "isUsingOverage": beyond } });
+        hear(&mut counter, json!({ "subtype": "init" })).await;
+        let used = |output: u64| json!({ "m": { "outputTokens": output, "costUSD": 0.1 } });
+        assert_eq!(paid(&counter.count(&used(1))), [Some(Paid::Plan)]);
+        // It began and ended within one turn.
+        hear(&mut counter, limits(true)).await;
+        hear(&mut counter, limits(false)).await;
+        assert_eq!(paid(&counter.count(&used(2))), [None]);
+        assert_eq!(paid(&counter.count(&used(3))), [Some(Paid::Plan)]);
+        // It goes on, although nobody says it again.
+        hear(&mut counter, limits(true)).await;
+        assert_eq!(paid(&counter.count(&used(4))), [None]);
+        assert_eq!(paid(&counter.count(&used(5))), [None]);
+    }
+
+    #[tokio::test]
+    async fn a_turn_that_breaks_off_was_not_free() {
+        let mut counter = Counter::default();
+        let says = |model: &str| json!({ "type": "assistant", "message": { "model": model } });
+        counter.paid = Some(Paid::Key);
+        assert_eq!(counter.give_up().await, None);
+        // Claude Code reports its own errors like this.
+        hear(&mut counter, says("<synthetic>")).await;
+        assert_eq!(counter.give_up().await, None);
+        hear(&mut counter, says("claude-test")).await;
+        let Some(Event::Used(used)) = counter.give_up().await else {
+            panic!("nothing");
+        };
+        assert_eq!((used.model.as_str(), used.cost), ("claude-test", None));
+        assert_eq!(
+            (used.paid, used.tokens),
+            (Some(Paid::Key), Tokens::default())
+        );
+        // Once is enough, and a turn with its numbers needs none.
+        assert_eq!(counter.give_up().await, None);
+        hear(&mut counter, says("claude-test")).await;
+        counter.count(&json!({ "claude-test": { "outputTokens": 1 } }));
+        assert_eq!(counter.give_up().await, None);
     }
 }

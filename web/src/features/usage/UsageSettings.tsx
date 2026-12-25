@@ -41,7 +41,7 @@ export function UsageSettings() {
               onChange={(id) => setMeasure(id as Measure)}
             />
           )}
-          <Calendar usage={year.data} measure={measure} chosen={day} onChoose={choose} />
+          <Calendar usage={year.data} agents={agents} measure={measure} chosen={day} onChoose={choose} />
         </Card>
       )}
       {year.error && !year.data && <Problem error={year.error} onRetry={year.reload} />}

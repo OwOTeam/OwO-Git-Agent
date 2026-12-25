@@ -40,8 +40,10 @@ export interface ModelUsage extends UsageSum {
   own_price: boolean;
   /** How an agent is paid: with its subscription or an API key. Null if that could not be told. */
   paid: 'plan' | 'key' | null;
-  /** Milliseconds of all requests. Null if nobody measured them. */
+  /** Milliseconds of all requests that were measured. Null if none was. */
   time: number | null;
+  /** How many were. Earlier versions did not. */
+  timed: number;
   /** Tokens for each second of writing. */
   speed: number | null;
 }

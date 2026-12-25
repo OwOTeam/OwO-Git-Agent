@@ -20619,6 +20619,7 @@
         "own_price",
         "paid",
         "time",
+        "timed",
         "speed",
         "requests",
         "input",
@@ -20669,6 +20670,11 @@
          ],
          "minimum": 0,
          "description": "Milliseconds of all requests whose time is known"
+        },
+        "timed": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "How many requests that are. Earlier versions did not measure them"
         },
         "speed": {
          "type": [

@@ -5,6 +5,7 @@ use std::time::Duration;
 use reqwest::{Client, ClientBuilder, RequestBuilder, Response, StatusCode, Url};
 use serde_json::Value;
 
+use super::Bill;
 use super::catalog::is_local_url;
 use super::sse::EventReader;
 use crate::error::{EngineError, Result};
@@ -55,11 +56,14 @@ impl Http {
         })
     }
 
-    /// Posts the request and passes on each event of the answer.
-    pub async fn stream(&self, path: &str, body: &Value) -> Result<EventStream> {
+    /// Posts the request and passes on each event of the answer. The bill says
+    /// whether the model may have worked.
+    pub async fn stream(&self, path: &str, body: &Value, bill: &mut Bill) -> Result<EventStream> {
         let request = self.client.post(self.url(path)).json(body);
+        let answer = self.answer(request).await;
+        bill.reached = answer.as_ref().err().is_none_or(|failed| failed.worked);
         Ok(EventStream {
-            response: self.send(request).await?,
+            response: answer.map_err(|failed| failed.error)?,
             reader: Some(EventReader::default()),
             waiting: Vec::new().into_iter(),
         })
@@ -88,22 +92,39 @@ impl Http {
         format!("{}{path}", self.base_url)
     }
 
-    async fn send(&self, mut request: RequestBuilder) -> Result<Response> {
+    async fn send(&self, request: RequestBuilder) -> Result<Response> {
+        self.answer(request).await.map_err(|failed| failed.error)
+    }
+
+    async fn answer(&self, mut request: RequestBuilder) -> std::result::Result<Response, Failed> {
         if let Some(key) = &self.key {
             request = request.bearer_auth(key);
         }
-        let response = request.send().await.map_err(connection_error)?;
+        let response = request.send().await.map_err(|error| Failed {
+            worked: !error.is_connect(),
+            error: connection_error(error),
+        })?;
         let status = response.status();
         if status.is_success() {
             return Ok(response);
         }
         let body = response.text().await.unwrap_or_default();
         let parsed: Value = serde_json::from_str(&body).unwrap_or_default();
-        if let Some(error) = plan_error(parsed["error"]["code"].as_str().unwrap_or_default()) {
-            return Err(error);
-        }
-        Err(status_error(status.as_u16(), &error_text(&body, status)))
+        let of_plan = plan_error(parsed["error"]["code"].as_str().unwrap_or_default());
+        let usual = || status_error(status.as_u16(), &error_text(&body, status));
+        Err(Failed {
+            worked: status.is_server_error(),
+            error: of_plan.unwrap_or_else(usual),
+        })
     }
+}
+
+/// A request without an answer.
+struct Failed {
+    error: EngineError,
+    /// The model may have begun: the server broke off, or was silent for too
+    /// long. Not if nobody was there, or if the request was refused.
+    worked: bool,
 }
 
 pub struct EventStream {

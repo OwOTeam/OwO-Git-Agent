@@ -7,6 +7,8 @@ import { useKit } from '../../parts/kit';
 
 interface Props {
   usage: Usage;
+  /** What agents used, and not models that were asked directly. */
+  agents: boolean;
   measure: Measure;
   chosen: string | null;
   onChoose: (day: string | null) => void;
@@ -22,7 +24,7 @@ interface Pointed {
 }
 
 /** A year of days, one column for each week. One colour, because it is one thing: the darker, the more. */
-export function Calendar({ usage, measure, chosen, onChoose }: Props) {
+export function Calendar({ usage, agents, measure, chosen, onChoose }: Props) {
   const { t, month, weekday } = useI18n();
   const { names } = useKit();
   const figure = useRef<HTMLElement>(null);
@@ -137,14 +139,14 @@ export function Calendar({ usage, measure, chosen, onChoose }: Props) {
           style={{ left: pointed.x, top: pointed.y }}
           role="status"
         >
-          <About item={shown} measure={measure} />
+          <About {...{ item: shown, agents, measure }} />
         </span>
       )}
     </figure>
   );
 }
 
-function About({ item, measure }: { item: CalendarDay; measure: Measure }) {
+function About({ item, agents, measure }: { item: CalendarDay; agents: boolean; measure: Measure }) {
   const { t, day, money, compact, number } = useI18n();
   const { sum, value } = item;
   const amount = () => {
@@ -153,7 +155,8 @@ function About({ item, measure }: { item: CalendarDay; measure: Measure }) {
     const kind = costKind(sum);
     if (kind === 'unknown') return t('usage.unknown');
     if (kind === 'part') return t('usage.at_least', { cost: money(sum.cost) });
-    return sum.cost ? money(sum.cost) : t('usage.free');
+    // Agents run in a cloud. What costs nothing there is paid by a subscription.
+    return sum.cost ? money(sum.cost) : t(agents ? 'usage.by_plan' : 'usage.free');
   };
   return (
     <>

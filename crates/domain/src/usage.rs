@@ -171,8 +171,10 @@ const LEAST_WRITING: u64 = 50;
 /// How long a model took, as far as it is known.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Pace {
-    /// Milliseconds of all requests together.
+    /// Milliseconds of those requests together whose time is known, and how
+    /// many they are. Earlier versions did not write it down.
     pub time: Option<u64>,
+    pub timed: u64,
     /// What was written, and the milliseconds that took. Both only of requests
     /// where both are known.
     written: u64,
@@ -183,6 +185,7 @@ impl Pace {
     fn add(&mut self, record: &Record) {
         if let Some(time) = record.time {
             self.time = Some(self.time.unwrap_or(0) + time);
+            self.timed += 1;
         }
         if let (Some(tokens), Some(writing)) = (record.tokens, record.writing)
             && writing >= LEAST_WRITING

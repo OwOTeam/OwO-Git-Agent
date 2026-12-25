@@ -202,7 +202,11 @@ async fn reads_what_earlier_versions_wrote() {
     let [model] = &usage.models[..] else {
         panic!("{:?}", usage.models)
     };
-    assert_eq!((model.sum.requests, model.time), (2, Some(3000)));
+    // The time is only that of one of them.
+    assert_eq!(
+        (model.sum.requests, model.time, model.timed),
+        (2, Some(3000), 1)
+    );
     assert_eq!(model.speed, Some(2.5));
     assert_eq!(usage.failures.len(), 1);
 }

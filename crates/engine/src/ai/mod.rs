@@ -145,7 +145,8 @@ impl Connection {
 /// What a request took.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Bill {
-    /// The model began to work.
+    /// The model may have worked. Only what nobody received or somebody refused
+    /// is certain to have cost nothing.
     pub reached: bool,
     /// When the first piece of the answer came.
     pub begun: Option<Instant>,

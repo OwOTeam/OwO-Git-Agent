@@ -22,7 +22,7 @@ describe('usage', () => {
 
   it('says that a subscription pays only if it pays for everything', () => {
     const model = (paid: 'plan' | 'key' | null) =>
-      ({ ...sum, provider: 'codex', model: 'm', local: false, price: null, own_price: false, paid, time: null, speed: null }) as const;
+      ({ ...sum, provider: 'codex', model: 'm', local: false, price: null, own_price: false, paid, time: null, timed: 0, speed: null }) as const;
     expect(isAllPlan([model('plan'), model('plan')])).toBe(true);
     expect(isAllPlan([model('plan'), model(null)])).toBe(false);
     expect(isAllPlan([model('key')])).toBe(false);

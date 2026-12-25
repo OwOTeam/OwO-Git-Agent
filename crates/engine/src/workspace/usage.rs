@@ -90,6 +90,8 @@ pub struct ModelUsage {
     pub paid: Option<Paid>,
     /// Milliseconds of all requests whose time is known.
     pub time: Option<u64>,
+    /// How many those are.
+    pub timed: u64,
     /// Tokens for each second of writing.
     pub speed: Option<f64>,
     #[serde(flatten)]
@@ -193,6 +195,7 @@ impl Workspace {
                 local,
                 paid,
                 time: pace.time,
+                timed: pace.timed,
                 speed: pace.speed(),
                 sum,
             }

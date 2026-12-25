@@ -229,22 +229,21 @@ impl LanguageModel for ChatCompletions {
         bill: &mut Bill,
     ) -> Result<Reply> {
         let mut body = self.body(request);
-        let mut stream = match self.http.stream(PATH, &body).await {
+        let mut stream = match self.http.stream(PATH, &body, bill).await {
             // Many models on this computer cannot use tools. The snapshot is
             // still enough for an answer.
             Err(error) if is_about_tools(&error) && request.rounds.is_empty() => {
                 body.as_object_mut().map(|body| body.remove("tools"));
-                self.http.stream(PATH, &body).await?
+                self.http.stream(PATH, &body, bill).await?
             }
             // Some services do not know the wish for the usage and refuse it.
             Err(error) if error.code == "ai_bad_request" => {
                 body.as_object_mut()
                     .map(|body| body.remove("stream_options"));
-                self.http.stream(PATH, &body).await?
+                self.http.stream(PATH, &body, bill).await?
             }
             answer => answer?,
         };
-        bill.reached = true;
         let mut reply = String::new();
         let mut finish = String::new();
         let mut thinking = false;

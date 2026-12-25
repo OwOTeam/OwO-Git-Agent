@@ -114,6 +114,7 @@ fn speed_is_what_was_written_while_writing() {
     let report = report(records, 0, |_, _| None);
     let (_, pace) = report.models.values().next().unwrap();
     assert_eq!((pace.time, pace.speed()), (Some(13_000), Some(41.0)));
+    assert_eq!(pace.timed, 4);
     assert_eq!(Pace::default().time, None);
     assert_eq!(Pace::default().speed(), None);
 }

@@ -14,8 +14,9 @@ use crate::ledger::now;
 /// How the requests are paid. Codex goes to work even if it does not say so.
 pub async fn paid(server: &mut Server) -> Option<Paid> {
     let answer = server.call("account/read", json!({})).await.ok()?;
-    let paid = match answer["account"]["type"].as_str()? {
-        "chatgpt" => Paid::Plan,
+    let account = &answer["account"];
+    let paid = match account["type"].as_str()? {
+        "chatgpt" if !costs_by_use(&account["planType"]) => Paid::Plan,
         "apiKey" => Paid::Key,
         // A cloud sends a bill of its own.
         _ => return None,
@@ -28,6 +29,13 @@ pub async fn paid(server: &mut Server) -> Option<Paid> {
         .get("openai_base_url")
         .is_some_and(Value::is_string);
     (!elsewhere).then_some(paid)
+}
+
+/// Companies can have a plan that charges for each use, such as
+/// `enterprise_cbp_usage_based`. Codex does not say what that costs.
+fn costs_by_use(plan: &Value) -> bool {
+    let name = plan.as_str().unwrap_or_default();
+    name.contains("usage_based") || name.contains("consumption") || name == "unknown"
 }
 
 #[derive(Default)]
@@ -149,5 +157,20 @@ mod tests {
         assert_eq!(cost(other(fast)), None);
         let mut elsewhere = other(json!({ "model": "gpt-5.5", "modelProvider": "mine" }));
         assert_eq!(elsewhere.count(&report("a", 1, 1)).unwrap().paid, None);
+    }
+
+    #[test]
+    fn a_plan_can_charge_for_each_use() {
+        for plan in [
+            "self_serve_business_usage_based",
+            "enterprise_cbp_usage_based",
+            "hc_consumption",
+            "unknown",
+        ] {
+            assert!(costs_by_use(&json!(plan)), "{plan}");
+        }
+        for plan in ["free", "plus", "pro", "team", "business", "enterprise"] {
+            assert!(!costs_by_use(&json!(plan)), "{plan}");
+        }
     }
 }

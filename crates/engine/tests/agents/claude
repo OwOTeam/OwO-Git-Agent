@@ -2,9 +2,10 @@
 """Pretends to be `claude`. The words of the user decide what happens. It asks
 for permission through the tools of the program, as the real one does. Under a
 name that ends in `-key`, it works with an API key instead of a subscription."""
-import json, subprocess, sys, urllib.request
+import json, os, subprocess, sys, urllib.request
 
-KEY = sys.argv[0].endswith("-key")
+# The file beside it stands for somebody who signs in with a key later on.
+KEY = sys.argv[0].endswith("-key") or os.path.exists(sys.argv[0] + ".signed-in-with-a-key")
 
 args = sys.argv[1:]
 value = lambda name: args[args.index(name) + 1] if name in args else None
@@ -33,7 +34,7 @@ def tool(name, **arguments):
     return json.load(urllib.request.urlopen(request))["result"]["content"][0]["text"]
 
 def say(*blocks):
-    send(type="assistant", message={"content": list(blocks)})
+    send(type="assistant", message={"model": "claude-test", "content": list(blocks)})
 
 # Said with a subscription, too, though nobody pays it then.
 price = {"costUSD": 0.0125, "costBasis": "list", "provider": "firstParty"}
@@ -51,6 +52,14 @@ for line in sys.stdin:
         for attempt in range(1, 5):
             send(type="system", subtype="api_retry", attempt=attempt, error_status=None)
         continue
+    if text.startswith("break off"):
+        # The connection is gone, or the program has crashed.
+        say({"type": "text", "text": "Hel"})
+        if "slowly" in text:
+            for attempt in range(1, 5):
+                send(type="system", subtype="api_retry", attempt=attempt, error_status=None)
+            continue
+        sys.exit(1)
     if text.startswith("only talk"):
         say({"type": "text", "text": "Hello"})
         send(type="result", subtype="success", is_error=False, result="", modelUsage={"claude-test": usage})

@@ -1,7 +1,7 @@
 //! Files with one line for each thing that happened, one file per month.
 //! Adding a line is cheap, and only the months that are asked for are read.
 
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 
 use owo_git_domain::time::rfc3339;
@@ -12,6 +12,17 @@ use crate::error::Result;
 
 pub struct Journal {
     folder: PathBuf,
+}
+
+/// Also true for an empty file.
+fn ends_a_line(file: &mut std::fs::File) -> std::io::Result<bool> {
+    if file.metadata()?.len() == 0 {
+        return Ok(true);
+    }
+    let mut last = [0];
+    file.seek(SeekFrom::End(-1))?;
+    file.read_exact(&mut last)?;
+    Ok(last == *b"\n")
 }
 
 impl Journal {
@@ -26,10 +37,16 @@ impl Journal {
         std::fs::create_dir_all(&self.folder)?;
         let file = self.folder.join(format!("{}.jsonl", month(at)));
         let mut options = std::fs::OpenOptions::new();
-        options.create(true).append(true);
+        options.create(true).append(true).read(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        Ok(options.open(file)?.write_all(&line)?)
+        let mut file = options.open(file)?;
+        // The disk was full, for example. Only that line is lost, and not this
+        // one with it.
+        if !ends_a_line(&mut file)? {
+            line.insert(0, b'\n');
+        }
+        Ok(file.write_all(&line)?)
     }
 
     /// Everything from one moment to another, oldest first. `at` tells when an
@@ -91,4 +108,32 @@ impl Journal {
 /// `2026-12`, in UTC.
 fn month(at: i64) -> String {
     rfc3339(at)[..7].to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    #[test]
+    fn a_line_that_was_cut_off_does_not_take_the_next_one_with_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let journal = Journal::new(folder.path().to_owned());
+        let all = || -> Vec<i64> {
+            let read = journal.between(0, 1000, |one: &Value| one["at"].as_i64().unwrap_or(0));
+            let read: Vec<Value> = read.unwrap();
+            read.iter().filter_map(|one| one["at"].as_i64()).collect()
+        };
+        journal.add(1, &json!({ "at": 1 })).unwrap();
+        let file = folder.path().join("1970-01.jsonl");
+        let whole = std::fs::read(&file).unwrap();
+        // The disk was full.
+        std::fs::write(&file, [&whole[..], b"{\"at\":2,\"mod"].concat()).unwrap();
+        journal.add(3, &json!({ "at": 3 })).unwrap();
+        journal.add(4, &json!({ "at": 4 })).unwrap();
+        assert_eq!(all(), [1, 3, 4]);
+        let text = std::fs::read_to_string(file).unwrap();
+        assert!(!text.contains("\n\n") && text.ends_with('\n'), "{text}");
+    }
 }

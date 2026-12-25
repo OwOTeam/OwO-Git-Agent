@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Pretends to be `codex app-server`. The text of a turn decides what happens.
 Under a name that ends in `-key`, it works with an API key."""
-import json, subprocess, sys
+import json, os, subprocess, sys
 
-KEY = sys.argv[0].endswith("-key")
+# The file beside it stands for somebody who signs in with a key later on.
+KEY = sys.argv[0].endswith("-key") or os.path.exists(sys.argv[0] + ".signed-in-with-a-key")
 
 def send(**message):
     print(json.dumps(message), flush=True)

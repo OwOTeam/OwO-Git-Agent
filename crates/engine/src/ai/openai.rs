@@ -122,11 +122,11 @@ impl LanguageModel for OpenAi {
         progress: &ProgressSender,
         bill: &mut Bill,
     ) -> Result<Reply> {
-        let mut stream = self.http.stream("/responses", &self.body(request)).await?;
+        let body = self.body(request);
+        let mut stream = self.http.stream("/responses", &body, bill).await?;
         let mut reply = String::new();
         let mut refused = false;
         let mut items: Vec<Value> = Vec::new();
-        bill.reached = true;
         report(progress, Progress::Thinking).await?;
         while let Some(event) = stream.next().await? {
             // Only the last event has it, whether the answer is complete or not.

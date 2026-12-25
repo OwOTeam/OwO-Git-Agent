@@ -66,7 +66,7 @@ impl Run {
                 }
                 () = &mut deadline => {
                     // The process ends with this function. `resume` goes on.
-                    let _ = events.send(Event::Ended(End::Stopped)).await;
+                    self.give_up(&events, End::Stopped).await;
                     return;
                 }
                 message = talking.next() => {
@@ -76,27 +76,34 @@ impl Run {
                         } else {
                             End::failed("agent_failed", talking.last_words().await)
                         };
-                        let _ = events.send(Event::Ended(end)).await;
+                        self.give_up(&events, end).await;
                         return;
                     };
                     self.counter.see_who_pays(&message).await;
                     let found = self.read(&message);
-                    let mut broken = false;
                     for event in found {
+                        if let Event::Ended(End::Failed { code: "agent_unreachable", detail }) = event {
+                            self.give_up(&events, End::failed("agent_unreachable", detail)).await;
+                            return;
+                        }
                         if matches!(event, Event::Ended(_)) {
                             deadline = Box::pin(tokio::time::sleep(never));
                         }
-                        broken |= matches!(event, Event::Ended(End::Failed { code: "agent_unreachable", .. }));
                         if events.send(event).await.is_err() {
                             return;
                         }
                     }
-                    if broken {
-                        return;
-                    }
                 }
             }
         }
+    }
+
+    /// Ends a turn that Claude Code itself did not end.
+    async fn give_up(&mut self, events: &mpsc::Sender<Event>, end: End) {
+        if let Some(used) = self.counter.give_up().await {
+            let _ = events.send(used).await;
+        }
+        let _ = events.send(Event::Ended(end)).await;
     }
 
     fn read(&mut self, message: &Value) -> Vec<Event> {
