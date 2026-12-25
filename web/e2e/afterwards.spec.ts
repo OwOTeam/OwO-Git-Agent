@@ -1,3 +1,5 @@
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { agree, expect, open, openView, test } from './world';
 
 /** What an action leaves behind: what is written, said and shown when it is over. */
@@ -45,4 +47,20 @@ test('a revert that stops says so, and not that the next commit stops', async ({
   const said = page.locator('.on-top');
   await expect(said).toContainText('There are conflicts to resolve');
   await expect(said).not.toContainText('The next commit');
+});
+
+test('a message about a failure goes when the same action works', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  await open(page, world, [repo]);
+  // As if another Git were at work.
+  repo.write('.git/index.lock', '');
+  const stage = page.getByRole('button', { name: 'Stage all' });
+  await stage.click();
+  const failed = page.getByText('Another Git program is working in this repository', { exact: false });
+  await expect(failed).toBeVisible();
+  rmSync(join(repo.path, '.git/index.lock'));
+  await stage.click();
+  await expect(page.getByRole('button', { name: 'Unstage all' })).toBeVisible();
+  await expect(failed).toBeHidden();
 });

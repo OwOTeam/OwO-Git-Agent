@@ -54,10 +54,11 @@ export interface Shell {
   settings: Settings;
   saveSettings: (change: Partial<Settings>) => Promise<void>;
   notices: Notice[];
-  notify: (notice: Omit<Notice, 'id'>) => void;
+  /** Returns the number to dismiss it with. */
+  notify: (notice: Omit<Notice, 'id'>) => number;
   dismiss: (id: number) => void;
   /** Reports a problem. With `again`, it offers to repeat what failed. */
-  fail: (error: unknown, again?: () => void) => void;
+  fail: (error: unknown, again?: () => void) => number | undefined;
   /** Asks in a dialog and resolves to true if the user agrees. */
   confirm: (question: Question) => Promise<boolean>;
   /** The same with something to enter or choose. `null` means cancelled. */
@@ -159,6 +160,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       setNotices((all) => [...all.filter((old) => old.title !== notice.title).slice(-2), { ...notice, id }]);
       // Problems stay until they are dismissed: they may need to be read twice.
       if (notice.tone !== 'problem' && !notice.stays) setTimeout(() => dismiss(id), notice.action ? 12_000 : 4_000);
+      return id;
     },
     [dismiss, settings.notify_done],
   );
@@ -166,7 +168,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   const fail = useCallback(
     (reason: unknown, again?: () => void) => {
       const error: ApiError = toApiError(reason);
-      if (error.code === 'cancelled') return;
+      if (error.code === 'cancelled') return undefined;
       const trace = error.traceId && t('common.trace', { id: error.traceId });
       const setup = NEEDS_SETUP[error.code];
       const action = setup
@@ -174,7 +176,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
         : again && PASSING.includes(error.code)
           ? { label: t('common.retry'), run: again }
           : undefined;
-      notify({
+      return notify({
         tone: 'problem',
         title: explain(error),
         detail: [error.detail, trace].filter(Boolean).join('\n\n'),
@@ -304,22 +306,29 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
 
 /** Tracks a running action, so that its button is busy and cannot run twice. */
 export function useAction() {
-  const { fail } = useShell();
+  const { fail, dismiss } = useShell();
   const [busy, setBusy] = useState<string | null>(null);
+  /** What still says that an action failed. */
+  const failures = useRef(new Map<string, number>());
   const run = useCallback(
     async (name: string, action: () => Promise<unknown>): Promise<boolean> => {
       setBusy(name);
       try {
         await action();
+        // It worked now, so nobody should read that it did not.
+        const failure = failures.current.get(name);
+        if (failure !== undefined) dismiss(failure);
+        failures.current.delete(name);
         return true;
       } catch (error) {
-        fail(error, () => void run(name, action));
+        const failure = fail(error, () => void run(name, action));
+        if (failure !== undefined) failures.current.set(name, failure);
         return false;
       } finally {
         setBusy(null);
       }
     },
-    [fail],
+    [dismiss, fail],
   );
   return { busy, run };
 }
