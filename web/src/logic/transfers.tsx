@@ -122,9 +122,11 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
 
   // Other windows, and what went on before this one was opened.
   const elsewhere = summaries?.some((summary) => summary.transferring) ?? false;
+  // A result names its project, so that has to be known.
+  const ready = names.size > 0;
   useEffect(() => {
-    load().catch(() => undefined);
-  }, [load, elsewhere, summaries]);
+    if (ready) load().catch(() => undefined);
+  }, [ready, load, elsewhere, summaries]);
 
   const going = own > 0 || all.some(isRunning);
   useEffect(() => {

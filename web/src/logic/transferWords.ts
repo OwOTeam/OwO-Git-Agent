@@ -77,12 +77,12 @@ export function useTransferWords() {
 
     const load = (one: Transfer) => {
       if (!one.load) return null;
+      const all = t('transfer.load', {
+        commits: t('transfer.commits', { count: one.load.commits }),
+        files: t('transfer.file_count', { count: one.load.files }),
+      });
       const limit = atMost(one);
-      return [
-        t('transfer.commits', { count: one.load.commits }),
-        t('transfer.file_count', { count: one.load.files }),
-        limit !== null && t('transfer.at_most', { size: size(limit) }),
-      ].filter(Boolean);
+      return limit === null ? all : t('transfer.at_most', { load: all, size: size(limit) });
     };
 
     return {
@@ -108,7 +108,7 @@ export function useTransferWords() {
           left !== null && t('transfer.left', { time: span(left) }),
         );
       },
-      load: (one: Transfer) => load(one)?.join(t('transfer.comma')) ?? null,
+      load,
       largest: (one: Transfer) => {
         const file = largest(one);
         if (!file) return null;

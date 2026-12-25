@@ -13,7 +13,7 @@
 
 /* Four steps: the finished ones are full, and the one under way as far as Git says. */
 .transfer > .transfer__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; list-style: none; }
-.transfer__steps > li { display: grid; gap: 6px; justify-items: stretch; min-width: 0; color: var(--p-muted); font-size: var(--p-tiny); white-space: nowrap; }
+.transfer__steps > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; color: var(--p-muted); font-size: var(--p-tiny); white-space: nowrap; }
 .transfer__steps > .now { color: var(--p-ink); font-weight: 600; }
 .transfer__steps progress { appearance: none; display: block; width: 100%; height: 6px; border: 0; border-radius: 6px; background: var(--p-fill); overflow: hidden; }
 .transfer__steps progress::-webkit-progress-bar { background: var(--p-fill); }
@@ -45,6 +45,15 @@
 .transfer__list b, .transfer__list small, .transfer__amount > span { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .transfer__list small, .transfer__amount > span { color: var(--p-muted); font-weight: 400; }
 .transfer__list .transfer__amount { text-align: end; }
+/* Too narrow for names and numbers side by side. */
+@container (max-width: 21rem) {
+  .transfer__list button { grid-template-columns: 20px minmax(0, 1fr) 16px; }
+  .transfer__list button > svg { grid-row: 1 / 3; }
+  .transfer__list button > svg:last-child { grid-column: 3; }
+  .transfer__list .transfer__amount { grid-row: 2; grid-column: 2; text-align: start; }
+  .transfer__amount > span { display: inline; }
+  .transfer__amount > span + span::before { content: ' · '; }
+}
 
 .ring { flex: none; width: 20px; height: 20px; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 3.5; }

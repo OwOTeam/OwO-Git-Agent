@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Transfer } from '../../api/transfers';
 import { useI18n } from '../../i18n';
+import { useTopWindow } from '../../lib/windows';
 import { isLate, partOf, reached, segmentAt } from '../../lib/transfers';
 import type { Notice } from '../../logic/shell';
 import { useTransfers } from '../../logic/transfers';
@@ -31,11 +32,13 @@ interface Looks {
 /**
  * The messages with the card in its place among them: below those that were
  * there before it. So what comes later does not push it down while somebody
- * is about to press "Stop".
+ * is about to press "Stop". Not above a window: messages go away soon, but the
+ * card would lie on the buttons there for minutes. It comes back afterwards.
  */
 export function useWithCard(notices: Notice[], draw: (notice: Notice) => ReactNode, looks: Looks): ReactNode[] {
   const { current, look } = useTransfers();
-  const shown = current.filter((one) => !look(one.project));
+  const inWindow = useTopWindow() !== null;
+  const shown = inWindow ? [] : current.filter((one) => !look(one.project));
   const place = useRef<number | null>(null);
   if (!shown.length) place.current = null;
   else place.current ??= notices.at(-1)?.id ?? 0;

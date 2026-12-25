@@ -95,6 +95,9 @@ test('two projects at once share one card', async ({ page, world, ui }) => {
   await page.getByRole('button', { name: /^website/ }).first().click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('website');
   await sync(page, ui, 'Push');
+  // It would lie on the buttons of the window.
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(card(page)).toBeHidden();
   await agree(page, 'Push');
   await expect(card(page)).toContainText('2 projects are under way');
   await expect(message(page, 'Pushed shop')).toBeVisible({ timeout: 20_000 });
