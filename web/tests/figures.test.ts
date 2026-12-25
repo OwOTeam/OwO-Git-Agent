@@ -52,7 +52,8 @@ describe('formulas', () => {
     const row = Array.from({ length: 12 }, (_, at) => `a_{${at}}`).join(' & ');
     expect(read(`\\begin{pmatrix}${Array(12).fill(row).join('\\\\')}\\end{pmatrix}`, true)).toHaveProperty('piece');
     expect(read(`${'1+\\frac{1}{'.repeat(12)}x${'}'.repeat(12)}`, true)).toHaveProperty('piece');
-  });
+    // Two seconds alone, but several times that beside other builds.
+  }, 30_000);
 
   it('refuse links, pictures and styles of the author', () => {
     for (const text of [
