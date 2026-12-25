@@ -173,7 +173,7 @@ export interface Removal {
   talk: string;
   bytes: number;
   /** Why it stays. */
-  refused: 'running' | 'wanted' | 'changed' | 'failed' | null;
+  refused: 'running' | 'wanted' | 'changed' | 'elsewhere' | 'failed' | null;
   /** Attached files stay, because another conversation uses them. */
   files_stay: boolean;
 }

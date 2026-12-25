@@ -359,7 +359,7 @@
 | `POST /tasks` | 同样的内容，写进文件，返回 `{ board, path, branch, cards }`。`path` 必须是预览里 `places` 的一个。`merge` 是同意合并的卡片；文件里已经有同一件事而没同意时返回 `task_known`，超过看板能逐条读取的数量时返回 `list_full`，文件都不变 |
 | `POST /files/commit` | `{ path, message, accepted? }` → `{ id }`：只提交这一个待办或计划文件，不推送。支持 `X-Rehearsed`。不在任何分支上时返回 `git_detached` |
 | `PUT /trash` | `{ talks, back }`，把垃圾桶里的对话放回看板，以后不再自动收走；`back` 为假时重新按规则判断 |
-| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, refused, files_stay }]`。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`failed`，可以删时为 `null`。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
+| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, refused, files_stay }]`。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
 | `POST /trash/delete` | `{ talks: [{ talk, bytes }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，和现在的对不上就不删 |
 | `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
 | `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |

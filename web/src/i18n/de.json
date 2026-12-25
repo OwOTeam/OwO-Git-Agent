@@ -178,6 +178,7 @@
   "board.trash_stays_running": "Noch offen oder in der letzten Stunde aktiv, bleibt daher",
   "board.trash_stays_wanted": "Nicht mehr im Papierkorb, bleibt daher",
   "board.trash_stays_changed": "Hat sich gerade geändert, bleibt daher",
+  "board.trash_stays_elsewhere": "Ein anderes Projekt hat eine Datei desselben Gesprächs, deshalb bleibt es",
   "board.trash_stays_failed": "Das System hat es nicht erlaubt, oder es ist keine gewöhnliche Datei",
   "board.trash_files_stay": "Angehängte Dateien bleiben, weil ein anderes Gespräch sie braucht",
   "board.trash_confirm": "Endgültig löschen",

@@ -60,19 +60,42 @@ impl Workspace {
         self.boards.library.sources().await
     }
 
-    pub(super) async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
+    /// The folders of a project in which its conversations are held, and the
+    /// other projects.
+    async fn places_of(&self, id: &str) -> Result<(Vec<Place>, Vec<PathBuf>)> {
         let repo = self.project(id)?;
-        let project = PathBuf::from(&repo.path);
         // Agents often work in further checkouts of the same repository.
         let mut folders = Git::new(&repo.path).worktrees().await?;
-        folders.push(project.clone());
+        folders.push(PathBuf::from(&repo.path));
         let places = folders.into_iter().map(|folder| Place {
             folder,
             below: true,
         });
-        let places: Vec<Place> = places.collect();
         let others = self.repos().into_iter().filter(|other| other.id != repo.id);
-        let others: Vec<PathBuf> = others.map(|other| PathBuf::from(other.path)).collect();
+        let others = others.map(|other| PathBuf::from(other.path)).collect();
+        Ok((places.collect(), others))
+    }
+
+    /// The same, with the folder above if the board reads its conversations.
+    pub(super) async fn all_places_of(
+        &self,
+        id: &str,
+        above: &Above,
+    ) -> Result<(Vec<Place>, Vec<PathBuf>)> {
+        let (mut places, others) = self.places_of(id).await?;
+        let project = PathBuf::from(self.repo(id)?.path);
+        if let Some(folder) = project.parent().filter(|_| above.used) {
+            places.push(Place {
+                folder: folder.to_path_buf(),
+                below: false,
+            });
+        }
+        Ok((places, others))
+    }
+
+    pub(super) async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
+        let (places, others) = self.places_of(id).await?;
+        let project = PathBuf::from(self.repo(id)?.path);
         let library = &self.boards.library;
         let allowed = self.allowed_agents();
         let mut talks = library.talks(&places, &others, &allowed).await?;

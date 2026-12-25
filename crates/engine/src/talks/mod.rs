@@ -101,6 +101,19 @@ fn may_belong(folder: Option<&Path>, wanted: &[Place]) -> bool {
     folder.is_none_or(|folder| wanted.iter().any(|place| place.holds(folder)))
 }
 
+/// Whether a conversation in this folder is one of the project in `wanted`, and
+/// not of one of the `others`. The innermost project wins.
+fn belongs(folder: &Path, wanted: &[Place], others: &[PathBuf]) -> bool {
+    let depth = |folder: &PathBuf| folder.components().count();
+    let own = wanted.iter().filter(|place| place.holds(folder));
+    let other = others.iter().filter(|other| folder.starts_with(other));
+    let other = other.map(depth).max();
+    // `None` is less than any number.
+    own.map(|place| depth(&place.folder))
+        .max()
+        .is_some_and(|own| Some(own) >= other)
+}
+
 /// A file with the conversation it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
@@ -190,18 +203,7 @@ impl Library {
                 talks.push(known);
             }
         }
-        let belongs = |known: &Known| {
-            let depth = |folder: &PathBuf| folder.components().count();
-            let own = wanted.iter().filter(|place| place.holds(&known.folder));
-            let other = others
-                .iter()
-                .filter(|folder| known.folder.starts_with(folder));
-            let other = other.map(depth).max();
-            // The innermost project wins. `None` is less than any number.
-            own.map(|place| depth(&place.folder))
-                .max()
-                .is_some_and(|own| Some(own) >= other)
-        };
+        let belongs = |known: &Known| belongs(&known.folder, wanted, others);
         // The same order every time, whatever was remembered.
         talks.sort_by(|a, b| a.entry.path.cmp(&b.entry.path));
         Ok(talks

@@ -178,6 +178,7 @@
   "board.trash_stays_running": "还开着，或者一小时内有过动静，不能删",
   "board.trash_stays_wanted": "已经不在垃圾桶里，不会删",
   "board.trash_stays_changed": "内容刚刚变了，没有删",
+  "board.trash_stays_elsewhere": "别的项目里也有这个对话的文件，不能删",
   "board.trash_stays_failed": "系统不允许删除，或者不是普通文件",
   "board.trash_files_stay": "附带的文件会留下，别的对话还在用",
   "board.trash_confirm": "永久删除",

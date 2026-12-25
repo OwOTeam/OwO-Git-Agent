@@ -178,6 +178,7 @@
   "board.trash_stays_running": "Still open, or active within the last hour, so it stays",
   "board.trash_stays_wanted": "No longer in the trash, so it stays",
   "board.trash_stays_changed": "Changed just now, so it stays",
+  "board.trash_stays_elsewhere": "Another project has a file of the same conversation, so it stays",
   "board.trash_stays_failed": "The system did not allow it, or it is no ordinary file",
   "board.trash_files_stay": "Attached files stay, because another conversation uses them",
   "board.trash_confirm": "Delete for good",

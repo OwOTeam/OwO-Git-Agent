@@ -70,7 +70,9 @@ impl Workspace {
         let trash = self.sorted_talks(id, &mut board).await?.1;
         let trash = trash.into_iter().filter(|item| talks.contains(&item.talk));
         let known = trash.map(|item| (item.agent, item.talk)).collect();
-        let mut plan = self.boards.library.plan_removal(known).await?;
+        let (places, others) = self.all_places_of(id, &board.above).await?;
+        let library = &self.boards.library;
+        let mut plan = library.plan_removal(known, &places, &others).await?;
         for talk in talks {
             if !plan.iter().any(|removal| removal.talk == *talk) {
                 plan.push(Removal::refused(talk, Refusal::Wanted));

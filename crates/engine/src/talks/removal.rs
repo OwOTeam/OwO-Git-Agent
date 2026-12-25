@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use super::opened::Opened;
 use super::{Entry, Library, Places, blocking, each_line, entry, open};
+use super::{Known, Place, belongs};
 use crate::error::Result;
 
 /// A conversation that was active this recently, in seconds, may go on.
@@ -29,6 +30,8 @@ pub enum Refusal {
     Wanted,
     /// It is not what the user saw.
     Changed,
+    /// Another project has a file of the same conversation.
+    Elsewhere,
     /// The system did not allow it, or it is no ordinary file.
     Failed,
 }
@@ -69,16 +72,29 @@ impl Library {
     /// attached to it.
     pub fn bytes(&self, agent: Agent, talk: &str) -> u64 {
         let files = self.files_of(agent, talk);
-        files.iter().map(|file| file.size).sum()
+        files.iter().map(|known| known.entry.size).sum()
     }
 
-    /// What deleting these conversations would do. Changes nothing.
-    pub async fn plan_removal(&self, talks: Vec<(Agent, String)>) -> Result<Vec<Removal>> {
-        let plan = talks.into_iter().map(|(agent, talk)| Removal {
-            files: self.files_of(agent, &talk),
-            agent: Some(agent),
-            refused: None,
-            ..Removal::refused(&talk, Refusal::Failed)
+    /// What deleting these conversations of a project would do. Changes nothing.
+    /// `wanted` are the folders of the project, and `others` the projects around
+    /// it.
+    pub async fn plan_removal(
+        &self,
+        talks: Vec<(Agent, String)>,
+        wanted: &[Place],
+        others: &[PathBuf],
+    ) -> Result<Vec<Removal>> {
+        let plan = talks.into_iter().map(|(agent, talk)| {
+            let files = self.files_of(agent, &talk);
+            // Files are found by the id alone, and one that was moved can lie in
+            // two projects. The user only sees this one.
+            let is_own = |known: &Known| known.whole && belongs(&known.folder, wanted, others);
+            Removal {
+                agent: Some(agent),
+                refused: (!files.iter().all(is_own)).then_some(Refusal::Elsewhere),
+                files: files.into_iter().map(|known| known.entry).collect(),
+                ..Removal::refused(&talk, Refusal::Failed)
+            }
         });
         let mut plan: Vec<Removal> = plan.collect();
         let places = self.places.clone();
@@ -93,7 +109,7 @@ impl Library {
         nearby.dedup();
         blocking(move || {
             let now = SystemTime::now();
-            for removal in &mut plan {
+            for removal in plan.iter_mut().filter(|one| one.refused.is_none()) {
                 removal.refused = check(&places, removal, now);
             }
             attach(&mut plan, &nearby);
@@ -123,12 +139,12 @@ impl Library {
         Ok(())
     }
 
-    fn files_of(&self, agent: Agent, talk: &str) -> Vec<Entry> {
+    fn files_of(&self, agent: Agent, talk: &str) -> Vec<Known> {
         let known = self.lock();
         let fits = known.values().filter(|known| {
             known.entry.agent == agent && known.talk.as_ref().is_some_and(|own| own.id == talk)
         });
-        fits.map(|known| known.entry.clone()).collect()
+        fits.cloned().collect()
     }
 }
 

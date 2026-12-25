@@ -252,6 +252,31 @@ async fn only_what_was_agreed_to_is_deleted() {
 }
 
 #[tokio::test]
+async fn a_file_of_another_project_is_not_deleted_along_with_it() {
+    let it = fixture().await;
+    let other = TestRepo::new();
+    let own = it.save("limit", &[it.ask(1, "Add paging"), used_up(1)]);
+    // The conversation went on in another project, under the same id.
+    let special = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
+    let name: String = other.path.to_string_lossy().chars().map(special).collect();
+    let folder = it.home.path().join("agents/claude/projects").join(name);
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut asked = it.ask(2, "Add paging here, too");
+    asked["cwd"] = json!(other.path);
+    let theirs = folder.join("limit.jsonl");
+    std::fs::write(&theirs, format!("{asked}\n{}\n", say(2, "1", "Done"))).unwrap();
+    rest(&theirs);
+    let id = it.workspace.add(&other.path).await.unwrap().id;
+    it.workspace.scan_board(&id, None, None).await.unwrap();
+    it.scan().await;
+
+    let plan = it.plan(&["limit"]).await;
+    assert_eq!(json!(plan[0].refused), json!("elsewhere"));
+    it.delete(&plan).await;
+    assert!(own.exists() && theirs.exists());
+}
+
+#[tokio::test]
 async fn what_is_open_or_still_needed_stays() {
     let it = fixture().await;
     let open = it.save("open", &[it.ask(1, "Add paging"), used_up(1)]);

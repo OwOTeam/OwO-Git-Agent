@@ -55,7 +55,7 @@ export function useBoardTrash(
   };
   /** One list for every reason why something stays. */
   const staying = (plan: Removal[]) =>
-    (['running', 'wanted', 'changed', 'failed'] as const)
+    (['running', 'wanted', 'changed', 'elsewhere', 'failed'] as const)
       .map((why) => ({
         title: t(`board.trash_stays_${why}`),
         items: plan.filter((one) => one.refused === why).map((one) => nameOf(one.talk)),
