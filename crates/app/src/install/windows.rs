@@ -15,7 +15,7 @@ use super::{Folders, NAME, icon, remove_file, replace_program, write};
 const MAKE_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $menu ($env:OWO_NAME + '.lnk'))); \
     $link.TargetPath = $env:OWO_PROGRAM; $link.Arguments = $env:OWO_ARGUMENTS; \
-    $link.IconLocation = $env:OWO_ICON; $link.WindowStyle = 7; $link.Save()";
+    $link.IconLocation = $env:OWO_ICON; $link.WindowStyle = [int]$env:OWO_STYLE; $link.Save()";
 
 const REMOVE_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
     $link = Join-Path $menu ($env:OWO_NAME + '.lnk'); \
@@ -33,9 +33,17 @@ const STARTS: &str = "$name = $env:OWO_NAME + '.lnk'; \
     'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder').$name; \
     if ($there -and -not ($choice -and ($choice[0] % 2))) { 'on' } else { 'off' }";
 
+/// The choice in the task manager stays as it is.
+const HAS_SHORTCUT: &str = "Test-Path (Join-Path ([Environment]::GetFolderPath($env:OWO_FOLDER)) ($env:OWO_NAME + '.lnk'))";
+
 /// Names of folders, as PowerShell knows them.
 const MENU: &str = "Programs";
 const START: &str = "Startup";
+
+/// Starts the program without its console (`src/bin/owo-git-agent-start.rs`).
+const STARTER: &str = "owo-git-agent-start.exe";
+/// Other programs that lie next to this one.
+pub const BESIDE: [&str; 1] = [STARTER];
 
 pub fn program(folders: &Folders) -> PathBuf {
     let folder = folders.data.join("Programs").join(NAME);
@@ -46,8 +54,16 @@ pub fn install(from: &Path, folders: &Folders) -> Result<PathBuf> {
     let program = program(folders);
     let picture = picture(&program);
     replace_program(from, &program)?;
+    let starter = from.with_file_name(STARTER);
+    if starter.is_file() {
+        replace_program(&starter, &program.with_file_name(STARTER))?;
+    }
     write(&picture, icon::ico(icon::PNG_256))?;
     powershell(MAKE_SHORTCUT, MENU, &program, "open")?;
+    // One from an older version leads past the starter.
+    if powershell(HAS_SHORTCUT, START, &program, "")?.trim() == "True" {
+        powershell(MAKE_SHORTCUT, START, &program, &COMMAND.join(" "))?;
+    }
     Ok(program)
 }
 
@@ -55,7 +71,21 @@ pub fn uninstall(folders: &Folders) -> Result<()> {
     let program = program(folders);
     powershell(REMOVE_SHORTCUT, MENU, &program, "")?;
     remove_file(&program)?;
+    remove_file(&program.with_file_name(STARTER))?;
+    super::tidy();
     remove_file(&picture(&program))
+}
+
+/// What a shortcut starts, and how. The program itself is one of the console,
+/// so Windows opens a window for it; `7` at least minimizes that. It is only
+/// for an installation without the starter.
+fn target(program: &Path) -> (PathBuf, &'static str) {
+    let starter = program.with_file_name(STARTER);
+    if starter.is_file() {
+        (starter, "1")
+    } else {
+        (program.to_path_buf(), "7")
+    }
 }
 
 fn picture(program: &Path) -> PathBuf {
@@ -71,8 +101,6 @@ pub fn starts(_entry: &Path) -> Result<bool> {
     Ok(powershell(STARTS, START, Path::new(""), "")?.trim() == "on")
 }
 
-/// A shortcut and not an entry in the registry: only a shortcut can start a
-/// program of the console without showing its window.
 pub fn set_start(_entry: &Path, program: Option<&PathBuf>) -> Result<()> {
     let nothing = PathBuf::new();
     let program = match program {
@@ -92,11 +120,13 @@ pub fn set_start(_entry: &Path, program: Option<&PathBuf>) -> Result<()> {
 /// found nothing to do. Real errors end it before.
 fn powershell(script: &str, folder: &str, program: &Path, arguments: &str) -> Result<String> {
     let script = format!("$ErrorActionPreference = 'Stop'; {script}; exit 0");
+    let (target, style) = target(program);
     let output = hide(&mut Command::new("powershell"))
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .env("OWO_NAME", NAME)
         .env("OWO_FOLDER", folder)
-        .env("OWO_PROGRAM", program)
+        .env("OWO_PROGRAM", target)
+        .env("OWO_STYLE", style)
         .env("OWO_ARGUMENTS", arguments)
         .env("OWO_ICON", picture(program))
         .output()?;

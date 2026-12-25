@@ -69,10 +69,32 @@ pub fn keep(to: &Path) -> Result<()> {
     // Not a link: this copy will run, and Windows does not let go of the
     // other names of a file that runs.
     std::fs::copy(&program, to.join(file_name(&program)))?;
+    for name in system::BESIDE {
+        let file = program.with_file_name(name);
+        if file.is_file() {
+            std::fs::copy(file, to.join(name))?;
+        }
+    }
     if let Some(shell) = installed_shell() {
         copy_folder(&shell, &to.join(WINDOW), &link_or_copy)?;
     }
     Ok(())
+}
+
+/// Removes the old files of a program that ran while it was replaced, once it
+/// has ended. If that fails, the next installation does it.
+pub fn tidy() {
+    if let Ok(program) = installed() {
+        for name in system::BESIDE {
+            let _ = std::fs::remove_file(old(&program.with_file_name(name)));
+        }
+        let _ = std::fs::remove_file(old(&program));
+    }
+}
+
+/// Where a program goes that runs while it is replaced.
+fn old(program: &Path) -> PathBuf {
+    program.with_extension("old")
 }
 
 /// The program in the folder of a download.
@@ -131,7 +153,7 @@ fn replace_program(from: &Path, to: &Path) -> Result<()> {
     if let Some(folder) = to.parent() {
         std::fs::create_dir_all(folder).map_err(failed)?;
     }
-    let old = to.with_extension("old");
+    let old = old(to);
     remove_file(&old)?;
     if to.exists() {
         std::fs::rename(to, &old).map_err(failed)?;
