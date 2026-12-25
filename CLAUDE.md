@@ -56,7 +56,7 @@ desktop/        自己的窗口（Electron），可选；只管窗口，没有�
 
 ```bash
 scripts/setup.sh            # 构建并安装到当前用户（Windows 用 scripts/setup.ps1）
-scripts/check.sh            # 全部检查，约 3 分钟
+scripts/check.sh            # 全部检查，约 20 分钟，大部分是浏览器测试
 scripts/check.sh --quick    # 不含浏览器测试，约 20 到 50 秒
 python3 scripts/caches.py   # 各个工作树的编译缓存占多少；--trim 清旧结果，--clean 全清
 cargo test -p owo-git-engine --test integrate   # 只跑一组测试
@@ -71,7 +71,7 @@ desktop/scripts/test.sh     # 测试自己的窗口，不会弹出来（Linux）
 
 用开发服务器时，先运行 `owo-git-agent link`，把链接里的 `7421` 换成 `5421`。
 
-`check.sh` 也为 Windows 和 macOS 做编译检查，但不能在本机运行它们；实际运行由 `.github/workflows/ci.yml` 负责。
+`check.sh` 也为 Windows 和 macOS 做编译检查，但不能在本机运行它们；实际运行由 `.github/workflows/ci.yml` 负责。远程的浏览器测试分成 3 份同时跑（`--shard`）；哪一份超过 20 分钟，就再多分一份。
 
 ## 注意事项（都踩过）
 
@@ -79,6 +79,7 @@ Git 和服务：
 
 - Git 的输出会随系统语言变化。所有调用都经过 `git/run.rs`，它固定英文环境；不要在别处直接启动 `git`。
 - `GIT_LITERAL_PATHSPECS` 只在命令含 `--` 时设置。全局设置会让 `git stash --include-untracked` 漏掉文件。
+- Git 报告的是文件夹的真实位置。拿它和自己记的路径比较之前，两边都先 `canonicalize`，否则路径里有链接时（macOS 的临时文件夹就是）会认不出来。
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
 - 改动仓库的接口必须用 `git_exclusive`；访问远程用 `remote_locks`，否则卡住的服务器会挡住提交。
 - 非 GET 请求在独立任务里执行完，关窗口也不会中断 Git（`finish_changes`）。AI 请求相反：断开就取消，避免继续计费。

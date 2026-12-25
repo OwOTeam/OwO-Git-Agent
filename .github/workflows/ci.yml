@@ -1,7 +1,7 @@
 # Every push and pull request: all checks on Linux, and the tests, the build
 # and the installation on Windows and macOS.
 #
-# One run takes three computers for up to twenty minutes. So collect the work of
+# One run takes six computers for up to twenty minutes. So collect the work of
 # all conversations, run `scripts/check.sh` here, and push once. To repair one
 # system, run only that one:
 #   gh workflow run ci.yml --ref <branch> -f only=windows-2025
@@ -40,8 +40,9 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: npm --prefix web ci
-      # The image already contains Chrome, which the browser tests use.
-      - run: scripts/check.sh
+      - run: scripts/check.sh --quick
+      # The program the window opens. The other browser tests have their own job.
+      - run: npm --prefix web run build && cargo build --locked
       - name: The desktop window on a screen nobody sees
         run: |
           # The image does not let programs without a rule build a sandbox.
@@ -50,7 +51,32 @@ jobs:
           OWO_SHELL_TEST=1 xvfb-run -a npm --prefix web run e2e -- --project=glass e2e/electron.spec.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
-        with: { name: browser-tests, path: web/test-results, if-no-files-found: ignore }
+        with: { name: desktop-window, path: web/test-results, if-no-files-found: ignore }
+
+  # Together with the checks above this is what `scripts/check.sh` runs. One
+  # computer needs more than half an hour for all of them, so three share them.
+  browser:
+    name: Browser tests (${{ matrix.part }} of 3)
+    if: contains('all linux', inputs.only || 'all')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build && cargo build --locked
+      # The image already contains Chrome. Every failure is printed at once, so
+      # that it can be read even when the time runs out.
+      - run: npm --prefix web run e2e -- --reporter=line --shard=${{ matrix.part }}/3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: 'browser-tests-${{ matrix.part }}', path: web/test-results, if-no-files-found: ignore }
 
   systems:
     name: Tests and installation (${{ matrix.os }})
