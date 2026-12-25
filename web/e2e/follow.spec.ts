@@ -67,7 +67,7 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   // Nobody tells anything yet, and the page says so.
   await expect(page.getByRole('button', { name: 'Connect an agent' })).toBeVisible();
   await call(page, 'PUT', '/agents/claude/hook', { on: true });
-  await expect(typo).toContainText('Some seconds ago');
+  await expect(typo).toContainText('Updated seconds ago');
 
   hook(world, 'PreToolUse');
   // Sooner than the page reads by itself.
@@ -84,7 +84,7 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
 
   // It can end from the list of agents outside as well.
   await page.getByRole('switch', { name: 'Follow live' }).uncheck();
-  await expect(typo).not.toContainText('Some seconds ago');
+  await expect(typo).not.toContainText('Updated seconds ago');
 });
 
 const WORDS = {

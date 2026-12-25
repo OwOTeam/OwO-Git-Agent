@@ -120,7 +120,7 @@ async function useWork(on: On) {
   await on('get', '/board/timeline', { lately: 'all' });
   const since = new Date(Date.now() - 30 * 24 * 3_600_000).toISOString();
   // It is older than the week that the desks know. `desks.spec` compares answers with somebody in them.
-  expect((await on('get', '/board/desks', { since })).data).toEqual({ desks: [], events: [], needs: [] });
+  expect((await on('get', '/board/desks', { since })).data).toEqual({ desks: [], events: [], needs: [], followed: false });
   expect((await on('get', '/board/desks/{agent}/{actor}', { agent: 'claude', actor: 'a', since })).data).toMatchObject({ code: '20451_unknown_talk' });
   const page = (await on('get', '/board/work/{agent}/{actor}', { agent: 'claude', actor: 'a', limit: '5' })).data;
   expect(page.goal).toBe('Greet everybody');

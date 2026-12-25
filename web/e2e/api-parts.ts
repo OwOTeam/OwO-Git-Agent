@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { useFollowing } from './api-follow';
 import type { Client, Method } from './client';
 import { rule, type HubRules } from './hub-rules';
 import { expect, type Model, type Repo, type World } from './world';
@@ -91,6 +92,7 @@ export async function useTasks(api: Client, on: On, id: string) {
   expect((await api.call('put', '/agents/visits', {}, { paused: true })).data).toMatchObject({ paused: true, shown: true });
   await api.call('put', '/agents/visits', {}, { paused: false });
   expect((await api.call('post', '/agents/visits/allow', {}, { project: 'gone', name: null })).data).toMatchObject({ stopped: [] });
+  await useFollowing(api, on);
   expect((await api.call('get', '/agents/requests', {})).data).toMatchObject({ requests: [] });
   const answer = { decision: 'agree', round: 1, reason: '' };
   expect((await api.call('post', '/agents/requests/{id}', { id: 'gone' }, answer)).data).toMatchObject({ code: '20880_request_over' });
