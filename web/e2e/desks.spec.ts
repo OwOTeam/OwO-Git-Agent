@@ -129,6 +129,18 @@ test('nothing flickers as long as nothing happens', async ({ page, world }) => {
   expect(await movedMeanwhile(page, page.locator('.desks__floor'), '/board/desks')).toBe(0);
 });
 
+test('desks that cannot be read any more do not pass for the present', async ({ page, world }) => {
+  await desks(page, world);
+  await expect(page.getByRole('article')).toHaveCount(7);
+  await page.route('**/board/desks?*', (route) => route.fulfill({ status: 500, json: { code: 1000, name: 'internal', detail: '' } }));
+  const again = page.locator('.desks').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByRole('article')).toHaveCount(7);
+  await page.unroute('**/board/desks?*');
+  await again.click();
+  await expect(again).toHaveCount(0);
+});
+
 test('without a permission nothing is shown, and the page says where to give it', async ({ page, world }) => {
   const repo = workshop(world);
   await open(page, world, [repo]);
