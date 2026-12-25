@@ -11,6 +11,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 
 use crate::error::{EngineError, Result};
+use crate::hidden::hide;
 
 const HOST: &str = "github.com";
 /// The only permission that is asked for on top of the usual ones.
@@ -95,11 +96,7 @@ impl Gh {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        #[cfg(windows)]
-        {
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
+        hide(command.as_std_mut());
         command
     }
 }

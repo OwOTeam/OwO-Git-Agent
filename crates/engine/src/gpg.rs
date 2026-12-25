@@ -11,6 +11,7 @@ use tokio::process::Command;
 
 use crate::error::{EngineError, Result};
 use crate::git::Git;
+use crate::hidden::hide;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// The user has to think of a passphrase meanwhile.
@@ -25,14 +26,21 @@ pub struct Gpg {
 impl Gpg {
     /// The program that Git uses in this repository.
     pub async fn of(git: &Git) -> Result<Self> {
+        let mut program = "gpg".to_owned();
         for name in ["gpg.openpgp.program", "gpg.program"] {
-            if let Some(program) = git.config(name).await? {
-                return Ok(Gpg { program });
+            if let Some(configured) = git.config(name).await? {
+                program = configured;
+                break;
             }
         }
-        Ok(Gpg {
-            program: "gpg".to_owned(),
-        })
+        // Git for Windows brings GnuPG along, in a folder only it knows of. If
+        // there is another one, its keys are not the ones that Git signs with.
+        if cfg!(windows)
+            && let Some(found) = git.finds_program(&program).await
+        {
+            program = found;
+        }
+        Ok(Gpg { program })
     }
 
     pub async fn version(&self) -> Result<String> {
@@ -118,11 +126,7 @@ impl Gpg {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        #[cfg(windows)]
-        {
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
+        hide(command.as_std_mut());
         match tokio::time::timeout(limit, command.output()).await {
             Ok(Ok(output)) => Ok(output),
             Ok(Err(error)) if error.kind() == std::io::ErrorKind::NotFound => {

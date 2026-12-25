@@ -12,6 +12,7 @@ use tokio::process::Command;
 
 use super::{Request, program};
 use crate::git::Git;
+use crate::hidden::hide;
 
 /// They only print a line or two.
 const LIMIT: Duration = Duration::from_secs(10);
@@ -122,6 +123,7 @@ fn stem(word: &str) -> &str {
 async fn answer(tool: &Tool, folder: &Path, words: &[String]) -> Option<String> {
     let (name, args) = tool.ask.split_first()?;
     let mut command = Command::new(program(name.as_ref()));
+    hide(command.as_std_mut());
     // `cargo +nightly test`
     if *name == "rustc" {
         command.args(words.get(1).filter(|word| word.starts_with('+')));

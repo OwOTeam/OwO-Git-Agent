@@ -43,6 +43,21 @@ impl Git {
         Ok(value.is_ok_and(|value| value.is_some()))
     }
 
+    /// Where Git finds a program. It looks into more folders than others do.
+    pub async fn finds_program(&self, name: &str) -> Option<String> {
+        // Git runs an alias that begins with `!` in its shell. The name is an
+        // argument and not part of the text, so nothing in it becomes code.
+        let look = if cfg!(windows) {
+            // From `/usr/bin/gpg` to a path that Windows knows.
+            r#"!f() { p=$(command -v "$1") && cygpath -w "$p"; }; f"#
+        } else {
+            r#"!f() { command -v "$1"; }; f"#
+        };
+        let alias = format!("alias.owo-find={look}");
+        let found = self.line(&["-c", &alias, "owo-find", name]).await.ok()?;
+        (!found.is_empty()).then_some(found)
+    }
+
     async fn read_config(&self, args: &[&str]) -> Result<Option<String>> {
         let output = self.execute(args, None, &[], Network::None).await?;
         match output.status.code() {

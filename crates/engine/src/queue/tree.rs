@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 
 use owo_git_domain::queue::Process;
 
+use crate::hidden::hide;
+
 /// Time to put things in order after being asked to end.
 pub(super) const GRACE: Duration = Duration::from_secs(8);
 const LOOK: Duration = Duration::from_millis(100);
@@ -174,7 +176,7 @@ fn send(_signal: &str, _to: &[Process], root: u32) {
 }
 
 fn quietly(command: &mut Command) {
-    command.stdin(Stdio::null());
+    hide(command).stdin(Stdio::null());
     let _ = command.stdout(Stdio::null()).stderr(Stdio::null()).status();
 }
 

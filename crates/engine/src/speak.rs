@@ -135,13 +135,12 @@ $message = New-Object Windows.UI.Notifications.ToastNotification $content
 $name = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 $manager::CreateToastNotifier($name).Show($message)
 ";
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let mut command = Command::new("powershell.exe");
+    crate::hidden::hide(command.as_std_mut());
     command
         .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
         .env("OWO_TITLE", title)
-        .env("OWO_TEXT", text)
-        .creation_flags(CREATE_NO_WINDOW);
+        .env("OWO_TEXT", text);
     vec![command]
 }
 

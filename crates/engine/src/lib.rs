@@ -13,6 +13,7 @@ pub mod error;
 pub mod git;
 pub mod github;
 pub mod gpg;
+pub mod hidden;
 mod journal;
 mod keyed;
 pub mod ledger;

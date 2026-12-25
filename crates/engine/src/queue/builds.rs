@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::place::Work;
 use super::{Line, Request, program};
 use crate::error::Result;
+use crate::hidden::hide;
 use crate::store::{read_json, write_json};
 
 /// Folders for the results of the compiler.
@@ -32,7 +33,7 @@ pub(super) fn of(folder: &Path, words: &[OsString]) -> Built {
         return Built::default();
     }
     let mut cargo = Command::new(program("cargo".as_ref()));
-    cargo
+    hide(&mut cargo)
         .args(["metadata", "--offline", "--no-deps"])
         .args(["--format-version", "1"])
         // A version that is not there is not worth a download now.
