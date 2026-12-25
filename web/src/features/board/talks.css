@@ -6,14 +6,20 @@
 .actors__groups:empty { display: none; }
 .actors__group { display: grid; gap: var(--p-gap); min-width: 0; }
 .actors__group > h2 { margin: 0; }
-.actors__group > ul { display: grid; gap: 0; margin: 0; padding: 0; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); list-style: none; }
+.actors__groups--tiles { grid-template-columns: minmax(0, 1fr); }
+.actors__ways { min-width: 0; }
+.actors__group > ul:not(.actor-tiles) { display: grid; gap: 0; margin: 0; padding: 0; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); list-style: none; }
 .actors__rest { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; }
 .actors__rest:empty { display: none; }
 /* The whole line opens it */
 .actor { position: relative; display: grid; gap: 4px; min-width: 0; padding: 12px 14px; font-size: var(--p-small); overflow-wrap: anywhere; }
-.actor + .actor { border-top: 1px solid var(--p-line); }
-.actor:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
-.actor:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+:not(.actor-tiles) > .actor + .actor { border-top: 1px solid var(--p-line); }
+:not(.actor-tiles) > .actor:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+:not(.actor-tiles) > .actor:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.actor-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: calc(var(--p-gap) * 1.5); margin: 0; padding: 0; list-style: none; }
+.actor-tiles > .actor { align-content: start; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); }
+.actor-tiles > .actor:hover { background: var(--p-hover); }
+.actor__about { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .actor:hover { background: var(--p-hover); }
 .actor__top { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
 .actor > .actor__top { justify-content: space-between; }

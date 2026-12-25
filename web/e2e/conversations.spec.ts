@@ -234,6 +234,51 @@ test('Codex does not say what ran in the background, and that is written there',
   await expect(details(page, 'Print the invoices')).toContainText('do not say which commands ran in the background');
 });
 
+test('tiles say a little more, and the choice stays', async ({ page, world }) => {
+  await conversations(page, world);
+  await page.getByRole('group', { name: 'How they are shown' }).getByRole('button', { name: 'Tiles' }).click();
+  const tile = list(page, 'Claude Code').getByRole('listitem').filter({ hasText: 'Sort the customers' });
+  await expect(tile).toContainText('Let the list of customers be sorted by name and by their last order');
+  await expect(tile).toContainText('Now: Sort by the last order');
+  await page.reload();
+  await openView(page, 'Board');
+  await expect(tile.getByRole('button')).toBeVisible();
+  await tile.getByRole('button').click();
+  await expect(details(page, 'Sort the customers')).toBeVisible();
+});
+
+test('the map shows who sent out whom', async ({ page, world }) => {
+  await conversations(page, world);
+  await page.getByRole('group', { name: 'How they are shown' }).getByRole('button', { name: 'Map' }).click();
+  const map = page.getByRole('region', { name: 'Map' });
+  await expect(map).toContainText('shop');
+  await expect(map.getByRole('button', { name: 'Print the invoices' })).toBeVisible();
+  // Subagents are folded up, one level after the other.
+  const first = map.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Sort the customers' }) }).last();
+  await expect(map.getByRole('button', { name: 'Look for lists' })).toHaveCount(0);
+  await first.getByRole('button', { name: '1 subagent' }).click();
+  await expect(first.getByRole('button', { name: 'Look for lists' })).toBeVisible();
+  await first.getByRole('button', { name: '1 subagent' }).click();
+  await expect(first.getByRole('button', { name: 'Count them' })).toBeVisible();
+
+  // Smaller, and moved with the mouse.
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(page.getByText('80%')).toBeVisible();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.setViewportSize({ width: 900, height: 700 });
+  const box = (await map.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 12, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 12, { steps: 5 });
+  await page.mouse.up();
+  expect(await map.evaluate((element) => element.scrollLeft)).toBeGreaterThan(50);
+  await page.getByRole('button', { name: 'Fit the width' }).click();
+  expect(await map.evaluate((element) => element.scrollLeft)).toBe(0);
+
+  await map.getByRole('button', { name: 'Mail service' }).click();
+  await expect(details(page, 'Mail service')).toBeVisible();
+});
+
 test('a conversation without usage says so, and does not say zero', async ({ page, world }) => {
   await conversations(page, world);
   await page.getByRole('button', { name: 'Mail service' }).click();
@@ -280,6 +325,14 @@ for (const { language, scheme, width } of LOOKS) {
     await openView(page, language === 'zh-CN' ? '看板' : 'Board');
     await expect(page.locator('.actor')).toHaveCount(3);
     const name = `${ui}-conversations-${language}-${scheme}-${width}`;
+    const ways = page.locator('.actors__ways');
+    await ways.getByRole('button').nth(1).click();
+    await expect(page.locator('.actor-tiles')).toHaveCount(2);
+    await check(page, `${name}-tiles`);
+    await ways.getByRole('button').nth(2).click();
+    await page.locator('.talk-node__more').first().click();
+    await check(page, `${name}-map`);
+    await ways.getByRole('button').nth(0).click();
     await check(page, `${name}-1`);
     await page.locator('.actor__name').filter({ hasText: 'Sort the customers' }).click();
     await expect(page.locator('.actor-page')).toBeVisible();

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Card, WorkActor } from '../src/api/types';
-import { branchesOf, byAgent, cardsOf, childrenOf, featuresOf, helpersOf, runningBehind, type Branch } from '../src/lib/actors';
+import { branchesOf, byAgent, cardsOf, childrenOf, featuresOf, helpersOf, runningBehind, treeOf, type Branch, type Tree } from '../src/lib/actors';
 
 const totals = { files: [], commits: [], steps: null, spent: null, cost: null, unpriced: 0 };
 const actor = (id: string, part: Partial<WorkActor> = {}): WorkActor => ({
@@ -49,6 +49,18 @@ test('helpers stand below the one that sent them out', () => {
   // A record that makes no sense does not go round in circles.
   const round = [helper('b:1', 'b:2'), helper('b:2', 'b:1')];
   expect(names(branchesOf(round, { agent: 'claude', id: 'b:1' }))).toEqual([['b:2', ['b:1']]]);
+});
+
+test('the map puts everybody below whoever it comes from, and loses nobody', () => {
+  const below = (id: string, parent: string, how: 'helper' | 'instructions' | 'copy' = 'instructions') => actor(id, { parent: { actor: parent, how } });
+  const names = (trees: Tree[]): unknown[] => trees.map(({ actor: { id }, helpers, talks }) => [id, names(helpers), names(talks)]);
+  const actors = [actor('a'), below('b', 'a'), below('a:1', 'a', 'helper'), below('a:2', 'a:1', 'helper'), below('c', 'b', 'copy'), below('d', 'gone'), actor('x', { agent: 'codex' })];
+  expect(names(treeOf(actors, 'claude'))).toEqual([
+    ['a', [['a:1', [['a:2', [], []]], []]], [['b', [], [['c', [], []]]]]],
+    ['d', [], []],
+  ]);
+  expect(names(treeOf(actors, 'codex'))).toEqual([['x', [], []]]);
+  expect(names(treeOf([below('a', 'b'), below('b', 'a')], 'claude'))).toEqual([['a', [], [['b', [], []]]]]);
 });
 
 test('a card adds up what runs behind it', () => {

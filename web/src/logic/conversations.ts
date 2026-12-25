@@ -16,6 +16,26 @@ const SHOWN = 'owo-board-part:';
 
 const ENDS = ['running', 'done', 'failed', 'stopped', 'unclear'] as const;
 
+const WAY = 'owo-board-talks';
+/** Narrower than this, a map is mostly beside the window. */
+const WIDE = '(min-width: 860px)';
+
+export const WAYS = ['list', 'tiles', 'map'] as const;
+export type Way = (typeof WAYS)[number];
+
+/** How the conversations are shown. The choice counts for all projects. */
+export function useWay() {
+  const [way, setWay] = useState<Way>(() => {
+    const known = WAYS.find((one) => one === localStorage.getItem(WAY)) ?? 'list';
+    return known === 'map' && !matchMedia(WIDE).matches ? 'list' : known;
+  });
+  const choose = (next: Way) => {
+    localStorage.setItem(WAY, next);
+    setWay(next);
+  };
+  return { way, choose };
+}
+
 export const PARTS = ['cards', 'talks'] as const;
 export type BoardPart = (typeof PARTS)[number];
 
@@ -65,6 +85,7 @@ export function useConversations(project: Project, state: BoardState) {
   return {
     found,
     view,
+    actors,
     groups: byAgent(actors),
     all,
     showAll: () => setAll(true),
@@ -72,6 +93,8 @@ export function useConversations(project: Project, state: BoardState) {
     branches: (id: ActorId) => branchesOf(actors, id),
     helpers: (id: ActorId) => helpersOf(actors, id).length,
     cards: (id: ActorId) => cardsOf(cards, id),
+    /** What it is about, in the words of its own card. */
+    about: (id: ActorId) => cardsOf(cards, id).find((card) => card.origin === 'talk' && card.note)?.note,
     features: (id: ActorId) => featuresOf(cardsOf(cards, id)),
   };
 }

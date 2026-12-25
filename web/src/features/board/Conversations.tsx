@@ -4,14 +4,28 @@ import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
 import type { BoardState } from '../../logic/board';
 import { talkName } from '../../logic/cardWords';
-import { PARTS, useActorLine, useConversations, type BoardPart, type Conversations as State } from '../../logic/conversations';
+import {
+  PARTS,
+  useActorLine,
+  useConversations,
+  useWay,
+  WAYS,
+  type BoardPart,
+  type Conversations as State,
+  type Way,
+} from '../../logic/conversations';
 import { useKit } from '../../parts/kit';
+import { part } from '../../parts/part';
 import { Conversation } from './Conversation';
+import { Features } from './Features';
 import { BesideLine } from './Background';
 import { Presence } from './Presence';
 import { ReadFrom } from './TalkSources';
+import { TalkTiles } from './TalkTiles';
 import { TrashButton } from './Trash';
 import './talks.css';
+
+const TalkMap = part(() => import('./TalkMap'));
 
 /** On top of the board: its cards, or the conversations behind them. */
 export function PartSwitch({ state }: { state: BoardState }) {
@@ -30,7 +44,8 @@ export function PartSwitch({ state }: { state: BoardState }) {
 /** Who worked in the project, and on what. */
 export function Conversations({ project, state }: { project: Project; state: BoardState }) {
   const { t } = useI18n();
-  const { Button, Empty, Loading, Problem, names } = useKit();
+  const { Button, Empty, Loading, Problem, Views, names } = useKit();
+  const { way, choose } = useWay();
   const talks = useConversations(project, state);
   const { found, view, groups, all } = talks;
   const { opened, open } = state.parts;
@@ -40,6 +55,16 @@ export function Conversations({ project, state }: { project: Project; state: Boa
         <p className={names.muted}>{t(all ? 'talks.text_all' : 'talks.text')}</p>
         <ReadFrom state={state.sources} />
       </div>
+      {groups.length > 0 && (
+        <div className="actors__ways">
+          <Views
+            label={t('talks.ways')}
+            value={way}
+            options={WAYS.map((id) => ({ id, label: t(`talks.way_${id}`) }))}
+            onChange={(id) => choose(id as Way)}
+          />
+        </div>
+      )}
       {found.error && !view && <Problem error={found.error} onRetry={found.reload} />}
       {!found.error && !view && <Loading />}
       {view && groups.length === 0 && (
@@ -47,17 +72,22 @@ export function Conversations({ project, state }: { project: Project; state: Boa
           <p>{t('talks.none_text')}</p>
         </Empty>
       )}
-      <div className="actors__groups">
-        {groups.map(({ agent, talks: members }) => (
+      {way === 'map' && groups.length > 0 && <TalkMap project={project} talks={talks} onOpen={open} />}
+      <div className={`actors__groups actors__groups--${way}`}>
+        {way !== 'map' && groups.map(({ agent, talks: members }) => (
           <section key={agent} className="actors__group" aria-label={AGENT_NAMES[agent]}>
             <h2>
               {AGENT_NAMES[agent]} <span className={names.muted}>{members.length}</span>
             </h2>
-            <ul>
-              {members.map((actor) => (
-                <Line key={actor.id} actor={actor} talks={talks} onOpen={() => open(actor)} />
-              ))}
-            </ul>
+            {way === 'tiles' ? (
+              <TalkTiles actors={members} talks={talks} onOpen={open} />
+            ) : (
+              <ul>
+                {members.map((actor) => (
+                  <Line key={actor.id} actor={actor} talks={talks} onOpen={() => open(actor)} />
+                ))}
+              </ul>
+            )}
           </section>
         ))}
       </div>
@@ -80,7 +110,6 @@ function Line({ actor, talks, onOpen }: { actor: WorkActor; talks: State; onOpen
   const { t } = useI18n();
   const { names } = useKit();
   const line = useActorLine();
-  const features = talks.features(actor);
   return (
     <li className="actor">
       <span className="actor__top">
@@ -90,15 +119,7 @@ function Line({ actor, talks, onOpen }: { actor: WorkActor; talks: State; onOpen
         <Presence actor={actor} />
       </span>
       {actor.doing && <span className="actor__doing">{t('talks.now', { what: actor.doing })}</span>}
-      {features.length > 0 && (
-        <span className="card-labels">
-          {features.map((name) => (
-            <span key={name} className="card-label">
-              <span>{name}</span>
-            </span>
-          ))}
-        </span>
-      )}
+      <Features names={talks.features(actor)} />
       <BesideLine actor={actor} />
       <span className={names.muted}>{line(actor, talks.helpers(actor))}</span>
     </li>

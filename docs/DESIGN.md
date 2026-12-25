@@ -142,6 +142,7 @@
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`web/src/api/work.ts` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
+| FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
@@ -1123,6 +1124,10 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **详情**：目标、步骤、文件、提交、它派出的、对应的卡片、用量和费用。提交带说明的第一行。在别的工作树里改的文件只写在哪，不能点开，因为这个项目里的同名文件可能不一样，也可能没有。
 - **点提交**去历史（`logic/goto.ts`，和把任务交给智能体用同样的办法：先放好，再通知，那一页打开时来取）。那个提交不在当前列表里也能显示。窄窗口里直接显示详情。
 - **从卡片跳过来**只在这一次切到“对话”，不改记住的选择。
+- **三种看法**：列表、平铺、关系图，选择对所有项目生效。平铺多写三行以内的说明，取自这个对话自己的卡片。窗口窄于 860px 时，上次选了关系图也先显示列表。
+- **关系图**（`TalkMap.tsx`、`map.css`）是从左到右的树：项目、智能体、对话、它派出的对话。上级不在列表里的放在最上一层；记录说不通、绕成圈时也不会漏掉谁（`lib/actors.ts` 的 `treeOf`）。子代理先收起，写着个数。
+- 树就是一层套一层的列表，方框由浏览器排，线是边框。所以文字放大、换行都不会错位，键盘和读屏软件也能逐个走到。试过先用 `@maxgraph/core` 算位置：它的排法要先建一整张自己的图，还要事先知道每个方框多大，画一棵树用不上。
+- 拖动空白处移动，按钮或 `Ctrl+滚轮` 缩放（`logic/sheet.ts`）；触屏直接滑动。
 - 每 10 秒重读一次，内容没变就不重画。费用按 API 价格估算，写明用订阅时不会另外收。
 
 ### 5.62 在后台做什么（`domain/work/apart.rs`）

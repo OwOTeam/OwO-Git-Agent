@@ -53,6 +53,35 @@ export function branchesOf(actors: WorkActor[], id: ActorId, known: string[] = [
   }));
 }
 
+export interface Tree {
+  actor: WorkActor;
+  helpers: Tree[];
+  /** Conversations of their own that it started, or that began as a copy of it. */
+  talks: Tree[];
+}
+
+/** Everybody of one agent, each below whoever it comes from. One whose origin is not in the list stands at the top. */
+export function treeOf(actors: WorkActor[], agent: Agent): Tree[] {
+  const own = actors.filter((actor) => actor.agent === agent);
+  const known = new Set<string>();
+  const grow = (actor: WorkActor): Tree => {
+    known.add(actor.id);
+    const children = childrenOf(own, actor).filter(({ id }) => !known.has(id));
+    // All of them are known before any of them grows, so that nobody is there twice.
+    children.forEach(({ id }) => known.add(id));
+    const trees = children.map(grow);
+    return {
+      actor,
+      helpers: trees.filter((tree) => isHelper(tree.actor)),
+      talks: trees.filter((tree) => !isHelper(tree.actor)),
+    };
+  };
+  const isTop = ({ parent }: WorkActor) => !own.some(({ id }) => id === parent?.actor);
+  const top = own.filter(isTop).map(grow);
+  // Records that make no sense can lead round in circles. Nobody is lost by it.
+  return [...top, ...own.flatMap((actor) => (known.has(actor.id) ? [] : [grow(actor)]))];
+}
+
 /** How much runs in the background of the conversations behind a card. */
 export const runningBehind = (actors: WorkActor[], card: Card) =>
   actors
