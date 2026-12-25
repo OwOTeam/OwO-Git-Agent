@@ -18,6 +18,9 @@ use super::live::{Basis, Live};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Reach, Wish};
 
+const MISPLACED: &str = "This reaches the project without being in one of its folders, so it cannot be \
+     shown to the user. Run Git in the folder of the project, without `--git-dir` or `--work-tree`.";
+
 /// Programs that run a command for an agent give up after two minutes. Then
 /// the agent repeats the command, and waits for the same question.
 const PATIENCE: Duration = Duration::from_secs(100);
@@ -63,6 +66,9 @@ impl Workspace {
         // rehearsed. But nothing that was promised to be asked about is left out.
         let inside = git.folder_of(&wish).await;
         let here = inside.is_some();
+        if git.is_misplaced(&wish).await {
+            return Ok(no(MISPLACED));
+        }
         let folder = inside.as_ref().unwrap_or(&wish.folder);
         if git.reach(folder, &wish.args).await? == Reach::GitFolder {
             return Ok(no(IN_GIT_FOLDER));
@@ -189,13 +195,13 @@ fn no(why: &'static str) -> Verdict {
     Verdict::No(Cow::Borrowed(why))
 }
 
-/// Files that Git ignores would be lost. The agent hears which ones, and what
-/// it can do instead.
+/// Files that are in no backup would be lost. The agent hears which ones, and
+/// what it can do instead.
 fn keeps(error: &EngineError) -> Verdict {
     let names = &error.detail;
     Verdict::No(Cow::Owned(if error.code == "git_would_delete_ignored" {
         format!(
-            "This would delete files that Git ignores, and no backup has them: {names}. \
+            "This would delete files that are in no commit and no backup: {names}. \
              Name only what may go, or ask the user, who can run it in a terminal."
         )
     } else {

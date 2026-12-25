@@ -80,6 +80,48 @@ async fn follows_links_as_the_system_does() {
     );
 }
 
+/// What reaches the project from somewhere else can be neither shown nor kept.
+#[tokio::test]
+async fn a_command_comes_from_a_folder_of_the_project() {
+    let repo = repo();
+    let further = repo.path.with_file_name("further");
+    let place = further.to_str().unwrap();
+    repo.git(&["worktree", "add", "-q", "-b", "topic", place]);
+    let other = TestRepo::new();
+    let own = format!("--git-dir={}", repo.path.join(".git").display());
+    let top = format!("--work-tree={}", repo.path.display());
+    let git = repo.engine();
+    let web = repo.path.join("web");
+    for (folder, words, expected) in [
+        (&repo.path, vec!["reset"], false),
+        (&web, vec!["reset"], false),
+        (&web, vec!["-C", "..", "reset"], false),
+        (&repo.path, vec!["--git-dir=.git", "reset"], false),
+        (&other.path, vec![&own, &top, "reset"], false),
+        // Another repository, and another folder of this one.
+        (&other.path, vec!["reset"], false),
+        (&further, vec!["reset"], false),
+        (&repo.path, vec!["-C", ".git", "reset"], true),
+        (
+            &repo.path,
+            vec!["-C", ".git/worktrees/further", "reset"],
+            true,
+        ),
+        (&web, vec!["--git-dir=../.git", "reset"], true),
+        (&other.path, vec![&own, "reset"], true),
+        (&further, vec![&own, "reset"], true),
+    ] {
+        let wish = Wish {
+            args: words.iter().map(|word| (*word).to_owned()).collect(),
+            folder: folder.clone(),
+            input: Vec::new(),
+            editor: false,
+        };
+        let found = git.is_misplaced(&wish).await;
+        assert_eq!(found, expected, "{words:?} in {}", folder.display());
+    }
+}
+
 #[tokio::test]
 async fn a_rehearsal_leaves_the_folder_of_git_alone() {
     let repo = repo();

@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::git_command::{Effect, Operation, Parts, effect, parts};
 use owo_git_domain::rehearsal::Rehearsal;
 use owo_git_domain::trial;
+use tokio::process::Command;
 
 use super::Git;
 use super::run::{Network, base_command, success};
@@ -192,25 +193,28 @@ impl Git {
         Ok(trial::goes_on_quietly(&found[0], &found[1]))
     }
 
+    /// Whether a command is about this project, but not from one of its folders:
+    /// it names the folder of Git itself, or that of another work tree. What it
+    /// does could be neither shown nor backed up.
+    pub async fn is_misplaced(&self, wish: &Wish) -> bool {
+        let options = parts(&wish.args).map_or(&[][..], |parts| parts.options);
+        let shared = ["--git-common-dir"];
+        let theirs = place(options, &wish.folder, &shared).await;
+        let ours = place(&[], self.path(), &shared).await;
+        if theirs.is_none() || theirs != ours {
+            return false;
+        }
+        let both = ["--show-toplevel", "--absolute-git-dir"];
+        let Some(meant) = place(options, &wish.folder, &both).await else {
+            return true;
+        };
+        // Without the options, the folder has to say the same about itself.
+        place(&[], &meant[0], &both).await.as_ref() != Some(&meant)
+    }
+
     /// The folder inside of the project in which the command works.
     async fn place_in(&self, options: &[String], folder: &Path) -> Option<PathBuf> {
-        let mut command = base_command(Some(folder));
-        // Only options that say where, in the order in which they came.
-        let mut words = options.iter();
-        while let Some(word) = words.next() {
-            match word.as_str() {
-                "-C" | "--git-dir" | "--work-tree" => {
-                    command.arg(word).arg(words.next()?);
-                }
-                "-c" | "--namespace" | "--config-env" | "--exec-path" => {
-                    words.next();
-                }
-                word if word.starts_with("--git-dir=") || word.starts_with("--work-tree=") => {
-                    command.arg(word);
-                }
-                _ => {}
-            }
-        }
+        let mut command = located(options, folder)?;
         command.args(["rev-parse", "--show-toplevel", "--show-prefix"]);
         let output = success(command.output().await.ok()?).ok()?;
         let text = String::from_utf8_lossy(&output).into_owned();
@@ -218,6 +222,43 @@ impl Git {
         let own = self.path().canonicalize().ok()?;
         (Path::new(top).canonicalize().ok()? == own).then(|| prefix.trim_end().into())
     }
+}
+
+/// Git in `folder`, with only those options that say where, in the order in
+/// which they came.
+fn located(options: &[String], folder: &Path) -> Option<Command> {
+    let mut command = base_command(Some(folder));
+    let mut words = options.iter();
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "-C" | "--git-dir" | "--work-tree" => {
+                command.arg(word).arg(words.next()?);
+            }
+            "-c" | "--namespace" | "--config-env" | "--exec-path" => {
+                words.next();
+            }
+            word if word.starts_with("--git-dir=") || word.starts_with("--work-tree=") => {
+                command.arg(word);
+            }
+            _ => {}
+        }
+    }
+    Some(command)
+}
+
+/// The real folders that Git names there. `None` if one of them is missing.
+async fn place(options: &[String], folder: &Path, which: &[&str]) -> Option<Vec<PathBuf>> {
+    let mut command = located(options, folder)?;
+    // Some come relative to the folder in which Git runs, after every `-C`.
+    command.args(["rev-parse", "--path-format=absolute"]);
+    command.args(which);
+    let output = success(command.output().await.ok()?).ok()?;
+    let text = String::from_utf8_lossy(&output).into_owned();
+    let found: Vec<PathBuf> = text
+        .lines()
+        .filter_map(|line| Path::new(line).canonicalize().ok())
+        .collect();
+    (found.len() == which.len()).then_some(found)
 }
 
 /// The copy cannot reach the remote. What came before is already in it.

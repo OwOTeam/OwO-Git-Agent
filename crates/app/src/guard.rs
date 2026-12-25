@@ -90,8 +90,11 @@ pub async fn run() -> ExitCode {
         Answer::Go { checked: true } => start(&git, &args, input, &[INSIDE, CHECKED]),
         Answer::Go { .. } => start(&git, &args, input, &[INSIDE]),
         // Nothing in `.git` can be changed from in there, and the agent has to
-        // ask to get out. Then this program is called again.
-        Answer::Sandbox if operation != Operation::Clean => start(&git, &args, input, &[INSIDE]),
+        // ask to get out. Then this program is called again. Some commands
+        // delete files before they notice, so these do not even begin.
+        Answer::Sandbox if !matches!(operation, Operation::Clean | Operation::Other) => {
+            start(&git, &args, input, &[INSIDE])
+        }
         Answer::Sandbox => {
             eprintln!("fatal: Operation not permitted. This has to run outside of the sandbox.");
             ExitCode::from(REFUSED)

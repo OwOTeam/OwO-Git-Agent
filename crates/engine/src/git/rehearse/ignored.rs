@@ -75,7 +75,7 @@ impl Git {
     }
 
     /// Removing a further folder of the project takes ignored files along, even
-    /// without `--force`.
+    /// without `--force`. With it, everything that is in no commit goes as well.
     pub(super) async fn spare_worktree(&self, from: &Path, rest: &[String]) -> Result<()> {
         let [what, names @ ..] = rest else {
             return Ok(());
@@ -87,7 +87,14 @@ impl Git {
         let Some(folder) = self.worktree_named(from, name).await? else {
             return Ok(());
         };
-        let lost = Git::new(folder).only_here().await?;
+        let there = Git::new(folder);
+        let mut lost = there.only_here().await?;
+        let args = ["status", "--porcelain=v1", "-z", "--no-renames"];
+        let open = [&args[..], &["--untracked-files=all"]].concat();
+        let open = String::from_utf8_lossy(&there.run(&open).await?).into_owned();
+        // Two letters and a space come before each name.
+        let open = open.split('\0').filter_map(|entry| entry.get(3..));
+        lost.extend(open.map(str::to_owned));
         match named(lost) {
             Some(names) => Err(EngineError::new(DELETES, names)),
             None => Ok(()),
@@ -117,14 +124,10 @@ impl Git {
         let output = output.execute(&args, None, &env, Network::None).await?;
         let said = String::from_utf8_lossy(&success(output)?).into_owned();
         let place = inside.to_string_lossy().replace('\\', "/");
-        let place = place.trim_end_matches('/');
         let removed: Vec<String> = said
             .lines()
             .filter_map(|line| line.strip_prefix("Would remove "))
-            .map(|name| match place {
-                "" => name.to_owned(),
-                place => format!("{place}/{name}"),
-            })
+            .map(|name| from_the_top(&place, name))
             .collect();
         let goes = |path: &String| {
             let within = |a: &str, b: &str| b.ends_with('/') && a.starts_with(b);
@@ -141,6 +144,22 @@ impl Git {
         let all = self.ignored_files().await?;
         Ok(all.into_iter().filter(goes).collect())
     }
+}
+
+/// Git names what it removes as seen from `place`, also with `../`.
+fn from_the_top(place: &str, name: &str) -> String {
+    let mut path: Vec<&str> = Vec::new();
+    for part in place.split('/').chain(name.split('/')) {
+        match part {
+            "" | "." => {}
+            ".." => {
+                path.pop();
+            }
+            part => path.push(part),
+        }
+    }
+    let end = if name.ends_with('/') { "/" } else { "" };
+    path.join("/") + end
 }
 
 /// `-q` would keep Git from naming anything. After `e` comes a pattern.

@@ -110,6 +110,31 @@ async fn cleaning_says_what_it_deletes() {
     assert!(repo.path.join("node_modules/x.js").is_file());
 }
 
+/// From a folder inside of the project, Git names files with `../`.
+#[tokio::test]
+async fn cleaning_reaches_up_from_a_folder() {
+    let repo = start();
+    repo.write("src/deep/x.txt", "1\n");
+    repo.commit("a folder");
+    repo.write(".env", MINE);
+    repo.write("node_modules/x.js", "1\n");
+    let git = repo.engine();
+    for (folder, line) in [
+        ("src", "clean -fdx .."),
+        ("src/deep", "clean -fdx ../.."),
+        ("src/deep", "clean -fdx :/"),
+    ] {
+        let wish = wish(&repo.path.join(folder), line);
+        let error = git.rehearse_wish(&wish).await.unwrap_err();
+        assert_eq!((error.code, &*error.detail), (DELETES, ".env"), "{line}");
+        assert!(git.spares_ignored(&wish).await.is_err(), "{line}");
+    }
+    std::fs::remove_file(repo.path.join(".env")).unwrap();
+    let wish = wish(&repo.path.join("src"), "clean -fdx ..");
+    let shown = git.rehearse_wish(&wish).await.unwrap().unwrap();
+    assert_eq!(shown.files[0].path, "node_modules/");
+}
+
 #[tokio::test]
 async fn a_further_folder_of_the_project_keeps_them() {
     let repo = start();
@@ -128,6 +153,18 @@ async fn a_further_folder_of_the_project_keeps_them() {
         assert_eq!(rehearsed(&repo, &line).await.map(drop), kept(), "{line}");
     }
     std::fs::remove_file(folder.join(".env")).unwrap();
+    // What is in no commit goes along with `--force`.
+    std::fs::write(folder.join("file.txt"), "changed\n").unwrap();
+    std::fs::write(folder.join("new.txt"), "new\n").unwrap();
+    let line = format!("worktree remove --force {place}");
+    let (code, names) = rehearsed(&repo, &line).await.unwrap_err();
+    assert_eq!(code, DELETES);
+    assert!(
+        names.contains("file.txt") && names.contains("new.txt"),
+        "{names}"
+    );
+    std::fs::remove_file(folder.join("new.txt")).unwrap();
+    repo.git(&["-C", place, "checkout", "-q", "--", "file.txt"]);
     let line = format!("worktree remove {place}");
     assert!(rehearsed(&repo, &line).await.is_ok());
 }
