@@ -175,7 +175,10 @@ impl Run {
                 }],
                 _ => Vec::new(),
             },
-            "thread/tokenUsage/updated" => self.counter.count(params).into_iter().collect(),
+            "thread/tokenUsage/updated" | "model/rerouted" => {
+                let used = self.counter.count(params);
+                used.map(Event::Used).into_iter().collect()
+            }
             "account/rateLimits/updated" => {
                 let windows = windows(&params["rateLimits"]);
                 (!windows.is_empty())

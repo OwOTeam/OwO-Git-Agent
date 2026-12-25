@@ -4,12 +4,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::prices::{Price, official_price};
-use owo_git_domain::usage::{Feature, MAIN_KEY, Record, Tokens};
+use owo_git_domain::usage::{Feature, MAIN_KEY, Paid, Record, Tokens};
 
+use crate::agents::Used;
 use crate::ai::{Bill, Connected};
 use crate::error::Result;
 use crate::journal::Journal;
@@ -82,13 +83,15 @@ impl Ledger {
             model,
             project,
             feature,
+            started: Instant::now(),
+            failed: None,
             bill: Bill::default(),
         }
     }
 
-    /// What an agent used for a task. It has a subscription or a key of its
-    /// own, so the cost is not known here.
-    pub fn task(&self, agent: Agent, project: &str, model: &str, tokens: Tokens) {
+    /// What an agent used for a task. With a subscription, that costs nothing
+    /// more. Without knowing how it is paid, the cost is not known either.
+    pub fn task(&self, agent: Agent, project: &str, used: &Used) {
         let provider = match agent {
             Agent::Claude => "claude-code",
             Agent::Codex => "codex",
@@ -98,11 +101,20 @@ impl Ledger {
             project: project.to_owned(),
             provider: provider.to_owned(),
             key: MAIN_KEY.to_owned(),
-            model: model.to_owned(),
+            model: used.model.clone(),
             local: false,
             feature: Feature::Task,
-            tokens: Some(tokens),
-            cost: None,
+            tokens: Some(used.tokens),
+            cost: match used.paid {
+                Some(Paid::Plan) => Some(0),
+                Some(Paid::Key) => used.cost,
+                None => None,
+            },
+            paid: used.paid,
+            time: None,
+            writing: None,
+            failed: None,
+            reached: true,
         };
         if let Err(error) = self.write(&record) {
             tracing::warn!(%error, "usage not written down");
@@ -111,7 +123,9 @@ impl Ledger {
 
     fn write(&self, record: &Record) -> Result<()> {
         let mut last = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
-        last.insert(record.provider.clone(), record.at);
+        if record.reached {
+            last.insert(record.provider.clone(), record.at);
+        }
         self.journal.add(record.at, record)
     }
 
@@ -126,7 +140,8 @@ impl Ledger {
     pub fn spent(&self, provider: &str, key: &str, from: i64, to: i64) -> Result<(u64, u64)> {
         let (mut cost, mut unknown) = (0, 0);
         for record in self.records(from, to)? {
-            if record.provider != provider || record.key != key || record.local {
+            let paid = record.reached && !record.local;
+            if !paid || record.provider != provider || record.key != key {
                 continue;
             }
             let later = || {
@@ -159,10 +174,17 @@ pub struct Entry<'a> {
     model: &'a Connected,
     project: &'a str,
     feature: Feature,
+    started: Instant,
+    /// Code of the error it ended with. Not set when the user stopped it.
+    failed: Option<&'static str>,
     pub bill: Bill,
 }
 
 impl Entry<'_> {
+    pub fn fail(&mut self, code: &'static str) {
+        self.failed = (code != "cancelled").then_some(code);
+    }
+
     pub fn record(&self) -> Record {
         let Connected {
             provider,
@@ -174,11 +196,18 @@ impl Entry<'_> {
         } = self.model;
         let at = now();
         let model = self.bill.model.as_ref().unwrap_or(name);
-        let tokens = self.bill.tokens;
+        let Bill {
+            tokens,
+            reached,
+            begun,
+            ..
+        } = self.bill;
         let cost = match tokens {
             Some(tokens) => self.ledger.cost(self.model, model, &tokens, at),
-            None => (*local || *plan).then_some(0),
+            // A request that was refused at the door costs nothing.
+            None => (*local || *plan || !reached).then_some(0),
         };
+        let since = |moment: Instant| moment.elapsed().as_millis() as u64;
         Record {
             at,
             project: self.project.to_owned(),
@@ -189,14 +218,19 @@ impl Entry<'_> {
             feature: self.feature,
             tokens,
             cost,
+            paid: None,
+            time: reached.then(|| since(self.started)),
+            writing: begun.map(since),
+            failed: self.failed.map(str::to_owned),
+            reached,
         }
     }
 }
 
 impl Drop for Entry<'_> {
     fn drop(&mut self) {
-        // A request that was refused at the door costs nothing.
-        if !self.bill.reached {
+        // Stopped before anything happened.
+        if !self.bill.reached && self.failed.is_none() {
             return;
         }
         if let Err(error) = self.ledger.write(&self.record()) {

@@ -8,6 +8,10 @@
 .usage-list__name { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
 .usage-list__end { flex: none; margin-inline-start: auto; }
 .usage-list__cost { flex: none; max-width: 40%; font-variant-numeric: tabular-nums; text-align: end; }
+/* A tag does not break into lines. Where there is no room next to it, the cost goes below */
+.usage-list > li[data-marked] { flex-wrap: wrap; row-gap: 2px; }
+[data-marked] > .usage-list__text { flex-basis: 13rem; }
+[data-marked] > .usage-list__cost { max-width: none; margin-inline-start: auto; }
 /* In the window of an account: what is left, and what was used */
 .plan-facts { display: grid; gap: 4px; }
 .plan-facts h3 { margin: 0; color: inherit; font-size: inherit; font-weight: 600; }

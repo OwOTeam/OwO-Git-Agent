@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::board::Agent;
 use owo_git_domain::plan::Window;
 use owo_git_domain::task::{Outcome, Permission};
-use owo_git_domain::usage::Tokens;
+use owo_git_domain::usage::{Paid, Tokens};
 use tokio::sync::mpsc;
 
 pub use claude::subject;
@@ -32,7 +32,7 @@ pub struct Start {
     pub model: Option<String>,
     /// Goes on with this conversation of the agent.
     pub resume: Option<String>,
-    /// What was already written down of it, see `Event::Used`.
+    /// What was already written down of it, see `Used::total`.
     pub counted: Option<Tokens>,
     pub tools: Tools,
     /// Folder with a stand-in for `git` that asks the service first.
@@ -95,15 +95,23 @@ pub enum Event {
         name: String,
         about: String,
     },
-    Used {
-        model: String,
-        tokens: Tokens,
-        /// The whole conversation so far, for agents that go on counting in the
-        /// next turn.
-        total: Option<Tokens>,
-    },
+    Used(Used),
     Limits(Vec<Window>),
     Ended(End),
+}
+
+/// What an agent has used since it last said so.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Used {
+    pub model: String,
+    pub tokens: Tokens,
+    /// `None` if that could not be told.
+    pub paid: Option<Paid>,
+    /// Billionths of a dollar. Only with a key, and only if it is known.
+    pub cost: Option<u64>,
+    /// The whole conversation so far, for agents that go on counting in the
+    /// next turn.
+    pub total: Option<Tokens>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

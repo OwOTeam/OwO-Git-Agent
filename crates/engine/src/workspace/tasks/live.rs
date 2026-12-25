@@ -48,7 +48,7 @@ pub struct Task {
     pub conversation: Option<String>,
     pub steps: Vec<Step>,
     pub tokens: Tokens,
-    /// What the agent itself counts for the conversation, see `Event::Used`.
+    /// What the agent itself counts for the conversation, see `Used::total`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub counted: Option<Tokens>,
     /// Runs when the agent says that it is done.
@@ -314,12 +314,9 @@ impl Live {
                 outcome: Outcome::Running,
             }),
             Event::ToolEnded { id, outcome } => finish(&mut task.steps, &id, outcome),
-            Event::Used { tokens, total, .. } => {
-                task.tokens.input += tokens.input;
-                task.tokens.cached += tokens.cached;
-                task.tokens.cache_write += tokens.cache_write;
-                task.tokens.output += tokens.output;
-                task.counted = total.or(task.counted);
+            Event::Used(used) => {
+                task.tokens += used.tokens;
+                task.counted = used.total.or(task.counted);
             }
             Event::Ended(end) => {
                 settle(&mut task.steps);

@@ -1,33 +1,37 @@
 //! Follows one turn after the other, and carries the orders to Claude Code.
 
-use std::collections::BTreeMap;
 use std::time::Duration;
 
 use owo_git_domain::task::Outcome;
-use owo_git_domain::usage::Tokens;
 use serde_json::{Value, json};
 use tempfile::NamedTempFile;
 use tokio::sync::mpsc;
 
 use super::super::process::Talking;
 use super::super::{End, Event, Order, brief};
+use super::count::Counter;
 
 /// Then the connection is most likely broken. Claude Code itself would go on
 /// for minutes without a word.
 const TRIES: u64 = 3;
 /// After this, a turn that does not stop is ended with its process.
 const STOP_TIMEOUT: Duration = Duration::from_secs(8);
-
 #[derive(Default)]
 pub struct Run {
     conversation: String,
     /// The user has ended the turn.
     stopping: bool,
-    /// Claude Code adds up over the whole process.
-    counted: BTreeMap<String, Tokens>,
+    counter: Counter,
 }
 
 impl Run {
+    pub fn new(counter: Counter) -> Self {
+        Run {
+            counter,
+            ..Run::default()
+        }
+    }
+
     pub async fn run(
         mut self,
         mut talking: Talking,
@@ -75,6 +79,7 @@ impl Run {
                         let _ = events.send(Event::Ended(end)).await;
                         return;
                     };
+                    self.counter.see_who_pays(&message).await;
                     let found = self.read(&message);
                     let mut broken = false;
                     for event in found {
@@ -119,41 +124,12 @@ impl Run {
             ("assistant", _) => blocks(message).filter_map(said).collect(),
             ("user", _) => blocks(message).filter_map(returned).collect(),
             ("result", subtype) => {
-                let mut events = self.used(&message["modelUsage"]);
+                let mut events = self.counter.count(&message["modelUsage"]);
                 events.push(Event::Ended(self.ended(subtype, message)));
                 events
             }
             _ => Vec::new(),
         }
-    }
-
-    fn used(&mut self, models: &Value) -> Vec<Event> {
-        let mut events = Vec::new();
-        for (model, usage) in models.as_object().into_iter().flatten() {
-            let count = |name: &str| usage[name].as_u64().unwrap_or(0);
-            let now = Tokens {
-                input: count("inputTokens"),
-                cached: count("cacheReadInputTokens"),
-                cache_write: count("cacheCreationInputTokens"),
-                output: count("outputTokens"),
-            };
-            let before = self.counted.insert(model.clone(), now).unwrap_or_default();
-            let tokens = Tokens {
-                input: now.input.saturating_sub(before.input),
-                cached: now.cached.saturating_sub(before.cached),
-                cache_write: now.cache_write.saturating_sub(before.cache_write),
-                output: now.output.saturating_sub(before.output),
-            };
-            if tokens != Tokens::default() {
-                let model = model.clone();
-                events.push(Event::Used {
-                    model,
-                    tokens,
-                    total: None,
-                });
-            }
-        }
-        events
     }
 
     fn ended(&mut self, subtype: &str, message: &Value) -> End {
@@ -287,7 +263,7 @@ mod tests {
                 "modelUsage": { "m": { "inputTokens": input, "outputTokens": 1 } } })
         };
         let input = |events: &[Event]| match &events[0] {
-            Event::Used { tokens, .. } => tokens.input,
+            Event::Used(used) => used.tokens.input,
             _ => 0,
         };
         assert_eq!(input(&run.read(&result(100))), 100);

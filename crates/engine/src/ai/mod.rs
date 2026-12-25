@@ -147,9 +147,18 @@ impl Connection {
 pub struct Bill {
     /// The model began to work.
     pub reached: bool,
+    /// When the first piece of the answer came.
+    pub begun: Option<Instant>,
     /// Set if another model answered than the one that was asked.
     pub model: Option<String>,
     pub tokens: Option<Tokens>,
+}
+
+impl Bill {
+    /// Something the model has written has arrived.
+    fn begin(&mut self) {
+        self.begun.get_or_insert_with(Instant::now);
+    }
 }
 
 /// A model that answers. For Go readers: a trait is an interface that a type

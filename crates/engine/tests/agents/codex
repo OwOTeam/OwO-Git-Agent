@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Pretends to be `codex app-server`. The text of a turn decides what happens."""
+"""Pretends to be `codex app-server`. The text of a turn decides what happens.
+Under a name that ends in `-key`, it works with an API key."""
 import json, subprocess, sys
+
+KEY = sys.argv[0].endswith("-key")
 
 def send(**message):
     print(json.dumps(message), flush=True)
@@ -36,7 +39,10 @@ for line in sys.stdin:
     message = json.loads(line)
     method, params = message.get("method"), message.get("params") or {}
     if method == "account/read":
-        send(id=message["id"], result={"account": {"type": "chatgpt", "planType": "plus", "email": "Someone@example.com"}})
+        plan = {"type": "chatgpt", "planType": "plus", "email": "Someone@example.com"}
+        send(id=message["id"], result={"account": {"type": "apiKey"} if KEY else plan})
+    elif method == "config/read":
+        send(id=message["id"], result={"config": {"model": None}, "origins": {}})
     elif method == "account/rateLimits/read":
         window = {"usedPercent": 85, "windowDurationMins": 10080, "resetsAt": 4102444800}
         send(id=message["id"], result={"rateLimits": {"primary": window, "secondary": None}})
@@ -45,7 +51,8 @@ for line in sys.stdin:
         token = params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"].split()[1]
         thread = params.get("threadId", "thread")
         earlier = 1 if method == "thread/resume" else 0
-        send(id=message["id"], result={"thread": {"id": thread}, "model": "test"})
+        model = "gpt-5.5" if KEY else "test"
+        send(id=message["id"], result={"thread": {"id": thread}, "model": model, "modelProvider": "openai", "serviceTier": None})
     elif method == "turn/start":
         send(id=message["id"], result={})
         tell("turn/started", turn={"id": "turn"})

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Pretends to be `claude`. The words of the user decide what happens. It asks
-for permission through the tools of the program, as the real one does."""
+for permission through the tools of the program, as the real one does. Under a
+name that ends in `-key`, it works with an API key instead of a subscription."""
 import json, subprocess, sys, urllib.request
+
+KEY = sys.argv[0].endswith("-key")
 
 args = sys.argv[1:]
 value = lambda name: args[args.index(name) + 1] if name in args else None
@@ -10,7 +13,7 @@ def send(**message):
     print(json.dumps(message), flush=True)
 
 if args[:2] == ["auth", "status"]:
-    print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}, indent=2))
+    print(json.dumps({"loggedIn": True, "authMethod": "api_key" if KEY else "claude.ai"}, indent=2))
     sys.exit()
 if "/usage" in args:
     limits = [
@@ -32,16 +35,25 @@ def tool(name, **arguments):
 def say(*blocks):
     send(type="assistant", message={"content": list(blocks)})
 
+# Said with a subscription, too, though nobody pays it then.
+price = {"costUSD": 0.0125, "costBasis": "list", "provider": "firstParty"}
+usage = {"inputTokens": 1200, "outputTokens": 340, "cacheReadInputTokens": 8000, "cacheCreationInputTokens": 0, **price}
+
 for line in sys.stdin:
     message = json.loads(line)
     if message["type"] == "control_request":
         send(type="result", subtype="error_during_execution", is_error=True)
         continue
     text = message["message"]["content"]
-    send(type="system", subtype="init", session_id=value("--resume") or "conversation")
+    source = "ANTHROPIC_API_KEY" if KEY else "none"
+    send(type="system", subtype="init", session_id=value("--resume") or "conversation", apiKeySource=source)
     if text.startswith("offline"):
         for attempt in range(1, 5):
             send(type="system", subtype="api_retry", attempt=attempt, error_status=None)
+        continue
+    if text.startswith("only talk"):
+        say({"type": "text", "text": "Hello"})
+        send(type="result", subtype="success", is_error=False, result="", modelUsage={"claude-test": usage})
         continue
     if text.startswith("git "):
         # Through whatever stands for `git` in the path, as a shell would. The
@@ -67,5 +79,4 @@ for line in sys.stdin:
         open("greeting.ts", "w").write(f"export const greeting = '{words}';\n")
     send(type="user", message={"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": not allowed}]})
     say({"type": "text", "text": "The greeting is there." if allowed else answer["message"]})
-    usage = {"inputTokens": 1200, "outputTokens": 340, "cacheReadInputTokens": 8000, "cacheCreationInputTokens": 0}
     send(type="result", subtype="success", is_error=False, result="", modelUsage={"claude-test": usage})

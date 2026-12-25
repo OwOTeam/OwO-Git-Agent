@@ -6,6 +6,7 @@ import { addDays } from '../../lib/calendar';
 import { useQuotaName, useQuotas } from '../../logic/quota';
 import type { UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
+import { Failures } from './Groups';
 import { Breakdown, Totals } from './Sums';
 
 /** Everything about one day: what was asked, what it took, and what was left afterwards. */
@@ -43,11 +44,12 @@ export function Day({ state, from, to }: { state: UsageState; from: string; to: 
           </div>
           {detail.error && <Problem error={detail.error} onRetry={detail.reload} />}
           {detail.loading && <Loading />}
-          {data && (data.usage.total.requests ? <Totals sum={data.usage.total} cached plan={agents} /> : <p>{t('usage.unused_day')}</p>)}
+          {data && (data.usage.total.requests ? <Totals usage={data.usage} cached /> : <p>{t('usage.unused_day')}</p>)}
         </Card>
       </div>
       {data && !agents && <Credit credit={data.credit} />}
       {data && data.usage.total.requests > 0 && <Breakdown usage={data.usage} state={state} />}
+      {data && <Failures usage={data.usage} state={state} />}
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 use owo_git_domain::prices::{PRICES_CHECKED, Price, official_price};
 use owo_git_domain::time::rfc3339;
-use owo_git_domain::usage::{Feature, Sum, Tokens, report};
+use owo_git_domain::usage::{Feature, Paid, Sum, Tokens, Which, report};
 use serde::{Deserialize, Serialize};
 
 use super::Workspace;
@@ -65,6 +65,8 @@ pub struct UsageView {
     pub models: Vec<ModelUsage>,
     pub projects: Vec<ProjectUsage>,
     pub features: Vec<FeatureUsage>,
+    /// Most frequent first.
+    pub failures: Vec<Failures>,
     pub prices_checked: &'static str,
 }
 
@@ -84,6 +86,12 @@ pub struct ModelUsage {
     pub price: Option<Price>,
     /// The user entered this price.
     pub own_price: bool,
+    /// How an agent is paid. `None` if that could not be told.
+    pub paid: Option<Paid>,
+    /// Milliseconds of all requests whose time is known.
+    pub time: Option<u64>,
+    /// Tokens for each second of writing.
+    pub speed: Option<f64>,
     #[serde(flatten)]
     pub sum: Sum,
 }
@@ -96,6 +104,15 @@ pub struct ProjectUsage {
     pub name: Option<String>,
     #[serde(flatten)]
     pub sum: Sum,
+}
+
+/// Requests that ended with the same error.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Failures {
+    pub provider: String,
+    pub model: String,
+    pub code: String,
+    pub requests: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -117,7 +134,8 @@ impl Workspace {
     ) -> Result<Answer> {
         let project = self.project_id(project);
         let mut entry = self.ledger.begin(model, &project, feature);
-        let reply = ask(model, request, progress, &mut entry.bill).await?;
+        let reply = ask(model, request, progress, &mut entry.bill).await;
+        let reply = reply.inspect_err(|error| entry.fail(error.code))?;
         let record = entry.record();
         let source = Source {
             provider: record.provider,
@@ -133,8 +151,8 @@ impl Workspace {
         })
     }
 
-    /// The last days up to today, either of the models or of the agents, whose
-    /// cost is up to a subscription. `offset` is the distance of the clock of the
+    /// The last days up to today, either of the models or of the agents, which
+    /// have accounts of their own. `offset` is the distance of the clock of the
     /// user from UTC, in minutes.
     pub fn usage(&self, days: i64, offset: i64, agents: bool) -> Result<UsageView> {
         check_offset(offset)?;
@@ -158,21 +176,34 @@ impl Workspace {
         records.retain(|record| (record.feature == Feature::Task) == agents);
         let own = |provider: &str, model: &str| self.ledger.own_price(provider, model);
         let sums = report(records, offset, own);
-        let models = sums
-            .models
-            .into_iter()
-            .map(|((provider, model, local), sum)| {
-                let entered = own(&provider, &model);
-                let known = || official_price(&provider, &model, &Tokens::default(), now());
-                ModelUsage {
-                    price: if local { None } else { entered.or_else(known) },
-                    own_price: entered.is_some(),
-                    provider,
-                    model,
-                    local,
-                    sum,
-                }
-            });
+        let models = sums.models.into_iter().map(|(which, (sum, pace))| {
+            let Which {
+                provider,
+                model,
+                local,
+                paid,
+            } = which;
+            let entered = own(&provider, &model);
+            let known = || official_price(&provider, &model, &Tokens::default(), now());
+            ModelUsage {
+                price: if local { None } else { entered.or_else(known) },
+                own_price: entered.is_some(),
+                provider,
+                model,
+                local,
+                paid,
+                time: pace.time,
+                speed: pace.speed(),
+                sum,
+            }
+        });
+        let failures = sums.failures.into_iter();
+        let failures = failures.map(|((provider, model, code), requests)| Failures {
+            provider,
+            model,
+            code,
+            requests,
+        });
         let projects = sums.projects.into_iter().map(|(id, sum)| ProjectUsage {
             name: self.repo(&id).ok().map(|repo| repo.name),
             id,
@@ -193,11 +224,14 @@ impl Workspace {
             features: features
                 .map(|(feature, sum)| FeatureUsage { feature, sum })
                 .collect(),
+            failures: failures.collect(),
             prices_checked: PRICES_CHECKED,
         };
         view.models.sort_by_key(|item| most_first(&item.sum));
         view.projects.sort_by_key(|item| most_first(&item.sum));
         view.features.sort_by_key(|item| most_first(&item.sum));
+        view.failures
+            .sort_by_key(|item| std::cmp::Reverse(item.requests));
         Ok(view)
     }
 

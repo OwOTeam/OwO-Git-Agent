@@ -1,6 +1,7 @@
 //! Claude Code through `claude -p`: one JSON message for each line. It asks
 //! for permission through a tool of this program, not here (ADR-0024).
 
+mod count;
 mod turn;
 
 use std::io::Write;
@@ -11,6 +12,7 @@ use std::time::Duration;
 use owo_git_domain::plan::Window;
 use owo_git_domain::task::Permission;
 use owo_git_domain::time::seconds;
+use owo_git_domain::usage::Paid;
 use serde_json::{Value, json};
 use tempfile::NamedTempFile;
 use tokio::process::Command;
@@ -18,6 +20,7 @@ use tokio::sync::mpsc;
 
 pub use self::turn::subject;
 
+use self::count::Counter;
 use self::turn::Run;
 use super::process::{Pushing, Talking, command, guard};
 use super::{Account, Session, Start};
@@ -54,7 +57,9 @@ pub fn start(start: Start) -> Result<Session> {
     let talking = Talking::start(command)?;
     let (orders, received) = mpsc::channel(8);
     let (sender, events) = mpsc::channel(64);
-    tokio::spawn(Run::default().run(talking, servers, received, sender));
+    let gateway = has_gateway(&start.folder);
+    let counter = Counter::new(start.program, start.folder, gateway);
+    tokio::spawn(Run::new(counter).run(talking, servers, received, sender));
     Ok(Session { orders, events })
 }
 
@@ -112,10 +117,18 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
     Ok(Account {
         signed_in,
         subscription: signed_in && (method == "claude.ai" || !windows.is_empty()),
-        gateway: has_gateway(),
+        gateway: has_gateway(folder),
         windows,
         ..Account::default()
     })
+}
+
+/// How requests without a key are paid. A token or a cloud can stand behind it
+/// as well, and then nobody knows what they cost.
+async fn paid_by_login(program: &Path, folder: &Path) -> Option<Paid> {
+    let status = lines(program, folder, &["auth", "status", "--json"]).await;
+    let status: Value = serde_json::from_str(&status.ok()?).ok()?;
+    (status["authMethod"] == "claude.ai").then_some(Paid::Plan)
 }
 
 async fn lines(program: &Path, folder: &Path, args: &[&str]) -> Result<String> {
@@ -136,22 +149,26 @@ async fn lines(program: &Path, folder: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// The settings of the user name another address. Only whether there is one
-/// is of interest, never the key next to it.
-fn has_gateway() -> bool {
+/// The settings of the user or of the project name another address. Only
+/// whether there is one is of interest, never the key next to it.
+fn has_gateway(folder: &Path) -> bool {
     const NAME: &str = "ANTHROPIC_BASE_URL";
     if std::env::var_os(NAME).is_some() {
         return true;
     }
-    let folder = std::env::var_os("CLAUDE_CONFIG_DIR").map(std::path::PathBuf::from);
-    let own = directories::BaseDirs::new().map(|folders| folders.home_dir().join(".claude"));
-    let text = folder
-        .or(own)
-        .and_then(|folder| std::fs::read(folder.join("settings.json")).ok());
-    let settings: Value = text
-        .and_then(|text| serde_json::from_slice(&text).ok())
-        .unwrap_or_default();
-    settings["env"][NAME].is_string()
+    let own = std::env::var_os("CLAUDE_CONFIG_DIR").map(std::path::PathBuf::from);
+    let home = || directories::BaseDirs::new().map(|all| all.home_dir().join(".claude"));
+    let project = folder.join(".claude");
+    let files = [
+        own.or_else(home).map(|own| own.join("settings.json")),
+        Some(project.join("settings.json")),
+        Some(project.join("settings.local.json")),
+    ];
+    files.into_iter().flatten().any(|file| {
+        let text = std::fs::read(file).unwrap_or_default();
+        let settings: Value = serde_json::from_slice(&text).unwrap_or_default();
+        settings["env"][NAME].is_string()
+    })
 }
 
 fn windows(limits: &Value) -> Vec<Window> {
@@ -177,6 +194,18 @@ fn windows(limits: &Value) -> Vec<Window> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_project_can_name_another_address() {
+        let folder = tempfile::tempdir().unwrap();
+        let before = has_gateway(folder.path());
+        std::fs::create_dir(folder.path().join(".claude")).unwrap();
+        let settings = json!({ "env": { "ANTHROPIC_BASE_URL": "https://example.com" } });
+        let file = folder.path().join(".claude/settings.local.json");
+        std::fs::write(file, settings.to_string()).unwrap();
+        // The computer that runs this may have one of its own.
+        assert!(has_gateway(folder.path()), "{before}");
+    }
 
     #[test]
     fn reads_the_limits_of_a_subscription() {

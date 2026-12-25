@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canChat, costKind, isPassedOn, priceOf, readPrice, runsWhere } from '../src/lib/usage';
+import { canChat, costKind, isAllPlan, isPassedOn, priceOf, readPrice, runsWhere, timeText } from '../src/lib/usage';
 
 const sum = { requests: 1, input: 10, cached: 0, output: 5, cost: 7, unpriced: 0 };
 
@@ -16,6 +16,23 @@ describe('usage', () => {
     expect(costKind({ ...sum, unpriced: 1 })).toBe('unknown');
     expect(costKind({ ...sum, requests: 3, unpriced: 1 })).toBe('part');
     expect(costKind(sum, true)).toBe('local');
+    // What is known costs nothing, so "at least" would say nothing.
+    expect(costKind({ ...sum, requests: 3, unpriced: 1, cost: 0 })).toBe('unknown');
+  });
+
+  it('says that a subscription pays only if it pays for everything', () => {
+    const model = (paid: 'plan' | 'key' | null) =>
+      ({ ...sum, provider: 'codex', model: 'm', local: false, price: null, own_price: false, paid, time: null, speed: null }) as const;
+    expect(isAllPlan([model('plan'), model('plan')])).toBe(true);
+    expect(isAllPlan([model('plan'), model(null)])).toBe(false);
+    expect(isAllPlan([model('key')])).toBe(false);
+    expect(isAllPlan([])).toBe(false);
+  });
+
+  it('writes how long something took', () => {
+    const texts = [400, 9940, 12_300, 59_700, 125_000, 3_599_800, 11_100_000].map((time) => timeText(time, 'en'));
+    expect(texts).toEqual(['0.4 sec', '9.9 sec', '12 sec', '1 min', '2 min 5 sec', '1 hr', '3 hr 5 min']);
+    expect(timeText(125_000, 'zh-CN')).toBe('2分钟 5秒');
   });
 
   it('offers only models that can answer', () => {

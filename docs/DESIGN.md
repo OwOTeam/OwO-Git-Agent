@@ -142,6 +142,7 @@
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx`、`TreeMap.tsx`、`SharedMap.tsx`、`FreeMap.tsx`、`TalkTimeline.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`timeline.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
+| FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -574,7 +575,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 取舍见 ADR-0019。
 
-- 每个到达模型的请求记一行：时间、项目、提供商、模型、功能、token 数、当时的费用。没有任何内容。失败、被截断和中途停止的也记，因为服务商照样收费；连接不上或被拒绝的不记。
+- 每个到达模型的请求记一行：时间、项目、提供商、模型、功能、token 数、当时的费用。没有任何内容。失败、被截断和中途停止的也记，因为服务商照样收费；连接不上或被拒绝的另外计数，不进次数和费用，见 5.71。
 - 写记录的是 `Entry` 的 `Drop`，相当于 Go 的 `defer`，所以关掉窗口时也不会漏。写不进去只记日志，不影响回答。
 - 金额是整数，单位是十亿分之一美元。每百万 token 2 美元就是每个 token 2000。相加不会有误差。
 - 三种接口对“输入”的定义不同，先统一再保存：Claude 的 `input_tokens` 不含缓存，OpenAI 和 DeepSeek 的包含缓存。
@@ -590,7 +591,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - 53 周，一周一列，从周一开始，到今天为止。日历只看一年，下面的 7 天到一年的合计是另一次查询；选中一天时，那天的明细代替合计。
 - 颜色按名次分四档，不按金额的比例：有一天特别贵时，其他日子仍然分得出多少。用过但免费或算不出费用的日子算最浅一档，不会显示成没用过。
-- 上方可以换成智能体的用量。它们用订阅，所以只有 token，没有费用和额度。
+- 上方可以换成智能体的用量，默认按 token 显示。有用 API 密钥付费的记录时，也能换成费用，见 5.71。智能体没有额度那一栏。
 - 颜色只有一种，两套界面、深浅色各定一个终点（`--p-heat-high`），中间的由 CSS 混合；相邻两档的距离（OKLab）不小于 11。准确的数字在提示和明细里。
 - 整张日历是一个可以聚焦的控件：方向键移动，回车查看。格子很小，所以明细里另有“前一天”“后一天”。放不下一年时格子变大，在自己的区域里左右滚动，先显示最近几周。
 - 额度的变化来自 `credit/<年-月>.jsonl`：每次查到余额就记一行，没有变化时最多每小时一行。用掉和充值分开加，中途充值不会互相抵消。换了密钥时记一行空的，因为之后可能是另一个账号，两个余额不能相减。只和前一天之内的余额比较，隔了几天才查到的变化不算在一天头上。
@@ -711,7 +712,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 订阅是一段时间里的百分比，会自己恢复，所以和余额（5.34）分开。Codex 来自 `account/rateLimits/read`；Claude Code 来自 `/usage` 附带的数据，它还没有用真实的订阅验证过。
 - 查询要启动那两个程序，所以只在打开设置、或在这里用过任务之后才查，最多 10 分钟一次。在终端里换了账号的，点订阅列表下面的“重新查询”。
 - **是哪种订阅**：Codex 的 `account/read` 给出 `planType`，`lib/plans.ts` 换成人们熟悉的名称，不认识的不显示。Claude Code 没有接。
-- 任务的用量记在同一个账本里，`feature` 是 `task`，没有费用。统计时和 API 分开。
+- 任务的用量记在同一个账本里，`feature` 是 `task`。统计时和 API 分开。用订阅还是 API 密钥付的，见 5.71。
 - **不重复算**：Codex 每次更新限额时会把上一次的用量再报一遍，新一轮刚开始时也会，所以只算累计值（`total`）的差。累计值跟着对话走，存在任务的 `counted` 里，下一轮接着用。Claude Code 的累计值从进程启动时算起，而每一轮都是新进程。
 
 ### 5.43 预演智能体的 Git 操作（FR-75）
@@ -1397,6 +1398,37 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
   - 侧边栏里排在主项目正下方，往里缩一点，写着“属于 …”。分组和置顶都跟着主项目，所以设置和右键菜单里没有这两项。搜索时主项目不在结果里，它就单独显示。
   - 还在列表里的子模块，不能从主项目里移除，它所在的工作目录也不能删除（`tree_listed`）：没有人会想到，在一个项目里点移除，另一个项目的文件夹就没了。
   - 入口有四个：子模块列表、“里面的文件改了”的说明、冲突，以及推送前的提醒。最后一个会先关掉推送的询问，什么都不推送。
+
+### 5.71 本地模型、失败的请求和智能体的付费方式（FR-107）
+
+**本地模型**
+
+- 在“用量”里单独一组，写明请求次数、token、用时和速度。没有用过时写“还没有用过”。
+- 每个请求记下总用时（`time`）和从第一个字到结束的时间（`writing`），单位是毫秒。速度等于收到的 token 除以 `writing`：读题的快慢取决于问题多长，算进去就没法比较。模型的思考算在内，因为它也是逐字写出来的。
+- `writing` 不到 50 毫秒的不算速度：那是服务一次交出了整段回答。
+- 旧记录没有这两个时间，写“没有记下用时”。
+
+**失败的请求**
+
+- 记下错误码（`failed`），按提供商、模型和原因合计，显示时用错误码自己的译文。用户自己停止的不是失败。
+- 没有到达模型的（`reached` 为假）不进任何合计。到达以后才失败的可能照样收费，所以次数和费用里都有。
+
+**智能体的付费方式**（2026-12-25 核对两边的官方文档和 Codex 0.169.0 的源码）
+
+| | 订阅 | API 密钥 | 未知 |
+| --- | --- | --- | --- |
+| Claude Code | 第一条消息的 `apiKeySource` 是 `none`，并且 `claude auth status` 的 `authMethod` 是 `claude.ai` | `apiKeySource` 是 `ANTHROPIC_API_KEY`、`apiKeyHelper` 或 `/login managed key` | 其他值；令牌登录；请求发给别的地址或云平台 |
+| Codex | `account/read` 的 `type` 是 `chatgpt` | `type` 是 `apiKey` | 其他值；`modelProvider` 不是 `openai`；设置了 `openai_base_url` |
+
+- **订阅**的费用记 0，**密钥**的记估算的费用，**未知**的费用也是未知，绝不当作免费。旧版本的记录没有付费方式，所以是未知。
+- Claude Code 的费用用它自己给的 `costUSD`：一轮里有很多请求，只有它知道每个请求有多长、该按哪一档收费。它说不认识价格（`costBasis` 为 `unknown`）时是未知。
+- Codex 不给费用，按官方价格表算。快速通道等另有价格，子智能体用的模型不清楚，这两种都是未知。
+- 问不出付费方式不影响任务。Claude Code 的登录方式和任务同时查询，一轮结束时最多再等 5 秒。
+
+已知的限制：
+
+- 订阅用完以后按量付费的部分，两边都没有逐次说明，所以仍显示为订阅。界面上写明了。
+- 在终端里接着用同一个对话时，那部分用量会算进下一轮，两边都分不开。
 
 ## 6. 数据
 

@@ -7,6 +7,7 @@ use common::TestRepo;
 use common::server::FakeServer;
 use owo_git_domain::model::{Language, ModelChoice, Settings};
 use owo_git_domain::prices::Price;
+use owo_git_domain::time::rfc3339;
 use owo_git_domain::usage::{Feature, Tokens};
 use owo_git_engine::ai::{Connection, connect, find_provider};
 use owo_git_engine::ledger::{Ledger, now};
@@ -114,6 +115,7 @@ async fn every_provider_reports_its_usage_in_its_own_way() {
         assert_eq!(records[0].feature, Feature::Test);
         // The stand-in runs on this computer.
         assert_eq!((records[0].local, records[0].cost), (true, Some(0)));
+        assert!(records[0].time >= records[0].writing && records[0].writing.is_some());
     }
 }
 
@@ -139,6 +141,23 @@ async fn failed_and_stopped_requests_are_counted_when_they_reached_the_model() {
     assert_eq!(error.code, "ai_bad_request");
     assert!(server.last_request().1.get("stream_options").is_none());
     assert_eq!(workspace.usage(1, 0, false).unwrap().total.requests, 1);
+    // Nobody is there at all.
+    use_provider(&workspace, "ollama", "http://127.0.0.1:9", "large").await;
+    for _ in 0..2 {
+        let error = workspace.test_provider("ollama").await.unwrap_err();
+        assert_eq!(error.code, "ai_unreachable");
+    }
+    let usage = workspace.usage(1, 0, false).unwrap();
+    assert_eq!((usage.total.requests, usage.total.unpriced), (1, 0));
+    let failures = usage.failures.iter().map(|it| (&*it.code, it.requests));
+    assert_eq!(
+        failures.collect::<Vec<_>>(),
+        [
+            ("ai_unreachable", 2),
+            ("ai_bad_request", 1),
+            ("ai_reply_cut", 1)
+        ]
+    );
 
     // The user closed the window: nobody receives the progress.
     let text = json!({ "choices": [{ "delta": { "content": "half" } }] });
@@ -154,6 +173,38 @@ async fn failed_and_stopped_requests_are_counted_when_they_reached_the_model() {
     let usage = workspace.usage(1, 0, false).unwrap();
     assert_eq!(usage.total.requests, 2);
     assert_eq!(usage.projects.len(), 2);
+    // To stop is no failure.
+    assert_eq!(usage.failures.len(), 3);
+}
+
+#[tokio::test]
+async fn reads_what_earlier_versions_wrote() {
+    let folder = tempfile::tempdir().unwrap();
+    let old = json!({ "at": now() - 60, "project": "", "provider": "ollama", "model": "small",
+        "local": true, "feature": "chat", "cost": 0,
+        "tokens": { "input": 10, "cached": 0, "cache_write": 0, "output": 5 } });
+    let mut new = old.clone();
+    new["time"] = json!(3000);
+    new["writing"] = json!(2000);
+    let mut refused = old.clone();
+    refused["tokens"] = Value::Null;
+    refused["failed"] = json!("ai_unreachable");
+    refused["reached"] = json!(false);
+    std::fs::create_dir(folder.path().join("usage")).unwrap();
+    for line in [old, new, refused] {
+        let month = &rfc3339(line["at"].as_i64().unwrap())[..7];
+        let file = folder.path().join(format!("usage/{month}.jsonl"));
+        let before = std::fs::read_to_string(&file).unwrap_or_default();
+        std::fs::write(file, format!("{before}{line}\n")).unwrap();
+    }
+    let workspace = Workspace::open(Home::isolated_in(folder.path())).unwrap();
+    let usage = workspace.usage(2, 0, false).unwrap();
+    let [model] = &usage.models[..] else {
+        panic!("{:?}", usage.models)
+    };
+    assert_eq!((model.sum.requests, model.time), (2, Some(3000)));
+    assert_eq!(model.speed, Some(2.5));
+    assert_eq!(usage.failures.len(), 1);
 }
 
 #[tokio::test]

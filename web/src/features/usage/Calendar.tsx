@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Po
 import type { Usage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { addDays, calendarDays, dayForKey, monthMarks, type CalendarDay, type Measure } from '../../lib/calendar';
+import { costKind } from '../../lib/usage';
 import { useKit } from '../../parts/kit';
 
 interface Props {
@@ -149,8 +150,9 @@ function About({ item, measure }: { item: CalendarDay; measure: Measure }) {
   const amount = () => {
     if (!sum) return t('usage.unused_day');
     if (measure === 'tokens') return t('usage.tokens', { count: value, number: compact(value) });
-    if (sum.unpriced === sum.requests) return t('usage.unknown');
-    if (sum.unpriced) return t('usage.at_least', { cost: money(sum.cost) });
+    const kind = costKind(sum);
+    if (kind === 'unknown') return t('usage.unknown');
+    if (kind === 'part') return t('usage.at_least', { cost: money(sum.cost) });
     return sum.cost ? money(sum.cost) : t('usage.free');
   };
   return (

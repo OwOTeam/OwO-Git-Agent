@@ -2,7 +2,7 @@
 
 import type { Step, Unpushed } from './submodules';
 import type { Agent, FileChange } from './types';
-import type { Tokens } from './moreTypes';
+import type { Tokens } from './usageTypes';
 import type { SecretKind } from './secrets';
 
 export type TaskPermission = 'plan' | 'manual' | 'auto' | 'full';

@@ -25,6 +25,7 @@ pub async fn start(start: Start) -> Result<Session> {
     let mut command = command(&start.program, &start.folder, &start.pushing);
     guard(&mut command, &start);
     let mut server = Server::open(command).await?;
+    let paid = count::paid(&mut server).await;
     let mut params = settings(&start);
     let method = match &start.resume {
         Some(thread) => {
@@ -39,8 +40,8 @@ pub async fn start(start: Start) -> Result<Session> {
     if thread.is_empty() {
         return Err(EngineError::new("agent_failed", "no conversation"));
     }
-    let model = answer["model"].as_str().unwrap_or_default();
-    let run = Run::new(thread, Counter::new(thread, model, start.counted));
+    let counter = Counter::new(thread, &answer, paid, start.counted);
+    let run = Run::new(thread, counter);
     let (orders, received) = mpsc::channel(8);
     let (sender, events) = mpsc::channel(64);
     tokio::spawn(run.run(server, received, sender));

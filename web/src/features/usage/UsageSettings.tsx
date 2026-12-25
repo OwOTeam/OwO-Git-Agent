@@ -9,6 +9,7 @@ import { Day } from './Day';
 import { PriceWindow } from './PriceWindow';
 import { Plans } from './Plans';
 import { Quotas } from './Quotas';
+import { Failures } from './Groups';
 import { Breakdown, Totals } from './Sums';
 import './usage.css';
 
@@ -32,7 +33,7 @@ export function UsageSettings() {
       {year.data && (
         <Card title={t('usage.calendar')}>
           {/* Nobody pays for single requests with a plan. */}
-          {!agents && (
+          {state.canMeasure && (
             <Views
               label={t('people.measure')}
               value={measure}
@@ -63,11 +64,12 @@ export function UsageSettings() {
           {data && data.total.requests > 0 && (
             <>
               <Card>
-                <Totals sum={data.total} plan={agents} />
+                <Totals usage={data} />
               </Card>
               <Breakdown usage={data} state={state} />
             </>
           )}
+          {data && <Failures usage={data} state={state} />}
         </>
       )}
       {data && (

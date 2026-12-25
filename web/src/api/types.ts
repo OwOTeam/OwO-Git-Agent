@@ -380,4 +380,5 @@ export type * from './wiki';
 
 export * from './chatTypes';
 export * from './moreTypes';
+export * from './usageTypes';
 export type * from './work';

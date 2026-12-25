@@ -2,31 +2,26 @@ import { Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ModelUsage, Usage, UsageSum } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { costKind, perMillion } from '../../lib/usage';
+import { costKind, isAllPlan, perMillion } from '../../lib/usage';
 import type { UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
+import { LocalModels, PaidTag, Tokens } from './Groups';
 
 /** `$1.20`, or why there is no number. */
-function Cost({ sum, local }: { sum: UsageSum; local?: boolean }) {
+function Cost({ sum }: { sum: UsageSum }) {
   const { t, money } = useI18n();
-  const kind = costKind(sum, local);
-  if (kind === 'local') return <>{t('usage.free')}</>;
+  const kind = costKind(sum);
   if (kind === 'unknown') return <>{t('usage.unknown')}</>;
   return <>{kind === 'part' ? t('usage.at_least', { cost: money(sum.cost) }) : money(sum.cost)}</>;
 }
 
-function Tokens({ sum }: { sum: UsageSum }) {
-  const { t, compact } = useI18n();
-  const count = sum.input + sum.output;
-  return <>{t('usage.tokens', { count, number: compact(count) })}</>;
-}
-
-/** `cached` also tells how much of the input was cheaper. With a `plan`, nothing has a price. */
-export function Totals({ sum, cached, plan }: { sum: UsageSum; cached?: boolean; plan?: boolean }) {
+/** `cached` also tells how much of the input was cheaper. */
+export function Totals({ usage, cached }: { usage: Usage; cached?: boolean }) {
   const { t, number, compact } = useI18n();
   const { names } = useKit();
+  const sum = usage.total;
   const facts: [string, ReactNode, string?][] = [
-    ...(plan ? [] : ([['cost', <Cost key="cost" sum={sum} />]] as [string, ReactNode][])),
+    ['cost', isAllPlan(usage.models) ? t('usage.by_plan') : <Cost key="cost" sum={sum} />],
     ['requests', number(sum.requests)],
     ['input', compact(sum.input), number(sum.input)],
     ...(cached ? ([['cached', compact(sum.cached), number(sum.cached)]] as [string, ReactNode, string][]) : []),
@@ -49,22 +44,23 @@ export function Breakdown({ usage, state }: { usage: Usage; state: UsageState })
   const { t } = useI18n();
   const { IconButton, Note, Tag } = useKit();
   const { agents, edit, nameOf } = state;
+  const { unpriced } = usage.total;
+  const models = usage.models.filter(({ local }) => !local);
   return (
     <>
-      {!agents && usage.total.unpriced > 0 && <Note>{t('usage.unpriced', { count: usage.total.unpriced })}</Note>}
+      {unpriced > 0 && <Note>{t(agents ? 'usage.agents_unpriced' : 'usage.unpriced', { count: unpriced })}</Note>}
       <List
         title={t(agents ? 'usage.agents' : 'usage.models')}
-        plan={agents}
-        items={usage.models.map((item) => ({
-          key: `${item.provider} ${item.model} ${item.local}`,
+        items={models.map((item) => ({
+          key: `${item.provider} ${item.model} ${item.paid}`,
           name: item.model,
           more: nameOf(item.provider),
           sum: item,
-          local: item.local,
-          price: !item.local && !agents && <PriceText item={item} />,
-          mark: item.own_price && !item.local && <Tag>{t('usage.own_price')}</Tag>,
+          tokens: item.paid === 'plan',
+          price: !agents && <PriceText item={item} />,
+          mark: agents ? <PaidTag paid={item.paid} /> : item.own_price && <Tag>{t('usage.own_price')}</Tag>,
           // Nobody pays for single requests with a plan.
-          action: !item.local && !agents && item.provider !== 'chatgpt' && (
+          action: !agents && item.provider !== 'chatgpt' && (
             <IconButton
               icon={Pencil}
               label={t('usage.change_price', { model: item.model })}
@@ -73,13 +69,14 @@ export function Breakdown({ usage, state }: { usage: Usage; state: UsageState })
           ),
         }))}
       />
+      {!agents && <LocalModels usage={usage} state={state} />}
       <List
         title={t('usage.projects')}
-        plan={agents}
         items={usage.projects.map((item) => ({
           key: item.id,
           name: item.name ?? t(item.id ? 'usage.removed_project' : 'usage.no_project'),
           sum: item,
+          tokens: agents,
         }))}
       />
       {!agents && (
@@ -101,20 +98,22 @@ interface Item {
   name: string;
   more?: string;
   sum: UsageSum;
-  local?: boolean;
+  /** Shows them instead of the cost. */
+  tokens?: boolean;
   price?: ReactNode;
   mark?: ReactNode;
   action?: ReactNode;
 }
 
-function List({ title, items, plan }: { title: string; items: Item[]; plan?: boolean }) {
+function List({ title, items }: { title: string; items: Item[] }) {
   const { t, number, compact } = useI18n();
   const { Card, names } = useKit();
+  if (!items.length) return null;
   return (
     <Card title={title}>
       <ul className="usage-list" aria-label={title}>
-        {items.map(({ key, name, more, sum, local, price, mark, action }) => (
-          <li key={key}>
+        {items.map(({ key, name, more, sum, tokens, price, mark, action }) => (
+          <li key={key} data-marked={mark ? '' : undefined}>
             <span className="usage-list__text">
               <span className="usage-list__name">
                 <strong>{name}</strong>
@@ -127,9 +126,7 @@ function List({ title, items, plan }: { title: string; items: Item[]; plan?: boo
               </span>
               {price}
             </span>
-            <strong className="usage-list__cost">
-              {plan ? <Tokens sum={sum} /> : <Cost sum={sum} local={local} />}
-            </strong>
+            <strong className="usage-list__cost">{tokens ? <Tokens sum={sum} /> : <Cost sum={sum} />}</strong>
             {action}
           </li>
         ))}

@@ -20544,6 +20544,7 @@
      "models",
      "projects",
      "features",
+     "failures",
      "prices_checked"
     ],
     "properties": {
@@ -20616,6 +20617,9 @@
         "local",
         "price",
         "own_price",
+        "paid",
+        "time",
+        "speed",
         "requests",
         "input",
         "cached",
@@ -20645,6 +20649,33 @@
         },
         "own_price": {
          "type": "boolean"
+        },
+        "paid": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "enum": [
+          "plan",
+          "key",
+          null
+         ],
+         "description": "How an agent is paid: with its subscription or an API key. Null if that could not be told, and for models"
+        },
+        "time": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0,
+         "description": "Milliseconds of all requests whose time is known"
+        },
+        "speed": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "description": "Tokens for each second of writing"
         },
         "requests": {
          "type": "integer",
@@ -20787,6 +20818,36 @@
          "type": "integer",
          "minimum": 0,
          "description": "Requests that are missing in `cost`"
+        }
+       }
+      }
+     },
+     "failures": {
+      "type": "array",
+      "description": "Requests that ended with an error, most frequent first. Those that never reached the model are in none of the sums",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "provider",
+        "model",
+        "code",
+        "requests"
+       ],
+       "properties": {
+        "provider": {
+         "type": "string"
+        },
+        "model": {
+         "type": "string"
+        },
+        "code": {
+         "type": "string",
+         "description": "Code of the error"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 1
         }
        }
       }

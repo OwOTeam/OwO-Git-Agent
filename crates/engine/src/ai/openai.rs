@@ -134,7 +134,10 @@ impl LanguageModel for OpenAi {
                 bill.tokens = Some(tokens);
             }
             match event["type"].as_str().unwrap_or_default() {
+                // Its thoughts are the first item, if there are any.
+                "response.output_item.added" => bill.begin(),
                 "response.output_text.delta" => {
+                    bill.begin();
                     let text = event["delta"].as_str().unwrap_or_default().to_owned();
                     reply.push_str(&text);
                     report(progress, Progress::Text { text }).await?;

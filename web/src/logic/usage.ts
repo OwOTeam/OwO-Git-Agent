@@ -14,7 +14,7 @@ export function useUsage() {
   const [editing, edit] = useState<ModelUsage | null>(null);
   const [day, choose] = useState<string | null>(null);
   const offset = -new Date().getTimezoneOffset();
-  /** Either the models with a key, or the agents with their subscriptions. */
+  /** Either the models that are asked here, or the agents, which have accounts of their own. */
   const [agents, setAgents] = useState(false);
   const load = (days: number) => api.get<Usage>('/usage', { days, offset, agents });
   const usage = useResource(`usage:${period}:${agents}`, () => load(period), 60_000);
@@ -22,6 +22,7 @@ export function useUsage() {
   const loadDay = () => api.get<UsageDay>('/usage/day', { day: day!, offset, agents });
   const detail = useResource(day && `usage:${day}:${agents}`, loadDay, 60_000);
   const providers = useResource('providers', () => api.get<Provider[]>('/providers'));
+  const priced = Boolean(year.data?.total.cost);
   return {
     period,
     setPeriod,
@@ -33,8 +34,11 @@ export function useUsage() {
     day,
     choose,
     detail,
-    /** Models on this computer cost nothing, so there is only their work to show. */
-    measure: agents ? ('tokens' as const) : (measure ?? (year.data?.total.cost ? 'cost' : 'tokens')),
+    /** Models on this computer and subscriptions cost nothing, so there is only their work to show. */
+    canMeasure: !agents || priced,
+    measure: agents && !priced ? ('tokens' as const) : (measure ?? (priced && !agents ? 'cost' : 'tokens')),
+    /** A model on this computer was used in the last year. */
+    knowsLocal: Boolean(year.data?.models.some(({ local }) => local)),
     setMeasure,
     editing,
     edit,

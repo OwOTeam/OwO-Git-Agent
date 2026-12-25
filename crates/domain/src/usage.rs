@@ -2,6 +2,7 @@
 //! see `prices`.
 
 use std::collections::BTreeMap;
+use std::ops::AddAssign;
 
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +47,15 @@ impl Tokens {
     }
 }
 
+impl AddAssign for Tokens {
+    fn add_assign(&mut self, more: Tokens) {
+        self.input += more.input;
+        self.cached += more.cached;
+        self.cache_write += more.cache_write;
+        self.output += more.output;
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Feature {
@@ -58,8 +68,19 @@ pub enum Feature {
     Rewrite,
     /// "Save and test" in the settings.
     Test,
-    /// Handed to an agent. What it costs is up to the subscription.
+    /// Handed to an agent, which has an account of its own.
     Task,
+}
+
+/// How an agent is paid. Without a value, it could not be told, which is not
+/// the same as free.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Paid {
+    /// Part of a subscription, so a request costs nothing more.
+    Plan,
+    /// With a key for an API: each request is charged.
+    Key,
 }
 
 /// The only key of most providers. Records without a key are from the time
@@ -74,7 +95,16 @@ fn is_main_key(key: &String) -> bool {
     key == MAIN_KEY
 }
 
-/// One request that reached a model. Nothing of its content.
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(value: &bool) -> bool {
+    *value
+}
+
+/// One request to a model. Nothing of its content. Later fields are optional,
+/// so that the files of earlier versions stay readable.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     /// Seconds since 1970.
@@ -93,6 +123,22 @@ pub struct Record {
     pub tokens: Option<Tokens>,
     /// At the price of that moment. `None` if it was not known.
     pub cost: Option<u64>,
+    /// Only for agents.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paid: Option<Paid>,
+    /// Milliseconds until the answer was complete.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<u64>,
+    /// The part of it after the first piece of the answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub writing: Option<u64>,
+    /// Code of the error it ended with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<String>,
+    /// The model began to work, so it may have cost something. Earlier versions
+    /// wrote nothing down otherwise.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub reached: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -118,16 +164,64 @@ impl Sum {
     }
 }
 
+/// Milliseconds. Below, the answer came in one piece, which says nothing about
+/// how fast it was written.
+const LEAST_WRITING: u64 = 50;
+
+/// How long a model took, as far as it is known.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Pace {
+    /// Milliseconds of all requests together.
+    pub time: Option<u64>,
+    /// What was written, and the milliseconds that took. Both only of requests
+    /// where both are known.
+    written: u64,
+    writing: u64,
+}
+
+impl Pace {
+    fn add(&mut self, record: &Record) {
+        if let Some(time) = record.time {
+            self.time = Some(self.time.unwrap_or(0) + time);
+        }
+        if let (Some(tokens), Some(writing)) = (record.tokens, record.writing)
+            && writing >= LEAST_WRITING
+        {
+            self.written += tokens.output;
+            self.writing += writing;
+        }
+    }
+
+    /// Tokens for each second of writing. Reading the question does not count:
+    /// that depends on its length.
+    pub fn speed(&self) -> Option<f64> {
+        let tenths = (self.written * 10_000).checked_div(self.writing)?;
+        (tenths > 0).then_some(tenths as f64 / 10.0)
+    }
+}
+
+/// What belongs together in the list of models.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Which {
+    pub provider: String,
+    pub model: String,
+    /// Runs here or in the own network.
+    pub local: bool,
+    pub paid: Option<Paid>,
+}
+
 /// The same requests, added up in several ways.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Report {
     pub total: Sum,
     /// By day, such as `2026-12-24`.
     pub days: BTreeMap<String, Sum>,
-    /// By provider, model, and whether it runs here.
-    pub models: BTreeMap<(String, String, bool), Sum>,
+    pub models: BTreeMap<Which, (Sum, Pace)>,
     pub projects: BTreeMap<String, Sum>,
     pub features: BTreeMap<Feature, Sum>,
+    /// How often requests failed, by provider, model and code. Those that did
+    /// not reach the model are in none of the sums above.
+    pub failures: BTreeMap<(String, String, String), u64>,
 }
 
 /// `offset` is the distance of the clock of the user from UTC in minutes. A
@@ -139,17 +233,31 @@ pub fn report(
 ) -> Report {
     let mut report = Report::default();
     for record in records {
+        if let Some(code) = &record.failed {
+            let which = (record.provider.clone(), record.model.clone(), code.clone());
+            *report.failures.entry(which).or_default() += 1;
+        }
+        if !record.reached {
+            continue;
+        }
         let cost = record.cost.or_else(|| {
             let price = later(&record.provider, &record.model)?;
             Some(price.cost(&record.tokens?))
         });
         let tokens = record.tokens.unwrap_or_default();
         let day = rfc3339(record.at + offset * 60)[..10].to_owned();
-        let model = (record.provider, record.model, record.local);
+        let which = Which {
+            provider: record.provider.clone(),
+            model: record.model.clone(),
+            local: record.local,
+            paid: record.paid,
+        };
+        let (of_model, pace) = report.models.entry(which).or_default();
+        pace.add(&record);
         for sum in [
             &mut report.total,
             report.days.entry(day).or_default(),
-            report.models.entry(model).or_default(),
+            of_model,
             report.projects.entry(record.project).or_default(),
             report.features.entry(record.feature).or_default(),
         ] {
@@ -160,53 +268,4 @@ pub fn report(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// 2026-12-24, a Thursday, at midnight UTC.
-    const THURSDAY: i64 = 1_798_070_400;
-
-    #[test]
-    fn adds_up_by_day_model_project_and_feature() {
-        let record = |at, project: &str, model: &str, cost| Record {
-            at,
-            project: project.to_owned(),
-            key: main_key(),
-            provider: "custom".to_owned(),
-            model: model.to_owned(),
-            local: false,
-            feature: Feature::Chat,
-            tokens: Some(Tokens {
-                input: 10,
-                cached: 5,
-                cache_write: 0,
-                output: 2,
-            }),
-            cost,
-        };
-        let records = [
-            record(THURSDAY - 10, "a", "one", Some(7)),
-            record(THURSDAY + 10, "a", "two", None),
-            record(THURSDAY + 20, "b", "three", None),
-        ];
-        let later = |_: &str, model: &str| {
-            (model == "two").then_some(Price {
-                input: 1,
-                output: 100,
-                ..Price::FREE
-            })
-        };
-        let utc = report(records.clone(), 0, later);
-        assert_eq!(
-            (utc.total.requests, utc.total.input, utc.total.cached),
-            (3, 45, 15)
-        );
-        assert_eq!((utc.total.cost, utc.total.unpriced), (7 + 210, 1));
-        assert_eq!(utc.days.len(), 2);
-        assert_eq!(utc.projects["a"].requests, 2);
-        assert_eq!(utc.features[&Feature::Chat].requests, 3);
-        // For somebody one hour east, all of it was on the same day.
-        let berlin = report(records, 60, later);
-        assert_eq!(berlin.days.keys().collect::<Vec<_>>(), ["2026-12-24"]);
-    }
-}
+mod tests;

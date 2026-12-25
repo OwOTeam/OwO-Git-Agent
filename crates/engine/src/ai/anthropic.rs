@@ -2,8 +2,9 @@
 
 use anthropic::types::beta::messages::{
     BetaCacheControl, BetaContentBlock, BetaContentBlockParam, BetaEffortLevel, BetaFallbacksParam,
-    BetaJsonOutputFormat, BetaMessageParam, BetaOutputConfig, BetaStopReason, BetaTool,
-    BetaToolInputSchema, BetaToolResultBlockParam, BetaUsage, MessageCreateParams,
+    BetaJsonOutputFormat, BetaMessageParam, BetaMessageStreamEvent, BetaOutputConfig,
+    BetaStopReason, BetaTool, BetaToolInputSchema, BetaToolResultBlockParam, BetaUsage,
+    MessageCreateParams,
 };
 use anthropic::types::models::ModelListParams;
 use anthropic::{ApiErrorKind, CallError, Client, StreamError};
@@ -145,6 +146,9 @@ impl LanguageModel for Anthropic {
         bill.reached = true;
         report(progress, Progress::Thinking).await?;
         while let Some(event) = stream.try_next().await.map_err(stream_error)? {
+            if matches!(event, BetaMessageStreamEvent::ContentBlockStart(_)) {
+                bill.begin();
+            }
             if let Some(text) = event.text_delta() {
                 let text = text.to_owned();
                 report(progress, Progress::Text { text }).await?;

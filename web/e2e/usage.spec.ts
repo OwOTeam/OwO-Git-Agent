@@ -1,60 +1,11 @@
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, colourOf } from './checks';
-import { call, expect, open, test, useModel, type World } from './world';
+import { dayAgo, earlier, openUsage, start } from './spent';
+import { call, expect, test, useModel, type World } from './world';
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
-const DAY = 24 * 60 * 60;
-
-/** A day as the calendar names it. Days begin at midnight here, not in London:
- * shortly after midnight, that is not the same day. */
-const dayAgo = (back: number) => new Date(Date.now() - back * DAY * 1000).toLocaleDateString('sv');
-
-/** What an earlier month could look like, written as the program writes it. */
-function earlier(world: World, project: string) {
-  const now = Math.floor(Date.now() / 1000);
-  const line = (
-    days: number,
-    provider: string,
-    model: string,
-    feature: string,
-    input: number,
-    cost: number | null,
-  ) => ({
-    at: now - days * DAY,
-    project: feature === 'test' ? '' : project,
-    provider,
-    model,
-    local: provider === 'ollama',
-    feature,
-    tokens: { input, cached: input * 2, cache_write: 0, output: 900 },
-    cost,
-  });
-  const lines = [
-    ...Array.from({ length: 24 }, (_, at) =>
-      line(at, 'anthropic', 'claude-sonnet-5-6', 'chat', 9000 + at * 400, 28_000_000 + at * 900_000),
-    ),
-    ...Array.from({ length: 12 }, (_, at) =>
-      line(at * 2, 'deepseek', 'deepseek-flash', 'commit_message', 4000, 2_160_000),
-    ),
-    line(3, 'ollama', 'qwen3:8b', 'board', 12_000, 0),
-    line(5, 'custom', 'house-model', 'conflict', 5000, null),
-    line(6, 'custom', 'house-model', 'test', 20, null),
-    // Agents are counted for themselves.
-    line(2, 'codex', 'gpt-codex', 'task', 7000, null),
-    line(2, 'claude-code', 'claude-opus-5-6', 'task', 30_000, null),
-  ];
-  const folder = join(world.folder, 'home/usage');
-  mkdirSync(folder, { recursive: true });
-  const months = new Map<string, string>();
-  for (const item of lines) {
-    const month = new Date(item.at * 1000).toISOString().slice(0, 7);
-    months.set(month, `${months.get(month) ?? ''}${JSON.stringify(item)}\n`);
-  }
-  for (const [month, text] of months) writeFileSync(join(folder, `${month}.jsonl`), text);
-}
-
 /** Balances of a day two days ago, and one from the evening before. */
 function credit(world: World) {
   const folder = join(world.folder, 'home/credit');
@@ -73,20 +24,6 @@ function credit(world: World) {
   }
 }
 
-async function start(page: Page, world: World) {
-  const repo = world.repo('shop');
-  repo.write('a.txt', '1\n');
-  repo.commit('feat: start');
-  await open(page, world, [repo]);
-  const { projects } = await call(page, 'GET', '/projects');
-  return projects[0].id as string;
-}
-
-async function openUsage(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).first().click();
-  await page.getByRole('tab', { name: 'Usage' }).click();
-}
-
 test('shows what the models used and cost, and takes a price of one’s own', async ({ page, world, ui }) => {
   const id = await start(page, world);
   await openUsage(page);
@@ -99,10 +36,9 @@ test('shows what the models used and cost, and takes a price of one’s own', as
   await expect(total).toContainText('at least $0.95');
   await expect(total).toContainText('Requests39');
   const models = page.getByRole('list', { name: 'By model' });
-  await expect(models.getByRole('listitem')).toHaveCount(4);
+  await expect(models.getByRole('listitem')).toHaveCount(3);
   await expect(models.getByRole('listitem').first()).toContainText('claude-sonnet-5-6');
   await expect(models.getByRole('listitem').first()).toContainText('$2 sent, $0.10 cached, $10 received');
-  await expect(models.getByRole('listitem').filter({ hasText: 'qwen3:8b' })).toContainText('Free');
   await expect(page.getByRole('list', { name: 'By project' })).toContainText('Not about a project');
   await check(page, `${ui}-usage`);
 
@@ -158,7 +94,7 @@ test('a day of the calendar shows its usage and credit', async ({ page, world, u
 
   await page.getByRole('button', { name: 'Day before' }).click();
   await expect(page.getByRole('heading', { name: title(3) })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'By model' })).toContainText('qwen3:8b');
+  await expect(page.getByRole('list', { name: 'Local models' })).toContainText('qwen3:8b');
   await expect(left).toContainText('¥50.00 left');
   await page.getByRole('button', { name: 'Day before' }).click();
   await expect(page.getByRole('heading', { name: title(4) })).toBeVisible();
@@ -178,7 +114,7 @@ test('a day of the calendar shows its usage and credit', async ({ page, world, u
   await expect(total).toContainText('Requests39');
 });
 
-test('the calendar shows agents without a price', async ({ page, world, ui }) => {
+test('the calendar shows agents by their tokens', async ({ page, world, ui }) => {
   const id = await start(page, world);
   earlier(world, id);
   credit(world);
@@ -189,12 +125,13 @@ test('the calendar shows agents without a price', async ({ page, world, ui }) =>
   await expect(calendar.locator('.heat__slot:not([data-level="0"])')).toHaveCount(1);
   const total = page.locator('.usage-total');
   await expect(total).toContainText('Requests2');
-  await expect(total).not.toContainText('Cost');
+  await expect(total).toContainText('Cost unknown');
   await calendar.locator(`[data-day="${dayAgo(2)}"]`).click();
   const agents = page.getByRole('list', { name: 'By agent' });
   await expect(agents.getByRole('listitem')).toHaveCount(2);
   await expect(agents.getByRole('listitem').first()).toContainText('Claude Code');
-  await expect(agents).not.toContainText('Cost unknown');
+  // Written by an earlier version, which did not ask how they are paid.
+  await expect(agents.getByText('Payment unknown')).toHaveCount(2);
   await expect(page.getByRole('list', { name: 'Credit on that day' })).toHaveCount(0);
   await expect(page.getByText('Nothing is known about the credit')).toHaveCount(0);
   await check(page, `${ui}-usage-agents`);

@@ -115,7 +115,7 @@ async fn remembers_what_a_provider_said_was_left() {
         .await
         .unwrap();
     assert!(nothing.credit.is_empty());
-    // Agents have a subscription, so nothing there belongs to them.
+    // Agents have accounts of their own, so nothing there belongs to them.
     let agents = workspace.usage_day(&day(now()), 0, true).await.unwrap();
     assert!(agents.credit.is_empty() && agents.usage.total.requests == 0);
 }

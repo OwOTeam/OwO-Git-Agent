@@ -194,6 +194,16 @@ fn tokens(usage: &Value) -> Option<Tokens> {
 }
 
 /// Only for providers that document the field; others may refuse it.
+/// The first message often only says who is speaking.
+fn says_something(delta: &Value) -> bool {
+    let parts = ["content", "reasoning_content", "reasoning", "tool_calls"];
+    parts.iter().any(|part| match &delta[part] {
+        Value::String(text) => !text.is_empty(),
+        Value::Array(calls) => !calls.is_empty(),
+        _ => false,
+    })
+}
+
 fn effort(provider: &str, effort: Effort) -> Option<&'static str> {
     match (provider, effort) {
         ("deepseek", Effort::Low) => Some("low"),
@@ -253,6 +263,9 @@ impl LanguageModel for ChatCompletions {
                 finish = reason.to_owned();
             }
             pieces.add(&choice["delta"]["tool_calls"]);
+            if says_something(&choice["delta"]) {
+                bill.begin();
+            }
             let thought = choice["delta"]["reasoning_content"].as_str();
             thoughts.push_str(thought.unwrap_or_default());
             let text = choice["delta"]["content"].as_str().unwrap_or_default();

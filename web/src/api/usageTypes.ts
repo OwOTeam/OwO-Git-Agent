@@ -1,0 +1,96 @@
+/** Types for what requests to models used and cost. */
+
+/** What went to a model and came back. The first three do not overlap. */
+export interface Tokens {
+  input: number;
+  cached: number;
+  cache_write: number;
+  output: number;
+}
+
+/** Costs and prices are billionths of a dollar; prices are for one token. */
+export type Price = Tokens;
+
+export interface AnswerSource {
+  provider: string;
+  model: string;
+  /** On this computer or in the own network, so it costs nothing. */
+  local: boolean;
+  tokens: Tokens | null;
+  /** Null if the price is not known. */
+  cost: number | null;
+}
+
+export interface UsageSum {
+  requests: number;
+  /** Includes `cached`. */
+  input: number;
+  cached: number;
+  output: number;
+  cost: number;
+  /** Requests that are missing in `cost`. */
+  unpriced: number;
+}
+
+export interface ModelUsage extends UsageSum {
+  provider: string;
+  model: string;
+  local: boolean;
+  price: Price | null;
+  own_price: boolean;
+  /** How an agent is paid: with its subscription or an API key. Null if that could not be told. */
+  paid: 'plan' | 'key' | null;
+  /** Milliseconds of all requests. Null if nobody measured them. */
+  time: number | null;
+  /** Tokens for each second of writing. */
+  speed: number | null;
+}
+
+/** Requests that ended with the same error. */
+export interface UsageFailure {
+  provider: string;
+  model: string;
+  /** Code of the error. */
+  code: string;
+  requests: number;
+}
+
+export type AiFeature = 'commit_message' | 'conflict' | 'integration' | 'chat' | 'board' | 'rewrite' | 'test';
+
+export interface Usage {
+  /** First and last day, such as `2026-12-24`. */
+  from: string;
+  to: string;
+  total: UsageSum;
+  /** Only days with a request. */
+  days: (UsageSum & { day: string })[];
+  /** Most expensive first, like the lists below. */
+  models: ModelUsage[];
+  /** The id is empty where it was not about a project, the name null if the project is gone. */
+  projects: (UsageSum & { id: string; name: string | null })[];
+  features: (UsageSum & { feature: AiFeature })[];
+  /** Those that never reached the model are in none of the sums. */
+  failures: UsageFailure[];
+  prices_checked: string;
+}
+
+/** What happened to the credit of one key in one currency, in billionths of it. */
+export interface DayCredit {
+  provider: string;
+  name: string;
+  key: string;
+  alias: string;
+  /** The provider said so. Otherwise worked out from the usage on this computer. */
+  reported: boolean;
+  currency: string;
+  before: number;
+  after: number;
+  used: number;
+  added: number;
+}
+
+export interface UsageDay {
+  usage: Usage;
+  /** Only what is known about this day. */
+  credit: DayCredit[];
+}

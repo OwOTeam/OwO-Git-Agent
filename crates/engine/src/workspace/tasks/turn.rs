@@ -129,9 +129,7 @@ impl Workspace {
         let agent = live.task().agent;
         while let Some(event) = events.recv().await {
             match &event {
-                Event::Used { model, tokens, .. } => {
-                    self.ledger.task(agent, project, model, *tokens)
-                }
+                Event::Used(used) => self.ledger.task(agent, project, used),
                 Event::Limits(windows) => self.see_plan(agent, windows.clone()),
                 _ => {}
             }
