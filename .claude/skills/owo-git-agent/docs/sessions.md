@@ -61,6 +61,7 @@ git branch -d feature/<主题>
 ## 省硬盘
 
 - 编译的中间结果放在内存里。`/tmp` 是 `tmpfs` 的电脑，在 `~/.cargo/config.toml` 的 `[build]` 里设 `build-dir = "/tmp/cargo-build/{workspace-path-hash}"`：每个工作树各用一份，成品仍在 `target/`，脚本不用改。重启后第一次构建从头开始。`caches.py` 会一起列出和清理。
+- `/tmp` 对每个用户有限额，通常是总容量的 80%，所以 `df` 还显示有空间时就可能写不进去。表现是“Disk quota exceeded”、命令没有输出、测试很快就失败：先清缓存再重跑，不要当成代码的问题。几个对话同时做时，排队跑的编译加 `CARGO_INCREMENTAL=0`，每份缓存少 2 到 3 GB；另建的临时工作树做完就删掉它的缓存。
 - 内存里的也有限，几个工作树共用。剩不到 10 GB 时先 `--trim`。
 - 调试版只带行号信息（`Cargo.toml` 的 `[profile.dev]`），出错时仍能看到文件和行号。要用调试器单步执行时，临时设 `CARGO_PROFILE_DEV_DEBUG=full`。
 - 每改一次代码，编译器都会留下一份新的测试程序，旧的不会自己消失。每批工作做完运行一次 `python3 scripts/caches.py --trim`，外部库的编译结果会留着，下次不用从头来。
