@@ -119,7 +119,11 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
 pub fn uninstall() -> Result<()> {
     let folders = folders()?;
     autostart::remove()?;
-    remove_folder(&shell_folder(&system::program(&folders)))?;
+    let shell = shell_folder(&system::program(&folders));
+    // The other two are left if an installation was broken off.
+    for folder in [shell.clone(), shell.with_extension("new"), old(&shell)] {
+        patiently(|| gone(std::fs::remove_dir_all(&folder))).map_err(failed_at(&folder))?;
+    }
     system::uninstall(&folders)?;
     println!("Removed. Settings and the project list are still there.");
     Ok(())
@@ -193,25 +197,25 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
         )?;
     }
     if to.exists() {
-        rename_patiently(&to, &old).map_err(failed)?;
+        patiently(|| std::fs::rename(&to, &old)).map_err(failed)?;
     }
-    rename_patiently(&new, &to).map_err(failed)?;
+    patiently(|| std::fs::rename(&new, &to)).map_err(failed)?;
     // On Windows, files of a window that is still open stay until the next time.
     let _ = std::fs::remove_dir_all(&old);
     println!("Desktop window: {}", to.display());
     Ok(())
 }
 
-/// On Windows, a window that was just closed holds its files a little longer.
-fn rename_patiently(from: &Path, to: &Path) -> std::io::Result<()> {
+/// On Windows, a program that has just ended holds its files a little longer.
+fn patiently(work: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
     let tries = if cfg!(windows) { 20 } else { 1 };
     for _ in 1..tries {
-        if std::fs::rename(from, to).is_ok() {
+        if work().is_ok() {
             return Ok(());
         }
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
-    std::fs::rename(from, to)
+    work()
 }
 
 /// Without `..`, because the path ends up in a rule of the system.
@@ -258,13 +262,20 @@ fn link(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 fn remove_folder(folder: &Path) -> Result<()> {
-    match std::fs::remove_dir_all(folder) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(EngineError::new(
-            "install_failed",
-            format!("{}: {error}", folder.display()),
-        )),
-        _ => Ok(()),
+    gone(std::fs::remove_dir_all(folder)).map_err(failed_at(folder))
+}
+
+/// Removing something that is not there is fine.
+fn gone(removed: std::io::Result<()>) -> std::io::Result<()> {
+    match removed {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        removed => removed,
     }
+}
+
+fn failed_at(place: &Path) -> impl Fn(std::io::Error) -> EngineError {
+    let place = place.display().to_string();
+    move |error| EngineError::new("install_failed", format!("{place}: {error}"))
 }
 
 fn write(file: &Path, content: impl AsRef<[u8]>) -> Result<()> {
@@ -275,15 +286,8 @@ fn write(file: &Path, content: impl AsRef<[u8]>) -> Result<()> {
         .map_err(|error| EngineError::new("install_failed", format!("{}: {error}", file.display())))
 }
 
-/// Removing something that is not there is fine.
 fn remove_file(file: &Path) -> Result<()> {
-    match std::fs::remove_file(file) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(EngineError::new(
-            "install_failed",
-            format!("{}: {error}", file.display()),
-        )),
-        _ => Ok(()),
-    }
+    gone(std::fs::remove_file(file)).map_err(failed_at(file))
 }
 
 #[cfg(all(test, target_os = "linux"))]

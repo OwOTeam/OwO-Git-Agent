@@ -1,5 +1,6 @@
-//! Installs this program, also over one that runs. New files alone would change
-//! nothing there: the service goes on as the old program until it ends.
+//! Installs this program, also over one that runs, and removes it. New files
+//! alone would change nothing: the service goes on as the old program until it
+//! ends, also if there are no files any more.
 //!
 //! An update (`replace.rs`) calls `install` of the new version too. By then its
 //! service has ended, so none is found here and only the files are replaced.
@@ -28,11 +29,8 @@ enum Service {
 pub async fn install(port: u16, shell: Option<&Path>, force: bool) -> Result<()> {
     let home = Home::locate()?;
     let service = find(port, &home, force).await;
-    if let Service::Ours(unfinished) = &service
-        && !force
-        && let Some(detail) = in_the_way(unfinished.as_deref())
-    {
-        return Err(EngineError::new("service_busy", detail));
+    if !force {
+        may_end(&service)?;
     }
     let ours = matches!(service, Service::Ours(_));
     // Windows does not replace the files of a window that is open.
@@ -47,6 +45,30 @@ pub async fn install(port: u16, shell: Option<&Path>, force: bool) -> Result<()>
         launch::reopen(&install::installed()?, port, &[])?;
     }
     result
+}
+
+/// The files come last here: whatever still ran without them could not go on.
+pub async fn uninstall(port: u16, force: bool) -> Result<()> {
+    let home = Home::locate()?;
+    let service = find(port, &home, force).await;
+    if !force {
+        may_end(&service)?;
+        if let Service::Other(error) = &service
+            && error.code == "signed_out"
+        {
+            let text = "It uses other settings, so it cannot be ended from here. End it there,\n\
+                        or remove the program anyway with --force.";
+            return Err(EngineError::new("service_busy", text));
+        }
+    }
+    if let Some(shell) = install::installed_shell() {
+        desktop::leave(&shell, &home).await;
+    }
+    if matches!(service, Service::Ours(_)) {
+        client::quit(port, &home).await?;
+        wait_until_gone(port).await?;
+    }
+    install::uninstall()
 }
 
 /// The files come first. If they cannot be replaced, the old service was never
@@ -107,12 +129,22 @@ async fn find(port: u16, home: &Home, force: bool) -> Service {
     }
 }
 
+fn may_end(service: &Service) -> Result<()> {
+    match service {
+        Service::Ours(unfinished) => match in_the_way(unfinished.as_deref()) {
+            Some(detail) => Err(EngineError::new("service_busy", detail)),
+            None => Ok(()),
+        },
+        _ => Ok(()),
+    }
+}
+
 /// What to tell somebody whose work would be broken off.
 fn in_the_way(unfinished: Option<&[String]>) -> Option<String> {
     let Some(reasons) = unfinished else {
         return Some(
             "It is an older version that cannot say whether something is unfinished. If nothing is,\n\
-             run this again with --force: the program ends, and starts again as the new version."
+             run this again with --force."
                 .to_owned(),
         );
     };

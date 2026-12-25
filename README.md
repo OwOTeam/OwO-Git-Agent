@@ -97,7 +97,18 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 | macOS | `~/Applications/OwO! Git Agent.app` | 启动台、聚焦搜索 |
 | Windows | `%LOCALAPPDATA%\Programs\OwO! Git Agent\` | 开始菜单 |
 
-卸载时运行上表位置里的程序，后面加上 `uninstall`，例如 `~/.local/bin/owo-git-agent uninstall`。有源码时也可以用 `scripts/setup.sh --remove` 或 `scripts\setup.ps1 -Remove`。设置和项目列表会保留。
+卸载时运行上表位置里的程序，后面加上 `uninstall`：
+
+```bash
+~/.local/bin/owo-git-agent uninstall                                                # Linux
+~/Applications/OwO\!\ Git\ Agent.app/Contents/MacOS/owo-git-agent uninstall          # macOS
+```
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\OwO! Git Agent\owo-git-agent.exe" uninstall
+```
+
+有源码时也可以用 `scripts/setup.sh --remove` 或 `scripts\setup.ps1 -Remove`。程序正在运行时会先退出；还有事没做完就停下来说明，`--force` 照样卸载。设置和项目列表会保留。Windows 不能删除正在运行的程序，所以它自己的文件会先移到系统的临时文件夹，由 Windows 以后清理。
 
 首次打开时有一个简短的引导：选语言和外观、添加项目、看一遍各个功能在哪里。每一步都能跳过，以后可以在“设置 → 通用”里重看。添加项目时可以直接导入 Sublime Merge 的列表（只读取，不改动那边），也可以扫描一个文件夹。
 
@@ -111,7 +122,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 | `owo-git-agent serve` | 只运行服务，不打开窗口，适合没有桌面的机器 |
 | `owo-git-agent check-secrets` | 查一遍当前文件夹里已暂存的内容有没有密钥；有就以非零状态结束，适合放进自己的钩子 |
 | `owo-git-agent link` | 给正在运行的服务生成新的登录链接（10 分钟内有效，只能用一次） |
-| `owo-git-agent install`、`uninstall` | 加入或移出系统菜单，安装脚本会调用它。`install --shell 文件夹` 同时安装自己的窗口，`--force` 不管旧程序里还有什么没做完 |
+| `owo-git-agent install`、`uninstall` | 加入或移出系统菜单，安装脚本会调用它。`install --shell 文件夹` 同时安装自己的窗口，`--force` 不管正在运行的程序里还有什么没做完 |
 
 端口默认 7421，用 `--port` 或环境变量 `OWO_GIT_AGENT_PORT` 修改。没有安装自己的窗口，或者它打不开时，依次改用 Chrome、Chromium、Edge 或 Brave 的窗口；都没有时用默认浏览器。
 

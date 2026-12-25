@@ -42,8 +42,12 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// Remove the program from the menu. Settings and projects stay.
-    Uninstall,
+    /// Remove the program. If it runs, it ends first. Settings and projects stay.
+    Uninstall {
+        /// End it even though something is unfinished.
+        #[arg(long)]
+        force: bool,
+    },
     /// Look for secrets in what is staged. The Git hook calls this before a
     /// commit, if it is switched on for a project.
     CheckSecrets,

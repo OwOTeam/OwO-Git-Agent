@@ -69,7 +69,7 @@ async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> 
         Some(Command::Install { shell, force }) => {
             return renew::install(port, shell.as_deref(), force).await;
         }
-        Some(Command::Uninstall) => return install::uninstall(),
+        Some(Command::Uninstall { force }) => return renew::uninstall(port, force).await,
         Some(Command::Open(options)) => options,
         Some(Command::Serve | Command::Replace(_) | Command::Mcp | Command::CheckSecrets)
         | None => default,
