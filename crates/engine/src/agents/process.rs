@@ -11,6 +11,7 @@ use tokio::task::JoinHandle;
 
 use super::Start;
 use crate::error::{EngineError, Result};
+use crate::hidden::hide;
 
 /// Marks of a running agent. The service may have been started by one, and a
 /// second one would take itself for a part of the first.
@@ -81,11 +82,6 @@ impl Talking {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        #[cfg(windows)]
-        {
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
         let mut child = command.spawn().map_err(|error| match error.kind() {
             std::io::ErrorKind::NotFound => EngineError::code("agent_not_found"),
             _ => EngineError::new("agent_failed", error.to_string()),
@@ -164,6 +160,7 @@ pub enum Pushing {
 
 pub fn command(program: &Path, folder: &Path, pushing: &Pushing) -> Command {
     let mut command = Command::new(program);
+    hide(command.as_std_mut());
     command.current_dir(folder);
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"] {
         command.env_remove(name);

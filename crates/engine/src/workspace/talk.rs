@@ -13,6 +13,7 @@ use tokio::process::Command;
 use super::Workspace;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
+use crate::hidden::hide;
 use crate::talks::{Place, Source};
 
 /// The app may have to start first.
@@ -146,11 +147,7 @@ impl Workspace {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        #[cfg(windows)]
-        {
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
+        hide(command.as_std_mut());
         let output = tokio::time::timeout(OPEN_TIMEOUT, command.output()).await;
         let output = output
             .map_err(|_| EngineError::new("claude_failed", "no answer"))?

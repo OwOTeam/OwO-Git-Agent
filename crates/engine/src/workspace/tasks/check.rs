@@ -17,6 +17,7 @@ use super::super::Workspace;
 use super::live::Live;
 use crate::agents::{Pushing, command};
 use crate::error::{EngineError, Result};
+use crate::hidden::hide;
 
 const TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// The end says what went wrong.
@@ -156,6 +157,7 @@ async fn end_all(child: &mut Child) {
             )
         };
         let mut all = Command::new(program);
+        hide(all.as_std_mut());
         all.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())

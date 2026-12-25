@@ -11,6 +11,7 @@ use tokio::process::{Child, Command};
 
 use super::Git;
 use crate::error::{EngineError, Result};
+use crate::hidden::hide;
 
 /// Long enough for a large history over a slow line.
 const TIMEOUT: Duration = Duration::from_secs(600);
@@ -220,11 +221,7 @@ pub(super) fn base_command(path: Option<&Path>) -> Command {
         .stderr(Stdio::piped())
         // When a request is cancelled, the process goes with it.
         .kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
+    hide(command.as_std_mut());
     command
 }
 

@@ -10,6 +10,14 @@ MAX_LINES = 400
 # Generated or copied: length says nothing about them.
 LONG_FILES = {"scripts/check_ui.py"}
 
+# May start programs without `hide`, or this list would not be complete.
+VISIBLE = {
+    "crates/app/src/desktop.rs": "the window itself",
+    "crates/app/src/window.rs": "a browser",
+    "crates/app/src/launch.rs": "without any console, and it outlives this process",
+    "crates/app/src/guard.rs": "shares the console of the agent",
+}
+
 # Folder of the interface -> folders it must not import from.
 WEB_RULES = {
     "lib": ["logic", "classic", "glass", "parts", "features"],
@@ -39,6 +47,13 @@ def main() -> int:
         text = re.sub(r"\bstd::net::(\{(\s*Ip(v4|v6)?Addr,?\s*)+\}|Ip(v4|v6)?Addr\b)", "", file.read_text(encoding="utf-8"))
         for used in re.findall(r"\bstd::(fs|net|process|env|thread)\b", text):
             wrong.append(f"{file.relative_to(ROOT)} uses std::{used}, but the domain does no input or output")
+
+    # On Windows, every program of the console opens a window otherwise.
+    for file in ROOT.glob("crates/*/src/**/*.rs"):
+        name = str(file.relative_to(ROOT))
+        text = file.read_text(encoding="utf-8").split("#[cfg(all(test")[0].split("#[cfg(test)]")[0]
+        if "Command::new(" in text and "hide(" not in text and name not in VISIBLE:
+            wrong.append(f"{name} starts a program, but without `hidden::hide`")
 
     source = ROOT / "web/src"
     for folder, banned in WEB_RULES.items():

@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use owo_git_engine::hidden::hide;
 use owo_git_engine::{EngineError, Result};
 
 use super::autostart::COMMAND;
@@ -91,7 +92,7 @@ pub fn set_start(_entry: &Path, program: Option<&PathBuf>) -> Result<()> {
 /// found nothing to do. Real errors end it before.
 fn powershell(script: &str, folder: &str, program: &Path, arguments: &str) -> Result<String> {
     let script = format!("$ErrorActionPreference = 'Stop'; {script}; exit 0");
-    let output = Command::new("powershell")
+    let output = hide(&mut Command::new("powershell"))
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .env("OWO_NAME", NAME)
         .env("OWO_FOLDER", folder)

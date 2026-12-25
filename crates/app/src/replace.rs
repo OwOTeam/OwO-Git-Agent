@@ -10,6 +10,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use clap::Args;
+use owo_git_engine::hidden::hide;
 use owo_git_engine::store::Home;
 use owo_git_engine::update::clear;
 use owo_git_engine::{EngineError, Result};
@@ -143,7 +144,7 @@ async fn replace(
     if shell {
         command.arg("--shell").arg(order.staged.join(WINDOW));
     }
-    let output = command.output()?;
+    let output = hide(&mut command).output()?;
     if !output.status.success() {
         let text = String::from_utf8_lossy(&output.stderr).into_owned();
         return Err(EngineError::new("install_failed", text));
