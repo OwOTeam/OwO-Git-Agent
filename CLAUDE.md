@@ -39,7 +39,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude Code 和 Codex；queue/ 让重的命令排队；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、工位、终端、贡献者、占用空间、依赖包、外部的智能体、接管文件夹、工作目录、子模块、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、工位、终端、贡献者、占用空间、依赖包、外部的智能体、接管文件夹、工作目录、子模块、AI 对话、AI 用量、额度预测、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -115,6 +115,7 @@ Git 和服务：
 - 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`（`useProject` 的 `refresh` 就是它），否则别的视图还显示旧内容。读取仓库的视图用 `useChanged` 登记自己的 `reload`，不要在操作里逐个刷新。
 - 测试里两个父提交、内容和时间都相同的提交，编号也相同。要比较两个提交时，先让分支有差别。
 - 智能体的两个接口都翻译成 `agents/mod.rs` 的 `Order` 和 `Event`，其他地方不要判断是哪一个。改动后用真程序跑一遍：替身测不出推送漏洞和丢失的停止，真程序测得出。
+- 订阅的读数只经过 `Plans::learn`，预测只写在 `domain/pace`，从最后一次读数算起（ADR-0056）；页面不要自己按“现在”再算一遍，否则会一直跳。浏览器测试用 `e2e/limits.ts` 摆出各种额度。
 - 给智能体的进程一律用 `agents::command` 启动，它负责清理环境变量和禁止推送。不要把界面的令牌交给智能体。
 - 预演在用户同意之前执行智能体给的命令，所以不能运行命令里夹带的程序。给 `git/rehearse` 加选项或设置之前，先确认它不会启动任何东西，并在 `starts_no_program_that_an_agent_brings_along` 里加一条。
 - 智能体给的路径先过 `Git::reach`，副本里的下一条 Git 之前先比 `Git::seal`。允许清单里加了会带路径的选项时，`trial::parse` 要能把它的值认成路径。

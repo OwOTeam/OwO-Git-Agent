@@ -151,6 +151,9 @@
 | FR-129 | 工位：一眼看出今天谁在做什么、做到哪一步、后台每一项的结果；PM 在主位，它派出的对话和子代理围着它，最多 6 个，其余收成一行 | `domain/work/desks`、`workspace/desks.rs`、`app/api/work.rs`、`logic/desks.ts`、`logic/deskWords.ts`、`lib/desks.ts`、`lib/seats.ts`、`features/desks` | `domain/work/desks/tests`、`tests/desks.rs`、`desks.test`、`desks.spec` |
 | FR-130 | 只有要用户处理的才标橙、才有编号；小卡片写着任务、最后的话、和 PM 的往来、分支和文件夹 | `domain/work/desks/needs.rs`、`domain/work/quotes.rs`、`features/desks/Needs.tsx`、`features/desks/DeskCard.tsx` | `desks/tests/around.rs`、`tests/desks.rs`、`desks.spec` |
 | FR-131 | 时间轴看得到今天谁什么时候在做、什么时候派活和合并；拖动或回放，整页显示那一刻的样子 | `domain/work/desks/events.rs`、`merges.rs`、`git/past.rs`、`lib/deskTimes.ts`、`logic/replay.ts`、`features/desks/Times.tsx`、`TimesTall.tsx` | `desks/tests`、`desks.test`、`desks.spec` |
+| FR-132 | 按读过的额度预测撑不撑得到重置，写明有多大把握；数据不够就说看不出来 | `domain/pace`、`workspace/paces.rs`、`lib/pace.ts` | `pace/tests.rs`、`tests/paces.rs`、`pace.test` |
+| FR-133 | 额度平时收成一行；偏紧（黄）和会提前用完（红）时自己展开成曲线，每个账号一格 | `logic/pace.ts`、`features/paces` | `pace.test`、`paces.spec` |
+| FR-134 | 会提前用完时倒数，每一档只提醒一次，看过就安静；不在工位时用一条提示说 | `logic/pace.ts` 的 `usePaces`、`PaceWarnings` | `paces.spec` |
 | FR-143 | 跟随外部智能体：它们的钩子每一步说一声，本程序算出每个对话现在的状态。规则、设置里的条目和内存里的状态已经有了，命令、接口和界面还没做 | `domain/follow`、`engine/follow`、`workspace/following.rs` | `domain/follow/tests.rs`、`engine/follow` 的单元测试、`following.rs` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
@@ -1575,7 +1578,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.93 工位：谁在做什么（FR-129）
 
-看板最上面切换到“工位”。样子见[工位的说明](plans/2026-12-25-desks-design.md)，现在是平面版；立体版、额度、暂停和说话在后面几步。取舍见 [ADR-0054](adr/0054-desks-are-computed-from-time.md)。
+看板最上面切换到“工位”。样子见[工位的说明](plans/2026-12-25-desks-design.md)，现在是平面版和额度那一行（5.96、5.97）；立体版、暂停和说话在后面几步。取舍见 [ADR-0054](adr/0054-desks-are-computed-from-time.md)。
 
 - **一个对话或子代理一个工位**。数据是 5.61 的同一份记录，没有另外读一遍。`GET /board/desks?since=…` 给出每个工位的一段段时间（`Spell`：从何时到何时、什么状态、在做什么、第几步），页面只按时刻去查。
 - **状态**（`domain/work/desks/spells.rs`）从上往下，第一条符合的生效：
@@ -1621,6 +1624,35 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 滑块是普通的 `<input type="range">`，盖在图上面：能拖、能用方向键（一下 1 分钟），读屏软件读出时刻。
 - **合并**（`merges.rs`、`Git::moves`）从分支的 reflog 看：某个工位的提交在哪一步进了带队的分支、常用分支或检出的分支，就是那时合并的，解决过冲突的和快进也认得出。每个提交只算第一次到达：`next` 已经有了，`main` 再快进不是另一次合并。有人在自己提交过的分支上合并，而带队的当时没有在跑命令，是他在跟上别人，不算。变基或压缩过的提交编号变了，认不出来，不显示。
 - 不是今天的时刻写上哪一天，例如“昨天 22:40”（`lib/moment.ts`）。
+
+### 5.96 额度的预测（FR-132）
+
+取舍见 [ADR-0056](adr/0056-forecast-from-kept-readings.md)。规则在 `domain/pace`，和页面无关；`/plans` 的每个 `windows[]` 带着算好的 `pace`。`T` 是一期的长度，同一套规则适用于 5 小时和每周。
+
+- **读数**：`Plans::learn` 是唯一的入口，三处都经过它：打开的窗口定时查、任务结束后查、Codex 干活时自己报。重置时刻差 5 分钟以上算新的一期；没到重置却少了 3% 以上，说明提前放开了，之前的作废，开头也不再当作 0。
+- **速度**：主线用最近 `T/7`（43 分钟、一天）的速度。低的一端取它和整期平均中较慢的，高的一端取较快的，再各加减读数四舍五入的误差。
+- **不说的时候**（`unclear`）：没过完 `T/20`；读数前后不到 `T/60`；超过 30 分钟没读到新的；不知道几点重置，或者重置时刻和长度对不上。它不算报警，也不算够用。已经用完的不受 30 分钟限制，因为重置前不会变。
+
+| 档 | 开始 | 结束 |
+| --- | --- | --- |
+| `tight` 刚刚够 | 重置时到 93% | 低于 88% |
+| `short` 会提前用完 | 比重置至少早 `T/30`（10 分钟、5.6 小时）用完 | 撑得到重置 |
+| `pressing` 很急 | `short`，并且已用 90% 或 10 分钟内用完 | 同左 |
+| `empty` 用完了 | 100% | 重置 |
+
+`cut` 是要撑到重置得少用百分之几，进到 5 的倍数。它按速度算，不知道是哪个对话用的，所以页面只说“先停不急的”。
+
+### 5.97 额度那一行和警报（FR-133、FR-134）
+
+部件是 `features/paces` 的 `Paces`，不依赖工位，按自己的宽度排；现在放在工位最上面，以后立体版的大屏用同一个 `PaceCard` 和 `PaceChart`。
+
+- **平时一行**：账号、已用多少、重置时约多少、一个标签。偏紧或报警时自己展开；用户展开或收起过就听用户的，直到更糟才再展开。在设置里关掉提醒的订阅只写结果，不展开也不跳。
+- **每个账号一格，位置固定**，按名称排。一个账号有几种额度时先显示最急的，一样急时显示最短的，其余点一下切换。
+- **颜色**：够用是绿标签，刚刚够是黄（和 Git 标签同一组黄），会提前用完和用完了是红。橙色留给要用户处理的事。每一档另有图标和文字，“没额度”的那段画斜线。
+- **图**：实线是读到的，点线是第一次读到之前按平均画的，虚线是预测，浅色的面是范围。点标的是最后一次读到的时刻。
+- **报警**：大数字变成倒数，90 分钟以内按秒走，更长的写小时或天。边上的光两秒亮暗一次，很急时一秒一次，字和底色不闪。只给一句做法，主按钮“看谁用得多”打开用量；还不能从这里停下智能体，所以没有“先停这几个”。
+- **只说一次**：“知道了”按账号、额度、这一期和档位记在页面里，光停下，红色标记留着；升到很急再亮。工位没打开时用一条提示说，同一期同一档只说一次；桌面窗口不在前面时，它也会成为系统通知。读屏软件在变糟时听到一句，数字变了不念。
+- 还没读过额度时写一行并给“现在读”，因为读要启动智能体。读不到时写明是谁的读不到。没有订阅的不显示这一行。
 
 ### 5.104 跟随外部智能体（FR-143，还没有接上）
 
@@ -1779,6 +1811,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `branch-rules/<项目 id>/<时间>-<编号>.json` | 规则集在这里被改掉或删掉之前的原文，每个项目最多 30 份。从列表移除项目后保留 |
 | `keys.json` | 仅在没有系统密钥环时使用，只有本人可读；包括 GitHub 令牌 |
 | `plans.json` | 每个订阅的提醒设置和上次查到的额度 |
+| `paces.json` | 每种额度这一期的读数：时间和百分比，重置后清空 |
 | `tasks/<项目 id>/<任务 id>.json` | 交给智能体的任务：设置、过程、用量，只有本人可读。不含智能体所运行命令的输出，但保留没通过的检查的最后 4000 个字符。从列表移除项目后保留 |
 | `bin/git` | 指向本程序的替身，只给任务里的智能体用 |
 | `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
