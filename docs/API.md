@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，282 个路径、322 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，284 个路径、324 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -306,16 +306,18 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
+| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。`model` 是 `{ model, effort }`，`null` 时依次用项目、全局的 `agent_models` 和智能体自己的默认。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
 | `GET`、`DELETE /projects/{id}/tasks/{task}` | 一个任务和它的全部过程，运行时每秒读一次；从列表删除已结束的 |
 | `POST …/{task}/say`、`…/stop` | 接着说；停止 |
+| `PUT …/{task}/model` | `{ model, effort }`：接下来用的模型和档位，`null` 由智能体决定。正在运行时返回 `task_running` |
+| `GET /agents/{agent}/models?project&refresh` | 智能体有哪些模型和档位，`own` 是它自己的默认，不清楚的是 `null`。会启动它一下，不向模型发送内容；问不到时 `models` 为空，`error` 是原因 |
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求。没等到回答任务就结束的，`allowed` 是 `false`，`unanswered` 是 `true` |
 | `GET …/{task}/changes`、`…/diff` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
 | `GET …/{task}/repositories` | 任务自己的文件夹里别的 Git 仓库，不含被忽略的。它们进不了分支，也不在备份里 |
 | `GET …/{task}/submodules` | 任务自己的文件夹里，子模块有哪些内容别处没有：`[{ path, commits, files, backups, ignored, more_ignored, state }]`，也就是没推送的提交、没提交的文件、备份和忽略的文件。`state` 是看到的状态，同意丢掉时原样带回。没有就是空的 |
 | `GET …/{task}/ignored` | 任务自己的文件夹里被 Git 忽略的文件：`{ paths, total, state }`，`paths` 是前 20 个。它们不进提交，也不在备份里。不含链接，也不含名称表明能重新生成的文件夹，例如 `node_modules`、`target` |
 | `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些。有被忽略的文件时，两个都要在 `ignored` 里带上看过的 `state`，没带或者又多出来就返回 `task_holds_ignored` |
-| `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份。`windows[].pace` 说撑不撑得到重置：`mood` 是哪一档，`readings` 是这一期的读数，`at_reset` 是重置时约百分之几，`runs_out_at` 是几点用完；看不出来时 `why` 写原因。`runs_out_at` 已过又没有新读数时，下一次请求会多读一次，同一期只有一次。读不全时 `error` 是 `agent_failed`，`windows` 留着上次的 |
+| `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份。`windows[].pace` 说撑不撑得到重置：`mood` 是哪一档，`readings` 是这一期的读数，`at_reset` 是重置时约百分之几，`runs_out_at` 是几点用完；看不出来时 `why` 写原因。`runs_out_at` 已过又没有新读数时，下一次请求会多读一次，同一期只有一次。读不全时 `error` 是 `agent_failed`，`windows` 留着上次的。`credits` 是套餐用完后付费的：Codex 给个数 `left`，Claude Code 给最小货币单位的 `spent` 和 `cap`；没有或不清楚时是 `null` |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体装了没有（`installed`）、有没有接上本程序的工具；接上；断开。`waits` 是它等用户回答的秒数，`is_hasty` 表示时限太短、可以延长 |
 | `PUT /agents/{agent}/tools/limit` | 让智能体等到用户回答：在它的设置里，只给我们自己的那一条写明时限。写完读不出来时恢复原样 |
 | `GET /agents/hooks` | 跟随外部智能体（设计文档 5.104）：`{ agents, projects }`。每个智能体有 `state`（`off`、`on`、`outdated`）、`silenced`（用户关掉了全部钩子）和 `file`。`projects` 是正在跟随的项目。只读文件，马上回答 |

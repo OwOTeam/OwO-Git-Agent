@@ -123,6 +123,7 @@ Git 和服务：
 - 订阅的读数只经过 `Plans::learn`，预测只写在 `domain/pace`，从最后一次读数算起（ADR-0056）；页面不要自己按“现在”再算一遍，否则会一直跳。浏览器测试用 `e2e/limits.ts` 摆出各种额度。
 - 给智能体的进程一律用 `agents::command` 启动，它负责清理环境变量和禁止推送。不要把界面的令牌交给智能体。
 - 预演在用户同意之前执行智能体给的命令，所以不能运行命令里夹带的程序。给 `git/rehearse` 加选项或设置之前，先确认它不会启动任何东西，并在 `starts_no_program_that_an_agent_brings_along` 里加一条。
+- 智能体的模型和档位只用 `domain/agent_model.rs` 的 `AgentModel`，存之前和用之前都查 `is_valid`：它们会成为命令的参数。列表问智能体（`agents::offers`），不要写死；谁在付钱只用 `plan::Payer` 判断，分不清就是未知（设计文档 5.101、5.102）。
 - 智能体给的路径先过 `Git::reach`，副本里的下一条 Git 之前先比 `Git::seal`。允许清单里加了会带路径的选项时，`trial::parse` 要能把它的值认成路径。
 - 用户同意之后、执行之前，比较 `Git::basis`。新的一类操作要在 `basis.rs` 的 `needs` 里写明它依赖什么；拿不准就多写。
 - 新的 Git 命令要在 `domain/git_command.rs` 里归类，否则会直接放行。
@@ -212,7 +213,7 @@ Git 和服务：
 | 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
 | 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、`README.md` 的额度表 |
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
-| 智能体的接入 | 先核对 Claude Code 和 Codex 的现行文档；`crates/engine/tests/agents` 的替身；`docs/DESIGN.md` 5.39 到 5.43；`README.md` 的状态表和版本 |
+| 智能体的接入 | 先核对 Claude Code 和 Codex 的现行文档；`crates/engine/tests/agents` 的替身；`docs/DESIGN.md` 5.39 到 5.43、5.101、5.102；`README.md` 的状态表和版本 |
 | 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.44 到 5.46、ADR-0026、ADR-0027；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
 | 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.49 |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |

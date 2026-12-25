@@ -15995,6 +15995,112 @@
     }
    }
   },
+  "/projects/{id}/tasks/{task}/model": {
+   "put": {
+    "summary": "Another model for what the user says next. The conversation goes on",
+    "operationId": "putProjectsIdTasksTaskModel",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentModel"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Task"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/{agent}/models": {
+   "get": {
+    "summary": "Which models an agent offers, and what it takes by itself",
+    "description": "Starts the agent for a moment, but no model hears of it. The answer is remembered for ten minutes",
+    "operationId": "getAgentsAgentModels",
+    "parameters": [
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      }
+     },
+     {
+      "name": "project",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "A project can have settings of its own"
+     },
+     {
+      "name": "refresh",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Asks again, even if the last answer is new"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentOffers"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/follow": {
    "put": {
     "summary": "Follow the agents in a project, or stop it",
@@ -16213,6 +16319,10 @@
        "null"
       ],
       "description": "Whether the agents get the skill of the program here. Null: not decided"
+     },
+     "agent_models": {
+      "$ref": "#/components/schemas/AgentModels",
+      "description": "Models for tasks in this project"
      }
     }
    },
@@ -17558,7 +17668,8 @@
      "offer_skill_pack",
      "online_pictures",
      "notify_leaks",
-     "check_history"
+     "check_history",
+     "agent_models"
     ],
     "properties": {
      "interface": {
@@ -17703,6 +17814,10 @@
      "check_history": {
       "type": "boolean",
       "description": "Looks for secrets in what is already committed"
+     },
+     "agent_models": {
+      "$ref": "#/components/schemas/AgentModels",
+      "description": "Models for tasks, where a project does not say anything else"
      }
     }
    },
@@ -22008,9 +22123,10 @@
          "enum": [
           "plan",
           "key",
+          "credits",
           null
          ],
-         "description": "How an agent is paid: with its subscription or an API key. Null if that could not be told, and for models"
+         "description": "How an agent is paid: with its subscription, credits beside it, or an API key. Null if that could not be told, and for models"
         },
         "time": {
          "type": [
@@ -22566,10 +22682,15 @@
       "description": "The agent may push"
      },
      "model": {
-      "type": [
-       "string",
-       "null"
-      ]
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AgentModel"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only for this task. Null: the project decides, then the settings, then the agent"
      },
      "text": {
       "type": "string"
@@ -22865,7 +22986,16 @@
       "type": [
        "string",
        "null"
-      ]
+      ],
+      "description": "What it is started with. Null: the agent decides"
+     },
+     "effort": {
+      "type": "string",
+      "description": "The same for how hard it thinks. Missing if the agent decides"
+     },
+     "works": {
+      "$ref": "#/components/schemas/AgentModel",
+      "description": "What it really works with. Missing until the agent says so"
      },
      "state": {
       "type": "string",
@@ -23140,6 +23270,7 @@
      "threshold",
      "own_threshold",
      "windows",
+     "credits",
      "checked_at",
      "error"
     ],
@@ -23243,6 +23374,17 @@
         }
        }
       }
+     },
+     "credits": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Credits"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What pays once the subscription is used up. Null: nothing, or nobody says so"
      },
      "checked_at": {
       "type": [
@@ -31303,6 +31445,178 @@
         }
        }
       }
+     }
+    }
+   },
+   "AgentModel": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short or full name. Null: the agent decides"
+     },
+     "effort": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "How hard it thinks, such as high. Null: the usual level"
+     }
+    }
+   },
+   "AgentModels": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "claude": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AgentModel"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null leaves it to the next level"
+     },
+     "codex": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AgentModel"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null leaves it to the next level"
+     }
+    }
+   },
+   "AgentOffers": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agent",
+     "installed",
+     "models",
+     "own",
+     "error"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "installed": {
+      "type": "boolean"
+     },
+     "models": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "model",
+        "name",
+        "means",
+        "efforts",
+        "effort"
+       ],
+       "properties": {
+        "model": {
+         "type": "string",
+         "description": "What the agent is started with"
+        },
+        "name": {
+         "type": "string"
+        },
+        "means": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "The full name behind a short one"
+        },
+        "efforts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "From little to much. Empty if there is nothing to choose"
+        },
+        "effort": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "The level without a choice, if the agent says so"
+        }
+       }
+      }
+     },
+     "own": {
+      "$ref": "#/components/schemas/AgentModel",
+      "description": "What the agent takes by itself. Null where nobody knows"
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the error, if the agent gave no list"
+     }
+    }
+   },
+   "Credits": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "unlimited",
+     "left",
+     "spent",
+     "cap",
+     "currency"
+    ],
+    "properties": {
+     "unlimited": {
+      "type": "boolean"
+     },
+     "left": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "How many are left (Codex). They are not money"
+     },
+     "spent": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "In this period, in the smallest unit of the currency (Claude Code)"
+     },
+     "cap": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "How much of it is allowed. Null does not mean that there is no limit"
+     },
+     "currency": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Such as USD"
      }
     }
    },
