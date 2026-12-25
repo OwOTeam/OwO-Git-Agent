@@ -11,7 +11,7 @@ use tokio::process::Command;
 use super::place::Work;
 use super::room::{Gauge, Room};
 use super::signals::Caller;
-use super::wait::Over;
+use super::wait::{Over, Waiting};
 use super::{Held, Line, Request, now};
 use crate::error::{EngineError, Result};
 
@@ -72,8 +72,10 @@ pub enum Notice<'a> {
         needs: Bytes,
         left: Bytes,
     },
-    /// It has waited for space long enough.
+    /// It has waited for space long enough, and does not run.
     NoSpaceCame,
+    /// The same, but how much it needs is only an estimate. So it runs.
+    TriesWithout,
     /// Another work tree of the project builds in this folder, too.
     SharesBuilds(PathBuf),
     Cancelled,
@@ -153,8 +155,9 @@ impl Line {
         caller: &mut Caller,
         tell: &impl Fn(Notice),
     ) -> Result<Ending> {
-        let mut gauge = Gauge::start(&Room::of(&request.folder));
-        let work = match self.work(request, wishes.space).await {
+        let room = Room::of(&request.folder);
+        let mut gauge = Gauge::start(&room);
+        let work = match self.work(request, &room, wishes.space).await {
             Ok(work) => work,
             Err(error) => {
                 tell(Notice::NotQueued(&error));
@@ -175,7 +178,13 @@ impl Line {
             }
         }
         if let Some(place) = &mut held {
-            let waits = self.wait(place, &work.ticket, request, may_reuse, caller, tell);
+            let waiting = Waiting {
+                request,
+                ticket: &work.ticket,
+                may_reuse,
+                must_fit: wishes.space.is_some(),
+            };
+            let waits = self.wait(place, waiting, caller, tell);
             if let Over::Ending(ending) = waits.await {
                 self.give_back(held, None);
                 return Ok(ending);
@@ -193,7 +202,7 @@ impl Line {
         if let Some(folder) = &shared {
             tell(Notice::SharesBuilds(folder.clone()));
         }
-        gauge = Gauge::start(&Room::of(&request.folder));
+        gauge = Gauge::start(&room);
         let begun = Instant::now();
         let run = self.watch(
             held.as_ref(),

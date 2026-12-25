@@ -23,6 +23,14 @@ impl Room {
         }
     }
 
+    /// What there would be if this user had nothing in it.
+    pub(super) fn size(&self) -> Bytes {
+        Bytes {
+            temporary: self.temporary.size(),
+            project: self.project.size(),
+        }
+    }
+
     /// Never more than there is.
     pub(super) fn at_least(&self) -> Bytes {
         Bytes {
@@ -55,6 +63,14 @@ impl Spot {
         Spot {
             limited: limited(&folder, mounts),
             folder,
+        }
+    }
+
+    fn size(&self) -> u64 {
+        match Disk::of(&self.folder) {
+            None => u64::MAX,
+            Some(disk) if self.limited.is_none() => disk.size,
+            Some(disk) => left_of_share(disk.size, disk.size, 0),
         }
     }
 

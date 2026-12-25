@@ -19,6 +19,7 @@ fn ticket(name: &str, asked_at: i64, expected: i64) -> Ticket {
         lacks_space: false,
         needs: Bytes::both(10),
         started_at: None,
+        gave_way: false,
         process: None,
         cancelled: false,
     }
@@ -190,25 +191,25 @@ fn whoever_does_not_answer_is_passed_over() {
 #[test]
 fn whoever_runs_for_very_long_goes_on_but_lets_the_next_one_start() {
     let mut queue = Queue::default();
-    let hangs = queue.enter(ticket("hangs", 0, 60));
+    let hangs = queue.enter(ticket("hangs", 0, 9 * HOLDS));
     let next = queue.enter(ticket("next", 0, 60));
     assert_eq!(queue.visit(hangs, 100, 1), Turn::Go);
-    // It gives way before the usual rest is over.
-    let of = |queue: &Queue, now| outlook(queue, now, 1)[0].starts_in;
-    let late = 100 + HOLDS - 2;
-    assert_eq!(of(&queue, late), Some(2));
-    assert_eq!(queue.visit(next, late, 1), Turn::Wait);
-    let now = 100 + HOLDS;
-    assert!(queue.find(hangs).unwrap().gave_way(now));
+    assert_eq!(outlook(&queue, 100, 1)[0].starts_in, Some(HOLDS));
+    // The computer was asleep, or its clock was put forward.
+    let now = 100 + 5 * HOLDS;
+    assert_eq!(queue.visit(next, now, 1), Turn::Wait);
+    queue.give_way(hangs);
     let ahead = outlook(&queue, now, 1)[0].clone();
     assert_eq!((ahead.ahead, ahead.starts_in), (0, Some(0)));
     assert_eq!(queue.visit(next, now, 1), Turn::Go);
     // Nobody has ended it, and its files still need space.
     assert_eq!(queue.visit(hangs, now, 1), Turn::Go);
     assert_eq!(queue.claimed(next), Bytes::both(10));
-    // It does not count twice, either.
     let third = queue.enter(ticket("third", now, 60));
     assert_eq!(queue.visit(third, now, 1), Turn::Wait);
+    // Whoever has not started has nothing to give.
+    queue.give_way(third);
+    assert!(!queue.find(third).unwrap().gave_way);
 }
 
 #[test]

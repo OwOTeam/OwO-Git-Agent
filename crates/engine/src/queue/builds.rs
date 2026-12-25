@@ -93,7 +93,7 @@ fn is_for_one(folder: &Path) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Builder {
     repository: PathBuf,
-    folder: String,
+    folder: PathBuf,
 }
 
 type Builders = BTreeMap<PathBuf, Vec<Builder>>;
@@ -112,7 +112,7 @@ impl Line {
         }
         let own = Builder {
             repository: work.repository.clone(),
-            folder: work.ticket.folder.clone(),
+            folder: work.root.clone(),
         };
         self.note_builder(&chosen, &own).ok()?
     }
@@ -174,13 +174,14 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let line = Line {
             folder: folder.path().join("queue"),
+            patience: Default::default(),
         };
         let built = folder.path().join("built");
         std::fs::create_dir(&built).unwrap();
         let note = |repository: &str, tree: &str| {
             let own = Builder {
                 repository: repository.into(),
-                folder: tree.to_owned(),
+                folder: tree.into(),
             };
             line.note_builder(std::slice::from_ref(&built), &own)
                 .unwrap()

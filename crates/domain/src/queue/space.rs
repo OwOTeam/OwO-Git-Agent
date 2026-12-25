@@ -14,6 +14,10 @@ pub const NOTHING_LEFT: u64 = 100_000_000;
 /// What one user may fill of a file system in memory, in parts of a hundred.
 /// `df` does not say so: systemd gives everybody this share of `/tmp`.
 const SHARE: u64 = 80;
+/// An estimate asks for one part in so many of all there is, at most. What
+/// others have written meanwhile is in it, too, and a command that asks for more
+/// than can ever be free would never run again.
+const PARTS: u64 = 2;
 
 /// Bytes in the two places where a build puts its files. They can be on the
 /// same disk, and then both numbers are the same.
@@ -61,8 +65,17 @@ pub fn left_of_share(size: u64, free: u64, used: u64) -> u64 {
 /// How much the same command needs, from its earlier runs, oldest first.
 ///
 /// Others write at the same time, so one number alone can be far too high. The
-/// middle one of the last runs counts.
-pub fn needed<'a>(runs: impl DoubleEndedIterator<Item = &'a Run>) -> Bytes {
+/// middle one of the last runs counts. `size` is what an empty disk would have
+/// for this user.
+pub fn needed<'a>(runs: impl DoubleEndedIterator<Item = &'a Run>, size: Bytes) -> Bytes {
+    let wanted = wanted(runs);
+    Bytes {
+        temporary: wanted.temporary.min(size.temporary / PARTS),
+        project: wanted.project.min(size.project / PARTS),
+    }
+}
+
+fn wanted<'a>(runs: impl DoubleEndedIterator<Item = &'a Run>) -> Bytes {
     let known = runs
         .rev()
         .filter_map(|run| Some((run.end, run.wrote?)))
@@ -115,7 +128,11 @@ mod tests {
             }),
             state: None,
         };
-        assert_eq!(needed([].iter()), Bytes::both(UNKNOWN));
+        let large = Bytes::both(1000 * GB);
+        assert_eq!(needed([].iter(), large), Bytes::both(UNKNOWN));
+        // A small computer can run something new, too.
+        let small = Bytes::both(GB);
+        assert_eq!(needed([].iter(), small), Bytes::both(GB / 2));
         // Somebody else has written a lot during one of them.
         let mut runs = vec![
             run(3 * GB, End::Passed),
@@ -126,12 +143,16 @@ mod tests {
             temporary: 3 * GB + RESERVE,
             project: RESERVE,
         };
-        assert_eq!(needed(runs.iter()), usual);
+        assert_eq!(needed(runs.iter(), large), usual);
         runs.push(run(4 * GB, End::NoSpace));
         let more = Bytes {
             temporary: 8 * GB,
             project: UNKNOWN,
         };
-        assert_eq!(needed(runs.iter()), more);
+        assert_eq!(needed(runs.iter(), large), more);
+        // Twice as much as others have written is more than the disk has.
+        runs.push(run(50 * GB, End::NoSpace));
+        let most = needed(runs.iter(), Bytes::both(64 * GB));
+        assert_eq!(most.temporary, 32 * GB);
     }
 }

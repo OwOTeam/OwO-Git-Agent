@@ -60,7 +60,7 @@ impl Line {
         let now = now();
         let running = queue.tickets.iter().filter(|ticket| ticket.runs());
         let mut entries: Vec<Entry> = running
-            .map(|ticket| match ticket.gave_way(now) {
+            .map(|ticket| match ticket.gave_way {
                 true => Entry::of(ticket, State::GaveWay, now),
                 false => Entry::of(ticket, State::Running, now),
             })

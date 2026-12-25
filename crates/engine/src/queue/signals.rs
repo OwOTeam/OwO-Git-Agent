@@ -27,6 +27,14 @@ impl Caller {
         Caller(Kind::Program(stop))
     }
 
+    /// What has been said while nobody listened. Between two looks, this
+    /// program does other things, such as asking Git. A moment is needed until
+    /// a signal of the system arrives here.
+    pub(super) async fn already(&mut self) -> Option<Heard> {
+        let moment = std::time::Duration::from_millis(5);
+        tokio::time::timeout(moment, self.next()).await.ok()
+    }
+
     pub(super) async fn next(&mut self) -> Heard {
         match &mut self.0 {
             Kind::System(signals) => signals.next().await,

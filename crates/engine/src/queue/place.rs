@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use owo_git_domain::queue::{Bytes, Importance, Kind, Run, Ticket, Who};
 use owo_git_domain::queue::{expected, kind, needed, shown};
 
+use super::room::Room;
 use super::{Line, now};
 use crate::error::Result;
 use crate::git::Git;
@@ -18,6 +19,8 @@ pub struct Request {
     pub folder: PathBuf,
     pub importance: Importance,
     pub who: Who,
+    /// What the user or an agent calls it, for the list.
+    pub name: Option<String>,
 }
 
 impl Request {
@@ -34,7 +37,7 @@ impl Request {
         }
     }
 
-    fn texts(&self) -> Vec<String> {
+    pub(super) fn texts(&self) -> Vec<String> {
         self.words.iter().map(|word| text(word)).collect()
     }
 }
@@ -46,10 +49,17 @@ pub(super) struct Work {
     pub runs: Vec<Run>,
     /// The same for all work trees of a repository.
     pub repository: PathBuf,
+    /// The work tree, as Git names it.
+    pub root: PathBuf,
 }
 
 impl Line {
-    pub(super) async fn work(&self, request: &Request, space: Option<u64>) -> Result<Work> {
+    pub(super) async fn work(
+        &self,
+        request: &Request,
+        room: &Room,
+        space: Option<u64>,
+    ) -> Result<Work> {
         let place = Git::new(&request.folder).place().await;
         let repository = place.repository.as_os_str();
         let mut parts = vec![repository.as_encoded_bytes(), place.inside.as_bytes()];
@@ -58,12 +68,17 @@ impl Line {
         let runs = self.runs_of(&digest);
         let ticket = Ticket {
             id: 0,
-            command: shown(&request.texts()),
+            command: shown(&request.texts(), request.name.as_deref()),
             expected: expected(runs.iter()),
-            needs: space.map_or_else(|| needed(runs.iter()), Bytes::both),
+            needs: space.map_or_else(|| needed(runs.iter(), room.size()), Bytes::both),
             digest,
             project: place.project(),
-            folder: text(place.root.as_os_str()),
+            // A task knows its folder by this name. Git may write the same one
+            // in another way, for example with `/` on Windows.
+            folder: text(match request.who {
+                Who::Check => request.folder.as_os_str(),
+                _ => place.root.as_os_str(),
+            }),
             branch: place.branch,
             who: request.who,
             importance: request.importance,
@@ -72,6 +87,7 @@ impl Line {
             called_at: None,
             lacks_space: false,
             started_at: None,
+            gave_way: false,
             process: None,
             cancelled: false,
         };
@@ -79,6 +95,7 @@ impl Line {
             ticket,
             runs,
             repository: place.repository,
+            root: place.root,
         })
     }
 }

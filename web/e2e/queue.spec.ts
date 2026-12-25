@@ -35,11 +35,11 @@ async function lineUp(page: Page, world: World) {
   await count(2);
   const deploy = world.queue(site, 'npm', 'run', 'deploy');
   await count(3);
-  return { build, tests, deploy, cargo, shop };
+  return { build, tests, deploy, cargo };
 }
 
 test('shows who waits, and lets them jump, wait or leave', async ({ page, world, ui }) => {
-  const { build, tests, deploy, cargo, shop } = await lineUp(page, world);
+  const { build, tests, deploy, cargo } = await lineUp(page, world);
   await expect(mark(page)).toHaveAccessibleName('Queue: 1 running, 2 waiting', patient);
   await mark(page).click();
   await expect(rows(page)).toHaveCount(3);
@@ -77,9 +77,6 @@ test('shows who waits, and lets them jump, wait or leave', async ({ page, world,
   await expect(line(page)).toContainText('Nothing is running or waiting', patient);
   await page.keyboard.press('Escape');
   await expect(mark(page)).toHaveCount(0, patient);
-
-  // The same tests again: they passed on this commit, so there is no need to wait.
-  expect(await world.queue(shop, ...LONG)).toBe(0);
 });
 
 test('reads well in every size, colour and language', async ({ page, world, ui }) => {
@@ -115,6 +112,7 @@ function runsForHours(world: World) {
   const file = join(world.folder, 'home/queue/queue.json');
   const queue = JSON.parse(readFileSync(file, 'utf8'));
   queue.content.tickets[0].started_at -= 3 * 3600;
+  queue.content.tickets[0].gave_way = true;
   writeFileSync(`${file}.new`, JSON.stringify(queue));
   renameSync(`${file}.new`, file);
 }

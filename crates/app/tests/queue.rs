@@ -63,7 +63,7 @@ fn the_important_one_is_first_and_everybody_hears_how_long() {
     let normal = world.line_up("normal", &[]);
     let blocking = world.line_up("blocking", &["--importance", "blocking"]);
     let list = world.list();
-    let at = |name: &str| list.find(&format!("--nocapture {name}")).unwrap();
+    let at = |name: &str| list.find(&format!("--ignored {name}")).unwrap();
     assert!(at("first") < at("blocking") && at("blocking") < at("normal"));
     assert!(list.contains("waits for 2 others"), "{list}");
     world.may_end("first");
@@ -181,7 +181,7 @@ fn nobody_can_call_his_own_work_the_most_important() {
     assert!(world.acted().is_empty());
 }
 
-/// Two hours are too long for a test, so the start is put back.
+/// Two hours are too long for a test, so somebody else says that they are over.
 #[test]
 fn whoever_runs_for_very_long_lets_the_others_start_and_goes_on() {
     let world = World::new();
@@ -189,10 +189,7 @@ fn whoever_runs_for_very_long_lets_the_others_start_and_goes_on() {
     let file = world.home.path().join("queue/queue.json");
     let mut line: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-    let started = line["content"]["tickets"][0]["started_at"]
-        .as_i64()
-        .unwrap();
-    line["content"]["tickets"][0]["started_at"] = (started - 3 * 3600).into();
+    line["content"]["tickets"][0]["gave_way"] = true.into();
     let changed = file.with_extension("new");
     std::fs::write(&changed, line.to_string()).unwrap();
     std::fs::rename(&changed, &file).unwrap();

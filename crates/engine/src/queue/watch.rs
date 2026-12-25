@@ -6,11 +6,12 @@ use std::time::{Duration, Instant};
 use owo_git_domain::queue::{End, Ticket};
 use tokio::process::Command;
 
+use super::awake::Awake;
 use super::room::Gauge;
 use super::run::{Ending, NOT_RUN, Notice};
 use super::signals::Caller;
 use super::tree::{self, Signal};
-use super::{Held, INSIDE, LOOK, Line, now};
+use super::{Held, INSIDE, LOOK, Line};
 use crate::error::{EngineError, Result};
 
 /// The same numbers that `timeout` and `env` use for their own problems.
@@ -31,6 +32,10 @@ impl Line {
         if let Some(held) = held {
             command.env(INSIDE, held.id.to_string());
         }
+        // While Git was asked something, nobody was there to hear it.
+        if let Some(heard) = caller.already().await {
+            return Ok(Ending::not_run(heard.code()));
+        }
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -46,10 +51,14 @@ impl Line {
             return Err(EngineError::code("unexpected"));
         };
         self.note(held, id);
-        let begun = Instant::now();
+        let mark = held.map(|held| format!("{INSIDE}={}", held.id));
+        let ask = |signal: Signal| tree::Ending::ask(id, mark.clone(), signal);
+        let mut awake = Awake::since(Instant::now());
         let mut reason: Option<(End, i32)> = None;
-        let mut ending: Option<tree::Ending> = None;
-        let (mut interrupted, mut forced, mut gave_way) = (false, false, false);
+        // What came during the start may not have reached the command.
+        let early = caller.already().await;
+        let mut ending = early.map(|heard| ask(heard.signal));
+        let (mut interrupted, mut forced, mut gave_way) = (early.is_some(), false, false);
         let status = loop {
             tokio::select! {
                 status = child.wait() => break status?,
@@ -58,14 +67,18 @@ impl Line {
                     // The command hears Ctrl+C at the terminal by itself, and
                     // decides what to do. Other signals only come here.
                     if !heard.by_all && ending.is_none() {
-                        ending = Some(tree::Ending::ask(id, heard.signal));
+                        ending = Some(ask(heard.signal));
                     }
                     continue;
                 }
                 () = tokio::time::sleep(LOOK) => gauge.look(),
             }
+            let ran = awake.at(Instant::now());
+            if let Some(held) = held.filter(|_| !gave_way && ran > self.patience.holds) {
+                self.give_way(held.id);
+            }
             let ticket = held.and_then(|held| self.ticket(held));
-            if !gave_way && ticket.as_ref().is_some_and(|own| own.gave_way(now())) {
+            if !gave_way && ticket.as_ref().is_some_and(|own| own.gave_way) {
                 gave_way = true;
                 tell(Notice::GaveWay);
             }
@@ -77,13 +90,16 @@ impl Line {
             } else if ticket.is_some_and(|own| own.cancelled) {
                 tell(Notice::Cancelled);
                 reason = Some((End::Cancelled, NOT_RUN));
-                ending = Some(tree::Ending::ask(id, Signal::End));
-            } else if let Some(limit) = limit.filter(|limit| begun.elapsed() > *limit) {
+                ending = Some(ask(Signal::End));
+            } else if let Some(limit) = limit.filter(|limit| ran > *limit) {
                 tell(Notice::TimedOut(limit));
                 reason = Some((End::TimedOut, TIMED_OUT));
-                ending = Some(tree::Ending::ask(id, Signal::End));
+                ending = Some(ask(Signal::End));
             }
         };
+        // Both can come at the same time, and then chance decides what is seen
+        // first.
+        interrupted |= caller.already().await.is_some();
         gauge.look();
         if let Some(ending) = ending {
             ending.finish().await;
@@ -91,7 +107,8 @@ impl Line {
         let code = code(status);
         let (end, code) = match reason {
             Some(reason) => reason,
-            None if interrupted && code != 0 => (End::Cancelled, code),
+            // Also with 0: it has put things in order and has not finished.
+            None if interrupted => (End::Cancelled, code),
             None => (End::of(code), code),
         };
         let end = Some(end);

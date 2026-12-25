@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use owo_git_domain::queue::matters;
 
-use super::{Line, Request};
+use super::{Line, Request, tools};
 use crate::git::Git;
 use crate::keyed::digest;
 
@@ -22,12 +22,22 @@ impl Line {
             return None;
         }
         let program = located(request.words.first()?, &request.folder);
+        let file = std::fs::metadata(&program).ok();
+        let changed = file.as_ref().and_then(|file| file.modified().ok());
+        let file = format!("{:?} {changed:?}", file.map(|file| file.len()));
+        // `rustup update` changes what `cargo` does and not where it is.
+        let versions = tools::versions(request).await?;
         let all = std::env::vars_os();
         let mut known: Vec<_> = all
             .filter(|(name, _)| matters(&name.to_string_lossy()))
             .collect();
         known.sort();
-        let mut parts = vec![commit.as_bytes(), program.as_os_str().as_encoded_bytes()];
+        let mut parts = vec![
+            commit.as_bytes(),
+            program.as_os_str().as_encoded_bytes(),
+            file.as_bytes(),
+            versions.as_bytes(),
+        ];
         for (name, value) in &known {
             parts.extend([name.as_encoded_bytes(), value.as_encoded_bytes()]);
         }

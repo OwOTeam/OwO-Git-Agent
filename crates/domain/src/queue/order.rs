@@ -44,7 +44,7 @@ pub struct Outlook {
 /// Plays through what will happen if nobody else comes and every command takes
 /// as long as expected. In the order in which they will start.
 pub fn outlook(queue: &Queue, now: i64, at_once: usize) -> Vec<Outlook> {
-    let running = queue.tickets.iter().filter(|ticket| ticket.holds(now));
+    let running = queue.tickets.iter().filter(|ticket| ticket.holds());
     let mut ends: Vec<i64> = running.map(|ticket| now + rest(ticket, now)).collect();
     let ready = queue.tickets.iter().filter(|one| one.can_start());
     let mut waiting: Vec<&Ticket> = ready.collect();
@@ -98,5 +98,5 @@ fn rest(ticket: &Ticket, now: i64) -> i64 {
     let past = now - ticket.started_at.unwrap_or(now);
     let length = ticket.length();
     let rest = (length - past).clamp((length / 10).max(5), length.max(5));
-    rest.min(HOLDS - past)
+    rest.min((HOLDS - past).max(5))
 }

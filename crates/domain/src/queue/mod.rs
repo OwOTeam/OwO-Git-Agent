@@ -6,6 +6,7 @@
 //! run by somebody else.
 
 mod kind;
+mod options;
 mod order;
 mod record;
 mod shown;
@@ -31,7 +32,7 @@ pub const UNKNOWN: i64 = 10 * 60;
 /// Whoever is called and does not come has been halted, for example with
 /// Ctrl+Z. The others go on meanwhile.
 const PATIENCE: i64 = 15;
-/// After so many seconds a command goes on, but the others no longer wait for
+/// After so many seconds, counted while the computer is awake, a command goes on, but the others no longer wait for
 /// it. Ending it could destroy the work of many hours, and one that hangs must
 /// not stop everybody else.
 pub const HOLDS: i64 = 2 * 60 * 60;
@@ -101,6 +102,11 @@ pub struct Ticket {
     #[serde(default)]
     pub needs: Bytes,
     pub started_at: Option<i64>,
+    /// It still runs, but nobody waits for it any more. Somebody has to say so
+    /// who has counted the time: after a night of sleep, or with a clock that
+    /// was put forward, `started_at` says nothing about it.
+    #[serde(default)]
+    pub gave_way: bool,
     pub process: Option<Process>,
     #[serde(default)]
     pub cancelled: bool,
@@ -112,13 +118,8 @@ impl Ticket {
     }
 
     /// Whether the others wait for its end.
-    fn holds(&self, now: i64) -> bool {
-        self.started_at.is_some_and(|started| now - started < HOLDS)
-    }
-
-    /// It still runs, but nobody waits for it any more.
-    pub fn gave_way(&self, now: i64) -> bool {
-        self.runs() && !self.holds(now)
+    pub fn holds(&self) -> bool {
+        self.runs() && !self.gave_way
     }
 
     fn waits(&self) -> bool {
@@ -170,8 +171,15 @@ impl Queue {
     }
 
     /// How many the others wait for.
-    pub fn holding(&self, now: i64) -> usize {
-        self.tickets.iter().filter(|one| one.holds(now)).count()
+    pub fn holding(&self) -> usize {
+        self.tickets.iter().filter(|one| one.holds()).count()
+    }
+
+    /// It goes on, but the next one may start.
+    pub fn give_way(&mut self, id: u64) {
+        if let Some(ticket) = self.change(id) {
+            ticket.gave_way = ticket.runs();
+        }
     }
 
     /// How many others do the same. Once one of them has ended, its result may
@@ -199,7 +207,7 @@ impl Queue {
             return Turn::Go;
         }
         own.called_at = None;
-        if self.paused || self.holding(now) >= at_once.max(1) {
+        if self.paused || self.holding() >= at_once.max(1) {
             return Turn::Wait;
         }
         let here = self.tickets.iter().filter(|ticket| {

@@ -162,6 +162,28 @@ fn a_result_from_a_shared_build_folder_does_not_count() {
     assert!(check(&project, &[]).1.contains("not run: it passed"));
 }
 
+/// `rustup update` puts another compiler behind the same `cargo`.
+#[cfg(unix)]
+#[test]
+fn a_new_compiler_can_say_something_else() {
+    let world = World::new();
+    let project = world.folder.path();
+    std::fs::write(project.join("Cargo.toml"), "[workspace]\n").unwrap();
+    git(project, &["init", "-q"]);
+    git(project, &["add", "."]);
+    git(project, &["commit", "-q", "-m", "one"]);
+    let paths = world.stand_in("rustc", "echo rustc 1.0");
+    let check = || ended(world.check(&[]).env("PATH", &paths));
+    for (wanted, version) in [(1, "1.0"), (1, "1.0"), (2, "2.0"), (2, "2.0")] {
+        world.stand_in("rustc", &format!("echo rustc {version}"));
+        let (code, said) = check();
+        assert_eq!((code, world.times()), (0, wanted), "{version}: {said}");
+    }
+    // Nobody can say which one it is.
+    world.stand_in("rustc", "exit 1");
+    assert_eq!((check().0, check().0, world.times()), (0, 0, 4));
+}
+
 /// Its files could be missing, although it has passed.
 #[test]
 fn anything_else_is_only_left_out_on_request() {

@@ -6,6 +6,7 @@
 //! For Go readers: `File::lock` is `syscall.Flock`, and a `File` that goes out
 //! of scope is closed, as with `defer file.Close()`.
 
+mod awake;
 mod builds;
 mod caches;
 mod place;
@@ -14,6 +15,9 @@ mod room;
 mod run;
 mod signals;
 mod state;
+#[cfg(all(test, unix))]
+mod tests;
+mod tools;
 mod tree;
 mod view;
 mod wait;
@@ -48,6 +52,31 @@ const DAY: i64 = 24 * 60 * 60;
 
 pub struct Line {
     folder: PathBuf,
+    patience: Patience,
+}
+
+/// How long to wait for what. Shorter in tests.
+#[derive(Debug, Clone, Copy)]
+struct Patience {
+    /// After so long, the others no longer wait for a command.
+    holds: Duration,
+    /// Looking for space can mean to look at very many files.
+    look_for_space: Duration,
+    /// Others that run may make room when they end.
+    space: Duration,
+    /// Nobody else runs, so nothing in the line will make room.
+    space_alone: Duration,
+}
+
+impl Default for Patience {
+    fn default() -> Self {
+        Patience {
+            holds: Duration::from_secs(HOLDS.unsigned_abs()),
+            look_for_space: Duration::from_secs(20),
+            space: Duration::from_secs(30 * 60),
+            space_alone: Duration::from_secs(2 * 60),
+        }
+    }
 }
 
 /// A place in the line. The system gives it back when this program ends.
@@ -63,12 +92,15 @@ struct Seen {
     outlook: Option<Outlook>,
     /// So many others do the same.
     twins: usize,
+    /// The others that run and that everybody waits for.
+    holding: Vec<u64>,
 }
 
 impl Line {
     pub fn of(home: &Home) -> Self {
         Line {
             folder: home.data.join("queue"),
+            patience: Patience::default(),
         }
     }
 
@@ -124,8 +156,18 @@ impl Line {
                 turn,
                 outlook: all.find(|outlook| outlook.id == held.id),
                 twins: queue.twins(held.id),
+                holding: others_holding(queue, held.id),
             })
         })
+    }
+
+    /// The others no longer wait for it. If this cannot be written, it is tried
+    /// again.
+    fn give_way(&self, id: u64) {
+        let _ = self.change(|queue| {
+            queue.give_way(id);
+            Ok(())
+        });
     }
 
     /// The next one may start. What is remembered of the run helps to say how
@@ -219,6 +261,14 @@ impl Line {
     }
 }
 
+fn others_holding(queue: &Queue, own: u64) -> Vec<u64> {
+    let holding = queue
+        .tickets
+        .iter()
+        .filter(|one| one.holds() && one.id != own);
+    holding.map(|one| one.id).collect()
+}
+
 /// The program was ended by force, but the command it started goes on. It uses
 /// the computer as before, so nobody else starts yet.
 fn is_left_behind(ticket: &Ticket) -> bool {
@@ -232,7 +282,7 @@ fn is_left_behind(ticket: &Ticket) -> bool {
 
 fn at_once(queue: &Queue) -> usize {
     let wanted = queue.at_once.max(1);
-    let running = queue.holding(now());
+    let running = queue.holding();
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let memory = if wanted > 1 { free_memory() } else { None };
     places(wanted, running, cores, memory)

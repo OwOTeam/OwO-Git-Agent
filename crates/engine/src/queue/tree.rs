@@ -16,6 +16,8 @@ const LOOK: Duration = Duration::from_millis(100);
 struct Found {
     process: Process,
     parent: u32,
+    /// Everything that is started together, such as both sides of a pipe.
+    group: u32,
 }
 
 /// What `kill` calls them.
@@ -39,6 +41,7 @@ pub(super) fn identity(id: u32) -> Option<Process> {
 /// Asks a command and all it has started to end, and remembers whom it asked.
 pub(super) struct Ending {
     id: u32,
+    mark: Option<String>,
     asked: Vec<Process>,
     until: Instant,
 }
@@ -46,11 +49,14 @@ pub(super) struct Ending {
 impl Ending {
     /// Only while the command has not been waited for: until then, nobody else
     /// gets its number.
-    pub(super) fn ask(id: u32, signal: Signal) -> Self {
-        let asked = below(identity(id));
+    ///
+    /// `mark` is in the environment of the command and of nobody else.
+    pub(super) fn ask(id: u32, mark: Option<String>, signal: Signal) -> Self {
+        let asked = family(id, mark.as_deref());
         send(name(signal), &asked, id);
         Ending {
             id,
+            mark,
             asked,
             until: Instant::now() + GRACE,
         }
@@ -60,13 +66,17 @@ impl Ending {
         Instant::now() >= self.until
     }
 
-    /// Whoever has not listened, and what has been started since.
+    /// Whoever has not listened, and what has been started since. As `ask`,
+    /// only while nobody has waited for the command.
     pub(super) fn force(&mut self) {
-        let left = self.left();
-        let new = left.iter().flat_map(|one| below(Some(one.clone())));
-        let new: Vec<Process> = new.filter(|one| !left.contains(one)).collect();
+        let new = family(self.id, self.mark.as_deref());
         self.asked.extend(new);
-        send("KILL", &self.left(), self.id);
+        self.force_left();
+    }
+
+    fn force_left(&mut self) {
+        self.asked = below(self.left(), &all());
+        send("KILL", &self.asked, self.id);
     }
 
     /// The command itself has ended. Waits for the others, because they still
@@ -74,7 +84,7 @@ impl Ending {
     pub(super) async fn finish(mut self) {
         while !self.left().is_empty() {
             if self.is_overdue() {
-                return self.force();
+                return self.force_left();
             }
             tokio::time::sleep(LOOK).await;
         }
@@ -87,11 +97,42 @@ impl Ending {
     }
 }
 
-/// The process and all that come from it.
-fn below(root: Option<Process>) -> Vec<Process> {
+/// The command and all that belong to it.
+///
+/// Whoever has lost its parent, such as the server in `(server &)`, is only
+/// found by its group. A check has a group of its own. A command at a terminal
+/// has that of this program, and others can be in it, too: there, only those
+/// count that have the mark.
+fn family(id: u32, mark: Option<&str>) -> Vec<Process> {
     let all = all();
-    let runs = |root: &Process| all.iter().any(|found| found.process == *root);
-    let mut family: Vec<Process> = root.into_iter().filter(runs).collect();
+    let own = std::process::id();
+    let group_of = |id: u32| all.iter().find(|one| one.process.id == id);
+    let ours = group_of(own).map(|one| one.group);
+    let belongs = |one: &&Found| {
+        one.process.id == id
+            || one.group == id
+            || Some(one.group) == ours && mark.is_some_and(|mark| has(one.process.id, mark))
+    };
+    let family = all.iter().filter(belongs).map(|one| one.process.clone());
+    below(family.collect(), &all)
+}
+
+/// Whether a line like this is in the environment with which it was started.
+#[cfg(target_os = "linux")]
+fn has(id: u32, mark: &str) -> bool {
+    let all = std::fs::read(format!("/proc/{id}/environ")).unwrap_or_default();
+    all.split(|byte| *byte == 0)
+        .any(|line| line == mark.as_bytes())
+}
+
+/// Other systems do not say so in a way that can be relied on.
+#[cfg(not(target_os = "linux"))]
+fn has(_id: u32, _mark: &str) -> bool {
+    false
+}
+
+/// They and all that come from them.
+fn below(mut family: Vec<Process>, all: &[Found]) -> Vec<Process> {
     let mut at = 0;
     while let Some(parent) = family.get(at).map(|one| one.id) {
         let children = all.iter().filter(|found| found.parent == parent);
@@ -165,13 +206,14 @@ fn from_stat(id: u32, text: &str) -> Option<Found> {
             started: (*fields.get(19)?).to_owned(),
         },
         parent: fields.get(1)?.parse().ok()?,
+        group: fields.get(2)?.parse().ok()?,
     })
 }
 
 #[cfg(all(unix, not(target_os = "linux")))]
 fn all() -> Vec<Found> {
     let mut command = Command::new("ps");
-    command.args(["-A", "-o", "pid=,ppid=,stat=,lstart="]);
+    command.args(["-A", "-o", "pid=,ppid=,pgid=,stat=,lstart="]);
     // The same text for everybody who compares it.
     command.env("LC_ALL", "C").env("TZ", "UTC");
     let output = command.stdin(Stdio::null()).stderr(Stdio::null()).output();
@@ -187,12 +229,17 @@ fn from_ps(line: &str) -> Option<Found> {
     let mut words = line.split_whitespace();
     let id = words.next()?.parse().ok()?;
     let parent = words.next()?.parse().ok()?;
+    let group = words.next()?.parse().ok()?;
     if words.next()?.starts_with('Z') {
         return None;
     }
     let started = words.collect::<Vec<_>>().join(" ");
     let process = Process { id, started };
-    Some(Found { process, parent })
+    Some(Found {
+        process,
+        parent,
+        group,
+    })
 }
 
 #[cfg(windows)]
@@ -208,7 +255,7 @@ mod tests {
     fn reads_what_the_system_says() {
         let text = "42 (a) b (c) S 7 42 7 34816 42 4194304 1 0 0 0 0 0 0 0 20 0 1 0 987654 1 2 3";
         let found = from_stat(42, text).unwrap();
-        assert_eq!(found.parent, 7);
+        assert_eq!((found.parent, found.group), (7, 42));
         assert_eq!(found.process.started, "987654");
         assert_eq!(from_stat(42, &text.replace(" S ", " Z ")), None);
         assert_eq!(from_stat(42, "42 (cut off"), None);
@@ -232,7 +279,7 @@ mod tests {
         tokio::io::AsyncReadExt::read_exact(&mut output, &mut ready)
             .await
             .unwrap();
-        let mut ending = Ending::ask(id, Signal::End);
+        let mut ending = Ending::ask(id, None, Signal::End);
         assert!(ending.asked.len() >= 2);
         child.wait().await.unwrap();
         assert!(!ending.left().is_empty());
@@ -242,9 +289,38 @@ mod tests {
         tokio::time::sleep(LOOK).await;
         let rest = Ending {
             id,
+            mark: None,
             asked,
             until: Instant::now(),
         };
         assert_eq!(rest.left(), []);
+    }
+
+    /// `(server &)`: its parent is gone at once, but it keeps the port.
+    #[tokio::test]
+    async fn ends_what_has_lost_its_parent() {
+        for alone in [true, false] {
+            let mark = format!("{}=test-{}", super::super::INSIDE, std::process::id());
+            let (name, value) = mark.split_once('=').unwrap();
+            let mut command = tokio::process::Command::new("sh");
+            command
+                .args(["-c", "(sleep 60 & echo $!); sleep 60"])
+                .env(name, value)
+                .stdout(Stdio::piped());
+            if alone {
+                command.process_group(0);
+            }
+            let mut child = command.spawn().unwrap();
+            let output = tokio::io::BufReader::new(child.stdout.take().unwrap());
+            let mut lines = tokio::io::AsyncBufReadExt::lines(output);
+            let server = lines.next_line().await.unwrap().unwrap().parse().unwrap();
+            let id = child.id().unwrap();
+            let found = all().into_iter().find(|one| one.process.id == server);
+            assert_ne!(found.unwrap().parent, id);
+            let ending = Ending::ask(id, Some(mark.clone()), Signal::End);
+            child.wait().await.unwrap();
+            ending.finish().await;
+            assert_eq!(identity(server), None, "alone: {alone}");
+        }
     }
 }

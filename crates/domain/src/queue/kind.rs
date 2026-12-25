@@ -1,6 +1,8 @@
 //! What a command is for, as far as its words tell. That decides what may be
 //! done without asking: leaving it out, or running it once more.
 
+use super::options::only_answers;
+
 /// Not certain means `Other`, and then nothing is assumed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -113,17 +115,6 @@ const WITH_VALUE: [&str; 7] = [
     "--filter",
 ];
 
-/// Options that change what a command is for. Of a check with the first ones,
-/// people want to read the output, or it makes files.
-const TO_READ: [&str; 7] = [
-    "--list",
-    "--nocapture",
-    "--no-capture",
-    "--show-output",
-    "--no-run",
-    "--collect-only",
-    "--coverage",
-];
 const TO_HELP: [&str; 4] = ["--help", "-h", "--version", "-V"];
 /// It never ends, waits for somebody, or changes the code.
 const TO_WORK: [&str; 9] = [
@@ -144,7 +135,7 @@ pub fn kind(words: &[String]) -> Kind {
         Kind::Other => Kind::Other,
         _ if has(&TO_HELP) => Kind::Light,
         _ if has(&TO_WORK) => Kind::Other,
-        Kind::Check if has(&TO_READ) => Kind::Build,
+        Kind::Check if !words.iter().all(|word| only_answers(word)) => Kind::Build,
         kind => kind,
     }
 }
@@ -266,7 +257,19 @@ mod tests {
             ("cargo test -p shop", Kind::Check),
             ("cargo +nightly --quiet clippy", Kind::Check),
             ("env ROUNDS=3000 cargo test", Kind::Check),
+            (
+                "cargo test --workspace -j4 -- --test-threads=1",
+                Kind::Check,
+            ),
             ("cargo test -- --list", Kind::Build),
+            ("cargo test -- --nocapture", Kind::Build),
+            ("cargo nextest run --message-format json", Kind::Build),
+            ("go test -race ./...", Kind::Check),
+            ("go test -c", Kind::Build),
+            ("go test -coverprofile=cover.out ./...", Kind::Build),
+            ("pytest -k soup --maxfail=1", Kind::Check),
+            ("pytest --junitxml report.xml", Kind::Build),
+            ("npx playwright test --reporter=html", Kind::Build),
             ("cargo test --help", Kind::Light),
             ("cargo clippy --fix", Kind::Other),
             ("npx playwright test --ui", Kind::Other),
@@ -285,7 +288,8 @@ mod tests {
             ("npm publish", Kind::Other),
             ("npm --prefix web", Kind::Other),
             ("npx playwright test", Kind::Check),
-            ("scripts/check.sh --quick", Kind::Check),
+            ("scripts/check.sh", Kind::Check),
+            ("scripts/check.sh --report", Kind::Build),
             ("bash scripts/run_tests.sh", Kind::Check),
             ("scripts/release.sh", Kind::Other),
             ("bash -c 'cargo test'", Kind::Other),

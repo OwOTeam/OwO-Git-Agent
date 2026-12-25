@@ -1891,6 +1891,7 @@ dependencies = [
  "owo-git-domain",
  "owo-git-engine",
  "percent-encoding",
+ "portable-pty",
  "reqwest",
  "rust-embed",
  "serde",

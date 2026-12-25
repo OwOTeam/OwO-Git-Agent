@@ -103,6 +103,7 @@ async fn run(line: &Line, check: &str, folder: &Path, stop: Arc<Notify>) -> Resu
         folder: folder.to_owned(),
         importance: Importance::Normal,
         who: Who::Check,
+        name: None,
     };
     let wishes = Wishes {
         limit: Some(TIMEOUT),
@@ -250,6 +251,29 @@ mod tests {
             Checked::Stopped
         ));
         assert!(begun.elapsed() < Duration::from_secs(5));
+    }
+
+    #[tokio::test]
+    async fn stops_a_server_that_the_check_has_left_behind() {
+        let folder = tempfile::tempdir().unwrap();
+        let line = Line::of(&Home::isolated_in(folder.path().join("home")));
+        let stop = Arc::<Notify>::default();
+        let check = "(sleep 60 & echo $! > server); sleep 60";
+        let server = folder.path().join("server");
+        let stopped = async {
+            while std::fs::read_to_string(&server).is_ok_and(|id| id.ends_with('\n')) == false {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            stop.notify_one();
+        };
+        let run = run(&line, check, folder.path(), Arc::clone(&stop));
+        let (checked, ()) = tokio::join!(run, stopped);
+        assert!(matches!(checked.unwrap(), Checked::Stopped));
+        let id = std::fs::read_to_string(&server).unwrap();
+        let alive = std::process::Command::new("kill")
+            .args(["-0", id.trim()])
+            .output();
+        assert!(!alive.unwrap().status.success());
     }
 
     /// Only the output of the second try is shown, and no agent is asked to

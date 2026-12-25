@@ -1,9 +1,11 @@
 //! Waits until a command may start: for its turn, and for enough space.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use owo_git_domain::queue::{Bytes, Ticket, Turn};
+use owo_git_domain::queue::{Bytes, NOTHING_LEFT, Ticket, Turn};
 
+use super::awake::Awake;
 use super::room::Room;
 use super::run::{Ending, NOT_RUN, Notice, known};
 use super::signals::Caller;
@@ -12,10 +14,17 @@ use super::{Held, LOOK, Line, Request, Seen, caches, now};
 /// The line cannot be read or written, for example because the disk is full.
 /// After so long, the command runs without it.
 const TROUBLE: Duration = Duration::from_secs(60);
-/// Looking for space can mean to look at very many files.
-const LOOK_FOR_SPACE: Duration = Duration::from_secs(20);
-/// By then, somebody has to do something about it.
-const NO_SPACE: Duration = Duration::from_secs(30 * 60);
+
+/// What waits, and what is allowed for it.
+#[derive(Clone, Copy)]
+pub(super) struct Waiting<'a> {
+    pub request: &'a Request,
+    pub ticket: &'a Ticket,
+    /// Whether the result of somebody else is good enough.
+    pub may_reuse: bool,
+    /// The user has said how much space it needs, so that is no estimate.
+    pub must_fit: bool,
+}
 
 /// How the waiting is over.
 pub(super) enum Over {
@@ -29,28 +38,62 @@ struct Lack {
     looked: Instant,
 }
 
+/// How long this program has seen others run. Each one says by itself when it
+/// has run for too long, but one that is halted cannot.
+#[derive(Default)]
+struct Watched(HashMap<u64, Awake>);
+
+impl Watched {
+    fn too_long(&mut self, holding: &[u64], holds: Duration) -> Vec<u64> {
+        let now = Instant::now();
+        self.0.retain(|id, _| holding.contains(id));
+        // A little later, so that it can say so by itself.
+        let most = holds + LOOK * 4;
+        let mut late = Vec::new();
+        for id in holding {
+            let awake = self.0.entry(*id).or_insert_with(|| Awake::since(now));
+            if awake.at(now) > most {
+                late.push(*id);
+            }
+        }
+        late
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 impl Line {
     pub(super) async fn wait(
         &self,
         held: &mut Held,
-        ticket: &Ticket,
-        request: &Request,
-        may_reuse: bool,
+        waiting: Waiting<'_>,
         caller: &mut Caller,
         tell: &impl Fn(Notice),
     ) -> Over {
+        let Waiting {
+            request, ticket, ..
+        } = waiting;
         let folder = request.folder.as_path();
         let room = Room::of(folder);
         let (mut told, mut twins) = (None, 0);
         let mut trouble: Option<Instant> = None;
         let mut lack: Option<Lack> = None;
+        let mut needs = ticket.needs;
+        let mut watched = Watched::default();
         let (mut cleaned, mut lacked) = (false, false);
         loop {
             let seen = self.visit(held);
             // Somebody who did the same has ended.
             let before = twins;
             twins = seen.as_ref().map_or(before, |seen| seen.twins);
-            if may_reuse && twins < before {
+            if let Ok(seen) = &seen {
+                for id in watched.too_long(&seen.holding, self.patience.holds) {
+                    self.give_way(id);
+                }
+            }
+            if waiting.may_reuse && twins < before {
                 let state = self.state(request).await;
                 let runs = self.runs_of(&ticket.digest);
                 if let Some(ending) = known(&runs, &state, tell) {
@@ -59,13 +102,13 @@ impl Line {
             }
             match seen {
                 Ok(Seen { turn: Turn::Go, .. }) => {
-                    let mut left = self.lacks(held, ticket, &room).await;
+                    let mut left = self.lacks(held, needs, &room).await;
                     if left.is_some() && !cleaned {
                         cleaned = true;
                         let freed = caches::clean(folder).await;
                         if freed > 0 {
                             tell(Notice::Cleaned(freed));
-                            left = self.lacks(held, ticket, &room).await;
+                            left = self.lacks(held, needs, &room).await;
                         }
                     }
                     let Some(left) = left else {
@@ -75,7 +118,6 @@ impl Line {
                         }
                         return Over::Turn;
                     };
-                    let needs = ticket.needs;
                     tell(Notice::LacksSpace { needs, left });
                     self.step_back(held, true);
                     lacked = true;
@@ -121,14 +163,29 @@ impl Line {
                 }
             }
             if let Some(waits) = &mut lack
-                && waits.looked.elapsed() > LOOK_FOR_SPACE
+                && waits.looked.elapsed() > self.patience.look_for_space
             {
-                if waits.since.elapsed() > NO_SPACE {
-                    tell(Notice::NoSpaceCame);
-                    return Over::Ending(Ending::not_run(NOT_RUN));
+                let mut left = self.lacks(held, needs, &room).await;
+                let alone = watched.is_empty() && !waiting.must_fit;
+                let patience = match alone {
+                    true => self.patience.space_alone,
+                    false => self.patience.space,
+                };
+                if let Some(left_now) = left
+                    && waits.since.elapsed() > patience
+                {
+                    // An estimate can be wrong, and then nothing would ever run
+                    // here again. On a full disk, nothing works anyway.
+                    if waiting.must_fit || !Bytes::both(NOTHING_LEFT).fits(left_now) {
+                        tell(Notice::NoSpaceCame);
+                        return Over::Ending(Ending::not_run(NOT_RUN));
+                    }
+                    tell(Notice::TriesWithout);
+                    needs = Bytes::default();
+                    left = None;
                 }
                 waits.looked = Instant::now();
-                if self.lacks(held, ticket, &room).await.is_none() {
+                if left.is_none() {
                     self.step_back(held, false);
                     lack = None;
                 }
@@ -142,13 +199,13 @@ impl Line {
 
     /// What is left, if that is too little for it and for those that already
     /// run.
-    async fn lacks(&self, held: &Held, ticket: &Ticket, room: &Room) -> Option<Bytes> {
+    async fn lacks(&self, held: &Held, needs: Bytes, room: &Room) -> Option<Bytes> {
         // Whoever says that it needs nothing does not want to be asked.
-        if ticket.needs == Bytes::default() {
+        if needs == Bytes::default() {
             return None;
         }
         let queue = self.read().unwrap_or_default();
-        let needs = ticket.needs.plus(queue.claimed(held.id));
+        let needs = needs.plus(queue.claimed(held.id));
         if needs.fits(room.at_least()) {
             return None;
         }

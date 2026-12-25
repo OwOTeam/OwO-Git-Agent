@@ -66,6 +66,17 @@ impl World {
         link
     }
 
+    /// A small script that is found before the real program. Returns `PATH`.
+    #[cfg(unix)]
+    pub fn stand_in(&self, name: &str, script: &str) -> std::ffi::OsString {
+        let folder = self.home.path().join("bin");
+        std::fs::create_dir_all(&folder).unwrap();
+        write_script(&folder.join(name), script);
+        let paths = std::env::var_os("PATH").unwrap();
+        let all = std::iter::once(folder).chain(std::env::split_paths(&paths));
+        std::env::join_paths(all).unwrap()
+    }
+
     pub fn act_as(
         &self,
         program: &Path,
@@ -75,7 +86,7 @@ impl World {
     ) -> Command {
         let mut command = self.queue(&[options, &["--"]].concat());
         command.arg(program);
-        command.args(["--exact", "acts", "--ignored", "--nocapture", name]);
+        command.args(["--exact", "acts", "--ignored", name]);
         command.env("ACT_LOG", self.log()).env("ACT_NAME", name);
         if let Some(milliseconds) = milliseconds {
             command.env("ACT_FOR", milliseconds.to_string());
@@ -119,7 +130,7 @@ impl World {
     }
 
     pub fn waits(&self, name: &str) -> bool {
-        self.list().contains(&format!("--nocapture {name}"))
+        self.list().contains(&format!("--ignored {name}"))
     }
 
     pub fn line_up(&self, name: &str, options: &[&str]) -> Child {
@@ -158,6 +169,13 @@ pub fn act_out() {
     let codes = std::env::var("ACT_CODES").unwrap_or_else(|_| "0".to_owned());
     let codes: Vec<i32> = codes.split(',').map(|code| code.parse().unwrap()).collect();
     std::process::exit(codes[earlier.min(codes.len() - 1)]);
+}
+
+#[cfg(unix)]
+pub fn write_script(path: &Path, script: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::write(path, format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 pub fn text(bytes: &[u8]) -> String {

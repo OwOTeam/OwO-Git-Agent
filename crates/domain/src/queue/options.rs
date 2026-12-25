@@ -1,0 +1,87 @@
+//! Options that change nothing about what a check is for.
+
+/// With these, a check still gives nothing but an answer. With any other one it
+/// may write a report, or somebody wants to read what it prints, so it runs
+/// again: `go test -c`, `pytest --junitxml`, `cargo test -- --nocapture`.
+const ONLY_ANSWERS: [&str; 71] = [
+    "--",
+    "-A",
+    "-D",
+    "-F",
+    "-W",
+    "-g",
+    "-j",
+    "-k",
+    "-m",
+    "-n",
+    "-p",
+    "-q",
+    "-qq",
+    "-r",
+    "-race",
+    "-run",
+    "-short",
+    "-t",
+    "-tags",
+    "-timeout",
+    "-v",
+    "-vv",
+    "-x",
+    "-count",
+    "-parallel",
+    "--all",
+    "--all-features",
+    "--all-targets",
+    "--bin",
+    "--bins",
+    "--configuration",
+    "--doc",
+    "--exact",
+    "--exclude",
+    "--features",
+    "--frozen",
+    "--grep",
+    "--ignored",
+    "--include-ignored",
+    "--jobs",
+    "--keep-going",
+    "--lib",
+    "--locked",
+    "--manifest-path",
+    "--maxfail",
+    "--no-default-features",
+    "--no-fail-fast",
+    "--offline",
+    "--package",
+    "--parallel",
+    "--profile",
+    "--project",
+    "--quiet",
+    "--release",
+    "--retries",
+    "--runInBand",
+    "--shard",
+    "--silent",
+    "--skip",
+    "--tb",
+    "--test",
+    "--test-threads",
+    "--tests",
+    "--verbose",
+    "--workers",
+    // Of package managers.
+    "--prefix",
+    "--dir",
+    "--cwd",
+    "--workspace",
+    "-w",
+    "--filter",
+];
+
+/// Whatever is not known here counts as "no".
+pub(super) fn only_answers(word: &str) -> bool {
+    let name = word.split_once('=').map_or(word, |(name, _)| name);
+    // `-j4`
+    let name = name.trim_end_matches(|letter: char| letter.is_ascii_digit());
+    !word.starts_with('-') || ONLY_ANSWERS.contains(&name)
+}

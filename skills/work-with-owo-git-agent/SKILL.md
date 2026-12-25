@@ -101,6 +101,8 @@ Never edit the files in which the program keeps the board. Tick a box only when 
 - A check that has passed on this commit within a day is left out: exit code 0 and "not run: it passed". Report it as
   that. Commit first, because it is not left out with changes. `--again` runs it anyway, for example after a change to
   a file that Git ignores.
+- The list does not show scripts after `-c`. Give such a command a name that the user understands:
+  `owo-git-agent queue --name "tests of the web" -- bash -c '…'`.
 - `--importance blocking` is only for what others are waiting for, `later` for what can wait. The level above belongs to
   the user, so the command line does not accept it. Never take a command of somebody else out of the line.
 - Give every work tree a build folder of its own. If two share one, Cargo can run the code of the other and still say
