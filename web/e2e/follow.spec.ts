@@ -82,14 +82,33 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   hook(world, 'Stop');
   await expect(typo).toContainText('Done', { timeout: 4_000 });
 
-  // It can end from the list of agents outside as well.
   await page.getByRole('switch', { name: 'Follow live' }).uncheck();
   await expect(typo).not.toContainText('Updated seconds ago');
 });
 
+test('the list of agents outside names who tells something, and ends it', async ({ page, world }) => {
+  await open(page, world, [world.repo('shop')]);
+  const { projects } = await call(page, 'GET', '/projects');
+  await call(page, 'PUT', '/agents/claude/hook', { on: true });
+  await call(page, 'PUT', `/projects/${projects[0].id}/follow`, { on: true });
+  await settings(page, ENGLISH);
+  await page.getByRole('button', { name: 'Show the list' }).click();
+  const list = page.getByRole('dialog', { name: 'Agents that use this program' });
+  const agents = list.getByRole('region', { name: 'Agents with a hook' });
+  const followed = list.getByRole('region', { name: 'Followed projects' });
+  await expect(agents.getByRole('listitem')).toHaveText(/Claude Code/);
+  await expect(followed.getByRole('listitem')).toHaveText(/shop/);
+  await followed.getByRole('button', { name: 'Stop following “shop”' }).click();
+  await expect(followed).toHaveCount(0);
+  await agents.getByRole('button', { name: 'Disconnect Claude Code' }).click();
+  await expect(agents).toHaveCount(0);
+  expect(readFileSync(settingsOf(world), 'utf8')).toBe('{}\n');
+  expect(await call(page, 'GET', '/agents/hooks')).toMatchObject({ projects: [] });
+});
+
 const WORDS = {
-  'zh-CN': { settings: '设置', section: 'AI 服务', connect: '接上 Claude Code…', codex: '接上 Codex…', write: '写入并接上', on: '已接上', follow: '实时跟随', asked: '问过你', typo: 'Repair a typing error', close: '关闭' },
-  de: { settings: 'Einstellungen', section: 'KI-Dienste', connect: 'Claude Code verbinden …', codex: 'Codex verbinden …', write: 'Schreiben und verbinden', on: 'Verbunden', follow: 'Live folgen', asked: 'Hat dich gefragt', typo: 'Repair a typing error', close: 'Schließen' },
+  'zh-CN': { settings: '设置', section: 'AI 服务', connect: '接上 Claude Code…', codex: '接上 Codex…', write: '写入并接上', on: '已接上', follow: '实时跟随', asked: '问过你', typo: 'Repair a typing error', list: '看清单' },
+  de: { settings: 'Einstellungen', section: 'KI-Dienste', connect: 'Claude Code verbinden …', codex: 'Codex verbinden …', write: 'Schreiben und verbinden', on: 'Verbunden', follow: 'Live folgen', asked: 'Hat dich gefragt', typo: 'Repair a typing error', list: 'Übersicht zeigen' },
 };
 
 for (const { language, scheme, width } of [
@@ -115,6 +134,11 @@ for (const { language, scheme, width } of [
     await expect(page.getByText(words.on, { exact: true })).toHaveCount(2);
     await page.getByText(words.on, { exact: true }).last().scrollIntoViewIfNeeded();
     await check(page, name('connected'));
+    const { projects } = await call(page, 'GET', '/projects');
+    await call(page, 'PUT', `/projects/${projects[0].id}/follow`, { on: true });
+    await page.getByRole('button', { name: words.list }).click();
+    await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3);
+    await check(page, name('list'));
   });
 
   test(`a waiting desk fits in ${language}, ${scheme}, ${width}`, async ({ page, world, ui }) => {
