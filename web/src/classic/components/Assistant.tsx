@@ -38,7 +38,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
         />
         <IconButton icon={X} label={t('common.close')} onClick={onClose} />
       </header>
-      <div className="assistant__messages">
+      <div className="assistant__messages" tabIndex={0} role="region" aria-label={t('assistant.short')}>
         {listed && <ChatList assistant={assistant} />}
         {!listed && messages.length === 0 && (
           <div className="stack">

@@ -67,6 +67,7 @@ button.group:hover { color: var(--color-text-primary); }
 .assistant h2 { min-width: 0; font-size: var(--font-size-body); overflow-wrap: anywhere; }
 .assistant h2 svg { flex: none; color: var(--color-text-secondary); }
 .assistant__messages { display: flex; flex: 1; flex-direction: column; gap: var(--space-sm); min-height: 0; padding: var(--space-md); overflow-y: auto; }
+.assistant__messages > * { flex: none; }
 .assistant form { display: grid; gap: var(--space-sm); padding: var(--space-sm) var(--space-md) var(--space-md); border-top: 1px solid var(--color-border); }
 .idea { justify-content: flex-start; text-align: start; }
 .message { min-width: 0; overflow-wrap: anywhere; }
