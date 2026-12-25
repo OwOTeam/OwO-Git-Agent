@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n';
 import type { Workspace } from '../../logic/Root';
 import { useTakeOver, useTakeover } from '../../logic/takeover';
 import { useKit } from '../../parts/kit';
+import { FolderField } from '../FolderField';
 import { FirstCommit } from './FirstCommit';
 import './takeover.css';
 
@@ -48,13 +49,12 @@ function TakeOver({ folder, workspace, onClose }: { folder: string; workspace: W
         }}
       >
         <Field label={t('add.folder')} hint={t('takeover.folder_hint')}>
-          <input
+          <FolderField
             data-focus={folder ? undefined : true}
-            className={names.input}
             value={state.folder}
-            spellCheck={false}
             placeholder={t('add.folder_example')}
-            onChange={(event) => state.setFolder(event.target.value)}
+            onText={state.setFolder}
+            onPick={state.pick}
           />
         </Field>
         <Button type="submit" icon={FolderSearch} busy={state.looking} disabled={!state.canLook}>

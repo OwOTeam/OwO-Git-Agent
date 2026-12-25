@@ -11,6 +11,8 @@ export interface Desktop {
   setClosing: (closing: Closing | null) => void;
   close: (closing: Closing) => void;
   show: () => void;
+  /** Opens the window of the system to pick a folder, beginning near `typed`. An older window cannot do it. */
+  chooseFolder?: (typed: string) => Promise<string | null>;
   /** Returns the way to stop listening. */
   onAsked: (listen: (asked: Asked) => void) => () => void;
 }

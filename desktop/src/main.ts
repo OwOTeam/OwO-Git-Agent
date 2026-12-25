@@ -3,14 +3,15 @@
  * and starts this shell with a link to it. Everything the user sees is a page
  * of the service; the shell only adds what a page cannot do.
  */
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainEvent } from 'electron';
+import { app, dialog, ipcMain, type BrowserWindow, type WebFrameMain } from 'electron';
 import { spawn } from 'node:child_process';
+import { statSync } from 'node:fs';
 import type { Asked, Closing, TrayWords } from './bridge';
 import { CHANNELS } from './bridge';
 import { load, wordsFor } from './load';
 import { recall, remember } from './memory';
 import { setMenu } from './menu';
-import { argument, HOST, isColour, isOurs, oneLine, originOf, projectOf } from './rules';
+import { argument, HOST, isColour, isOurs, oneLine, originOf, projectOf, startFolder } from './rules';
 import { TrayIcon } from './tray';
 import { BAR, createWindow } from './window';
 
@@ -38,6 +39,8 @@ let closing: Closing | null = null;
 let quitting = false;
 /** The page does not answer any more, or is not there. */
 let hung = false;
+/** One window to pick a folder is enough. */
+let choosing = false;
 
 if (!app.requestSingleInstanceLock({ link, inTray, leave })) {
   app.exit(leave ? TOLD : 0);
@@ -136,10 +139,11 @@ function fail(error: unknown) {
 
 function listen(origin: string) {
   /** Only the page itself, not something it might have embedded. */
+  const isPage = (frame: WebFrameMain | null) =>
+    frame !== null && frame === window?.webContents.mainFrame && isOurs(frame.url, origin);
   const on = (channel: string, run: (value: unknown) => void) =>
-    ipcMain.on(channel, (event: IpcMainEvent, value: unknown) => {
-      const { senderFrame } = event;
-      if (senderFrame && senderFrame === window?.webContents.mainFrame && isOurs(senderFrame.url, origin)) run(value);
+    ipcMain.on(channel, ({ senderFrame }, value: unknown) => {
+      if (isPage(senderFrame)) run(value);
     });
   on(CHANNELS.colours, (value) => {
     const { background, symbols } = (value ?? {}) as Record<string, unknown>;
@@ -157,6 +161,32 @@ function listen(origin: string) {
     if (value === 'tray' || value === 'quit') close(value);
   });
   on(CHANNELS.show, show);
+  ipcMain.handle(CHANNELS.folder, ({ senderFrame }, typed: unknown) => (isPage(senderFrame) ? chooseFolder(typed) : null));
+}
+
+/** The user picks a folder in the window of the system. The page learns its path, and nothing about any other. */
+async function chooseFolder(typed: unknown): Promise<string | null> {
+  if (!window || choosing) return null;
+  choosing = true;
+  try {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      defaultPath: startFolder(typed, app.getPath('home'), isFolder),
+      // The second one is for macOS, where a new folder cannot be made there otherwise.
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    return canceled ? null : (filePaths[0] ?? null);
+  } finally {
+    choosing = false;
+  }
+}
+
+function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    // Gone, or not for this user: then it is no place to begin.
+    return false;
+  }
 }
 
 const ask = (asked: Asked) => window?.webContents.send(CHANNELS.asked, asked);

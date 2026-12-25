@@ -2,12 +2,12 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { api } from '../api/client';
 import type { Outlook, Preparation, Suggestion } from '../api/takeover';
 import type { FileChange, Project, Status } from '../api/types';
-import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { useKept } from '../lib/kept';
 import { withRules } from '../lib/rules';
 import { useResource } from '../lib/useResource';
 import type { Workspace } from './Root';
+import { useAdding } from './adding';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 
@@ -46,8 +46,7 @@ export function TakeoverProvider({ children }: { children: ReactNode }) {
 
 /** Looks at a folder, says what would happen, and does it. */
 export function useTakeOver(start: string, workspace: Workspace) {
-  const { t } = useI18n();
-  const { notify, openSettings } = useShell();
+  const { openSettings } = useShell();
   const { prepare, close } = useTakeover();
   const { busy, run } = useAction();
   const [folder, setFolder] = useState(start);
@@ -66,9 +65,16 @@ export function useTakeOver(start: string, workspace: Workspace) {
     workspace.setDialog(null);
     openSettings(null);
   };
+  const add = useAdding((project) => void show(project).then(close));
   return {
     folder,
     setFolder,
+    /** Picked in the window of the system, so it is complete and can be looked at. */
+    pick: (path: string) => {
+      setFolder(path);
+      setAsked(path);
+      if (path === asked) void outlook.reload();
+    },
     outlook: { ...outlook, data: seen, error: current ? outlook.error : undefined },
     looking: current && outlook.loading,
     obstacle: seen?.obstacle ?? null,
@@ -86,12 +92,10 @@ export function useTakeOver(start: string, workspace: Workspace) {
     /** The repositories that are in the way can be projects as they are. */
     addInstead: (paths: string[]) =>
       run('add', async () => {
-        const results = await api.post<{ repo: Project | null }[]>('/projects', { paths });
-        const added = results.flatMap((result) => result.repo ?? []);
-        if (!added.length) return;
-        await show(added[0]!);
+        const added = await add(paths);
+        if (!added[0]) return;
+        await show(added[0]);
         close();
-        notify({ tone: 'ok', title: t('drop.added', { count: added.length, names: added.map((project) => project.name).join(', ') }) });
       }),
     busy,
   };

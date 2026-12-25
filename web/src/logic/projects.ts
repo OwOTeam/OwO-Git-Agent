@@ -1,41 +1,44 @@
 import { useState } from 'react';
-import { api, ApiError } from '../api/client';
+import { api } from '../api/client';
 import type { Candidate, Project, Summary } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
+import { useAdding } from './adding';
 import { useAction, useShell } from './shell';
 
 /** Adds one folder, everything below a folder, or the Sublime Merge list. */
 export function useAddProjects(onAdded: (projects: Project[]) => void) {
-  const { t, explain } = useI18n();
-  const { notify } = useShell();
   const { busy, run } = useAction();
+  // A project that is there already is shown in the same way as a new one.
+  const add = useAdding((project) => onAdded([project]));
   const [folder, setFolder] = useState('');
   const [found, setFound] = useState<Candidate[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   /** Searched without a result, so it may become a repository itself. */
   const [empty, setEmpty] = useState<string | null>(null);
 
-  const show = (candidates: Candidate[], searched?: string) => {
+  const show = async (candidates: Candidate[], searched?: string) => {
     setEmpty(!candidates.length && searched ? searched : null);
     setFound(candidates);
     setChosen(new Set(candidates.filter((item) => !item.added).map((item) => item.path)));
+    // Whoever names a single project wants to add it, and there is nothing to choose.
+    const [only] = candidates;
+    if (candidates.length === 1 && only?.added) await add([only.path]);
   };
-  const add = () =>
-    run('add', async () => {
-      const results = await api.post<{ path: string; repo: Project | null; error: string | null }[]>('/projects', {
-        paths: [...chosen],
-      });
-      const added = results.flatMap((result) => result.repo ?? []);
-      const failed = results.flatMap(({ path, error }) => (error ? `${path}: ${explain(new ApiError(error))}` : []));
-      if (failed.length) {
-        notify({ tone: 'problem', title: t('add.failed', { count: failed.length }), detail: failed.join('\n') });
-      }
-      if (added.length) onAdded(added);
+  const scan = (named = folder) =>
+    run('scan', async () => {
+      const searched = named.trim();
+      await show(await api.post<Candidate[]>('/discover/folder', { folder: searched }), searched);
     });
+  const fresh = found?.filter((item) => !item.added).length ?? 0;
+
   return {
     folder,
     setFolder,
     found,
+    /** How many of them can be added. */
+    fresh,
+    /** For the list: without anything to tick, the keyboard needs the list itself to scroll it. */
+    listFocus: fresh ? undefined : 0,
     empty,
     chosen,
     toggle: (path: string) => {
@@ -43,16 +46,23 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
       if (!next.delete(path)) next.add(path);
       setChosen(next);
     },
-    scan: () =>
-      run('scan', async () => {
-        const searched = folder.trim();
-        show(await api.post('/discover/folder', { folder: searched }), searched);
+    scan: () => scan(),
+    /** Picked in the window of the system, so it is complete and can be searched at once. */
+    pick: (path: string) => {
+      setFolder(path);
+      void scan(path);
+    },
+    importSublime: () => run('sublime', async () => show(await api.get<Candidate[]>('/discover/sublime-merge'))),
+    add: () =>
+      run('add', async () => {
+        const added = await add([...chosen]);
+        if (added.length) onAdded(added);
       }),
-    importSublime: () => run('sublime', async () => show(await api.get('/discover/sublime-merge'))),
-    add,
     busy,
   };
 }
+
+export type AddProjects = ReturnType<typeof useAddProjects>;
 
 /** The way off the list, from the settings of a project or from its menu. */
 export function useRemoveProject(onChanged: () => Promise<void>, onDone?: () => void) {

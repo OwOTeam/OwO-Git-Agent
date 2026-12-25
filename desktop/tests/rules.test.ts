@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { argument, isColour, isOurs, mayOpenOutside, oneLine, originOf, placeOf, projectOf } from '../src/rules';
+import { argument, isColour, isOurs, mayOpenOutside, oneLine, originOf, placeOf, projectOf, startFolder } from '../src/rules';
 
 test('only a link to the service on this computer is opened', () => {
   assert.equal(originOf('http://127.0.0.1:7421/owo-git-agent#code=ab&project=1f'), 'http://127.0.0.1:7421');
@@ -51,6 +51,17 @@ test('takes only what it expects from the page', () => {
   assert.equal(oneLine(' two\n lines '), 'two lines');
   assert.equal(oneLine({}), '');
   assert.equal(oneLine('x'.repeat(500)).length, 200);
+});
+
+test('picking a folder begins near the one in the field', () => {
+  const start = (typed: unknown) => startFolder(typed, '/home/me', (path) => ['/home/me', '/home/me/code'].includes(path));
+  assert.equal(start('/home/me/code/'), '/home/me/code');
+  assert.equal(start(' ~/code/new/one '), '/home/me/code');
+  assert.equal(start('~'), '/home/me');
+  // Nothing that is there, no whole path, or on another computer.
+  for (const other of ['', '/srv/x', '/', 'code', '~you/code', '//host/share', '\\\\host\\share', 7, null]) {
+    assert.equal(start(other), undefined, String(other));
+  }
 });
 
 test('a window never opens where nobody can reach it', () => {

@@ -9,7 +9,6 @@ export function DropArea({ workspace }: { workspace: Workspace }) {
   const { t } = useI18n();
   const { takeOver } = useTakeover();
   const { over, busy } = useDrop({
-    projects: workspace.projects,
     onShow: workspace.select,
     onAdded: workspace.refresh,
     onEnter: () => workspace.setDialog('add'),

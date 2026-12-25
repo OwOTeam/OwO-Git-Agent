@@ -212,8 +212,7 @@ input:is([type='checkbox'], [type='radio']):checked:disabled { background: var(-
 select.input { padding-inline-end: 32px; background-image: linear-gradient(45deg, transparent 42%, var(--color-text-secondary) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--color-text-secondary) 42% 58%, transparent 58%); background-position: right 18px center, right 13px center; background-repeat: no-repeat; background-size: 6px 6px; appearance: none; }
 option { background: var(--color-field); color: var(--color-text-primary); }
 .choices { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); }
-.choices legend,
-.checklist legend { margin-bottom: var(--space-xs); font-weight: var(--font-weight-semibold); }
+.choices legend { margin-bottom: var(--space-xs); font-weight: var(--font-weight-semibold); }
 
 .search {
   display: flex;

@@ -6,6 +6,7 @@ import type { Farewell, Oblivion, Tree, TreeSize, TreeStart, TreeView } from '..
 import type { Branch, Elsewhere, Project } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
+import { inFolder } from '../lib/folders';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAction, useShell, type Question } from './shell';
 import { describeLoss } from '../lib/submodules';
@@ -308,6 +309,8 @@ export function useNewTree(project: Project, first: TreeStart | undefined, onDon
     setCommit,
     folder,
     setFolder: setOwn,
+    /** Picked in the window of the system, which only shows folders that are there. The new one goes into it. */
+    putInto: (place: string) => setOwn(inFolder(place, folder)),
     ready: wanted !== '' && folder.trim() !== '',
     create: () =>
       run('create', async () => {

@@ -1,7 +1,8 @@
 /**
  * What the page and the window tell each other. The page has the same types in
  * `web/src/lib/desktop.ts`. It is all the page can do: it cannot reach files,
- * programs or other windows.
+ * programs or other windows. Of the folder that the user picks, it learns the
+ * path and nothing else.
  */
 
 /** Colours of the buttons that the window draws on top of the page. */
@@ -36,4 +37,6 @@ export const CHANNELS = {
   close: 'owo:close',
   show: 'owo:show',
   asked: 'owo:asked',
+  /** With the path in the field. The answer is the folder that was picked, or `null`. */
+  folder: 'owo:folder',
 } as const;

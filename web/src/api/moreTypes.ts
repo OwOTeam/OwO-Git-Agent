@@ -1,5 +1,5 @@
 /** Types for looking back, for remotes, conversations, terminals and people. */
-import type { Agent, ChatMessage, Commit, FileChange, Used } from './types';
+import type { Agent, ChatMessage, Commit, FileChange, Project, Used } from './types';
 import type { AnswerSource } from './usageTypes';
 
 /** A branch or tag that points at a commit. */
@@ -228,6 +228,15 @@ export interface QuotaChange {
 export interface Candidate {
   path: string;
   added: boolean;
+}
+
+/** What became of one folder that was to be added. */
+export interface AddResult {
+  path: string;
+  repo: Project | null;
+  error: string | null;
+  /** It was on the list before, and its entry is as it was. */
+  known: boolean;
 }
 
 /** New versions of this program: tell me, install them by themselves, or do not look. */

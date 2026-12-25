@@ -229,3 +229,11 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 
 /* Above every window. The browser gives such boxes a look of their own. */
 :where(.on-top) { inset: auto; margin: 0; padding: 0; overflow: visible; border: 0; background: none; color: inherit; }
+
+/* The field for a folder, with the button of the window next to it. Only the button gives way to a line of its own. */
+.folder-field { display: flex; flex: 1 1 16rem; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }
+.folder-field > input { flex: 1 1 11rem; width: auto; min-width: 0; }
+
+/* The answer to a search for projects. Before that, it only waits to be read aloud. */
+.found > p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.found > p:empty, .found:has(> p:empty:only-child) { position: absolute; }

@@ -15,7 +15,7 @@ test('the preload uses the channels of the shell, and no others', () => {
 
 test('the page knows the same names', () => {
   const page = read('../web/src/lib/desktop.ts');
-  for (const name of ['setColours', 'setTray', 'setClosing', 'close', 'show', 'onAsked', 'platform']) {
+  for (const name of ['setColours', 'setTray', 'setClosing', 'close', 'show', 'chooseFolder', 'onAsked', 'platform']) {
     assert.match(page, new RegExp(`\\b${name}\\b`), name);
     assert.match(read('src/preload.ts'), new RegExp(`\\b${name}\\b`), name);
   }

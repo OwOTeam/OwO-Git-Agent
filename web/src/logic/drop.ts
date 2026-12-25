@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { Candidate, Dropped, Place, Project } from '../api/types';
+import type { Candidate, Dropped, Place } from '../api/types';
 import { useI18n } from '../i18n';
 import { bringsFiles, describeEntry, entriesOf } from '../lib/dropped';
+import { useAdding } from './adding';
 import { someOf } from './agree';
 import { useAction, useShell } from './shell';
 
 interface Options {
-  projects: Project[];
   /** Shows a project, new or not. */
   onShow: (id: string) => void;
   onAdded: () => Promise<void>;
@@ -18,10 +18,11 @@ interface Options {
 }
 
 /** Folders and files that are dropped anywhere on the window become projects. */
-export function useDrop({ projects, onShow, onAdded, onEnter, onTakeOver }: Options) {
+export function useDrop({ onShow, onAdded, onEnter, onTakeOver }: Options) {
   const { t } = useI18n();
   const { ask, confirm, notify } = useShell();
   const { busy, run } = useAction();
+  const add = useAdding((project) => onShow(project.id));
   const [over, setOver] = useState(false);
 
   /** Several places look the same, and only the user knows which one it is. */
@@ -68,7 +69,9 @@ export function useDrop({ projects, onShow, onAdded, onEnter, onTakeOver }: Opti
       notify({ tone: 'attention', title: t('drop.no_git', { name }), detail: t('drop.no_git_text'), action });
       return [];
     }
-    if (!fresh.length) return [inside[0]!.path];
+    // Also those that are there already, so that nobody misses them in the answer.
+    const all = inside.map((item) => item.path);
+    if (!fresh.length) return all;
     const agreed = await confirm({
       title: t('drop.inside', { name, count: fresh.length }),
       lines: [],
@@ -76,7 +79,7 @@ export function useDrop({ projects, onShow, onAdded, onEnter, onTakeOver }: Opti
       confirm: t('drop.add'),
       easy: true,
     });
-    return agreed ? fresh : [];
+    return agreed ? all : [];
   };
   const take = (entries: FileSystemEntry[]) =>
     run('drop', async () => {
@@ -84,18 +87,10 @@ export function useDrop({ projects, onShow, onAdded, onEnter, onTakeOver }: Opti
       const bare: string[] = [];
       // One after the other: each may ask something.
       for (const entry of entries) paths.push(...(await repositoriesOf(await describeEntry(entry), bare)));
-      const fresh = [...new Set(paths)].filter((path) => !projects.some((project) => project.path === path));
-      const results = fresh.length ? await api.post<{ repo: Project | null }[]>('/projects', { paths: fresh }) : [];
-      const added = results.flatMap((result) => result.repo ?? []);
-      if (added.length) {
+      const added = paths.length ? await add([...new Set(paths)]) : [];
+      if (added[0]) {
         await onAdded();
-        const names = added.map((project) => project.name).join(', ');
-        notify({ tone: 'ok', title: t('drop.added', { count: added.length, names }) });
-      }
-      const shown = added[0] ?? projects.find((project) => paths.includes(project.path));
-      if (shown) {
-        if (!added.length) notify({ tone: 'info', title: t('drop.known', { name: shown.name }) });
-        onShow(shown.id);
+        onShow(added[0].id);
       }
       const [first, ...others] = bare;
       if (!first) return;

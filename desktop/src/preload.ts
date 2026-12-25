@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('owoDesktop', {
   /** The answer to `closing`. */
   close: (closing: Closing) => ipcRenderer.send('owo:close', closing),
   show: () => ipcRenderer.send('owo:show'),
+  /** The user picks a folder in the window of the system. `null` if they do not. */
+  chooseFolder: (typed: string): Promise<string | null> => ipcRenderer.invoke('owo:folder', typed),
   onAsked: (listen: (asked: Asked) => void) => {
     const pass = (_: unknown, asked: Asked) => listen(asked);
     ipcRenderer.on('owo:asked', pass);

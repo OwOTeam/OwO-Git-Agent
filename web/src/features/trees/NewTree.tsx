@@ -4,6 +4,7 @@ import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useElsewhere, useNewTree } from '../../logic/trees';
 import { useKit } from '../../parts/kit';
+import { FolderField } from '../FolderField';
 import './trees.css';
 
 const WAYS: TreeStart['of'][] = ['branch', 'new', 'commit'];
@@ -125,12 +126,7 @@ export function NewTree({ project, first, onClose }: { project: Project; first?:
           </Field>
         )}
         <Field label={t('trees.folder')} hint={t('trees.folder_hint')}>
-          <input
-            className={names.input}
-            value={state.folder}
-            spellCheck={false}
-            onChange={(event) => state.setFolder(event.target.value)}
-          />
+          <FolderField value={state.folder} onText={state.setFolder} onPick={state.putInto} />
         </Field>
         <ul className="trees-facts">
           {FACTS.map(([name, Icon]) => (

@@ -2,7 +2,8 @@ import { FolderSearch, Import } from 'lucide-react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useAddProjects } from '../../logic/projects';
-import { TakeoverOffer } from '../../features/takeover/Entries';
+import { FolderField } from '../../features/FolderField';
+import { Found } from '../../features/Found';
 import { Button, Dialog, Field } from './ui';
 
 interface Props {
@@ -13,14 +14,14 @@ interface Props {
 
 export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
   const { t } = useI18n();
-  const { folder, setFolder, found, empty, chosen, toggle, scan, importSublime, add, busy } = useAddProjects(onAdded);
+  const state = useAddProjects(onAdded);
+  const { folder, setFolder, pick, found, fresh, chosen, toggle, scan, importSublime, add, busy } = state;
   return (
     <Dialog
       title={t('add.title')}
       onClose={onClose}
       footer={
-        found &&
-        !empty && (
+        fresh > 0 && (
           <>
             <Button onClick={onClose}>{t('common.cancel')}</Button>
             <Button tone="primary" disabled={!chosen.size} busy={busy === 'add'} onClick={add}>
@@ -39,13 +40,13 @@ export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
       >
         <Field label={t('add.folder')} hint={t('add.folder_hint')}>
           <span className="inline">
-            <input
+            <FolderField
               data-focus
               className="input mono"
               value={folder}
-              spellCheck={false}
               placeholder={t('add.folder_example')}
-              onChange={(event) => setFolder(event.target.value)}
+              onText={setFolder}
+              onPick={pick}
             />
             <Button type="submit" icon={FolderSearch} disabled={!folder.trim()} busy={busy === 'scan'}>
               {t('add.search')}
@@ -61,11 +62,9 @@ export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
           </Button>
         </div>
       )}
-      {empty && <TakeoverOffer folder={empty} />}
-      {found && !empty && (
-        <fieldset className="checklist">
-          <legend>{t('add.found', { count: found.length })}</legend>
-          {found.map((item) => (
+      <Found state={state}>
+        <div className="checklist" tabIndex={state.listFocus}>
+          {found?.map((item) => (
             <label key={item.path}>
               <input
                 type="checkbox"
@@ -77,8 +76,8 @@ export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
               {item.added && <span className="muted">{t('add.already')}</span>}
             </label>
           ))}
-        </fieldset>
-      )}
+        </div>
+      </Found>
     </Dialog>
   );
 }

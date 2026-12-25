@@ -1,12 +1,14 @@
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useAddProjects } from '../../logic/projects';
-import { TakeoverOffer } from '../../features/takeover/Entries';
+import { FolderField } from '../../features/FolderField';
+import { Found } from '../../features/Found';
 import { Btn, Field } from '../kit';
 
 export function AddPanel({ sublimeMerge, onAdded }: { sublimeMerge: boolean; onAdded: (projects: Project[]) => void }) {
   const { t } = useI18n();
-  const { folder, setFolder, found, empty, chosen, toggle, scan, importSublime, add, busy } = useAddProjects(onAdded);
+  const state = useAddProjects(onAdded);
+  const { folder, setFolder, pick, found, fresh, chosen, toggle, scan, importSublime, add, busy } = state;
   return (
     <>
       {sublimeMerge && !found && (
@@ -28,24 +30,17 @@ export function AddPanel({ sublimeMerge, onAdded }: { sublimeMerge: boolean; onA
       >
         <Field label={t('add.folder')} hint={t('add.folder_hint')}>
           <span className="inline">
-            <input
-              value={folder}
-              spellCheck={false}
-              placeholder={t('add.folder_example')}
-              onChange={(event) => setFolder(event.target.value)}
-            />
+            <FolderField value={folder} placeholder={t('add.folder_example')} onText={setFolder} onPick={pick} />
             <Btn type="submit" disabled={!folder.trim()} busy={busy === 'scan'}>
               {t('add.search')}
             </Btn>
           </span>
         </Field>
       </form>
-      {empty && <TakeoverOffer folder={empty} />}
-      {found && !empty && (
-        <div className="card stack" role="group" aria-labelledby="found-title">
-          <h3 id="found-title">{t('add.found', { count: found.length })}</h3>
-          <div className="checks scroll">
-            {found.map((item) => (
+      <Found state={state}>
+        <div className="card stack">
+          <div className="checks scroll" tabIndex={state.listFocus}>
+            {found?.map((item) => (
               <label key={item.path} className="pick">
                 <input
                   type="checkbox"
@@ -60,13 +55,15 @@ export function AddPanel({ sublimeMerge, onAdded }: { sublimeMerge: boolean; onA
               </label>
             ))}
           </div>
-          <div className="row">
-            <Btn kind="primary" className="end" disabled={!chosen.size} busy={busy === 'add'} onClick={add}>
-              {t('add.confirm', { count: chosen.size })}
-            </Btn>
-          </div>
+          {fresh > 0 && (
+            <div className="row">
+              <Btn kind="primary" className="end" disabled={!chosen.size} busy={busy === 'add'} onClick={add}>
+                {t('add.confirm', { count: chosen.size })}
+              </Btn>
+            </div>
+          )}
         </div>
-      )}
+      </Found>
     </>
   );
 }

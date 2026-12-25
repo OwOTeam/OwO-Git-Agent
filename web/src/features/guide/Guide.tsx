@@ -6,7 +6,8 @@ import { PAGES, useGuide, useReadiness, type CheckState } from '../../logic/guid
 import { useAddProjects } from '../../logic/projects';
 import { useShell, type SettingsSection } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
-import { TakeoverOffer } from '../takeover/Entries';
+import { FolderField } from '../FolderField';
+import { Found } from '../Found';
 import { Tour } from './Tour';
 import './guide.css';
 
@@ -127,11 +128,10 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
   const { go } = useGuide();
   const { Button, Card, Field, names } = useKit();
   const add = useAddProjects(onAdded);
-  const left = add.found?.filter((item) => !item.added) ?? [];
   // Without a project there is nothing to show around.
   const next = () => go(projects.length ? 'tour' : 'ready');
   return (
-    <Page title={t('guide.projects')} next={t('common.next')} quietNext={left.length > 0} onNext={next}>
+    <Page title={t('guide.projects')} next={t('common.next')} quietNext={add.fresh > 0} onNext={next}>
       <p>{projects.length ? t('guide.projects_have', { count: projects.length }) : t('guide.projects_text')}</p>
       {sublimeMerge && (
         <div className={names.row}>
@@ -148,23 +148,16 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
         }}
       >
         <Field label={t('add.folder')} hint={t('guide.folder_hint')}>
-          <input
-            className={names.input}
-            value={add.folder}
-            spellCheck={false}
-            placeholder="~/projects"
-            onChange={(event) => add.setFolder(event.target.value)}
-          />
+          <FolderField value={add.folder} placeholder="~/projects" onText={add.setFolder} onPick={add.pick} />
         </Field>
         <Button type="submit" icon={FolderSearch} busy={add.busy === 'scan'} disabled={!add.folder.trim()}>
           {t('add.search')}
         </Button>
       </form>
-      {add.empty && <TakeoverOffer folder={add.empty} />}
-      {add.found && !add.empty && (
-        <Card title={t('guide.found', { count: add.found.length })}>
-          <ul className="guide-found">
-            {add.found.map((item) => (
+      <Found state={add}>
+        <Card>
+          <ul className="guide-found" tabIndex={add.listFocus}>
+            {add.found?.map((item) => (
               <li key={item.path}>
                 <label className={names.check}>
                   <input
@@ -178,13 +171,13 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
               </li>
             ))}
           </ul>
-          {left.length > 0 && (
+          {add.fresh > 0 && (
             <Button kind="primary" busy={add.busy === 'add'} disabled={!add.chosen.size} onClick={() => void add.add()}>
               {t('guide.add', { count: add.chosen.size })}
             </Button>
           )}
         </Card>
-      )}
+      </Found>
     </Page>
   );
 }

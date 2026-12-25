@@ -1,4 +1,5 @@
 /** Decisions without any window, so that they can be tested. */
+import { dirname, isAbsolute, resolve } from 'node:path';
 
 /** The service listens on this computer only. */
 export const HOST = '127.0.0.1';
@@ -46,6 +47,21 @@ export const isColour = (value: unknown): value is string => typeof value === 's
 /** One short line, whatever the page sent. */
 export const oneLine = (value: unknown): string =>
   typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, LONGEST) : '';
+
+/**
+ * Where to begin when the user picks a folder: at the one in the field, or the
+ * nearest one above it that exists. `undefined` leaves it to the system.
+ */
+export function startFolder(typed: unknown, home: string, isFolder: (path: string) => boolean): string | undefined {
+  if (typeof typed !== 'string') return undefined;
+  const path = typed.trim().replace(/^~(?=$|[\\/])/, () => home);
+  // Only looking at a folder of another computer would sign the user in there.
+  if (!isAbsolute(path) || /^[\\/]{2}/.test(path)) return undefined;
+  for (let folder = resolve(path); dirname(folder) !== folder; folder = dirname(folder)) {
+    if (isFolder(folder)) return folder;
+  }
+  return undefined;
+}
 
 export interface Box {
   x: number;
