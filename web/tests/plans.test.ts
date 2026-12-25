@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { planKind } from '../src/lib/plans';
+import type { Plan } from '../src/api/types';
+import { planKind, planNews } from '../src/lib/plans';
 
 it('names a subscription the way its owner does', () => {
   expect(['free', 'plus', 'pro', 'promax'].map(planKind)).toEqual(['free', 'Plus', 'Pro', 'Pro Max']);
@@ -12,4 +13,29 @@ it('names a subscription the way its owner does', () => {
   ]);
   // Rather nothing than a word from the inside of another program.
   expect([null, '', 'unknown', 'sci_plus'].map(planKind)).toEqual([null, null, null, null]);
+});
+
+const plan = (level: 'ok' | 'low' | 'empty', mood: string, watched = true) =>
+  ({ agent: 'claude', watched, windows: [{ minutes: 300, scope: null, left: 15, level, resets_at: '2026-12-26T17:00:00Z', pace: { mood } }] }) as unknown as Plan;
+
+it('says once that little is left, and again when nothing is', () => {
+  const first = planNews([plan('low', 'enough')], {});
+  expect(first.news.length).toBe(1);
+  expect(planNews([plan('low', 'enough')], first.now).news).toEqual([]);
+  expect(planNews([plan('empty', 'empty')], first.now).news.length).toBe(1);
+  expect(planNews([plan('low', 'enough', false)], {})).toEqual({ now: {}, news: [] });
+});
+
+it('an alarm says it already', () => {
+  const quiet = planNews([plan('low', 'short')], {});
+  expect(quiet).toEqual({ now: {}, news: [] });
+  // The alarm is over, and little is left all the same.
+  expect(planNews([plan('low', 'enough')], quiet.now).news.length).toBe(1);
+  // What was told before the alarm is not told again after it.
+  const told = planNews([plan('low', 'enough')], {}).now;
+  const during = planNews([plan('low', 'short')], told);
+  expect(during).toEqual({ now: told, news: [] });
+  expect(planNews([plan('low', 'enough')], during.now).news).toEqual([]);
+  // That nothing is left is news in any case.
+  expect(planNews([plan('empty', 'short')], told).news.length).toBe(1);
 });

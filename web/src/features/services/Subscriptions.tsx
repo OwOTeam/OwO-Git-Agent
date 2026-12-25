@@ -28,7 +28,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
       {!plans.data && (plans.error ? <Problem error={plans.error} onRetry={plans.reload} /> : <Loading />)}
       <ul className="usage-list" aria-label={t('services.subscriptions')}>
         {plans.data?.map((plan) => {
-          const missing = !plan.installed ? 'missing' : busy ? 'asking' : plan.gateway ? 'gateway' : !plan.signed_in ? 'signed_out' : null;
+          const missing = !plan.installed ? 'missing' : busy ? 'asking' : plan.gateway ? 'gateway' : plan.error ? (plan.windows.length ? null : 'failed') : !plan.signed_in ? 'signed_out' : null;
           const kind = !busy && kindOf(plan);
           const left = plan.windows.map((window) => t('plan.left_in', { name: nameOf(window), left: window.left }));
           return (
@@ -37,7 +37,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
                 <span className="usage-list__name">
                   <strong>{plan.name}</strong>
                   {kind && <Tag>{kind}</Tag>}
-                  {plan.installed && !plan.signed_in && !busy && !plan.gateway && <Tag tone="warning">{t('plan.signed_out')}</Tag>}
+                  {plan.installed && !plan.signed_in && !plan.error && !busy && !plan.gateway && <Tag tone="warning">{t('plan.signed_out')}</Tag>}
                 </span>
                 <span className={names.muted}>
                   {missing ? t(`plan.${missing}_text`) : left.length ? left.join(' · ') : t(plan.subscription ? 'plan.no_limits' : 'plan.with_key')}
@@ -81,7 +81,7 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
         </Button>
       }
     >
-      {!plan.signed_in && !plan.gateway && (
+      {!plan.signed_in && !plan.gateway && !plan.error && (
         <>
           <p>{t('plan.sign_in')}</p>
           <div className={names.row}>

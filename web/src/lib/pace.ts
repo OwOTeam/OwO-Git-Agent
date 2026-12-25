@@ -10,11 +10,23 @@ const DAY = 24 * HOUR;
 
 /** What asks for more attention is higher. What nobody can say is not better than enough. */
 export const URGENCY: Record<Mood, number> = { unclear: 0, enough: 0, tight: 1, short: 2, empty: 3 };
+/** The same, where an alarm that cannot wait comes before one that can. */
+export const urgencyOf = ({ mood, pressing }: PaceOutlook) => URGENCY[mood] + (mood === 'short' && pressing ? 0.5 : 0);
 
 /** A period that has ended meanwhile says nothing about the present one. */
 export function present(pace: PaceOutlook, now: number): PaceOutlook {
   if (pace.resets_at === null || pace.resets_at > now) return pace;
   return { ...pace, mood: 'unclear', why: 'new', pressing: false, starts_at: null, resets_at: null, readings: [], at_reset: null, runs_out_at: null, cut: null };
+}
+
+/** An alarm whose time has come. Whether it was right shows only the next reading. */
+export const isOver = (pace: PaceOutlook, now: number) => pace.mood === 'short' && pace.runs_out_at !== null && pace.runs_out_at <= now;
+
+/** When what the page says will no longer be true, although nobody has read anything: something is used up, or comes back. */
+export function nextMoment(plans: Plan[], now: number): number | null {
+  const moments = plans.flatMap(({ windows }) => windows.flatMap(({ pace }) => [pace.mood === 'short' ? pace.runs_out_at : null, pace.resets_at]));
+  const ahead = moments.filter((at) => at !== null && at > now) as number[];
+  return ahead.length ? Math.min(...ahead) : null;
 }
 
 export const windowKey = ({ minutes, scope }: PlanWindow) => `${minutes} ${scope ?? ''}`;
@@ -34,18 +46,72 @@ export function placesOf(plans: Plan[], now: number): PacePlace[] {
     .sort((a, b) => a.name.localeCompare(b.name, 'en'))
     .map((plan) => {
       const windows = plan.windows
-        .map((window) => ({ ...window, pace: present(window.pace, now) }))
+        .map((window) => {
+          const pace = present(window.pace, now);
+          // All of it is back.
+          return pace === window.pace ? window : { ...window, pace, left: 100 };
+        })
         .sort((a, b) => (a.minutes ?? Infinity) - (b.minutes ?? Infinity));
-      const first = windows.reduce((most, one) => (URGENCY[one.pace.mood] > URGENCY[most.pace.mood] ? one : most));
+      const first = windows.reduce((most, one) => (urgencyOf(one.pace) > urgencyOf(most.pace) ? one : most));
       return { plan, windows, first };
     });
 }
 
-/** The same alarm has the same name, so that it is told once. `level` goes up when it gets worse. */
-export function alarmOf({ plan, first }: PacePlace): { key: string; level: number } | null {
-  if (!plan.watched || first.pace.mood !== 'short') return null;
-  return { key: `${plan.agent} ${windowKey(first)} ${roundReset(first.pace.resets_at)}`, level: first.pace.pressing ? 2 : 1 };
+/** A limit that does not last. It has the same name until its reset, and `level` goes up when it gets worse. */
+export interface Pressure {
+  window: PlanWindow;
+  key: string;
+  level: number;
 }
+
+/** All of an account, the most urgent first. Whoever does not want to be warned has none. */
+export function pressuresOf({ plan, windows }: PacePlace): Pressure[] {
+  if (!plan.watched) return [];
+  return windows
+    .filter(({ pace }) => URGENCY[pace.mood] >= URGENCY.short)
+    .map((window) => ({ window, key: `${plan.agent} ${windowKey(window)} ${roundReset(window.pace.resets_at)}`, level: urgencyOf(window.pace) }))
+    .sort((a, b) => b.level - a.level);
+}
+
+/** Those that are told. That something is used up is told with the other limits. */
+export const alarmsOf = (place: PacePlace) => pressuresOf(place).filter(({ window }) => window.pace.mood === 'short');
+
+export type Levels = Record<string, number>;
+export const levelsOf = (pressures: Pressure[]): Levels => Object.fromEntries(pressures.map(({ key, level }) => [key, level]));
+/** Whether there is something that was not there, or was not so bad. */
+export const hasNews = (known: Levels, pressures: Pressure[]) => pressures.some(({ key, level }) => (known[key] ?? 0) < level);
+
+/** The user opened or closed the row by hand, and what they knew then. */
+export interface Choice {
+  isOpen: boolean;
+  worst: number;
+  known: Levels;
+}
+
+/** Whatever the user chose holds until something is new. Then the row opens by itself. */
+export function isRowOpen(choice: Choice | null, worst: number, pressures: Pressure[]): boolean {
+  const holds = choice && choice.worst >= worst && !hasNews(choice.known, pressures);
+  return holds ? choice.isOpen : worst > 0;
+}
+
+/** What is left of a choice when it gets calmer: it says nothing about the next time. */
+export function calmer(choice: Choice | null, worst: number): Choice | null {
+  if (!choice || worst >= choice.worst) return choice;
+  return worst > 0 ? { ...choice, worst } : null;
+}
+
+/** The limit the user picked in a card, and what they knew then. */
+export interface Pick {
+  key: string;
+  known: Levels;
+}
+
+/** What a card shows: what was picked, until something is new. Else the alarm nobody has seen, or the most urgent limit. */
+export function shownOf(place: PacePlace, pick: Pick | null, unseen: Pressure[]): PlanWindow {
+  const picked = pick && !hasNews(pick.known, pressuresOf(place)) ? place.windows.find((window) => windowKey(window) === pick.key) : undefined;
+  return picked ?? unseen[0]?.window ?? place.first;
+}
+
 /** Two answers about the same reset can differ by seconds. */
 const ROUGHLY = 600;
 const roundReset = (at: number | null) => Math.round((at ?? 0) / ROUGHLY);
@@ -81,13 +147,21 @@ export function longText(seconds: number, language: string): string {
   return text.replace(/(\d)(?=\p{Script=Han})/gu, '$1 ');
 }
 
-/** The time of day, with the day of the week if it is not today. */
+const CLOCK = { hour: '2-digit', minute: '2-digit' } as const;
+const isToday = (at: number, now: number) => new Date(at * 1000).toDateString() === new Date(now * 1000).toDateString();
+const dayStyle = (at: number, now: number, length: 'short' | 'long') =>
+  Math.abs(at - now) < 6 * DAY ? ({ weekday: length } as const) : ({ month: length, day: 'numeric' } as const);
+
+/** The time of day, with the day of the week if it is not today. For labels. */
 export function whenText(at: number, now: number, language: string): string {
-  const [then, today] = [new Date(at * 1000), new Date(now * 1000)];
-  const clock = { hour: '2-digit', minute: '2-digit' } as const;
-  if (then.toDateString() === today.toDateString()) return new Intl.DateTimeFormat(language, clock).format(then);
-  const day = Math.abs(at - now) < 6 * DAY ? ({ weekday: 'short' } as const) : ({ month: 'short', day: 'numeric' } as const);
-  return new Intl.DateTimeFormat(language, { ...day, ...clock }).format(then);
+  const day = isToday(at, now) ? {} : dayStyle(at, now, 'short');
+  return new Intl.DateTimeFormat(language, { ...day, ...CLOCK }).format(at * 1000);
+}
+
+/** The parts of the same moment for a sentence, where words such as "on" and "at" stand between them. */
+export function momentOf(at: number, now: number, language: string): { day: string | null; time: string } {
+  const time = new Intl.DateTimeFormat(language, CLOCK).format(at * 1000);
+  return { day: isToday(at, now) ? null : new Intl.DateTimeFormat(language, dayStyle(at, now, 'long')).format(at * 1000), time };
 }
 
 /** Full hours, or midnights of a longer period, as many as fit. */

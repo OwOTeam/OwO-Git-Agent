@@ -72,9 +72,10 @@
 .pace__chart [data-of=out] > circle { fill: var(--p-little); }
 .pace__chart [data-of=out] > path { stroke: var(--p-ground); stroke-width: 2; stroke-linecap: round; }
 
-.paces--unknown { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 52px; box-sizing: border-box; padding: 6px 8px 6px 14px; border-radius: var(--p-radius); box-shadow: inset 0 0 0 1px var(--p-line); color: var(--p-muted); font-size: var(--p-small); }
-.paces--unknown > svg { flex: none; }
-.paces--unknown > p { flex: 1 1 14rem; }
+.pace-ask { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 52px; box-sizing: border-box; padding: 6px 8px 6px 14px; border-radius: var(--p-radius); box-shadow: inset 0 0 0 1px var(--p-line); color: var(--p-muted); font-size: var(--p-small); }
+.pace-ask > svg { flex: none; }
+.pace-ask > p { flex: 1 1 14rem; }
+.paces__part + .pace-ask { margin-top: 12px; }
 
 @container paces (max-width: 899px) {
   .paces__cards { flex-direction: column; }
@@ -92,9 +93,9 @@
   .pace__do { width: 100%; }
 }
 @media (hover: none) { .paces__fold { width: 44px; height: 44px; top: 2px; right: 2px; } .pace__top { padding-block: 4px; } }
-@media (prefers-contrast: more) { .pace-line, .paces--unknown { box-shadow: inset 0 0 0 1px var(--p-control); } .pace { --pace-edge: var(--p-control); } .pace__chart [data-of=without] { stroke-opacity: 1; } }
+@media (prefers-contrast: more) { .pace-line, .pace-ask { box-shadow: inset 0 0 0 1px var(--p-control); } .pace { --pace-edge: var(--p-control); } .pace__chart [data-of=without] { stroke-opacity: 1; } }
 @media (forced-colors: active) {
-  .pace, .pace-line, .paces--unknown { border: 1px solid; }
+  .pace, .pace-line, .pace-ask { border: 1px solid; }
   .pace[data-loud] { border-width: 3px; }
   .pace__chart text, .pace__chart text[data-strong] { fill: CanvasText; }
   .pace__chart text[data-halo] { stroke: Canvas; }

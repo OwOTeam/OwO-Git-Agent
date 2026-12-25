@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PaceOutlook } from '../../api/pace';
 import { useI18n } from '../../i18n';
-import { drawingOf, marksOf, pathOf, widthOf, type Point } from '../../lib/pace';
+import { drawingOf, isOver, marksOf, pathOf, widthOf, type Point } from '../../lib/pace';
 import { clock, type PaceWords } from '../../logic/pace';
 
 const HEIGHT = 124;
@@ -77,7 +77,7 @@ function Picture({ pace, words, width }: { pace: PaceOutlook; words: PaceWords; 
   const gap = lines.without;
   const gapText = gap && t('pace.without', { time: words.long(reset! - (pace.runs_out_at ?? read[0])) });
   const isGapNamed = gapText && gap[1] - gap[0] > widthOf(gapText) + 12;
-  const outText = pace.runs_out_at === null ? '' : t('pace.out_at', { time: words.when(pace.runs_out_at) });
+  const outText = isOver(pace, clock()) ? t('pace.over') : pace.runs_out_at === null ? '' : t('pace.out_at', { time: words.when(pace.runs_out_at) });
   const outAt = lines.end && clamp(lines.end[0], left + 40 + widthOf(outText) / 2, width - widthOf(outText) / 2);
   const shareText = pace.runs_out_at === null ? words.share(pace) : '';
   // Above the end, or below it where the lines need the room.

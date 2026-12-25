@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import type { Plan, PlanWindow } from '../api/types';
 import { useI18n } from '../i18n';
 import { useUsageChanged } from '../lib/changed';
-import { planKind } from '../lib/plans';
+import { planKind, planNews } from '../lib/plans';
 import { sameContent, useResource, type Resource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -57,7 +57,7 @@ export function useKindName() {
 /** With both names if one subscription is used by both. */
 export const planName = (plan: Plan) => (plan.with_chatgpt ? `${plan.name} + ChatGPT` : plan.name);
 
-/** Once for each period, and at once when it gets worse. */
+/** Says once for each period what `planNews` finds. */
 function useWarnings(plans: Plan[] | undefined) {
   const { t } = useI18n();
   const { notify, openSettings } = useShell();
@@ -65,21 +65,15 @@ function useWarnings(plans: Plan[] | undefined) {
   useEffect(() => {
     if (!plans) return;
     const before = JSON.parse(localStorage.getItem(WARNED) ?? '{}') as Record<string, string>;
-    const now: Record<string, string> = {};
-    for (const plan of plans) {
-      for (const window of plan.watched ? plan.windows : []) {
-        if (window.level === 'ok') continue;
-        const key = `${plan.agent} ${window.minutes} ${window.scope ?? ''}`;
-        now[key] = `${window.level} ${window.resets_at?.slice(0, 13)}`;
-        if (before[key] === now[key]) continue;
-        const name = [planName(plan), nameOf(window)].filter(Boolean).join(' · ');
-        notify({
-          tone: window.level === 'empty' ? 'problem' : 'attention',
-          stays: true,
-          title: t(`plan.warn_${window.level}`, { name, left: window.left }),
-          action: { label: t('quota.show'), run: () => openSettings('usage') },
-        });
-      }
+    const { now, news } = planNews(plans, before);
+    for (const { plan, window } of news) {
+      const name = [planName(plan), nameOf(window)].filter(Boolean).join(' · ');
+      notify({
+        tone: window.level === 'empty' ? 'problem' : 'attention',
+        stays: true,
+        title: t(`plan.warn_${window.level}`, { name, left: window.left }),
+        action: { label: t('quota.show'), run: () => openSettings('usage') },
+      });
     }
     localStorage.setItem(WARNED, JSON.stringify(now));
   }, [plans, notify, openSettings, nameOf, t]);

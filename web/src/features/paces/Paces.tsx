@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronUp, Gauge } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type Ref } from 'react';
+import type { Plan } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { URGENCY, usedOf, type PacePlace } from '../../lib/pace';
-import { usePaces, usePaceWords, useSpoken, type PaceWords } from '../../logic/pace';
+import { isOver, URGENCY, usedOf, type PacePlace } from '../../lib/pace';
+import { clock, usePaces, usePaceWords, useSpoken, type PacesState, type PaceWords } from '../../logic/pace';
 import { planName, useRefreshPlans } from '../../logic/plans';
 import { useKit } from '../../parts/kit';
 import { PaceCard, PaceTag } from './PaceCard';
@@ -20,12 +21,16 @@ export function Paces() {
   const spoken = useSpoken(places, (window, plan) => `${planName(plan)}: ${words.says(window.pace).replaceAll('**', '')}`);
   const section = useRef<HTMLElement>(null);
   const byHand = useRef(false);
-  // The button that was used goes away. The other one takes its place.
+  // Asked before the page changes: what closes or goes away takes the keyboard with it.
+  const wasInside = section.current?.contains(document.activeElement) ?? false;
+  // Then the button that opens or closes takes over. It also does so for the other one, which was just used.
   useLayoutEffect(() => {
-    if (byHand.current) section.current?.querySelector<HTMLElement>('[data-fold]:not([inert] *)')?.focus();
+    const now = document.activeElement;
+    const isLost = wasInside && !(section.current?.contains(now) && !now?.closest('[inert]'));
+    if (byHand.current || isLost) section.current?.querySelector<HTMLElement>('[data-fold]:not([inert] *)')?.focus();
     byHand.current = false;
-  }, [isOpen]);
-  if (!places.length) return <Unknown state={state} />;
+  });
+  if (!places.length) return <Unknown state={state} ref={section} />;
   const fold = () => {
     byHand.current = true;
     toggle();
@@ -48,23 +53,25 @@ export function Paces() {
           </button>
           {places.map((place) => (
             <div className="paces__place" key={place.plan.agent} data-main={(worst > 0 && place.plan.watched && URGENCY[place.first.pace.mood] === worst) || undefined}>
-              <PaceCard place={place} words={words} isLoud={state.isLoud(place)} onHush={() => state.hush(place)} onShowUse={state.showUse} />
+              <PaceCard place={place} words={words} unseen={state.unseen(place)} onHush={state.hush} onShowUse={state.showUse} />
             </div>
           ))}
         </div>
       </div>
+      <Unread plans={state.plans} />
       <p className="visually-hidden sr" role="status">{spoken}</p>
     </section>
   );
 }
 
-/** What the line says about one account: `17:30: about 74%`, or when nothing is left. */
+/** What the line says about one account: `about 74% at 17:30`, or when nothing is left. */
 function useAhead(words: PaceWords) {
   const { t } = useI18n();
   return ({ first: { pace } }: PacePlace) => {
+    if (isOver(pace, clock())) return t('pace.over');
     if (pace.runs_out_at !== null) return t('pace.out_at', { time: words.when(pace.runs_out_at) });
     if (pace.mood === 'empty' && pace.resets_at !== null) return t('pace.back_at', { time: words.when(pace.resets_at) });
-    if (pace.at_reset && pace.resets_at !== null) return t('pace.then', { time: words.when(pace.resets_at), share: words.share(pace) });
+    if (pace.at_reset && pace.resets_at !== null) return t('pace.then', { time: words.at(pace.resets_at), share: words.share(pace) });
     return '';
   };
 }
@@ -84,18 +91,35 @@ function Brief({ place, words }: { place: PacePlace; words: PaceWords }) {
 }
 
 /** Nobody has asked yet, or there was no answer. Without a subscription there is nothing to say. */
-function Unknown({ state: { plans } }: { state: ReturnType<typeof usePaces> }) {
+function Unknown({ state: { plans }, ref }: { state: PacesState; ref: Ref<HTMLElement> }) {
   const { t } = useI18n();
+  const isNew = plans?.every((plan) => plan.checked_at === null && !plan.error) && plans.some((plan) => plan.installed);
+  if (!isNew && !unreadOf(plans).length) return null;
+  return (
+    <section className="paces" ref={ref} aria-label={t('pace.title')}>
+      {isNew ? <Ask text={t('pace.unknown')} button={t('pace.ask')} /> : <Unread plans={plans} />}
+    </section>
+  );
+}
+
+/** Accounts that did not answer, and of which nothing is known from before. */
+const unreadOf = (plans: Plan[] | undefined) => (plans ?? []).filter((plan) => plan.error && !plan.windows.length);
+
+/** The others can be read all the same, so it says which one is missing. */
+function Unread({ plans }: { plans: Plan[] | undefined }) {
+  const { t } = useI18n();
+  const names = unreadOf(plans).map(planName);
+  return names.length > 0 && <Ask text={t('pace.failed', { name: names.join(', ') })} button={t('common.retry')} />;
+}
+
+function Ask({ text, button }: { text: string; button: string }) {
   const { Button } = useKit();
   const { refresh, busy } = useRefreshPlans();
-  const isNew = plans?.every((plan) => plan.checked_at === null && !plan.error) && plans.some((plan) => plan.installed);
-  const failed = plans?.filter((plan) => plan.error).map(planName) ?? [];
-  if (!plans || (!isNew && !failed.length)) return null;
   return (
-    <section className="paces paces--unknown" aria-label={t('pace.title')}>
+    <div className="pace-ask">
       <Gauge size={18} aria-hidden />
-      <p>{failed.length ? t('pace.failed', { name: failed.join(', ') }) : t('pace.unknown')}</p>
-      <Button busy={busy} onClick={() => void refresh()}>{t(failed.length ? 'common.retry' : 'pace.ask')}</Button>
-    </section>
+      <p>{text}</p>
+      <Button busy={busy} onClick={() => void refresh()}>{button}</Button>
+    </div>
   );
 }
