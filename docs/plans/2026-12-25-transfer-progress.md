@@ -1,8 +1,15 @@
 # 获取、拉取、推送时看得见进行到哪了
 
-状态：方案和小样已做好，等所有者看过再动工。要求的 12 条在[待办](../TODO.md)里，下面写“第几条”指的就是它们。
+状态：所有者 2026-12-25 看过小样，同意动工。A 已做完，B 等 `feature/first-steps` 合并。要求的 12 条在[待办](../TODO.md)里，下面写“第几条”指的就是它们。
 
 预留：需求 FR-142，设计文档 5.103 节，错误码 30_990、30_991、40_992（2026-12-25 查过所有分支，都没人用）。
+
+## 已经定下的（所有者，2026-12-25）
+
+1. 总大小写成“最多约 120 MB”，看得出是估算。
+2. 30 秒没有动静才变橙，只在连接、上传和下载时；服务器在处理时不变。
+3. 缩小后按钮上写已传的大小（“45 MB”），不写“推送”。
+4. 先做 A 到 C，D（新建并推送、标签、克隆 Wiki、子模块）随后。
 
 ## 试出来的事实
 
@@ -74,13 +81,21 @@
 
 ### A. 引擎和接口
 
-- [ ] A1. `domain/src/transfer.rs`（新）：把一行进度读成“哪一步、第几个、共几个、字节、速度”，认不出的原样留下。样本用这次录下的输出，包括中文服务器的
-- [ ] A2. `git/run.rs`：联网的命令边跑边读，进度行不混进错误原文（`failure`、`classify`、`refused_by_github` 照旧能认）；时限从最后一次有动静算起
-- [ ] A3. 结束整组进程：把 `queue/tree.rs` 的 `Ending` 移到两边都能用的地方，Windows 用它现有的 `taskkill`。超时、停止和程序退出都走它。**这一步顺便修好上面的超时问题**
-- [ ] A4. `git/sync.rs`：推送去掉 `--quiet`；获取改成逐个远程，照旧跳过 `skipFetchAll` 的，一个失败时其余的继续；点出来的获取加 `fetch.unpackLimit=1`
-- [ ] A5. 推送前算上限和最大的文件（`git/outgoing.rs`，新），最多等 1 秒，算不完就不写
-- [ ] A6. `workspace/transfers.rs`（新）记录和停止；`workspace/fetching.rs`、`syncing.rs`、`forecast` 报告预演、查密钥、备份、更新文件这几步
-- [ ] A7. `app/src/api/transfers.rs`（新）：`GET /transfers`、`POST /transfers/{id}/stop`；三个错误码：已停止、这一步不能停、停了但不知道送到没有；`openapi.json`、`API.md`
+- [x] A1. `domain/src/transfer.rs`（新）：把一行进度读成“哪一步、第几个、共几个、字节、速度”，认不出的原样留下。样本用这次录下的输出，包括中文服务器的
+- [x] A2. `git/run.rs`：联网的命令边跑边读，进度行不混进错误原文（`failure`、`classify`、`refused_by_github` 照旧能认）；时限从最后一次有动静算起
+- [x] A3. 结束整组进程：把 `queue/tree.rs` 的 `Ending` 移到两边都能用的地方，Windows 用它现有的 `taskkill`。超时、停止和程序退出都走它。**这一步顺便修好上面的超时问题**
+- [x] A4. `git/sync.rs`：推送去掉 `--quiet`；获取改成逐个远程，照旧跳过 `skipFetchAll` 的，一个失败时其余的继续；点出来的获取加 `fetch.unpackLimit=1`
+- [x] A5. 推送前算上限和最大的文件（`git/outgoing.rs`，新），最多等 1 秒，算不完就不写
+- [x] A6. `workspace/transfers.rs`（新）记录和停止；`workspace/fetching.rs`、`syncing.rs`、`forecast` 报告预演、查密钥、备份、更新文件这几步
+- [x] A7. `app/src/api/transfers.rs`（新）：`GET /transfers`、`POST /transfers/{id}/stop`；三个错误码：已停止、这一步不能停、停了但不知道送到没有；`openapi.json`、`API.md`
+
+做的时候和上面不同的：
+
+- 错误码 `transfer_stopped`、`transfer_settled`、`push_unconfirmed`。
+- 大小和推送同时算，不用先等 1 秒；3 秒算不完才不写。
+- 获取也要去掉 `--quiet`：带着它时没有下载的数字。
+- 还没开始传就停的，不问服务器，马上结束。
+- 列表的标记是 `RepoSummary` 的 `transferring`。A 已经带上类型 `web/src/api/transfers.ts` 和三句译文。
 
 ### B. 页面
 

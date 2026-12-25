@@ -133,6 +133,7 @@
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，等满两小时的优先，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
 | FR-125 | 排队的命令：已经通过的不重做，空间不够先清理再等，分清是代码的问题还是别的原因 | `domain/queue` 的 `kind`、`record`、`space`、`surroundings`，`engine/queue` 的 `state`、`tools`、`builds`、`room`、`caches` | 同左，`app/tests/queue_results.rs` |
+| FR-142 | 获取、拉取和推送时看得见进行到哪了，能停止；中断的推送先问服务器收到没有。时限从最后一次有动静算起。引擎和接口已有，界面还没有 | `domain/transfer.rs`、`engine/transfer.rs`、`engine/tree.rs`、`git/live.rs`、`git/delivery.rs`、`git/fetch.rs`、`git/outgoing.rs`、`workspace/transfers.rs`、`api/transfers.rs` | `domain/transfer.rs`、`tests/transfers.rs`、`transfer_ends.rs`、`fetching.rs` |
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
 | FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
 | FR-117 | 新建分支保护：推荐设置，逐项改，并排看现在和改后，同意才生效；会把自己挡在外面的先提醒 | `domain/branch_rules/wish.rs`、`github/ruleset_body.rs`、`github/ruleset_change.rs`、`workspace/rule_changes`、`logic/ruleChange.ts`、`lib/ruleTable.ts`、`features/github/RuleWindow` | `domain/branch_rules/wish.rs`、`github/ruleset_body.rs`、`tests/rule_changes.rs`、`ruleTable.test`、`rule-changes.spec` |
@@ -1791,6 +1792,42 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **撞车的藏不住**：收起的文件夹标橙，写个数，并列出最多 3 个。展开很大的文件夹时先画 20 个，撞车的和展开的优先，其余在窗口里。
 - **窗口**（`SharedFiles.tsx`）列出文件夹里全部有关的文件和改它的对话。点一个：还没提交就到“改动”里看，已经提交就看它的历史（`useShowChange`）。
 - 思维导图、神经元图和“有关的对话”不列文件：依据里最多写几个名字，其余写个数，所以不用收起。
+
+### 5.103 获取、拉取、推送进行到哪了（FR-142）
+
+引擎和接口做好了，界面在[方案](plans/2026-12-25-transfer-progress.md)的 B。
+
+**数字从哪来**：联网的命令带 `--progress`，`git/live.rs` 边跑边读，`domain/transfer.rs` 把一行认成“哪一步、第几个、共几个、字节、速度”。
+
+- 数字不混进错误原文，别的话原样留下，`classify` 和 `refused_by_github` 照旧能认。
+- `remote:` 后面的话跟随服务器的语言，只认数字的格式，不认单词。单独一个数字也可能是一句话的一部分，所以本机说的还要认得出标题。
+- 推送不带 `--quiet`，否则服务器那一步不说话。获取带 `--quiet` 时没有下载的数字，所以也不带；这时 Git 会列出分支表，里面的 `[rejected]` 会被认成“推送被拒绝”，判断原因前先去掉这张表。
+- 获取逐个远程做（`git/fetch.rs`），因为 `fetch --all` 不说进度。照旧跳过 `skipFetchAll` 和 `skipDefaultUpdate` 的。一个失败时其余的继续；只有自动获取满了时限就到此为止，免得占着远程。
+- 点出来的获取加 `fetch.unpackLimit=1`，否则少于 100 个对象时下载没有数字。代价是多一个打包文件，Git 会自己合并。
+- 推送的总大小是上限：当前分支里远程还没有的对象在本机占多少（`git/outgoing.rs`）。和推送同时算，谁也不等；3 秒算不完就不写。
+
+**时限**：从最后一次有动静算起，点出来的 10 分钟，自动获取 2 分钟。不说进度的命令（例如 `ls-remote`）和以前一样是总时间。不联网的命令仍是总共 10 分钟。
+
+**结束**：Git 把数据交给 `ssh`、`pack-objects`、`git-remote-https` 去传。只结束 `git`，它们会接着传，“超时”的推送几秒后照样送到。所以联网的命令自己一组，超时、停止、没人再等和程序退出时整组结束（`engine/tree.rs`，和排队共用，见 5.88）：先请它们结束，8 秒后强行。Windows 只能用 `taskkill` 强行结束，可能留下临时文件。
+
+- 代价：自己一组的程序不能在终端里提问。自己设了 `core.sshCommand`、又在终端里直接运行 `serve` 的人，`ssh` 问不了口令，要用 ssh-agent。
+
+**中断的推送**（`git/delivery.rs`，所有推送都走这里，也包括标签和智能体申请的）：再演练一次同样的推送，已经没有要送的就是送到了。
+
+| 中断时 | 做什么 | 结果 |
+| --- | --- | --- |
+| 还没开始传 | 不问，肯定没有 | 已停止，或超时 |
+| 传了一部分 | 问一次 | 没有送到；问不通是 `push_unconfirmed` |
+| 都传完了 | 每 3 秒问一次，最多 30 秒。“没有”不算数，服务器可能还在检查 | 已经送到，或 `push_unconfirmed` |
+
+已经送到的算成功，并补上 Git 来不及记的：远程分支的位置，第一次推送时还有跟随关系。
+
+**记录**（`engine/transfer.rs`、`workspace/transfers.rs`）：只放内存，结束后留 1 分钟。`Git` 带着它时，每条命令开始前先看用户有没有停，联网的命令向它报告。
+
+- 拉取开始更新文件后不能停。`settle` 和 `stop` 用同一把锁，只有一个会成功。
+- 预演也有记录，因为拉取真正的下载发生在预演里；顺利结束就去掉，接着是确认的弹窗。
+- 自动获取没有记录。用户停掉的获取不算项目出错，侧边栏不标。
+- 日志里只有命令的名称和用时，没有地址、文件名和 Git 的原话。
 
 ## 6. 数据
 
