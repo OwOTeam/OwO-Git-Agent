@@ -10,7 +10,9 @@ import {
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { useI18n } from '../i18n';
+import type { Reached } from '../lib/transfers';
 import { onTabKeys } from '../lib/tabKeys';
+import { Ring } from '../parts/Ring';
 import { slide } from './motion';
 
 export function Icon({ of: Picture, className = '' }: { of: LucideIcon; className?: string }) {
@@ -23,14 +25,16 @@ interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   small?: boolean;
   glass?: boolean;
   icon?: LucideIcon;
+  /** In place of the picture: how far it is. */
+  ring?: Reached;
   busy?: boolean;
 }
 
-export function Btn({ kind, small, glass, icon, busy, disabled, className = '', children, ...rest }: BtnProps) {
+export function Btn({ kind, small, glass, icon, ring, busy, disabled, className = '', children, ...rest }: BtnProps) {
   const classes = ['btn', kind, kind === 'remove' && 'quiet', small && 'small', glass && 'glass', className].filter(Boolean).join(' ');
   return (
     <button type="button" className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
-      {busy ? <Icon of={Loader2} className="spin" /> : icon && <Icon of={icon} />}
+      {busy ? <Icon of={Loader2} className="spin" /> : ring ? <Ring {...ring} /> : icon && <Icon of={icon} />}
       <span>{children}</span>
     </button>
   );

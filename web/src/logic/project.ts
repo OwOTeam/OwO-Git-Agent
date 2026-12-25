@@ -8,10 +8,12 @@ import { sameContent, useResource } from '../lib/useResource';
 import { useGoToCommit } from './goto';
 import { useHandover } from './handover';
 import { useOpenTab } from './openTab';
-import { usePullOf } from './pull';
+import { useFetchOf, usePullOf } from './pull';
 import { usePush } from './push';
 import { useRehearsed } from './rehearsed';
 import { useAction, useShell } from './shell';
+import { useSyncButtons } from './syncButtons';
+import { useTransferWords } from './transferWords';
 import { useFamily } from './trees';
 
 export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'tasks' | 'board' | 'wiki' | 'github';
@@ -41,9 +43,11 @@ export function useProject(
 ) {
   const { t, ago } = useI18n();
   const { notify } = useShell();
+  const fetchOf = useFetchOf();
   const take = usePullOf();
   const send = usePush(project);
   const { busy, run } = useAction();
+  const words = useTransferWords();
   const [chosen, setTab] = useState<Tab>('changes');
   /** Branch whose merge or rebase is being considered. */
   const [source, setSource] = useState<string | null>(null);
@@ -95,12 +99,17 @@ export function useProject(
     'github',
   ];
 
-  const fetch = () => run('fetch', () => api.post(`${base}/fetch`).finally(refresh));
+  const fetch = () =>
+    run('fetch', async () => {
+      const { last } = await fetchOf(project, { again: fetch }).finally(refresh);
+      const said = words.success(last, project.name);
+      if (said) notify(said);
+    });
   const pull = () =>
     run('pull', async () => {
       try {
-        const done = await take(project, data?.branch ?? '', data?.upstream ?? '');
-        if (done) notify({ tone: 'ok', title: t('sync.pulled') });
+        const done = await take(project, data?.branch ?? '', data?.upstream ?? '', { again: pull });
+        if (done) notify(words.success(done.last, project.name) ?? { tone: 'ok', title: t('sync.pulled') });
       } catch (reason) {
         // Both sides have new commits: a decision, not a failure.
         if (toApiError(reason).code !== 'git_diverged' || !data?.upstream) throw reason;
@@ -111,9 +120,11 @@ export function useProject(
     });
   const push = () =>
     run('push', async () => {
-      const done = await send({ replace: true }).finally(refresh);
-      if (done) notify({ tone: 'ok', title: t('sync.pushed') });
+      const done = await send({ replace: true, again: push, fetch }).finally(refresh);
+      if (done) notify(words.success(done.last, project.name) ?? { tone: 'ok', title: t('sync.pushed') });
     });
+
+  const sync = useSyncButtons(project, { data, busy, run: { fetch, pull, push } });
 
   const changed = data ? new Set([...data.staged, ...data.unstaged].map((file) => file.path)).size : 0;
   const fetchState = summary?.fetch_error
@@ -134,10 +145,9 @@ export function useProject(
     changed,
     source,
     setSource,
-    busy,
-    fetch,
-    pull,
-    push,
+    /** Something else must not start now. */
+    busy: busy !== null,
+    sync,
     fetchState,
     canPull: Boolean(data?.upstream),
     canPush: Boolean(data?.branch && data.head),

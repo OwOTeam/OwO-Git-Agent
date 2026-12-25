@@ -2,16 +2,20 @@ import { EqualApproximately, Loader2, PlugZap, X, type LucideIcon } from 'lucide
 import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../../api/client';
 import { useI18n } from '../../i18n';
+import type { Reached } from '../../lib/transfers';
+import { Ring } from '../../parts/Ring';
 import { useModal } from '../../parts/useModal';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
+  /** In place of the picture: how far it is. */
+  ring?: Reached;
   /** `remove` is quiet with red words. It asks first, and there the button is `danger`. */
   tone?: 'primary' | 'plain' | 'quiet' | 'remove' | 'caution' | 'danger';
   busy?: boolean;
 }
 
-export function Button({ icon: Icon, tone = 'plain', busy, children, disabled, className = '', ...rest }: ButtonProps) {
+export function Button({ icon: Icon, ring, tone = 'plain', busy, children, disabled, className = '', ...rest }: ButtonProps) {
   return (
     <button
       type="button"
@@ -20,7 +24,13 @@ export function Button({ icon: Icon, tone = 'plain', busy, children, disabled, c
       aria-busy={busy || undefined}
       {...rest}
     >
-      {busy ? <Loader2 className="spin" size={16} aria-hidden /> : Icon && <Icon size={16} aria-hidden />}
+      {busy ? (
+        <Loader2 className="spin" size={16} aria-hidden />
+      ) : ring ? (
+        <Ring {...ring} />
+      ) : (
+        Icon && <Icon size={16} aria-hidden />
+      )}
       {children && <span>{children}</span>}
     </button>
   );

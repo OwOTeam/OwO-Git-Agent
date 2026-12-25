@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { desktop, tellOutside, type Asked } from '../lib/desktop';
 import { freshCommits, freshFailures, waitingFor } from '../lib/news';
 import type { Workspace } from './Root';
+import { useFetchEach } from './pull';
 import { isOver } from './runs';
 import { useShell } from './shell';
 import { useTools } from './tools';
@@ -29,6 +30,7 @@ export function DesktopLink({ workspace }: { workspace: Workspace }) {
 function useWindow({ projects, summaries, refresh, reload, select }: Workspace) {
   const { t } = useI18n();
   const { settings, saveSettings, ask } = useShell();
+  const fetchEach = useFetchEach();
   const { fresh } = useUpdate();
   const { keep_in_tray: keep } = settings;
   const asking = useRef(false);
@@ -57,7 +59,7 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
       await reload();
       select(asked.project);
     } else if (asked.type === 'fetch') {
-      await Promise.allSettled(projects.map((project) => api.post(`/projects/${project.id}/fetch`)));
+      await fetchEach(projects);
       await refresh();
     } else if (!asking.current) {
       asking.current = true;

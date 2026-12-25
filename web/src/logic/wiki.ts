@@ -209,7 +209,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
           return;
         }
         const pushAll = () => push().finally(refresh);
-        const pushed = (done: boolean) => done && notify({ tone: 'ok', title: t('sync.pushed') });
+        const pushed = (done: unknown) => done && notify({ tone: 'ok', title: t('sync.pushed') });
         notify({
           tone: 'ok',
           title: t('wiki.committed'),

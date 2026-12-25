@@ -1,0 +1,48 @@
+import type { TransferKind } from '../api/transfers';
+import type { Project, Status } from '../api/types';
+import { useI18n } from '../i18n';
+import { reached, type Reached } from '../lib/transfers';
+import { useTransfers } from './transfers';
+import { useTransferWords } from './transferWords';
+
+interface Actions {
+  data: Status | undefined;
+  busy: string | null;
+  run: Record<TransferKind, () => void>;
+}
+
+export interface SyncButton {
+  label: string;
+  busy: boolean;
+  /** While it goes on, also if another window has started it. Then a click opens the card. */
+  ring?: Reached;
+  title?: string;
+  /** For the focus, when the card is gone. */
+  going?: '';
+  onClick: () => void;
+}
+
+/** The buttons for fetching, pulling and pushing, in both interfaces. */
+export function useSyncButtons(project: Project, { data, busy, run }: Actions): Record<TransferKind, SyncButton> {
+  const { t } = useI18n();
+  const words = useTransferWords();
+  const { current, look, open } = useTransfers();
+  const going = current.findLast((one) => one.project === project.id);
+  const button = (kind: TransferKind, count = 0): SyncButton => {
+    const name = t(`sync.${kind}`);
+    if (going?.kind !== kind) {
+      return { label: count ? `${name} ${count}` : name, busy: busy === kind, onClick: run[kind] };
+    }
+    const amount = look(project.id) === 'small' ? words.amount(going) : null;
+    const title = [name, amount, t('transfer.show')].filter(Boolean).join(' · ');
+    return {
+      label: amount ?? name,
+      busy: false,
+      ring: reached(going),
+      title,
+      going: '',
+      onClick: () => open(project.id),
+    };
+  };
+  return { fetch: button('fetch'), pull: button('pull', data?.behind), push: button('push', data?.ahead) };
+}

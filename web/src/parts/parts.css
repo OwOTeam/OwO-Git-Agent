@@ -232,6 +232,12 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 .on-top.on-top { position: fixed; inset: auto 16px auto auto; display: grid; gap: 8px; width: min(400px, calc(100vw - 32px)); margin: 0; padding: 0; overflow: visible; border: 0; background: none; color: inherit; }
 /* It is gone, but those below it stay where they are (`lib/notices.ts`). */
 .on-top > [inert] { visibility: hidden; }
+/* More than a title: how much and how long, and what to know before pressing the button. */
+.said-title { font-weight: 600; }
+.said-title + .said-note { margin-top: calc(var(--p-gap) * -1); }
+.said-note { color: var(--p-muted); font-size: var(--p-small); }
+.said-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; width: 100%; }
+.said-foot > small { flex: 1 1 8rem; color: var(--p-muted); font-size: var(--p-small); }
 
 /* The field for a folder, with the button of the window next to it. Only the button gives way to a line of its own. */
 .folder-field { display: flex; flex: 1 1 16rem; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }

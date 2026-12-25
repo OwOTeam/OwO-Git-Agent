@@ -4,7 +4,6 @@ import {
   ChevronDown,
   PanelLeft,
   RefreshCw,
-  type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useI18n } from '../i18n';
@@ -77,13 +76,7 @@ export function SideToggle({ open, onToggle, ref }: { open: boolean; onToggle: (
   );
 }
 
-interface Action {
-  id: 'fetch' | 'pull' | 'push';
-  icon: LucideIcon;
-  label: string;
-  possible: boolean;
-  run: () => void;
-}
+const PICTURES = { fetch: RefreshCw, pull: ArrowDownToLine, push: ArrowUpFromLine } as const;
 
 /**
  * One button that always offers what makes sense next. The other two are in
@@ -91,30 +84,15 @@ interface Action {
  */
 export function SyncButton({ state }: { state: ProjectState }) {
   const { t } = useI18n();
-  const { data, busy } = state;
+  const { data, sync } = state;
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const menu = useId();
-  const count = (text: string, number: number | undefined) => (number ? `${text} ${number}` : text);
-  const actions: Record<Action['id'], Action> = {
-    fetch: { id: 'fetch', icon: RefreshCw, label: t('sync.fetch'), possible: true, run: state.fetch },
-    pull: {
-      id: 'pull',
-      icon: ArrowDownToLine,
-      label: count(t('sync.pull'), data?.behind),
-      possible: state.canPull,
-      run: state.pull,
-    },
-    push: {
-      id: 'push',
-      icon: ArrowUpFromLine,
-      label: count(t('sync.push'), data?.ahead),
-      possible: state.canPush,
-      run: state.push,
-    },
-  };
-  const next = data?.behind ? actions.pull : data?.ahead ? actions.push : actions.fetch;
-  const working = Object.values(actions).find((action) => action.id === busy) ?? next;
+  const all = ['fetch', 'pull', 'push'] as const;
+  const possible = { fetch: true, pull: state.canPull, push: state.canPush };
+  const next = data?.behind ? 'pull' : data?.ahead ? 'push' : 'fetch';
+  const working = all.find((kind) => sync[kind].ring || sync[kind].busy) ?? next;
+  const { label, title, going, ring, busy, onClick } = sync[working];
 
   useEffect(() => {
     if (!open) return;
@@ -148,14 +126,17 @@ export function SyncButton({ state }: { state: ProjectState }) {
     <div className="anchor" ref={box} data-tour="sync" onKeyDown={onKeys}>
       <div className="joined glass">
         <Btn
-          icon={working.icon}
+          icon={PICTURES[working]}
+          ring={ring}
           // Nothing new to pull or push: on phones the icon says enough.
-          className={working.id === 'fetch' ? 'calm' : ''}
-          busy={working.id === busy}
-          title={state.fetchState ?? working.label}
-          onClick={working.run}
+          className={working === 'fetch' ? 'calm' : ''}
+          busy={busy}
+          title={title ?? state.fetchState ?? label}
+          aria-label={title}
+          data-going={going}
+          onClick={onClick}
         >
-          {working.label}
+          {label}
         </Btn>
         <IconBtn
           icon={ChevronDown}
@@ -168,19 +149,19 @@ export function SyncButton({ state }: { state: ProjectState }) {
       </div>
       {open && (
         <Lifted at={box} id={menu} role="menu" aria-label={t('sync.more')}>
-          {Object.values(actions).map((action) => (
+          {all.map((kind) => (
             <button
-              key={action.id}
+              key={kind}
               type="button"
               role="menuitem"
-              disabled={!action.possible || busy !== null}
+              disabled={!possible[kind] || state.busy || ring !== undefined}
               onClick={() => {
                 setOpen(false);
-                action.run();
+                sync[kind].onClick();
               }}
             >
-              <Icon of={action.icon} />
-              {action.label}
+              <Icon of={PICTURES[kind]} />
+              {sync[kind].label}
             </button>
           ))}
         </Lifted>

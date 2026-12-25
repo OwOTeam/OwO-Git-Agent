@@ -133,7 +133,7 @@
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，等满两小时的优先，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
 | FR-125 | 排队的命令：已经通过的不重做，空间不够先清理再等，分清是代码的问题还是别的原因 | `domain/queue` 的 `kind`、`record`、`space`、`surroundings`，`engine/queue` 的 `state`、`tools`、`builds`、`room`、`caches` | 同左，`app/tests/queue_results.rs` |
-| FR-142 | 获取、拉取和推送时看得见进行到哪了，能停止；中断的推送先问服务器收到没有。时限从最后一次有动静算起。引擎和接口已有，界面还没有 | `domain/transfer.rs`、`engine/transfer.rs`、`engine/tree.rs`、`git/live.rs`、`git/delivery.rs`、`git/fetch.rs`、`git/outgoing.rs`、`workspace/transfers.rs`、`api/transfers.rs` | `domain/transfer.rs`、`tests/transfers.rs`、`transfer_ends.rs`、`fetching.rs` |
+| FR-142 | 获取、拉取和推送时看得见进行到哪了，能停止；中断的推送先问服务器收到没有。时限从最后一次有动静算起。超过 1 秒出现卡片，能缩小到按钮上 | `domain/transfer.rs`、`engine/transfer.rs`、`engine/tree.rs`、`git/live.rs`、`git/delivery.rs`、`git/fetch.rs`、`git/outgoing.rs`、`workspace/transfers.rs`、`api/transfers.rs`、`lib/transfers.ts`、`logic/transfers.tsx`、`transferWords.ts`、`syncButtons.ts`、`features/transfer/`、`parts/Ring.tsx` | `domain/transfer.rs`、`tests/transfers.rs`、`transfer_ends.rs`、`fetching.rs`、`transfers.test`、`transfer.spec`、`transfer-look.spec` |
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
 | FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
 | FR-117 | 新建分支保护：推荐设置，逐项改，并排看现在和改后，同意才生效；会把自己挡在外面的先提醒 | `domain/branch_rules/wish.rs`、`github/ruleset_body.rs`、`github/ruleset_change.rs`、`workspace/rule_changes`、`logic/ruleChange.ts`、`lib/ruleTable.ts`、`features/github/RuleWindow` | `domain/branch_rules/wish.rs`、`github/ruleset_body.rs`、`tests/rule_changes.rs`、`ruleTable.test`、`rule-changes.spec` |
@@ -1795,7 +1795,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 ### 5.103 获取、拉取、推送进行到哪了（FR-142）
 
-引擎和接口做好了，界面在[方案](plans/2026-12-25-transfer-progress.md)的 B。
+由来和取舍见[方案](plans/2026-12-25-transfer-progress.md)。还没有接上的入口：新建仓库时的推送、标签、克隆 Wiki 和子模块。
 
 **数字从哪来**：联网的命令带 `--progress`，`git/live.rs` 边跑边读，`domain/transfer.rs` 把一行认成“哪一步、第几个、共几个、字节、速度”。
 
@@ -1817,8 +1817,10 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 | 中断时 | 做什么 | 结果 |
 | --- | --- | --- |
 | 还没开始传 | 不问，肯定没有 | 已停止，或超时 |
-| 传了一部分 | 问一次 | 没有送到；问不通是 `push_unconfirmed` |
+| 传了一部分 | 问一次，问不通也一样：缺一块，服务器就不会收下 | 没有送到 |
 | 都传完了 | 每 3 秒问一次，最多 30 秒。“没有”不算数，服务器可能还在检查 | 已经送到，或 `push_unconfirmed` |
+
+连接自己断了（`git_network`，而且已经开始传）和停止、超时一样处理。没连上、被拒绝的不问。
 
 已经送到的算成功，并补上 Git 来不及记的：远程分支的位置，第一次推送时还有跟随关系。
 
@@ -1828,6 +1830,21 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 预演也有记录，因为拉取真正的下载发生在预演里；顺利结束就去掉，接着是确认的弹窗。
 - 自动获取没有记录。用户停掉的获取不算项目出错，侧边栏不标。
 - 日志里只有命令的名称和用时，没有地址、文件名和 Git 的原话。
+- 编号从启动时的毫秒数接着数，程序重开也不重复：页面靠它记住哪些结果已经说过。
+
+**页面来问**（`logic/transfers.tsx`）：自己点了操作，或者有东西在传，就每 0.5 秒问一次 `GET /transfers`；窗口不在前面时不问。别的窗口开始的，靠项目列表里的 `transferring` 发现，最多晚 20 秒。
+
+- 获取、拉取、推送一律用 `useFetchOf`、`useFetchEach`、`usePullOf`、`usePushOf`，它们经过 `watch`：自己等着的操作由自己说结果，不会出两条。没有人等的（别的窗口点的、窗口关掉过）由记录说，说过的编号记在本机的 `owo-transfers-told`。
+- 连接断了、超时、停止和“不知道送到没有”由 `transferWords.ts` 的 `trouble` 说明，其他错误照旧。停止是用户要的，用中性的提示，不标红。
+
+**卡片**（`features/transfer/`，两套界面共用，外框用各自提示的样子）：
+
+- 满 1 秒才出现，否则一闪而过。放在消息中间：排在它出现之前的消息下面、之后的上面，所以新消息不会把“停止”按钮推走。
+- 分四段：推送是准备、整理、上传、服务器处理，获取和拉取是连接、整理、下载、收尾。每段只按 Git 给的个数填，没有总数就不填，也不写百分比。
+- 总大小是上限，写“最多约”；传的比它多了，就不再写总数和剩余时间。
+- 30 秒没有动静，只有连接、上传、下载变橙。整理和服务器处理时写“大文件要久一点”，因为全程本机也有过 48 秒没有一句话。
+- 缩小（按钮上只剩一圈和已传的大小）和关掉只管这一次；再点一次操作就重新显示。几个项目一起传时合成一张清单，点一行看详细。
+- 自己出现时不抢焦点，从按钮打开时焦点移进卡片，关掉时回到按钮。读屏软件只听到换了哪一步，听不到数字。
 
 ## 6. 数据
 

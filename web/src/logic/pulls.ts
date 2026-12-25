@@ -9,6 +9,7 @@ import type { HubProps } from './hosting';
 import { useComment, useEntries, type ListState } from './issues';
 import { useLively, usePages } from './pages';
 import { isOver } from './runs';
+import { useFetchOf } from './pull';
 import { usePush } from './push';
 import { useAction, useShell } from './shell';
 
@@ -83,6 +84,7 @@ export function usePull(hub: HubProps, number: number, onChanged: () => Promise<
   const { project, repository, refresh } = hub;
   const { t } = useI18n();
   const { confirm, notify } = useShell();
+  const fetchOf = useFetchOf();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/github/pulls/${number}`;
   const detail = useLively(
@@ -135,7 +137,7 @@ export function usePull(hub: HubProps, number: number, onChanged: () => Promise<
         }
         notify({ tone: 'ok', title: t('pull.merged', { number, base: pull.base }) });
         // The merge is only on GitHub until it is fetched.
-        await api.post(`/projects/${project.id}/fetch`).finally(refresh);
+        await fetchOf(project).finally(refresh);
       });
     },
     setOpen: (open: boolean) =>

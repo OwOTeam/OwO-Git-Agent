@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { api } from '../api/client';
+import type { TransferKind } from '../api/transfers';
 import type { Tree } from '../api/trees';
 import type { Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
@@ -30,10 +31,12 @@ import type { Group } from '../lib/filter';
 import type { MenuEntry } from '../lib/menu';
 import { useMenu } from './menu';
 import { useRemoveProject, type useClosedGroups } from './projects';
-import { usePullOf } from './pull';
+import { useFetchEach, useFetchOf, usePullOf } from './pull';
 import { usePushOf } from './push';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
+import type { Ways } from './transfers';
+import { useTransferWords } from './transferWords';
 import { useFamily, useTreeActions } from './trees';
 
 interface SidebarMenuProps extends ProjectMenuProps {
@@ -74,26 +77,33 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
   const { remove } = useRemoveProject(onChanged);
   const family = useFamily();
   const trees = useTreeActions();
+  const words = useTransferWords();
+  const fetchOf = useFetchOf();
   const take = usePullOf();
   const send = usePushOf();
   const save = (project: Project, change: Partial<Project>) => run('save', () => changeProject(project, change));
   // The project is not always the one that is open, so the question names it.
   const go = {
-    fetch: (project: Project) => api.post(`/projects/${project.id}/fetch`).then(() => true),
-    pull: async (project: Project) => {
+    fetch: (project: Project, ways: Ways) => fetchOf(project, ways),
+    pull: async (project: Project, ways: Ways) => {
       const { branch, upstream } = await api.get<Status>(`/projects/${project.id}/status`);
       const title = `${project.name}: ${t('sync.pull_title', { branch: branch ?? '' })}`;
-      return take(project, branch ?? '', upstream ?? '', { title });
+      return take(project, branch ?? '', upstream ?? '', { ...ways, about: { title } });
     },
-    push: async (project: Project) => {
+    push: async (project: Project, ways: Ways) => {
       const { branch } = await api.get<Status>(`/projects/${project.id}/status`);
-      return send(project, { about: { title: `${project.name}: ${t('sync.push_title', { branch: branch ?? '' })}` } });
+      const title = `${project.name}: ${t('sync.push_title', { branch: branch ?? '' })}`;
+      return send(project, { ...ways, about: { title } });
     },
   };
-  const contact = (project: Project, name: 'fetch' | 'pull' | 'push', done: string) =>
+  const contact = (project: Project, name: TransferKind, done: string): Promise<boolean> =>
     run(name, async () => {
       try {
-        if (await go[name](project)) notify({ tone: 'ok', title: `${project.name}: ${done}` });
+        const again = () => void contact(project, name, done);
+        const fetch = () => void contact(project, 'fetch', t('sync.fetch_done'));
+        const carried = await go[name](project, { again, fetch });
+        if (!carried) return;
+        notify(words.success(carried.last, project.name) ?? { tone: 'ok', title: `${project.name}: ${done}` });
       } finally {
         announce(project.id);
       }
@@ -192,16 +202,19 @@ function useGroupMenu({ toggle, isClosed, setAll }: GroupMenuProps) {
   const { t } = useI18n();
   const { ask, notify, changeProject } = useShell();
   const { run } = useAction();
+  const fetchEach = useFetchEach();
   const fetchAll = (projects: Project[]) =>
     run('fetch', async () => {
-      const results = await Promise.allSettled(projects.map((project) => api.post(`/projects/${project.id}/fetch`)));
+      const results = await fetchEach(projects);
       projects.forEach((project) => announce(project.id));
-      const failed = projects.filter((_, at) => results[at]?.status === 'rejected');
+      const [failed, stopped] = [results.failed, results.stopped.length];
       if (failed.length) {
         const names = failed.map((project) => project.name).join('\n');
         notify({ tone: 'problem', title: t('group.fetch_failed', { count: failed.length }), detail: names });
+      } else if (stopped === projects.length) {
+        notify({ tone: 'info', title: t('transfer.stopped_fetch') });
       } else {
-        notify({ tone: 'ok', title: t('group.fetched', { count: projects.length }) });
+        notify({ tone: 'ok', title: t('group.fetched', { count: projects.length - stopped }) });
       }
     });
   const rename = async (name: string, projects: Project[]) => {

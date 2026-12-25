@@ -6,8 +6,9 @@ import { useBranchOff } from './branchOff';
 import { useRehearse } from './rehearsed';
 import { useSecretCheck } from './secrets';
 import type { Question } from './shell';
+import { useWatched, type Carried, type Ways } from './transfers';
 
-interface Options {
+interface Options extends Ways {
   /** Says more than that something is pushed. */
   about?: Partial<Question>;
   /** The branch on the remote can be replaced if it has other commits. */
@@ -20,7 +21,8 @@ export function usePushOf() {
   const check = useSecretCheck();
   const rehearse = useRehearse();
   const branchOff = useBranchOff();
-  return async (project: Project, { about, replace = false }: Options = {}): Promise<boolean> => {
+  const watched = useWatched();
+  const carry = async (project: Project, { about, replace = false }: Options): Promise<boolean> => {
     const accepted = await check(project, { before: 'push' });
     if (!accepted) return false;
     // The commits here come along to the new branch.
@@ -54,6 +56,10 @@ export function usePushOf() {
         detour,
       }));
     }
+  };
+  return async (project: Project, options: Options = {}): Promise<Carried | false> => {
+    const { result, last } = await watched(project, () => carry(project, options), options);
+    return result && { last };
   };
 }
 

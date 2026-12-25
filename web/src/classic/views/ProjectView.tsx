@@ -21,6 +21,7 @@ import type { Project, Standing, Status, Summary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { useMedia } from '../../lib/useMedia';
+import type { SyncButton as SyncState } from '../../logic/syncButtons';
 import { splitTabs, useOperation, useProject, type OpenedFile, type Tab } from '../../logic/project';
 import { FileView } from '../../features/files/FileView';
 import { GitHubView } from '../../features/github/GitHubView';
@@ -78,7 +79,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
   const state = useProject(project, summary, onChanged, file);
   const phone = useMedia('(max-width: 649px)');
   const { first, more } = phone ? splitTabs(state.tabs) : { first: state.tabs, more: [] };
-  const { status, data, refresh, tab, setTab, busy } = state;
+  const { status, data, refresh, tab, setTab } = state;
   const { terminals, showTerminal } = useTools();
   // The board and the tasks are the same in every folder.
   const home = useFamily().home(project);
@@ -106,15 +107,9 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           )}
           <div className="topbar__actions">
             <div className="inline" data-tour="sync">
-            <Button icon={RefreshCw} busy={busy === 'fetch'} title={state.fetchState} onClick={state.fetch}>
-              {t('sync.fetch')}
-            </Button>
-            <Button icon={ArrowDownToLine} busy={busy === 'pull'} disabled={!state.canPull} onClick={state.pull}>
-              {`${t('sync.pull')}${data?.behind ? ` ${data.behind}` : ''}`}
-            </Button>
-            <Button icon={ArrowUpFromLine} busy={busy === 'push'} disabled={!state.canPush} onClick={state.push}>
-              {`${t('sync.push')}${data?.ahead ? ` ${data.ahead}` : ''}`}
-            </Button>
+              <SyncButton icon={RefreshCw} of={state.sync.fetch} title={state.fetchState} />
+              <SyncButton icon={ArrowDownToLine} of={state.sync.pull} possible={state.canPull} />
+              <SyncButton icon={ArrowUpFromLine} of={state.sync.push} possible={state.canPush} />
             </div>
             <Button
               icon={SquareTerminal}
@@ -193,6 +188,30 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
         />
       )}
     </div>
+  );
+}
+
+interface SyncButtonProps {
+  icon: LucideIcon;
+  of: SyncState;
+  title?: string;
+  possible?: boolean;
+}
+
+function SyncButton({ icon, of, title, possible = true }: SyncButtonProps) {
+  return (
+    <Button
+      icon={icon}
+      ring={of.ring}
+      busy={of.busy}
+      disabled={!possible && !of.ring}
+      title={of.title ?? title}
+      aria-label={of.title}
+      data-going={of.going}
+      onClick={of.onClick}
+    >
+      {of.label}
+    </Button>
   );
 }
 

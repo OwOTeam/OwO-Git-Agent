@@ -22,6 +22,7 @@ import { LargeViewProvider } from './largeView';
 import { MenuProvider } from './menu';
 import type { OpenedFile } from './project';
 import { ShellProvider, useShell } from './shell';
+import { TransfersProvider } from './transfers';
 import { RequestOffer, RequestsProvider } from './requests';
 import { PackOffer } from './skillPack';
 import { TakeoverProvider } from './takeover';
@@ -137,6 +138,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const projects = list.data?.projects ?? [];
   const trees = list.data?.trees ?? NO_TREES;
   const ofOthers = list.data?.parts ?? NO_PARTS;
+  const folders = useMemo(() => [...(list.data?.projects ?? []), ...trees.map((tree) => tree.project)], [list.data, trees]);
   // A project that was just added is not in the answer yet.
   const { reload: reloadStandings } = standings;
   useEffect(() => {
@@ -178,6 +180,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   return (
     <ShellProvider settings={settings} onSettings={onSettings} onProjectChanged={refresh}>
       <FamilyProvider projects={projects} trees={trees} parts={ofOthers} open={project} select={select}>
+        <TransfersProvider projects={folders} summaries={summaries.data}>
         <MenuProvider>
           <ToolsProvider>
             <GuideProvider>
@@ -207,6 +210,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
             </GuideProvider>
           </ToolsProvider>
         </MenuProvider>
+        </TransfersProvider>
       </FamilyProvider>
     </ShellProvider>
   );

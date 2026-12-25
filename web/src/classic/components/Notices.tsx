@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { QuestionBody } from '../../features/QuestionBody';
 import { hasPictures } from '../../features/rehearsal/Pictures';
+import { useWithCard } from '../../features/transfer/TransferCard';
 import { useQuestion } from '../../logic/question';
 import { useShell, type Notice, type Shell } from '../../logic/shell';
 import { useI18n } from '../../i18n';
@@ -13,40 +14,59 @@ import { Button, Dialog, IconButton } from './ui';
 export function Notices() {
   const { t } = useI18n();
   const { notices, dismiss, unfold, question, consent } = useShell();
+  const draw = (toast: Notice) => {
+    const button = toast.action && (
+      <Button
+        onClick={() => {
+          toast.action?.run();
+          dismiss(toast.id);
+        }}
+      >
+        {toast.action.label}
+      </Button>
+    );
+    return (
+      <div
+        key={toast.id}
+        className={`toast toast--${toast.tone}`}
+        role={toast.tone === 'problem' ? 'alert' : 'status'}
+        inert={toast.gone}
+      >
+        <Picture tone={toast.tone} />
+        <div className="toast__text">
+          <p className={toast.note && 'said-title'}>{toast.title}</p>
+          {toast.note && <p className="said-note">{toast.note}</p>}
+          {toast.text && <p>{toast.text}</p>}
+          {toast.detail && (
+            <details open={toast.open} onToggle={(event) => unfold(toast, event.currentTarget.open)}>
+              <summary>{t('common.details')}</summary>
+              <pre className="raw">{toast.detail}</pre>
+            </details>
+          )}
+          {toast.foot ? (
+            <div className="said-foot">
+              <small>{toast.foot}</small>
+              {button}
+            </div>
+          ) : (
+            button
+          )}
+        </div>
+        <IconButton icon={X} label={t('common.dismiss')} onClick={() => dismiss(toast.id)} />
+      </div>
+    );
+  };
+  const all = useWithCard(notices, draw, {
+    className: 'toast',
+    picture: (Icon) => (
+      <span className="transfer__picture">
+        <Icon size={18} aria-hidden />
+      </span>
+    ),
+  });
   return (
     <>
-      <OnTop>
-        {notices.map((toast) => (
-          <div
-            key={toast.id}
-            className={`toast toast--${toast.tone}`}
-            role={toast.tone === 'problem' ? 'alert' : 'status'}
-            inert={toast.gone}
-          >
-            <Picture tone={toast.tone} />
-            <div className="toast__text">
-              <p>{toast.title}</p>
-              {toast.detail && (
-                <details open={toast.open} onToggle={(event) => unfold(toast, event.currentTarget.open)}>
-                  <summary>{t('common.details')}</summary>
-                  <pre className="raw">{toast.detail}</pre>
-                </details>
-              )}
-              {toast.action && (
-                <Button
-                  onClick={() => {
-                    toast.action?.run();
-                    dismiss(toast.id);
-                  }}
-                >
-                  {toast.action.label}
-                </Button>
-              )}
-            </div>
-            <IconButton icon={X} label={t('common.dismiss')} onClick={() => dismiss(toast.id)} />
-          </div>
-        ))}
-      </OnTop>
+      <OnTop>{all}</OnTop>
       {question && (
         // A question that follows another one starts afresh.
         <Asked key={question.id} question={question} />

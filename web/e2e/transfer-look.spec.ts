@@ -1,0 +1,130 @@
+import type { Page } from '@playwright/test';
+import { check, colourOf, settled } from './checks';
+import { behind, pretend } from './slowly';
+import { expect, open, speak, test, type World } from './world';
+
+const card = (page: Page) => page.getByRole('region', { name: 'How far it is' });
+
+function shop(world: World, name = 'shop') {
+  const repo = world.repo(name);
+  repo.write('a.txt', 'one\n');
+  repo.commit('feat: start');
+  behind(world, repo, '');
+  repo.write('a.txt', 'two\n');
+  repo.commit('feat: go on');
+  return repo;
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`how far a push is can be seen in every state: ${scheme}`, async ({ page, world, ui }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1360, height: 860 });
+    await open(page, world, [shop(world), shop(world, 'website')]);
+    const state = await pretend(page);
+    const look = (name: string) => check(page, `${ui}-transfer-${name}-${scheme}`);
+    const button = page.getByRole('button', { name: /^Push · / });
+
+    await state.show({});
+    await expect(card(page)).toContainText('Uploading to GitHub');
+    await expect(card(page)).toContainText('45 MB uploaded');
+    await expect(card(page)).toContainText('2.1 MB per second · at most about 36 sec left');
+    await expect(card(page)).toContainText('3 commits, 214 files, at most about 120 MB');
+    await expect(card(page)).toContainText('The largest is video.mp4, 80 MB');
+    await expect(card(page).getByRole('listitem').filter({ hasText: 'Upload' })).toHaveAttribute('aria-current', 'step');
+    await expect(button.locator('.ring')).toBeVisible();
+    await look('running');
+
+    // The limit was too low, so nothing is said about the rest.
+    state.change({ bytes: 130_000_000 });
+    await expect(card(page)).toContainText('130 MB uploaded');
+    await expect(card(page)).not.toContainText('at most');
+
+    state.change({ bytes: 45_000_000, speed: null, silent: 40, running: 61 });
+    await expect(card(page)).toContainText('No data for 40 sec');
+    await expect(card(page)).toContainText('GitHub is asked whether it has arrived');
+    const stop = card(page).getByRole('button', { name: 'Stop pushing' });
+    await settled(page);
+    expect(await colourOf(stop)).toBe('orange');
+    await look('slow');
+
+    // A server that thinks is no reason to worry.
+    state.change({ step: 'server', done: null, total: null });
+    await expect(card(page)).toContainText('GitHub is working on it');
+    await expect(card(page)).toContainText('Large files take longer');
+    await expect(card(page).getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    await look('server');
+
+    state.change({ stopping: true, can_stop: false, step: 'asking' });
+    await expect(card(page)).toContainText('Asking GitHub whether it has arrived');
+    await expect(card(page).getByRole('button', { name: 'Stop', exact: true })).toBeDisabled();
+
+    // Small: the button says how much. Another click brings the card back.
+    state.change({ stopping: false, can_stop: true, step: 'uploading', silent: 0, done: 107, total: 284, speed: 2_100_000 });
+    await card(page).getByRole('button', { name: 'Shrink into the button' }).click();
+    await expect(card(page)).toBeHidden();
+    await expect(button).toHaveText('45 MB');
+    await expect(button).toBeFocused();
+    await look('small');
+    await button.click();
+    await expect(card(page)).toBeVisible();
+    await expect(card(page).getByRole('button').first()).toBeFocused();
+    await card(page).getByRole('button', { name: 'Hide this. It goes on' }).click();
+    await expect(card(page)).toBeHidden();
+    await expect(button).toHaveText('Push');
+
+    // Several at once: a list, and one of them in detail.
+    state.fresh();
+    await state.show({}, { kind: 'fetch', step: 'downloading', load: null, bytes: 8_400_000, speed: 640_000, running: 13, silent: 45 });
+    await expect(card(page)).toContainText('2 projects are under way');
+    await look('several');
+    await card(page).getByRole('button', { name: /^website/ }).click();
+    await expect(card(page)).toContainText('No data for 45 sec');
+    await expect(card(page)).toContainText('8.4 MB downloaded');
+    await card(page).getByRole('button', { name: 'Show all projects' }).click();
+    await expect(card(page).getByRole('button', { name: /^shop/ })).toBeVisible();
+
+    // How it ended is said once, also after the page was opened again.
+    state.fresh();
+    const lost = { outcome: 'failed', ago: 1, error: 'git_network', detail: 'fatal: the remote end hung up unexpectedly' } as const;
+    await state.show({ end: lost, running: 24 });
+    const failed = page.getByRole('alert').filter({ hasText: 'The push failed: the connection was lost' });
+    await expect(failed).toContainText('45 MB uploaded');
+    await expect(failed).toContainText('Nothing has changed on GitHub, and your commits are still here.');
+    await look('failed');
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(button.or(page.getByRole('button', { name: /^Push/ })).first()).toBeVisible();
+    await expect(failed).toBeHidden();
+
+    state.fresh();
+    await state.show({ end: { outcome: 'done', ago: 1, error: null, detail: '' }, bytes: 118_000_000, running: 58 });
+    await expect(page.getByRole('status').filter({ hasText: 'Pushed shop' })).toContainText('3 commits · 118 MB · took 58 sec');
+    await look('done');
+  });
+}
+
+for (const language of ['zh-CN', 'de', 'en'] as const) {
+  test(`the card fits on small screens: ${language}`, async ({ page, world, ui }) => {
+    await open(page, world, [shop(world), shop(world, 'a-project-with-quite-a-long-name-for-a-phone')]);
+    await speak(page, language);
+    const state = await pretend(page);
+    const box = page.locator('.transfer');
+    const late = { silent: 40, speed: null, running: 61 };
+    const download = { kind: 'fetch', step: 'downloading', load: null, bytes: 8_400_000, speed: 640_000 } as const;
+    for (const width of [1360, 390, 320]) {
+      await page.setViewportSize({ width, height: width > 1000 ? 860 : 720 });
+      const look = (name: string) => check(page, `${ui}-transfer-${name}-${width}-${language}`);
+      state.fresh();
+      await state.show({});
+      await expect(box).toContainText('45');
+      await look('running');
+      state.change(late);
+      await expect(box).toHaveClass(/late/);
+      await look('slow');
+      state.fresh();
+      await state.show({}, download);
+      await expect(box.locator('li')).toHaveCount(2);
+      await look('several');
+    }
+  });
+}

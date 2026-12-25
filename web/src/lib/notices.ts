@@ -6,7 +6,13 @@ export interface Notice {
    */
   tone: 'ok' | 'info' | 'attention' | 'problem';
   title: string;
+  /** Below the title, in small letters: which project, how much, how long. */
+  note?: string;
+  /** A sentence or two about what it means. */
+  text?: string;
   detail?: string;
+  /** What to know before pressing the button. */
+  foot?: string;
   action?: { label: string; run: () => void };
   /** Waits until it was read, as problems always do. */
   stays?: boolean;
@@ -22,9 +28,9 @@ const MOST = 3;
 const ROWS = 4;
 
 /** Milliseconds until it goes away by itself. Problems may need to be read twice, so they stay. */
-export function timeFor({ tone, stays, action }: Notice): number | null {
+export function timeFor({ tone, stays, action, text }: Notice): number | null {
   if (tone === 'problem' || stays) return null;
-  return action ? 12_000 : 4_000;
+  return action || text ? 12_000 : 4_000;
 }
 
 /** Nothing below it moves up: somebody may be about to press a button there. */
@@ -35,7 +41,7 @@ export function without(all: Notice[], id: number): Notice[] {
 
 /** Comes below the others, for the same reason. The same message again takes the place of the first. */
 export function withNew(all: Notice[], next: Notice): Notice[] {
-  const same = all.findIndex((one) => !one.gone && one.title === next.title);
+  const same = all.findIndex((one) => !one.gone && one.title === next.title && one.note === next.note);
   if (same >= 0) return all.with(same, next);
   const shown = all.filter((one) => !one.gone);
   const left = shown.length < MOST ? all : without(all, shown[0]!.id);
