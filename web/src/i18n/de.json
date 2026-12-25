@@ -3599,6 +3599,8 @@
   "error.leak_not_found": "Das steht nicht mehr auf der Liste. Bitte öffne sie noch einmal.",
   "error.secrets_unchecked": "Die Suche nach Geheimnissen war nicht möglich, deshalb wurde angehalten.",
   "error.hook_taken": "Es gibt schon eine andere Prüfung vor Commits. Sie wurde nicht geändert.",
+  "error.hooks_elsewhere": "Die Hooks von Codex stehen in config.toml. Es wurde nichts geändert, weil Codex vor Hooks an zwei Stellen warnt.",
+  "error.hooks_not_here": "Das lässt sich auf diesem System noch nicht verbinden. Die Unterhaltungen werden weiter wie bisher gelesen.",
   "error.git_state_changed": "Das Projekt hat sich seit der Vorschau geändert. Bitte versuch es noch einmal.",
   "update.install_unsaved": "Hier ist noch etwas nicht gespeichert und ginge verloren.",
   "storage.title": "Speicherplatz",

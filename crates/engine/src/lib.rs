@@ -10,6 +10,7 @@ pub mod ai;
 pub mod archive;
 pub mod chatgpt;
 pub mod error;
+pub mod follow;
 pub mod git;
 pub mod github;
 pub mod gpg;

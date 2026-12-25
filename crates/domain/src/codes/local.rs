@@ -234,6 +234,16 @@ pub(super) const CODES: &[Code] = &[
         "The command belongs to another folder",
     ),
     code(
+        20_993,
+        "hooks_elsewhere",
+        "The hooks of the agent are in another file already",
+    ),
+    code(
+        20_994,
+        "hooks_not_here",
+        "This is not possible on this system yet",
+    ),
+    code(
         20_880,
         "request_over",
         "The agent does not wait for an answer any more",

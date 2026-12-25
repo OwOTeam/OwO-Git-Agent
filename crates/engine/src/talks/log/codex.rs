@@ -282,7 +282,7 @@ fn words(command: &Value) -> Option<String> {
 }
 
 /// The files a patch changes, wherever they lie.
-fn changed(patch: &str, folder: &Path) -> Vec<String> {
+pub(crate) fn changed(patch: &str, folder: &Path) -> Vec<String> {
     // MATCHED: the format of patches. Never translate these.
     const SIGNS: &[&str] = &[
         "*** Add File: ",

@@ -17,6 +17,7 @@ pub mod credit;
 pub mod diff;
 pub mod edit;
 pub mod failure;
+pub mod follow;
 pub mod git_command;
 pub mod git_folder;
 pub mod hidden;

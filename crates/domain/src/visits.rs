@@ -45,7 +45,7 @@ impl Visitor {
 
 /// On one line and without anything that could change how the text around it
 /// looks. `None` if nothing is left.
-fn tidy(name: &str) -> Option<String> {
+pub(crate) fn tidy(name: &str) -> Option<String> {
     let visible: String = name
         .chars()
         .map(|letter| if letter.is_whitespace() { ' ' } else { letter })

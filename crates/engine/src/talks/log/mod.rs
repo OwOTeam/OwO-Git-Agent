@@ -7,8 +7,8 @@
 //! out, and nothing that was said gets into the log of this program.
 
 mod claude;
-mod codex;
-mod tools;
+pub(super) mod codex;
+pub(super) mod tools;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

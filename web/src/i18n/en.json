@@ -3599,6 +3599,8 @@
   "error.leak_not_found": "This is not on the list any more. Please open the list again.",
   "error.secrets_unchecked": "It was not possible to look for secrets, so this was stopped.",
   "error.hook_taken": "There is already another check before commits. It was not changed.",
+  "error.hooks_elsewhere": "The hooks of Codex are in config.toml. Nothing was changed, because Codex warns about hooks in two places.",
+  "error.hooks_not_here": "This cannot be connected on this system yet. The conversations are read as before.",
   "error.git_state_changed": "The project changed after the preview. Please try again.",
   "update.install_unsaved": "Something here is not saved yet and would be lost.",
   "storage.title": "Disk usage",

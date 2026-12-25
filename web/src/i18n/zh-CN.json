@@ -3599,6 +3599,8 @@
   "error.leak_not_found": "这一条已经不在列表里了，请重新打开看看。",
   "error.secrets_unchecked": "没能检查有没有密钥，所以先停下了。",
   "error.hook_taken": "已经有别的提交前检查，没有改动它。",
+  "error.hooks_elsewhere": "Codex 的钩子已经写在 config.toml 里。为免它每次启动都提醒有两处，这里没有改动。",
+  "error.hooks_not_here": "这个系统上还不能接上，仍然从对话记录里读取。",
   "error.git_state_changed": "项目在预演之后又有变化，请重新操作一次。",
   "update.install_unsaved": "这里还有没保存的内容，继续会丢掉它。",
   "storage.title": "占用空间",

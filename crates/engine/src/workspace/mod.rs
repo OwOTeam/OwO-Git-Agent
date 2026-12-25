@@ -13,6 +13,7 @@ mod credit;
 mod desks;
 mod dropped;
 mod fetching;
+mod following;
 mod forecast;
 mod github;
 mod hosting;
@@ -72,6 +73,7 @@ pub use connect::ToolsView;
 pub use credit::{DayCredit, DayView};
 pub use desks::{Desk, DeskPage, DesksView};
 pub use dropped::Place;
+pub use following::Heard;
 pub use forecast::{Forecast, Plan, RulesAfter, RulesAhead, Target, Told};
 pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hosting::{NewRemote, Published};
@@ -162,6 +164,7 @@ pub struct Workspace {
     /// The line of heavy work. Programs without this service wait in it, too.
     pub queue: Line,
     outside: visits::Outside,
+    following: following::Following,
     requests: requests::Requests,
     pictures: crate::pictures::OnlinePictures,
 }
@@ -210,6 +213,7 @@ impl Workspace {
             leaks: leaks::Leaks::new(&home),
             queue: Line::of(&home),
             outside: visits::Outside::open(&home)?,
+            following: following::Following::open(&home)?,
             requests: requests::Requests::default(),
             pictures: crate::pictures::OnlinePictures::new(None),
             home,
@@ -292,7 +296,9 @@ impl Workspace {
 
     /// Takes the project off the list. The folder stays as it is.
     pub fn remove(&self, id: &str) -> Result<RepoEntry> {
-        lock(&self.registry).remove(id)
+        let removed = lock(&self.registry).remove(id)?;
+        self.set_followed(&removed.id, false)?;
+        Ok(removed)
     }
 
     pub fn git(&self, id: &str) -> Result<Git> {
