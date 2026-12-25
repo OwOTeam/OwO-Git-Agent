@@ -29,6 +29,8 @@ export interface TreeView {
   locked: string | null;
   /** The folder is gone. */
   missing: boolean;
+  /** There is one in its place, but it has lost the link to the repository. */
+  loose: boolean;
   /** Made for a task. Without a title if its notes cannot be read. */
   task: { title: string | null } | null;
   changed: number | null;
@@ -48,11 +50,20 @@ export interface Farewell {
   more_ignored: boolean;
   /** On no branch. */
   commits: Commit[];
+  more_commits: boolean;
   /** Submodules whose history is kept there, with what is nowhere else. */
   submodules: Loss[];
   /** Other repositories in the folder. No backup has them. */
   repositories: string[];
   operation: string | null;
+}
+
+/** What goes away for good with the entries of folders that are gone. */
+export interface Oblivion {
+  seen: string;
+  /** Those that are really gone. The others stay. */
+  trees: string[];
+  submodules: Loss[];
 }
 
 /** What is checked out in a new folder. */

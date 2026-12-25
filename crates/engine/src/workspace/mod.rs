@@ -86,7 +86,7 @@ pub use talk::TalkPage;
 pub use tasks::{Agreed, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;
 pub use tools::{Caller, TOOLS, Tool, explain};
-pub use trees::{BranchView, Elsewhere, Farewell, NewTree, OpenTree, TreeSize, TreeView};
+pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, TreeSize, TreeView};
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};

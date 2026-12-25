@@ -57,6 +57,7 @@ pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
 pub use leaks::Reachable;
 pub use past::Comparison;
 pub use place::WorkPlace;
+pub(crate) use rehearse::stamp;
 pub use rehearse::{Reach, Wish};
 pub use rewrite::{ResetMode, Unpublished};
 pub use rules::{Affected, NewRule, RuleChoice, RuleTrial};

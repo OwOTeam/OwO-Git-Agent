@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post, put};
 use owo_git_domain::model::RepoEntry;
-use owo_git_engine::workspace::{Farewell, NewTree, TreeSize, TreeView};
+use owo_git_engine::workspace::{Farewell, NewTree, Oblivion, TreeSize, TreeView};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -16,6 +16,7 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/trees", get(list).post(add))
         .route("/projects/{id}/trees/suggestion", get(suggest))
         .route("/projects/{id}/trees/forget", post(forget))
+        .route("/projects/{id}/trees/forget/look", post(before_forgetting))
         .route("/projects/{id}/trees/{tree}/size", get(size))
         .route("/projects/{id}/trees/{tree}/farewell", get(farewell))
         .route("/projects/{id}/trees/{tree}/delete", post(remove))
@@ -55,8 +56,24 @@ struct Gone {
     trees: Vec<String>,
 }
 
-async fn forget(State(app): State<App>, Path(id): Path<String>, Json(gone): Json<Gone>) -> Done {
-    app.workspace.forget_trees(&id, &gone.trees).await?;
+/// What would be gone for good. Changes nothing.
+async fn before_forgetting(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(gone): Json<Gone>,
+) -> Reply<Oblivion> {
+    reply(app.workspace.before_forgetting(&id, &gone.trees).await?)
+}
+
+async fn forget(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    seen: Seen,
+    Json(gone): Json<Gone>,
+) -> Done {
+    app.workspace
+        .forget_trees(&id, &gone.trees, seen.state())
+        .await?;
     DONE
 }
 

@@ -201,7 +201,9 @@ async function useTrees(on: On, api: Client, repo: Repo) {
   await on('put', '/trees/{tree}/lock', { tree }, { reason: null });
   const { seen } = (await on('get', '/trees/{tree}/farewell', { tree })).data;
   await on('post', '/trees/{tree}/delete', { tree }, {}, { 'x-rehearsed': seen });
-  await on('post', '/trees/forget', {}, { trees: [] });
+  const oblivion = (await on('post', '/trees/forget/look', {}, { trees: [] })).data;
+  expect(oblivion).toMatchObject({ trees: [], submodules: [] });
+  await on('post', '/trees/forget', {}, { trees: [] }, { 'x-rehearsed': oblivion.seen });
   repo.git('branch', '-D', 'apart');
 }
 

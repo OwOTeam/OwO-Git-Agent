@@ -128,9 +128,9 @@
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
 | FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
 | FR-100 | 接管还没有 Git 的文件夹：先说明会发生什么，同意后才 `git init`；接着建议忽略规则，准备第一次提交 | `domain/takeover.rs`、`git/init.rs`、`workspace/takeover.rs`、`api/takeover.rs`、`logic/takeover.tsx`、`logic/openTab.ts`、`features/takeover` | `domain/takeover.rs`、`tests/takeover.rs`、`rules.test`、`takeover.spec`、`ask.spec` |
-| FR-101 | 管理同一个仓库的其他工作目录（worktree）：列出、新建、切换过去、锁定、删除、清理不在了的 | `domain/worktree.rs`、`git/worktree.rs`、`workspace/trees`、`workspace/locks.rs`、`api/trees.rs`、`logic/trees.tsx`、`features/trees` | `domain/worktree.rs`、`tests/trees.rs`、`tests/trees_ending.rs`、`trees.spec` |
+| FR-101 | 管理同一个仓库的其他工作目录（worktree）：列出、新建、切换过去、锁定、删除、清理不在了的 | `domain/worktree.rs`、`git/worktree.rs`、`workspace/trees`、`workspace/locks.rs`、`api/trees.rs`、`logic/trees.tsx`、`features/trees` | `domain/worktree.rs`、`tests/trees.rs`、`tests/trees_ending.rs`、`tests/trees_submodules.rs`、`trees.spec` |
 | FR-102 | 看见子模块在哪个提交、该在哪个提交，下载和更新到项目记录的提交；提交时不会误退 | `domain/submodule`、`git/submodule.rs`、`workspace/submodules`、`api/submodules.rs`、`logic/submodules.ts`、`features/submodules` | `domain/submodule`、`tests/submodules.rs`、`tests/submodule_addresses.rs`、`tests/submodule_commits.rs`、`submodules.test`、`submodules.spec` |
-| FR-103 | 看清子模块变了什么：历史、改动和预演里写明从哪个提交到哪个提交；推送前和任务结束前，说明子模块里有哪些内容还没推送 | `domain/submodule`、`git/submodule_commits.rs`、`git/rehearse/stage.rs`、`workspace/submodules/walk.rs`、`workspace/tasks/result.rs`、`features/submodules/StepView.tsx`、`features/rehearsal/SubmoduleFacts.tsx` | `domain/submodule`、`domain/diff`、`tests/submodule_steps.rs`、`tests/inner_repositories.rs`、`tests/trees_ending.rs`、`submodule-steps.spec` |
+| FR-103 | 看清子模块变了什么：历史、改动和预演里写明从哪个提交到哪个提交；推送前和任务结束前，说明子模块里有哪些内容还没推送 | `domain/submodule`、`git/submodule_commits.rs`、`git/submodule_loss.rs`、`git/rehearse/stage.rs`、`workspace/submodules/walk.rs`、`workspace/tasks/result.rs`、`features/submodules/StepView.tsx`、`features/rehearsal/SubmoduleFacts.tsx` | `domain/submodule`、`domain/diff`、`tests/submodule_steps.rs`、`tests/task_submodules.rs`、`tests/trees_submodules.rs`、`submodules.test`、`submodule-steps.spec` |
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
@@ -1125,7 +1125,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **任务建的由任务管理**：只要任务的记录还在并且没有结束，就不能在这里删除、锁定或清理；记录读不出来也算。没有记录的是残留，可以删。
 - **放在哪**：建议放在主文件夹旁边，名称是“项目-分支”。放在一个仓库里面会被当成要提交的内容，所以拒绝，除非那个仓库忽略了这个位置。建不成时不留下新分支。
 - **分支只能在一个文件夹里打开**，这是 Git 的规则。分支列表写明它在哪，“切换”换成“去那个文件夹”。那个文件夹已经不在时照实说，按钮换成“管理工作目录”，在那里清理记录。
-- **删除之前**先列出会丢什么（`Farewell`），默认停在“取消”。没提交的改动和不在任何分支里的提交存进备份，在主文件夹里也能恢复；忽略的文件、子模块里没推送的内容（5.67）和里面的其他仓库找不回来，所以逐个列出。Git 把里面的其他仓库当成一个新文件，备份里只会有它的编号，所以不能算进“没提交的改动”。里面还有同一个项目的另一个工作目录时不能删，要先删里面那个。列出之后又变了，就重新列一次再问。里面开着终端时先要关掉。删除的命令从主文件夹运行。
+- **删除之前**先列出会丢什么（`Farewell`），默认停在“取消”。没提交的改动和不在任何分支里的提交存进备份，在主文件夹里也能恢复；忽略的文件、只在子模块里有的内容（5.67）和里面的其他仓库找不回来，所以逐个列出。不在分支里的提交最多列 50 个，还有更多就写明。Git 把里面的其他仓库当成一个新文件，备份里只会有它的编号，所以不能算进“没提交的改动”。里面还有同一个项目的另一个工作目录时不能删，要先删里面那个。列出之后又变了，就重新列一次再问：`seen` 除了仓库的状态，还算进忽略的文件、里面的仓库和子模块的状态。里面开着终端时先要关掉。删除的命令从主文件夹运行。
+- **清理记录也会丢东西**：文件夹不在了，它的子模块的历史还在 Git 的记录里（`.git/worktrees/<名称>/modules`），会跟着记录一起删掉。所以先查（`before_forgetting`），有别处没有的内容就列出来再问；没带着看过的 `seen` 来清理，全部不动。文件夹还在、只是丢了 `.git` 文件时，Git 不肯清理，程序只删这一条记录，文件夹里的文件不动。锁定的、又回来的和属于任务的跳过，不影响其他的。不用 `git worktree prune`：它会把没插上的硬盘里的也一起清掉。
+- **子模块当项目打开时**，Git 把存历史的地方报成主文件夹。`Git::checkouts` 按 `core.worktree` 换回真正的文件夹。
 - 新的工作目录里没有忽略的文件。项目装了通用技能包时，像任务的文件夹一样再放一次链接。
 - 大小一个一个统计，不同时读，免得硬盘忙不过来。
 
@@ -1155,8 +1157,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **中间的提交**由 `submodule_walk` 从子模块里读，两边各最多 50 个，不联网。子模块没下载，或者本机没有其中一个提交，就说列不出来，不猜。任务先看自己的文件夹，再看项目；子模块常常只在主文件夹里下载过。
 - **预演**：副本里的子模块是空的，Git 不会说它变了，所以自己比较前后记录的提交（`moved_submodules`），放进 `Rehearsal.submodules`。它们不算进“文件夹里会变的文件”，因为 Git 不动子模块的文件夹；下载过的，之后会出现在没暂存的改动里，图里也这样画。合并的预览里，两边都改过的那个不写：Git 到时候才决定结果。
 - **没推送的提交**（`Rehearsal.unpushed`）：把要推送的提交里用到的子模块提交，和子模块已知的远程分支比较，不联网。中途用过、后来又换掉的也算，因为别人下载历史时同样需要。用户关掉推送的演练时，这个提醒照样给；智能体的 `git push` 也有。只提醒，不拦：远程分支的记录可能是旧的。
-- **随文件夹一起丢掉的内容**（`submodule_losses`）：worktree 里子模块的历史存在它自己的 `modules/` 里，删除文件夹时一起删掉。算进去的有没推送的提交（所有分支、储藏和现在停着的）和没提交的文件。子模块的文件夹已经删了、历史还在的，也查。
-  - 任务的采用：停下，请用户先在里面推送，不能跳过，否则分支会指着一个谁也没有的提交。撤回和删除工作目录：列出来，同意后才删。同意的是看过的数量，后来变多了就重新问。
+- **随文件夹一起丢掉的内容**（`submodule_losses`）：worktree 里子模块的历史存在它自己的 `modules/` 里，删除文件夹时一起删掉。算进去的有没推送的提交（所有分支、储藏和现在停着的）、没提交的文件、程序给它做的备份（`refs/owo-backup`，只算服务器上没有的）和忽略的文件（列出名称，最多 20 个）。子模块的文件夹已经删了、历史还在的，也查。
+  - 任务的采用：停下，请用户先在里面推送，不能跳过，否则分支会指着一个谁也没有的提交。只剩忽略的文件时例外：它们没法推送，所以列出来问一次，同意就继续。撤回和删除工作目录：列出来，同意后才删。同意的是看过的那个状态（`Loss.state`），后来又提交、改写提交或多了文件，就重新问。
 
 ### 5.68 增减和打开子模块（FR-104）
 

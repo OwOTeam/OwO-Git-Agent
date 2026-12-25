@@ -164,11 +164,69 @@ async fn forgets_only_what_is_gone() {
     assert_eq!(world.workspace.all_trees().len(), 1);
 
     let all = [gone.id.clone(), stick.id.clone(), there.id.clone()];
-    world.workspace.forget_trees(&world.id, &all).await.unwrap();
+    let done = world.workspace.forget_trees(&world.id, &all, None);
+    done.await.unwrap();
     assert!(world.tree(&gone.id).await.is_none());
     assert!(world.tree(&stick.id).await.unwrap().missing);
     assert!(!world.tree(&there.id).await.unwrap().missing);
     assert!(Path::new(&there.path).is_dir());
+}
+
+/// Its files are there, but Git does not know any more whose they are.
+#[tokio::test]
+async fn forgets_a_folder_that_lost_its_link() {
+    let world = world().await;
+    let loose = world.add("loose", new_branch("loose")).await;
+    let stick = world.add("stick", new_branch("stick")).await;
+    std::fs::remove_file(Path::new(&loose.path).join(".git")).unwrap();
+    std::fs::remove_dir_all(&stick.path).unwrap();
+    let tree = world.tree(&loose.id).await.unwrap();
+    assert!(tree.missing && tree.loose);
+    assert!(!world.tree(&stick.id).await.unwrap().loose);
+    assert_eq!(world.refusal(&loose.id).await, "folder_missing");
+
+    let gone = [loose.id.clone()];
+    let done = world.workspace.forget_trees(&world.id, &gone, None);
+    done.await.unwrap();
+    assert!(world.tree(&loose.id).await.is_none());
+    assert!(Path::new(&loose.path).join("file.txt").is_file());
+    // Only the one that was meant.
+    assert!(world.tree(&stick.id).await.unwrap().missing);
+    let branch = world.repo.git(&["branch", "--list", "loose"]);
+    assert_eq!(branch, "loose");
+}
+
+/// The end of a task whose folder Git does not know must not touch the others.
+#[tokio::test]
+async fn deleting_an_unknown_folder_forgets_no_other_one() {
+    let world = world().await;
+    let stick = world.add("stick", new_branch("stick")).await;
+    std::fs::remove_dir_all(&stick.path).unwrap();
+    let unknown = world.repo.path.with_file_name("unknown");
+    let engine = world.repo.engine();
+    engine.remove_worktree(&unknown).await.unwrap();
+    assert!(world.tree(&stick.id).await.unwrap().missing);
+}
+
+#[tokio::test]
+async fn says_that_there_are_more_commits_than_shown() {
+    let world = world().await;
+    let head = world.repo.head();
+    let look = world.add("look", Start::Commit { commit: head }).await;
+    let there = TestRepo::at(&look.path);
+    for number in [50, 51] {
+        let missing = number
+            - there
+                .git(&["rev-list", "--count", "main..HEAD"])
+                .parse::<i32>()
+                .unwrap();
+        for _ in 0..missing {
+            there.git(&["commit", "-q", "--allow-empty", "-m", "alone"]);
+        }
+        let found = world.workspace.before_removing(&world.id, &look.id).await;
+        let found = found.unwrap();
+        assert_eq!((found.commits.len(), found.more_commits), (50, number > 50));
+    }
 }
 
 /// The notes of a task are written by hand here. The tests of tasks run them.
@@ -200,10 +258,17 @@ async fn what_belongs_to_a_task_is_left_to_it() {
     assert_eq!(world.refusal(&tree.id).await, "tree_of_task");
     let locked = world.workspace.lock_tree(&world.id, &tree.id, Some("x"));
     assert_eq!(locked.await.unwrap_err().code, "tree_of_task");
+    // The others in the list are forgotten all the same, whatever the order.
     std::fs::remove_dir_all(&folder).unwrap();
-    let gone = [tree.id];
-    let forgotten = world.workspace.forget_trees(&world.id, &gone);
-    assert_eq!(forgotten.await.unwrap_err().code, "tree_of_task");
+    let other = world.add("other", new_branch("other")).await;
+    std::fs::remove_dir_all(&other.path).unwrap();
+    let gone = [tree.id.clone(), other.id.clone()];
+    let look = world.workspace.before_forgetting(&world.id, &gone).await;
+    assert_eq!(look.unwrap().trees, gone[1..]);
+    let done = world.workspace.forget_trees(&world.id, &gone, None);
+    done.await.unwrap();
+    assert!(world.tree(&tree.id).await.unwrap().missing);
+    assert!(world.tree(&other.id).await.is_none());
 }
 
 /// Git would only note that it is there, and the backup would be empty.
@@ -249,47 +314,4 @@ async fn keeps_a_folder_that_holds_another_one() {
     let gone = world.workspace.remove_tree(&world.id, &outer.id, None);
     gone.await.unwrap();
     assert!(!Path::new(&outer.path).exists());
-}
-
-/// The history of a submodule is kept with the folder it was downloaded to.
-#[tokio::test]
-async fn says_that_submodules_go_away() {
-    let world = world().await;
-    let part = TestRepo::new();
-    let address = part.path.to_str().unwrap();
-    let allowed = "protocol.file.allow=always";
-    let entry = world.add("tree", new_branch("tree")).await;
-    let there = TestRepo::at(&entry.path);
-    there.git(&[
-        "-c",
-        allowed,
-        "submodule",
-        "add",
-        "-q",
-        address,
-        "parts/one",
-    ]);
-    there.commit("add a part");
-    let look = async || {
-        let look = world.workspace.before_removing(&world.id, &entry.id);
-        look.await.unwrap()
-    };
-    // All of it can be downloaded again.
-    assert_eq!(look().await.submodules, []);
-    let inside = TestRepo::at(there.path.join("parts/one"));
-    inside.write("file.txt", "changed\n");
-    let look = look().await;
-    let lost: Vec<_> = look
-        .submodules
-        .iter()
-        .map(|one| (one.commits, one.files))
-        .collect();
-    assert_eq!(lost, [(0, 1)]);
-    assert_eq!(look.submodules[0].path, "parts/one");
-    assert!(look.repositories.is_empty());
-    let done = world
-        .workspace
-        .remove_tree(&world.id, &entry.id, Some(&look.seen));
-    done.await.unwrap();
-    assert!(!Path::new(&entry.path).exists());
 }

@@ -9,7 +9,7 @@ use owo_git_domain::submodule::Loss;
 use super::Git;
 use super::inner::own_storage;
 use super::rehearse::stamp;
-use super::worktree::repositories_in;
+use super::worktree::{real, repositories_in, straight};
 use crate::error::{EngineError, Result};
 
 /// Where work can be that has never been pushed. `*`, `?` or `[` make it a
@@ -78,6 +78,25 @@ impl Git {
         }
         Ok(losses)
     }
+
+    /// The same for a further folder that is gone already. Only `record` is
+    /// about to go, which is what Git keeps about it.
+    pub async fn losses_with_record(&self, record: &Path, folder: &Path) -> Result<Vec<Loss>> {
+        let place = record.join("modules");
+        let mut losses = Vec::new();
+        for name in inside(&place).await? {
+            let storage = place.join(&name);
+            // Where it was. Only its name is left if that cannot be told.
+            let was = Git::of_history(&storage).config("core.worktree").await?;
+            let was = was.map(|was| real(&straight(&storage.join(was))));
+            let below = was
+                .as_deref()
+                .and_then(|was| was.strip_prefix(real(folder)).ok());
+            let path = below.map_or(name, |below| below.display().to_string());
+            losses.extend(loss_of(&storage, None, path, None).await?);
+        }
+        Ok(losses)
+    }
 }
 
 async fn inside(place: &Path) -> Result<Vec<String>> {
@@ -128,7 +147,7 @@ async fn loss_of(
 }
 
 /// The folder that belongs to the history of a submodule, if it is there.
-async fn folder_of(storage: &Path) -> Option<PathBuf> {
+pub(super) async fn folder_of(storage: &Path) -> Option<PathBuf> {
     let storage = storage.canonicalize().ok()?;
     let own = Git::of_history(&storage);
     let folder = own.config("core.worktree").await.ok()??;

@@ -31,6 +31,8 @@ pub struct TreeView {
     pub locked: Option<String>,
     /// The folder is gone, and only Git still remembers it.
     pub missing: bool,
+    /// There is a folder in its place, but it has lost the link to here.
+    pub loose: bool,
     /// Made for a task of an agent, which also takes it away.
     pub task: Option<TaskMark>,
     /// Files with changes. `None` if nobody can tell.
@@ -79,6 +81,7 @@ impl Workspace {
                 main: at == 0,
                 bare: one.bare,
                 missing: one.lost || !place.is_dir(),
+                loose: one.lost && place.is_dir(),
                 task: self.task_in(&place),
                 branch: one.branch,
                 head: one.head,

@@ -6574,6 +6574,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "requestBody": {
@@ -6601,6 +6604,63 @@
     "responses": {
      "204": {
       "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "description": "One that came back, is locked or belongs to a task is left alone. If the history of a submodule is lost with one of them, `X-Rehearsed` has to be what `forget/look` returned; otherwise `git_state_changed`, and all of them stay"
+   }
+  },
+  "/projects/{id}/trees/forget/look": {
+   "post": {
+    "summary": "What is lost for good when these entries are forgotten. Changes nothing",
+    "operationId": "postProjectsIdTreesForgetLook",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "trees"
+        ],
+        "properties": {
+         "trees": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Oblivion"
+        }
+       }
+      }
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -22243,6 +22303,7 @@
      "head",
      "locked",
      "missing",
+     "loose",
      "task",
      "changed",
      "operation"
@@ -22300,6 +22361,10 @@
      },
      "missing": {
       "type": "boolean"
+     },
+     "loose": {
+      "type": "boolean",
+      "description": "There is a folder in its place, but it has lost the link to the repository"
      },
      "task": {
       "anyOf": [
@@ -22783,6 +22848,7 @@
      "ignored",
      "more_ignored",
      "commits",
+     "more_commits",
      "submodules",
      "repositories",
      "operation"
@@ -22812,14 +22878,17 @@
       "items": {
        "$ref": "#/components/schemas/Commit"
       },
-      "description": "On no branch"
+      "description": "On no branch. At most 50"
+     },
+     "more_commits": {
+      "type": "boolean"
      },
      "submodules": {
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/SubmoduleLoss"
       },
-      "description": "Work in submodules that is lost with the folder"
+      "description": "What is in submodules and nowhere else. It is lost with the folder"
      },
      "repositories": {
       "type": "array",
@@ -22837,6 +22906,35 @@
         "type": "null"
        }
       ]
+     }
+    }
+   },
+   "Oblivion": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "seen",
+     "trees",
+     "submodules"
+    ],
+    "properties": {
+     "seen": {
+      "type": "string",
+      "description": "For the header `X-Rehearsed`"
+     },
+     "trees": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Those that are really gone"
+     },
+     "submodules": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SubmoduleLoss"
+      },
+      "description": "Their history is in the records of these folders, and nowhere else"
      }
     }
    },

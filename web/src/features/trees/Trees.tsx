@@ -18,6 +18,7 @@ export function Trees({ project }: { project: Project }) {
   const { list, trees, gone, busy } = state;
   if (!trees) return list.error ? <Problem error={list.error} onRetry={list.reload} /> : <Loading />;
   const there = trees.filter((tree) => !tree.missing);
+  const free = gone.filter((tree) => tree.locked === null && !tree.task);
   return (
     <>
       <div className="trees-head">
@@ -33,21 +34,23 @@ export function Trees({ project }: { project: Project }) {
         <Note>
           <div className="trees-gone">
             <p>{t('trees.gone', { count: gone.length })}</p>
-            <ul className={names.mono} aria-label={t('trees.gone_label')}>
+            <ul aria-label={t('trees.gone_label')}>
               {gone.map((tree) => (
                 <li key={tree.id}>
                   <FolderX size={16} aria-hidden />
-                  <span>{tree.path}</span>
+                  <span className={names.mono}>{tree.path}</span>
                   {tree.locked !== null && <span className={names.muted}>{t('trees.gone_locked')}</span>}
+                  {tree.loose && <span className={names.muted}>{t('trees.gone_loose')}</span>}
+                  {tree.task && <span className={names.muted}>{t('trees.gone_task')}</span>}
                 </li>
               ))}
             </ul>
-            {gone.some((tree) => tree.locked === null) && (
+            {free.length > 0 && (
               <Button
                 kind="remove"
                 icon={Trash2}
                 busy={busy === 'forget'}
-                onClick={() => void state.forget(state.home, gone.filter((tree) => tree.locked === null))}
+                onClick={() => void state.forget(state.home, free)}
               >
                 {t('trees.forget')}
               </Button>

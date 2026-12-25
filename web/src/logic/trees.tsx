@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, toApiError } from '../api/client';
 import { rehearsed } from '../api/forecast';
 import type { Part } from '../api/submodules';
-import type { Farewell, Tree, TreeSize, TreeStart, TreeView } from '../api/trees';
+import type { Farewell, Oblivion, Tree, TreeSize, TreeStart, TreeView } from '../api/trees';
 import type { Branch, Elsewhere, Project } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
@@ -107,7 +107,10 @@ export function useTreeActions() {
       { title: t('trees.lose_changes'), items: names(look.changes) },
       {
         title: t('trees.lose_commits'),
-        items: names(look.commits.map((commit) => `${commit.id.slice(0, 8)} ${commit.subject}`)),
+        items: names(
+          look.commits.map((commit) => `${commit.id.slice(0, 8)} ${commit.subject}`),
+          look.more_commits,
+        ),
       },
       { title: t('trees.lose_ignored'), items: names(look.ignored, look.more_ignored) },
       { title: t('trees.lose_submodules'), items: names(look.submodules.map((one) => describeLoss(t, one))) },
@@ -161,18 +164,31 @@ export function useTreeActions() {
       await api.put(`${base(home)}/${tree.id}/lock`, { reason: null });
       await changed(home);
     });
-  /** Only takes the entries out of the records of Git. */
+  /** Only takes the entries out of the records of Git. The history of submodules can be in there. */
   const forget = (home: Project, gone: TreePlace[]) =>
     run('forget', async () => {
-      const agreed = await confirm({
-        title: t('trees.forget_title', { count: gone.length }),
-        lines: [t('trees.forget_text')],
-        items: gone.map((tree) => tree.path),
-        confirm: t('trees.forget'),
-        danger: true,
-      });
-      if (!agreed) return;
-      await api.post(`${base(home)}/forget`, { trees: gone.map((tree) => tree.id) });
+      for (let round = 1; ; round++) {
+        const look = await api.post<Oblivion>(`${base(home)}/forget/look`, { trees: gone.map((tree) => tree.id) });
+        const meant = gone.filter((tree) => look.trees.includes(tree.id));
+        // They came back meanwhile.
+        if (!meant.length) return void (await changed(home));
+        const lost = names(look.submodules.map((one) => describeLoss(t, one)));
+        const agreed = await confirm({
+          title: t('trees.forget_title', { count: meant.length }),
+          lines: [t(lost.length ? 'trees.forget_lost' : 'trees.forget_text')],
+          items: meant.map((tree) => tree.path),
+          groups: lost.length ? [{ title: t('trees.lose_submodules'), items: lost }] : [],
+          confirm: t('trees.forget'),
+          danger: true,
+        });
+        if (!agreed) return;
+        try {
+          await api.post(`${base(home)}/forget`, { trees: look.trees }, rehearsed(look.seen));
+          break;
+        } catch (reason) {
+          if (toApiError(reason).code !== 'git_state_changed' || round === TRIES) throw reason;
+        }
+      }
       await changed(home);
       notify({ tone: 'ok', title: t('trees.forgotten') });
     });

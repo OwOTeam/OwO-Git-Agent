@@ -17,6 +17,7 @@ const RAW: [&str; 4] = [
     // `.gitmodules` can hide them.
     "--ignore-submodules=none",
 ];
+
 /// A submodule that would be committed at another commit than before.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Moved {

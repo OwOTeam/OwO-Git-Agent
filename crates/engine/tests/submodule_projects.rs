@@ -153,3 +153,22 @@ async fn work_in_an_opened_submodule_shows_up_in_its_project() {
     note(&world.repo, "gone", &world.commits[0]);
     assert_eq!(world.workspace.parts().len(), 1);
 }
+
+/// Git names the place of the history as its main folder.
+#[tokio::test]
+async fn new_folders_of_a_submodule_go_next_to_the_submodule() {
+    let world = World::downloaded(1).await;
+    let part = world.workspace.open_submodule(&world.id, PLACE).await;
+    let part = part.unwrap();
+    let trees = world.workspace.trees(&part.id).await.unwrap();
+    assert_eq!(trees.len(), 1);
+    let main = &trees[0];
+    assert_eq!((&main.id, &main.path), (&part.id, &part.path));
+    assert!(main.main && main.listed && !main.missing && !main.bare);
+    let folder = world.workspace.suggest_tree(&part.id, "try").await;
+    let folder = std::path::PathBuf::from(folder.unwrap());
+    let beside = std::path::Path::new(&part.path).parent();
+    assert_eq!(folder.parent(), beside);
+    let refused = world.workspace.remove_tree(&part.id, &part.id, None).await;
+    assert_eq!(refused.unwrap_err().code, "tree_main");
+}

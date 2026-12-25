@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::model::RepoEntry;
 use serde::Serialize;
 
-pub use change::{Farewell, NewTree};
+pub use change::{Farewell, NewTree, Oblivion};
 pub use view::{BranchView, Elsewhere, TreeSize, TreeView};
 
 use super::{Workspace, lock, without_prefix};

@@ -1,6 +1,6 @@
 //! Further folders of the same repository.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use owo_git_domain::history::{Commit, LOG_FORMAT, parse_log};
 use owo_git_domain::worktree::{Checkout, parse_checkouts};
@@ -9,7 +9,8 @@ use serde::Deserialize;
 use super::Git;
 use super::branch::check_revision;
 use super::inner::own_storage;
-use crate::error::Result;
+use super::submodule_loss::folder_of;
+use crate::error::{EngineError, Result};
 
 /// What is checked out in a new folder.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -27,7 +28,15 @@ impl Git {
     /// Folders in which this repository is checked out, the main one first.
     pub async fn checkouts(&self) -> Result<Vec<Checkout>> {
         let args = ["worktree", "list", "--porcelain", "-z"];
-        Ok(parse_checkouts(&self.run(&args).await?))
+        let mut all = parse_checkouts(&self.run(&args).await?);
+        // For a submodule, Git names the place of its history here.
+        if let Some(main) = all.first_mut()
+            && !Path::new(&main.path).join(".git").exists()
+            && let Some(folder) = folder_of(Path::new(&main.path)).await
+        {
+            main.path = folder.to_string_lossy().into_owned();
+        }
+        Ok(all)
     }
 
     pub async fn worktrees(&self) -> Result<Vec<PathBuf>> {
@@ -111,6 +120,33 @@ impl Git {
         Ok(())
     }
 
+    /// What Git keeps about a further folder, also if that is gone. The history
+    /// of its submodules is in there.
+    pub fn record_of(&self, folder: &Path) -> Option<PathBuf> {
+        let records = shared_storage(self.path())?.join("worktrees");
+        let records = std::fs::read_dir(records).ok()?.flatten();
+        let mut records = records.map(|entry| entry.path());
+        records.find(|record| {
+            let file = std::fs::read_to_string(record.join("gitdir")).unwrap_or_default();
+            // Newer versions of Git can write it relative to this place.
+            let file = straight(&record.join(file.trim()));
+            file.parent().is_some_and(|it| real(it) == real(folder))
+        })
+    }
+
+    /// Takes a further folder that is gone out of the records. If there is one
+    /// in its place that lost the link to here, Git refuses. Its files stay.
+    pub async fn forget_worktree(&self, folder: &Path) -> Result<()> {
+        if folder.symlink_metadata().is_err() {
+            return self.remove_worktree(folder).await;
+        }
+        let missing = || EngineError::new("tree_unknown", folder.display().to_string());
+        let record = self.record_of(folder).ok_or_else(missing)?;
+        // Git does the same when it deletes a folder itself.
+        tokio::fs::remove_dir_all(record).await?;
+        Ok(())
+    }
+
     /// Nobody can delete a locked folder, and Git does not forget it either.
     pub async fn lock_worktree(&self, folder: &Path, reason: &str) -> Result<()> {
         let folder = folder.to_string_lossy();
@@ -186,6 +222,32 @@ pub(super) fn repositories_in(place: &Path) -> Vec<String> {
     found
 }
 
+/// Where a folder really is. It can be gone, and what is above it can still lead
+/// through a link.
+pub(super) fn real(path: &Path) -> PathBuf {
+    for place in path.ancestors() {
+        if let (Ok(whole), Ok(rest)) = (place.canonicalize(), path.strip_prefix(place)) {
+            return whole.components().chain(rest.components()).collect();
+        }
+    }
+    path.to_path_buf()
+}
+
+/// Without `..`, for a path that may not exist.
+pub(super) fn straight(path: &Path) -> PathBuf {
+    let mut whole = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::ParentDir => {
+                whole.pop();
+            }
+            Component::CurDir => {}
+            part => whole.push(part),
+        }
+    }
+    whole
+}
+
 /// Where the repository of a folder keeps what all of its folders share. Reads
 /// only the small files that Git leaves for this.
 pub fn shared_storage(folder: &Path) -> Option<PathBuf> {
@@ -225,15 +287,4 @@ pub fn branch_in(folder: &Path) -> Option<String> {
     let name = head.trim().strip_prefix("ref: refs/heads/")?;
     // Written there if Git keeps the names in another format.
     (name != ".invalid").then(|| name.to_owned())
-}
-
-/// Where a folder really is. It can be gone, and what is above it can still lead
-/// through a link.
-fn real(path: &Path) -> PathBuf {
-    for place in path.ancestors() {
-        if let (Ok(whole), Ok(rest)) = (place.canonicalize(), path.strip_prefix(place)) {
-            return whole.components().chain(rest.components()).collect();
-        }
-    }
-    path.to_path_buf()
 }

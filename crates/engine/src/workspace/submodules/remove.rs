@@ -9,7 +9,7 @@ use serde::Serialize;
 use super::change::refused;
 use super::view::{Look, look_at};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, Home};
+use crate::git::{Git, Home, stamp};
 use crate::workspace::Workspace;
 use crate::workspace::trees::complete;
 
@@ -106,8 +106,9 @@ async fn part(git: &Git, look: &Look) -> Result<Parting> {
     let own = Git::new(git.path().join(&view.path));
     // No backup of the submodule has what is in these.
     let mut others = own.repositories_inside().await?;
-    let inner = own.submodule_losses(None).await?.into_iter();
-    others.extend(inner.filter(|loss| loss.files > 0).map(|loss| loss.path));
+    let inner = own.submodule_losses(None).await?;
+    let changed = inner.iter().filter(|loss| loss.files > 0);
+    others.extend(changed.map(|loss| loss.path.clone()));
     if !others.is_empty() {
         let names = others.join("\n");
         return Err(EngineError::new("submodule_holds_repositories", names));
@@ -117,12 +118,18 @@ async fn part(git: &Git, look: &Look) -> Result<Parting> {
     let changes = changes.map(|change| change.path.clone());
     let conflicts = status.conflicts.iter().map(|entry| entry.path.clone());
     let changes: BTreeSet<String> = changes.chain(conflicts).collect();
-    let ignored = own.ignored(MOST_NAMES).await?;
+    let found = own.ignored(MOST_NAMES).await?;
+    let (mut ignored, mut more_ignored) = (found.paths, found.more);
+    for loss in inner {
+        ignored.extend(loss.ignored.iter().map(|it| format!("{}/{it}", loss.path)));
+        more_ignored |= loss.more_ignored;
+    }
+    let all = [seen, own.state().await?, ignored.join("\0")];
     Ok(Parting {
-        seen: format!("{seen}-{}", own.state().await?),
+        seen: stamp(&all.map(String::into_bytes)),
         changes: changes.into_iter().collect(),
-        ignored: ignored.paths,
-        more_ignored: ignored.more,
+        ignored,
+        more_ignored,
         unpushed: own.unpushed_commits().await?,
     })
 }

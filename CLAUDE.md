@@ -39,10 +39,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude Code 和 Codex；queue/ 让重的命令排队；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、终端、贡献者、占用空间、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、接管文件夹、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、接管文件夹、工作目录、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、终端、贡献者、占用空间、接管文件夹、工作目录、子模块、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、终端、贡献者、占用空间、接管文件夹、工作目录、子模块、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -93,7 +90,7 @@ Git 和服务：
 - 新的推送入口要带上 `Git::submodules_on_push`（`send` 和 `carry_out` 已经带了），否则用户的设置会让 Git 把子模块一起推出去，演练里却看不到。
 - `.gitmodules` 里的名称、路径和地址都不可信，用之前先过 `domain/submodule`；联网的命令带 `GIT_ALLOW_PROTOCOL`，更新固定带 `--checkout`。不用 `submodule foreach`、`--recursive` 和 `--force`（设计文档 5.66）。
 - 拆远程地址只用 `domain/address.rs` 的 `split`，不要自己找 `@` 和 `/`；`clear` 是假的就当作不认识。子模块的文件夹可能不在，读它的历史用 `Git::of_history`（设计文档 5.66）。
-- 删掉一个 worktree 之前还要用 `Git::submodule_losses` 查子模块：没推送的提交和没提交的文件会跟着文件夹一起没有。显示差异用 `Difference` 或 `FileContent`，不要直接用 `Diff`，否则子模块只剩两行编号（设计文档 5.67）。
+- 删掉一个 worktree 之前还要用 `Git::submodule_losses` 查子模块：没推送的提交、没提交的文件、备份和忽略的文件会跟着文件夹一起没有。清理 worktree 的记录也一样（`losses_with_record`），不要用 `git worktree prune`，它会清掉所有不在的。显示差异用 `Difference` 或 `FileContent`，不要直接用 `Diff`，否则子模块只剩两行编号（设计文档 5.67）。
 - 程序自己的 Git 命令不碰子模块：`Git::command` 关掉了 `submodule.recurse`，只有获取除外。要动子模块就走 `workspace/submodules`，它先问用户。
 - 子模块可以是列表里的一个项目。它的 AI 许可是自己的，不要用主项目的；它的 `.git` 是文件，要读里面的东西用 `own_storage`，不要直接拼 `.git/…`。从项目里删掉子模块或工作目录之前，先用 `listed_in` 查里面有没有列表里的项目（设计文档 5.68）。
 - 往项目里写文件先过 `inside` 和 `real_folder`：前者挡住 `..`，后者挡住符号链接。

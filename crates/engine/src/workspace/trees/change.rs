@@ -12,13 +12,13 @@ use serde::{Deserialize, Serialize};
 use super::view::{Found, find_tree};
 use super::{complete, entry_for};
 use crate::error::{EngineError, Result};
-use crate::git::{Around, Git, OperationKind, Start};
+use crate::git::{Around, Git, OperationKind, Start, stamp};
 use crate::store::{new_entry, typed_folder};
 use crate::workspace::Workspace;
 
 /// Names of ignored files that are shown before a folder is deleted.
 const MOST_NAMES: usize = 200;
-const MOST_COMMITS: u32 = 50;
+const MOST_COMMITS: usize = 50;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -39,11 +39,23 @@ pub struct Farewell {
     pub more_ignored: bool,
     /// On no branch. Kept in a backup.
     pub commits: Vec<Commit>,
-    /// Not kept: commits that were never pushed, and files with changes.
+    pub more_commits: bool,
+    /// Not kept: what is in them and nowhere else.
     pub submodules: Vec<Loss>,
     /// Other repositories in the folder. Not kept, with everything in them.
     pub repositories: Vec<String>,
     pub operation: Option<OperationKind>,
+}
+
+/// What goes away together with the records of folders that are gone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Oblivion {
+    /// What it was made from.
+    pub seen: String,
+    /// The folders that are really gone. The others are left alone.
+    pub trees: Vec<String>,
+    /// The history of these submodules is in the records, and nowhere else.
+    pub submodules: Vec<Loss>,
 }
 
 impl Workspace {
@@ -74,31 +86,7 @@ impl Workspace {
         let git = self.git(id)?;
         let found = find_tree(&git, tree).await?;
         self.may_go(&found)?;
-        let there = Git::new(&found.place);
-        let status = there.status().await?;
-        let ignored = there.ignored(MOST_NAMES).await?;
-        let changes = status.staged.iter().chain(&status.unstaged);
-        let changes = changes.map(|change| change.path.clone());
-        let conflicts = status.conflicts.iter().map(|entry| entry.path.clone());
-        // A file can be staged and changed again.
-        let mut changes: BTreeSet<String> = changes.chain(conflicts).collect();
-        let repositories = there.repositories_inside().await?;
-        // Git calls them new files, but a backup would not have their content.
-        changes.retain(|path| {
-            !repositories
-                .iter()
-                .any(|name| name == path.trim_end_matches('/'))
-        });
-        Ok(Farewell {
-            seen: there.state().await?,
-            changes: changes.into_iter().collect(),
-            ignored: ignored.paths,
-            more_ignored: ignored.more,
-            commits: lonely(&git, &found.one).await?,
-            submodules: there.submodule_losses(None).await?,
-            repositories,
-            operation: there.operation().await?.map(|running| running.kind),
-        })
+        look_around(&git, &found).await
     }
 
     /// Deletes the folder. The branch stays, and what is not committed goes
@@ -107,8 +95,13 @@ impl Workspace {
         let (git, _guard) = self.git_exclusive(id).await?;
         let found = find_tree(&git, tree).await?;
         self.may_go(&found)?;
+        // Not only the files that Git knows: the ignored ones and the history of
+        // the submodules are in no backup.
+        let look = look_around(&git, &found).await?;
+        if seen.is_some_and(|seen| seen != look.seen) {
+            return Err(EngineError::code("git_state_changed"));
+        }
         let there = Git::new(&found.place);
-        there.is_still(seen).await?;
         keep_lonely(&git, &found).await?;
         if there.status().await?.changed_files() > 0 {
             there.keep_for_later().await?;
@@ -132,20 +125,43 @@ impl Workspace {
         }
     }
 
-    /// Forgets folders that are gone. One that came back meanwhile stays.
-    pub async fn forget_trees(&self, id: &str, trees: &[String]) -> Result<()> {
+    /// What goes away for good with the records of folders that are gone.
+    /// Changes nothing.
+    pub async fn before_forgetting(&self, id: &str, trees: &[String]) -> Result<Oblivion> {
+        let git = self.git(id)?;
+        let gone = self.gone_among(&git, trees).await?;
+        fate_of(&git, &gone).await
+    }
+
+    /// Forgets folders that are gone. One that came back meanwhile stays, and so
+    /// does one that is locked or belongs to a task. If something is lost with
+    /// one of them, `seen` has to say that the user knows.
+    pub async fn forget_trees(&self, id: &str, trees: &[String], seen: Option<&str>) -> Result<()> {
         let (git, _guard) = self.git_exclusive(id).await?;
-        for tree in trees {
-            let found = find_tree(&git, tree).await?;
-            let there = found.place.symlink_metadata().is_ok() && !found.one.lost;
-            if found.main || there || found.one.locked.is_some() {
-                continue;
-            }
-            self.is_ours(&found)?;
-            keep_lonely(&git, &found).await?;
-            git.remove_worktree(Path::new(&found.one.path)).await?;
+        let gone = self.gone_among(&git, trees).await?;
+        let fate = fate_of(&git, &gone).await?;
+        let known = seen.map_or(fate.submodules.is_empty(), |seen| seen == fate.seen);
+        if !known {
+            return Err(EngineError::code("git_state_changed"));
+        }
+        for found in &gone {
+            keep_lonely(&git, found).await?;
+            git.forget_worktree(Path::new(&found.one.path)).await?;
         }
         Ok(())
+    }
+
+    async fn gone_among(&self, git: &Git, trees: &[String]) -> Result<Vec<Found>> {
+        let mut gone = Vec::new();
+        for tree in trees {
+            let found = find_tree(git, tree).await?;
+            let there = found.place.symlink_metadata().is_ok() && !found.one.lost;
+            let kept = found.main || there || found.one.locked.is_some();
+            if !kept && self.task_in(&found.place).is_none() {
+                gone.push(found);
+            }
+        }
+        Ok(gone)
     }
 
     fn is_ours(&self, found: &Found) -> Result<()> {
@@ -164,7 +180,8 @@ impl Workspace {
     fn may_go(&self, found: &Found) -> Result<()> {
         self.is_ours(found)?;
         let path = &found.one.path;
-        if !found.place.is_dir() {
+        // Without the link to here, Git would find what is around the folder.
+        if !found.place.is_dir() || found.one.lost {
             return Err(EngineError::new("folder_missing", path));
         }
         if let Some(reason) = &found.one.locked {
@@ -210,10 +227,75 @@ async fn is_outside(folder: &Path) -> Result<()> {
     Err(EngineError::new("tree_inside", outer.display().to_string()))
 }
 
-/// Commits that nothing else leads to.
+/// Everything that is in the folder and not in the history of the project.
+async fn look_around(git: &Git, found: &Found) -> Result<Farewell> {
+    let there = Git::new(&found.place);
+    let status = there.status().await?;
+    let ignored = there.ignored(MOST_NAMES).await?;
+    let changes = status.staged.iter().chain(&status.unstaged);
+    let changes = changes.map(|change| change.path.clone());
+    let conflicts = status.conflicts.iter().map(|entry| entry.path.clone());
+    // A file can be staged and changed again.
+    let mut changes: BTreeSet<String> = changes.chain(conflicts).collect();
+    let repositories = there.repositories_inside().await?;
+    // Git calls them new files, but a backup would not have their content.
+    changes.retain(|path| {
+        !repositories
+            .iter()
+            .any(|name| name == path.trim_end_matches('/'))
+    });
+    let submodules = there.submodule_losses(None).await?;
+    let mut commits = lonely(git, &found.one).await?;
+    let more_commits = commits.len() > MOST_COMMITS;
+    commits.truncate(MOST_COMMITS);
+    let states = submodules.iter().map(|loss| loss.state.clone());
+    let seen = [
+        vec![there.state().await?],
+        states.collect(),
+        ignored.paths.clone(),
+        repositories.clone(),
+    ];
+    Ok(Farewell {
+        seen: stamp(&seen.map(|part| part.join("\0").into_bytes())),
+        changes: changes.into_iter().collect(),
+        ignored: ignored.paths,
+        more_ignored: ignored.more,
+        commits,
+        more_commits,
+        submodules,
+        repositories,
+        operation: there.operation().await?.map(|running| running.kind),
+    })
+}
+
+/// Commits without a branch go into a backup. Submodules do not.
+async fn fate_of(git: &Git, gone: &[Found]) -> Result<Oblivion> {
+    let mut submodules = Vec::new();
+    for found in gone {
+        let Some(record) = git.record_of(Path::new(&found.one.path)) else {
+            continue;
+        };
+        for mut loss in git.losses_with_record(&record, &found.place).await? {
+            let whole = found.place.join(&loss.path);
+            loss.path = whole.display().to_string();
+            submodules.push(loss);
+        }
+    }
+    let trees: Vec<String> = gone.iter().map(|one| new_entry(&one.place).id).collect();
+    let states = submodules.iter().map(|loss: &Loss| loss.state.clone());
+    let seen = trees.iter().cloned().chain(states);
+    let seen: Vec<Vec<u8>> = seen.map(String::into_bytes).collect();
+    Ok(Oblivion {
+        seen: stamp(&seen),
+        trees,
+        submodules,
+    })
+}
+
+/// Commits that nothing else leads to, and one more than are shown.
 async fn lonely(git: &Git, one: &Checkout) -> Result<Vec<Commit>> {
     match (&one.branch, &one.head) {
-        (None, Some(head)) => git.only_at(head, MOST_COMMITS).await,
+        (None, Some(head)) => git.only_at(head, MOST_COMMITS as u32 + 1).await,
         _ => Ok(Vec::new()),
     }
 }

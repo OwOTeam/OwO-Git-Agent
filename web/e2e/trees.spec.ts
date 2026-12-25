@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
+import { download, PLACE, used } from './samples-submodules';
 import { agree, call, expect, open, openView, Repo, speak, test, type World } from './world';
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
@@ -142,6 +143,37 @@ test('a setting that is changed in a folder takes nothing back', async ({ page, 
   await folder.selectOption(now === 'docs' ? 'wiki' : 'docs');
   await expect.poll(async () => (await project()).wiki).toBe(now === 'docs' ? 'wiki' : 'docs');
   expect((await project()).ai_policy).toBe('ask');
+});
+
+test('an entry that still holds work of a submodule asks about it', async ({ page, world, ui }) => {
+  const { repo } = used(world);
+  const work = beside(repo, 'work', 'try', true);
+  download(world, work.path);
+  const inside = new Repo(join(work.path, PLACE));
+  inside.git('commit', '-q', '--allow-empty', '-m', 'mine');
+  renameSync(work.path, `${work.path}-moved`);
+  const loose = beside(repo, 'loose', 'other', true);
+  rmSync(join(loose.path, '.git'));
+  await open(page, world, [repo]);
+  await openTrees(page);
+  await expect(dialog(page)).toContainText('2 folders are gone');
+  await expect(dialog(page)).toContainText('it lost its link to the repository');
+  await check(page, `trees-gone-${ui}`);
+  await dialog(page).getByRole('button', { name: 'Clean up' }).click();
+  const lost = dialog(page).getByRole('list', { name: /^Work in submodules/ });
+  await expect(lost.getByRole('listitem')).toHaveText([`${join(work.path, PLACE)}: 1 commit not pushed`]);
+  await expect(dialog(page)).not.toContainText('Branches and commits stay');
+  await expect(dialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await check(page, `trees-forget-lost-${ui}`);
+  await agree(page, 'Cancel');
+  expect(repo.git('worktree', 'list').trim().split('\n')).toHaveLength(3);
+  await dialog(page).getByRole('button', { name: 'Clean up' }).click();
+  await expect(lost).toBeVisible();
+  await agree(page, 'Clean up');
+  await expect(page.getByText('Cleaned up')).toBeVisible();
+  expect(repo.git('worktree', 'list').trim().split('\n')).toHaveLength(1);
+  // Its files are none of the business of Git.
+  expect(existsSync(join(loose.path, 'menu.txt'))).toBe(true);
 });
 
 test('deletes the folder that is open, and goes back to the project', async ({ page, world }) => {
