@@ -18,6 +18,11 @@
 - [x] 第 3 步：新建保护
 - [x] 第 4 步：修改、停用、删除
 - [x] 第 5 步：旧保护的出路
+- [ ] 验收第 3 到 5 步。代码、测试和文档都写好了（分支 `feature/branch-rules-edit`），但测试一次都没跑过：
+  - 跑过的只有静态检查；最后一个提交 `93ac9ab6` 只查了类型和引擎能不能编译。公式那条单元测试（`figures.test`）在机器忙时超时，要再看一次。
+  - 下一步先跑：clippy；`owo-git-domain` 和 `owo-git-engine` 的单元测试；引擎的 `rule_changes`、`branch_rules`；`owo-git-agent` 的 `contract`；浏览器的 `rule-changes.spec`、`branch-rules.spec`、`api.spec`。
+  - 然后看截图（两套界面，深浅色，320、860、1360），改好问题，留给所有者看。
+  - 最后由所有者在自己的仓库上点一遍：程序里的按钮还没有对着真的 GitHub 用过。
 
 两套同时存在时一起生效，所以只显示一套会误导。区别是：
 
