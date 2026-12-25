@@ -158,7 +158,7 @@ impl Facts {
         let contact = match (&noted.commit, &home) {
             (None, _) | (_, Home::Taken) => false,
             (Some(_), Home::Nowhere) => true,
-            (Some(commit), Home::Stored(place)) => !self.git.is_stored(place, commit).await,
+            (Some(commit), Home::Stored(place)) => !Git::of_history(place).has_commit(commit).await,
             (Some(commit), Home::Open) => match &own {
                 Some(own) => !own.has_commit(commit).await,
                 None => true,
@@ -168,7 +168,7 @@ impl Facts {
         let offered = declared.and_then(|one| self.complete(one, self.base.as_deref()));
         let known = match &home {
             Home::Open => own_address(own.as_ref()).await?,
-            Home::Stored(place) => first(self.git.stored_addresses(place).await?),
+            Home::Stored(place) => first(Git::of_history(place).remote_addresses().await?),
             _ => None,
         };
         let known = known.or_else(|| self.agreed.get(name).cloned());

@@ -256,3 +256,26 @@ async fn tells_what_is_inside_but_does_not_download_it() {
     assert_eq!(world.server.contacts(), 1);
     assert_eq!(world.look().await.inner, 1);
 }
+
+/// Git only empties the folder and forgets the address. Then it passes over the
+/// submodule and says that all went well.
+#[tokio::test]
+async fn one_that_was_given_up_in_a_terminal_can_come_back() {
+    let world = World::downloaded(1).await;
+    let asked = world.server.contacts();
+    for (how, folder_too) in [("--all", false), ("--all", true)] {
+        world
+            .repo
+            .git(&["submodule", "--quiet", "deinit", "--force", how]);
+        if folder_too {
+            std::fs::remove_dir_all(world.repo.path.join("libs")).unwrap();
+        }
+        let look = world.look().await;
+        assert_eq!((look.standing, look.contact), (Standing::Missing, false));
+        assert_eq!(world.update().await.error, None);
+        assert_eq!(world.look().await.standing, Standing::Same);
+        let url = world.repo.git(&["config", "submodule.icons.url"]);
+        assert_eq!(url, world.server.address("lib"));
+    }
+    assert_eq!(world.server.contacts(), asked);
+}

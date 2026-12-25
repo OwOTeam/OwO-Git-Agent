@@ -72,13 +72,14 @@ impl Workspace {
             let look = look_at(git, &wanted.path).await?;
             let address = agreed(&look, wanted)?;
             is_free(&look)?;
-            if let Home::Stored(_) = look.home {
-                // Git reads the history only if its folder is there.
-                tokio::fs::create_dir_all(&folder).await?;
-            }
             if let Some(url) = address {
                 let own = own_of(&look, &folder);
                 git.use_address(&look.name, &url, own.as_ref()).await?;
+            } else {
+                // Nobody is contacted. The one of its own history, if it is fine.
+                let known = look.used.as_deref();
+                let known = known.filter(|_| look.view.address.is_some());
+                git.take_up(&look.name, known).await?;
             }
             look
         };
@@ -143,7 +144,7 @@ impl Workspace {
 pub(super) fn own_of(look: &Look, folder: &Path) -> Option<Git> {
     match &look.home {
         Home::Open => Some(Git::new(folder)),
-        Home::Stored(place) => Some(Git::new(place)),
+        Home::Stored(place) => Some(Git::of_history(place)),
         Home::Nowhere | Home::Taken => None,
     }
 }

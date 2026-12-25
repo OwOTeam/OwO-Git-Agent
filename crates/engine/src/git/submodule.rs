@@ -2,7 +2,7 @@
 //! Which of them may be used is decided in `workspace/submodules`.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use owo_git_domain::submodule::{
     Declared, Noted, PROTOCOLS, Standing, is_plain, parse_agreed, parse_declared, parse_noted,
@@ -150,20 +150,6 @@ impl Git {
         })
     }
 
-    /// Without its folder, Git does not even read a history that has one.
-    pub async fn is_stored(&self, storage: &Path, commit: &str) -> bool {
-        let own = format!("--git-dir={}", storage.display());
-        let name = format!("{commit}^{{commit}}");
-        let args = [&own, "--work-tree=.", "cat-file", "-e", &name];
-        self.run(&args).await.is_ok()
-    }
-
-    pub async fn stored_addresses(&self, storage: &Path) -> Result<Vec<(String, String)>> {
-        let file = storage.join("config").display().to_string();
-        let found = self.settings_like(&["--file", &file], REMOTES).await?;
-        Ok(parse_addresses(&found))
-    }
-
     /// The address that Git goes to for this one. The settings of the user can
     /// replace it. For a first download, those of the project do not count.
     pub async fn contacted(&self, url: &str, first: bool) -> Result<String> {
@@ -227,6 +213,21 @@ impl Git {
             let remote = own.main_remote().await?;
             own.run(&["remote", "set-url", "--", &remote, url]).await?;
         }
+        Ok(())
+    }
+
+    /// Git passes over a submodule that its settings do not name, and says that
+    /// all went well. That is how one is after `git submodule deinit`, or when
+    /// its removal was undone. An address that is there already stays.
+    pub async fn take_up(&self, name: &str, url: Option<&str>) -> Result<()> {
+        let key = format!("submodule.{name}.url");
+        if let Some(url) = url
+            && self.config(&key).await?.is_none()
+        {
+            self.run(&["config", &key, url]).await?;
+        }
+        let key = format!("submodule.{name}.active");
+        self.run(&["config", &key, "true"]).await?;
         Ok(())
     }
 

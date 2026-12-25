@@ -146,6 +146,11 @@ impl Git {
 
     /// Keeps such commits in a backup that comes back as a branch.
     pub async fn keep_commits(&self, name: &str, commit: &str) -> Result<()> {
+        // One is enough, for example if a submodule goes and comes back.
+        let kept = self.backups().await?;
+        if kept.iter().any(|backup| backup.commit == commit) {
+            return Ok(());
+        }
         // Folders can have names that no branch can have.
         let fits = self.check_new_name(name).await.is_ok();
         let name = if fits { name } else { "from-folder" };

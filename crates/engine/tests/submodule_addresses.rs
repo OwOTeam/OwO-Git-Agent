@@ -8,6 +8,7 @@ mod common;
 use common::submodules::{PLACE, World, as_shown, declare, note, world};
 use owo_git_domain::submodule::{Problem, Standing};
 use owo_git_engine::git::check_version;
+use owo_git_engine::workspace::NewAddress;
 
 #[tokio::test]
 async fn hostile_entries_are_refused_and_nobody_is_contacted() {
@@ -202,4 +203,46 @@ fn one_version_of_git_is_not_safe() {
     for safe in ["2.45.1", "2.45.10", "2.56.1", "2.46.0"] {
         assert!(check_version(safe).is_ok(), "{safe}");
     }
+}
+
+/// Its history is still there and has to follow as well.
+#[tokio::test]
+async fn an_address_can_be_changed_without_the_folder() {
+    let world = World::downloaded(1).await;
+    let folder = world.repo.path.join("libs");
+    std::fs::remove_dir_all(&folder).unwrap();
+    let other = world.server.folder.join("ann/other.git");
+    let from = world.server.folder.join("ann/lib.git");
+    world.library.git(&[
+        "clone",
+        "-q",
+        "--bare",
+        from.to_str().unwrap(),
+        other.to_str().unwrap(),
+    ]);
+    let look = world
+        .workspace
+        .offer_address(&world.id, "../other.git", Some(PLACE));
+    let seen = look.await.unwrap().address.unwrap().url;
+    assert_eq!(seen, world.server.address("other"));
+    let new = NewAddress {
+        path: PLACE.to_owned(),
+        url: "../other.git".to_owned(),
+        seen: seen.clone(),
+    };
+    world
+        .workspace
+        .change_address(&world.id, &new)
+        .await
+        .unwrap();
+    let config = world.repo.path.join(".git/modules/icons/config");
+    let config = config.to_str().unwrap();
+    let used = world
+        .repo
+        .git(&["config", "--file", config, "remote.origin.url"]);
+    assert_eq!(used, seen);
+    assert!(!folder.exists());
+    world.repo.git(&["commit", "-q", "-m", "another address"]);
+    assert_eq!(world.update().await.error, None);
+    assert_eq!(world.look().await.address.unwrap().url, seen);
 }
