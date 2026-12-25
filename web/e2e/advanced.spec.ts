@@ -324,6 +324,17 @@ test('compares two branches', async ({ page, world }) => {
   await expect(dialog(page).getByText('three.txt').first()).toBeVisible();
 });
 
+test('comparing with a newer branch lists what is only there', async ({ page, world }) => {
+  const repo = shared(world);
+  repo.git('branch', 'topic', 'HEAD~2');
+  await open(page, world, [repo]);
+  await tab(page, 'Branches and backups');
+  await choose(page, page.getByRole('listitem').filter({ hasText: /^topic/ }), 'Compare with main');
+  await expect(dialog(page)).toContainText('Only in topic: 0 · only in main: 2');
+  await expect(dialog(page).getByText('feat: three')).toBeVisible();
+  await expect(dialog(page).getByText('three.txt').first()).toBeVisible();
+});
+
 test('the current branch stands out among the others of its commit', async ({ page, world, ui }) => {
   const repo = world.repo('code');
   repo.write('a.txt', 'one\n');
