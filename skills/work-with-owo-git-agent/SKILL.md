@@ -38,7 +38,10 @@ Look for tools of a server called `owo` or `owo-git-agent`. They only read, so u
 | `preview_integration` | before every merge or rebase: rehearses both and recommends one, with the reason |
 | `conflicts` | when files are in conflict: says what each side is |
 | `ci_runs`, `ci_log` | when CI failed: the latest runs, and the end of the log of a job |
+| `line_history`, `commits`, `show_commit` | before changing code whose reason is not clear: who changed it last, in which commit, and why |
+| `disk_usage` | when the disk is full: what takes up space, and what can be built or downloaded again |
 
+- `disk_usage` only tells. Before you delete anything, list it with its size and wait for a yes.
 - No such tools: work with plain Git, and mention once that they can be switched on under “Settings → AI services”
   in the program. Do not change settings of the agent yourself.
 - “OwO! Git Agent is not running”: ask the user to open it, or go on with plain Git. Do not start it yourself.

@@ -169,7 +169,8 @@ for (const scheme of ['light', 'dark'] as const) {
     const agent = await claude(page, world, repo);
     await agent.use('project_status');
     await agent.use('board');
-    await agent.use('ci_log', { arguments: { job: 1 } });
+    await agent.use('line_history', { arguments: { path: 'a.txt' } });
+    await agent.use('disk_usage');
     await agent.use('no_such_tool');
     await call(page, 'PUT', '/agents/visits', { paused: true });
     await agent.use('board');
@@ -186,7 +187,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await check(page, `${ui}-visits-${scheme}-${width}-projects`);
       }
       await notice(page).click();
-      await expect(list(page).getByRole('listitem')).toHaveCount(6);
+      await expect(list(page).getByRole('listitem')).toHaveCount(7);
       await check(page, `${ui}-visits-${scheme}-${width}-list`);
       await page.keyboard.press('Escape');
       await expect(list(page)).toHaveCount(0);

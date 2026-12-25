@@ -15,10 +15,11 @@ use owo_git_domain::usage::Feature;
 use serde_json::{Value, json};
 
 use super::super::Workspace;
+use super::super::lookups::MOST_CHARS;
 use super::super::servers::Offer;
 use super::super::tools::{TOOLS, explain};
 use super::super::usage::Source;
-use super::looks::{LOOKS, MOST_CHARS, about};
+use super::looks::{LOOKS, about};
 use crate::ai::{Call, Connected, Outcome, Progress, ProgressSender, Request, Round, ToolSpec};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Reach, Wish};

@@ -14,6 +14,29 @@ pub fn is_sensitive_path(path: &str) -> bool {
     is_private(path) || more.contains(&name.to_lowercase().as_str())
 }
 
+/// Takes the addresses out of lines such as `Signed-off-by: Ann <ann@example.com>`.
+/// Who did something can be told by the name alone.
+pub fn without_addresses(message: &str) -> String {
+    let mut text = String::with_capacity(message.len());
+    let mut rest = message;
+    while let Some(start) = rest.find('<') {
+        let (before, tail) = rest.split_at(start);
+        let inside = tail[1..].split(['>', '<', '\n', ' ']).next();
+        let inside = inside.unwrap_or_default();
+        let closed = tail[1 + inside.len()..].starts_with('>');
+        if closed && inside.contains('@') {
+            text.push_str(before.trim_end_matches(' '));
+            rest = &tail[inside.len() + 2..];
+        } else {
+            text.push_str(before);
+            text.push('<');
+            rest = &tail[1..];
+        }
+    }
+    text.push_str(rest);
+    text
+}
+
 /// Replaced secrets, in the order of their placeholders.
 #[derive(Debug, Default)]
 pub struct Masked {
@@ -114,6 +137,17 @@ fn name(index: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_stay_and_addresses_go() {
+        let message = "fix: a <b> in Vec<T>\n\nSigned-off-by: Ann Lee <ann@example.com>\nCo-authored-by: Bo<bo@x>";
+        assert_eq!(
+            without_addresses(message),
+            "fix: a <b> in Vec<T>\n\nSigned-off-by: Ann Lee\nCo-authored-by: Bo"
+        );
+        assert_eq!(without_addresses("a < b @ c > d <"), "a < b @ c > d <");
+        assert_eq!(without_addresses("<长@x> <é"), " <é");
+    }
 
     #[test]
     fn knows_files_that_hold_secrets() {

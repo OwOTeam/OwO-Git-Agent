@@ -45,6 +45,7 @@ async fn log(
         search: filled(query.search),
         path: filled(query.path),
         limit: query.limit.unwrap_or(PAGE).clamp(1, MAX_PAGE),
+        ..LogQuery::default()
     };
     reply(git.log_page(&wanted, query.cursor.as_deref()).await?)
 }

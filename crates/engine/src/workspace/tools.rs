@@ -12,6 +12,7 @@ use owo_git_domain::visits::Visitor;
 use serde_json::{Value, json};
 
 use super::assistant::facts;
+use super::lookups::{COMMITS, DISK_USAGE, LINE_HISTORY, SHOW_COMMIT};
 use super::tasks::Task;
 use super::{Workspace, lock};
 use crate::agents::subject;
@@ -38,6 +39,62 @@ pub enum Kind {
     Flag,
 }
 
+pub(super) const PATH: &str = "Path from the top of the project, such as src/main.rs";
+
+pub(super) const fn text(name: &'static str, about: &'static str, needed: bool) -> Argument {
+    Argument {
+        name,
+        about,
+        kind: Kind::Text,
+        needed,
+    }
+}
+
+pub(super) const fn number(name: &'static str, about: &'static str) -> Argument {
+    Argument {
+        name,
+        about,
+        kind: Kind::Number,
+        needed: false,
+    }
+}
+
+pub(super) const fn flag(name: &'static str, about: &'static str) -> Argument {
+    Argument {
+        name,
+        about,
+        kind: Kind::Flag,
+        needed: false,
+    }
+}
+
+/// The arguments an agent or a model has written.
+#[derive(Clone, Copy)]
+pub(super) struct Input<'a>(pub &'a Value);
+
+impl<'a> Input<'a> {
+    /// `None` if it is missing or empty.
+    pub fn text(self, name: &str) -> Option<&'a str> {
+        self.0[name].as_str().filter(|text| !text.is_empty())
+    }
+
+    pub fn need(self, name: &str) -> Result<&'a str> {
+        self.text(name)
+            .ok_or_else(|| EngineError::new("bad_request", name))
+    }
+
+    /// Some models write numbers as text.
+    pub fn whole(self, name: &str) -> Option<usize> {
+        let value = &self.0[name];
+        let number = value.as_u64().map(|number| number as usize);
+        number.or_else(|| value.as_str()?.parse().ok())
+    }
+
+    pub fn flag(self, name: &str) -> bool {
+        self.0[name] == true
+    }
+}
+
 impl Tool {
     /// What the arguments look like, as a JSON schema.
     pub fn schema(&self) -> Value {
@@ -58,13 +115,17 @@ impl Tool {
 }
 
 /// Those an agent may use without asking, because they change nothing.
-pub(super) const FREE_TOOLS: [&str; 6] = [
+pub(super) const FREE_TOOLS: [&str; 10] = [
     "project_status",
     "preview_integration",
     "conflicts",
     "board",
     "ci_runs",
     "ci_log",
+    "commits",
+    "show_commit",
+    "line_history",
+    "disk_usage",
 ];
 
 pub const TOOLS: &[Tool] = &[
@@ -76,12 +137,11 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "preview_integration",
         about: "Rehearses merging and rebasing without touching any file, and recommends one of them with the reason.",
-        arguments: &[Argument {
-            name: "source",
-            about: "Branch to bring in, such as origin/main",
-            kind: Kind::Text,
-            needed: true,
-        }],
+        arguments: &[text(
+            "source",
+            "Branch to bring in, such as origin/main",
+            true,
+        )],
     },
     Tool {
         name: "conflicts",
@@ -101,13 +161,12 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "ci_log",
         about: "End of the log of a job of GitHub Actions.",
-        arguments: &[Argument {
-            name: "job",
-            about: "Number of the job, from ci_runs",
-            kind: Kind::Text,
-            needed: true,
-        }],
+        arguments: &[text("job", "Number of the job, from ci_runs", true)],
     },
+    COMMITS,
+    SHOW_COMMIT,
+    LINE_HISTORY,
+    DISK_USAGE,
 ];
 
 /// Who uses a tool.
@@ -168,13 +227,16 @@ impl Workspace {
         input: &Value,
     ) -> Result<String> {
         check_call(name, input)?;
-        let argument = |name: &str| input[name].as_str().unwrap_or_default();
+        let input = Input(input);
+        if let Some(answer) = self.look_into_records(&repo.id, git, name, input).await {
+            return answer;
+        }
         let answer = match name {
             "project_status" => {
                 let (status, operation) = tokio::try_join!(git.status(), git.operation())?;
                 json!({ "project": repo.name, "status": status, "operation": operation })
             }
-            "preview_integration" => facts(&git.preview(argument("source")).await?),
+            "preview_integration" => facts(&git.preview(input.need("source")?).await?),
             "conflicts" => {
                 let found = git.conflicts().await?;
                 if found.operation.is_none() && found.files.is_empty() {
@@ -200,11 +262,8 @@ impl Workspace {
             }
             "ci_runs" => self.ci_runs(&repo.id).await?,
             "ci_log" => {
-                let job = match input["job"].as_u64() {
-                    Some(job) => Ok(job),
-                    None => argument("job").parse(),
-                };
-                let job = job.map_err(|_| EngineError::new("bad_request", "job"))?;
+                let job = input.whole("job");
+                let job = job.ok_or_else(|| EngineError::new("bad_request", "job"))? as u64;
                 let (github, place) = self.on_github(&repo.id).await?;
                 let log = github.job_log(&place, job).await?;
                 let lines: Vec<_> = log.lines.into_iter().map(|line| line.text).collect();

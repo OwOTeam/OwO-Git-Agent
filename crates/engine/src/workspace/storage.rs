@@ -62,6 +62,19 @@ impl Workspace {
         level.ok_or_else(|| EngineError::new("file_missing", path))
     }
 
+    /// One folder, everything around it, and what can be made again. Counts
+    /// again for the project itself, but not for each folder in it.
+    pub(super) async fn storage_facts(
+        &self,
+        id: &str,
+        path: &str,
+    ) -> Result<(StorageView, Level, Vec<(String, u64)>)> {
+        let counted = self.counted(id, path.is_empty()).await?;
+        let level = counted.root.level(path);
+        let level = level.ok_or_else(|| EngineError::new("file_missing", path))?;
+        Ok((counted.view.clone(), level, counted.root.made_again()))
+    }
+
     async fn counted(&self, id: &str, again: bool) -> Result<Arc<Counted>> {
         let git = self.git(id)?;
         let mut last = self.storage.lock().await;

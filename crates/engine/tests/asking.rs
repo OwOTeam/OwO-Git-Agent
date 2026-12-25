@@ -189,7 +189,12 @@ async fn looks_only_at_what_belongs_to_the_project() {
     assert!(found[6].contains("base (Test"), "{}", found[6]);
     assert!(found[7].contains("settings") && found[7].contains("+name = 'hunter'"));
     assert!(found[7].contains("not_shown") && !found[7].contains("hunter2"));
-    assert!(found[8].starts_with("2\tb\t["), "{}", found[8]);
+    assert!(
+        found[8].starts_with("Lines 2 to 2 of 3:\n["),
+        "{}",
+        found[8]
+    );
+    assert!(found[8].ends_with("]\n2\tb\n"), "{}", found[8]);
     let outcomes: Vec<Outcome> = answer.used.iter().map(|used| used.outcome).collect();
     let (done, failed) = (Outcome::Done, Outcome::Failed);
     let refused = Outcome::Refused;

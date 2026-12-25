@@ -145,6 +145,7 @@
 | FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
 | FR-128 | md 文件、GitHub 首页的 README 和 Wiki 直接显示 Mermaid 图和公式，写错的显示源码并说明错在哪里 | `lib/formulas.ts`、`lib/figures/`、`features/preview/figures.tsx`、`features/preview/Drawing.tsx`、`parts/useNear.ts` | `figures.test`、`figures.spec` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
+| FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -707,9 +708,10 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 取舍见 [ADR-0024](adr/0024-tools-over-mcp.md)。
 
-- 工具只读。任务的令牌只在它运行时有效，只能看自己的项目；界面的令牌从不交给智能体，因为它能打开终端。
+- 工具只读：状态、预演、冲突、看板、CI，以及历史和占用空间（5.75）。任务的令牌只在它运行时有效，只能看自己的项目；界面的令牌从不交给智能体，因为它能打开终端。
 - 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口，由它们自己的命令修改。
 - 不允许云端的项目，工具一律拒绝：看板里有对话原文。
+- 外部的智能体在项目里的某个 worktree 中工作时，看到的是那个 worktree 的分支和文件，不是主文件夹的（`tree_around`）。
 
 ### 5.42 订阅的额度（FR-74）
 
@@ -1474,6 +1476,26 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **从本程序派出去的任务不算**：它们有自己的令牌，已经在任务页显示，暂停也不管它们。任务里的智能体如果也接了用户自己的 `owo-git-agent mcp`，`bridge.rs` 看到任务的环境变量，就改用任务的令牌。
 - **提示只说明，不催人**：在项目列表最下面，不弹窗、不发系统通知，读屏软件不主动念。项目列表收起或在窄屏上看不到时，打开列表的按钮上有一个蓝点，按钮的名称里带着这句话。
 - 设置里能关掉提示，清单照样记。
+
+### 5.75 查历史和占用空间的工具（FR-111）
+
+工具写在 `workspace/lookups.rs`，“问 AI”和智能体用的是同一份。
+
+| 工具 | 回答 |
+| --- | --- |
+| `commits` | 按说明、作者、日期、文件查提交，最近的在前，一次 50 个 |
+| `show_commit` | 一个提交的全部说明、文件和改动 |
+| `line_history` | 某个文件的某几行，各由哪个提交最后改动，是谁、什么时候 |
+| `disk_usage` | 项目或其中一个文件夹有多大、由什么组成，哪些能重新生成 |
+
+- **不给邮箱**：作者只有名字。说明里 `Signed-off-by: 名字 <地址>` 这类也去掉地址（`without_addresses`）。文件内容里的地址不动。
+- **有上限，并写明还有多少**：一次最多 40,000 个字符，这样不会超过 Claude Code 对一次工具回答的限制（25,000 token）。提交写总数和接着看用的 `skip`；行写“第几行到第几行，共几行”；文件夹写没有列出的个数和大小；其余在末尾写显示了多少字节。
+- **敏感文件和令牌**照 5.5 的规则：敏感文件的内容不给，只列名字；像令牌的内容遮盖。
+- 按作者找时只比较名字：Git 比较的是 `名字 <邮箱>`，不去掉邮箱会多找出别人的提交。说明和名字都按原文找，符号没有特殊含义（`git/log.rs` 的 `literal`）。
+- 日期只认 `2026-12-24` 这种写法，按 UTC 算，首尾两天都包括在内。
+- **哪些能重新生成**（`Folder::made_again`）：Git 忽略的，并且名字是常见的编译结果或依赖，例如 `target`、`node_modules`。只是被忽略还不够，忽略的也可能是私人文件。它只说“通常能”，删不删由用户决定。
+- 其他 worktree 只写文件夹的名字，不写完整路径。
+- 看整个项目时重新统计，看里面的文件夹时用刚才的结果（5.38）。
 
 ## 6. 数据
 

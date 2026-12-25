@@ -2,14 +2,13 @@
 
 use std::path::{Path, PathBuf};
 
-use owo_git_domain::diff::{FileDiff, fingerprint, parse_diff, untracked_diff};
+use owo_git_domain::diff::{FileDiff, parse_diff, untracked_diff};
 use owo_git_domain::history::{Commit, LOG_FORMAT, parse_log};
 use owo_git_domain::labels::Label;
 use owo_git_domain::status::{FileChange, Status, change_kind, parse_status};
 use owo_git_domain::time::rfc3339_from_git;
 use serde::Serialize;
 
-use super::past::ends;
 use super::{Git, check_revision};
 use crate::error::{EngineError, Result};
 
@@ -63,22 +62,6 @@ pub struct CommitDetail {
     /// Branches and tags that point here.
     pub labels: Vec<Label>,
     pub files: Vec<FileChange>,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct LogQuery {
-    /// All branches, remotes and tags instead of the current branch.
-    pub all: bool,
-    pub search: Option<String>,
-    pub path: Option<String>,
-    pub limit: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct LogPage {
-    pub commits: Vec<Commit>,
-    /// Pass it on to get the next page. `None` means this was the last one.
-    pub next_cursor: Option<String>,
 }
 
 impl Git {
@@ -184,77 +167,6 @@ impl Git {
         args.extend([if staged { "--cached" } else { "HEAD" }, "--"]);
         args.extend(paths.iter().map(String::as_str));
         Ok(String::from_utf8_lossy(&self.run(&args).await?).into_owned())
-    }
-
-    /// One page of the history. A cursor names the branch tips it was made
-    /// for: if one of them moved since, pages would overlap or leave a gap, so
-    /// the caller has to start again.
-    pub async fn log_page(&self, query: &LogQuery, cursor: Option<&str>) -> Result<LogPage> {
-        let tips = self.tips(query.all).await?;
-        let skip: u32 = match cursor.map(|cursor| cursor.split_once('.')) {
-            None => 0,
-            Some(Some((known, skip))) if known == tips => skip
-                .parse()
-                .map_err(|_| EngineError::new("bad_request", skip))?,
-            Some(_) => return Err(EngineError::code("cursor_expired")),
-        };
-        // One more tells whether there is another page.
-        let mut commits = self.read_log(query, skip, query.limit + 1).await?;
-        let has_more = commits.len() > query.limit as usize;
-        commits.truncate(query.limit as usize);
-        Ok(LogPage {
-            commits,
-            next_cursor: has_more.then(|| format!("{tips}.{}", skip + query.limit)),
-        })
-    }
-
-    /// Changes when a branch that is part of the history moves.
-    pub async fn tips(&self, all: bool) -> Result<String> {
-        let mut state = self.head().await.unwrap_or_default().into_bytes();
-        if all {
-            let args = [
-                "for-each-ref",
-                "--format=%(objectname)",
-                "refs/heads",
-                "refs/remotes",
-                "refs/tags",
-            ];
-            state.extend(self.run(&args).await?);
-        }
-        Ok(fingerprint(&state))
-    }
-
-    pub async fn log(&self, query: &LogQuery) -> Result<Vec<Commit>> {
-        self.read_log(query, 0, query.limit).await
-    }
-
-    async fn read_log(&self, query: &LogQuery, skip: u32, limit: u32) -> Result<Vec<Commit>> {
-        let skip = format!("--skip={skip}");
-        let limit = format!("--max-count={limit}");
-        let search = query.search.as_ref().map(|text| format!("--grep={text}"));
-        let mut args = vec!["log", "-z", "--date-order", LOG_FORMAT, &skip, &limit];
-        if let Some(search) = &search {
-            args.extend(["--regexp-ignore-case", "--fixed-strings", search]);
-        }
-        args.extend(ends(query.all));
-        args.push("--");
-        args.extend(query.path.as_deref());
-        match self.run(&args).await {
-            Ok(output) => Ok(parse_log(&output)),
-            // A repository without commits has a history: an empty one.
-            Err(_) if self.head().await.is_none() => Ok(Vec::new()),
-            Err(error) => Err(error),
-        }
-    }
-
-    /// Commits in a range such as `main..HEAD`, newest first.
-    pub(super) async fn range(&self, range: &str, path: &str, limit: u32) -> Result<Vec<Commit>> {
-        let limit = format!("--max-count={limit}");
-        let mut args = vec!["log", "-z", LOG_FORMAT, &limit, range, "--"];
-        if !path.is_empty() {
-            args.push(path);
-        }
-        Ok(parse_log(&self.run(&args).await?))
     }
 
     pub async fn head(&self) -> Option<String> {

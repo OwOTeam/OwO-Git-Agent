@@ -20,6 +20,7 @@ mod leaks;
 mod lists;
 mod locks;
 mod logo;
+mod lookups;
 mod papers;
 mod people;
 mod pictures;

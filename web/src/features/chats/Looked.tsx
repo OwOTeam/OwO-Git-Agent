@@ -4,8 +4,8 @@ import { useKit } from '../../parts/kit';
 import { STEPS } from '../../parts/results';
 
 const OWN = [
-  'read_file', 'find_files', 'search_code', 'commits', 'show_commit', 'line_history', 'project_status',
-  'preview_integration', 'conflicts', 'board', 'ci_runs', 'ci_log', 'propose_git',
+  'read_file', 'find_files', 'search_code', 'commits', 'show_commit', 'line_history', 'disk_usage',
+  'project_status', 'preview_integration', 'conflicts', 'board', 'ci_runs', 'ci_log', 'propose_git',
 ];
 
 /** What the model looked up and did, so that everybody can see what an answer is based on. */

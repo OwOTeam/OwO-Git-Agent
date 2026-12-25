@@ -8,6 +8,51 @@ use serde::Serialize;
 /// Lines of one folder. More would not fit into a chart either.
 const MOST_ENTRIES: usize = 40;
 
+/// Folders that tools fill and can fill again. Only counts where Git ignores
+/// them: somebody may have named a folder of the project like that.
+const MADE_AGAIN: [&str; 25] = [
+    ".cache",
+    ".dart_tool",
+    ".gradle",
+    ".mypy_cache",
+    ".next",
+    ".nuxt",
+    ".parcel-cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".svelte-kit",
+    ".tox",
+    ".turbo",
+    ".venv",
+    ".vite",
+    "DerivedData",
+    "Pods",
+    "__pycache__",
+    "build",
+    "coverage",
+    "dist",
+    "node_modules",
+    "obj",
+    "out",
+    "target",
+    "venv",
+];
+
+/// `12.4 MB`, with the same steps as in the window.
+pub fn readable(bytes: u64) -> String {
+    let mut size = bytes as f64;
+    let mut unit = "B";
+    for next in ["kB", "MB", "GB", "TB"] {
+        if size < 999.5 {
+            break;
+        }
+        size /= 1000.0;
+        unit = next;
+    }
+    let digits = usize::from(unit != "B" && size < 99.95);
+    format!("{size:.digits$} {unit}")
+}
+
 /// What a file is to Git. It tells what would be lost without it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -135,6 +180,27 @@ impl Folder {
         self.own_files.truncate(MOST_ENTRIES);
     }
 
+    /// Folders that can be built or downloaded again, the largest first, with
+    /// their paths. Those inside of another are part of it.
+    pub fn made_again(&self) -> Vec<(String, u64)> {
+        let mut found = Vec::new();
+        self.collect_made_again("", &mut found);
+        found.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        found
+    }
+
+    fn collect_made_again(&self, path: &str, found: &mut Vec<(String, u64)>) {
+        for folder in &self.folders {
+            let path = format!("{path}{}", folder.name);
+            let size = folder.space.total();
+            if folder.space.ignored == size && MADE_AGAIN.contains(&folder.name.as_str()) {
+                found.push((path, size));
+            } else {
+                folder.collect_made_again(&format!("{path}/"), found);
+            }
+        }
+    }
+
     /// What is directly in a folder, the largest first. `path` is relative to
     /// this folder, and empty for the folder itself.
     pub fn level(&self, path: &str) -> Option<Level> {
@@ -249,6 +315,51 @@ mod tests {
         assert!(root.level("target/release").is_none());
         // A file cannot be opened like a folder.
         assert!(root.level("README.md").is_none());
+    }
+
+    #[test]
+    fn finds_what_can_be_made_again() {
+        let made = |name: &str, kind, size| {
+            let mut folder = Folder::new(name, kind, size);
+            folder.finish();
+            folder
+        };
+        let mut web = Folder::new("web", Kind::Tracked, 1);
+        let mut modules = made("node_modules", Kind::Ignored, 5);
+        // Belongs to the one around it.
+        modules.add_folder(made("dist", Kind::Ignored, 20));
+        web.add_folder(modules);
+        // Part of the project, whatever it is called.
+        web.add_folder(made("build", Kind::Tracked, 50));
+        let mut root = Folder::new("", Kind::Tracked, 1);
+        root.add_folder(web);
+        root.add_folder(made("target", Kind::Ignored, 100));
+        root.add_folder(made("private", Kind::Ignored, 100));
+        let found = root.made_again();
+        assert_eq!(
+            found,
+            [("target".into(), 100), ("web/node_modules".into(), 25)]
+        );
+    }
+
+    #[test]
+    fn writes_sizes_for_people() {
+        let sizes = [
+            0,
+            999,
+            1000,
+            12_440,
+            99_960,
+            999_600,
+            1_500_000_000,
+            7_000_000_000_000_000,
+        ];
+        assert_eq!(
+            sizes.map(readable),
+            [
+                "0 B", "999 B", "1.0 kB", "12.4 kB", "100 kB", "1.0 MB", "1.5 GB", "7000 TB"
+            ]
+        );
     }
 
     #[test]
