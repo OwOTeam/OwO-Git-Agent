@@ -1,3 +1,4 @@
+import { desktop } from '../lib/desktop';
 import { hasUnsavedText } from '../lib/unsaved';
 import type { AssistEvent, ErrorBody } from './types';
 
@@ -51,6 +52,8 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
   if (body !== undefined) headers['content-type'] = 'application/json';
   // Nothing is updated by itself while somebody looks at the page or has typed something.
   if (document.visibilityState === 'visible' || hasUnsavedText()) headers['x-owo-visible'] = 'yes';
+  // Installing another version by hand closes the window, but not a browser.
+  if (desktop) headers['x-owo-unsaved'] = hasUnsavedText() ? 'yes' : 'no';
   if (method === 'POST') headers['idempotency-key'] = crypto.randomUUID();
   const options = { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal };
   let response: Response;

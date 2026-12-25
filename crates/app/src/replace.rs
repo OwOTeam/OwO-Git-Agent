@@ -17,8 +17,9 @@ use owo_git_engine::{EngineError, Result};
 
 use crate::client::{self, Running};
 use crate::install::{self, WINDOW};
-use crate::launch::{detach, start};
-use crate::{desktop, logging, update};
+#[cfg(not(unix))]
+use crate::launch::detach;
+use crate::{desktop, launch, logging, update};
 
 /// Usually a fraction of a second. A program that ends is noticed at once.
 const STARTS_WITHIN: Duration = Duration::from_secs(30);
@@ -108,13 +109,8 @@ pub async fn run(port: u16, order: &Order) -> Result<()> {
     }
     let program = install::installed()?;
     if had_window {
-        let mut command = Command::new(&program);
-        command.args(["open", "--wait", "--port", &port.to_string()]);
-        if order.quiet {
-            command.arg("--in-tray");
-        }
-        detach(&mut command);
-        command.spawn()?;
+        let quiet: &[&str] = if order.quiet { &["--in-tray"] } else { &[] };
+        launch::reopen(&program, port, &[&["--wait"], quiet].concat())?;
     }
     if trial.is_some() {
         // It keeps running.
@@ -140,7 +136,9 @@ async fn replace(
     trial: &mut Option<Child>,
 ) -> Result<()> {
     let mut command = Command::new(install::program_in(&order.staged)?);
-    command.arg("install");
+    // Nothing listens there any more. On the usual port, there could be another
+    // service, which `install` would start again.
+    command.args(["install", "--port", &port.to_string()]);
     if shell {
         command.arg("--shell").arg(order.staged.join(WINDOW));
     }
@@ -149,7 +147,7 @@ async fn replace(
         let text = String::from_utf8_lossy(&output.stderr).into_owned();
         return Err(EngineError::new("install_failed", text));
     }
-    let child = trial.insert(start(&install::installed()?, port)?);
+    let child = trial.insert(launch::start(&install::installed()?, port)?);
     let started = Instant::now();
     loop {
         if let Some(version) = client::version(port).await? {
@@ -176,7 +174,7 @@ async fn replace(
     Ok(())
 }
 
-async fn wait_until_gone(port: u16) -> Result<()> {
+pub async fn wait_until_gone(port: u16) -> Result<()> {
     let started = Instant::now();
     while matches!(client::find(port).await?, Running::Yes) {
         if started.elapsed() > ENDS_WITHIN {

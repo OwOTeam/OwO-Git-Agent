@@ -31,11 +31,16 @@ pub enum Command {
     Link,
     /// Give agents the tools of this program. They start this themselves.
     Mcp,
-    /// Add the program to the menu of the system, for the current user.
+    /// Add the program to the menu of the system, for the current user. One
+    /// that runs is started again as this version.
     Install {
         /// Folder with the desktop window, as `desktop/` builds it.
         #[arg(long)]
         shell: Option<PathBuf>,
+        /// If the program runs, end it even though something is unfinished:
+        /// tasks and terminals stop, text that is not saved is lost.
+        #[arg(long)]
+        force: bool,
     },
     /// Remove the program from the menu. Settings and projects stay.
     Uninstall,

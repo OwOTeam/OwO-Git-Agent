@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，202 个路径、239 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，208 个路径、245 个操作），本文只写契约里看不出来的约定。0.x 期间接口可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -72,9 +72,10 @@
 | `POST /update/seen` | 用户已经看到新版本或安装结果，不再提醒 |
 | `POST /update/install` | 开始下载，等没有任务后替换并重启；马上返回，进度从 `GET /update` 读取。不能安装时返回 `update_not_possible` |
 | `DELETE /update/install` | 取消。已经开始替换时没有作用 |
+| `GET /unfinished` | `{ reasons }`：现在停止服务会打断什么：`git`、`answers`、`tasks`、`terminals`，以及窗口里没保存的文字 `text` |
 | `GET /autostart`、`PUT /autostart` | `{ available, on }`；请求是 `{ on }`。只有装好的程序才能设置 |
 
-`progress.stage` 依次是 `downloading`（`received`、`total`）、`waiting`（`reasons`：`git`、`answers`、`terminals`、`page`）和 `restarting`。之后连接会断开几秒。看得见的页面在请求里带 `x-owo-visible`，有人在看时不会自动安装。
+`progress.stage` 依次是 `downloading`（`received`、`total`）、`waiting`（`reasons`：`git`、`answers`、`terminals`、`page`）和 `restarting`。之后连接会断开几秒。看得见的页面在请求里带 `x-owo-visible`，有人在看时不会自动安装。自己的窗口还会带 `x-owo-unsaved: yes` 或 `no`，说明有没有没保存的文字；浏览器里的页面不带，因为重新安装时它不会被关掉。
 
 ## 项目
 

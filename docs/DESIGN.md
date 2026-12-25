@@ -97,7 +97,7 @@
 | FR-64 | 托盘和系统通知，关闭窗口时询问一次 | `desktop/src/tray.ts`、`logic/desktop.tsx`、`lib/news.ts` | `news.test`、`shell.spec` |
 | FR-66 | 看板读取项目里的 TODO、PLAN 等文件，可以选择文件、拖动归类、把方框勾回文件 | `domain/board/shelf.rs`、`domain/board/paper.rs`、`workspace/papers.rs`、`features/board/Papers` | `papers.rs`、`papers.spec` |
 | FR-65 | 一个服务商可以存多个密钥，起别名，切换使用哪个 | `workspace/keys.rs`、`logic/keys.ts`、`features/ProviderKeys` | `models.rs`、`quota.rs`、`usage.spec` |
-| FR-67 | 检查新版本，一键更新或自动更新，装不好就换回来 | `domain/release.rs`、`engine/update`、`workspace/updates.rs`、`app/update.rs`、`app/replace.rs`、`logic/update.tsx`、`features/UpdateSettings` | `updates.rs`、`app/tests/update.rs`、`updates.spec` |
+| FR-67 | 检查新版本，一键更新或自动更新，装不好就换回来 | `domain/release.rs`、`engine/update`、`workspace/updates.rs`、`app/update.rs`、`app/replace.rs`、`app/renew.rs`、`logic/update.tsx`、`features/UpdateSettings` | `updates.rs`、`app/tests/update.rs`、`updates.spec` |
 | FR-68 | 登录电脑后自动在后台启动 | `app/install/autostart.rs`、`linux.rs`、`macos.rs`、`windows.rs` | `linux.rs`、`macos.rs`、`app/tests/update.rs`、`updates.spec`、`electron.spec` |
 | FR-69 | 分析一个项目占用多少磁盘空间，是什么占的 | `domain/storage.rs`、`engine/space.rs`、`workspace/storage.rs`、`lib/storage.ts`、`logic/storage.ts`、`features/storage` | `domain/storage.rs`、`tests/storage.rs`、`storage.test`、`storage.spec` |
 | FR-71 | 把任务交给 Claude Code 或 Codex：四种权限模式，可选 worktree，看过程、批准、追问、停止 | `domain/task.rs`、`engine/agents`、`workspace/tasks`、`logic/tasks.ts`、`features/tasks` | `tasks.rs`、`pushing.rs`、`tasks.spec` |
@@ -506,6 +506,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 ADR-0020。
 
 - **谁启动谁**：`owo-git-agent open` 找到或启动服务，取得登录链接，再启动 `desktop/` 里的外壳。外壳 2.5 秒内以非零状态退出，就说明这台电脑上用不了，改开浏览器窗口（`app/window.rs`）。外壳被系统直接启动时没有链接，它反过来调用 `owo-git-agent open`。
+- **Windows 的黑窗口**：主程序要在终端里用，所以是命令行程序，从快捷方式启动它，Windows 就会给它开一个命令行窗口；快捷方式里的“最小化”只能让它缩到任务栏，Windows 11 默认的 Windows Terminal 还不一定照做。所以旁边另放一个很小的 `owo-git-agent-start.exe`（`app/src/bin`），它不是命令行程序，只负责不带窗口地启动主程序；开始菜单和开机启动的快捷方式都指向它。没有它时快捷方式仍然指向主程序。不用 `conhost --headless`，杀毒软件会盯着它。`scripts/windows/no-consoles.ps1` 在 CI 里从快捷方式启动装好的程序，记下出现过的每个窗口。
 - **外壳里没有业务**：看到的一切都是服务的网页。页面能用的只有 `desktop/src/bridge.ts` 里的几个操作：标题栏颜色、托盘文字、关闭的方式。文件、程序和别的窗口都碰不到。加操作时两边和 `bridge.test` 一起改。
 - **安全**：沙盒和上下文隔离都打开，页面没有 Node。只显示本机服务的地址，其他链接交给系统，并且只限 `https`、`http` 和 `mailto`。发送登录链接之前先确认端口上是本程序。权限只给通知、剪贴板和全屏。窗口只能连接 `127.0.0.1`（`host-resolver-rules`），拼写检查也关掉，否则 Chromium 第一次启动会自己从 Google 下载词典。打包时关掉“当作 Node 运行”等开关。
 - **标题栏**：高 36px，由页面画（`parts/WindowBar`，两套界面各有样式）；上面的按钮由系统画，所以弹窗盖住页面时照样能用，样式和左右位置也跟随系统。页面的内容都在 `#root` 里，从标题栏下面开始；弹窗、菜单和悬浮卡片在最上层，自己避开标题栏：页面的高度一律用 `--page-height`（已经减去标题栏），不用 `100dvh`；用脚本算位置时从 `lib/windows.ts` 的 `pageTop` 开始。
@@ -614,8 +615,10 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **等待**：有 Git 操作、AI 回答、智能体的任务或终端命令时先等着，界面写明在等什么，可以取消。自动安装时还要等十分钟没有人看着界面，也没有写了一半的内容：这样的页面在每个请求里带 `x-owo-visible`。
 - **替换**：旧程序先把自己复制到 `updates/previous`，由副本接手：等服务停下，关掉窗口，备份设置和数据，运行新程序的 `install`，启动它并核对版本。备份不成就不更新，直接启动原来的服务。30 秒内不对就全部换回来。原来开着窗口的再打开；自动安装的只回到托盘。
 - **页面**：服务重启时盖住页面，免得点了没反应。新版本先试一次、再正式启动，所以页面等它连续答应几秒后才重新加载。有没保存的内容时不自动加载，只提醒。
+- **自己动手安装**（`app/renew.rs`）：只换文件没有用，正在运行的服务还是旧程序，而且版本号可能一样，谁也看不出来。所以 `install` 先问同一个端口上的服务有没有会被打断的事（`GET /unfinished`），有就写明并停下，`--force` 才继续。如果只有 Git 操作，就等它做完，加了 `--force` 也等。然后关窗口、换文件、让旧服务退出，最后启动新的，把窗口打开。先换文件再停服务，这样换不成时旧服务一直都在。用别的设置文件夹的服务、或者不回答的程序不去碰，只说明。更新时调用的 `install` 也走这里，但那时服务已经停了，所以只换文件。
+- **没保存的文字**：窗口每 20 秒、并在每个请求里用 `x-owo-unsaved` 告诉服务有没有。90 秒没有消息就不算，因为窗口可能已经关了。
 - **不能改的命令**：旧版本会用新版本的 `install --shell`、`serve --port`、`open --wait --in-tray`，它们的意思不能变。
-- **开机启动**：运行 `open --in-tray`，只出现托盘，不弹窗口；没有装窗口时只启动服务。用户在系统设置里关掉时，这里也显示为关闭。卸载时一起删除。
+- **开机启动**：运行 `open --in-tray`，只出现托盘，不弹窗口（Windows 上经过 `owo-git-agent-start.exe`，见 5.29）；没有装窗口时只启动服务。用户在系统设置里关掉时，这里也显示为关闭。卸载时一起删除。
 
 ### 5.38 占用空间（FR-69）
 

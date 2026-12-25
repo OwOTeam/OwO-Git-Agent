@@ -87,7 +87,9 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 
 **Ubuntu 23.10 及以后的版本**默认不允许普通程序建立沙盒，自己的窗口因此打不开，会自动改用浏览器窗口。安装时会显示一条 `sudo` 命令，执行一次就可以了，它只添加一条针对这个窗口的 AppArmor 规则。程序不会为了绕过限制而关掉沙盒。
 
-之后可以从系统菜单打开“OwO! Git Agent”。有新版本时程序会提醒，点一下就能更新，设置和项目都保留；macOS 上只提醒，要自己下载。从源码更新时，再运行一次同样的命令，然后在“设置 → 通用”里退出旧服务。安装只影响当前用户，不需要管理员权限。
+之后可以从系统菜单打开“OwO! Git Agent”。有新版本时程序会提醒，点一下就能更新，设置和项目都保留；macOS 上只提醒，要自己下载。安装只影响当前用户，不需要管理员权限。
+
+自己下载新版，或者从源码更新时，再运行一次同样的安装命令就行。程序正在运行也没关系：旧的做完手上的 Git 操作就退出，新的接着启动，原来开着的窗口也会再打开。如果 AI 正在回答、智能体的任务或终端里的命令还在运行，或者窗口里有没保存的文字，安装会停下来写明是哪一样，什么都不改。确定不要了就加上 `--force`（`scripts\setup.ps1` 用 `-Force`）。用了别的端口时，安装命令也要带上同一个 `--port`。
 
 | 系统 | 程序位置 | 菜单 |
 | --- | --- | --- |
@@ -109,7 +111,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 | `owo-git-agent serve` | 只运行服务，不打开窗口，适合没有桌面的机器 |
 | `owo-git-agent check-secrets` | 查一遍当前文件夹里已暂存的内容有没有密钥；有就以非零状态结束，适合放进自己的钩子 |
 | `owo-git-agent link` | 给正在运行的服务生成新的登录链接（10 分钟内有效，只能用一次） |
-| `owo-git-agent install`、`uninstall` | 加入或移出系统菜单，安装脚本会调用它。`install --shell 文件夹` 同时安装自己的窗口 |
+| `owo-git-agent install`、`uninstall` | 加入或移出系统菜单，安装脚本会调用它。`install --shell 文件夹` 同时安装自己的窗口，`--force` 不管旧程序里还有什么没做完 |
 
 端口默认 7421，用 `--port` 或环境变量 `OWO_GIT_AGENT_PORT` 修改。没有安装自己的窗口，或者它打不开时，依次改用 Chrome、Chromium、Edge 或 Brave 的窗口；都没有时用默认浏览器。
 

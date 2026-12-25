@@ -2477,6 +2477,7 @@
   "update.stale": "已更新到 {{version}}。这里还有没保存的内容，保存后刷新一下",
   "update.stale_button": "刷新",
   "error.update_not_possible": "这台电脑上不能自动安装，请到下载页下载。",
+  "error.service_busy": "程序正在运行，而且还有事没做完",
   "error.no_update": "没有新版本",
   "error.update_unreachable": "连不上 GitHub，没能检查或下载新版本。",
   "error.update_failed": "GitHub 没有给出可用的新版本",

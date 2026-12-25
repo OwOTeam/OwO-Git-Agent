@@ -237,3 +237,22 @@ test('tells about news only while nobody is looking', async ({ page, world }) =>
   await tell(page, { type: 'open', project: projects.find((item: { name: string }) => item.name === 'other').id });
   await expect(page.locator('.winbar')).toHaveText(/^other - /);
 });
+
+test('the service knows of text that closing the window would lose', async ({ page, world }) => {
+  await inWindow(page);
+  const { repo } = shared(world);
+  repo.write('new.txt', '1\n');
+  await open(page, world, [repo]);
+  const reasons = async () => (await call(page, 'GET', '/unfinished')).reasons;
+  expect(await reasons()).toEqual([]);
+  // This one comes back by itself, a question does not.
+  await page.getByRole('textbox', { name: 'Commit message' }).fill('feat: half a thought');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await settled(page);
+  expect(await reasons()).toEqual([]);
+  const question = page.locator('textarea:not([data-kept])').first();
+  await question.fill('Why does');
+  await expect.poll(reasons, { timeout: 30_000 }).toEqual(['text']);
+  await question.fill('');
+  await expect.poll(reasons, { timeout: 30_000 }).toEqual([]);
+});

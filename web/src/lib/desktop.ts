@@ -24,7 +24,8 @@ declare global {
   }
 }
 
-export const desktop: Desktop | undefined = window.owoDesktop;
+/** Tests without a page have no `window` either. */
+export const desktop: Desktop | undefined = typeof window === 'undefined' ? undefined : window.owoDesktop;
 
 // Styles make room for the strip before anything is drawn.
 if (desktop) document.documentElement.dataset.desktop = desktop.platform;

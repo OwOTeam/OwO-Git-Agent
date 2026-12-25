@@ -6,6 +6,7 @@ use std::time::Duration;
 use owo_git_domain::codes;
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
+use reqwest::{RequestBuilder, Response, StatusCode};
 use serde_json::{Value, json};
 
 use crate::access::read_token;
@@ -42,16 +43,33 @@ pub async fn version(port: u16) -> Result<Option<String>> {
 }
 
 /// Asks the service to end. It finishes what it is doing first.
-#[cfg_attr(windows, allow(dead_code))]
 pub async fn quit(port: u16, home: &Home) -> Result<()> {
+    let request = client()?.post(format!("http://127.0.0.1:{port}/api/v1/quit"));
+    send(request, home).await.map(|_| ())
+}
+
+/// What ending the service would break off. `None` if it is too old to know.
+/// `signed_out` means that it belongs to other settings than ours.
+pub async fn unfinished(port: u16, home: &Home) -> Result<Option<Vec<String>>> {
+    let request = client()?.get(format!("http://127.0.0.1:{port}/api/v1/unfinished"));
+    let response = send(request, home).await?;
+    if response.status() == StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let body: Value = response.json().await.unwrap_or_default();
+    let reasons = body["reasons"].as_array().into_iter().flatten();
+    let reasons = reasons.filter_map(Value::as_str).map(str::to_owned);
+    Ok(Some(reasons.collect()))
+}
+
+async fn send(request: RequestBuilder, home: &Home) -> Result<Response> {
     let token = read_token(home)?.ok_or_else(|| EngineError::code("signed_out"))?;
-    client()?
-        .post(format!("http://127.0.0.1:{port}/api/v1/quit"))
-        .bearer_auth(token)
-        .send()
-        .await
-        .map_err(|error| EngineError::new("not_running", error.to_string()))?;
-    Ok(())
+    let response = request.bearer_auth(token).send().await;
+    let response = response.map_err(|error| EngineError::new("not_running", error.to_string()))?;
+    if response.status() == StatusCode::UNAUTHORIZED {
+        return Err(EngineError::code("signed_out"));
+    }
+    Ok(response)
 }
 
 pub async fn link(port: u16, home: &Home, path: Option<&Path>) -> Result<String> {

@@ -179,6 +179,10 @@ async fn notice_page(State(app): State<App>, request: Request, next: Next) -> Re
     if request.headers().contains_key("x-owo-visible") {
         app.updater.somebody_is_here();
     }
+    // Only from the desktop window: the page in a browser stays open.
+    if let Some(has) = request.headers().get("x-owo-unsaved") {
+        app.updater.window_has_text(has == "yes");
+    }
     next.run(request).await
 }
 

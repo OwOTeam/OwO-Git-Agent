@@ -2477,6 +2477,7 @@
   "update.stale": "Updated to {{version}}. Save what you typed here, then reload",
   "update.stale_button": "Reload",
   "error.update_not_possible": "It cannot be installed by itself on this computer. Please download it.",
+  "error.service_busy": "The program is running and in the middle of something",
   "error.no_update": "There is no new version",
   "error.update_unreachable": "GitHub cannot be reached to look for or download a new version.",
   "error.update_failed": "GitHub did not offer a usable new version",

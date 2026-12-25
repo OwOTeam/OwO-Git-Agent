@@ -386,6 +386,7 @@ async function useProgram(api: Client, outside: Outside) {
   expect((await api.call('get', '/update')).data.told).toBe(true);
   expect((await api.call('post', '/update/install')).data.code).toMatch(/_update_not_possible$/);
   await api.call('delete', '/update/install');
+  expect((await api.call('get', '/unfinished')).data).toEqual({ reasons: [] });
   expect((await api.call('get', '/autostart')).data).toEqual({ available: false, on: false });
   expect((await api.call('put', '/autostart', {}, { on: true })).status).toBeGreaterThanOrEqual(400);
 }

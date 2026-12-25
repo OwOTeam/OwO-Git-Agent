@@ -11756,6 +11756,47 @@
     }
    }
   },
+  "/unfinished": {
+   "get": {
+    "summary": "What ending the service now would break off. `install` asks before it replaces a program that runs",
+    "operationId": "getUnfinished",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "reasons"
+         ],
+         "properties": {
+          "reasons": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "git",
+             "answers",
+             "tasks",
+             "terminals",
+             "text"
+            ]
+           },
+           "description": "`text`: the desktop window has text that is not saved"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/autostart": {
    "get": {
     "summary": "Whether the program starts when the user signs in to the computer",
