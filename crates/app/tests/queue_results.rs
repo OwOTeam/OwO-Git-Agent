@@ -98,7 +98,9 @@ fn whoever_waited_for_the_same_takes_over_its_result() {
     let first = start();
     world.wait("it does not run", || world.times() == 1);
     let second = start();
-    world.wait("it does not wait", || world.list().contains("next"));
+    world.wait("it does not wait", || {
+        world.list().contains("waits for 1 other")
+    });
     // It does not even wait for its turn.
     let mut other = world.act("other", &["--importance", "blocking"], None);
     let other = other.spawn().unwrap();

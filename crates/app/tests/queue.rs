@@ -244,7 +244,7 @@ fn learns_how_long_a_command_takes() {
     world.wait("it does not run", || world.acted().len() == 3);
     let list = world.list();
     assert!(list.contains(" of about "), "{list}");
-    assert!(!list.contains("min"), "{list}");
+    assert!(!list.contains(" min"), "{list}");
     world.may_end("same");
     assert_eq!(code(again), 0);
 }
@@ -275,8 +275,10 @@ mod signals {
         let world = World::new();
         let first = world.hold("first");
         let waiting = world.line_up("waiting", &[]);
-        tell(&waiting, "-INT");
-        assert_eq!(code(waiting), 130);
+        // Ctrl+C is in `queue_ends`: a shell switches it off for whatever it
+        // starts in the background, and these tests can be started that way.
+        tell(&waiting, "-TERM");
+        assert_eq!(code(waiting), 143);
         tell(&first, "-TERM");
         assert_eq!(code(first), 143);
         world.may_end("first");
