@@ -2219,6 +2219,8 @@
   "rehearse.deleted": "{{count}} are deleted",
   "rehearse.gone_one": "{{count}} commit is no longer on any branch, a backup is kept",
   "rehearse.gone": "{{count}} commits are no longer on any branch, a backup is kept",
+  "rehearse.gone_there_one": "{{count}} commit is no longer on the remote",
+  "rehearse.gone_there": "{{count}} commits are no longer on the remote",
   "rehearse.nothing": "Nothing will change.",
   "rehearse.conflicts_one": "Conflict in {{files}}. Git stops there until it is resolved.",
   "rehearse.conflicts": "Conflicts in {{count}} files: {{files}}. Git stops there until they are resolved.",

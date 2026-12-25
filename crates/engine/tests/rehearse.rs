@@ -4,6 +4,7 @@
 mod common;
 
 use common::TestRepo;
+use owo_git_domain::git_command::Operation;
 use owo_git_domain::rehearsal::{Dot, Picture, Rehearsal};
 use owo_git_engine::git::Wish;
 
@@ -320,4 +321,57 @@ async fn understands_where_a_command_works() {
     assert_eq!(repo.engine().rehearse_wish(&elsewhere).await.unwrap(), None);
     let failing = rehearse(&repo, &["merge", "nowhere"]).await;
     assert!(failing.fails.unwrap().contains("nowhere"));
+}
+
+#[tokio::test]
+async fn an_agreed_push_or_a_deleted_tag_leaves_the_promised_backup() {
+    let repo = TestRepo::diverged();
+    repo.with_remote();
+    let git = repo.engine();
+    let keep = async |operation, args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|&word| word.to_owned()).collect();
+        let before = git.backups().await.unwrap().len();
+        git.keep_before(operation, &args).await.unwrap();
+        let mut now = git.backups().await.unwrap();
+        now.truncate(now.len() - before);
+        now
+    };
+    let there = repo.git(&["rev-parse", "origin/topic"]).trim().to_owned();
+    // An ordinary push takes nothing away.
+    assert!(
+        keep(Operation::Push, &["push", "-u", "origin", "topic"])
+            .await
+            .is_empty()
+    );
+    for args in [
+        &["push", "--force-with-lease", "origin", "topic"][..],
+        &["push", "origin", "+HEAD:refs/heads/topic"],
+        &["push", "origin", ":topic"],
+        &["push", "--del", "origin", "topic"],
+    ] {
+        let kept = keep(Operation::Push, args).await;
+        assert_eq!(kept.len(), 1, "{args:?}");
+        assert_eq!(
+            (kept[0].branch.as_str(), &kept[0].commit),
+            ("topic", &there)
+        );
+    }
+    // A tag on a branch is no loss. One that alone leads to a commit is.
+    repo.git(&["tag", "--no-sign", "known"]);
+    repo.git(&["switch", "-q", "--detach"]);
+    repo.write("new.txt", "x\n");
+    repo.commit("feat: only on a tag");
+    repo.git(&["tag", "--no-sign", "-a", "-m", "x", "lonely"]);
+    let commit = repo.head();
+    repo.git(&["switch", "-q", "topic"]);
+    assert!(
+        keep(Operation::Tag, &["tag", "-d", "known"])
+            .await
+            .is_empty()
+    );
+    let kept = keep(Operation::Tag, &["tag", "-d", "lonely"]).await;
+    assert_eq!(
+        (kept[0].action.as_str(), &kept[0].commit),
+        ("switch", &commit)
+    );
 }

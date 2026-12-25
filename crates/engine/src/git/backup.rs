@@ -15,6 +15,15 @@ use crate::error::{EngineError, Result};
 
 const PREFIX: &str = "refs/owo-backup/";
 const KEEP: usize = 100;
+/// Options of a push that take nothing away.
+const ADDING: [&str; 6] = [
+    "-u",
+    "--set-upstream",
+    "--tags",
+    "--follow-tags",
+    "-q",
+    "-v",
+];
 /// The branch for commits that had none. The interface names it too.
 const LOOSE: &str = "recovered";
 
@@ -53,8 +62,12 @@ impl Git {
     /// to be asked about. What only adds something needs no way back.
     pub async fn keep_before(&self, operation: Operation, args: &[String]) -> Result<()> {
         use Operation::{Branch, Commit, Fetch, Push, Stage, Tag};
-        if matches!(operation, Stage | Fetch | Push | Tag) {
-            return Ok(());
+        match operation {
+            // What others have replaced on the server is not known before.
+            Stage | Fetch => return Ok(()),
+            Push => return self.keep_replaced(args).await,
+            Tag => return self.keep_tagged(args).await,
+            _ => {}
         }
         if operation == Branch {
             let named = |name: &String| args.contains(name);
@@ -69,6 +82,62 @@ impl Git {
         self.backup_unmoved().await?;
         if operation != Commit && self.head().await.is_some() {
             self.keep_for_later().await?;
+        }
+        Ok(())
+    }
+
+    /// Remote branches that a push replaces or deletes. An ordinary one only adds.
+    async fn keep_replaced(&self, args: &[String]) -> Result<()> {
+        // Git takes `--del` for `--delete`, so what is harmless is listed.
+        let adds =
+            |word: &String| ADDING.contains(&word.as_str()) || !word.starts_with(['-', '+', ':']);
+        if args.iter().all(adds) {
+            return Ok(());
+        }
+        let target = |word: &str| -> String {
+            let word = word.rsplit(':').next().unwrap_or_default();
+            let word = word.trim_start_matches('+');
+            word.trim_start_matches("refs/heads/").to_owned()
+        };
+        let targets: Vec<String> = args.iter().map(|word| target(word)).collect();
+        let mut found = false;
+        for branch in self.branches().await? {
+            let Some((_, name)) = branch.name.split_once('/').filter(|_| branch.remote) else {
+                continue;
+            };
+            if targets.iter().any(|target| target == name) {
+                self.store_backup("push", name, &branch.head).await?;
+                found = true;
+            }
+        }
+        if found {
+            Ok(())
+        } else {
+            self.backup_upstream().await
+        }
+    }
+
+    /// Commits that only a tag leads to, before it is deleted or moved.
+    async fn keep_tagged(&self, args: &[String]) -> Result<()> {
+        for tag in self.tags().await? {
+            if !args.contains(&tag.name) {
+                continue;
+            }
+            // A tag can also mark a file, which is no commit to go back to.
+            let Ok(commit) = self.resolve(&format!("refs/tags/{}", tag.name)).await else {
+                continue;
+            };
+            let only_here = [
+                "rev-list",
+                "-1",
+                &commit,
+                "--not",
+                "--branches",
+                "--remotes",
+            ];
+            if !self.line(&only_here).await?.is_empty() {
+                self.store_backup("switch", "", &commit).await?;
+            }
         }
         Ok(())
     }

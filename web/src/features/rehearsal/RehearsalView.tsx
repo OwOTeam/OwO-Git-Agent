@@ -35,7 +35,7 @@ export function RehearsalView({ step, agent, busy, onAnswer }: Props) {
     <>
       <pre className={names.raw}>{command}</pre>
       {rehearsal?.secrets && <Secrets traces={rehearsal.secrets} />}
-      {rehearsal && <Facts rehearsal={rehearsal} />}
+      {rehearsal && <Facts rehearsal={rehearsal} fetches={operation === 'fetch'} />}
       {hasPictures(rehearsal) && <Pictures rehearsal={rehearsal!} live={open} />}
     </>
   );

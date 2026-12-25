@@ -2219,6 +2219,8 @@
   "rehearse.deleted": "删除 {{count}} 个",
   "rehearse.gone_one": "{{count}} 个提交不再属于任何分支，会留备份",
   "rehearse.gone": "{{count}} 个提交不再属于任何分支，会留备份",
+  "rehearse.gone_there_one": "{{count}} 个提交在远程上已经没有了",
+  "rehearse.gone_there": "{{count}} 个提交在远程上已经没有了",
   "rehearse.nothing": "不会有任何变化。",
   "rehearse.conflicts_one": "{{files}} 会冲突，Git 会停在那里等解决。",
   "rehearse.conflicts": "{{count}} 个文件会冲突：{{files}}。Git 会停在那里等解决。",

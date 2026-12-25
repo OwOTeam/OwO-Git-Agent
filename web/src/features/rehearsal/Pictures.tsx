@@ -16,8 +16,16 @@ const LOOK = 1200;
 export const hasPictures = (rehearsal?: Rehearsal | null): boolean =>
   Boolean(rehearsal && !rehearsal.unknown && !isStill(rehearsal));
 
-/** What it means in words. `quiet` leaves out that nothing changes, because not everything can be drawn. */
-export function Facts({ rehearsal, quiet = false }: { rehearsal: Rehearsal; quiet?: boolean }) {
+interface FactsProps {
+  rehearsal: Rehearsal;
+  /** Leaves out that nothing changes, because not everything can be drawn. */
+  quiet?: boolean;
+  /** A fetch only sees what others have replaced, and keeps nothing. */
+  fetches?: boolean;
+}
+
+/** What it means in words. */
+export function Facts({ rehearsal, quiet = false, fetches = false }: FactsProps) {
   const { t } = useI18n();
   const { Note, names } = useKit();
   const { conflicts, fails, unknown, files, after } = rehearsal;
@@ -26,7 +34,7 @@ export function Facts({ rehearsal, quiet = false }: { rehearsal: Rehearsal; quie
   const facts = [
     files.length > 0 && t('rehearse.files', { count: files.length }),
     deleted > 0 && t('rehearse.deleted', { count: deleted }),
-    gone.length > 0 && t('rehearse.gone', { count: gone.length }),
+    gone.length > 0 && t(fetches ? 'rehearse.gone_there' : 'rehearse.gone', { count: gone.length }),
     unstashed && t('rehearse.stash_gone'),
     !quiet && !unknown && !fails && !files.length && !gone.length && isStill(rehearsal) && t('rehearse.nothing'),
   ].filter(Boolean);
