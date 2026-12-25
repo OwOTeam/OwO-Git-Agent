@@ -93,6 +93,27 @@ test('files move from staged into the commit, and a refusal changes nothing', as
   expect(repo.git('log', '-1', '--format=%s')).toBe('feat: new');
 });
 
+test('a file keeps its look while it leaves the picture', async ({ page, world }) => {
+  const repo = await start(page, world);
+  repo.write('left.txt', 'new\n');
+  await wish(page, 'git stash push --include-untracked');
+  await expect(page.locator('.stage-files').first()).toBeVisible();
+  await expect(page.locator('.flip-ghost')).toHaveCount(0);
+  const looks = page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        new MutationObserver((records) => {
+          for (const node of records.flatMap((record) => [...record.addedNodes])) {
+            const leaves = node instanceof HTMLElement && node.classList.contains('flip-ghost');
+            if (leaves && node.textContent!.includes('left.txt')) resolve(getComputedStyle(node).display);
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+      }),
+  );
+  await page.getByRole('button', { name: 'Play again' }).click();
+  expect(await looks).toBe('flex');
+});
+
 test('a commit with a password in it is asked about, also without previews', async ({ page, world, ui }) => {
   const repo = await start(page, world);
   const settings = await call(page, 'GET', '/settings');

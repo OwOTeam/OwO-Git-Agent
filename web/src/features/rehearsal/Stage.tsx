@@ -110,7 +110,7 @@ function Files({ title, files, count, goes }: { title: string; files: TouchedFil
       <h4>{title}</h4>
       <ul>
         {files.slice(0, MOST_FILES).map((file) => (
-          <li key={file.path} data-key={`file ${file.path}`} data-goes={goes} title={file.path}>
+          <li key={file.path} className="stage-file" data-key={`file ${file.path}`} data-goes={goes} title={file.path}>
             <FileText size={14} aria-hidden />
             <span>{file.path.split('/').at(-1)}</span>
             <span className={names.mono}>{file.kind}</span>

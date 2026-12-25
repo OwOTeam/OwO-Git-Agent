@@ -20,9 +20,10 @@
 .stage-frame { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; overflow: hidden; padding: 12px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); }
 .stage-files, .stage-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
 .stage-files ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.stage-files li, .flip-ghost.flip-ghost[data-goes] { display: flex; gap: 6px; align-items: center; min-width: 0; padding: 2px 8px; border-radius: var(--p-radius-small); background: var(--p-fill); font-size: var(--p-small); list-style: none; }
-.stage-files li svg { flex: none; }
-.stage-files li span:nth-child(2) { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
+/* Also while it flies, outside of its list */
+.stage-file { display: flex; gap: 6px; align-items: center; min-width: 0; padding: 2px 8px; border-radius: var(--p-radius-small); background: var(--p-fill); font-size: var(--p-small); list-style: none; }
+.stage-file svg { flex: none; }
+.stage-file span:nth-child(2) { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
 .stage-files p { margin: 0; }
 
 .stage-rows { position: relative; min-width: 0; }
