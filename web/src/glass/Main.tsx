@@ -153,6 +153,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
             project: edited?.name ?? '',
           }}
           bar={panel === 'settings' && <SettingsTabs />}
+          saves={panel !== 'settings'}
           onClose={closePanel}
           fallback={toggle}
         >

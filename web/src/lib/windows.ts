@@ -8,6 +8,15 @@ const change = (next: HTMLDialogElement[]) => {
   for (const listener of listeners) listener();
 };
 
+/** Where the page begins: below the strip of a window of its own, or at the top. */
+export const pageTop = () => document.getElementById('root')!.getBoundingClientRect().top;
+
+/** A menu or the list of a select field is open. The next click or Escape only closes that. */
+export const listIsOpen = () =>
+  document.querySelector('.context-menu:popover-open') !== null ||
+  // Only browsers that know `:open` let the page draw such a list.
+  (CSS.supports('selector(:open)') && document.querySelector('select:open') !== null);
+
 /** Shows a dialog above everything else. The answer closes it again. */
 export function showWindow(dialog: HTMLDialogElement): () => void {
   if (!dialog.open) dialog.showModal();

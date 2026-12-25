@@ -13,6 +13,7 @@ export function LogoAlert({ question }: { question: LogoQuestion }) {
   return (
     <Window
       title={t('logo.question', { project: project.name })}
+      stays
       onClose={close}
       footer={
         <>

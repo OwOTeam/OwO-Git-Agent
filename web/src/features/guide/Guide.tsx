@@ -54,6 +54,7 @@ function Page({
   return (
     <Window
       title={title}
+      stays
       onClose={finish}
       footer={
         <>

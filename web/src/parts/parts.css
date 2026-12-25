@@ -80,7 +80,7 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 [data-marquee] { text-overflow: clip !important; }
 
 /* Right click. The look of `.menu` comes from each interface. */
-.context-menu.context-menu { position: fixed; inset: auto; display: grid; width: max-content; min-width: 200px; max-width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; border: 0; color: var(--p-ink); overflow: auto; }
+.context-menu.context-menu { position: fixed; inset: auto; display: grid; width: max-content; min-width: 200px; max-width: min(380px, calc(100vw - 16px)); max-height: calc(var(--page-height) - 16px); margin: 0; border: 0; color: var(--p-ink); overflow: auto; }
 .context-menu:not(:popover-open) { display: none !important; }
 .context-menu:focus { outline: 0; }
 .context-menu__title { margin: 0; padding: 4px 12px 6px; color: var(--p-muted); font-size: var(--p-small); overflow-wrap: anywhere; }
@@ -94,7 +94,7 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* More about a link, while the mouse is on it. Each interface gives it a ground. */
 .hover-card__area { display: inline-flex; flex: none; }
-.hover-card { position: fixed; inset: auto; width: max-content; min-width: 260px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; border: 0; color: var(--p-ink); overflow: auto; animation: hover-card var(--p-time); }
+.hover-card { position: fixed; inset: auto; width: max-content; min-width: 260px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(var(--page-height) - 16px); margin: 0; border: 0; color: var(--p-ink); overflow: auto; animation: hover-card var(--p-time); }
 @keyframes hover-card { from { opacity: 0; transform: translateY(-4px); } }
 
 /* An address or a folder with a button to copy it (features/Address.tsx) */
@@ -173,6 +173,8 @@ a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13
    What is fixed in the page stays inside of `#root`. Questions lie on top of
    everything, so they keep away from the strip themselves. */
 html[data-desktop] { --titlebar: 36px; }
+/* How high the page is. `dvh` is the whole window with the strip, so nothing else may count with it. */
+:root { --page-height: calc(100dvh - var(--titlebar, 0px)); }
 html[data-desktop] #root { position: fixed; inset: var(--titlebar) 0 0; height: auto; contain: layout; }
 html[data-desktop] :is(.app, .shell) { height: 100%; }
 html[data-desktop] .full { min-height: 100%; }

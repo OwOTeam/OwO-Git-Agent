@@ -21,6 +21,13 @@ async function badlyPlaced(page: Page) {
       const box = element.getBoundingClientRect();
       return !scrolls(element) && (box.right > innerWidth + 1 || box.left < -1);
     });
+    // Questions, menus and cards lie on top of everything, but not on the strip
+    // that moves the window, and they end where the window ends.
+    const strip = document.querySelector('.winbar')?.getBoundingClientRect().bottom ?? 0;
+    const tooHigh = [...document.querySelectorAll('dialog:modal, [popover]:popover-open')].filter((element) => {
+      const box = element.getBoundingClientRect();
+      return box.top < strip - 1 || box.bottom > innerHeight + 1;
+    });
     // Text that is meant to end in "…" says so in its style.
     const cut = visible.filter(
       (element) =>
@@ -68,6 +75,9 @@ async function badlyPlaced(page: Page) {
     const sideways = [...document.querySelectorAll('.pane, .sheet-b, .window-b, .split__list, .content, .dialog__body')].filter(
       (element) => element.checkVisibility() && element.scrollWidth > element.clientWidth + 1,
     );
+    // The page itself never scrolls, only parts of it.
+    const root = document.documentElement;
+    const longer = root.scrollHeight > innerHeight ? [root] : [];
     // Buttons along the top have one line of text, however narrow it gets.
     const wrapped = [...document.querySelectorAll('.top button span, .topbar button span')].filter(
       (element) => element.getClientRects().length > 1,
@@ -93,7 +103,7 @@ async function badlyPlaced(page: Page) {
       element.style.overflow = before;
       return spills(element);
     });
-    return [...outside, ...cut, ...words, ...squeezed, ...pushed, ...sideways, ...wrapped, ...spilling].map(
+    return [...outside, ...tooHigh, ...cut, ...words, ...squeezed, ...pushed, ...sideways, ...longer, ...wrapped, ...spilling].map(
       ({ clientWidth, scrollWidth, clientHeight, scrollHeight, outerHTML }) =>
         `${clientWidth}/${scrollWidth} x ${clientHeight}/${scrollHeight} ${outerHTML.slice(0, 140)}`,
     );

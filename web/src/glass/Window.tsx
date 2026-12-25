@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
-import { showWindow } from '../lib/windows';
+import { useModal } from '../parts/useModal';
 import { IconBtn } from './kit';
 
 interface Props {
@@ -9,35 +9,23 @@ interface Props {
   wide?: boolean;
   /** Room for two short columns. */
   middle?: boolean;
+  /** A click beside it does not close it: it warns, came up by itself, or is at work. */
+  stays?: boolean;
   onClose: () => void;
   footer?: ReactNode;
   children: ReactNode;
 }
 
 /** In the middle of the screen. The head and the buttons stay, the rest scrolls. */
-export function Window({ title, wide, middle, onClose, footer, children }: Props) {
+export function Window({ title, wide, middle, stays, onClose, footer, children }: Props) {
   const { t } = useI18n();
-  const element = useRef<HTMLDialogElement>(null);
+  const modal = useModal({ onClose, stays, saves: Boolean(footer) });
   const heading = useId();
-  useEffect(() => {
-    const dialog = element.current!;
-    const before = document.activeElement;
-    const close = showWindow(dialog);
-    (dialog.querySelector<HTMLElement>('[data-focus]') ?? dialog.querySelector<HTMLElement>('h2'))?.focus();
-    return () => {
-      close();
-      if (before instanceof HTMLElement) before.focus();
-    };
-  }, []);
   return (
     <dialog
-      ref={element}
+      {...modal}
       className={`alert window glass thick raised ${wide ? 'wide-window' : middle ? 'middle-window' : ''}`}
       aria-labelledby={heading}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
     >
       <header className="window-h">
         <h2 id={heading} tabIndex={-1}>

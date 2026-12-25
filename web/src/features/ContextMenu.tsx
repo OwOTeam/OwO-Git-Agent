@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { pageTop } from '../lib/windows';
 import { useMenu, type OpenMenu } from '../logic/menu';
 import { useKit } from '../parts/kit';
 
@@ -23,7 +24,7 @@ function Opened({ menu, onClose }: { menu: OpenMenu; onClose: () => void }) {
     // It opens to the other side where there is no room, as menus do.
     const left = menu.x + width + MARGIN > innerWidth ? menu.x - width : menu.x;
     const top = menu.y + height + MARGIN > innerHeight ? innerHeight - height - MARGIN : menu.y;
-    setPlace({ left: Math.max(MARGIN, left), top: Math.max(MARGIN, top) });
+    setPlace({ left: Math.max(MARGIN, left), top: Math.max(pageTop() + MARGIN, top) });
   }, [menu]);
   useEffect(() => {
     const before = document.activeElement;

@@ -11,6 +11,8 @@
 .guide-checks__text { display: grid; flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .tour { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--p-ink); overflow: hidden; }
 .tour::backdrop { background: none; }
+/* The strip that moves the window stays free and bright. */
+html[data-desktop] .tour { height: auto; clip-path: inset(0); }
 /* The shadow darkens everything except the place itself. */
 .tour__light { position: fixed; border-radius: var(--p-radius); box-shadow: 0 0 0 3px var(--p-accent), 0 0 0 200vmax var(--p-shade); transition: left var(--p-time), top var(--p-time), width var(--p-time), height var(--p-time); }
 .tour__card { position: fixed; display: grid; gap: var(--p-gap); width: min(400px, calc(100vw - 24px)); padding: 20px; border-radius: var(--p-radius-float); background: var(--p-field); box-shadow: var(--p-shadow); }

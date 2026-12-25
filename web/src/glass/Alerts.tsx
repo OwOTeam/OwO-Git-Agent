@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
-import { showWindow } from '../lib/windows';
 import { useShell } from '../logic/shell';
 import { QuestionBody } from '../features/QuestionBody';
 import { hasPictures } from '../features/rehearsal/Pictures';
 import { useQuestion } from '../logic/question';
+import { useModal } from '../parts/useModal';
 import type { Shell } from '../logic/shell';
 import { Btn } from './kit';
 import { Window } from './Window';
@@ -95,6 +95,7 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
       <Window
         title={question.title}
         middle={hasPictures(question.forecast.rehearsal)}
+        stays={question.danger}
         onClose={state.cancel}
         footer={buttons}
       >
@@ -102,36 +103,25 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
       </Window>
     );
   return (
-    <Alert title={question.title} onCancel={state.cancel}>
+    <Alert title={question.title} stays={question.danger} onCancel={state.cancel}>
       {form(<div className="choices">{buttons}</div>)}
     </Alert>
   );
 }
 
-export function Alert({ title, onCancel, children }: { title: string; onCancel: () => void; children: ReactNode }) {
-  const element = useRef<HTMLDialogElement>(null);
+interface AlertProps {
+  title: string;
+  stays?: boolean;
+  onCancel: () => void;
+  children: ReactNode;
+}
+
+export function Alert({ title, stays, onCancel, children }: AlertProps) {
   const heading = useId();
-  useEffect(() => {
-    const dialog = element.current!;
-    const before = document.activeElement;
-    const close = showWindow(dialog);
-    // The safe answer has the focus, so that Return cannot do harm.
-    dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
-    return () => {
-      close();
-      if (before instanceof HTMLElement) before.focus();
-    };
-  }, []);
+  // The safe answer has the focus, so that Return cannot do harm.
+  const modal = useModal({ onClose: onCancel, stays, saves: true });
   return (
-    <dialog
-      ref={element}
-      className="alert glass thick raised"
-      aria-labelledby={heading}
-      onCancel={(event) => {
-        event.preventDefault();
-        onCancel();
-      }}
-    >
+    <dialog {...modal} className="alert glass thick raised" aria-labelledby={heading}>
       <div>
         <h2 id={heading}>{title}</h2>
         {children}

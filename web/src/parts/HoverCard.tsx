@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { pageTop } from '../lib/windows';
 
 const MARGIN = 8;
 /** Milliseconds. Passing over it opens nothing, and there is time to reach the card. */
@@ -33,7 +34,7 @@ export function HoverCard({ link, label, children }: { link: ReactNode; label: s
     const { left, top, bottom } = area.current!.getBoundingClientRect();
     const below = bottom + MARGIN + box.offsetHeight + MARGIN <= innerHeight;
     box.style.left = `${Math.max(MARGIN, Math.min(left, innerWidth - box.offsetWidth - MARGIN))}px`;
-    box.style.top = `${Math.max(MARGIN, below ? bottom + MARGIN : top - MARGIN - box.offsetHeight)}px`;
+    box.style.top = `${Math.max(pageTop() + MARGIN, below ? bottom + MARGIN : top - MARGIN - box.offsetHeight)}px`;
     const close = (event: Event) => {
       const target = event.target;
       // Text that runs through scrolls, too, and nobody moved anything.

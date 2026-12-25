@@ -1,8 +1,8 @@
 import { EqualApproximately, Loader2, PlugZap, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../../api/client';
 import { useI18n } from '../../i18n';
-import { showWindow } from '../../lib/windows';
+import { useModal } from '../../parts/useModal';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
@@ -35,38 +35,18 @@ interface DialogProps {
   title: string;
   onClose: () => void;
   size?: 'small' | 'medium' | 'wide' | 'large';
+  /** A click beside it does not close it: it warns, came up by itself, or is at work. */
+  stays?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-/** The browser keeps the focus inside, closes on Escape and gives it back. */
-export function Dialog({ title, onClose, size = 'medium', footer, children }: DialogProps) {
+export function Dialog({ title, onClose, size = 'medium', stays, footer, children }: DialogProps) {
   const { t } = useI18n();
-  const element = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  useEffect(() => {
-    const dialog = element.current!;
-    const before = document.activeElement;
-    const close = showWindow(dialog);
-    // React's `autoFocus` runs before the dialog is open and has no effect.
-    dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
-    return () => {
-      close();
-      if (before instanceof HTMLElement) before.focus();
-    };
-  }, []);
+  const modal = useModal({ onClose, stays, saves: Boolean(footer) });
   return (
-    <dialog
-      ref={element}
-      className={`dialog dialog--${size}`}
-      aria-labelledby={heading}
-      onCancel={(event) => {
-        event.preventDefault();
-        // Another dialog in this one closes only itself.
-        if (event.target !== event.currentTarget) return;
-        onClose();
-      }}
-    >
+    <dialog {...modal} className={`dialog dialog--${size}`} aria-labelledby={heading}>
       <header className="dialog__header">
         <h2 id={heading}>{title}</h2>
         <IconButton icon={X} label={t('common.close')} onClick={onClose} />

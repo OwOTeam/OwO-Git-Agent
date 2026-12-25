@@ -51,6 +51,7 @@ function RewriteWindow({ project, selected, skipped = 0, onUse, onClose }: Windo
     <Window
       wide
       title={t('rewrite.title', { file: selected.path.split('/').at(-1)! })}
+      stays={running || result !== null}
       onClose={onClose}
       footer={
         result && (

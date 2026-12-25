@@ -24,6 +24,7 @@ export function Secrets({ project, before, first, answer }: Props) {
     <Window
       title={state.clean ? action : t(push ? 'secrets.title_push' : 'secrets.title_commit')}
       wide
+      stays
       onClose={state.cancel}
       footer={
         <>

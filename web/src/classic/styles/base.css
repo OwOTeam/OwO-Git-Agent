@@ -313,7 +313,7 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
 /* Dialogs */
 .dialog {
   width: min(560px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
+  max-height: calc(var(--page-height) - 24px);
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);

@@ -19,6 +19,7 @@ export function Tidy({ project, onClose }: { project: Project; onClose: () => vo
     <Window
       title={t('git.tidy')}
       wide
+      stays={tidy.changed}
       onClose={onClose}
       footer={
         rows.length > 0 && (

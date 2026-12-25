@@ -83,6 +83,7 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
     <Dialog
       title={question.title}
       size={hasPictures(question.forecast?.rehearsal) ? 'wide' : question.forecast ? 'medium' : 'small'}
+      stays={question.danger}
       onClose={state.cancel}
       footer={
         <>

@@ -79,6 +79,7 @@ export function useTidy(project: Project, onDone: () => void) {
     reword,
     reset: start,
     problem: nothingToJoin ? t('tidy.nothing_to_join') : null,
+    changed,
     canSave: changed && !nothingToJoin,
     save,
     busy: git.busy,

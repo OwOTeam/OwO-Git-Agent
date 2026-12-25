@@ -45,7 +45,7 @@ function ChatGptWindow({ state, onClose }: { state: ChatGptState; onClose: () =>
   const { account, busy, models } = state;
   const data = account.data!;
   return (
-    <Window title="ChatGPT" onClose={onClose}>
+    <Window title="ChatGPT" stays={Boolean(data.url)} onClose={onClose}>
       <p>{t('chatgpt.text')}</p>
       {data.error && !data.url && (
         <div role="alert">

@@ -12,6 +12,7 @@ export function LogoDialog({ question }: { question: LogoQuestion }) {
   return (
     <Dialog
       title={t('logo.question', { project: project.name })}
+      stays
       onClose={close}
       footer={
         <>

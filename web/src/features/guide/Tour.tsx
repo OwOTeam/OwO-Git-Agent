@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
+import { pageTop } from '../../lib/windows';
 import { useKit } from '../../parts/kit';
 
 interface Stop {
@@ -89,12 +90,12 @@ export function Tour({ onDone, onSkip }: { onDone: () => void; onSkip: () => voi
     const below = light.bottom + ROOM + GAP;
     const above = light.top - ROOM - GAP - height;
     if (below + height <= innerHeight - GAP) setPlace({ left: inside(light.left, width, innerWidth), top: below });
-    else if (above >= GAP) setPlace({ left: inside(light.left, width, innerWidth), top: above });
+    else if (above >= pageTop() + GAP) setPlace({ left: inside(light.left, width, innerWidth), top: above });
     else {
       // A tall place, such as the list of projects: beside it.
       const right = light.right + ROOM + GAP;
       const left = right + width <= innerWidth - GAP ? right : light.left - ROOM - GAP - width;
-      setPlace({ left: inside(left, width, innerWidth), top: inside(light.top, height, innerHeight) });
+      setPlace({ left: inside(left, width, innerWidth), top: Math.max(pageTop() + GAP, inside(light.top, height, innerHeight)) });
     }
   }, [light?.left, light?.top, light?.width, light?.height, at]);
 

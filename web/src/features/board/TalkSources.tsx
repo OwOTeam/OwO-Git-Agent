@@ -62,6 +62,7 @@ export function TalkConsent({ onClose }: { onClose: () => void }) {
   return (
     <Window
       title={t('sources.ask')}
+      stays
       onClose={onClose}
       footer={
         <>

@@ -1,6 +1,8 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../i18n';
+import { guard } from '../lib/beside';
+import { listIsOpen } from '../lib/windows';
 import { land } from './focus';
 import { IconBtn } from './kit';
 import { measureOnce } from './motion';
@@ -11,6 +13,8 @@ interface Props<T extends string> {
   titles: Record<T, string>;
   /** Between the title and the part that scrolls. */
   bar?: ReactNode;
+  /** Has a button that saves. Without one, choices are in effect at once. */
+  saves: boolean;
   onClose: () => void;
   /** Gets the focus if the button that opened the panel is gone. */
   fallback: RefObject<HTMLElement | null>;
@@ -18,10 +22,14 @@ interface Props<T extends string> {
 }
 
 /** Comes down from the top and goes back up. Only one at a time. */
-export function Sheet<T extends string>({ open, titles, bar, onClose, fallback, children }: Props<T>) {
+export function Sheet<T extends string>({ open, titles, bar, saves, onClose, fallback, children }: Props<T>) {
   const { t } = useI18n();
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);
+  const sheet = useRef<HTMLElement>(null);
+  const guarded = useRef<ReturnType<typeof guard> | null>(null);
+  /** The press on the veil was meant for the panel, not for a list that was open. */
+  const meant = useRef(false);
   // While it moves away, the panel still shows what it showed.
   const [last, setLast] = useState<{ title: string; bar: ReactNode; children: ReactNode } | null>(null);
   const now = open ? { title: titles[open], bar, children } : null;
@@ -34,9 +42,11 @@ export function Sheet<T extends string>({ open, titles, bar, onClose, fallback, 
   useEffect(() => {
     if (!open) return;
     opener.current = document.activeElement;
+    const watched = (guarded.current = guard(sheet.current!));
     heading.current?.focus({ preventScroll: true });
     measureOnce();
     return () => {
+      watched.stop();
       requestAnimationFrame(() => land([opener.current, fallback.current], true));
     };
   }, [open, fallback]);
@@ -44,8 +54,8 @@ export function Sheet<T extends string>({ open, titles, bar, onClose, fallback, 
   useEffect(() => {
     if (!open) return;
     const listen = (event: KeyboardEvent) => {
-      // Escape in a question on top answers only that question.
-      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) onClose();
+      // Escape in a question or a list on top closes only that.
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !listIsOpen()) onClose();
     };
     addEventListener('keydown', listen);
     return () => removeEventListener('keydown', listen);
@@ -53,8 +63,18 @@ export function Sheet<T extends string>({ open, titles, bar, onClose, fallback, 
 
   return (
     <>
-      <div className="veil" hidden={!open} onClick={onClose} />
+      <div
+        className="veil"
+        hidden={!open}
+        onPointerDownCapture={() => {
+          meant.current = !listIsOpen();
+        }}
+        onClick={() => {
+          if (meant.current) guarded.current?.leave({ onClose, saves });
+        }}
+      />
       <section
+        ref={sheet}
         className="sheet glass thick raised"
         role="dialog"
         aria-modal="true"

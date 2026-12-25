@@ -1,9 +1,9 @@
 import { Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { filterProjects } from '../lib/filter';
-import { showWindow } from '../lib/windows';
+import { useModal } from '../parts/useModal';
 import { Icon } from './kit';
 
 interface Props {
@@ -15,21 +15,11 @@ interface Props {
 /** Type a few letters and press Return, as in Spotlight. */
 export function Spot({ projects, onSelect, onClose }: Props) {
   const { t } = useI18n();
-  const element = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const hits = filterProjects(projects, query).slice(0, 12);
   const active = Math.min(index, hits.length - 1);
-  useEffect(() => {
-    const dialog = element.current!;
-    const before = document.activeElement;
-    const close = showWindow(dialog);
-    dialog.querySelector('input')?.focus();
-    return () => {
-      close();
-      if (before instanceof HTMLElement) before.focus();
-    };
-  }, []);
+  const modal = useModal({ onClose });
   const choose = (project: Project | undefined) => {
     if (!project) return;
     onSelect(project.id);
@@ -37,22 +27,15 @@ export function Spot({ projects, onSelect, onClose }: Props) {
   };
   return (
     <dialog
-      ref={element}
+      {...modal}
       className="spot glass thick raised"
       aria-label={t('switcher.title')}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        // Outside of the panel only the dialog element itself is hit.
-        if (event.target === event.currentTarget) onClose();
-      }}
     >
       <div>
         <div className="find">
           <Icon of={Search} />
           <input
+            data-focus
             role="combobox"
             aria-expanded
             aria-controls="spot-list"

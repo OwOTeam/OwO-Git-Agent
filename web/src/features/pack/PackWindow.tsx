@@ -20,6 +20,7 @@ export function PackWindow({ project, onClose }: Props) {
   return (
     <Window
       title={t('pack.ask')}
+      stays
       onClose={onClose}
       footer={
         <>

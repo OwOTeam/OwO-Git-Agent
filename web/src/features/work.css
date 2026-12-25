@@ -51,7 +51,7 @@
 .wiki-page__text { min-width: 0; max-width: 52rem; }
 .wiki-page__foot { padding-top: var(--v-gap-small); border-top: 1px solid var(--v-line); color: var(--v-muted); font-size: var(--v-small); }
 .wiki-page__edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-gap); }
-.wiki-page__edit > * { height: calc(100dvh - 15rem); min-height: 18rem; }
+.wiki-page__edit > * { height: calc(var(--page-height) - 15rem); min-height: 18rem; }
 .wiki-page__edit > .wiki-page__text { overflow: auto; }
 .wiki-page__sides { display: none; }
 @container wiki (max-width: 46rem) {

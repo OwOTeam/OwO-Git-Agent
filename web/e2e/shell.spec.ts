@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { check } from './checks';
+import { check, settled } from './checks';
 import { agree, call, expect, open, test, type World } from './world';
 
 /** Stands for the window of `desktop/`, and remembers what the page told it. */
@@ -107,6 +107,44 @@ test('the strip carries the title, and everything else lies below it', async ({ 
   await page.getByText('Window and messages').scrollIntoViewIfNeeded();
   await check(page, `${ui}-window-settings`);
 });
+
+for (const height of [860, 480]) {
+  test(`whatever opens leaves the strip free: ${height}px`, async ({ page, world, ui }) => {
+    await inWindow(page);
+    await page.setViewportSize({ width: 1360, height });
+    const { repo } = shared(world);
+    repo.write('a.txt', '2\n');
+    await open(page, world, [repo]);
+    const strip = await page.locator('.winbar').evaluate((bar) => bar.getBoundingClientRect().bottom);
+    /** Whatever lies on top is between the strip and the lower edge, however much is in it. */
+    const free = async (name: string) => {
+      const top = page.locator('dialog:modal, .context-menu:popover-open, .sheet:not([hidden])').last();
+      await expect(top).toBeVisible();
+      await settled(page);
+      const box = (await top.boundingBox())!;
+      expect(box.y, name).toBeGreaterThanOrEqual(strip);
+      expect(box.y + box.height, name).toBeLessThanOrEqual(height);
+      await check(page, `${ui}-strip-${name}-${height}`);
+      await page.keyboard.press('Escape');
+      await expect(top).toBeHidden();
+    };
+    await page.keyboard.press('Control+,');
+    for (const name of await page.getByRole('dialog').getByRole('tab').allTextContents()) {
+      await page.getByRole('dialog').getByRole('tab', { name, exact: true }).click();
+      await settled(page);
+      const box = (await page.getByRole('dialog').boundingBox())!;
+      expect(box.y, name).toBeGreaterThanOrEqual(strip);
+      expect(box.y + box.height, name).toBeLessThanOrEqual(height);
+    }
+    await free('settings');
+    await page.getByRole('button', { name: 'Discard changes in a.txt' }).click();
+    await free('question');
+    await page.getByRole('treeitem', { name: 'a.txt' }).click({ button: 'right' });
+    await free('menu');
+    await page.getByRole('button', { name: 'Add projects' }).first().click();
+    await free('projects');
+  });
+}
 
 test('closing is asked for once and can be changed later', async ({ page, world, ui }) => {
   await inWindow(page);

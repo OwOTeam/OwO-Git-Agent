@@ -45,6 +45,8 @@ export interface Kit {
     title: string;
     /** For something to read, such as a file. */
     wide?: boolean;
+    /** A click beside it does not close it: it warns, came up by itself, or is at work. */
+    stays?: boolean;
     onClose: () => void;
     footer?: ReactNode;
     children: ReactNode;
