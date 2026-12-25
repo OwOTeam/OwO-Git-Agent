@@ -104,6 +104,9 @@ pub struct PullDetail {
     pub check_list: Vec<Check>,
     pub talk: Vec<Comment>,
     pub earlier: u64,
+    /// People with the right to write whose last word was to agree.
+    #[serde(skip)]
+    pub approvals: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -136,6 +139,7 @@ const DETAIL: &str = "body mergeStateStatus changedFiles additions deletions \
     __typename ... on CheckRun { name status conclusion detailsUrl \
     checkSuite { workflowRun { databaseId workflow { name } } } } \
     ... on StatusContext { context state targetUrl } } } } } } } \
+    latestOpinionatedReviews(first: 100, writersOnly: true) { nodes { state } } \
     reviews(last: 30) { nodes { author { login } body state submittedAt url } }";
 
 impl GitHub {
@@ -179,7 +183,10 @@ impl GitHub {
         talk.extend(reviews.into_iter().filter(worth));
         talk.sort_by(|one, two| one.created_at.cmp(&two.created_at));
         let entry = entry(&found);
+        let opinions = &found["latestOpinionatedReviews"]["nodes"];
+        let opinions = list(opinions, |review| text(&review["state"]));
         Ok(PullDetail {
+            approvals: opinions.iter().filter(|state| *state == "APPROVED").count() as u64,
             body: text(&found["body"]),
             merge: merge_state(found["mergeStateStatus"].as_str()),
             files: number(&found["changedFiles"]),

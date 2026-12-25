@@ -27,10 +27,13 @@ export interface Target {
   remote: string;
   /** Never with a password. */
   url: string;
-  branch: string | null;
+  /** Branches that get something new there. */
+  branches: string[];
   github: boolean;
   /** Null if nobody knows. */
   public: boolean | null;
+  /** For each branch on GitHub. Empty elsewhere. */
+  rules: RulesAhead[];
 }
 
 export interface Forecast {
@@ -40,9 +43,8 @@ export interface Forecast {
   nothing: boolean;
   /** Null if the user does not want to see it for this kind of operation. */
   rehearsal: Rehearsal | null;
-  to: Target | null;
-  /** Null if this is not about a branch on GitHub. */
-  rules: RulesAhead | null;
+  /** Where something is sent. A remote can have several addresses. */
+  to: Target[];
 }
 
 /** Sent along when something is carried out. The service refuses if there is another state by then. */

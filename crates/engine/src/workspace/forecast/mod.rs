@@ -10,9 +10,12 @@ mod rules;
 use std::time::Duration;
 
 use owo_git_domain::advice::Strategy;
+use owo_git_domain::pushed::{Destination, Sent};
 use owo_git_domain::rehearsal::{Moment, Rehearsal};
 use serde::Serialize;
+use tokio::time::Instant;
 
+use goal::Goal;
 pub use goal::Target;
 pub use plan::Plan;
 pub use rules::{RulesAfter, RulesAhead, Told};
@@ -33,16 +36,22 @@ pub struct Forecast {
     pub nothing: bool,
     /// `None` if the user does not want to see it for this kind of operation.
     pub rehearsal: Option<Rehearsal>,
-    /// Where something is sent.
-    pub to: Option<Target>,
-    /// `None` if this is not about a branch on GitHub.
-    pub rules: Option<RulesAhead>,
+    /// Where something is sent. A remote can have several addresses.
+    pub to: Vec<Target>,
 }
 
 /// What came out of it.
 struct Trial {
     nothing: bool,
     rehearsal: Option<Rehearsal>,
+    sends: Option<Sends>,
+}
+
+/// What Git would send, as Git itself says. Nobody else can tell: it depends on
+/// `push.default`, `remote.pushDefault` and more, and on what is there already.
+struct Sends {
+    remote: String,
+    to: Vec<Destination>,
 }
 
 impl Trial {
@@ -50,6 +59,7 @@ impl Trial {
         Trial {
             nothing: true,
             rehearsal: None,
+            sends: None,
         }
     }
 }
@@ -75,35 +85,46 @@ impl Workspace {
             false => Some(self.locks.wait(&key).await),
         };
         let look = self.settings().rehearse.wants(plan.operation(&git).await?);
-        // If Git refuses, nobody has to wait for GitHub.
-        let beyond = async { Ok(self.beyond(&git, plan).await) };
-        let (trial, (to, rules)) = tokio::try_join!(try_out(&git, plan, &folder, look), beyond)?;
+        let trial = try_out(&git, plan, &folder, look).await?;
+        let to = match trial.nothing {
+            true => Vec::new(),
+            false => self.beyond(&git, plan, trial.sends).await,
+        };
         Ok(Forecast {
             seen: git.state().await?,
             nothing: trial.nothing,
             rehearsal: trial.rehearsal,
             to,
-            rules,
         })
     }
 
     /// Where it goes, who can see it there, and what GitHub will say to it.
-    async fn beyond(&self, git: &Git, plan: &Plan) -> (Option<Target>, Option<RulesAhead>) {
-        let Some(goal) = goal::goal(git, plan).await else {
-            return (None, None);
+    async fn beyond(&self, git: &Git, plan: &Plan, sends: Option<Sends>) -> Vec<Target> {
+        let goals: Vec<Goal> = match sends {
+            Some(Sends { remote, to }) => to
+                .into_iter()
+                .map(|there| Goal::of(&remote, there))
+                .collect(),
+            None => goal::wiki_goal(git, plan).await.into_iter().collect(),
         };
-        // At the same time, so that nobody waits twice.
-        let (public, rules) =
-            tokio::join!(self.is_public(&goal), self.rules_ahead(git, plan, &goal));
-        let pushes = matches!(plan, Plan::Push { .. });
-        let to = Target {
-            remote: goal.remote,
-            url: goal.url,
-            branch: goal.branch.filter(|_| pushes),
-            github: goal.place.is_some(),
-            public,
-        };
-        (Some(to), rules)
+        // For all of them together. One is the usual number.
+        let until = Instant::now() + PATIENCE;
+        let mut found = Vec::new();
+        for goal in goals {
+            let (public, rules) = tokio::join!(
+                self.is_public(&goal, until),
+                self.rules_ahead(git, &goal, until)
+            );
+            found.push(Target {
+                branches: goal.branches(),
+                github: goal.place.is_some(),
+                remote: goal.remote,
+                url: goal.url,
+                public,
+                rules,
+            });
+        }
+        found
     }
 }
 
@@ -138,38 +159,73 @@ async fn try_out(git: &Git, plan: &Plan, folder: &str, look: bool) -> Result<Tri
         }
         _ => {}
     }
+    match plan {
+        Plan::Push { mode } => {
+            let words = git.words_to_push(*mode).await?;
+            let (remote, _) = git.push_goal().await?;
+            return try_sending(git, remote, &[words], look).await;
+        }
+        Plan::PushTags { names, remote } => {
+            let remote = git.chosen_remote(remote.as_deref()).await?;
+            let commands = git.words_to_push_tags(names, Some(&remote)).await?;
+            return try_sending(git, remote, &commands, look).await;
+        }
+        Plan::DeleteRemoteBranch { name } => {
+            let (words, _, _) = git.words_to_delete(name).await?;
+            let remote = words.get(1).cloned().unwrap_or_default();
+            return try_sending(git, remote, &[words], look).await;
+        }
+        _ => {}
+    }
     if !look {
         return Ok(Trial {
             nothing: false,
             rehearsal: None,
+            sends: None,
         });
     }
     let before = git.moment().await?;
-    let commands = match plan {
-        Plan::Push { mode } => vec![git.words_to_push(*mode).await?],
-        Plan::PushTags { names, remote } => {
-            git.words_to_push_tags(names, remote.as_deref()).await?
-        }
-        Plan::DeleteRemoteBranch { name } => vec![git.words_to_delete(name).await?.0],
+    match plan {
         Plan::Prune { name } => {
             let words = ["--prune", name].map(str::to_owned);
-            return fetched(git, &words, None, &before).await;
+            fetched(git, &words, None, &before).await
         }
         Plan::FetchTags { names, remote } => {
             let (words, input) = git.words_to_fetch_tags(names, remote.as_deref()).await?;
-            return fetched(git, &words, Some(&input), &before).await;
+            fetched(git, &words, Some(&input), &before).await
         }
-        _ => return in_copy(git, plan, folder, publishes, &before).await,
-    };
-    let (mut after, mut sends) = (before.clone(), false);
-    for words in &commands {
-        let sent;
-        (after, sent) = git.try_push(words, &after).await?;
-        sends |= sent;
+        _ => in_copy(git, plan, folder, publishes, &before).await,
     }
+}
+
+/// Also without a preview, because the question says where it goes.
+async fn try_sending(
+    git: &Git,
+    remote: String,
+    commands: &[Vec<String>],
+    look: bool,
+) -> Result<Trial> {
+    let mut to: Vec<Destination> = Vec::new();
+    for words in commands {
+        for there in git.try_push(words).await? {
+            match to.iter_mut().find(|known| known.url == there.url) {
+                Some(known) => known.refs.extend(there.refs),
+                None => to.push(there),
+            }
+        }
+    }
+    let rehearsal = match look {
+        true => {
+            let before = git.moment().await?;
+            let after = git.after_push(&before, Some(&remote), &to).await;
+            Some(git.compare_moments(&before, &after).await?)
+        }
+        false => None,
+    };
     Ok(Trial {
-        nothing: !sends,
-        rehearsal: Some(git.compare_moments(&before, &after).await?),
+        nothing: !to.iter().flat_map(|there| &there.refs).any(Sent::changes),
+        rehearsal,
+        sends: Some(Sends { remote, to }),
     })
 }
 
@@ -183,6 +239,7 @@ async fn fetched(
     Ok(Trial {
         nothing: after == *before,
         rehearsal: Some(git.compare_moments(before, &after).await?),
+        sends: None,
     })
 }
 
@@ -196,6 +253,7 @@ async fn in_copy(
     let unknown = |why: &str| Trial {
         nothing: false,
         rehearsal: Some(Git::still(before, Some(why))),
+        sends: None,
     };
     if !git.goes_on_quietly().await? {
         return Ok(unknown("starts_programs"));
@@ -223,6 +281,7 @@ async fn in_copy(
         // The signature is new, although the tag stays where it is.
         nothing: same && !matches!(plan, Plan::SignTag { .. }),
         rehearsal: Some(rehearsal),
+        sends: None,
     })
 }
 

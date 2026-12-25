@@ -141,25 +141,6 @@ pub struct Touched {
     pub path: String,
 }
 
-/// Reads what `git push --porcelain` says about tags, in lines such as
-/// `*\trefs/tags/v1:refs/tags/v1\t[new tag]`.
-pub fn sent_tags(told: &str) -> Vec<Touched> {
-    let read = |line: &str| {
-        let mut fields = line.split('\t');
-        let kind = match fields.next()? {
-            "*" => 'A',
-            "+" | " " => 'M',
-            "-" => 'D',
-            // It is there already, or the remote refuses it.
-            _ => return None,
-        };
-        let (_, to) = fields.next()?.split_once(':')?;
-        let path = to.strip_prefix("refs/tags/")?.to_owned();
-        Some(Touched { kind, path })
-    };
-    told.lines().filter_map(read).collect()
-}
-
 /// Names whose commit is another one, new, or gone.
 pub fn moved(before: &Moment, after: &Moment) -> HashSet<String> {
     let place = |moment: &Moment| -> HashMap<String, String> {
@@ -339,18 +320,5 @@ mod tests {
         ];
         let (_, new) = draw(&before, &after, &commits);
         assert_eq!(new.dots[0].from, None);
-    }
-
-    #[test]
-    fn says_what_happens_to_tags() {
-        let told = "To /srv/shop.git\n \trefs/heads/main:refs/heads/main\ta..b\n\
-                    *\trefs/tags/v1:refs/tags/v1\t[new tag]\n\
-                    +\trefs/tags/v2:refs/tags/v2\ta...b (forced update)\n\
-                    -\t:refs/tags/v3\t[deleted]\n\
-                    =\trefs/tags/v4:refs/tags/v4\t[up to date]\n\
-                    !\trefs/tags/v5:refs/tags/v5\t[rejected] (already exists)\nDone\n";
-        let tags = sent_tags(told);
-        let read: Vec<_> = tags.iter().map(|t| (t.kind, t.path.as_str())).collect();
-        assert_eq!(read, [('A', "v1"), ('M', "v2"), ('D', "v3")]);
     }
 }

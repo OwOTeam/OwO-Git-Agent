@@ -126,7 +126,7 @@
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
 | FR-125 | 排队的命令：已经通过的不重做，空间不够先清理再等，分清是代码的问题还是别的原因 | `domain/queue` 的 `kind`、`record`、`space`、`surroundings`，`engine/queue` 的 `state`、`tools`、`builds`、`room`、`caches` | 同左，`app/tests/queue_results.rs` |
 | FR-115 | 看 GitHub 对一个分支有哪些要求：规则集和旧的分支保护，来自哪里、管不管自己、由谁来改；受保护的分支在列表里带标记 | `domain/branch_rules`、`github/rulesets.rs`、`github/classic.rs`、`workspace/branch_rules.rs`、`api/branch_rules.rs`、`lib/ruleWords.ts`、`logic/branchRules.ts`、`features/github/Rules`、`features/github/ProtectedMark` | `domain/branch_rules`、`tests/branch_rules.rs`、`ruleWords.test`、`branch-rules.spec` |
-| FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/failure.rs`、`git/arrival.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`tests/branch_rules_ahead.rs`、`ruleWords.test`、`rules-ahead.spec` |
+| FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1050,7 +1050,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **受保护的分支**只问一次 `GET /branches?protected=true`，不逐个分支问。
 - **不认识的规则保留原名**，认识的规则里有不认识的选项时写“还有别的选项”。
 - **旧保护看得到多少**（`Sight`）：没有、全部、只有一部分、看不到。最后一种是 GitHub 说分支受保护，却没有给出任何规则；这时写明看不到，不写“没有保护”。
-- **这个账号能不能例外**（`Exception`）：规则集由 GitHub 直接说；旧保护默认不管管理员，由 `older.rs` 推出来。GitHub 的文档没有写清楚管理员能不能强推和删除，所以这两条记为“不知道”。
+- **这个账号能不能例外**（`Exception`）：规则集由 GitHub 直接说；旧保护默认不管管理员，由 `older.rs` 推出来。GitHub 的文档没有写清楚管理员能不能强推和删除，所以这两条记为“不知道”。不是管理员的，只要旧保护没有写明不许任何人绕过，也记为“不知道”：GitHub 给的那一部分（`refUpdateRule`）有没有去掉例外名单里的人，文档没有写。
+- **还不存在的分支**：规则集照样能查；旧保护要读出全部规则，按名称比较（`name_pattern.rs`，和 GitHub 一样用 `fnmatch`，`*` 不跨 `/`）。写着完整名称的优先，其次是最早建立的，只有一条生效。不是管理员的看不到这份清单，记为只查到一部分。
+- 主分支没有保护时，只说谁都能强推；GitHub 不让任何人删除默认分支。
 - **套餐不支持**时返回 `branch_rules_plan`。GitHub 用 403 和一句英文说明，按原文识别；换了说法就显示为一般的“没有权限”。
 - **界面**：GitHub 页的“分支保护”。左边是分支，默认主分支，受保护的带盾牌；右边每个规则集一张卡片，旧保护单独一张，停用的放在最后。每条规则的说法只写在 `lib/ruleWords.ts`。
 - **每个“去网页”都是能点开的链接**：管理员打开的是能修改的那一页；没有权限的人写明要由谁来改，只给看得到的页面。旧保护的设置页只有管理员能打开，所以不给别人。
@@ -1074,11 +1076,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
   | 不认识的 | | 都是 |
 
 - **例外**：规则集里“总是例外”的才放行；只在合并 PR 时例外的，推送仍按会被挡住算；不知道的，最多说可能。
-- **这次推送带来什么**（`git/arrival.rs`）只看本机：和远程分支上次的位置比较。没签名的最多查最新 500 个提交，查不完时按“可能”算。
-- **推去哪里**（`forecast/goal.rs`）按预演的目标定，不一定是 `origin`。删除远程分支时，用那个分支自己的远程仓库。
-- **最多等 4 秒**，和“仓库是否公开”同时问。Git 自己先拒绝时不再等。没查到、只查到一部分、全部查到，分别是 `Told` 的三个值。
-- **本机合并**：`GET /integrate/rules` 单独问，不拖慢合并的预演。merge 按多一个合并提交算；rebase 改写了那边已有的提交时，之后要强制推送。
-- **PR 不能合并时**（`rules_of_pull`）：GitHub 已经说被挡住，所以只指出是哪条：没人批准、哪些检查没通过。规则里的检查名不带工作流的名称，用 `Check.context` 比较。
+- **推去哪里由 Git 说**：读 `git push --dry-run --porcelain` 的输出（`domain/pushed.rs`），里面有每个地址、每个分支，以及分支是不是新的、原来在哪。`push.default`、`remote.pushDefault`、`pushRemote`、`insteadOf`、几个推送地址，都不用自己算。关掉预演时也这样试一次，只是不显示画面。一次最多查 10 个分支的规则，再多的写“没查到”。
+- **这次推送带来什么**（`git/arrival.rs`）：从服务器上原来的位置数起。那个提交本机没有时，数出来的可能偏多，所以合并提交和没签名的提交只说“可能”。没签名的最多查最新 500 个提交，查不完时按“可能”算。
+- **标签**：GitHub 不提供“哪些规则管这个标签”，所以只列出生效的标签规则集，写明没有核对（`github/tag_rules.rs`）。
+- **最多等 4 秒**，和“仓库是否公开”同时问，几个地址合起来也是 4 秒。先问 Git，Git 拒绝时不再问 GitHub。没查到、只查到一部分、全部查到，分别是 `Told` 的三个值；只有一部分时照实写明。
+- **本机合并**：`GET /integrate/rules` 单独问，不拖慢合并的预演；超过半秒显示“正在查”，失败时写没查到。这里不联系服务器，推去哪里问 `git for-each-ref` 的 `%(push)`，分支在不在问 GitHub。merge 按多一个合并提交算；rebase 改写了那边已有的提交时，之后要强制推送。
+- **PR 不能合并时**（`rules_of_pull`）：GitHub 已经说被挡住，所以只写这个 PR 还缺什么（`Demand::Reviews`）：还差几个人批准、有人要求修改、哪些检查没通过。批准只数有写权限的人（`latestOpinionatedReviews`）。人数够了还没通过时，说可能还差负责文件的人或另一个人的批准，因为没有读是谁批准的。规则里的检查名不带工作流的名称，用 `Check.context` 比较。
 - **界面**：`ForecastView` 用 `Obstacles` 按三种说法分组，同一个规则集的几条放在一起，名称就是去 GitHub 的链接；打不开设置页的账号，旧保护只显示名称。需要 PR 时多一个“新建分支”（`Question.detour`），它从当前的提交开始。推送按钮一直能点。合并的预演里，merge 和 rebase 结果不同才写在各自的卡片里，相同就在下面写一次（`laterPush`）。
 - **没查到只说一次**：公开还是私有也没查到时，两件事合成一句。
 - **真的被拒绝后**（`domain/failure.rs` 的 `refused_by_github`）：`GH006`、`GH013` 变成 `git_push_rules`，只留下 GitHub 写的原因；`GH013` 里提到推送保护的是 `git_push_secrets`。

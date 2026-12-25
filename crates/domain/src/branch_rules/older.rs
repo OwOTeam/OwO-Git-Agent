@@ -18,7 +18,7 @@ pub struct Older {
     pub checks: Vec<String>,
     pub up_to_date: bool,
     pub deployments: Vec<String>,
-    /// Administrators have to keep to it, too.
+    /// Administrators have to keep to it, too, and so has everybody else.
     pub binds_administrators: bool,
     /// Some may push without a pull request, or with force. Who, is not read.
     pub some_without_pull_request: bool,
@@ -36,9 +36,12 @@ pub struct Account {
 impl Older {
     pub fn rules(&self, account: Account) -> Vec<Rule> {
         let free = account.administrator && !self.binds_administrators;
-        let usual = match free {
-            true => Exception::Always,
-            false => Exception::Never,
+        let usual = match (self.binds_administrators, account.administrator) {
+            (true, _) => Exception::Never,
+            (false, true) => Exception::Always,
+            // There are roles and lists that make others free as well. GitHub
+            // does not say whether what it tells already takes them into account.
+            (false, false) => Exception::Unknown,
         };
         let some = |listed: bool| match listed && !free {
             true => Exception::Unknown,
@@ -133,13 +136,15 @@ mod tests {
         };
         let signatures = |older: &Older, account| exception(older, account, &Demand::Signatures);
         assert_eq!(signatures(&older, ADMINISTRATOR), Some(Exception::Always));
-        assert_eq!(signatures(&older, WRITER), Some(Exception::Never));
+        assert_eq!(signatures(&older, WRITER), Some(Exception::Unknown));
         // Not certain, so it is not claimed.
         let force = exception(&older, ADMINISTRATOR, &Demand::NoForcePush);
         assert_eq!(force, Some(Exception::Unknown));
 
         older.binds_administrators = true;
-        assert_eq!(signatures(&older, ADMINISTRATOR), Some(Exception::Never));
+        for account in [ADMINISTRATOR, WRITER] {
+            assert_eq!(signatures(&older, account), Some(Exception::Never));
+        }
         let force = exception(&older, ADMINISTRATOR, &Demand::NoForcePush);
         assert_eq!(force, Some(Exception::Never));
     }

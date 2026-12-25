@@ -116,4 +116,10 @@ impl Git {
     pub async fn address_of(&self, remote: &str) -> Result<String> {
         self.line(&["remote", "get-url", "--", remote]).await
     }
+
+    /// The same for pushing. It can be another one.
+    pub async fn push_address(&self, remote: &str) -> Result<String> {
+        self.line(&["remote", "get-url", "--push", "--", remote])
+            .await
+    }
 }

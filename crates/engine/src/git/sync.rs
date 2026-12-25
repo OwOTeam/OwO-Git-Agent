@@ -136,6 +136,34 @@ impl Git {
         })
     }
 
+    /// The remote and the branch that a push of the branch in use goes to, as
+    /// far as that can be said without asking the server. With some settings,
+    /// other branches go along. Only a trial tells.
+    pub async fn push_goal(&self) -> Result<(String, String)> {
+        let status = self.status().await?;
+        let branch = status
+            .branch
+            .ok_or_else(|| EngineError::code("git_detached"))?;
+        if status.upstream.is_none() || status.upstream_gone {
+            return Ok((self.default_remote().await?, branch));
+        }
+        let format = "--format=%(push:remotename)%00%(push:remoteref)%00%(push)";
+        let name = format!("refs/heads/{branch}");
+        let found = self.line(&["for-each-ref", format, &name]).await?;
+        let mut fields = found.split('\0');
+        let mut next = || fields.next().unwrap_or_default().to_owned();
+        let (remote, mapped, follows) = (next(), next(), next());
+        let remote = match remote.is_empty() {
+            true => self.default_remote().await?,
+            false => remote,
+        };
+        let start = format!("refs/remotes/{remote}/");
+        let there = mapped.strip_prefix("refs/heads/");
+        let there = there.or_else(|| follows.strip_prefix(&start));
+        let there = there.unwrap_or(&branch).to_owned();
+        Ok((remote, there))
+    }
+
     pub(super) async fn send(&self, words: &[String]) -> Result<()> {
         let alone = self.alone_on_push().await?;
         let mut args = vec!["push", "--quiet"];

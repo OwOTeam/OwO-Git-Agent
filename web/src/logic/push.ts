@@ -36,11 +36,11 @@ export function usePushOf() {
     };
     try {
       return await send('normal', ({ to }) => ({
-        title: t('sync.push_title', { branch: to?.branch ?? '' }),
+        title: t('sync.push_title', { branch: [...new Set(to.flatMap((there) => there.branches))].join(', ') }),
         lines: [],
         confirm: t('sync.push'),
         // What everybody has seen cannot be taken back.
-        easy: to?.public === false,
+        easy: to.length > 0 && to.every((there) => there.public === false),
         detour,
         ...about,
       }));

@@ -7,6 +7,7 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use common::TestRepo;
+use owo_git_domain::pushed::Sent;
 use owo_git_engine::agents::{Pushing, command};
 use owo_git_engine::git::{PushMode, Wish};
 
@@ -86,9 +87,9 @@ async fn the_program_pushes_only_the_project() {
     for setting in SETTINGS {
         let both = Both::new(setting);
         let git = both.project.engine();
-        let before = git.moment().await.unwrap();
-        let (_, sends) = git.try_push(&[], &before).await.unwrap();
-        assert!(sends, "{setting:?}");
+        let to = git.try_push(&[]).await.unwrap();
+        let sends = |sent: &Sent| sent.changes();
+        assert!(to[0].refs.iter().any(sends), "{setting:?}");
         git.push(PushMode::Normal).await.unwrap();
         both.only_the_project_has("refs/heads/main");
     }

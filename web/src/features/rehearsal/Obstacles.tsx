@@ -47,9 +47,19 @@ function Source({ group }: { group: Obstacle[] }) {
   return (
     <div className="obstacles__source">
       <ul data-copyable>
-        {group.map(({ rule }, at) => (
-          <li key={at}>{ruleWords(t, rule).text}</li>
-        ))}
+        {group.map(({ rule }, at) => {
+          const { text, more } = ruleWords(t, rule);
+          return (
+            <li key={at}>
+              {text}
+              {more.map((line) => (
+                <p key={line} className={names.muted}>
+                  {line}
+                </p>
+              ))}
+            </li>
+          );
+        })}
       </ul>
       {page ? <OutLink href={page}>{source}</OutLink> : <span className={names.muted}>{source}</span>}
     </div>

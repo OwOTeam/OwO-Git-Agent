@@ -29,6 +29,10 @@ export class HubRules {
   administrator = true;
   /** What the reviews of the pull request come to. */
   review = 'APPROVED';
+  /** The last word of each person who may write. */
+  opinions: string[] = ['APPROVED'];
+  /** All others are new. */
+  there = ['main', 'topic'];
   protected: string[] = [];
   /** GitHub does not answer questions about rules. */
   silent = false;
@@ -53,13 +57,16 @@ export class HubRules {
     if (id) return this.names[id] ? { body: { id, name: this.names[id], current_user_can_bypass: this.bypass } } : { status: 404, body: {} };
     if (path.startsWith('/branches?protected=true')) return { body: this.protected.map((name) => ({ name, protected: true })) };
     const name = decodeURIComponent(path.replace('/branches/', ''));
+    if (!this.there.includes(name) && !this.protected.includes(name)) return { status: 404, body: { message: 'Branch not found' } };
     return { body: { name, protected: this.protected.includes(name) } };
   }
 
   /** The question about the older protection. */
-  graphql(variables: { ref: string }): Reply {
+  graphql(variables: { ref?: string }): Reply {
     if (this.silent) return { status: 503, body: { message: 'Not now' } };
     const older = variables.ref === 'refs/heads/main' ? this.older : { branchProtectionRule: null, refUpdateRule: null };
-    return { body: { data: { repository: { viewerCanAdminister: this.administrator, ref: older } } } };
+    // Older rules can also wait for branches that are new. Here, none does.
+    const waiting = { totalCount: 0, nodes: [] };
+    return { body: { data: { repository: { viewerCanAdminister: this.administrator, ref: older, branchProtectionRules: waiting } } } };
   }
 }

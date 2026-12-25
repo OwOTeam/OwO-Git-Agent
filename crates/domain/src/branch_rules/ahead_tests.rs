@@ -95,6 +95,7 @@ fn every_rule_with_every_kind_of_push() {
         (Demand::FileSize { most: 5 }, [HM, HM, NO, HM, HM, HM]),
         (Demand::Conversations, [NO; 6]),
         (Demand::CopilotReview, [NO; 6]),
+        (Demand::ForTags, [HM, HM, NO, HM, HM, HM]),
         (future(), [HM; 6]),
     ];
     for (demand, expected) in table {
@@ -156,31 +157,99 @@ fn the_worst_comes_first_and_says_where_it_is_from() {
 }
 
 #[test]
+fn what_nobody_knows_here_is_not_claimed() {
+    let arrival = Arrival {
+        merges: 1,
+        unsigned: 1,
+        guessed: true,
+        ..usual()
+    };
+    for demand in [Demand::NoMergeCommits, Demand::Signatures] {
+        assert_eq!(push(&demand, Exception::Never, &arrival), Some(Maybe));
+    }
+    // This does not depend on what is there.
+    let update = push(&Demand::NoUpdate, Exception::Never, &arrival);
+    assert_eq!(update, Some(Blocked));
+}
+
+fn missing(sets: &[RuleSet], pull: &Candidate) -> Vec<(Verdict, Demand)> {
+    let found = before_merge(sets, pull).into_iter();
+    found
+        .map(|obstacle| (obstacle.verdict, obstacle.rule.demand))
+        .collect()
+}
+
+#[test]
 fn a_blocked_pull_request_names_what_is_missing() {
     let sets = set(&[
         (Demand::NoForcePush, Exception::Never),
         (checks(&["build", "test"]), Exception::Never),
-        (approvals(1), Exception::Never),
+        (approvals(2), Exception::Never),
         (Demand::Conversations, Exception::Never),
     ]);
-    let judge = |approved: bool, passed: &[&str]| {
-        let passed = passed.iter().map(|name| (*name).to_owned()).collect();
-        let found = before_merge(&sets, &Candidate { approved, passed });
-        let found = found.into_iter();
-        let short = found.map(|obstacle| (obstacle.verdict, obstacle.rule.demand));
-        short.collect::<Vec<_>>()
+    let one_passed = Candidate {
+        approvals: 1,
+        passed: vec!["build".to_owned()],
+        ..Candidate::default()
     };
     let conversations = (Maybe, Demand::Conversations);
+    let test = Demand::Checks {
+        names: vec!["test".to_owned()],
+        up_to_date: false,
+        not_for_new: false,
+    };
+    let one_more = Demand::Reviews(Reviews {
+        approvals: 1,
+        ..Reviews::default()
+    });
     assert_eq!(
-        judge(false, &["build"]),
-        [
-            (Blocked, checks(&["test"])),
-            (Blocked, approvals(1)),
-            conversations.clone()
-        ]
+        missing(&sets, &one_passed),
+        [(Blocked, test), (Blocked, one_more), conversations.clone()]
     );
     // Everything that can be seen from here is there.
-    assert_eq!(judge(true, &["build", "test"]), [conversations]);
+    let ready = Candidate {
+        approved: true,
+        passed: vec!["build".to_owned(), "test".to_owned()],
+        ..Candidate::default()
+    };
+    assert_eq!(missing(&sets, &ready), [conversations]);
+}
+
+#[test]
+fn enough_approvals_can_still_be_the_wrong_ones() {
+    let strict = PullRequest {
+        approvals: 1,
+        code_owners: true,
+        last_push: true,
+        ..PullRequest::default()
+    };
+    let sets = set(&[(Demand::PullRequest(strict), Exception::Never)]);
+    let approved_once = Candidate {
+        approvals: 1,
+        ..Candidate::default()
+    };
+    let people = Reviews {
+        code_owners: true,
+        last_push: true,
+        ..Reviews::default()
+    };
+    let perhaps = (Maybe, Demand::Reviews(people));
+    assert_eq!(missing(&sets, &approved_once), [perhaps.clone()]);
+
+    let unhappy = Candidate {
+        changes: true,
+        ..approved_once
+    };
+    let changes = Reviews {
+        changes: true,
+        ..Reviews::default()
+    };
+    let wants_changes = (Blocked, Demand::Reviews(changes));
+    assert_eq!(missing(&sets, &unhappy), [wants_changes, perhaps]);
+
+    // A rule that only wants a pull request is met by there being one.
+    let only_one = set(&[(approvals(0), Exception::Never)]);
+    assert_eq!(missing(&only_one, &Candidate::default()), []);
 }
 
 #[test]

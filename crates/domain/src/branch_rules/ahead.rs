@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use super::{Demand, Exception, Match, Origin, PatternOf, Rule, RuleSet};
+use super::{Demand, Exception, Match, Origin, PatternOf, PullRequest, Reviews, Rule, RuleSet};
 
 /// What a push does to a branch on GitHub.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -18,12 +18,20 @@ pub struct Arrival {
     pub commits: u32,
     pub merges: u32,
     pub unsigned: u32,
+    /// The branch is there, but nobody here knows what it has. Then some of
+    /// these commits may be there already.
+    pub guessed: bool,
 }
 
 /// What is known about a pull request that GitHub does not merge.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Candidate {
+    /// GitHub says that the reviews are enough.
     pub approved: bool,
+    /// People who agree and whose opinion counts.
+    pub approvals: u64,
+    /// Somebody wants changes.
+    pub changes: bool,
     /// Names of the checks that are through.
     pub passed: Vec<String>,
 }
@@ -53,22 +61,20 @@ pub struct Obstacle {
 /// What stands in the way of a push. Empty if nothing does.
 pub fn before_push(sets: &[RuleSet], arrival: &Arrival) -> Vec<Obstacle> {
     collect(sets, |rule| {
-        let verdict = stops_push(&rule.demand, arrival)?;
+        let Some(verdict) = stops_push(&rule.demand, arrival) else {
+            return Vec::new();
+        };
         let verdict = match (rule.exception, verdict) {
-            (Exception::Always, Verdict::Blocked) => {
-                // Being on the list is the usual case, not an exception.
-                if rule.demand == Demand::ChosenPeople {
-                    return None;
-                }
-                Verdict::Excepted
-            }
+            // Being on the list is the usual case, not an exception.
+            (Exception::Always, _) if rule.demand == Demand::ChosenPeople => return Vec::new(),
+            (Exception::Always, Verdict::Blocked) => Verdict::Excepted,
             // It gets through, whatever GitHub finds.
-            (Exception::Always, _) => return None,
+            (Exception::Always, _) => return Vec::new(),
             (Exception::Unknown, _) => Verdict::Maybe,
             // Pushing is not merging a pull request.
             (Exception::Never | Exception::PullRequests, verdict) => verdict,
         };
-        Some((verdict, rule.demand.clone()))
+        vec![(verdict, rule.demand.clone())]
     })
 }
 
@@ -77,6 +83,10 @@ fn stops_push(demand: &Demand, arrival: &Arrival) -> Option<Verdict> {
     let Arrival {
         deletes, creates, ..
     } = *arrival;
+    let counted = match arrival.guessed {
+        true => Verdict::Maybe,
+        false => Verdict::Blocked,
+    };
     match demand {
         Demand::NoDeletion => when(deletes, Verdict::Blocked),
         Demand::Unknown { .. } => Some(Verdict::Maybe),
@@ -88,8 +98,8 @@ fn stops_push(demand: &Demand, arrival: &Arrival) -> Option<Verdict> {
         Demand::NoForcePush => when(arrival.replaces, Verdict::Blocked),
         Demand::NoCreation => when(creates, Verdict::Blocked),
         Demand::NoUpdate | Demand::ChosenPeople => when(!creates, Verdict::Blocked),
-        Demand::NoMergeCommits => when(arrival.merges > 0, Verdict::Blocked),
-        Demand::Signatures if arrival.unsigned > 0 => Some(Verdict::Blocked),
+        Demand::NoMergeCommits => when(arrival.merges > 0, counted),
+        Demand::Signatures if arrival.unsigned > 0 => Some(counted),
         // GitHub has to know the key as well.
         Demand::Signatures => when(arrival.commits > 0, Verdict::Maybe),
         Demand::PullRequest(_) if creates => Some(Verdict::Maybe),
@@ -112,7 +122,10 @@ fn stops_push(demand: &Demand, arrival: &Arrival) -> Option<Verdict> {
             when(fits == *not, Verdict::Maybe)
         }
         // Only about pull requests, or only a request.
-        Demand::Conversations | Demand::MergeWays { .. } | Demand::CopilotReview => None,
+        Demand::Conversations
+        | Demand::MergeWays { .. }
+        | Demand::CopilotReview
+        | Demand::Reviews(_) => None,
         Demand::Checks { .. }
         | Demand::Deployments { .. }
         | Demand::MergeQueue
@@ -121,6 +134,7 @@ fn stops_push(demand: &Demand, arrival: &Arrival) -> Option<Verdict> {
         | Demand::Quality
         | Demand::Coverage
         | Demand::Licenses
+        | Demand::ForTags
         | Demand::Pattern { .. }
         | Demand::Paths { .. }
         | Demand::PathLength { .. }
@@ -133,41 +147,38 @@ fn stops_push(demand: &Demand, arrival: &Arrival) -> Option<Verdict> {
 /// rules are in the way, so what is missing for certain is the reason.
 pub fn before_merge(sets: &[RuleSet], pull: &Candidate) -> Vec<Obstacle> {
     collect(sets, |rule| {
-        let (verdict, demand) = stops_merge(&rule.demand, pull)?;
-        match (rule.exception, verdict) {
-            (Exception::Always, _) if demand == Demand::ChosenPeople => None,
-            (Exception::Always | Exception::PullRequests, Verdict::Blocked) => {
-                Some((Verdict::Excepted, demand))
+        let mut found = stops_merge(&rule.demand, pull);
+        match rule.exception {
+            Exception::Always if rule.demand == Demand::ChosenPeople => found.clear(),
+            Exception::Always | Exception::PullRequests => {
+                found.retain(|(verdict, _)| *verdict == Verdict::Blocked);
+                for (verdict, _) in &mut found {
+                    *verdict = Verdict::Excepted;
+                }
             }
-            (Exception::Always | Exception::PullRequests, _) => None,
-            (_, verdict) => Some((verdict, demand)),
+            Exception::Never | Exception::Unknown => {}
         }
+        found
     })
 }
 
-fn stops_merge(demand: &Demand, pull: &Candidate) -> Option<(Verdict, Demand)> {
-    let as_is = |verdict: Verdict| Some((verdict, demand.clone()));
+fn stops_merge(demand: &Demand, pull: &Candidate) -> Vec<(Verdict, Demand)> {
+    let as_is = |verdict: Verdict| vec![(verdict, demand.clone())];
     match demand {
-        Demand::PullRequest(wanted) => {
-            let wants_people = wanted.approvals > 0 || wanted.code_owners || wanted.last_push;
-            match wants_people && !pull.approved {
-                true => as_is(Verdict::Blocked),
-                false => None,
-            }
-        }
-        Demand::Checks {
-            names,
-            up_to_date,
-            not_for_new,
-        } if !names.is_empty() => {
+        Demand::PullRequest(wanted) => still_to_approve(wanted, pull),
+        Demand::Checks { names, .. } if !names.is_empty() => {
             let mut missing = names.clone();
             missing.retain(|name| !pull.passed.contains(name));
+            if missing.is_empty() {
+                return Vec::new();
+            }
+            // GitHub says it in another way if the branch is not up to date.
             let rest = Demand::Checks {
-                names: missing.clone(),
-                up_to_date: *up_to_date,
-                not_for_new: *not_for_new,
+                names: missing,
+                up_to_date: false,
+                not_for_new: false,
             };
-            (!missing.is_empty()).then_some((Verdict::Blocked, rest))
+            vec![(Verdict::Blocked, rest)]
         }
         Demand::NoUpdate | Demand::ChosenPeople | Demand::Locked => as_is(Verdict::Blocked),
         // Not about merging, or about how, which can be chosen.
@@ -176,29 +187,56 @@ fn stops_merge(demand: &Demand, pull: &Candidate) -> Option<(Verdict, Demand)> {
         | Demand::NoCreation
         | Demand::NoMergeCommits
         | Demand::MergeWays { .. }
-        | Demand::CopilotReview => None,
+        | Demand::CopilotReview => Vec::new(),
         _ => as_is(Verdict::Maybe),
     }
 }
 
-fn collect(sets: &[RuleSet], judge: impl Fn(&Rule) -> Option<(Verdict, Demand)>) -> Vec<Obstacle> {
+/// Not what the rule wants in general, but what is missing here.
+fn still_to_approve(wanted: &PullRequest, pull: &Candidate) -> Vec<(Verdict, Demand)> {
+    if wanted.approvals == 0 && !wanted.code_owners && !wanted.last_push {
+        return Vec::new();
+    }
+    let certain = Reviews {
+        changes: pull.changes,
+        approvals: match pull.approved {
+            true => 0,
+            false => wanted.approvals.saturating_sub(pull.approvals),
+        },
+        ..Reviews::default()
+    };
+    // Whose approvals there are is not read, so these can be there already.
+    let perhaps = Reviews {
+        code_owners: wanted.code_owners && !pull.approved,
+        last_push: wanted.last_push,
+        ..Reviews::default()
+    };
+    let both = [(Verdict::Blocked, certain), (Verdict::Maybe, perhaps)];
+    let found = both
+        .into_iter()
+        .filter(|(_, lacks)| *lacks != Reviews::default());
+    found
+        .map(|(verdict, lacks)| (verdict, Demand::Reviews(lacks)))
+        .collect()
+}
+
+fn collect(sets: &[RuleSet], judge: impl Fn(&Rule) -> Vec<(Verdict, Demand)>) -> Vec<Obstacle> {
     let mut found = Vec::new();
     for set in sets {
         for rule in &set.rules {
-            let Some((verdict, demand)) = judge(rule) else {
-                continue;
-            };
-            found.push(Obstacle {
-                verdict,
-                rule: Rule {
-                    demand,
-                    exception: rule.exception,
-                },
-                origin: set.origin,
-                owner: set.owner.clone(),
-                set: set.name.clone(),
-                page: set.page.clone(),
-            });
+            for (verdict, demand) in judge(rule) {
+                found.push(Obstacle {
+                    verdict,
+                    rule: Rule {
+                        demand,
+                        exception: rule.exception,
+                    },
+                    origin: set.origin,
+                    owner: set.owner.clone(),
+                    set: set.name.clone(),
+                    page: set.page.clone(),
+                });
+            }
         }
     }
     found.sort_by_key(|obstacle| obstacle.verdict);

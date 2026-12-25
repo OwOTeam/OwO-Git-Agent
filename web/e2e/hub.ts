@@ -164,7 +164,7 @@ export class Hub {
   private graphql(body: string): Reply {
     const repository = (part: object) => ({ body: { data: { repository: part } } });
     const { query, variables } = JSON.parse(body);
-    if (query.includes('refUpdateRule')) return this.rules.graphql(variables);
+    if (/refUpdateRule|branchProtectionRules/.test(query)) return this.rules.graphql(variables);
     if (query.startsWith('mutation')) return { body: { data: { markPullRequestReadyForReview: { pullRequest: { number: 13 } } } } };
     const talk = { nodes: this.comments.map((text) => ({ author: { login: 'ann' }, body: text, createdAt: TIME, url: 'https://github.com/x' })) };
     const page = <T,>(nodes: T[]) => ({ totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes });
@@ -180,7 +180,7 @@ export class Hub {
     }
     const pull = {
       id: 'PR_1', ...this.pull, isDraft: false, url: 'https://github.com/x', createdAt: TIME, author: { login: 'bob' }, headRefName: 'topic',
-      baseRefName: 'main', headRefOid: 'c0ffee', isCrossRepository: false, reviewDecision: this.rules.review, comments: { totalCount: this.comments.length },
+      baseRefName: 'main', headRefOid: 'c0ffee', isCrossRepository: false, reviewDecision: this.rules.review, latestOpinionatedReviews: { nodes: this.rules.opinions.map((state) => ({ state })) }, comments: { totalCount: this.comments.length },
       body: HOSTILE, mergeStateStatus: this.pull.merge, changedFiles: 3, additions: 40, deletions: 8, talk,
       reviews: { nodes: [{ author: { login: 'eva' }, body: 'Looks good.', state: 'APPROVED', submittedAt: TIME, url: 'https://github.com/x' }] },
       commits: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS', contexts: { nodes: [

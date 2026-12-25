@@ -3,6 +3,7 @@
 
 use owo_git_domain::advice::Strategy;
 use owo_git_domain::branch_rules::Arrival;
+use owo_git_domain::pushed::{How, Sent};
 
 use super::Git;
 use crate::error::Result;
@@ -11,50 +12,72 @@ use crate::error::Result;
 const MOST_SIGNATURES: &str = "--max-count=500";
 
 impl Git {
-    /// The commit in use, pushed to `branch` of `remote`.
-    pub async fn arrival(&self, remote: &str, branch: &str) -> Result<Arrival> {
-        let old = self.last_known(remote, branch).await;
-        let mut arrival = self
-            .brings(remote, branch, old.as_deref(), &["HEAD"])
-            .await?;
-        if let Some(old) = &old {
-            arrival.replaces = self.count(&[old, "--not", "HEAD"]).await? > 0;
+    /// What one branch gets, or loses, by a push that was tried before.
+    pub async fn arrival(&self, remote: &str, sent: &Sent) -> Result<Arrival> {
+        let branch = sent.branch().unwrap_or_default();
+        if sent.how == How::Deleted {
+            return Ok(Arrival {
+                branch: branch.to_owned(),
+                deletes: true,
+                ..Arrival::default()
+            });
         }
-        Ok(arrival)
+        let old = match &sent.old {
+            // Somebody else can have put it there.
+            Some(id) => self.resolve(id).await.ok(),
+            None => None,
+        };
+        let from = self.resolve(&sent.from).await?;
+        let tips = [from.as_str()];
+        let arrival = self.brings(remote, branch, old.as_deref(), &tips).await?;
+        Ok(Arrival {
+            creates: sent.how == How::New,
+            replaces: sent.how == How::Forced,
+            guessed: sent.how != How::New && old.is_none(),
+            ..arrival
+        })
     }
 
-    /// The same, once `source` is brought in. `None` if the branch is not there
-    /// yet: then nobody can have made rules for it that matter now.
+    /// What a push brings once `source` is brought in. `there` says whether the
+    /// remote has the branch.
     pub async fn arrival_after(
         &self,
         remote: &str,
         branch: &str,
+        there: bool,
         source: &str,
         strategy: Strategy,
-    ) -> Result<Option<Arrival>> {
-        let Some(old) = self.last_known(remote, branch).await else {
-            return Ok(None);
+    ) -> Result<Arrival> {
+        let old = match there {
+            true => self.last_known(remote, branch).await,
+            false => None,
         };
+        let old = old.as_deref();
         let ours = self.resolve("HEAD").await?;
         let theirs = self.resolve(source).await?;
-        if strategy == Strategy::Rebase {
+        let (ours, theirs) = (ours.as_str(), theirs.as_str());
+        let mut arrival = if strategy == Strategy::Rebase {
             // The commits from here are written again. Whether they will be
             // signed is not known yet, and merges among them disappear.
-            let theirs = [theirs.as_str()];
-            let mut arrival = self.brings(remote, branch, Some(&old), &theirs).await?;
-            arrival.commits += self.count(&[&ours, "--not", theirs[0]]).await?;
-            arrival.replaces = self.count(&[&old, "--not", theirs[0]]).await? > 0;
-            return Ok(Some(arrival));
-        }
-        let both = [ours.as_str(), theirs.as_str()];
-        let mut arrival = self.brings(remote, branch, Some(&old), &both).await?;
-        let diverged = self.count(&[&ours, "--not", &theirs]).await? > 0
-            && self.count(&[&theirs, "--not", &ours]).await? > 0;
-        if diverged {
-            arrival.commits += 1;
-            arrival.merges += 1;
-        }
-        Ok(Some(arrival))
+            let mut arrival = self.brings(remote, branch, old, &[theirs]).await?;
+            arrival.commits += self.count(&[ours, "--not", theirs]).await?;
+            if let Some(old) = old {
+                arrival.replaces = self.count(&[old, "--not", theirs]).await? > 0;
+            }
+            arrival
+        } else {
+            let mut arrival = self.brings(remote, branch, old, &[ours, theirs]).await?;
+            let diverged = self.count(&[ours, "--not", theirs]).await? > 0
+                && self.count(&[theirs, "--not", ours]).await? > 0;
+            if diverged {
+                arrival.commits += 1;
+                arrival.merges += 1;
+            }
+            arrival
+        };
+        arrival.creates = !there;
+        arrival.guessed = there && old.is_none();
+        Ok(arrival)
     }
 
     /// Where the branch was the last time somebody looked.
@@ -64,6 +87,7 @@ impl Git {
             .ok()
     }
 
+    /// Commits that are not there yet, as far as that is known here.
     async fn brings(
         &self,
         remote: &str,
@@ -79,17 +103,12 @@ impl Git {
         merges.extend(&range);
         let mut newest = vec!["rev-list", MOST_SIGNATURES];
         newest.extend(&range);
-        let ids: Vec<String> = self
-            .line(&newest)
-            .await?
-            .lines()
-            .map(str::to_owned)
-            .collect();
+        let ids = self.line(&newest).await?;
+        let ids: Vec<String> = ids.lines().map(str::to_owned).collect();
         let objects = self.signed_objects(&ids).await?;
         let unsigned = objects.iter().filter(|object| object.kind.is_none());
         Ok(Arrival {
             branch: branch.to_owned(),
-            creates: old.is_none(),
             commits: self.count(&range).await?,
             merges: self.count(&merges).await?,
             unsigned: unsigned.count() as u32,

@@ -30,6 +30,7 @@ pub mod plan;
 pub mod prices;
 pub mod prompt;
 pub mod proposal;
+pub mod pushed;
 pub mod queue;
 pub mod quota;
 pub mod redact;

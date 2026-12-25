@@ -45,7 +45,7 @@
 
 /* Rules on GitHub that stand in the way */
 .obstacles, .obstacles__source { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; min-width: 0; }
-.obstacles > p, .obstacles__source > ul { margin: 0; }
+.obstacles > p, .obstacles__source > ul, .obstacles__source li > p { margin: 0; }
 .obstacles strong { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .obstacles__source { gap: 2px; padding-inline-start: 22px; }
 .obstacles__source > ul { display: grid; gap: 4px; padding-inline-start: 1.1em; }

@@ -9,7 +9,7 @@ import { agree, call, expect, open, openView, plan, sync, type Repo } from './wo
 // Before a push, a merge or a rebase, the user hears what the rules on GitHub will say to it.
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
-const PULL = rule('pull_request', { required_approving_review_count: 1 });
+const PULL = rule('pull_request', { required_approving_review_count: 1, require_code_owner_review: true });
 
 function sell(repo: Repo, file = 'price.txt') {
   repo.write(file, '5\n');
@@ -26,6 +26,7 @@ test('a push says which rule will stop it, and offers a new branch', async ({ pa
   const blocked = dialog(page).locator('[data-verdict="blocked"]');
   await expect(blocked).toContainText('GitHub will stop this');
   await expect(blocked).toContainText('a pull request that 1 person has approved');
+  await expect(blocked).toContainText('Those responsible for the files have to approve, too');
   await expect(blocked).toContainText('Unless these commits are already in an approved pull request.');
   await expect(blocked.getByRole('link', { name: 'Keep main safe' })).toHaveAttribute('href', /^https:\/\/github\.com\/ann\/shop\/.*rules\/7$/);
   const maybe = dialog(page).locator('[data-verdict="maybe"]');
@@ -72,7 +73,7 @@ test('says so if GitHub does not tell its rules, and nothing if there are none',
   rules.silent = true;
   await open(page, world, [repo]);
   await sync(page, ui, 'Push');
-  const unknown = 'Could not find out the branch rules on GitHub';
+  const unknown = 'Could not find out the rules on GitHub';
   await expect(dialog(page)).toContainText(unknown);
   await check(page, `rules-ahead-unknown-${ui}`);
   await agree(page, 'Cancel');
@@ -107,27 +108,106 @@ async function openPull(page: Page) {
   await page.getByRole('button', { name: /Bring in the new menu/ }).first().click();
 }
 
-test('a blocked pull request names the rules that are not met', async ({ page, world, outside, ui }) => {
+test('a blocked pull request names what it lacks, and not what the rule says', async ({ page, world, outside, ui }) => {
   const { repo } = shop(world);
   const { hub } = outside;
   hub.pull.merge = 'BLOCKED';
   hub.rules.review = 'REVIEW_REQUIRED';
+  hub.rules.opinions = [];
   const checks = [{ context: 'preview' }, { context: 'build' }];
   hub.rules.active = [PULL, rule('required_status_checks', { required_status_checks: checks }), rule('non_fast_forward')];
   await open(page, world, [repo]);
   await openPull(page);
   const blocked = page.locator('[data-verdict="blocked"]');
+  const maybe = page.locator('[data-verdict="maybe"]');
   await expect(blocked).toContainText('Rules that are not met yet');
-  await expect(blocked).toContainText('a pull request that 1 person has approved');
+  await expect(blocked).toContainText('1 more person has to approve');
   // The other check has passed.
   await expect(blocked.getByText('These checks have to pass: build', { exact: true })).toBeVisible();
   await expect(blocked).not.toContainText('No force push');
+  await expect(maybe).toContainText('Those responsible for the files have to approve');
   await check(page, `rules-ahead-pull-${ui}`);
+
+  // One has approved, which is enough by number.
+  hub.rules.opinions = ['APPROVED', 'COMMENTED'];
+  await page.reload();
+  await openPull(page);
+  await expect(maybe).toContainText('Those responsible for the files have to approve');
+  await expect(page.getByText('more person has to approve')).toHaveCount(0);
 
   hub.rules.bypass = 'pull_requests_only';
   await page.reload();
   await openPull(page);
   await expect(page.locator('[data-verdict="excepted"]')).toContainText('To merge without waiting for them, do it on GitHub.');
+});
+
+test('the older protection counts, and a part of it is called a part', async ({ page, world, outside, ui }) => {
+  const { repo } = shop(world);
+  sell(repo);
+  const { rules } = outside.hub;
+  rules.protected = ['main'];
+  rules.older.branchProtectionRule = {
+    pattern: 'main', isAdminEnforced: true, allowsForcePushes: true, allowsDeletions: true, requiresApprovingReviews: true, requiredApprovingReviewCount: 1,
+  };
+  await open(page, world, [repo]);
+  await sync(page, ui, 'Push');
+  const blocked = dialog(page).locator('[data-verdict="blocked"]');
+  await expect(blocked).toContainText('a pull request that 1 person has approved');
+  await expect(blocked.getByRole('link', { name: 'Older branch protection' })).toHaveAttribute('href', 'https://github.com/ann/shop/settings/branches');
+  const part = 'GitHub does not tell this account all of its rules.';
+  await expect(dialog(page)).not.toContainText(part);
+  await agree(page, 'Cancel');
+
+  rules.administrator = false;
+  rules.older.branchProtectionRule = null;
+  rules.older.refUpdateRule = { pattern: 'main', allowsForcePushes: true, allowsDeletions: true, requiredApprovingReviewCount: 1, viewerCanPush: true };
+  await sync(page, ui, 'Push');
+  const maybe = dialog(page).locator('[data-verdict="maybe"]');
+  await expect(maybe).toContainText('a pull request that 1 person has approved');
+  await expect(maybe.getByRole('button', { name: 'New branch' })).toBeVisible();
+  await expect(maybe.getByRole('link')).toHaveCount(0);
+  await expect(dialog(page)).toContainText(part);
+  await check(page, `rules-ahead-part-${ui}`);
+});
+
+test('a push of several branches names each of them', async ({ page, world, outside, ui }) => {
+  const { repo } = shop(world);
+  repo.git('switch', '-q', '-c', 'topic', '--track', 'origin/topic');
+  sell(repo, 'topic.txt');
+  repo.git('switch', '-q', 'main');
+  sell(repo);
+  repo.git('config', 'push.default', 'matching');
+  outside.hub.rules.active = [rule('update')];
+  await open(page, world, [repo]);
+  await sync(page, ui, 'Push');
+  await expect(dialog(page)).toContainText('Push main, topic?');
+  await expect(dialog(page)).toContainText(/Goes to these branches at \S*github\.com:ann\/shop\.git: main, topic/);
+  const blocked = dialog(page).locator('[data-verdict="blocked"]');
+  await expect(blocked).toHaveCount(1);
+  await expect(dialog(page).locator('[data-copyable]').filter({ hasText: /^main$/ })).toBeVisible();
+  await check(page, `rules-ahead-several-${ui}`);
+});
+
+test('a merge says when GitHub is still asked, and when that failed', async ({ page, world, ui }) => {
+  const { repo } = shop(world);
+  repo.git('switch', '-q', '-c', 'idea');
+  sell(repo, 'idea.txt');
+  repo.git('switch', '-q', 'main');
+  sell(repo);
+  let answer = () => {};
+  const waiting = new Promise<void>((done) => (answer = done));
+  await page.route('**/integrate/rules?*', async (route) => {
+    await waiting;
+    await route.abort();
+  });
+  await open(page, world, [repo]);
+  await plan(page, ui, 'idea', 'main');
+  await expect(page.getByText('Asking GitHub for its branch rules')).toBeVisible();
+  // Nobody has to wait for it.
+  await expect(page.getByRole('button', { name: 'Merge', exact: true })).toBeEnabled();
+  answer();
+  await expect(page.getByText('Whether they stop a push of main will only show then.')).toBeVisible();
+  await expect(page.getByText('Asking GitHub for its branch rules')).toHaveCount(0);
 });
 
 function everything({ rules }: Hub) {

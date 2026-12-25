@@ -13,6 +13,7 @@ mod releases;
 mod repos;
 mod rulesets;
 mod standing;
+mod tag_rules;
 
 use std::time::Duration;
 

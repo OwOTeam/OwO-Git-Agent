@@ -19641,9 +19641,10 @@
     "required": [
      "remote",
      "url",
-     "branch",
+     "branches",
      "github",
-     "public"
+     "public",
+     "rules"
     ],
     "properties": {
      "remote": {
@@ -19653,11 +19654,12 @@
       "type": "string",
       "description": "Never with a password"
      },
-     "branch": {
-      "type": [
-       "string",
-       "null"
-      ]
+     "branches": {
+      "type": "array",
+      "description": "Those that get something new there",
+      "items": {
+       "type": "string"
+      }
      },
      "github": {
       "type": "boolean"
@@ -19668,6 +19670,13 @@
        "null"
       ],
       "description": "Null if nobody knows"
+     },
+     "rules": {
+      "type": "array",
+      "description": "For each branch on GitHub, and one for tags. Empty elsewhere",
+      "items": {
+       "$ref": "#/components/schemas/RulesAhead"
+      }
      }
     }
    },
@@ -19678,8 +19687,7 @@
      "seen",
      "nothing",
      "rehearsal",
-     "to",
-     "rules"
+     "to"
     ],
     "properties": {
      "seen": {
@@ -19702,26 +19710,11 @@
       "description": "Null if the user switched previews off for this operation"
      },
      "to": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Target"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "description": "Where something is sent"
-     },
-     "rules": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/RulesAhead"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "description": "Null if this is not about a branch on GitHub"
+      "type": "array",
+      "description": "Where something is sent. A remote can have several addresses",
+      "items": {
+       "$ref": "#/components/schemas/Target"
+      }
      }
     }
    },
@@ -20572,7 +20565,8 @@
          "quality",
          "coverage",
          "licenses",
-         "copilot_review"
+         "copilot_review",
+         "for_tags"
         ]
        },
        "exception": {
@@ -20616,6 +20610,42 @@
        "more": {
         "type": "boolean",
         "description": "There are options that this program has no words for"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "exception",
+       "changes",
+       "approvals",
+       "code_owners",
+       "last_push"
+      ],
+      "description": "What one pull request still lacks. Only among the obstacles of a pull request",
+      "properties": {
+       "kind": {
+        "const": "reviews"
+       },
+       "exception": {
+        "$ref": "#/components/schemas/RuleException"
+       },
+       "changes": {
+        "type": "boolean",
+        "description": "Somebody asked for changes"
+       },
+       "approvals": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "How many more people have to approve"
+       },
+       "code_owners": {
+        "type": "boolean"
+       },
+       "last_push": {
+        "type": "boolean"
        }
       }
      },
@@ -21131,7 +21161,7 @@
     "properties": {
      "branch": {
       "type": "string",
-      "description": "On GitHub"
+      "description": "On GitHub. Empty if this is about tags"
      },
      "told": {
       "enum": [

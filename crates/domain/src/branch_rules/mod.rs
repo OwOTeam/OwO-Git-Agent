@@ -5,11 +5,13 @@
 mod ahead;
 #[cfg(test)]
 mod ahead_tests;
+mod name_pattern;
 mod older;
 
 use serde::Serialize;
 
 pub use ahead::{Arrival, Candidate, Obstacle, Verdict, before_merge, before_push};
+pub use name_pattern::fits;
 pub use older::{Account, Older};
 
 /// One thing that is demanded or forbidden.
@@ -28,6 +30,8 @@ pub enum Demand {
     NoMergeCommits,
     Signatures,
     PullRequest(PullRequest),
+    /// What one pull request still lacks of that. Never part of a ruleset.
+    Reviews(Reviews),
     /// Everything that was discussed has to be settled.
     Conversations,
     /// Ways to merge that are allowed: `merge`, `squash`, `rebase`.
@@ -77,6 +81,8 @@ pub enum Demand {
         /// In megabytes.
         most: u64,
     },
+    /// There are rules for tags. What they say is not looked at.
+    ForTags,
     /// Something this program has no words for. Never left out, since it can
     /// stop a push as well.
     Unknown {
@@ -96,6 +102,19 @@ pub struct PullRequest {
     pub again: bool,
     /// There are further options. The page on GitHub has them.
     pub more: bool,
+}
+
+/// What has to happen before a pull request counts as approved.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Reviews {
+    /// Somebody wants changes, and has not agreed since.
+    pub changes: bool,
+    /// How many more people have to agree.
+    pub approvals: u64,
+    /// Those who are responsible for the files have to agree.
+    pub code_owners: bool,
+    /// Somebody else than the last person who pushed has to agree.
+    pub last_push: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

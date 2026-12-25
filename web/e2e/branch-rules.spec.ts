@@ -95,6 +95,15 @@ test('an account without the right sees the rules, but no way to change them', a
   await expect(page.getByText('Not protected')).toHaveCount(0);
 });
 
+test('nobody can delete the default branch, so nobody is warned about it', async ({ page, world }) => {
+  const { repo } = shop(world);
+  await open(page, world, [repo]);
+  await openRules(page);
+  await expect(page.getByText('Everybody who can push may also force-push main. It is the default branch, so GitHub does not let anybody delete it.')).toBeVisible();
+  await page.getByRole('list', { name: BRANCHES.en }).getByRole('button', { name: 'topic' }).click();
+  await expect(page.getByText('Everybody who can push may also force-push topic or delete it.')).toBeVisible();
+});
+
 test('protected branches carry a mark in the list', async ({ page, world, outside, ui }) => {
   const { repo } = shop(world);
   outside.hub.rules.protected = ['main'];

@@ -17,7 +17,9 @@ type Plain =
   | 'quality'
   | 'coverage'
   | 'licenses'
-  | 'copilot_review';
+  | 'copilot_review'
+  /** Which tags they are for is not looked at. */
+  | 'for_tags';
 
 /** One thing that GitHub demands of a branch, or forbids. */
 export type Demand =
@@ -32,6 +34,8 @@ export type Demand =
       /** There are options without words here. */
       more: boolean;
     }
+  /** What one pull request still lacks. `approvals`: how many more. Never in a ruleset. */
+  | { kind: 'reviews'; changes: boolean; approvals: number; code_owners: boolean; last_push: boolean }
   | { kind: 'merge_ways'; ways: MergeMethod[] }
   | { kind: 'checks'; names: string[]; up_to_date: boolean; not_for_new: boolean }
   | { kind: 'deployments'; places: string[] }
@@ -114,7 +118,7 @@ export interface Obstacle {
 export type Told = 'all' | 'part' | 'nothing';
 
 export interface RulesAhead {
-  /** On GitHub. */
+  /** On GitHub. Empty if this is about tags. */
   branch: string;
   told: Told;
   /** The worst first. */

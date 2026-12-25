@@ -6,6 +6,7 @@ import type { Outcome, Preview, Project, Strategy } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { laterPush } from '../lib/ruleWords';
 import { useResource } from '../lib/useResource';
+import { useSlow } from '../lib/useSlow';
 import { useAction, useShell } from './shell';
 
 /** What a merge and a rebase of `source` would do, and carrying one out. */
@@ -25,6 +26,7 @@ export function useIntegration(project: Project, source: string, onDone: () => P
   const rules = useResource(asks ? `${project.id}:${source}:${data.seen}` : null, () =>
     api.get<RulesAfter | null>(`${url}/rules`, { source }),
   );
+  const slow = useSlow(asks && rules.data === undefined && !rules.error);
 
   const start = (strategy: Strategy) =>
     run(strategy, async () => {
@@ -50,7 +52,7 @@ export function useIntegration(project: Project, source: string, onDone: () => P
     /** Both sides have commits, so there is something to choose. */
     diverged,
     /** What GitHub will say when the result is pushed. */
-    later: laterPush(t, rules.data, diverged),
+    later: laterPush(t, { data: rules.data, failed: rules.error !== undefined, slow }, target, diverged),
     blocked: Boolean(data?.dirty) && !autostash,
     reason: data && t(`reason.${data.advice.reason}`, { source, target, count: data.published }),
     autostash,

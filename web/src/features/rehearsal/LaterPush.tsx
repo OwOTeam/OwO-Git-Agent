@@ -7,14 +7,14 @@ export function LaterPush({ later }: { later: Later }) {
   const { t } = useI18n();
   const { Note, names } = useKit();
   const { both, merge, rebase, unknown } = later;
-  if (unknown) return <p className={names.muted}>{unknown}</p>;
-  if (both.length + merge.length + rebase.length === 0) return null;
+  const stops = both.length + merge.length + rebase.length > 0;
   return (
     <>
       {both.map((line) => (
         <Note key={line}>{line}</Note>
       ))}
-      <p className={names.muted}>{t('rule_ahead.later_local')}</p>
+      {stops && <p className={names.muted}>{t('rule_ahead.later_local')}</p>}
+      {unknown && <p className={names.muted}>{unknown}</p>}
     </>
   );
 }

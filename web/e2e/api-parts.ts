@@ -234,7 +234,7 @@ export async function useBranchRules(on: On, rules: HubRules) {
   expect(data.sets[0].rules.at(-1)).toEqual({ kind: 'unknown', name: 'future_rule', exception: 'never' });
   expect(data).toMatchObject({ older: { sight: 'part' }, resting: [{ name: 'Later', rest: 'off' }] });
   const held = (await on('get', '/github/pulls/{number}/rules', { number: '12' })).data;
-  expect(held).toMatchObject({ branch: 'main', told: 'all' });
+  expect(held).toMatchObject({ branch: 'main', told: 'part' });
   expect(held.obstacles[0]).toMatchObject({ verdict: 'blocked', set: 'Rules of the club', rule: { kind: 'checks', names: ['build'] } });
   expect(held.obstacles).toHaveLength(5);
   await on('get', '/integrate/rules', { source: 'main' });

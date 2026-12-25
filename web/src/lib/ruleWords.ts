@@ -17,6 +17,15 @@ export function ruleWords(t: Translate, rule: Demand): { text: string; more: str
         rule.again && say('again'),
         rule.more && say('more_options'),
       );
+    case 'reviews': {
+      const lines = [
+        rule.changes && say('review_changes'),
+        rule.approvals > 0 && say('review_approvals', { count: rule.approvals }),
+        rule.code_owners && say('review_code_owners'),
+        rule.last_push && say('review_last_push'),
+      ].filter((line) => line !== false);
+      return { text: lines[0] ?? '', more: lines.slice(1) };
+    }
     case 'merge_ways':
       return one(say('merge_ways', { ways: many(rule.ways.map((way) => t(`pull.method_${way}`))) }));
     case 'checks':
@@ -69,25 +78,35 @@ export interface Later {
   both: string[];
   merge: string[];
   rebase: string[];
+  /** What is not known, or not yet. */
   unknown: string | null;
 }
 
-/** `diverged`: there are two ways to choose from. */
-export function laterPush(t: Translate, rules: RulesAfter | null | undefined, diverged: boolean): Later {
+interface Answer {
+  /** Null if the push does not go to GitHub. */
+  data: RulesAfter | null | undefined;
+  failed: boolean;
+  /** It takes longer than a moment. */
+  slow: boolean;
+}
+
+/** `diverged`: there are two ways to choose from. `branch` is the one in use. */
+export function laterPush(t: Translate, { data, failed, slow }: Answer, branch: string, diverged: boolean): Later {
   const nothing: Later = { both: [], merge: [], rebase: [], unknown: null };
-  if (!rules) return nothing;
-  const { branch, told } = rules;
+  // Silence would look as if there were no rules.
+  if (failed) return { ...nothing, unknown: t('rule_ahead.later_unknown', { branch }) };
+  if (slow) return { ...nothing, unknown: t('rule_ahead.asking') };
+  if (!data) return nothing;
+  if (data.told === 'nothing') return { ...nothing, unknown: t('rule_ahead.later_unknown', { branch: data.branch }) };
   // Whoever is excepted gets through, so there is nothing to say.
   const lines = (obstacles: Obstacle[]) =>
     (['blocked', 'maybe'] as const).flatMap((verdict) => {
       const found = obstacles.filter((obstacle) => obstacle.verdict === verdict);
       const words = [...new Set(found.map(({ rule }) => ruleWords(t, rule).text))];
-      return words.length ? [t(`rule_ahead.later_${verdict}`, { branch, rules: words.join('; ') })] : [];
+      return words.length ? [t(`rule_ahead.later_${verdict}`, { branch: data.branch, rules: words.join('; ') })] : [];
     });
-  const [merge, rebase] = [lines(rules.merge), lines(rules.rebase)];
-  // Silence would look as if there were no rules.
-  const silent = told !== 'all' && merge.length + rebase.length === 0;
-  if (silent) return { ...nothing, unknown: t('rule_ahead.later_unknown', { branch }) };
-  if (!diverged || sameContent(merge, rebase)) return { ...nothing, both: merge };
-  return { ...nothing, merge, rebase };
+  const [merge, rebase] = [lines(data.merge), lines(data.rebase)];
+  const unknown = data.told === 'part' ? t('rule_ahead.part') : null;
+  if (!diverged || sameContent(merge, rebase)) return { ...nothing, both: merge, unknown };
+  return { ...nothing, merge, rebase, unknown };
 }

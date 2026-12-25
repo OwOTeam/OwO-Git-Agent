@@ -206,11 +206,9 @@ async fn pushes_say_where_to_and_what_is_replaced() {
     world.repo.write("mine.txt", "x\n");
     world.repo.commit("feat: mine");
     let found = world.look(push("normal")).await.unwrap();
-    let to = found.to.unwrap();
-    assert_eq!(
-        (to.remote.as_str(), to.branch.as_deref()),
-        ("origin", Some("main"))
-    );
+    let to = &found.to[0];
+    assert_eq!(to.remote, "origin");
+    assert_eq!(to.branches, ["main"]);
     assert_eq!((to.github, to.public), (false, None));
     let shown = found.rehearsal.unwrap();
     assert_eq!(place(&shown.before, "origin/main"), Some("base"));
@@ -375,7 +373,7 @@ async fn every_push_names_the_remote_it_goes_to() {
             from,
         ),
     ] {
-        let goes = world.look(plan.clone()).await.unwrap().to.unwrap();
+        let goes = world.look(plan.clone()).await.unwrap().to.remove(0);
         assert_eq!(
             (goes.remote.as_str(), goes.url.as_str()),
             (remote, url),

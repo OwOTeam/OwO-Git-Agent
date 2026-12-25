@@ -62,14 +62,14 @@ export function Rules({ head, ...hub }: SectionProps) {
             rules.error && <Problem error={rules.error} onRetry={state.reload} />
           )}
           {rules.loading && <Loading />}
-          {rules.data && <RulesOfBranch rules={rules.data} />}
+          {rules.data && <RulesOfBranch rules={rules.data} isDefault={rules.data.branch === hub.repository.default_branch} />}
         </>
       }
     />
   );
 }
 
-function RulesOfBranch({ rules }: { rules: BranchRules }) {
+function RulesOfBranch({ rules, isDefault }: { rules: BranchRules; isDefault: boolean }) {
   const { t } = useI18n();
   const { Card, Note, names } = useKit();
   const { branch, sets, older, resting, manages, pages } = rules;
@@ -83,7 +83,7 @@ function RulesOfBranch({ rules }: { rules: BranchRules }) {
       {isFree(rules) ? (
         <Card title={t('branch_rule.free_title')}>
           <div className={names.stack}>
-            <p>{t('branch_rule.free', { branch })}</p>
+            <p>{t(isDefault ? 'branch_rule.free_default' : 'branch_rule.free', { branch })}</p>
             <p>
               {manages ? (
                 <OutLink href={pages.rulesets}>{t('branch_rule.add')}</OutLink>

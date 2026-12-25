@@ -61,6 +61,10 @@ pub(super) struct Applied {
     pub sets: Vec<RuleSet>,
     pub older: OlderView,
     pub manages: bool,
+    /// The branch exists on GitHub.
+    pub there: bool,
+    /// There could be older protection for a new branch that is not shown.
+    pub unsure: bool,
 }
 
 impl Applied {
@@ -72,6 +76,8 @@ impl Applied {
                 set: None,
             },
             manages: false,
+            there: true,
+            unsure: false,
         }
     }
 }
@@ -118,6 +124,7 @@ pub(super) async fn applied(github: &GitHub, place: &Place, branch: &str) -> Res
         github.active_sets(place, branch),
         github.older_protection(place, branch)
     )?;
+    let (there, unsure) = (protected.there, protected.unsure);
     let manages = protected.manages;
     let older = older(place, protected, active.is_empty());
     let sets = active.into_iter().map(|set| ruleset(place, set, manages));
@@ -125,6 +132,8 @@ pub(super) async fn applied(github: &GitHub, place: &Place, branch: &str) -> Res
         sets: sets.collect(),
         older,
         manages,
+        there,
+        unsure,
     })
 }
 

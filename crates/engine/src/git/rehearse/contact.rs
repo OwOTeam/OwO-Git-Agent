@@ -2,7 +2,8 @@
 
 use owo_git_domain::failure::classify;
 use owo_git_domain::git_command::pushes_to;
-use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal, sent_tags};
+use owo_git_domain::pushed::{Destination, How, parse_push, tags};
+use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal};
 
 use crate::error::{EngineError, Result};
 use crate::git::Git;
@@ -10,21 +11,18 @@ use crate::git::run::{Network, failure};
 
 impl Git {
     pub(super) async fn rehearse_push(&self, rest: &[String], before: Moment) -> Result<Rehearsal> {
-        let (after, told, fails) = self.ask_remote(rest, &before).await?;
+        let (to, fails) = self.ask_remote(rest).await?;
+        let after = self.after_push(&before, pushes_to(rest), &to).await;
         Ok(Rehearsal {
-            tags: sent_tags(&told),
+            tags: tags(&to),
             fails: fails.map(|refused| refused.detail),
             ..self.compare_moments(&before, &after).await?
         })
     }
 
     /// Asks the remote what it would do, without sending anything: where the
-    /// branches would be, what Git wrote, and why it would not work.
-    async fn ask_remote(
-        &self,
-        rest: &[String],
-        before: &Moment,
-    ) -> Result<(Moment, String, Option<EngineError>)> {
+    /// branches would be, and why it would not work.
+    async fn ask_remote(&self, rest: &[String]) -> Result<(Vec<Destination>, Option<EngineError>)> {
         // The last word counts, so ours come after those of the agent. Hooks of
         // the project are programs, too.
         let alone = self.alone_on_push().await?;
@@ -40,19 +38,16 @@ impl Git {
         let output = self.execute(&args, None, &[], Network::Foreground).await?;
         let told = String::from_utf8_lossy(&output.stdout);
         let fails = (!output.status.success()).then(|| refusal(&failure(&output), &told));
-        let after = self.pushed(before, &told, pushes_to(rest)).await;
-        Ok((after, told.into_owned(), fails))
+        Ok((parse_push(&told), fails))
     }
 
     /// The same for a command of ours, which is known to be right. A refusal is
-    /// the one that would come for real. Also tells whether anything is sent.
-    pub async fn try_push(&self, words: &[String], before: &Moment) -> Result<(Moment, bool)> {
-        let (after, told, fails) = self.ask_remote(words, before).await?;
-        if let Some(refused) = fails {
-            return Err(refused);
+    /// the one that would come for real.
+    pub async fn try_push(&self, words: &[String]) -> Result<Vec<Destination>> {
+        match self.ask_remote(words).await? {
+            (to, None) => Ok(to),
+            (_, Some(refused)) => Err(refused),
         }
-        let sends = |line: &str| line.contains('\t') && !line.starts_with('=');
-        Ok((after, told.lines().any(sends)))
     }
 
     /// What fetching would bring or take away.
@@ -142,27 +137,26 @@ impl Git {
         Ok((after, None))
     }
 
-    /// Reads lines such as `*\trefs/heads/a:refs/heads/a\t[new branch]`.
-    async fn pushed(&self, before: &Moment, told: &str, remote: Option<&str>) -> Moment {
+    /// What is known about the remote after a push. Without its name, the first
+    /// remote that has the branch is taken.
+    pub async fn after_push(
+        &self,
+        before: &Moment,
+        remote: Option<&str>,
+        to: &[Destination],
+    ) -> Moment {
         let mut after = before.clone();
         let find = |name: &str| {
             let mut pointers = before.pointers.iter();
             pointers.find(|p| p.name == name).map(|p| p.commit.clone())
         };
-        for line in told.lines() {
-            let mut fields = line.split('\t');
-            let (Some(flag), Some(names)) = (fields.next(), fields.next()) else {
+        for sent in to.iter().flat_map(|there| &there.refs) {
+            let Some(branch) = sent.branch() else {
                 continue;
             };
-            let Some((from, to)) = names.split_once(':') else {
-                continue;
-            };
-            let Some(branch) = to.strip_prefix("refs/heads/") else {
-                continue;
-            };
-            let commit = match find(from) {
+            let commit = match find(&sent.from) {
                 // Such as `HEAD` or the number of a commit.
-                None if flag != "-" => match self.resolve(from).await {
+                None if sent.how != How::Deleted => match self.resolve(&sent.from).await {
                     Ok(commit) => Some(commit),
                     Err(_) => continue,
                 },
@@ -179,9 +173,7 @@ impl Git {
                 (remote, _) => format!("refs/remotes/{}/{branch}", remote.unwrap_or("origin")),
             };
             after.pointers.retain(|p| p.name != name);
-            if flag != "-"
-                && let Some(commit) = commit
-            {
+            if let Some(commit) = commit.filter(|_| sent.how != How::Deleted) {
                 after.pointers.push(Pointer { name, commit });
             }
         }

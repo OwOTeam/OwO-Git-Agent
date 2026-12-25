@@ -235,6 +235,9 @@ async fn both_kinds_for_an_account_that_manages_nothing() {
         Demand::PullRequest(wanted),
     ];
     assert_eq!(demands(&set), all);
+    // GitHub does not say whether it left out what the account may do anyway.
+    let mut exceptions = set.rules.iter().map(|rule| rule.exception);
+    assert!(exceptions.all(|exception| exception == Exception::Unknown));
 }
 
 #[tokio::test]

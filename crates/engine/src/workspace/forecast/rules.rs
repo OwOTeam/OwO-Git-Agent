@@ -5,15 +5,23 @@ use owo_git_domain::advice::Strategy;
 use owo_git_domain::branch_rules::{
     Arrival, Candidate, Obstacle, RuleSet, before_merge, before_push,
 };
+use owo_git_domain::pushed::Sent;
+use owo_git_domain::signature::github_repository;
 use serde::Serialize;
+use tokio::task::JoinSet;
+use tokio::time::Instant;
 
-use super::goal::{Goal, goal};
-use super::{PATIENCE, Plan};
+use super::PATIENCE;
+use super::goal::Goal;
 use crate::error::Result;
-use crate::git::{Git, PushMode};
+use crate::git::Git;
 use crate::github::{Place, Review, RunState};
 use crate::workspace::Workspace;
 use crate::workspace::branch_rules::{Applied, Sight, applied};
+
+/// Several branches can go at once. The rules of further ones are not asked for.
+const MOST_BRANCHES: usize = 10;
+const NO_PLAN: &str = "branch_rules_plan";
 
 /// How much GitHub told about the rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -28,7 +36,7 @@ pub enum Told {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RulesAhead {
-    /// Name of the branch on GitHub.
+    /// Name of the branch on GitHub. Empty if this is about tags.
     pub branch: String,
     pub told: Told,
     pub obstacles: Vec<Obstacle>,
@@ -45,52 +53,79 @@ pub struct RulesAfter {
 }
 
 impl Workspace {
-    /// `None` if this is not about a branch on GitHub.
+    /// Empty if this is not about branches or tags on GitHub.
     pub(super) async fn rules_ahead(
         &self,
         git: &Git,
-        plan: &Plan,
         goal: &Goal,
-    ) -> Option<RulesAhead> {
-        let (place, branch) = (goal.place.as_ref()?, goal.branch.as_ref()?);
-        let arrival = async {
-            if matches!(plan, Plan::DeleteRemoteBranch { .. }) {
-                return Ok(Arrival {
-                    branch: branch.clone(),
-                    deletes: true,
-                    ..Arrival::default()
-                });
-            }
-            git.arrival(&goal.remote, branch).await
+        until: Instant,
+    ) -> Vec<RulesAhead> {
+        let Some(place) = goal.place.as_ref().filter(|_| !goal.is_wiki()) else {
+            return Vec::new();
         };
-        let (rules, arrival) = tokio::join!(self.rules_in_time(place, branch), arrival);
-        let (told, sets) = known(rules.filter(|_| arrival.is_ok()));
+        let named = |sent| Some((sent, Sent::branch(sent)?.to_owned()));
+        let sent: Vec<(&Sent, String)> = goal.sent.iter().filter_map(named).collect();
+        let names: Vec<String> = sent.iter().map(|(_, name)| name.clone()).collect();
+        let (rules, for_tags) = tokio::join!(
+            self.rules_in_time(place, &names, until),
+            self.rules_for_tags(place, goal, until)
+        );
+        let mut found = Vec::new();
+        for ((sent, branch), rules) in sent.into_iter().zip(rules) {
+            let arrival = git.arrival(&goal.remote, sent).await;
+            let (told, sets) = known(rules.filter(|_| arrival.is_ok()));
+            found.push(RulesAhead {
+                branch,
+                told,
+                obstacles: arrival.map_or(Vec::new(), |arrival| before_push(&sets, &arrival)),
+            });
+        }
+        found.extend(for_tags);
+        found
+    }
+
+    /// Only whether there are some: GitHub does not say which tags they are for.
+    async fn rules_for_tags(
+        &self,
+        place: &Place,
+        goal: &Goal,
+        until: Instant,
+    ) -> Option<RulesAhead> {
+        goal.sent.iter().find(|sent| sent.is_tag())?;
+        let ask = async { self.github_client().await?.tag_sets(place).await };
+        let answer = tokio::time::timeout_at(until, ask).await;
+        let (told, sets) = match answer {
+            Ok(Ok(sets)) => (Told::All, sets),
+            Ok(Err(error)) if error.code == NO_PLAN => (Told::All, Vec::new()),
+            _ => (Told::Nothing, Vec::new()),
+        };
         Some(RulesAhead {
-            branch: branch.clone(),
+            branch: String::new(),
             told,
-            obstacles: arrival.map_or(Vec::new(), |arrival| before_push(&sets, &arrival)),
+            obstacles: before_push(&sets, &Arrival::default()),
         })
     }
 
     /// Merging and rebasing happen here, so nothing stops them. This is about
-    /// the push that comes later. `None` if the branch is not on GitHub.
+    /// the push that comes later. `None` if that does not go to GitHub.
     pub async fn rules_after(&self, id: &str, source: &str) -> Result<Option<RulesAfter>> {
         let git = self.git(id)?;
-        let push = Plan::Push {
-            mode: PushMode::Normal,
-        };
-        let Some(goal) = goal(&git, &push).await else {
+        let Ok((remote, branch)) = git.push_goal().await else {
             return Ok(None);
         };
-        let (Some(place), Some(branch)) = (goal.place, goal.branch) else {
+        let address = git.push_address(&remote).await.unwrap_or_default();
+        let Some(place) = github_repository(&address) else {
             return Ok(None);
         };
-        let after = |strategy| git.arrival_after(&goal.remote, &branch, source, strategy);
-        let Some(merged) = after(Strategy::Merge).await? else {
-            return Ok(None);
-        };
-        let rebased = after(Strategy::Rebase).await?.unwrap_or_default();
-        let (told, sets) = known(self.rules_in_time(&place, &branch).await);
+        let until = Instant::now() + PATIENCE;
+        let names = [branch.clone()];
+        let rules = self.rules_in_time(&place, &names, until).await;
+        let rules = rules.into_iter().next().flatten();
+        let there = rules.as_ref().is_some_and(|rules| rules.there);
+        let after = |strategy| git.arrival_after(&remote, &branch, there, source, strategy);
+        let merged = after(Strategy::Merge).await?;
+        let rebased = after(Strategy::Rebase).await?;
+        let (told, sets) = known(rules);
         Ok(Some(RulesAfter {
             told,
             merge: before_push(&sets, &merged),
@@ -108,10 +143,14 @@ impl Workspace {
         let passed = passed.filter(|check| through.contains(&check.state));
         let candidate = Candidate {
             approved: pull.entry.review == Some(Review::Approved),
+            approvals: pull.approvals,
+            changes: pull.entry.review == Some(Review::ChangesRequested),
             passed: passed.map(|check| check.context).collect(),
         };
-        let rules = self.rules_in_time(&place, &pull.entry.base).await;
-        let (told, sets) = known(rules);
+        let names = [pull.entry.base.clone()];
+        let until = Instant::now() + PATIENCE;
+        let rules = self.rules_in_time(&place, &names, until).await;
+        let (told, sets) = known(rules.into_iter().next().flatten());
         Ok(RulesAhead {
             branch: pull.entry.base,
             told,
@@ -119,17 +158,36 @@ impl Workspace {
         })
     }
 
-    async fn rules_in_time(&self, place: &Place, branch: &str) -> Option<Applied> {
-        let ask = async {
-            let github = self.github_client().await?;
-            applied(&github, place, branch).await
+    /// For each name, in the same order. `None` for what was not answered.
+    async fn rules_in_time(
+        &self,
+        place: &Place,
+        names: &[String],
+        until: Instant,
+    ) -> Vec<Option<Applied>> {
+        let mut found: Vec<Option<Applied>> = names.iter().map(|_| None).collect();
+        let Ok(Ok(github)) = tokio::time::timeout_at(until, self.github_client()).await else {
+            return found;
         };
-        match tokio::time::timeout(PATIENCE, ask).await {
-            Ok(Ok(rules)) => Some(rules),
-            // Without the plan for it, no rule is in force.
-            Ok(Err(error)) if error.code == "branch_rules_plan" => Some(Applied::nothing()),
-            _ => None,
+        let mut asking = JoinSet::new();
+        for (at, name) in names.iter().take(MOST_BRANCHES).enumerate() {
+            let (github, place, name) = (github.clone(), place.clone(), name.clone());
+            asking.spawn(async move {
+                let ask = applied(&github, &place, &name);
+                (at, tokio::time::timeout_at(until, ask).await)
+            });
         }
+        while let Some(done) = asking.join_next().await {
+            match done {
+                Ok((at, Ok(Ok(rules)))) => found[at] = Some(rules),
+                // Without the plan for it, no rule is in force.
+                Ok((at, Ok(Err(error)))) if error.code == NO_PLAN => {
+                    found[at] = Some(Applied::nothing());
+                }
+                _ => {}
+            }
+        }
+        found
     }
 }
 
@@ -138,6 +196,8 @@ fn known(rules: Option<Applied>) -> (Told, Vec<RuleSet>) {
         mut sets,
         older,
         manages,
+        unsure,
+        ..
     }) = rules
     else {
         return (Told::Nothing, Vec::new());
@@ -151,7 +211,8 @@ fn known(rules: Option<Applied>) -> (Told, Vec<RuleSet>) {
         },
     }));
     match older.sight {
-        Sight::Hidden => (Told::Part, sets),
-        _ => (Told::All, sets),
+        Sight::Hidden | Sight::Part => (Told::Part, sets),
+        Sight::None if unsure => (Told::Part, sets),
+        Sight::None | Sight::All => (Told::All, sets),
     }
 }

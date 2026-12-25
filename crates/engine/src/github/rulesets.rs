@@ -157,7 +157,7 @@ impl GitHub {
     }
 
     /// `path` ends where the page can be added. Also whether there is more.
-    async fn every(&self, place: &Place, path: &str) -> Result<(Vec<Value>, bool)> {
+    pub(super) async fn every(&self, place: &Place, path: &str) -> Result<(Vec<Value>, bool)> {
         let mut found = Vec::new();
         for page in 1..=MOST_PAGES {
             let path = format!("{path}per_page={AT_ONCE}&page={page}");
@@ -190,7 +190,7 @@ fn plan_missing(error: EngineError) -> EngineError {
 }
 
 /// The source is `owner/name` for a repository, otherwise only the owner.
-fn origin(kind: &Value, source: &Value) -> (Origin, String) {
+pub(super) fn origin(kind: &Value, source: &Value) -> (Origin, String) {
     match kind.as_str() {
         Some("Organization") => (Origin::Organization, text(source)),
         Some("Enterprise") => (Origin::Enterprise, text(source)),
@@ -199,7 +199,7 @@ fn origin(kind: &Value, source: &Value) -> (Origin, String) {
 }
 
 /// The address comes from outside, so it must lead to GitHub.
-fn page(set: &Value) -> Option<String> {
+pub(super) fn page(set: &Value) -> Option<String> {
     let page = maybe(&set["_links"]["html"]["href"])?;
     page.starts_with("https://github.com/").then_some(page)
 }
