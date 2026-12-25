@@ -9,9 +9,9 @@
 .visit-notice__text > small { color: var(--p-muted); font-size: var(--p-small); }
 
 .visits { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
-.visits > li { display: flex; gap: 12px; align-items: center; min-width: 0; padding-block: 8px; border-top: 1px solid var(--p-line); }
+.visits > li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-width: 0; padding-block: 8px; border-top: 1px solid var(--p-line); }
 .visits > li:first-child { border-top: 0; }
-.visits__text { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.visits__text { display: grid; flex: 1 1 110px; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .visits__side { display: grid; flex: none; gap: 2px; justify-items: end; font-size: var(--p-small); text-align: end; }
 .visits__title { margin: 0; padding: 0; font-size: inherit; }
 .visit-notice[data-asks] > svg { color: var(--p-alarm); }
@@ -21,3 +21,5 @@
 .request__warnings > li { display: flex; gap: 8px; align-items: start; }
 .request__warnings svg { flex: none; margin-top: 3px; color: var(--p-alarm); }
 .request__warnings > li[data-final] { font-weight: 600; }
+/* All of it at once, and never a small window of its own: this is what somebody agrees to. */
+pre.request__command { max-height: none; overflow: visible; }

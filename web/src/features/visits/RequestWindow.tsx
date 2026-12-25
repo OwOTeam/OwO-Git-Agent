@@ -61,7 +61,7 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
           <Left seconds={state.left} />
         </p>
       )}
-      <pre className={names.raw}>{request.command}</pre>
+      <pre className={`${names.raw} request__command`}>{request.command}</pre>
       {warnings.length > 0 && (
         <ul className="request__warnings">
           {warnings.map((warning) => (

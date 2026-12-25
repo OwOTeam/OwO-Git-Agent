@@ -50,11 +50,12 @@ test('one that fails does not stop the others, and can be tried again', async ({
   const repo = shop(world);
   writeFileSync(file(world, 'unreadable-codex'), '');
   await open(page, world, [repo]);
+  await expect(tools(page).getByRole('checkbox')).toHaveCount(2);
   for (const box of await tools(page).getByRole('checkbox').all()) await box.check();
   await question(page).getByRole('button', { name: 'Install', exact: true }).click();
   const left = page.getByRole('dialog', { name: 'Skill pack of OwO! Git Agent' });
   await expect(left).toContainText('The skill is installed, but an agent could not be connected.');
-  await expect(left).toContainText('Not connected. You can try again.');
+  await expect(left).toContainText('Not connected');
   await expect(left.getByRole('checkbox', { name: /^Claude Code/ })).toBeDisabled();
   expect(repo.read(SKILL)).toContain('name: work-with-owo-git-agent');
   expect(await connected(page)).toEqual({ codex: false, claude: true });
@@ -107,7 +108,9 @@ for (const [language, theme, width] of [
     await page.setViewportSize({ width, height: 860 });
     await open(page, world, [shop(world, 'a-shop-with-a-rather-long-name')]);
     const window = page.locator('dialog[open]');
-    const boxes = window.locator('fieldset').last().getByRole('checkbox');
+    // The question about the skill has boxes as well, each with a folder.
+    const own = { has: page.getByRole('checkbox'), hasNotText: '/skills/' };
+    const boxes = window.locator('fieldset').filter(own).getByRole('checkbox');
     await expect(boxes).toHaveCount(2);
     for (const box of await boxes.all()) await box.check();
     await boxes.last().scrollIntoViewIfNeeded();

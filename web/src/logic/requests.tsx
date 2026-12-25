@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
 import type { GitRequest, RequestDecision, RequestEnding, Requests } from '../api/requests';
 import type { Visits } from '../api/visits';
@@ -12,12 +12,13 @@ import { useTools } from './tools';
 /** Short, because some agents wait less than a minute. */
 const EVERY = 3_000;
 const AFTER_AN_ERROR = 5_000;
+const WHILE_AT_WORK = 500;
 /** Until the button to agree works. Nobody can read faster, but a click may already be on its way. */
 const TOO_FAST = 1_000;
 
-const Context = createContext<GitRequest[]>([]);
+const Context = createContext<{ requests: GitRequest[]; look: () => Promise<GitRequest[]> }>({ requests: [], look: async () => [] });
 
-export const useRequests = () => useContext(Context);
+export const useRequests = () => useContext(Context).requests;
 
 const isHidden = () => document.visibilityState === 'hidden';
 
@@ -40,11 +41,14 @@ const pause = (time: number) =>
  */
 export function RequestsProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<GitRequest[]>([]);
+  const take = useCallback((news: Requests) => {
+    setRequests((old) => (sameContent(old, news.requests) ? old : news.requests));
+  }, []);
   useEffect(() => {
     let on = true;
-    let version: number | null = null;
     const stop = new AbortController();
-    const look = async () => {
+    const watch = async () => {
+      let version: number | null = null;
       while (on) {
         const hidden = isHidden();
         if (hidden && !desktop) {
@@ -52,10 +56,10 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
           continue;
         }
         try {
-          const query = { after: hidden ? version : null };
-          const news = await api.get<Requests>('/agents/requests', query, undefined, stop.signal);
+          const query: { after: number | null } = { after: hidden ? version : null };
+          const news: Requests = await api.get<Requests>('/agents/requests', query, undefined, stop.signal);
           version = news.version;
-          setRequests((old) => (sameContent(old, news.requests) ? old : news.requests));
+          take(news);
           if (!isHidden()) await pause(EVERY);
         } catch {
           // The service is being started again.
@@ -63,13 +67,25 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
         }
       }
     };
-    void look();
+    void watch();
     return () => {
       on = false;
       stop.abort();
     };
   }, []);
-  return <Context value={requests}>{children}</Context>;
+  const value = useMemo(
+    () => ({
+      requests,
+      /** At once, after the user has decided. */
+      look: async () => {
+        const news = await api.get<Requests>('/agents/requests');
+        take(news);
+        return news.requests;
+      },
+    }),
+    [requests, take],
+  );
+  return <Context value={value}>{children}</Context>;
 }
 
 export function useRequestWords() {
@@ -114,7 +130,8 @@ export function RequestOffer() {
       const ended = visits.find((visit) => visit.id === request.visit)?.ended;
       if (ended === 'done' || ended === 'failed') announce(request.project);
       const tone = ended && TONES[ended];
-      if (tone) notify({ tone, title: t(`request.ended_${ended}`), detail: `${title(request)} · ${request.project_name}`, stays: ended === 'expired' });
+      const what = { operation: t(`operation_kind.${request.operation}`), project: request.project_name };
+      if (tone) notify({ tone, title: t(`request.ended_${ended}`, what), stays: ended === 'expired' });
     }
   };
 
@@ -162,7 +179,8 @@ export function useRequest(id: string, close: () => void) {
   const { notify } = useShell();
   const { busy, run } = useAction();
   const { name } = useRequestWords();
-  const request = useRequests().find((request) => request.id === id);
+  const { requests, look } = useContext(Context);
+  const request = requests.find((request) => request.id === id);
   const [reason, setReason] = useState('');
   const [ready, setReady] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now);
@@ -191,11 +209,14 @@ export function useRequest(id: string, close: () => void) {
     decide: (decision: RequestDecision) =>
       run(decision, async () => {
         await api.post(`/agents/requests/${id}`, { decision, round, reason });
-        if (decision === 'agree') return setSent(round ?? null);
-        close();
+        if (decision === 'agree') setSent(round ?? null);
+        else close();
         if (decision === 'never' && request) {
           notify({ tone: 'ok', title: t('request.stopped', { name: name(request), project: request.project_name }), detail: t('request.stopped_hint') });
         }
+        // Otherwise it would still seem to wait, and the window would stay after everything is done.
+        const isWorking = async () => (await look().catch(() => [])).some((other) => other.id === id && other.working);
+        while (await isWorking()) await pause(WHILE_AT_WORK);
       }),
   };
 }

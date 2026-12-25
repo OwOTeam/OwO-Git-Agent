@@ -61,9 +61,9 @@ test('the user sees what an agent wants, and this program does it', async ({ pag
   expect(text).toMatch(/^Done\. The user agreed\./);
   expect(log(repo)).toBe('fix: price\nfeat: start');
   await expect(window(page)).toBeHidden();
-  await expect(page.getByText('commit · shop')).toBeVisible();
+  await expect(page.getByText('Done in shop: Commit')).toBeVisible();
   // The rest of the page knows about it.
-  await expect(page.getByText('fix: price').first()).toBeVisible();
+  await expect(page.getByText('Nothing to commit')).toBeVisible();
 });
 
 test('a refusal says why, and "do not ask again" lasts until it is taken back', async ({ page, world }) => {
@@ -108,17 +108,21 @@ test('asks again if the project changed, and goes when the agent goes', async ({
   repo.git('add', 'more.txt');
   await agree(page).click();
   await expect(window(page)).toContainText('The project has just changed.');
+  // What it takes along is in the picture from before.
+  await window(page).getByText('Before', { exact: true }).click();
   await expect(window(page)).toContainText('more.txt');
   expect(log(repo)).toBe('feat: start');
   await agree(page).click();
   expect((await told).text).toMatch(/^Done\./);
 
+  // Before that, it would be the window of the first one.
+  await expect(window(page)).toBeHidden();
   repo.write('a.txt', 'c\n');
   void agent.asks(['commit', '-a', '-m', 'feat: later']);
   await expect(window(page)).toBeVisible();
   agent.giveUp();
   await expect(window(page)).toBeHidden({ timeout: 10_000 });
-  await expect(page.getByText('The agent no longer waits, so nothing was done')).toBeVisible();
+  await expect(page.getByText('The agent no longer waits, so nothing was done in shop: Commit')).toBeVisible();
   // The whole agent ends.
   void agent.asks(['commit', '-a', '-m', 'feat: later']);
   await expect(window(page)).toBeVisible();
@@ -201,12 +205,15 @@ for (const [language, theme] of [
     void agent.asks(['push', '--force-with-lease', 'origin', 'main']);
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { disabled: true })).toHaveCount(0);
-    expect(await colourOf(buttons.last())).toBe('orange');
+    await expect.poll(() => colourOf(buttons.last())).toBe('orange');
     await shots('push');
     // Decided for good, so the list has something to say about it.
     await dialog.locator('.dialog__foot button, footer button, button').filter({ hasText: /again|再问|mehr fragen/ }).click();
     await expect(dialog).toHaveCount(0);
     await agent.use('project_status');
+    // The narrow window has closed the list of projects, and it stays closed.
+    const opener = page.locator('.side-toggle');
+    if (await opener.isVisible() && !(await notice(page).isVisible())) await opener.click();
     await expect(notice(page)).toBeVisible({ timeout: 10_000 });
     await notice(page).click();
     await expect(dialog.getByRole('listitem').first()).toBeVisible();

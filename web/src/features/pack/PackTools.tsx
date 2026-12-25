@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
 import { useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
 import { useKit } from '../../parts/kit';
+import { RESULTS } from '../../parts/results';
 import './pack.css';
 
 /** Whether a project lets agents in at all. Most of them send what they read to a cloud. */
@@ -34,7 +35,7 @@ export function ToolsQuestion({ tools, policy }: { tools: ReturnType<typeof useT
           <span className="ways__text">
             <strong>{AGENT_NAMES[agent]}</strong>
             {connected && <Tag tone="good" icon={Check}>{t('pack.tools_connected')}</Tag>}
-            {tools.hasFailed(agent) && <Tag tone="problem">{t('pack.tools_failed')}</Tag>}
+            {tools.hasFailed(agent) && <Tag {...RESULTS.failed}>{t('pack.tools_missing')}</Tag>}
           </span>
         </label>
       ))}
