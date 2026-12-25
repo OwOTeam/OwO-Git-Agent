@@ -14,6 +14,9 @@ export interface Limit {
   read: [number, number][];
 }
 
+/** As the page writes it in English. With the day if it is not today, which happens at night. */
+export const TIME = String.raw`(?:\w{3},? )?\d\d:\d\d\s[AP]M`;
+
 const now = () => Math.floor(Date.now() / 1000);
 const FIVE = 300;
 const WEEK = 7 * 24 * 60;

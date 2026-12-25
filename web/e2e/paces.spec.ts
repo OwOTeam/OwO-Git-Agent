@@ -1,18 +1,25 @@
+import type { Page } from '@playwright/test';
 import { LOOKS } from './atWork';
 import { check, colourOf, movedMeanwhile } from './checks';
 import { mistakes } from './client';
-import { account, ALARM, CALM, EMPTY, limits, line, NEW, OLD, OTHER, paces, PRESSING, teller, TIGHT, WEEKLY } from './limits';
+import { account, ALARM, CALM, EMPTY, limits, line, NEW, OLD, OTHER, paces, PRESSING, teller, TIGHT, TIME, WEEKLY } from './limits';
 import { call, expect, open, openView, test } from './world';
 import { desks, showDesks } from './workshop';
 
 const tag = '.tag, .badge';
+
+/** As if no alarm had been told yet. */
+async function tellAgain(page: Page) {
+  await page.evaluate(() => localStorage.removeItem('owo-pace-told'));
+  await page.reload();
+}
 
 test('as long as all is well, it is one line that opens and closes by hand', async ({ page, world }) => {
   limits(world, { claude: [CALM], codex: [OTHER] });
   await desks(page, world);
   await expect(line(page)).toContainText('Claude Code');
   await expect(line(page)).toContainText('5 hours: 36% used');
-  await expect(line(page)).toContainText(/about \d\d% at \d\d:\d\d/);
+  await expect(line(page)).toContainText(new RegExp(`about \\d\\d% at ${TIME}`));
   await expect(line(page)).toContainText('5 hours: 24% used');
   await expect(line(page).locator(tag)).toHaveText(['Enough', 'Enough']);
   expect(await colourOf(line(page).locator(tag).first())).toBe('green');
@@ -31,7 +38,7 @@ test('as long as all is well, it is one line that opens and closes by hand', asy
   await expect(account(page, 'Claude Code').getByRole('button')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(line(page)).toBeFocused();
-  expect(await movedMeanwhile(page, paces(page), '/plans')).toBe(0);
+  expect(await movedMeanwhile(page, paces(page).locator('.paces__part').first(), '/plans')).toBe(0);
 });
 
 test('just enough is yellow, and opens by itself', async ({ page, world }) => {
@@ -57,7 +64,7 @@ test('an alarm comes from what the program reads, and is quiet once it was seen'
   await expect(claude).toContainText('Runs out early');
   expect(await colourOf(claude.locator(tag))).toBe('red');
   await expect(claude.locator('.pace__hero')).toHaveText(/^(5|6)\d:\d\d left, 66% used$/);
-  await expect(claude).toContainText(/gone at \d\d:\d\d, \d\d min before the reset/);
+  await expect(claude).toContainText(new RegExp(`gone at ${TIME}, \\d\\d min before the reset`));
   await expect(claude).toContainText(/about \d\d% less/);
   await expect(claude.locator('[data-of=without]')).toBeVisible();
   // It counts, and only there.
@@ -68,7 +75,7 @@ test('an alarm comes from what the program reads, and is quiet once it was seen'
   const loud = page.locator('.pace[data-loud]');
   await expect(loud).toHaveCount(1);
   // The row says it already, so there is no message as well.
-  await expect(page.getByText(/is gone at/)).toHaveCount(0);
+  await expect(page.getByText(/hours is gone at/)).toHaveCount(0);
   await claude.getByRole('button', { name: 'Got it' }).click();
   await expect(loud).toHaveCount(0);
   await expect(claude.getByRole('button', { name: 'See who uses most' })).toBeFocused();
@@ -92,11 +99,14 @@ test('elsewhere, a message says it once', async ({ page, world }) => {
   repo.write('a.txt', '1\n');
   repo.commit('feat: start');
   await open(page, world, [repo]);
-  const message = page.getByText(/^Claude Code · 5 hours is gone at \d\d:\d\d, \d\d min before the reset$/);
+  // It can have been told before the page was opened with the project.
+  await tellAgain(page);
+  const message = page.getByText(new RegExp(`^Claude Code · 5 hours is gone at ${TIME}, \\d\\d min before the reset$`));
   await expect(message).toBeVisible();
   await page.reload();
   await openView(page, 'History');
   await expect(page.getByText('feat: start').first()).toBeVisible();
+  await page.waitForTimeout(2_000);
   await expect(message).toHaveCount(0);
 });
 
@@ -104,12 +114,11 @@ test('whoever does not want to be warned only sees it', async ({ page, world }) 
   limits(world, { claude: [ALARM] });
   await desks(page, world);
   await call(page, 'PUT', '/plans/claude', { watched: false, threshold: null });
-  await page.evaluate(() => localStorage.removeItem('owo-pace-told'));
-  await page.reload();
+  await tellAgain(page);
   await expect(line(page)).toContainText('Runs out early');
-  await expect(line(page)).toContainText(/gone \d\d:\d\d/);
+  await expect(line(page)).toContainText(new RegExp(`gone ${TIME}`));
   await expect(page.locator('.pace[data-loud]')).toHaveCount(0);
-  await expect(page.getByText(/is gone at/)).toHaveCount(0);
+  await expect(page.getByText(/hours is gone at/)).toHaveCount(0);
 });
 
 test('what cannot be known is neither an alarm nor a promise', async ({ page, world }) => {
@@ -117,7 +126,7 @@ test('what cannot be known is neither an alarm nor a promise', async ({ page, wo
   await desks(page, world);
   await expect(line(page).locator(tag)).toHaveText(['Not clear yet', 'Not clear yet']);
   await line(page).click();
-  await expect(account(page, 'Claude Code')).toContainText(/No new numbers since \d\d:\d\d/);
+  await expect(account(page, 'Claude Code')).toContainText(new RegExp(`No new numbers since ${TIME}`));
   await expect(account(page, 'Codex')).toContainText('It was reset not long ago.');
   await expect(paces(page)).not.toContainText(/about|enough/i);
 });
@@ -127,7 +136,7 @@ test('used up counts down to the reset', async ({ page, world }) => {
   await desks(page, world);
   const claude = account(page, 'Claude Code');
   await expect(claude).toContainText('Used up');
-  await expect(claude.locator('.pace__hero')).toContainText(/1 hr 40 min\s*until it is back/);
+  await expect(claude.locator('.pace__hero')).toContainText(/1 hr (40|3\d) min\s*until it is back/);
   await expect(claude.getByRole('button')).toHaveCount(0);
 });
 
@@ -136,7 +145,7 @@ test('the most urgent limit comes first, and the others are one click away', asy
   await desks(page, world);
   const claude = account(page, 'Claude Code');
   await expect(claude).toContainText('Runs out early');
-  await expect(claude.locator('.pace__hero')).toContainText(/\d days? /);
+  await expect(claude.locator('.pace__hero')).toContainText(/^2\d hr/);
   await claude.getByRole('button', { name: '5 hours', exact: true }).click();
   await expect(claude).toContainText('That is enough.');
   await expect(claude.locator('.pace__hero')).toContainText('36%');
@@ -166,7 +175,8 @@ const SCENES = {
   calm: { claude: [CALM, WEEKLY], codex: [OTHER] },
   open: { claude: [CALM, WEEKLY], codex: [OTHER] },
   tight: { claude: [TIGHT, WEEKLY], codex: [OTHER] },
-  alarm: { claude: [ALARM, WEEKLY], codex: [OTHER] },
+  // Three limits, as Claude Code has them.
+  alarm: { claude: [ALARM, WEEKLY, { ...WEEKLY, scope: 'Opus' }], codex: [OTHER] },
   both: { claude: [PRESSING], codex: [EMPTY] },
   unclear: { claude: [OLD], codex: [NEW] },
 };

@@ -204,6 +204,7 @@ export async function desks(page: Page, world: World, language: 'de' | 'en' | 'z
 
 /** The program can have a new address after a restart, where the page remembers nothing. */
 export async function showDesks(page: Page, language: 'de' | 'en' | 'zh-CN') {
+  await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
   const { projects } = await call(page, 'GET', '/projects');
   await page.evaluate((project) => localStorage.setItem(`owo-board-part:${project}`, 'desks'), projects[0].id);
   await speak(page, language);
