@@ -81,7 +81,7 @@ function Content() {
       <Card title={t('board_help.without')}>
         {list(['without_answered', 'without_steps', 'without_resting', 'without_left'])}
       </Card>
-      <Card title={t('board_help.talks')}>{list(['talks_ways', 'talks_clash', 'talks_who'])}</Card>
+      <Card title={t('board_help.talks')}>{list(['talks_ways', 'talks_desks', 'talks_clash', 'talks_who'])}</Card>
       <Card title={t('board_help.agent')}>
         <p>{t('board_help.agent_text')}</p>
         <p className={names.raw}>{rule}</p>

@@ -144,12 +144,16 @@ type Deed =
   | { kind: 'answered'; model: string }
   | { kind: 'edited'; folder: string | null; path: string }
   | { kind: 'ran'; note: string; background: boolean; category: JobCategory; waits: boolean }
-  | { kind: 'committed'; commit: string }
+  /** `branch` is null if none was checked out. */
+  | { kind: 'committed'; commit: string; branch: string | null }
   | { kind: 'started'; title: string; whom: string | null; helper: boolean }
   | { kind: 'told'; whom: string | null }
   | { kind: 'called'; server: string; tool: string }
   | { kind: 'loaded'; skill: string }
-  | { kind: 'planned'; done: number; all: number }
+  /** `step` is the one it is at. */
+  | { kind: 'planned'; done: number; all: number; step: string | null }
+  /** It asks the user something, or shows a plan. The words are not in here. */
+  | { kind: 'questioned' }
   | { kind: 'other'; name: string };
 
 /** One thing somebody did. */

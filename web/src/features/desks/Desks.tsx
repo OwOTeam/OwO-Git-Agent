@@ -69,7 +69,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
     );
   };
   return (
-    <div className="desks" ref={page}>
+    <div className="desks" ref={page} data-moving={state.replay.at === null || state.replay.isPlaying || undefined}>
       <div className="desks__head">
         <p className={names.muted}>{t('desks.text')}</p>
         {leads.length > 1 && (
