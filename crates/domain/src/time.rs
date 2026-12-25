@@ -9,6 +9,13 @@ pub fn rfc3339(seconds: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
+/// The same with milliseconds, for what is put in order by its time.
+pub fn rfc3339_exact(milliseconds: i64) -> String {
+    let text = rfc3339(milliseconds.div_euclid(1000));
+    let rest = milliseconds.rem_euclid(1000);
+    format!("{}.{rest:03}Z", text.trim_end_matches('Z'))
+}
+
 /// Reads the seconds Git prints. Anything else becomes 1970, which is visible
 /// as wrong instead of stopping the whole list.
 pub fn rfc3339_from_git(seconds: &str) -> String {
@@ -98,6 +105,8 @@ mod tests {
             assert_eq!(super::seconds(text), Some(seconds));
         }
         assert_eq!(rfc3339_from_git("x"), "1970-01-01T00:00:00Z");
+        assert_eq!(rfc3339_exact(951_782_399_042), "2000-02-28T23:59:59.042Z");
+        assert_eq!(rfc3339_exact(-1), "1969-12-31T23:59:59.999Z");
     }
 
     #[test]

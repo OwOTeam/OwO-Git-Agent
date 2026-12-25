@@ -25,7 +25,7 @@ pub use live::{Task, Tree};
 pub use result::{Agreed, TaskChanges};
 pub use wishes::Verdict;
 
-use super::board::{fingerprint_now, now};
+use super::board::{fingerprint_now, now, now_exactly};
 use super::{Workspace, lock};
 use crate::agents::{self, Order};
 use crate::error::{EngineError, Result};
@@ -209,7 +209,7 @@ impl Workspace {
             model: new.model.filter(|model| !model.trim().is_empty()),
             state: State::Working,
             created_at: now(),
-            updated_at: now(),
+            updated_at: now_exactly(),
             tree,
             beginning,
             conversation: None,
