@@ -16,6 +16,9 @@ const FOR_KEYS = 'write:gpg_key';
 /** GitHub ticks the boxes that are named in `scopes`. */
 const NEW_TOKEN = `https://github.com/settings/tokens/new?scopes=${RIGHTS.join(',')}`;
 
+/** Opens the form itself. The page before it has two lists, and only one takes this key. */
+const NEW_KEY = 'https://github.com/settings/gpg/new';
+
 interface MissingToolProps {
   /** Where the program runs. This page can be open on another computer. */
   system: string;
@@ -60,5 +63,23 @@ export function TokenSteps({ children }: { children: ReactNode }) {
       <li>{t('github.token_create')}</li>
       <li>{children}</li>
     </ol>
+  );
+}
+
+/** Adding the public key without signing in here. `children` copies it. */
+export function KeySteps({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <p>{t('github.by_hand_which')}</p>
+      <ol className="setup-steps">
+        <li>{children}</li>
+        <li>
+          <OutLink href={NEW_KEY}>{t('github.key_page')}</OutLink>
+          <p>{t('github.key_place')}</p>
+        </li>
+        <li>{t('github.key_paste')}</li>
+      </ol>
+    </>
   );
 }

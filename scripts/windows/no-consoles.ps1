@@ -112,6 +112,19 @@ try {
     Write-Host "The shortcut starts '$($link.TargetPath)' $($link.Arguments)"
     $folder = Split-Path $link.TargetPath
 
+    # The menu, the taskbar and Explorer take the picture out of the file.
+    Add-Type -AssemblyName System.Drawing
+    function Get-Picture($file) {
+        $stream = New-Object System.IO.MemoryStream
+        [System.Drawing.Icon]::ExtractAssociatedIcon($file).ToBitmap().Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+        [Convert]::ToBase64String($stream.ToArray())
+    }
+    $ours = Get-Picture (Join-Path $folder 'owo-git-agent.exe')
+    if ($ours -eq (Get-Picture $claude)) { [void]$wrong.Add('The program has no icon') }
+    foreach ($name in 'owo-git-agent-start.exe', 'window\owo-git-agent-window.exe') {
+        if ($ours -ne (Get-Picture (Join-Path $folder $name))) { [void]$wrong.Add("Another icon: $name") }
+    }
+
     $paths = $env:PATH
     Watch-Step 'Without Git' {
         $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"

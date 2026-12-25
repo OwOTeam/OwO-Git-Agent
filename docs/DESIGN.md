@@ -449,6 +449,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - **找 `gh`**（`github/login.rs`）：先看 `PATH`，再看安装程序放它的位置：Windows 的 `%ProgramFiles%\GitHub CLI` 和 `%LOCALAPPDATA%\Microsoft\WinGet\Links`，macOS 的 Homebrew。正在运行的程序不知道 `PATH` 变了，从程序坞启动的 `PATH` 又很短。
 - **没有 `gh` 时**（`features/GitHubSetup.tsx`）给出官网、这个系统的安装命令和“再找一次”，程序自己不安装。令牌用经典的：链接里的 `scopes` 会替用户勾好 `repo` 和 `workflow`；`write:gpg_key` 只有要在这里管理签名公钥的人才需要，由用户自己勾。安装命令按服务所在的系统给（`GET /github` 的 `system`），不看浏览器的：页面可能开在另一台电脑上。GitHub 的文档只写了 `scopes`（见“使用容器注册表”一页），没有写经典令牌的 `description`，所以名字由用户自己起。
+- **手动添加公钥**（`KeySteps`）：链接直接打开 GitHub 添加 GPG 公钥的表单（`settings/gpg/new`），不经过有 SSH 和 GPG 两栏的那一页；仍然写明是哪一栏，给自己去找的人看。
 - `gh` 给出的令牌在内存里保留 60 秒，否则每次刷新列表都要启动一次 `gh`。登录、登出、换令牌时立即失效。
 - 令牌只发给接口地址。上传附件前核对地址是 `uploads.github.com`；CI 日志在别处，请求时不带令牌。
 - 空闲 4 秒的连接不再使用。服务器会关闭空闲的连接，如果正好在这时发出请求，就不知道对方收到没有，也不能随便重发，于是会显示“无法连接 GitHub”。
@@ -564,6 +565,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **谁启动谁**：`owo-git-agent open` 找到或启动服务，取得登录链接，再启动 `desktop/` 里的外壳。外壳 2.5 秒内以非零状态退出，就说明这台电脑上用不了，改开浏览器窗口（`app/window.rs`）。外壳被系统直接启动时没有链接，它反过来调用 `owo-git-agent open`。
 - **Windows 的黑窗口**：主程序要在终端里用，所以是命令行程序，从快捷方式启动它，Windows 就会给它开一个命令行窗口；快捷方式里的“最小化”只能让它缩到任务栏，Windows 11 默认的 Windows Terminal 还不一定照做。所以旁边另放一个很小的 `owo-git-agent-start.exe`（`app/src/bin`），它不是命令行程序，只负责不带窗口地启动主程序；开始菜单和开机启动的快捷方式都指向它。没有它时快捷方式仍然指向主程序。不用 `conhost --headless`，杀毒软件会盯着它。`scripts/windows/no-consoles.ps1` 在 CI 里从快捷方式启动装好的程序，记下出现过的每个窗口。
 - **固定到任务栏和 Dock**：系统记住的是窗口自己的文件（`owo-git-agent-window`），点它时不带任何参数。窗口发现没有链接，就按固定的相对位置找到装好的程序（`desktop/src/rules.ts` 的 `programsNear`，和 `app/desktop.rs` 的 `FOLDER` 对应，改一处要改两处），用 `open` 启动它，自己马上退出，不占住安装文件夹。这样启动时“当前文件夹”就是 `window`，而 Windows 不能移动有进程待在里面的文件夹，所以服务和窗口都改在用户的主文件夹里运行（`launch.rs` 的 `detach`）。图标在打包时写进窗口文件（`desktop/scripts/pack.mjs`），否则任务栏和 Dock 显示 Electron 的标志。Windows 上另外用 `setAppDetails` 告诉任务栏固定时应该记启动程序。
+- **程序文件的图标**：Windows 从文件里取图标。两个 Rust 程序由 `crates/app/build.rs` 直接写一个资源文件交给链接器，格式很小，不值得为它加一个库；窗口文件由打包脚本写入。`no-consoles.ps1` 比对三个文件的图标。
 - **卸载和重装时窗口还开着**：Windows 不能删除正在使用的文件。先给整个 `window` 文件夹改名，改不动就停下并提示关掉窗口，这时一个文件都没少；改名成功后才删。
 - **Windows 上第一次打开**：病毒扫描会在新程序第一次运行之前把它从头读一遍，在慢的电脑上点开后将近一分钟没有动静（2026-12-25 在 Windows 11 虚拟机里量到 50 秒）。所以安装的最后把启动程序、主程序和窗口各跑一次（`install/first_run.rs`），在大家本来就会等的时候等完，最多 2 分钟；没跑成不算安装失败。窗口用 `--leave` 和一个临时的数据文件夹，不会关掉正开着的窗口。找正在运行的服务最多等 0.5 秒（`client.rs`），因为 Windows 连没人监听的端口会重试 2 秒。
 - **打不开时要说出来**：从菜单打开，没有人看得到命令行里印的字。Windows 上由小启动器弹出系统的消息框，经过 PowerShell，因为直接调用系统函数要写 `unsafe` 代码；Linux 和 macOS 上由主程序发系统通知（`engine/speak.rs`）。开机启动时不打扰，只写日志。启动服务之前先查 Git，否则服务自己退出，只剩一句“没有及时启动”。Git 低于 2.45 只在 Windows 上拦下：macOS 从菜单启动时找到的是苹果自带的旧版，不一定是用户装的那个。

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
-import { MissingTool, TokenSteps } from './GitHubSetup';
+import { KeySteps, MissingTool, TokenSteps } from './GitHubSetup';
 
 /** One key, two switches and one account: everything for a green label. */
 export function SigningSettings() {
@@ -272,12 +272,11 @@ export function Account({ state }: { state: State }) {
       )}
       {key && (
         <Disclose summary={t('github.by_hand')}>
-          <p className={names.muted}>{t('github.by_hand_text')}</p>
-          <div className={names.row}>
+          <KeySteps>
             <Button icon={Copy} busy={busy === 'copy'} onClick={state.copyPublicKey}>
               {t('signing.copy')}
             </Button>
-          </div>
+          </KeySteps>
         </Disclose>
       )}
       {github.error && <p className={names.muted}>{explain(github.error)}</p>}
