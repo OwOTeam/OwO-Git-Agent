@@ -5,11 +5,10 @@ use std::path::Path;
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::board::transcript::{Role, Said, Transcript};
-use ruzstd::decoding::StreamingDecoder;
 use serde_json::Value;
 
+use super::each_line_of;
 use super::words::{self, Words};
-use super::{each_line, open};
 
 pub fn read(path: &Path, agent: Agent) -> std::io::Result<Vec<Said>> {
     let mut talk = Transcript::default();
@@ -24,13 +23,7 @@ pub fn read(path: &Path, agent: Agent) -> std::io::Result<Vec<Said>> {
         }
         true
     };
-    let file = open(path)?;
-    if path.extension().is_some_and(|ending| ending == "zst") {
-        let file = StreamingDecoder::new(file).map_err(std::io::Error::other)?;
-        each_line(file, line)?;
-    } else {
-        each_line(file, line)?;
-    }
+    each_line_of(path, line)?;
     Ok(talk.messages)
 }
 

@@ -71,6 +71,20 @@ impl TaskList {
         }
     }
 
+    /// Whether a tool changes the list.
+    pub fn knows(tool: &str) -> bool {
+        matches!(
+            tool,
+            "TodoWrite" | "TaskCreate" | "TaskUpdate" | "update_plan"
+        )
+    }
+
+    /// The step that is worked on.
+    pub fn running(&self) -> Option<&str> {
+        let running = self.0.iter().find(|task| task.state == State::Running);
+        running.map(|task| &task.text[..])
+    }
+
     /// The list as it stands. `ended` says that the agent gave its answer.
     pub fn steps(&self, ended: bool) -> Vec<Step> {
         let count = |state: State| self.0.iter().filter(|task| task.state == state).count();

@@ -28,7 +28,7 @@ pub struct RemovedTalks {
 
 impl Workspace {
     /// The conversations about a project, and those that came to nothing.
-    pub(super) async fn sorted_talks(
+    pub(in crate::workspace) async fn sorted_talks(
         &self,
         id: &str,
         board: &mut Board,

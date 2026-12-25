@@ -5,12 +5,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use super::spent::Spent;
-use super::{Act, What};
+use super::{Act, End, What};
 use crate::board::Agent;
 use crate::time::seconds;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Totals {
+    /// Of the project. An edit that failed changed nothing.
     pub files: BTreeSet<String>,
     /// In the order in which they were made.
     pub commits: Vec<String>,
@@ -31,7 +32,10 @@ pub fn totals<'a>(agent: Agent, acts: impl IntoIterator<Item = &'a Act>) -> Tota
     let mut answers: BTreeMap<&str, (&Spent, &str, &str)> = BTreeMap::new();
     for act in acts {
         match &act.what {
-            What::Edited { path } => {
+            What::Edited {
+                folder: Some(_),
+                path,
+            } if !matches!(act.end, End::Failed | End::Stopped) => {
                 found.files.insert(path.clone());
             }
             What::Committed { commit } if !found.commits.contains(commit) => {
@@ -74,14 +78,14 @@ mod tests {
 
     #[test]
     fn adds_up_what_came_of_it() {
-        let edit = |id| {
-            act(
-                id,
-                "1",
-                What::Edited {
-                    path: "a.rs".to_owned(),
-                },
-            )
+        let edit = |id, folder: Option<&str>, path: &str| {
+            let folder = folder.map(str::to_owned);
+            let path = path.to_owned();
+            act(id, "1", What::Edited { folder, path })
+        };
+        let failed = Act {
+            end: End::Failed,
+            ..edit("5", Some("/p"), "b.rs")
         };
         let commit = |id| {
             act(
@@ -94,8 +98,11 @@ mod tests {
         };
         let plan = |done| act("p", "3", What::Planned { done, all: 3 });
         let acts = [
-            edit("1"),
-            edit("2"),
+            edit("1", Some("/p"), "a.rs"),
+            edit("2", Some("/p"), "a.rs"),
+            // Notes in another place are no files of the project.
+            edit("6", None, "/tmp/notes"),
+            failed,
             commit("3"),
             commit("4"),
             plan(1),

@@ -5,7 +5,11 @@
 
 pub mod commits;
 pub mod links;
+pub mod names;
+pub mod places;
 pub mod presence;
+pub mod record;
+pub mod scene;
 pub mod spent;
 pub mod totals;
 
@@ -55,12 +59,17 @@ pub struct Act {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum What {
-    /// The user, or another conversation, wants something.
-    Asked,
+    /// The user wants something, or the conversation in `by` does.
+    Asked {
+        by: Option<String>,
+    },
     Answered {
         model: String,
     },
     Edited {
+        /// The work tree. `None` for a file outside the project.
+        folder: Option<String>,
+        /// Inside of it, with `/` on every system.
         path: String,
     },
     /// A command. Only what the agent says about it, because the command itself
@@ -75,11 +84,11 @@ pub enum What {
     /// Started a helper, or a conversation of its own.
     Started {
         title: String,
-        actor: Option<String>,
+        whom: Option<String>,
     },
-    /// Wrote to another conversation.
+    /// Wrote to another conversation. `None` if it is not clear to which.
     Told {
-        actor: String,
+        whom: Option<String>,
     },
     /// A tool of an MCP server.
     Called {

@@ -169,6 +169,32 @@ impl Git {
         Ok(found.map(str::to_owned).collect())
     }
 
+    /// The full ids of commits that somebody named by their beginning. Whatever
+    /// is not here, or fits several, is left out.
+    pub async fn full_ids(&self, short: &[String]) -> Result<HashMap<String, String>> {
+        let is_id = |id: &&String| id.bytes().all(|byte| byte.is_ascii_hexdigit());
+        let short: Vec<&String> = short.iter().filter(is_id).collect();
+        if short.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let input: String = short
+            .iter()
+            .map(|id| format!("{id}^{{commit}}\n"))
+            .collect();
+        let args = ["cat-file", "--batch-check=%(objectname)"];
+        let text = self.run_with_input(&args, input.as_bytes()).await?;
+        // One line for each, and more words if there is a problem with it.
+        let text = String::from_utf8_lossy(&text);
+        let full = text.lines().map(|line| {
+            let is_id = line.len() >= 40 && line.bytes().all(|byte| byte.is_ascii_hexdigit());
+            is_id.then(|| line.to_owned())
+        });
+        let pairs = short.into_iter().zip(full);
+        Ok(pairs
+            .filter_map(|(id, full)| Some((id.clone(), full?)))
+            .collect())
+    }
+
     /// Those of the commits that can be reached from one of `ends`.
     pub async fn within(&self, commits: &[String], ends: &[String]) -> Result<HashSet<String>> {
         let mut commits = self.existing(commits).await?;

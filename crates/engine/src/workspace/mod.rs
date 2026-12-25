@@ -45,6 +45,7 @@ mod trees;
 mod updates;
 mod usage;
 mod wiki;
+mod work;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -93,6 +94,7 @@ pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, Tr
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};
+pub use work::{ActorView, WorkPage, WorkView};
 
 use crate::error::{EngineError, Result};
 use crate::git::Git;

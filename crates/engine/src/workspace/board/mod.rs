@@ -331,7 +331,7 @@ fn since_1970() -> std::time::Duration {
         .unwrap_or_default()
 }
 
-fn now_seconds() -> i64 {
+pub(super) fn now_seconds() -> i64 {
     since_1970().as_secs() as i64
 }
 

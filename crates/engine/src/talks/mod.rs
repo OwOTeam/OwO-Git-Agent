@@ -8,6 +8,8 @@
 mod claude;
 mod codex;
 mod lines;
+mod log;
+mod opened;
 mod removal;
 mod tasks;
 mod transcript;
@@ -23,11 +25,13 @@ use std::time::SystemTime;
 use owo_git_domain::board::mention::mention;
 use owo_git_domain::board::transcript::Said;
 use owo_git_domain::board::{Agent, Talk};
+use ruzstd::decoding::StreamingDecoder;
 use serde::Serialize;
 
 use crate::error::{EngineError, Result};
 use crate::store::Home;
 
+pub use log::Found;
 pub use removal::{Refusal, Removal, STILL_GOING};
 
 /// Files that are read at the same time.
@@ -122,6 +126,8 @@ struct Known {
 pub struct Library {
     places: Places,
     known: Mutex<HashMap<PathBuf, Known>>,
+    /// What the agents did, for the files somebody asked about.
+    logs: log::Logs,
 }
 
 impl Library {
@@ -129,6 +135,7 @@ impl Library {
         Library {
             places: Places::locate(home),
             known: Mutex::default(),
+            logs: Mutex::default(),
         }
     }
 
@@ -359,6 +366,16 @@ fn each_line(
             return Ok(());
         }
     }
+}
+
+/// The same for a file, which may be packed.
+fn each_line_of(path: &Path, line: impl FnMut(&str) -> bool) -> std::io::Result<()> {
+    let file = open(path)?;
+    if path.extension().is_some_and(|ending| ending == "zst") {
+        let file = StreamingDecoder::new(file).map_err(std::io::Error::other)?;
+        return each_line(file, line);
+    }
+    each_line(file, line)
 }
 
 fn open(path: &Path) -> std::io::Result<File> {

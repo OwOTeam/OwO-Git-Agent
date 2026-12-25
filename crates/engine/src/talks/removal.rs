@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime};
 use owo_git_domain::board::Agent;
 use serde::Serialize;
 
+use super::opened::Opened;
 use super::{Entry, Library, Places, blocking, each_line, entry, open};
 use crate::error::Result;
 
@@ -17,8 +18,6 @@ pub const STILL_GOING: u64 = 3_600;
 /// What Claude Code keeps in a folder next to a conversation, under the same
 /// name. Anything else in there is not ours to judge.
 const ATTACHED: &[&str] = &["subagents", "tool-results", "mcp-tasks"];
-/// Files about open conversations are tiny.
-const MAX_SESSION_BYTES: u64 = 1024 * 1024;
 
 /// Why a conversation cannot be deleted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -150,7 +149,8 @@ fn check(places: &Places, removal: &Removal, now: SystemTime) -> Option<Refusal>
         let age = file.changed.and_then(|at| now.duration_since(at).ok());
         age.is_none_or(|age| age < limit)
     };
-    let going = removal.files.iter().any(is_recent) || is_open(root, &removal.talk);
+    let going =
+        removal.files.iter().any(is_recent) || Opened::read(root).state(&removal.talk).is_some();
     going.then_some(Refusal::Running)
 }
 
@@ -159,20 +159,6 @@ fn is_inside(root: &Path, file: &Path) -> bool {
     let is_file = std::fs::symlink_metadata(file).is_ok_and(|data| data.is_file());
     let real = (std::fs::canonicalize(root), std::fs::canonicalize(file));
     is_file && matches!(real, (Ok(root), Ok(file)) if file.starts_with(&root))
-}
-
-/// Claude Code keeps a small file for every conversation that is open. Its
-/// format is not documented, so any mention counts.
-fn is_open(root: &Path, talk: &str) -> bool {
-    let sessions = std::fs::read_dir(root.join("sessions"));
-    let files = sessions.into_iter().flatten().flatten();
-    let small = files.filter(|file| {
-        let data = file.metadata();
-        data.is_ok_and(|data| data.is_file() && data.len() <= MAX_SESSION_BYTES)
-    });
-    small
-        .filter_map(|file| std::fs::read(file.path()).ok())
-        .any(|bytes| String::from_utf8_lossy(&bytes).contains(talk))
 }
 
 /// Adds the attached files, unless another conversation still points to them,

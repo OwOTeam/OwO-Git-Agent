@@ -100,7 +100,7 @@ pub struct Ask {
     pub reply: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Step {
     pub text: String,
     pub done: bool,
@@ -340,7 +340,7 @@ pub struct Above {
 }
 
 /// Cuts a text for display. Never inside a character.
-pub(crate) fn shorten(text: &str, max_chars: usize) -> String {
+pub fn shorten(text: &str, max_chars: usize) -> String {
     let text = text.trim();
     match text.char_indices().nth(max_chars) {
         Some((cut, _)) => format!("{}…", text[..cut].trim_end()),

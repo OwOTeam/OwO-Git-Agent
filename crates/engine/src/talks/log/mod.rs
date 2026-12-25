@@ -1,0 +1,224 @@
+//! Reads everything agents did, for `domain/work`. The board needs far less, so
+//! this is a second way through the same files, taken only for conversations
+//! somebody looks at. What was read stays in memory until the file changes.
+//!
+//! The formats are internal to the agents. Whatever is not understood is left
+//! out, and nothing that was said gets into the log of this program.
+
+mod claude;
+mod codex;
+mod tools;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use owo_git_domain::board::Agent;
+use owo_git_domain::work::presence::Open;
+use owo_git_domain::work::record::Log;
+use owo_git_domain::work::{Act, End, What};
+use serde_json::Value;
+
+use super::opened::Opened;
+use super::{Entry, Library, PARALLEL_FILES, blocking, entry};
+use crate::error::{EngineError, Result};
+
+pub(super) type Logs = Mutex<HashMap<PathBuf, (Entry, Arc<Log>)>>;
+
+/// Folders in folders are followed so far below a conversation.
+const DEPTH: usize = 4;
+
+/// The file of a conversation or of one of its helpers.
+#[derive(Debug, Clone)]
+pub struct Found {
+    pub agent: Agent,
+    /// Of a helper: the conversation, `:`, and its own id.
+    pub id: String,
+    /// `Some` for a helper: the conversation it belongs to.
+    pub helps: Option<String>,
+    /// What a helper is for. Empty if nobody wrote it down.
+    pub title: String,
+    pub folder: PathBuf,
+    /// `None` if the conversation is closed, or the agent does not tell.
+    pub open: Option<Open>,
+    pub log: Arc<Log>,
+}
+
+impl Library {
+    /// What was done in these conversations, which were found before, and by
+    /// their helpers.
+    pub async fn logs(&self, talks: &[(Agent, String)]) -> Result<Vec<Found>> {
+        let mut wanted: Vec<(Entry, Found)> = Vec::new();
+        for (agent, talk) in talks {
+            let known = self.latest(*agent, talk)?;
+            let found = Found {
+                agent: *agent,
+                id: talk.clone(),
+                helps: None,
+                title: String::new(),
+                folder: known.folder,
+                open: None,
+                log: Arc::default(),
+            };
+            wanted.push((known.entry, found));
+        }
+        let root = self.places.claude.clone();
+        let mut wanted = blocking(move || {
+            let opened = root.map(|root| Opened::read(&root));
+            let mut all = Vec::new();
+            for (entry, mut found) in wanted {
+                if found.agent == Agent::Claude {
+                    let opened = opened.as_ref();
+                    found.open = opened.and_then(|opened| opened.state(&found.id));
+                    all.extend(helpers(&entry.path, &found));
+                }
+                all.push((entry, found));
+            }
+            all
+        })
+        .await?;
+
+        for group in wanted.chunks_mut(PARALLEL_FILES) {
+            let mut tasks = Vec::new();
+            for (entry, found) in group {
+                if let Some(log) = self.known_log(entry) {
+                    found.log = log;
+                    continue;
+                }
+                let (path, agent) = (entry.path.clone(), found.agent);
+                let (id, helps) = (found.id.clone(), found.helps.is_some());
+                let read = move || match agent {
+                    Agent::Claude => claude::read(&path, &id, helps),
+                    Agent::Codex => codex::read(&path, &id),
+                };
+                tasks.push((entry, found, tokio::task::spawn_blocking(read)));
+            }
+            for (entry, found, task) in tasks {
+                let log = task
+                    .await
+                    .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+                match log {
+                    Ok(log) => {
+                        found.log = Arc::new(log);
+                        let known = (entry.clone(), found.log.clone());
+                        self.lock_logs().insert(entry.path.clone(), known);
+                    }
+                    // One damaged or vanished file does not stop the others.
+                    Err(error) => {
+                        tracing::warn!(file = %entry.path.display(), %error, "record skipped");
+                    }
+                }
+            }
+        }
+        Ok(wanted.into_iter().map(|(_, found)| found).collect())
+    }
+
+    fn known_log(&self, entry: &Entry) -> Option<Arc<Log>> {
+        let logs = self.lock_logs();
+        let (known, log) = logs.get(&entry.path)?;
+        (known == entry).then(|| log.clone())
+    }
+
+    fn lock_logs(&self) -> std::sync::MutexGuard<'_, HashMap<PathBuf, (Entry, Arc<Log>)>> {
+        self.logs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Claude Code keeps the record of every helper next to its conversation, in
+/// `<conversation>/subagents/agent-<id>.jsonl`.
+fn helpers(talk: &Path, of: &Found) -> Vec<(Entry, Found)> {
+    let mut files = Vec::new();
+    collect(
+        &talk.with_extension("").join("subagents"),
+        DEPTH,
+        &mut files,
+    );
+    let helper = |path: PathBuf| {
+        let name = path.file_stem()?.to_str()?;
+        let id = name.strip_prefix("agent-")?;
+        let about = std::fs::read_to_string(path.with_file_name(format!("{name}.meta.json")));
+        let about: Value = serde_json::from_str(&about.unwrap_or_default()).unwrap_or_default();
+        let title = ["description", "agentType"];
+        let title = title.iter().find_map(|name| about[*name].as_str());
+        let found = Found {
+            id: format!("{}:{id}", of.id),
+            helps: Some(of.id.clone()),
+            title: title.unwrap_or_default().to_owned(),
+            open: None,
+            ..of.clone()
+        };
+        Some((entry(path, of.agent)?, found))
+    };
+    files.into_iter().filter_map(helper).collect()
+}
+
+fn collect(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) {
+    let items = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    for item in items {
+        // Links are not followed.
+        let Ok(kind) = item.file_type() else { continue };
+        let path = item.path();
+        if kind.is_dir() && depth > 1 {
+            collect(&path, depth - 1, found);
+        } else if kind.is_file() && path.extension().is_some_and(|ending| ending == "jsonl") {
+            found.push(path);
+        }
+    }
+}
+
+/// The acts of one file. A record has one line for the beginning of a tool and
+/// another one for its end.
+#[derive(Default)]
+struct Acts {
+    all: Vec<Act>,
+    calls: HashMap<String, usize>,
+}
+
+impl Acts {
+    /// Something without a duration.
+    fn note(&mut self, id: String, at: &str, what: What) {
+        self.all.push(Act {
+            id,
+            actor: String::new(),
+            from: at.to_owned(),
+            to: Some(at.to_owned()),
+            what,
+            end: End::Done,
+            spent: None,
+        });
+    }
+
+    /// A tool that begins. Records can say it twice.
+    fn begin(&mut self, call: &str, at: &str, what: What) {
+        if self.calls.contains_key(call) {
+            return;
+        }
+        self.calls.insert(call.to_owned(), self.all.len());
+        self.note(call.to_owned(), at, what);
+        if let Some(act) = self.all.last_mut() {
+            (act.to, act.end) = (None, End::Running);
+        }
+    }
+
+    fn of(&mut self, call: &str) -> Option<&mut Act> {
+        let index = self.calls.get(call)?;
+        self.all.get_mut(*index)
+    }
+
+    /// The first end counts. Whatever follows is only told again.
+    fn end(&mut self, call: &str, at: &str, end: End) {
+        if let Some(act) = self.of(call).filter(|act| act.end == End::Running) {
+            (act.to, act.end) = (Some(at.to_owned()), end);
+        }
+    }
+}
+
+/// The words in a content that is a text or a list of blocks.
+fn texts(content: &Value) -> String {
+    if let Some(text) = content.as_str() {
+        return text.to_owned();
+    }
+    let blocks = content.as_array().into_iter().flatten();
+    let texts = blocks.filter_map(|block| block["text"].as_str());
+    texts.collect::<Vec<_>>().join("\n")
+}

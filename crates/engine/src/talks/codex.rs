@@ -7,13 +7,12 @@ use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::trash::{Cause, Course};
 use owo_git_domain::board::{Agent, Ask, Step, Talk};
-use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::lines::signed;
 use super::words::own_words;
-use super::{Entry, Place, each_line, entry, may_belong, open};
+use super::{Entry, Place, each_line_of, entry, may_belong};
 
 const FOLDERS: &[&str] = &["sessions", "archived_sessions"];
 /// Year, month, day.
@@ -104,13 +103,7 @@ pub fn read(path: &Path, wanted: &[Place]) -> io::Result<(PathBuf, Option<Talk>)
         }
         may_belong(reader.folder.as_deref(), wanted)
     };
-    let file = open(path)?;
-    if path.extension().is_some_and(|ending| ending == "zst") {
-        let file = StreamingDecoder::new(file).map_err(io::Error::other)?;
-        each_line(file, line)?;
-    } else {
-        each_line(file, line)?;
-    }
+    each_line_of(path, line)?;
     let title = title(path, &reader.id);
     let folder = reader.folder.take().unwrap_or_default();
     Ok((folder, reader.finish(title)))

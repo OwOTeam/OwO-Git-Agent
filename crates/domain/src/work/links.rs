@@ -44,21 +44,24 @@ pub struct Opening {
     pub text: String,
 }
 
-/// The parents of conversations that were started by others, by child. The
-/// instructions stand in both records, mostly with words of the program around
-/// them. If they fit several, nobody is named: a wrong line is worse than none.
-pub fn dispatched(calls: &[Dispatch], openings: &[Opening]) -> BTreeMap<String, Parent> {
+/// The call that started a conversation, and whose it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Start {
+    pub call: String,
+    pub actor: String,
+}
+
+/// How conversations were started by others, by child. The instructions stand
+/// in both records, mostly with words of the program around them. If they fit
+/// several, nobody is named: a wrong line is worse than none.
+pub fn dispatched(calls: &[Dispatch], openings: &[Opening]) -> BTreeMap<String, Start> {
     let calls: BTreeMap<&str, &Dispatch> = calls.iter().map(|call| (&call.id[..], call)).collect();
     let texts: Vec<String> = openings.iter().map(|one| squeezed(&one.text)).collect();
-    let mut parents: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for call in calls.values() {
-        let wanted: String = squeezed(&call.instructions)
-            .chars()
-            .take(COMPARED)
-            .collect();
-        if wanted.chars().count() < LEAST {
+    let mut found: BTreeMap<&str, Vec<&Dispatch>> = BTreeMap::new();
+    for call in calls.into_values() {
+        let Some(wanted) = beginning(&call.instructions) else {
             continue;
-        }
+        };
         let fits = |(one, text): &(&Opening, &String)| {
             one.actor != call.actor && one.at >= call.at && text.contains(&wanted)
         };
@@ -72,22 +75,30 @@ pub fn dispatched(calls: &[Dispatch], openings: &[Opening]) -> BTreeMap<String, 
         children.sort_unstable();
         children.dedup();
         if let [child] = children[..] {
-            parents.entry(child).or_default().push(&call.actor);
+            found.entry(child).or_default().push(call);
         }
     }
-    let only = parents.into_iter().filter_map(|(child, mut from)| {
-        from.dedup();
-        let [actor] = from[..] else { return None };
-        let parent = Parent {
-            actor: actor.to_owned(),
-            how: How::Instructions,
+    let only = found.into_iter().filter_map(|(child, calls)| {
+        // The same one may have tried it twice.
+        let last = calls.iter().max_by_key(|call| &call.at)?;
+        let same = calls.iter().all(|call| call.actor == last.actor);
+        let start = Start {
+            call: last.id.clone(),
+            actor: last.actor.clone(),
         };
-        Some((child.to_owned(), parent))
+        same.then(|| (child.to_owned(), start))
     });
     only.collect()
 }
 
-fn squeezed(text: &str) -> String {
+/// The part of a text that is looked for in others. `None` if it is too short
+/// to say anything.
+pub(super) fn beginning(text: &str) -> Option<String> {
+    let start: String = squeezed(text).chars().take(COMPARED).collect();
+    (start.chars().count() >= LEAST).then_some(start)
+}
+
+pub(super) fn squeezed(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
@@ -152,7 +163,7 @@ mod tests {
         }
     }
 
-    fn lines(found: &BTreeMap<String, Parent>) -> Vec<(&str, &str)> {
+    fn lines(found: &BTreeMap<String, Start>) -> Vec<(&str, &str)> {
         let lines = found.iter();
         lines
             .map(|(child, from)| (&child[..], &from.actor[..]))
@@ -173,7 +184,7 @@ mod tests {
         let calls = [call("1", "lead", LONG), call("1", "lead", LONG)];
         let found = dispatched(&calls, &openings);
         assert_eq!(lines(&found), [("child", "lead")]);
-        assert_eq!(found["child"].how, How::Instructions);
+        assert_eq!(found["child"].call, "1");
     }
 
     #[test]
@@ -227,9 +238,11 @@ mod tests {
             said("alone", "4", &alone),
             said("second", "2", &second),
         ];
+        let found = copied(&talks);
+        let from = |child: &str| found.get(child).map(|parent| &parent.actor[..]);
         assert_eq!(
-            lines(&copied(&talks)),
-            [("second", "first"), ("third", "second")]
+            ["first", "second", "third", "alone"].map(from),
+            [None, Some("first"), Some("second"), None]
         );
     }
 }

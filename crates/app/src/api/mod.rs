@@ -45,6 +45,7 @@ mod trash;
 mod trees;
 mod usage;
 mod wiki;
+mod work;
 
 use std::sync::Arc;
 
@@ -127,6 +128,7 @@ pub fn router(app: App) -> Router {
         .merge(remotes::routes())
         .merge(secrets::routes())
         .merge(talks::routes())
+        .merge(work::routes())
         .merge(tasks::routes())
         .merge(terminals::routes())
         .merge(lists::routes())

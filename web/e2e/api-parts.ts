@@ -419,3 +419,15 @@ export async function useClaims(on: On, card: string) {
   expect((await claim('x', true)).data).toMatchObject({ code: '20451_unknown_talk' });
   expect(workers((await claim('a', false)).data)).toEqual([]);
 }
+
+/** What was done in a conversation that was read. */
+export async function useWork(on: On) {
+  const work = (await on('get', '/board/work', { all: 'true' })).data;
+  const a = work.actors.find(({ id }: { id: string }) => id === 'a');
+  expect(a).toMatchObject({ agent: 'claude', title: '[WIP] Greeting', presence: 'quiet', going: false });
+  // The conversation does not say what it used.
+  expect(a.totals).toMatchObject({ spent: null, cost: null });
+  const page = (await on('get', '/board/work/{agent}/{actor}', { agent: 'claude', actor: 'a', limit: '5' })).data;
+  expect(page.goal).toBe('Greet everybody');
+  expect(page.acts.map(({ kind }: { kind: string }) => kind)).toEqual(['asked', 'answered']);
+}

@@ -17,6 +17,9 @@ pub struct Spent {
     pub cache_short: u64,
     /// Kept for an hour.
     pub cache_long: u64,
+    /// The record does not say how long something is kept. It counts as five
+    /// minutes, which is the default.
+    pub estimated: bool,
 }
 
 impl Spent {
@@ -26,6 +29,7 @@ impl Spent {
         self.cache_read += other.cache_read;
         self.cache_short += other.cache_short;
         self.cache_long += other.cache_long;
+        self.estimated |= other.estimated;
     }
 
     /// The numbers of one answer grow while it is written, and every record
@@ -37,6 +41,7 @@ impl Spent {
             cache_read: self.cache_read.max(other.cache_read),
             cache_short: self.cache_short.max(other.cache_short),
             cache_long: self.cache_long.max(other.cache_long),
+            estimated: self.estimated || other.estimated,
         }
     }
 

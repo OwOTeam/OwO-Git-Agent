@@ -6471,6 +6471,112 @@
     }
    }
   },
+  "/projects/{id}/board/work": {
+   "get": {
+    "summary": "Who worked in the project lately, whoever was active last first",
+    "operationId": "getProjectsIdBoardWork",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "all",
+      "in": "query",
+      "required": false,
+      "description": "Also those without news for a week",
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/work/{agent}/{actor}": {
+   "get": {
+    "summary": "What one of them did",
+    "operationId": "getProjectsIdBoardWorkAgentActor",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "actor",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "description": "Only what happened or ended after this moment, and what still runs",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 5000
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/cards": {
    "post": {
     "summary": "Write down a card",
@@ -23941,6 +24047,995 @@
        "type": "string"
       },
       "description": "The cards that stand for them now"
+     }
+    }
+   },
+   "Spent": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "What answers used, in tokens",
+    "required": [
+     "input",
+     "output",
+     "cache_read",
+     "cache_short",
+     "cache_long",
+     "estimated"
+    ],
+    "properties": {
+     "input": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Without the three from the cache"
+     },
+     "output": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "cache_read": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "cache_short": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Written to the cache for five minutes"
+     },
+     "cache_long": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Written to the cache for an hour, which costs more"
+     },
+     "estimated": {
+      "type": "boolean",
+      "description": "The record does not say how long something is kept in the cache"
+     }
+    }
+   },
+   "WorkTotals": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "What came of a conversation",
+    "required": [
+     "files",
+     "commits",
+     "steps",
+     "spent",
+     "cost",
+     "unpriced"
+    ],
+    "properties": {
+     "files": {
+      "type": "array",
+      "description": "Files of the project that were changed with the tools for it. Changes by commands cannot be seen",
+      "items": {
+       "type": "string"
+      }
+     },
+     "commits": {
+      "type": "array",
+      "description": "Full ids of commits that exist in the project",
+      "items": {
+       "type": "string"
+      }
+     },
+     "steps": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "description": "Steps of the task list that are done, and all of them",
+      "items": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2
+     },
+     "spent": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Spent"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "`null` if nothing says so, which is unknown and not zero"
+     },
+     "cost": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Billionths of a dollar at published prices"
+     },
+     "unpriced": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Answers whose price is not known. They are missing in `cost`"
+     }
+    }
+   },
+   "WorkActor": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A conversation or a helper of one",
+    "required": [
+     "agent",
+     "id",
+     "title",
+     "model",
+     "folder",
+     "branch",
+     "parent",
+     "presence",
+     "began_at",
+     "active_at",
+     "going",
+     "doing",
+     "totals"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "id": {
+      "type": "string",
+      "description": "Of a helper: the conversation, `:`, and its own id"
+     },
+     "title": {
+      "type": "string"
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "folder": {
+      "type": "string"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "actor",
+         "how"
+        ],
+        "properties": {
+         "actor": {
+          "type": "string"
+         },
+         "how": {
+          "type": "string",
+          "enum": [
+           "helper",
+           "instructions",
+           "copy"
+          ],
+          "description": "Whether the record names it, both hold the same instructions, or both hold the same answers"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "presence": {
+      "type": "string",
+      "enum": [
+       "busy",
+       "idle",
+       "recent",
+       "quiet"
+      ],
+      "description": "`recent`: something happened within an hour, and more is not known"
+     },
+     "began_at": {
+      "type": "string"
+     },
+     "active_at": {
+      "type": "string"
+     },
+     "going": {
+      "type": "boolean",
+      "description": "It is worked on now"
+     },
+     "doing": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The step or the command that runs"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/WorkTotals"
+     }
+    }
+   },
+   "WorkAct": {
+    "description": "One thing somebody did",
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "by",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "asked"
+       },
+       "by": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "The conversation that asked. `null` for the user, or if it is not clear which one"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "model",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "answered"
+       },
+       "model": {
+        "type": "string",
+        "description": "Empty if the service refused to answer"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "folder",
+       "path",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "edited"
+       },
+       "folder": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "The work tree. `null` for a file outside the project"
+       },
+       "path": {
+        "type": "string"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "note",
+       "background",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "ran"
+       },
+       "note": {
+        "type": "string",
+        "description": "What the agent says about it, never the command itself. Empty if it says nothing"
+       },
+       "background": {
+        "type": "boolean"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "commit",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "committed"
+       },
+       "commit": {
+        "type": "string"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "title",
+       "whom",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "started"
+       },
+       "title": {
+        "type": "string"
+       },
+       "whom": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "The helper or the conversation, if it is clear"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "whom",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "told"
+       },
+       "whom": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "server",
+       "tool",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "called"
+       },
+       "server": {
+        "type": "string"
+       },
+       "tool": {
+        "type": "string"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "skill",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "loaded"
+       },
+       "skill": {
+        "type": "string"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "done",
+       "all",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "planned"
+       },
+       "done": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "all": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "name",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "other"
+       },
+       "name": {
+        "type": "string"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "WorkView": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "actors",
+     "older",
+     "trashed"
+    ],
+    "properties": {
+     "actors": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/WorkActor"
+      }
+     },
+     "older": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Conversations without news for a week, which are not in the list"
+     },
+     "trashed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Conversations in the trash. They are never in the list"
+     }
+    }
+   },
+   "WorkPage": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "actor",
+     "goal",
+     "steps",
+     "acts",
+     "total"
+    ],
+    "properties": {
+     "actor": {
+      "$ref": "#/components/schemas/WorkActor"
+     },
+     "goal": {
+      "type": "string",
+      "description": "How the conversation begins. Empty for a helper"
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "text",
+        "done"
+       ],
+       "properties": {
+        "text": {
+         "type": "string"
+        },
+        "done": {
+         "type": "boolean"
+        }
+       }
+      }
+     },
+     "acts": {
+      "type": "array",
+      "description": "The latest ones, in the order of time",
+      "items": {
+       "$ref": "#/components/schemas/WorkAct"
+      }
+     },
+     "total": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "With those that were left out"
      }
     }
    },

@@ -15,6 +15,7 @@ import {
   useSecretCheck,
   useSkillPack,
   useTasks,
+  useWork,
   type On,
 } from './api-parts';
 import { Client, contract, type Method } from './client';
@@ -187,6 +188,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/board/lookup', { text: 'greet everybody in German' });
   await useMarks(on, card);
   await useClaims(on, card);
+  await useWork(on);
   await useNames(on, model);
   model.reply = JSON.stringify({ overview: 'o', cards: [{ title: 't', note: 'n', stage: 'doing', conversations: [1], replaces: [1] }] });
   await on('post', '/assist/board', {}, { language: 'en' });

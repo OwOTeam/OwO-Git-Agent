@@ -140,6 +140,7 @@
 | FR-102 | 看见子模块在哪个提交、该在哪个提交，下载和更新到项目记录的提交；提交时不会误退 | `domain/submodule`、`git/submodule.rs`、`workspace/submodules`、`api/submodules.rs`、`logic/submodules.ts`、`features/submodules` | `domain/submodule`、`tests/submodules.rs`、`tests/submodule_addresses.rs`、`tests/submodule_commits.rs`、`submodules.test`、`submodules.spec` |
 | FR-103 | 看清子模块变了什么：历史、改动和预演里写明从哪个提交到哪个提交；推送前和任务结束前，说明子模块里有哪些内容还没推送 | `domain/submodule`、`git/submodule_commits.rs`、`git/submodule_loss.rs`、`git/rehearse/stage.rs`、`workspace/submodules/walk.rs`、`workspace/tasks/result.rs`、`features/submodules/StepView.tsx`、`features/rehearsal/SubmoduleFacts.tsx` | `domain/submodule`、`domain/diff`、`tests/submodule_steps.rs`、`tests/task_submodules.rs`、`tests/trees_submodules.rs`、`submodules.test`、`submodule-steps.spec` |
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
+| FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`web/src/api/work.ts` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1097,15 +1098,20 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.61 谁做了什么（`domain/work`）
 
-“对话”子页面、以后的工位和团队用同一份数据：**谁**（`Actor`，一个对话或子代理）和**做了什么**（`Act`，一条一件事，写着什么时候、怎么结束、用了多少）。规则都在 `domain/work`，不知道是给哪个页面用的。现在只有规则和单元测试，读取记录的部分和页面还没有做，批次见[方案](plans/2026-12-25-conversations-view.md)。
+“对话”子页面、以后的工位和团队用同一份数据：**谁**（`Actor`，一个对话或子代理）和**做了什么**（`Act`，一条一件事，写着什么时候、怎么结束、用了多少）。规则都在 `domain/work`，不知道是给哪个页面用的；读取在 `engine/talks/log`，用例在 `workspace/work.rs`。`GET /board/work` 列出谁做过事，`GET /board/work/{agent}/{actor}` 给出其中一个做了什么。页面还没有做，批次见[方案](plans/2026-12-25-conversations-view.md)。
 
 - **状态不猜**（`presence.rs`）：Claude Code 开着的对话自己写着忙或闲，关掉的就是停了；Codex 没有这种记录，只看一小时内有没有动静。有开始、没有结束的事，对话还开着才算在运行，否则是“不清楚”。对话闲着时，只有后台命令和它派出去的还可能在跑。
 - **同一件事只算一次**（`settle`）：记录里会重复，按编号合成一条，用量取最大的那次。复制出来的对话带着同样的回答，合计时也只算一次（`totals.rs`）。
 - **命令只留智能体自己写的说明**，不留命令本身，因为里面可能有密钥。
 - **用量分五个数**（`spent.rs`）：输入、输出、缓存读取、存 5 分钟的缓存写入、存 1 小时的缓存写入。存 1 小时按输入的两倍计价，5 分钟是 1.25 倍，加在一起就算不出费用。没有价格的模型写“未知”，不当作 0。
-- **派活的线**（`links.rs`）：派出的一方和新对话的第一条消息里有同一段说明。去掉空白后比前 300 个字，少于 40 个字的不比，新对话要在派活之后才开始；对上零个或几个都不连。
-- **复制的线**：两个对话有同样的回答，较新的那个指向较旧的里相同最多的一个。
-- **提交**（`commits.rs`）取自 `git commit` 的回答，例如 `[main 1a2b3c4]`。方括号前面的字会被翻译，所以只看最后的编号；有没有这个提交还要到仓库里核对。
+- **派活的线**（`links.rs`）：派出的一方和新对话的第一条消息里有同一段说明。去掉空白后比前 300 个字，少于 40 个字的不比，新对话要在派活之后才开始；对上零个或几个都不连。正在跑的子代理也这样认：结果出来之前，记录里没有它的编号。没人接的提议不算派活，写“其他”。
+- **复制的线**：两个对话有同样的回答，较新的那个指向较旧的里相同最多的一个。复制出来的只算它自己后来做的，前面那段归原来的对话，否则同一次改动会算两遍。
+- **消息发给了谁**（`names.rs`）：记录里写的是桌面程序的编号，不是对话编号。同一条消息两边都有，由此知道那个编号是谁；派活的结果里也写着。认不出就空着，不把编号显示出来。
+- **文件属于哪个工作树**（`places.rs`）：取最里面的那个，已经删掉的工作树也算。项目外面的文件不计入“改了几个文件”。
+- **提交**（`commits.rs`）取自 `git commit` 的回答，例如 `[main 1a2b3c4]`。方括号前面的字会被翻译，所以只看最后的编号；到仓库里核对过、换成完整编号的才留下，别的项目的提交不算。
+- **读取**是单独的一遍，不和看板的读取合在一起：看板跳过工具的结果，这里需要它们。只读最近 7 天的和点开的那个，文件变了才重读，内容只留在内存里。用来比较的原文（派活的说明、消息）不进接口和日志。
+- **两家读得到的不一样**：Claude Code 的后台命令和子代理结束时有通知；Codex 的命令没有说明，也看不出是不是在后台。Codex 的用量是累计数，同一个数会重复出现，只算一次。
+- 开着的对话由 `talks/opened.rs` 判断，删除对话前的检查也用它。文件的格式没有公开，只认“忙”和“闲”两个词，别的词当作“开着，不知道在做什么”。
 
 ### 5.69 标签和服务器的比较（FR-105）
 

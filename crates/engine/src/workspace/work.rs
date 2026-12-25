@@ -1,0 +1,229 @@
+//! What agents do in a project: everybody at a glance, and one of them in
+//! detail. The rules are in `domain/work`, the reading in `talks/log`. Nothing
+//! is saved, and nothing leaves this computer.
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use owo_git_domain::board::{Agent, Step, Talk, shorten};
+use owo_git_domain::time::rfc3339;
+use owo_git_domain::work::record::Record;
+use owo_git_domain::work::scene::{Played, scene};
+use owo_git_domain::work::totals::{Totals, totals};
+use owo_git_domain::work::{Act, Actor, End, What};
+use serde::Serialize;
+
+use super::Workspace;
+use super::board::now_seconds;
+use crate::error::{EngineError, Result};
+use crate::git::Git;
+
+/// Older conversations are only counted, until somebody wants to see them.
+const SHOWN_DAYS: i64 = 7;
+const GOAL_CHARS: usize = 600;
+
+/// One conversation or helper, as it stands in a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ActorView {
+    #[serde(flatten)]
+    pub actor: Actor,
+    /// It is worked on now.
+    pub going: bool,
+    /// The step or the command that runs. `None` if nothing says so.
+    pub doing: Option<String>,
+    pub totals: Totals,
+}
+
+/// Everybody, whoever was active last first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WorkView {
+    pub actors: Vec<ActorView>,
+    /// Conversations without news for a week, which are not in the list.
+    pub older: usize,
+    /// Conversations in the trash. They are never in the list.
+    pub trashed: usize,
+}
+
+/// One of them in detail.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WorkPage {
+    pub actor: ActorView,
+    /// How the conversation begins. Empty for a helper.
+    pub goal: String,
+    /// Its task list, as it stands.
+    pub steps: Vec<Step>,
+    /// The latest ones, in the order of time.
+    pub acts: Vec<Act>,
+    /// How many there are, with those that were left out.
+    pub total: usize,
+}
+
+impl Workspace {
+    /// Who worked in the project lately. `all` includes everybody else.
+    pub async fn work(&self, id: &str, all: bool) -> Result<WorkView> {
+        let since = rfc3339(now_seconds() - SHOWN_DAYS * 86_400);
+        let (talks, trashed) = self.talks_at_work(id).await?;
+        let known = talks.len();
+        let talks: Vec<Talk> = talks
+            .into_iter()
+            .filter(|talk| all || talk.updated_at >= since)
+            .collect();
+        let older = known - talks.len();
+        let played = self.play(id, &talks).await?;
+        tracing::info!(
+            talks = talks.len(),
+            actors = played.len(),
+            older,
+            "work read"
+        );
+        Ok(WorkView {
+            actors: played.iter().map(view).collect(),
+            older,
+            trashed,
+        })
+    }
+
+    /// What one of them did, up to `limit` acts. With `since`, only what
+    /// happened or ended later, and what still runs.
+    pub async fn work_of(
+        &self,
+        id: &str,
+        agent: Agent,
+        actor: &str,
+        since: Option<&str>,
+        limit: usize,
+    ) -> Result<WorkPage> {
+        // Helpers are named after their conversation.
+        let wanted = actor.split(':').next().unwrap_or(actor);
+        let recent = rfc3339(now_seconds() - SHOWN_DAYS * 86_400);
+        let (talks, _) = self.talks_at_work(id).await?;
+        let is_wanted = |talk: &Talk| talk.agent == agent && talk.id == wanted;
+        let talks: Vec<Talk> = talks
+            .into_iter()
+            .filter(|talk| is_wanted(talk) || talk.updated_at >= recent)
+            .collect();
+        let unknown = || EngineError::new("unknown_talk", actor);
+        let talk = talks
+            .iter()
+            .find(|talk| is_wanted(talk))
+            .ok_or_else(unknown)?;
+        // The others say who started it, and who is meant by a message.
+        let played = self.play(id, &talks).await?;
+        let mut played = played
+            .into_iter()
+            .find(|one| one.actor.agent == agent && one.actor.id == actor)
+            .ok_or_else(unknown)?;
+        let shown = view(&played);
+        let is_later = |act: &Act| {
+            let last = act.to.as_ref().unwrap_or(&act.from);
+            since.is_none_or(|since| last.as_str() > since) || act.end == End::Running
+        };
+        played.acts.retain(is_later);
+        let total = played.acts.len();
+        let acts = played.acts.split_off(total.saturating_sub(limit));
+        let own = actor == talk.id;
+        let steps = talk.requests.last().map(|ask| ask.steps.clone());
+        Ok(WorkPage {
+            actor: shown,
+            goal: match own {
+                true => shorten(talk.opening(), GOAL_CHARS),
+                false => String::new(),
+            },
+            steps: steps.filter(|_| own).unwrap_or_default(),
+            acts,
+            total,
+        })
+    }
+
+    /// The conversations that came to something, and the number of the others.
+    async fn talks_at_work(&self, id: &str) -> Result<(Vec<Talk>, usize)> {
+        let mut board = self.load_board(id)?;
+        let (mut talks, trash) = self.sorted_talks(id, &mut board).await?;
+        // A conversation that was moved has two files. The newer one counts.
+        talks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        let mut known = BTreeSet::new();
+        talks.retain(|talk| known.insert(talk.id.clone()));
+        Ok((talks, trash.len()))
+    }
+
+    async fn play(&self, id: &str, talks: &[Talk]) -> Result<Vec<Played>> {
+        let names: Vec<_> = talks
+            .iter()
+            .map(|talk| (talk.agent, talk.id.clone()))
+            .collect();
+        let found = self.boards.library.logs(&names).await?;
+        let records: Vec<Record> = found
+            .into_iter()
+            .map(|found| {
+                let own = talks.iter().find(|talk| talk.id == found.id);
+                Record {
+                    agent: found.agent,
+                    title: own.map_or(found.title, |talk| talk.title.clone()),
+                    answers: own.map_or_else(BTreeSet::new, |talk| talk.course.answers.clone()),
+                    folder: found.folder.to_string_lossy().into_owned(),
+                    id: found.id,
+                    helps: found.helps,
+                    open: found.open,
+                    log: found.log.as_ref().clone(),
+                }
+            })
+            .collect();
+        let git = self.git(id)?;
+        let roots = roots(&git, self.repo(id)?.path.into(), &records).await?;
+        let mut played = scene(&records, &roots, now_seconds());
+        check_commits(&git, &mut played).await?;
+        Ok(played)
+    }
+}
+
+/// The work trees, also those that are gone.
+async fn roots(git: &Git, project: PathBuf, records: &[Record]) -> Result<Vec<PathBuf>> {
+    let mut roots = git.worktrees().await?;
+    roots.push(project);
+    let folders: BTreeSet<PathBuf> = records.iter().map(|one| (&one.folder).into()).collect();
+    // A folder that still exists can be a part of a work tree.
+    roots.extend(folders.into_iter().filter(|folder| !folder.exists()));
+    Ok(roots)
+}
+
+/// Keeps the commits that exist in the project, with their full ids. Any text
+/// can look like an answer of Git, and agents work in other projects, too.
+async fn check_commits(git: &Git, played: &mut [Played]) -> Result<()> {
+    let acts = played.iter().flat_map(|one| &one.acts);
+    let named: BTreeSet<String> = acts
+        .filter_map(|act| match &act.what {
+            What::Committed { commit } => Some(commit.clone()),
+            _ => None,
+        })
+        .collect();
+    let named: Vec<String> = named.into_iter().collect();
+    let full = git.full_ids(&named).await?;
+    for one in played {
+        one.acts.retain_mut(|act| match &mut act.what {
+            What::Committed { commit } => match full.get(commit) {
+                Some(id) => {
+                    commit.clone_from(id);
+                    true
+                }
+                None => false,
+            },
+            _ => true,
+        });
+    }
+    Ok(())
+}
+
+fn view(played: &Played) -> ActorView {
+    let actor = &played.actor;
+    let going = actor.presence.is_going(&actor.active_at, now_seconds());
+    let running = played.acts.iter().rev().find_map(|act| match &act.what {
+        What::Ran { note, .. } if act.end == End::Running && !note.is_empty() => Some(note.clone()),
+        _ => None,
+    });
+    ActorView {
+        doing: played.step.clone().or(running).filter(|_| going),
+        going,
+        totals: totals(actor.agent, &played.acts),
+        actor: actor.clone(),
+    }
+}

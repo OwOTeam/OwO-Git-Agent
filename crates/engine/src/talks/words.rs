@@ -33,6 +33,48 @@ pub(super) fn claude(text: &str, is_summary: bool) -> Words {
     }
 }
 
+/// A message that another conversation sent: what the program calls it, and the
+/// words.
+pub(super) fn letter(text: &str) -> Option<(&str, &str)> {
+    // MATCHED: what Claude Code itself writes. Never translate these.
+    const START: &str = "<cross-session-message ";
+    const END: &str = "</cross-session-message>";
+    let at = text.find(START)?;
+    // The user may write about it, too.
+    let is_own = text[..at].lines().count() <= 1;
+    let (head, rest) = text[at + START.len()..].split_once('>')?;
+    let (_, from) = head.split_once("from=\"")?;
+    let (from, _) = from.split_once('"')?;
+    let (words, _) = rest.rsplit_once(END)?;
+    is_own.then_some((from, words))
+}
+
+/// How something ended that ran on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Notice<'a> {
+    pub task: &'a str,
+    pub call: Option<&'a str>,
+    pub status: &'a str,
+}
+
+/// What Claude Code tells the agent about a command or a helper in the
+/// background. `None` for news in between.
+pub(super) fn notice(text: &str) -> Option<Notice<'_>> {
+    // MATCHED: what Claude Code itself writes. Never translate these.
+    let text = text.trim_start();
+    let text = text.strip_prefix("<task-notification>")?;
+    let tag = |name: &str| {
+        let (_, rest) = text.split_once(&format!("<{name}>"))?;
+        let (value, _) = rest.split_once(&format!("</{name}>"))?;
+        Some(value.trim())
+    };
+    Some(Notice {
+        task: tag("task-id")?,
+        call: tag("tool-use-id"),
+        status: tag("status")?,
+    })
+}
+
 /// The name of a command that was typed instead of a request.
 fn command(text: &str) -> Option<String> {
     let (_, rest) = text.split_once("<command-name>")?;
@@ -111,6 +153,24 @@ mod tests {
         // The user may write about it, too.
         let quoted = "Why does it say [Request interrupted by user]?";
         assert_eq!(claude(quoted, false), user(quoted));
+    }
+
+    #[test]
+    fn reads_what_others_and_the_program_say() {
+        let sent = "Another session sent a message:\n<cross-session-message from=\"local_a\" from-name=\"Lead\">\nGo on\n</cross-session-message>\n\nNote";
+        assert_eq!(letter(sent), Some(("local_a", "\nGo on\n")));
+        let quoted = format!("Why is this here?\nIt says:\n{sent}");
+        assert_eq!(letter(&quoted), None);
+        assert_eq!(letter("Go on"), None);
+
+        let note = "<task-notification>\n<task-id>b1</task-id>\n<tool-use-id>t1</tool-use-id>\n<status>failed</status>\n</task-notification>";
+        let read = notice(note).unwrap();
+        assert_eq!(
+            (read.task, read.call, read.status),
+            ("b1", Some("t1"), "failed")
+        );
+        assert_eq!(notice(&note.replace("status", "event")), None);
+        assert_eq!(notice(&format!("What is {note}?")), None);
     }
 
     #[test]
