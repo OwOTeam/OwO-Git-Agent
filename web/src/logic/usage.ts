@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api/client';
-import type { ModelUsage, Provider, Usage, UsageDay } from '../api/types';
+import type { ModelUsage, Project, Provider, Usage, UsageDay } from '../api/types';
 import { useI18n } from '../i18n';
 import { daysShown, today, type Measure } from '../lib/calendar';
 import { useResource } from '../lib/useResource';
@@ -22,6 +22,8 @@ export function useUsage() {
   const loadDay = () => api.get<UsageDay>('/usage/day', { day: day!, offset, agents });
   const detail = useResource(day && `usage:${day}:${agents}`, loadDay, 60_000);
   const providers = useResource('providers', () => api.get<Provider[]>('/providers'));
+  // For the logo beside each project in the breakdown; the usage itself only has its id and name.
+  const projects = useResource('usage-projects', () => api.get<{ projects: Project[] }>('/projects'));
   const priced = Boolean(year.data?.total.cost);
   return {
     period,
@@ -48,6 +50,7 @@ export function useUsage() {
       void Promise.all([usage.reload(), year.reload(), day && detail.reload()]);
     },
     nameOf: (id: string) => ({ 'claude-code': 'Claude Code', codex: 'Codex' })[id] ?? providers.data?.find((item) => item.id === id)?.name ?? id,
+    projects: projects.data?.projects ?? [],
   };
 }
 

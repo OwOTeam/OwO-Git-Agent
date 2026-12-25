@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 import type { Project } from '../api/types';
+import { ProjectLogo } from '../features/pictures';
 import { useI18n } from '../i18n';
 import { filterProjects } from '../lib/filter';
 import { useModal } from '../parts/useModal';
@@ -66,6 +67,7 @@ export function Spot({ projects, onSelect, onClose }: Props) {
               aria-selected={at === active}
               onClick={() => choose(project)}
             >
+              <ProjectLogo project={project} />
               <strong>{project.name}</strong>
               <small>{project.path}</small>
             </li>

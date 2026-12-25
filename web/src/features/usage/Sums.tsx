@@ -1,10 +1,11 @@
-import { Pencil } from 'lucide-react';
+import { Layers, Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ModelUsage, Usage, UsageSum } from '../../api/types';
+import type { ModelUsage, Project, Usage, UsageSum } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { costKind, isAllPlan, perMillion } from '../../lib/usage';
 import type { UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
+import { ProjectLogo } from '../pictures';
 import { LocalModels, PaidTag, Tokens } from './Groups';
 
 /** `$1.20`, or why there is no number. */
@@ -43,7 +44,7 @@ export function Totals({ usage, cached }: { usage: Usage; cached?: boolean }) {
 export function Breakdown({ usage, state }: { usage: Usage; state: UsageState }) {
   const { t } = useI18n();
   const { IconButton, Note, Tag } = useKit();
-  const { agents, edit, nameOf } = state;
+  const { agents, edit, nameOf, projects } = state;
   const { unpriced } = usage.total;
   const models = usage.models.filter(({ local }) => !local);
   return (
@@ -77,6 +78,7 @@ export function Breakdown({ usage, state }: { usage: Usage; state: UsageState })
           name: item.name ?? t(item.id ? 'usage.removed_project' : 'usage.no_project'),
           sum: item,
           tokens: agents,
+          logo: projects.find((project) => project.id === item.id) ?? null,
         }))}
       />
       {!agents && (
@@ -103,6 +105,8 @@ interface Item {
   price?: ReactNode;
   mark?: ReactNode;
   action?: ReactNode;
+  /** A project's logo, `null` for one with no match (removed, or none at all). Left out: no logo column. */
+  logo?: Project | null;
 }
 
 function List({ title, items }: { title: string; items: Item[] }) {
@@ -112,8 +116,9 @@ function List({ title, items }: { title: string; items: Item[] }) {
   return (
     <Card title={title}>
       <ul className="usage-list" aria-label={title}>
-        {items.map(({ key, name, more, sum, tokens, price, mark, action }) => (
+        {items.map(({ key, name, more, sum, tokens, price, mark, action, logo }) => (
           <li key={key} data-marked={mark ? '' : undefined}>
+            {logo !== undefined && (logo ? <ProjectLogo project={logo} size={20} /> : <Layers size={20} aria-hidden />)}
             <span className="usage-list__text">
               <span className="usage-list__name">
                 <strong>{name}</strong>

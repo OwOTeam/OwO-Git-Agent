@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Project } from '../../api/types';
+import { ProjectLogo } from '../../features/pictures';
 import { useI18n } from '../../i18n';
 import { filterProjects } from '../../lib/filter';
 import { Dialog } from './ui';
@@ -50,6 +51,7 @@ export function QuickSwitcher({ projects, onSelect, onClose }: { projects: Proje
             aria-selected={at === active}
             onClick={() => choose(project)}
           >
+            <ProjectLogo project={project} />
             <strong>{project.name}</strong>
             <span>{project.path}</span>
           </li>
