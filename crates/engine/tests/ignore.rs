@@ -88,8 +88,14 @@ async fn names_the_rule_behind_it() {
     for path in ["sub/keep/3.log", "file.txt", "known.log", "sub/logs/"] {
         assert_eq!(git.ignore_reason(path).await.unwrap(), None, "{path}");
     }
-    repo.write("a b\n c.swp", "x\n");
-    let reason = git.ignore_reason("a b\n c.swp").await.unwrap().unwrap();
+    // Windows allows no such name.
+    let odd = if cfg!(windows) {
+        "a b c.swp"
+    } else {
+        "a b\n c.swp"
+    };
+    repo.write(odd, "x\n");
+    let reason = git.ignore_reason(odd).await.unwrap().unwrap();
     assert!(reason.source.ends_with("own-rules"));
 }
 

@@ -76,9 +76,11 @@ impl TestRepo {
     pub fn colleague_pushes(&self, remote: &Path, file: &str, text: &str, subject: &str) {
         let other = self.path.with_file_name("colleague");
         if !other.exists() {
+            // Git for Windows would change the ends of the lines in the clone.
             self.git(&[
                 "clone",
                 "-q",
+                "--config=core.autocrlf=false",
                 remote.to_str().unwrap(),
                 other.to_str().unwrap(),
             ]);

@@ -341,7 +341,7 @@ fn checks(task: &Task) -> Vec<(Outcome, &str)> {
 async fn a_failed_check_sends_the_agent_back_but_not_for_ever() {
     let all = fixture().await;
     // It passes once the agent was told twice.
-    let command = "echo tokens; echo 'token = \"abcdefghijkl\"'; test \"$(wc -l < fixed.txt)\" = 2";
+    let command = "echo tokens; echo 'token = \"abcdefghijkl\"'; test $(wc -l < fixed.txt) = 2";
     let task = all.begin(checked("go", command, 3)).await;
     let ready = all.until(&task.id, State::Ready).await;
     let found = checks(&ready);
