@@ -78,7 +78,8 @@ desktop/scripts/test.sh     # 测试自己的窗口，不会弹出来（Linux）
 Git 和服务：
 
 - Git 的输出会随系统语言变化。所有调用都经过 `git/run.rs`，它固定英文环境；不要在别处直接启动 `git`。
-- 启动任何命令行程序都要经过 `engine/hidden.rs` 的 `hide`，否则 Windows 每次都闪一个黑窗口。`check_layers.py` 会检查；确实不需要的写进它的 `VISIBLE` 并说明原因。
+- 启动任何命令行程序都要经过 `engine/hidden.rs` 的 `hide`，否则 Windows 每次都闪一个黑窗口。`check_layers.py` 会检查；确实不需要的写进它的 `VISIBLE` 并说明原因。Windows 上由系统启动的一律指向 `owo-git-agent-start.exe`（`app/src/bin`），不要指向主程序。
+- `cargo run` 和测试用的都是主程序；`app/src/bin` 里的小程序只装到 Windows 上。安装、更新、备份和卸载要一起处理的文件写在 `install/<系统>.rs` 的 `BESIDE`。
 - 在 Windows 上找 Git 附带的程序（`gpg`）用 `Git::finds_program`，不要只靠系统路径。
 - `GIT_LITERAL_PATHSPECS` 只在命令含 `--` 时设置。全局设置会让 `git stash --include-untracked` 漏掉文件。
 - Git 报告的是文件夹的真实位置。拿它和自己记的路径比较之前，两边都先 `canonicalize`，否则路径里有链接时（macOS 的临时文件夹就是）会认不出来。
@@ -191,7 +192,7 @@ Git 和服务：
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
-| 更新、安装、发布的压缩包 | `app/tests/update.rs`（真的替换一次）、`domain/release.rs` 与 `release.yml` 的文件名、`docs/DESIGN.md` 5.37、ADR-0022 |
+| 更新、安装、发布的压缩包 | `app/tests/update.rs`（真的替换一次）、`scripts/windows/no-consoles.ps1`（只在 CI 的 Windows 上运行）、`domain/release.rs` 与 `release.yml` 的文件名、`docs/DESIGN.md` 5.37、ADR-0022 |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
 | `ui-ux-design` 有更新 | `web/src/classic/styles/tokens.css`、`scripts/check_classic.py` |
 | 标志 `web/public/icon.svg` | 重新生成 `crates/app/assets` 的 256 和 512 像素 PNG |
