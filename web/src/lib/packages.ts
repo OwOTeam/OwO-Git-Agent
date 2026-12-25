@@ -1,7 +1,24 @@
 import type { Package, PackageGroup, PackageKind, PackagesView } from '../api/packages';
 
 /** The names of the package managers are the same in every language. */
-export const MANAGERS: Record<PackageKind, string> = { npm: 'npm', cargo: 'Cargo' };
+export const MANAGERS: Record<PackageKind, string> = {
+  npm: 'npm',
+  pnpm: 'pnpm',
+  yarn: 'Yarn',
+  cargo: 'Cargo',
+  go: 'Go',
+  dart: 'Dart',
+};
+
+/** What the files of a package manager never say, as a text for below the list. */
+export const LIMITS: Record<PackageKind, string | null> = {
+  npm: null,
+  pnpm: 'packages.lock_text',
+  yarn: 'packages.lock_text',
+  cargo: 'packages.cargo_text',
+  go: 'packages.go_text',
+  dart: 'packages.dart_text',
+};
 
 const SYSTEMS: Record<string, string> = {
   windows: 'Windows',

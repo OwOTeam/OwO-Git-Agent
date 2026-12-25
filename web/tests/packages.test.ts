@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Package, PackageGroup, PackagesView } from '../src/api/packages';
-import { addUp, nextStep, noLicences, search, sentences, systemNames } from '../src/lib/packages';
+import { addUp, LIMITS, MANAGERS, nextStep, noLicences, search, sentences, systemNames } from '../src/lib/packages';
 
 const one = (name: string, more: Partial<Package> = {}): Package => ({
   name,
@@ -47,7 +47,7 @@ describe('packages', () => {
     expect(addUp(view([web, group('a', [], { troubles: [trouble] })])).partly).toBe(true);
     expect(addUp(view([web], { cut: true })).partly).toBe(true);
     // Another language is no reason to say that there are no packages.
-    expect(addUp(view([], { others: [{ name: 'Go', files: ['go.mod'], count: 1 }] })).partly).toBe(true);
+    expect(addUp(view([], { others: [{ name: 'Python', files: ['setup.py'], count: 1 }] })).partly).toBe(true);
   });
 
   it('counts what is too much for the list, too', () => {
@@ -69,6 +69,12 @@ describe('packages', () => {
     const unknown = [one('serde', { licence: null }), one('syn', { licence: null })];
     expect(noLicences(group('', unknown))).toBe(true);
     expect(noLicences(group('', [...unknown, one('itoa')]))).toBe(false);
+  });
+
+  it('has a name for every kind, and says what its files leave out', () => {
+    expect(Object.values(MANAGERS)).toEqual(['npm', 'pnpm', 'Yarn', 'Cargo', 'Go', 'Dart']);
+    // Only npm writes everything down.
+    expect(Object.entries(LIMITS).filter(([, text]) => text === null)).toEqual([['npm', null]]);
   });
 
   it('names systems as people know them', () => {

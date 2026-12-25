@@ -9,7 +9,7 @@ export interface PackagesView {
   cut: boolean;
 }
 
-export type PackageKind = 'npm' | 'cargo';
+export type PackageKind = 'npm' | 'pnpm' | 'yarn' | 'cargo' | 'go' | 'dart';
 
 /** One lock file with all lists that belong to it, or a list alone. */
 export interface PackageGroup {
@@ -50,7 +50,8 @@ export interface Package {
   asked: string[];
   /** What the project calls it, if that is another name. */
   aliases: string[];
-  origin: 'registry' | 'git' | 'file' | null;
+  /** `sdk` comes with Dart or Flutter itself, and has no version of its own. */
+  origin: 'registry' | 'git' | 'file' | 'sdk' | null;
   /** Everywhere, if both are empty. */
   systems: { only: string[]; except: string[] };
 }

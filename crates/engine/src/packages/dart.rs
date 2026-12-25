@@ -125,7 +125,7 @@ fn read_yaml(paper: &Paper) -> Result<Yaml, Trouble> {
     let mut documents = yaml::read(text).map_err(|line| unreadable(&paper.path, line))?;
     match (documents.pop(), documents.len()) {
         (None, _) => Ok(Yaml::Nothing),
-        (Some(file @ Yaml::Map(_)), 0) => Ok(file),
+        (Some(file @ (Yaml::Map(_) | Yaml::Nothing)), 0) => Ok(file),
         _ => Err(unreadable(&paper.path, 1)),
     }
 }

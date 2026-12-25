@@ -316,6 +316,13 @@
    "part": "service"
   },
   {
+   "name": "saphyr-parser",
+   "version": "0.4.1",
+   "license": "MIT OR Apache-2.0",
+   "url": "https://github.com/saphyr-rs/saphyr",
+   "part": "service"
+  },
+  {
    "name": "serde",
    "version": "1.0.230",
    "license": "MIT OR Apache-2.0",
@@ -518,6 +525,13 @@
    "version": "1.0.3",
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/open-source-cooperative/apple-native-keyring-store",
+   "part": "service"
+  },
+  {
+   "name": "arraydeque",
+   "version": "0.5.1",
+   "license": "MIT OR Apache-2.0",
+   "url": "https://github.com/andylokandy/arraydeque",
    "part": "service"
   },
   {

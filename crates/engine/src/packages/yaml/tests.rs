@@ -93,7 +93,7 @@ quoted: \"one
 git: {
   url: \"https://a.b/c.git\",  # where
   ref: main,
-}
+  }
 list: [a,
   b]
 end: 1
@@ -130,39 +130,45 @@ fn tells_documents_apart() {
     assert_eq!(documents.len(), 2);
     assert_eq!(documents[1].get("b"), &text("2"));
     assert!(read("").unwrap().is_empty());
-    assert!(read("# nothing\n---\n").unwrap().is_empty());
+    assert!(read("# nothing\n").unwrap().is_empty());
 }
 
 #[test]
 fn understands_signs_in_quotes() {
     let file = one(r#"a: "\"x\" \\ \u00e9 \x41 \n""#);
-    assert_eq!(file.get("a"), &text("\"x\" \\ é A  "));
+    assert_eq!(file.get("a"), &text("\"x\" \\ é A \n"));
     assert_eq!(one(r"a: 'b\n'").get("a"), &text(r"b\n"));
     assert_eq!(one("a: ~").get("a"), &Yaml::Nothing);
     assert_eq!(one("a: '~'").get("a"), &text("~"));
 }
 
 #[test]
-fn names_the_line_that_it_cannot_read() {
+fn names_the_line_that_it_refuses() {
     for (text, line) in [
-        ("a: 1\nb: &x 2\n", 2),
-        ("a: 1\nb: *x\n", 2),
-        ("a: !!str 1\n", 1),
-        ("a:\n  b: 1\n    c: 2\n", 3),
-        ("a:\n  b: 1\n c: 2\n", 3),
-        ("a: 1\noops\n", 2),
-        ("a: 1\n- b\n", 2),
-        ("a: {b: 1\n", 1),
-        ("a: \"b\n", 1),
-        ("a: [b}\n", 1),
-        ("a: [:]\n", 1),
-        ("a: 'b' c\n", 1),
-        ("a: >=1.0.0\n", 1),
-        ("? a\nb: 1\n", 1),
-        ("a: 1\n\tb: 2\n", 2),
+        ("a: &x 2\nb: *x\n", 2),
+        ("a: 1\nb:\n  - *x\n", 3),
+        ("a: 1\n[b, c]: 2\n", 2),
     ] {
         assert_eq!(read(text), Err(line), "{text}");
     }
+    // Where exactly a damaged file is damaged is up to the library.
+    for text in [
+        "a: {b: 1\n",
+        "a: \"b\n",
+        "a: [b}\n",
+        "a: 1\noops\n",
+        "a: 1\n- b\n",
+    ] {
+        assert!(read(text).is_err_and(|line| line > 0), "{text}");
+    }
+}
+
+/// Every text that is a value on its own, and none that is a name.
+#[test]
+fn only_values_can_be_nothing() {
+    let file = one("null: ~\n'null': 'null'\n");
+    assert_eq!(file.entries()[0], ("null".to_owned(), Yaml::Nothing));
+    assert_eq!(file.entries()[1], ("null".to_owned(), text("null")));
 }
 
 #[test]

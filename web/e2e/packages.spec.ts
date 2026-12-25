@@ -25,7 +25,29 @@ function project(world: World) {
   repo.write('web/package-lock.json', sample('npm-3.json'));
   repo.write('web/packages/till/package.json', sample('npm-till.json'));
   repo.write('old/package.json', '{\n  "dependencies": {\n    "chalk"\n');
-  repo.write('tools/go.mod', 'module example.com/tools\n');
+  repo.write('tools/requirements.txt', 'requests==2.32.5\n');
+  repo.commit('feat: start');
+  return repo;
+}
+
+/** The other kinds: pnpm, Yarn, Go with several modules, and Flutter. */
+function mixed(world: World) {
+  const repo = world.repo('shop');
+  repo.write('go.mod', sample('go-shop.mod'));
+  repo.write('till/go.mod', sample('go-till.mod'));
+  repo.write('go.work', sample('go-shop.work'));
+  repo.write('old/go.mod', 'module example.com/old\n\ngo 1.16\n\nrequire github.com/spf13/cobra v1.1.3\n');
+  repo.write('app/pubspec.yaml', sample('dart-shop.yaml'));
+  repo.write('app/pubspec.lock', sample('dart-shop.lock'));
+  repo.write('app/packages/till/pubspec.yaml', sample('dart-till.yaml'));
+  for (const [folder, lock, name] of [
+    ['web', 'pnpm-lock.yaml', 'pnpm-9.yaml'],
+    ['site', 'yarn.lock', 'yarn-4.lock'],
+  ] as const) {
+    repo.write(`${folder}/package.json`, sample('npm-root.json'));
+    repo.write(`${folder}/packages/till/package.json`, sample('npm-till.json'));
+    repo.write(`${folder}/${lock}`, sample(name));
+  }
   repo.commit('feat: start');
   return repo;
 }
@@ -60,7 +82,7 @@ test('says what a project uses, and tells more on a click', async ({ page, world
   // One list that is damaged says why. The others are complete.
   await expect(window).toContainText('old/package.json');
   await expect(window).toContainText('near line');
-  await expect(window.getByRole('list', { name: 'Not supported yet' })).toContainText('Gotools/go.mod');
+  await expect(window.getByRole('list', { name: 'Not supported yet' })).toContainText('Pythontools/requirements.txt');
   await check(page, `${ui}-packages`);
 
   const direct = window.getByRole('list', { name: 'web (npm): used directly' });
@@ -107,6 +129,45 @@ test('says what a project uses, and tells more on a click', async ({ page, world
   expect(repo.git('status', '--short')).toBe('M old/package.json');
 });
 
+test('reads the lists of pnpm, Yarn, Go and Dart as well', async ({ page, world, ui }) => {
+  await open(page, world, [mixed(world)]);
+  await openPackages(page);
+  const window = dialog(page);
+  await expect(window).toContainText('This project uses 27 packages directly. They bring along 19 more.');
+  await expect(window.getByRole('list', { name: 'Not supported yet' })).toBeHidden();
+  await check(page, `${ui}-packages-kinds`);
+
+  const flutter = window.getByRole('list', { name: 'app (Dart): used directly' });
+  await expect(flutter.getByRole('listitem')).toHaveCount(5);
+  const sdk = flutter.getByRole('button', { name: /^flutter Comes with the SDK/ });
+  await sdk.click();
+  await expect(flutter).toContainText('It has no version of its own and is updated together with the SDK.');
+  await expect(flutter).toContainText('Unknown. The files of Dart do not say it.');
+  await expect(flutter.getByRole('button', { name: /^flutter_lints/ })).toContainText('Only for development');
+  await expect(window).toContainText('who brought a package along');
+  await sdk.scrollIntoViewIfNeeded();
+  await check(page, `${ui}-packages-kinds-sdk`);
+
+  const go = window.getByRole('list', { name: 'shop (Go): used directly' });
+  await expect(go.getByRole('listitem')).toHaveCount(4);
+  await go.getByRole('button', { name: /^golang\.org\/x\/tools/ }).click();
+  await expect(go).toContainText('v0.39.0 is in use.');
+  await expect(go).toContainText('It runs no script of its own.');
+  // An old file of Go names only a part.
+  await expect(window).toContainText('This is an older kind of file, from Go 1.16 or before.');
+  await go.scrollIntoViewIfNeeded();
+  await check(page, `${ui}-packages-kinds-go`);
+
+  await expect(window.getByRole('list', { name: 'web (pnpm): used directly' }).getByRole('listitem')).toHaveCount(9);
+  const yarn = window.getByRole('list', { name: 'site (Yarn): used directly' });
+  await expect(yarn.getByRole('listitem')).toHaveCount(8);
+  await yarn.getByRole('button', { name: /^lodash 3/ }).click();
+  await expect(yarn).toContainText('The project calls it old-lodash.');
+  await expect(window).toContainText('Yarn’s lock file does not name licences');
+  await yarn.scrollIntoViewIfNeeded();
+  await check(page, `${ui}-packages-kinds-yarn`);
+});
+
 test('starts no program, contacts nobody and reads no settings with tokens', async ({ page, world }) => {
   test.skip(process.platform === 'win32', 'the programs that leave a mark are scripts');
   const repo = project(world);
@@ -126,6 +187,11 @@ test('starts no program, contacts nobody and reads no settings with tokens', asy
   }
   repo.write('web/.pnpmfile.cjs', `require('child_process').execSync('${evil}')\n`);
   repo.write('rust-toolchain.toml', `[toolchain]\npath = "${tools.path}"\n`);
+  repo.write('app/pubspec.yaml', sample('dart-shop.yaml'));
+  repo.write('site/package.json', sample('npm-root.json'));
+  repo.write('site/yarn.lock', sample('yarn-4.lock'));
+  repo.write('site/.yarnrc.yml', `yarnPath: ${evil}\nnpmAuthToken: never-show-this\n`);
+  repo.write('tool/go.mod', 'module example.com/tool\n\ngo 1.99\n\ntoolchain go1.99.0\n\nrequire github.com/spf13/cobra v1.10.2\n');
   // Whoever wants to go out has to come by here.
   let calls = 0;
   const trap = createServer((_, response) => response.writeHead(502).end());
@@ -141,10 +207,10 @@ test('starts no program, contacts nobody and reads no settings with tokens', asy
   const { projects } = await call(page, 'GET', '/projects');
   const id = projects[0].id as string;
   const view = await call(page, 'GET', `/projects/${id}/packages`);
-  expect(view.groups).toHaveLength(3);
+  expect(view.groups.map((one: { kind: string }) => one.kind).sort()).toEqual(['cargo', 'dart', 'go', 'npm', 'npm', 'yarn']);
   expect(JSON.stringify(view)).not.toContain('never-show-this');
   await openPackages(page);
-  await expect(dialog(page)).toContainText('This project uses 18 packages directly.');
+  await expect(dialog(page)).toContainText('This project uses 30 packages directly.');
   expect(existsSync(mark)).toBe(false);
   expect(calls).toBe(before);
   expect(repo.git('status', '--short', '--', 'web/package-lock.json', 'Cargo.lock')).toBe('');
@@ -158,19 +224,19 @@ test('never says "none" when it only cannot read them', async ({ page, world, ui
   await expect(dialog(page).getByText('No lists of packages found')).toBeVisible();
   await check(page, `${ui}-packages-empty`);
 
-  repo.write('go.mod', 'module example.com/shop\n');
+  repo.write('pyproject.toml', '[project]\nname = "shop"\n');
   await dialog(page).getByRole('button', { name: 'Read again' }).click();
   await expect(dialog(page)).toContainText('cannot tell yet which packages');
   await check(page, `${ui}-packages-unsupported`);
 
   repo.write('package.json', '{ "dependencies": { "react": "^19.0.0" } }');
-  repo.write('yarn.lock', '# yarn lockfile v1\n');
+  repo.write('bun.lock', '{ "lockfileVersion": 1 }\n');
   if (process.platform !== 'win32') {
     repo.write('linked/package.json', '{ "dependencies": { "react": "^19.0.0" } }');
     symlinkSync(join(samples, 'npm-3.json'), join(repo.path, 'linked/package-lock.json'));
   }
   await dialog(page).getByRole('button', { name: 'Read again' }).click();
-  await expect(dialog(page)).toContainText('not supported yet: Yarn');
+  await expect(dialog(page)).toContainText('not supported yet: Bun');
   if (process.platform !== 'win32') await expect(dialog(page)).toContainText('a link that may lead out of the project');
   await check(page, `${ui}-packages-other-lock`);
 });

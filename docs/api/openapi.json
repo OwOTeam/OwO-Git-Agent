@@ -20343,7 +20343,7 @@
        "properties": {
         "name": {
          "type": "string",
-         "description": "Such as `Go`"
+         "description": "Such as `Python`"
         },
         "files": {
          "type": "array",
@@ -20388,7 +20388,11 @@
      "kind": {
       "enum": [
        "npm",
-       "cargo"
+       "pnpm",
+       "yarn",
+       "cargo",
+       "go",
+       "dart"
       ]
      },
      "folder": {
@@ -20446,7 +20450,7 @@
         },
         "code": {
          "type": "string",
-         "description": "Name of an error, such as `packages_unreadable`, `packages_unsupported`, `packages_no_lock`, `bad_path` for a link, or `too_large`"
+         "description": "Name of an error, such as `packages_unreadable`, `packages_unsupported`, `packages_no_lock`, `packages_incomplete` for an old `go.mod`, `bad_path` for a link, or `too_large`"
         },
         "detail": {
          "type": "string",
@@ -20531,6 +20535,7 @@
        "registry",
        "git",
        "file",
+       "sdk",
        null
       ]
      },

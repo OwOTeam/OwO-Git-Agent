@@ -67,64 +67,26 @@ fn says_which_formats_are_too_new_or_too_old() {
 
 #[test]
 fn a_damaged_file_names_its_line() {
+    // One value that stands for another one is refused, so the line is certain.
+    let pnpm = "lockfileVersion: '9.0'\na: &b c\nd: *b\n";
+    let yarn = "__metadata:\n  version: &a 8\nb: *a\n";
+    let dart = "packages:\n  http: &a b\n  path: *a\n";
+    let wishes = "dependencies:\n  a: &x 1\n  b: *x\n";
+    let old_yarn = "react@^19:\n  version\n    odd\n";
+    let module = "module a.b/c\nrequire (\n\ta.b/d\n)\n";
     for (kind, manifest, lock, path, line) in [
-        (
-            Kind::Pnpm,
-            REACT,
-            "lockfileVersion: '9.0'\na: &b c\n",
-            "pnpm-lock.yaml",
-            "2",
-        ),
-        (
-            Kind::Pnpm,
-            REACT,
-            "importers:\n  .: {}\n",
-            "pnpm-lock.yaml",
-            "1",
-        ),
-        (
-            Kind::Yarn,
-            REACT,
-            "react@^19:\n  version\n    odd\n",
-            "yarn.lock",
-            "3",
-        ),
-        (
-            Kind::Yarn,
-            REACT,
-            "__metadata:\n  version: 8\noops\n",
-            "yarn.lock",
-            "3",
-        ),
-        (
-            Kind::Dart,
-            HTTP,
-            "packages:\n  http: [\n",
-            "pubspec.lock",
-            "2",
-        ),
-        (
-            Kind::Dart,
-            "dependencies:\n  a: *b\n",
-            "",
-            "pubspec.yaml",
-            "2",
-        ),
+        (Kind::Pnpm, REACT, pnpm, "pnpm-lock.yaml", "3"),
+        (Kind::Pnpm, REACT, "a: 1\n", "pnpm-lock.yaml", "1"),
+        (Kind::Yarn, REACT, old_yarn, "yarn.lock", "3"),
+        (Kind::Yarn, REACT, yarn, "yarn.lock", "3"),
+        (Kind::Dart, HTTP, dart, "pubspec.lock", "3"),
+        (Kind::Dart, wishes, "", "pubspec.yaml", "3"),
         (Kind::Dart, "- a\n", "", "pubspec.yaml", "1"),
-        (
-            Kind::Go,
-            "module a.b/c\nrequire (\n\ta.b/d\n)\n",
-            "",
-            "go.mod",
-            "3",
-        ),
+        (Kind::Go, module, "", "go.mod", "3"),
     ] {
         let group = group(kind, manifest, Some(lock));
-        assert_eq!(
-            trouble(&group),
-            (path, "packages_unreadable", line),
-            "{manifest}{lock}"
-        );
+        let expected = (path, "packages_unreadable", line);
+        assert_eq!(trouble(&group), expected, "{manifest}{lock}");
     }
 }
 

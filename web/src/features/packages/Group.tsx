@@ -1,7 +1,7 @@
 import type { PackageGroup, PackageTrouble } from '../../api/packages';
 import { ApiError } from '../../api/client';
 import { useI18n } from '../../i18n';
-import { MANAGERS, noLicences, type Hits } from '../../lib/packages';
+import { LIMITS, MANAGERS, noLicences, type Hits } from '../../lib/packages';
 import { useKit } from '../../parts/kit';
 import { PackageList } from './PackageList';
 
@@ -85,9 +85,12 @@ function Trouble({ trouble: { path, code, detail } }: { trouble: PackageTrouble 
 function About({ group }: { group: PackageGroup }) {
   const { t, number } = useI18n();
   const { Disclose, names } = useKit();
+  const limits = LIMITS[group.kind];
+  // Without exact versions, there is something else to say first.
+  const isLocked = group.packages.some((one) => one.version !== null);
   return (
     <>
-      {group.kind === 'cargo' && group.brought > 0 && <p className={names.muted}>{t('packages.cargo_text')}</p>}
+      {limits && isLocked && <p className={names.muted}>{t(limits, { manager: MANAGERS[group.kind] })}</p>}
       <Disclose summary={t('packages.about')}>
         <p>{t('packages.about_text')}</p>
         <ul className="packages__read">

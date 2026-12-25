@@ -80,9 +80,11 @@ function Line({ one, noLicences, open, onToggle, children }: LineProps) {
               <bdi>{one.name}</bdi>
               <span className="package__version">
                 {one.version ??
-                  (one.asked.length
-                    ? t('packages.version_wanted', { wanted: one.asked.join(', ') })
-                    : t('packages.version_unknown'))}
+                  (one.origin === 'sdk'
+                    ? t('packages.version_sdk')
+                    : one.asked.length
+                      ? t('packages.version_wanted', { wanted: one.asked.join(', ') })
+                      : t('packages.version_unknown'))}
               </span>
             </span>
             {facts.length > 0 && <span className={names.muted}>{facts.join(' · ')}</span>}
@@ -101,15 +103,16 @@ function Details({ one, kind }: { one: Package; kind: PackageKind }) {
   const manager = MANAGERS[kind];
   const said = (known: boolean | null, name: string) => t(`packages.${name}_${known === null ? 'unknown' : known ? 'yes' : 'no'}`);
   // Without a lock file, everything but the wish is unknown for the same reason.
-  const locked = one.version !== null;
+  const isSdk = one.origin === 'sdk';
+  const locked = one.version !== null || isSdk;
   const { only, except } = one.systems;
   return (
     <dl className="package-facts">
       <Fact name={t('packages.version')}>
         {sentences(
-          one.version === null
-            ? t('packages.version_unknown_text')
-            : t('packages.version_text', { version: one.version }),
+          one.version !== null
+            ? t('packages.version_text', { version: one.version })
+            : t(isSdk ? 'packages.version_sdk_text' : 'packages.version_unknown_text'),
           one.asked.length > 0 && t('packages.asked', { wanted: one.asked.join(', ') }),
         )}
       </Fact>
