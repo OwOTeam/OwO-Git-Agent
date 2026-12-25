@@ -210,26 +210,29 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
           <div className="tab-set" role="tablist" aria-label={t('common.views')} onKeyDown={onTabKeys}>
             {options
               .filter((option) => first.includes(option.id))
-              .map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={option.id === tab}
-                  data-tour={`view-${option.id}`}
-                  aria-controls="main"
-                  // The whole name does not fit under the icon.
-                  aria-label={option.id === 'branches' ? option.label : undefined}
-                  tabIndex={option.id === tab || (option.id === first[0] && more.includes(tab)) ? 0 : -1}
-                  onClick={() => go(option.id)}
-                >
-                  <Icon of={ICONS[option.id]} />
-                  <span>
-                    {option.id === 'branches' ? t('branch.title') : option.label}
-                    {option.count ? ` ${option.count}` : ''}
-                  </span>
-                </button>
-              ))}
+              .map((option) => {
+                const name = option.id === 'branches' ? t('branch.title') : option.label;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={option.id === tab}
+                    data-tour={`view-${option.id}`}
+                    aria-controls="main"
+                    // The whole name does not fit under the icon.
+                    aria-label={option.id === 'branches' ? option.label : undefined}
+                    tabIndex={option.id === tab || (option.id === first[0] && more.includes(tab)) ? 0 : -1}
+                    onClick={() => go(option.id)}
+                  >
+                    <Icon of={ICONS[option.id]} />
+                    <span className="tab-text">
+                      <span className="tab-name">{name}</span>
+                      {option.count ? <span className="tab-count">{` ${option.count}`}</span> : null}
+                    </span>
+                  </button>
+                );
+              })}
           </div>
           <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={go} />
         </Bar>

@@ -68,6 +68,10 @@
   .top{flex-wrap:nowrap;padding-inline:var(--s3)} .top:has(>:is(.leak-bar,.submodule-bar)){flex-wrap:wrap} .top>div{flex-basis:0} .top>div:first-child{flex-basis:7rem} .top>:is(.views,:empty){display:none}
   .tabs{position:absolute;z-index:30;inset:auto var(--s3) max(var(--s2),env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:2px;padding:var(--s1);border-radius:var(--r3)} .tab-set{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px} .more-views>button{min-width:64px}
   .tabs :is(.tab-set,.more-views)>button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:48px;border:0;border-radius:var(--r3);background:none;font-size:var(--f1);font-weight:500} .tabs :is([aria-selected=true],[data-current]){background:var(--pick);color:var(--act-ink);font-weight:600} .tabs :is(.tab-set,.more-views)>button:focus-visible{outline-offset:-3px}
+  /* 名字和旁边的数字放在一起，放不下时只有名字省略，数字不会被挤没 */
+  .tab-set>button .tab-text{display:flex;align-items:baseline;max-width:100%;min-width:0}
+  .tab-set>button .tab-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tab-set>button .tab-count{flex:none}
 }
 
 /* 桌面窗口顶部的一条：和页面同色，标题居中、安静。没有图标，它在任务栏里 */
