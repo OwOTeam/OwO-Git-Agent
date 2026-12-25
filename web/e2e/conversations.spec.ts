@@ -45,7 +45,7 @@ test('one conversation says what came of it, and leads there', async ({ page, wo
   await expect(window.getByRole('img', { name: 'Open' })).toHaveCount(2);
   await expect(window.getByRole('heading', { name: 'Changed files 1' })).toBeVisible();
   await expect(window).toContainText('Files that were changed with a command cannot be seen here.');
-  await expect(window).toContainText('5,000');
+  await expect(window).toContainText('8,000');
   await expect(window).toContainText('≈ $');
   // A file outside the project is not its business.
   await expect(window).not.toContainText('else.md');

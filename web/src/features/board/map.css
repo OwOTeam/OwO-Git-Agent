@@ -7,7 +7,7 @@
 .talk-map__area:focus-visible { outline: 3px solid var(--p-accent); outline-offset: -3px; }
 .talk-map__sheet { display: flex; align-items: center; width: max-content; min-width: 100%; min-height: 12rem; padding: 20px; box-sizing: border-box; position: relative; isolation: isolate; }
 /* Lines around the last column lie beside it */
-.talk-map__sheet:has(> .talk-branch):has(> .map-lines) { padding-inline-end: var(--map-gap); }
+.talk-map__sheet:has(> .talk-branch):has(> .map-lines > g) { padding-inline-end: var(--map-gap); }
 .talk-branch { position: relative; display: grid; gap: 12px; margin: 0; padding: 0 0 0 var(--map-gap); list-style: none; }
 .talk-branch > li { position: relative; display: flex; align-items: center; }
 /* From the box on the left to the middle of the gap */

@@ -58,7 +58,7 @@ export default function TalkMap({ project, state, talks }: Props) {
           {arrangement === 'tree' && <TreeMap project={project} map={map} />}
           {arrangement === 'shared' && <SharedMap state={state} map={map} />}
           {arrangement === 'free' && <FreeMap map={map} />}
-          <MapLines key={arrangement} sheet={sheet} scale={scale} manner={MANNERS[arrangement]} lines={lines} />
+          <MapLines key={arrangement} scale={scale} manner={MANNERS[arrangement]} lines={lines} />
         </div>
       </div>
       <p className={names.muted}>{t(note)}</p>

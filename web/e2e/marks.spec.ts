@@ -30,7 +30,7 @@ function shop(world: World) {
     steps: { 'Write the endpoint': true, 'Test it with two providers': false },
     day: '2026-12-12',
   });
-  talk(world, repo, 'b', { title: '[done-archived] Mail service', request: 'Send mails through a queue', reply: 'Use a retry of ten minutes.' });
+  talk(world, repo, 'b', { title: '[done-archived] Mail service', request: 'Send mails through a queue', reply: 'The queue is there. It waits for ten minutes before it tries again.' });
   talk(world, repo, 'c', { title: '[done-api] User list', request: 'Sort the user list by last login', reply: 'Sorted.' });
   return repo;
 }

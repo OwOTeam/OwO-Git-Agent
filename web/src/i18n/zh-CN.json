@@ -352,7 +352,7 @@
   "board.order_recent": "最近更新",
   "board.order_first": "最早出现",
   "board.order_by_hand": "从现在起按你排的顺序显示",
-  "board.order_replaced": "你以前排的顺序被换掉了。要找回来，点“撤销”。",
+  "board.order_replaced": "从现在起按这个顺序显示，你以前排的被换掉了。要找回来，点“撤销”。",
   "board.order_adopt": "用作我的顺序",
   "board.order_adopted": "AI 建议的顺序现在是你的顺序",
   "board.group": "分组",

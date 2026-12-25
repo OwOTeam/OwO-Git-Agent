@@ -57,7 +57,7 @@ export function shop(world: World) {
   repo.commit('docs: say what it is');
   work(world, repo, commit);
   talk(world, repo, 'b', { title: 'Mail service', request: 'Send mails through a queue', reply: 'Done.', model: 'claude-haiku-5-5', day: day(2) });
-  talk(world, repo, 'old', { title: 'First steps', request: 'Set the project up', reply: 'Done.', day: day(40) });
+  talk(world, repo, 'old', { title: 'First steps', request: 'Set the project up', reply: 'It is set up.', day: day(40) });
   codexTalk(world, repo, 'c', { request: 'Print the invoices', reply: 'Which size?', model: 'gpt-5-codex', day: day(1) });
   return repo;
 }
@@ -78,15 +78,16 @@ export function rivals(world: World, repo: Repo) {
   const cwd = realpathSync(repo.path);
   const tree = join(realpathSync(world.folder), 'print');
   repo.git('worktree', 'add', '-q', '-b', 'print', tree);
-  const edits = (at: number, title: string, request: string, file: string) => [
+  // The ids belong to one answer each. With the same ones, it would be a copy.
+  const edits = (at: number, id: string, title: string, request: string, file: string) => [
     { type: 'custom-title', customTitle: title },
     { ...user(at, request), cwd },
-    uses(at - 1, 't1', 'Edit', { file_path: file }),
-    result(at - 1, 't1', 'ok'),
+    uses(at - 1, id, 'Edit', { file_path: file }),
+    result(at - 1, id, 'ok'),
   ];
-  write(join(placeOf(world, cwd), 'e.jsonl'), edits(8, '[WIP] Group the customers', 'Show the customers in groups', join(cwd, 'src/sort.ts')));
+  write(join(placeOf(world, cwd), 'e.jsonl'), edits(8, 'e1', '[WIP] Group the customers', 'Show the customers in groups', join(cwd, 'src/sort.ts')));
   write(join(agentsOf(world), 'sessions/e.json'), [{ sessionId: 'e', status: 'busy' }]);
-  write(join(placeOf(world, cwd), 'f.jsonl'), edits(24 * 60, 'Print the list', 'Let me print the list', join(tree, 'src/sort.ts')));
+  write(join(placeOf(world, cwd), 'f.jsonl'), edits(24 * 60, 'f1', 'Print the list', 'Let me print the list', join(tree, 'src/sort.ts')));
 }
 
 /** A conversation that is at work, with a helper. */

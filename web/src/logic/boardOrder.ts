@@ -36,9 +36,9 @@ export function useBoardOrder(project: Project, { base, board, change, undo }: C
   const send = (next: BoardRule, mine: string[] | null = null) => api.put<Board>(`${base}/order`, { rule: next, mine });
 
   /** An order that the user made earlier is gone by it, so the way back stays until it is closed. */
-  const replaced = (before: Board['order']) => ({
-    detail: before.mine?.length ? t('board.order_replaced') : undefined,
-    stays: Boolean(before.mine?.length),
+  const told = (title: string, before: Board['order']) => ({
+    title: before.mine.length ? t('board.order_replaced') : title,
+    stays: before.mine.length > 0,
     action: undo(() => send(before.rule, before.mine)),
   });
   const place = async (card: Card, beside: Beside) => {
@@ -48,7 +48,7 @@ export function useBoardOrder(project: Project, { base, board, change, undo }: C
     if (!(await change('place', put))) return false;
     if (before.rule === 'mine') return true;
     // It was sorted by a rule until now, and other cards stay where the user saw them.
-    notify({ tone: 'info', title: t('board.order_by_hand'), ...replaced(before) });
+    notify({ tone: 'info', ...told(t('board.order_by_hand'), before) });
     return true;
   };
   /** The cards that can stand next to it in a column: those of its group, in their order. */
@@ -82,7 +82,7 @@ export function useBoardOrder(project: Project, { base, board, change, undo }: C
     adopt: async () => {
       const before = board!.order;
       if (!(await change('order', () => send('mine', board!.cards.map(({ id }) => id))))) return;
-      notify({ tone: 'ok', title: t('board.order_adopted'), ...replaced(before) });
+      notify({ tone: 'ok', ...told(t('board.order_adopted'), before) });
     },
   };
 }

@@ -1,5 +1,5 @@
 import { Link2, TriangleAlert } from 'lucide-react';
-import { useLayoutEffect, useMemo, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { routes, type Box, type Manner } from '../../lib/routes';
 import './map.css';
 
@@ -13,8 +13,6 @@ export interface MapLine {
 }
 
 interface Props {
-  /** The boxes stand on it, and the lines lie between them. */
-  sheet: RefObject<HTMLElement | null>;
   scale: number;
   manner: Manner;
   lines: MapLine[];
@@ -35,10 +33,12 @@ function measure(sheet: HTMLElement, scale: number): Record<string, Box> {
  * Lines across a map that the browser has placed. Those that need an
  * explanation have a button, so that a keyboard and a screen reader get there.
  */
-export function MapLines({ sheet, scale, manner, lines }: Props) {
+export function MapLines({ scale, manner, lines }: Props) {
+  const drawing = useRef<SVGSVGElement>(null);
   const [boxes, setBoxes] = useState<Record<string, Box>>({});
   useLayoutEffect(() => {
-    const element = sheet.current!;
+    // The boxes stand on the sheet around the drawing. React knows it only after its parts.
+    const element = drawing.current!.parentElement!;
     const look = () => {
       const next = measure(element, scale);
       setBoxes((last) => (JSON.stringify(last) === JSON.stringify(next) ? last : next));
@@ -58,11 +58,10 @@ export function MapLines({ sheet, scale, manner, lines }: Props) {
     const paths = routes(there.map(({ way }) => way), Object.values(boxes), manner);
     return there.map(({ line }, at) => ({ ...line, ...paths[at]! }));
   }, [boxes, lines, manner]);
-  if (!drawn.length) return null;
   const explained = drawn.flatMap(({ why, ...line }) => (why ? [{ ...line, ...why }] : []));
   return (
     <>
-      <svg className="map-lines" aria-hidden>
+      <svg className="map-lines" aria-hidden ref={drawing}>
         <marker id="map-arrow" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
           <path d="M 0 0 L 8 4 L 0 8 z" />
         </marker>

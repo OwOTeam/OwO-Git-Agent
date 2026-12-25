@@ -52,13 +52,13 @@ test('deciding against a card keeps its new labels, and saving nothing changes n
   expect(await edited()).toBe(0);
 
   await card(lane(page, 'Planned'), 'Export').locator('.card-open').click();
-  await window.getByLabel('Add a label').fill('later');
+  await window.getByLabel('Add a label').fill('money');
   await window.getByLabel('Add a label').press('Enter');
   await window.getByRole('button', { name: 'Decide against it' }).click();
   await expect(window).toBeHidden();
   const { cards } = await call(page, 'GET', base);
   const found = cards.find(({ title }: { title: string }) => title === 'Export');
-  expect([found.stage, found.labels]).toEqual(['dropped', ['api', 'later']]);
+  expect([found.stage, found.labels]).toEqual(['dropped', ['api', 'money']]);
 });
 
 test('Enter before the preview still commits, if the user wants that', async ({ page, world }) => {
@@ -96,7 +96,9 @@ test('the board beside a conversation can do the same', async ({ page, world, mo
 });
 
 test('typed conditions go one by one, and a search that fails ends', async ({ page, world }) => {
-  await board(page, world);
+  const repo = shop(world);
+  talk(world, repo, 'a', { title: 'Vouchers', request: 'Add the vouchers', reply: 'Done.' });
+  await board(page, world, repo);
   const planned = lane(page, 'Planned');
   await find(page).fill('label:api label:web');
   await expect(titles(planned)).toHaveText(['Sort']);
@@ -128,7 +130,7 @@ test('an own order that a move replaces can be brought back', async ({ page, wor
   await expect(titles(planned).first()).toHaveText('Paging');
   await titles(planned).first().focus();
   await page.keyboard.press('Alt+ArrowDown');
-  await expect(page.getByText('It replaces the order you made earlier.')).toBeVisible();
+  await expect(page.getByText('It replaces the one you made earlier')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect(order).toHaveValue('weight');
   await order.selectOption('mine');
