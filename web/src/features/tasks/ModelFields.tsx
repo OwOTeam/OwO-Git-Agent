@@ -29,7 +29,9 @@ export function ModelFields({
   const { t } = useI18n();
   const { Field, names } = useKit();
   const { data: offers, error } = useOffers(agent, project);
-  const [typing, setTyping] = useState(false);
+  const [wantsToType, setTyping] = useState(false);
+  // Once the choice is kept elsewhere, there is nothing left to type.
+  const typing = wantsToType && value !== null;
   const name = AGENT_NAMES[agent];
   const now = value ?? next?.model ?? NO_MODEL;
   const { efforts, usual } = effortsOf(agent, offers, now);
