@@ -228,6 +228,10 @@ async function useSubmodules(on: On, repo: Repo) {
   const [turn] = (await on('get', '/submodules/turns')).data;
   expect(turn).toMatchObject({ path: 'icons', from: first, to: last, standing: { is: 'unknown' } });
   expect((await on('post', '/commits', {}, { message: 'x' })).data).toMatchObject({ code: '30859_submodule_goes_back' });
+  const diff = await on('get', '/diff', { path: 'icons', staged: 'true' });
+  expect(diff.data.submodule).toEqual({ path: 'icons', from: first, to: last });
+  const walk = await on('get', '/submodules/commits', { path: 'icons', from: first, to: last });
+  expect(walk.data).toEqual({ standing: { is: 'unknown' }, more: [], gone: [] });
   await on('post', '/commits', {}, { message: 'chore: newer icons', accepted: [turn.id] });
   repo.git('rm', '-q', '--cached', 'icons', '.gitmodules');
   repo.git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'chore: no icons');

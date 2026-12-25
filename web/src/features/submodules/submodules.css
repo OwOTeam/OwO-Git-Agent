@@ -19,6 +19,13 @@
 .submodule-failed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .submodule-failed > p { color: var(--p-danger); }
 
+/* In place of the lines of a file. */
+.submodule-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; overflow-wrap: anywhere; }
+.submodule-step > * { margin: 0; }
+.submodule-commits { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.submodule-commits > li { display: grid; grid-template-columns: minmax(0, 1fr); padding-block: 8px; border-top: 1px solid var(--p-line); }
+.submodule-commits > li:first-child { border-top: 0; }
+
 /* Above the project. Quiet, because the project can be used without them. */
 .submodule-bar { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; padding: 6px 12px; background: var(--p-fill); color: var(--p-ink); }
 .submodule-bar > svg { flex: none; color: var(--p-alarm); }

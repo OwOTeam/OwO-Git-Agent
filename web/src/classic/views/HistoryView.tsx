@@ -195,7 +195,7 @@ function CommitView({ project, status, id, checked, onFollow }: DetailProps) {
       {diff.loading && file && <Loading />}
       {diff.data && changed && (
         <div className="commit__diff">
-          <FileContent project={project} file={changed}>
+          <FileContent project={project} file={changed} diff={diff.data}>
             <DiffView diff={diff.data} />
           </FileContent>
         </div>

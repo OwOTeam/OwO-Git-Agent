@@ -5,6 +5,7 @@ use std::path::Path;
 
 use owo_git_domain::advice::{Advice, Situation, Strategy, is_main_line, recommend};
 use owo_git_domain::history::Commit;
+use owo_git_domain::submodule::Step;
 use serde::{Deserialize, Serialize};
 
 use super::inspect::{CommitRef, OperationKind};
@@ -43,6 +44,8 @@ pub struct IntegrationPreview {
     /// Files changed on both sides. Git may combine them without a conflict
     /// and the result can still be wrong, so they deserve a look.
     pub changed_on_both: Vec<String>,
+    /// Submodules that have to be updated afterwards.
+    pub submodules: Vec<Step>,
     /// Uncommitted changes are present.
     pub dirty: bool,
     pub incoming: Vec<Commit>,
@@ -122,6 +125,10 @@ impl Git {
             changed_on_both: match &base {
                 Some(base) if diverged => self.changed_on_both(base, &ours, &theirs).await?,
                 _ => Vec::new(),
+            },
+            submodules: match &base {
+                Some(base) => self.steps_to_bring(base, &ours, &theirs).await?,
+                None => Vec::new(),
             },
             dirty: status.has_tracked_changes(),
             branch: status.branch,

@@ -1,11 +1,12 @@
 //! A copy in which something can be tried out, and what it looks like then.
 
-use owo_git_domain::rehearsal::{Moment, Rehearsal, draw};
+use owo_git_domain::rehearsal::{Moment, Rehearsal, Touched, draw};
+use owo_git_domain::submodule::{Step, steps_between};
 use tempfile::TempDir;
 
 use super::MOST_FILES;
 use crate::error::Result;
-use crate::git::Git;
+use crate::git::{Git, Home};
 
 /// Goes away together with everything in it.
 pub struct Stage {
@@ -42,9 +43,16 @@ impl Git {
 
     /// Both pictures. `after` comes from the stage, maybe with something it
     /// cannot know, such as where a branch on the remote will be.
-    pub async fn outcome(&self, stage: Stage, before: &Moment, after: Moment) -> Result<Rehearsal> {
+    pub async fn outcome(
+        &self,
+        stage: Stage,
+        before: &Moment,
+        mut after: Moment,
+    ) -> Result<Rehearsal> {
         let conflicts = stage.git.status().await?.conflicts;
-        let files = stage.git.touched(&stage.files).await?;
+        let mut files = stage.git.touched(&stage.files).await?;
+        let submodules = self.moved_submodules(&stage.git, before, &mut after, &mut files);
+        let submodules = submodules.await?;
         let (before, after) = stage.git.pictures(before, &after).await?;
         // Kept until here: the commits are read from the copy.
         drop(stage.folder);
@@ -52,9 +60,46 @@ impl Git {
             before,
             after,
             conflicts: conflicts.into_iter().map(|one| one.path).collect(),
+            submodules,
             ..Rehearsal::default()
         }
         .with_files(&files))
+    }
+
+    /// Submodules that the project notes at another commit afterwards. The copy
+    /// has only empty folders for them, while the real ones stay at the commit
+    /// that is open now, so what it says about them is put right.
+    async fn moved_submodules(
+        &self,
+        copy: &Git,
+        before: &Moment,
+        after: &mut Moment,
+        files: &mut Vec<Touched>,
+    ) -> Result<Vec<Step>> {
+        if !self.declares_submodules() && !copy.declares_submodules() {
+            return Ok(Vec::new());
+        }
+        let (old, new) = (
+            self.noted_submodules().await?,
+            copy.noted_submodules().await?,
+        );
+        let known = |path: &str| old.iter().chain(&new).any(|one| one.path == path);
+        files.retain(|file| !known(&file.path));
+        for one in &new {
+            if self.submodule_home("", &one.path).await? != Home::Open {
+                continue;
+            }
+            let open = Git::new(self.path().join(&one.path)).head().await;
+            // Work inside of it is still there, too.
+            let was = before.unstaged.iter().find(|file| file.path == one.path);
+            let stays = was.filter(|_| old.contains(one)).cloned();
+            let differs = (open != one.commit).then(|| Touched {
+                kind: 'M',
+                path: one.path.clone(),
+            });
+            after.unstaged.extend(stays.or(differs));
+        }
+        Ok(steps_between(&old, &new))
     }
 
     /// Nothing changes, or nobody can say what does.

@@ -7,6 +7,7 @@ import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAction, useShell, type Question } from './shell';
+import { describeLoss } from '../lib/submodules';
 import { useTools } from './tools';
 
 /** Where a folder is. The id is only known for what is on the list. */
@@ -94,7 +95,7 @@ export function useTreeActions() {
         items: names(look.commits.map((commit) => `${commit.id.slice(0, 8)} ${commit.subject}`)),
       },
       { title: t('trees.lose_ignored'), items: names(look.ignored, look.more_ignored) },
-      { title: t('trees.lose_submodules'), items: names(look.submodules) },
+      { title: t('trees.lose_submodules'), items: names(look.submodules.map((one) => describeLoss(t, one))) },
       { title: t('trees.lose_repositories'), items: names(look.repositories) },
     ];
     return {

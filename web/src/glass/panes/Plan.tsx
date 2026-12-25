@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Project } from '../../api/types';
 import { LaterPush } from '../../features/rehearsal/LaterPush';
 import { useI18n } from '../../i18n';
+import { MovedSubmodules } from '../../features/rehearsal/SubmoduleFacts';
 import { stopText, useIntegration } from '../../logic/integration';
 import { Btn, Disclose, Icon, Loading, Problem, Statement } from '../kit';
 
@@ -116,6 +117,7 @@ export function Plan({ project, source, onDone }: Props) {
         </>
       )}
       <LaterPush later={plan.later} />
+      <MovedSubmodules steps={data.submodules} />
       {data.incoming.length > 0 && (
         <Disclose summary={t('integrate.incoming', { count: data.behind, source })}>
           <ul className="bullets">

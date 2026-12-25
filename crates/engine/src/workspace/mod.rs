@@ -76,7 +76,7 @@ pub use sidebar::RepoSummary;
 pub use signing::{SigningChange, SigningState};
 pub use skill_pack::{PackCheck, PackDone};
 pub use storage::{StorageView, Worktree};
-pub use submodules::{SubmoduleView, Turn, Updated, Wanted};
+pub use submodules::{SubmoduleView, Turn, Updated, Walk, Wanted, Way};
 pub use tags::{ServerTag, ServerTags, Unanswered};
 pub use takeover::{Obstacle, Outlook, Preparation};
 pub use talk::TalkPage;

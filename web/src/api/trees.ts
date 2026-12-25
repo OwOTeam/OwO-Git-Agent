@@ -1,3 +1,4 @@
+import type { Loss } from './submodules';
 import type { Commit, Project } from './types';
 
 /** A further folder of a project, with a branch of its own. */
@@ -47,8 +48,8 @@ export interface Farewell {
   more_ignored: boolean;
   /** On no branch. */
   commits: Commit[];
-  /** Downloaded there, with a history of their own. */
-  submodules: string[];
+  /** Submodules whose history is kept there, with what is nowhere else. */
+  submodules: Loss[];
   /** Other repositories in the folder. No backup has them. */
   repositories: string[];
   operation: string | null;

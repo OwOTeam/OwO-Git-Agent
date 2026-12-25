@@ -2,7 +2,7 @@
 
 use owo_git_domain::failure::classify;
 use owo_git_domain::git_command::pushes_to;
-use owo_git_domain::pushed::{Destination, How, parse_push, tags};
+use owo_git_domain::pushed::{Destination, How, parse_push, tags, tips};
 use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal};
 
 use crate::error::{EngineError, Result};
@@ -16,6 +16,7 @@ impl Git {
         Ok(Rehearsal {
             tags: tags(&to),
             fails: fails.map(|refused| refused.detail),
+            unpushed: self.unpushed_submodules(&tips(&to)).await?,
             ..self.compare_moments(&before, &after).await?
         })
     }

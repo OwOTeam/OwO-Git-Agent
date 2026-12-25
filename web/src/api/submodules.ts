@@ -1,3 +1,5 @@
+import type { Commit } from './types';
+
 /** What goes away together with the folder of a submodule. */
 export interface Loss {
   path: string;
@@ -85,4 +87,36 @@ export interface Inside {
   /** Its files have changes. Only the submodule itself can commit them. */
   changes: boolean;
   untracked: boolean;
+}
+
+/** The project notes another commit than before. Null: there was none, or there is none any more. */
+export interface Step {
+  path: string;
+  from: string | null;
+  to: string | null;
+}
+
+/** What lies between two commits of a submodule. */
+export interface Walk {
+  /** Seen from the first one. */
+  standing: Standing;
+  /** The newest commits that came along. */
+  more: Commit[];
+  /** The newest ones that are not part of it any more. */
+  gone: Commit[];
+}
+
+/** Commits that the project needs and nobody else can get yet. */
+export interface Unpushed {
+  path: string;
+  commits: number;
+}
+
+/** What goes away together with the folder of a submodule. */
+export interface Loss {
+  path: string;
+  /** Never pushed, as far as this computer knows. */
+  commits: number;
+  /** With changes, and new ones. */
+  files: number;
 }

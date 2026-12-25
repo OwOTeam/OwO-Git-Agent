@@ -9,7 +9,7 @@ use serde::Deserialize;
 use super::Git;
 use super::branch::check_revision;
 use super::inner::own_storage;
-use crate::error::{EngineError, Result};
+use crate::error::Result;
 
 /// What is checked out in a new folder.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -151,23 +151,17 @@ impl Git {
         let name = if fits { name } else { "from-folder" };
         self.store_backup("delete", name, commit).await
     }
-
-    /// Submodules that were downloaded in this further folder. Their history is
-    /// kept with the folder, and goes away with it.
-    pub async fn submodules_inside(&self) -> Result<Vec<String>> {
-        let place = self.git_dir().await?.join("modules");
-        let found = tokio::task::spawn_blocking(move || repositories_in(&place)).await;
-        found.map_err(|error| EngineError::new("io_failed", error.to_string()))
-    }
 }
 
 /// Names of the repositories below a folder, with slashes.
-fn repositories_in(place: &Path) -> Vec<String> {
+pub(super) fn repositories_in(place: &Path) -> Vec<String> {
     let mut found = Vec::new();
     let mut waiting = vec![String::new()];
     while let Some(name) = waiting.pop() {
         let folder = place.join(&name);
         if !name.is_empty() && folder.join("HEAD").is_file() {
+            // It can have submodules of its own.
+            waiting.push(format!("{name}/modules"));
             found.push(name);
             continue;
         }

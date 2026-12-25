@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n';
 import { useResource } from '../../lib/useResource';
 import { useKit } from '../../parts/kit';
 import { Pieces, PlainNote, useCodeLines } from '../code';
+import { Difference } from '../submodules/StepView';
 
 interface Props {
   project: Project;
@@ -71,7 +72,7 @@ function Past({ project, path }: { project: Project; path: string }) {
 }
 
 function Change({ project, commit, path }: { project: Project; commit: string; path: string }) {
-  const { Diff, Loading, Problem } = useKit();
+  const { Loading, Problem } = useKit();
   const base = `/projects/${project.id}/commits/${commit}`;
   const diff = useResource(commit, async () => {
     // The file can have had another name in this commit.
@@ -80,7 +81,7 @@ function Change({ project, commit, path }: { project: Project; commit: string; p
     return api.get<FileDiff>(`${base}/diff`, { path, old_path: file?.old_path });
   });
   if (diff.error) return <Problem error={diff.error} onRetry={diff.reload} />;
-  return diff.data ? <Diff diff={diff.data} /> : <Loading />;
+  return diff.data ? <Difference project={project} diff={diff.data} /> : <Loading />;
 }
 
 function Lines({ project, path, commit }: { project: Project; path: string; commit?: string }) {

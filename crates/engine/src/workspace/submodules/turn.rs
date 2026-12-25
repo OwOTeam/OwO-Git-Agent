@@ -2,11 +2,11 @@
 //! notes now. That happens by accident: after a pull, the folder is still at the
 //! old commit and looks like a change of the user.
 
-use owo_git_domain::submodule::{Moved, Standing};
+use owo_git_domain::submodule::Standing;
 use serde::Serialize;
 
 use crate::error::{EngineError, Result};
-use crate::git::{Git, Home};
+use crate::git::{Git, Home, Moved};
 use crate::workspace::Workspace;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -35,12 +35,12 @@ export function usePushOf() {
       return (await rehearse(project, { plan, question, nothing: t('sync.nothing_to_push'), act })) !== null;
     };
     try {
-      return await send('normal', ({ to }) => ({
+      return await send('normal', ({ to, rehearsal }) => ({
         title: t('sync.push_title', { branch: [...new Set(to.flatMap((there) => there.branches))].join(', ') }),
         lines: [],
         confirm: t('sync.push'),
         // What everybody has seen cannot be taken back.
-        easy: to.length > 0 && to.every((there) => there.public === false),
+        easy: to.length > 0 && to.every((there) => there.public === false) && !rehearsal?.unpushed.length,
         detour,
         ...about,
       }));

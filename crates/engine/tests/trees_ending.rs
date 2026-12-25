@@ -270,9 +270,22 @@ async fn says_that_submodules_go_away() {
         "parts/one",
     ]);
     there.commit("add a part");
-    let look = world.workspace.before_removing(&world.id, &entry.id).await;
-    let look = look.unwrap();
-    assert_eq!(look.submodules, ["parts/one"]);
+    let look = async || {
+        let look = world.workspace.before_removing(&world.id, &entry.id);
+        look.await.unwrap()
+    };
+    // All of it can be downloaded again.
+    assert_eq!(look().await.submodules, []);
+    let inside = TestRepo::at(there.path.join("parts/one"));
+    inside.write("file.txt", "changed\n");
+    let look = look().await;
+    let lost: Vec<_> = look
+        .submodules
+        .iter()
+        .map(|one| (one.commits, one.files))
+        .collect();
+    assert_eq!(lost, [(0, 1)]);
+    assert_eq!(look.submodules[0].path, "parts/one");
     assert!(look.repositories.is_empty());
     let done = world
         .workspace

@@ -70,6 +70,18 @@ pub fn tags(to: &[Destination]) -> Vec<Touched> {
     found
 }
 
+/// What is new for the server, by the names here.
+pub fn tips(to: &[Destination]) -> Vec<&str> {
+    let mut found: Vec<&str> = Vec::new();
+    for sent in to.iter().flat_map(|there| &there.refs) {
+        let here = sent.from.as_str();
+        if sent.changes() && !here.is_empty() && !found.contains(&here) {
+            found.push(here);
+        }
+    }
+    found
+}
+
 /// A line such as `*\trefs/heads/a:refs/heads/a\t[new branch]` belongs to the
 /// address in the last line that begins with `To`.
 pub fn parse_push(told: &str) -> Vec<Destination> {
@@ -170,5 +182,8 @@ mod tests {
         let tags = tags(&parse_push(told));
         let read: Vec<_> = tags.iter().map(|t| (t.kind, t.path.as_str())).collect();
         assert_eq!(read, [('A', "v1"), ('M', "v2"), ('D', "v3")]);
+        // Neither what is deleted nor what is there already.
+        let new = ["refs/heads/main", "refs/tags/v1", "refs/tags/v2"];
+        assert_eq!(tips(&parse_push(told)), new);
     }
 }

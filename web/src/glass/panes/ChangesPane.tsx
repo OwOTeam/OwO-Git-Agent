@@ -124,7 +124,7 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
           {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
           {diff.loading && <Loading />}
           {diff.data && changes.file && (
-            <FileContent project={project} file={changes.file}>
+            <FileContent project={project} file={changes.file} diff={diff.data}>
               <Diff
                 diff={diff.data}
                 large={<TooLarge project={project} file={changes.file} />}

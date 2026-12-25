@@ -5,13 +5,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::submodule::{
-    Declared, Moved, Noted, PROTOCOLS, Standing, is_plain, parse_agreed, parse_declared,
-    parse_moved, parse_noted,
+    Declared, Noted, PROTOCOLS, Standing, is_plain, parse_agreed, parse_declared, parse_noted,
 };
 
 use super::Git;
 use super::inner::own_storage;
 use super::run::{Network, failure, success};
+use super::submodule_commits::Moved;
 use super::worktree::branch_in;
 use crate::error::{EngineError, Result};
 
@@ -189,24 +189,6 @@ impl Git {
             return Ok(Standing::Unknown);
         }
         Ok(standing)
-    }
-
-    /// Submodules that would be committed at another commit than before.
-    pub async fn staged_moves(&self) -> Result<Vec<Moved>> {
-        if self.head().await.is_none() {
-            return Ok(Vec::new());
-        }
-        let args = [
-            "diff",
-            "--cached",
-            "--raw",
-            "--no-abbrev",
-            "-z",
-            "--no-renames",
-            // `.gitmodules` can hide them.
-            "--ignore-submodules=none",
-        ];
-        Ok(parse_moved(&self.run(&args).await?))
     }
 
     /// Whether the branch that is being merged notes the same commit.

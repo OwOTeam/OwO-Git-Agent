@@ -6993,6 +6993,95 @@
     }
    }
   },
+  "/projects/{id}/submodules/commits": {
+   "get": {
+    "summary": "The commits between two that the project records. Nobody is contacted",
+    "operationId": "getProjectsIdSubmodulesCommits",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Look in the task's own folder first"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "standing",
+          "more",
+          "gone"
+         ],
+         "properties": {
+          "standing": {
+           "$ref": "#/components/schemas/SubmoduleStanding"
+          },
+          "more": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Commit"
+           },
+           "description": "Only in the second one, the newest 50"
+          },
+          "gone": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Commit"
+           },
+           "description": "Only in the first one, the newest 50"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/compare": {
    "get": {
     "summary": "What one branch has that another does not",
@@ -13502,7 +13591,8 @@
      "binary",
      "truncated",
      "hunks",
-     "version"
+     "version",
+     "submodule"
     ],
     "properties": {
      "path": {
@@ -13585,6 +13675,17 @@
      },
      "version": {
       "type": "string"
+     },
+     "submodule": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SubmoduleStep"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "It is no file, but a submodule. With the same commit twice, only files inside have changed"
      }
     }
    },
@@ -13932,6 +14033,7 @@
      "rebase_stop",
      "rebase_unknown",
      "changed_on_both",
+     "submodules",
      "dirty",
      "incoming",
      "local",
@@ -14016,6 +14118,13 @@
       "items": {
        "type": "string"
       }
+     },
+     "submodules": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SubmoduleStep"
+      },
+      "description": "Not those that both sides changed. The folders stay as they are"
      },
      "dirty": {
       "type": "boolean"
@@ -19367,7 +19476,9 @@
      "conflicts",
      "fails",
      "unknown",
-     "secrets"
+     "secrets",
+     "submodules",
+     "unpushed"
     ],
     "properties": {
      "before": {
@@ -19463,6 +19574,34 @@
        }
       ],
       "description": "What looks like a secret in what is committed or pushed"
+     },
+     "submodules": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SubmoduleStep"
+      },
+      "description": "The project records other commits afterwards. The folders stay as they are, see `/submodules/update`"
+     },
+     "unpushed": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "commits"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "commits": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      },
+      "description": "Submodules with commits that the push needs and that no server has, as far as this computer knows. Others could not download them"
      }
     }
    },
@@ -21970,8 +22109,9 @@
      "submodules": {
       "type": "array",
       "items": {
-       "type": "string"
-      }
+       "$ref": "#/components/schemas/SubmoduleLoss"
+      },
+      "description": "Work in submodules that is lost with the folder"
      },
      "repositories": {
       "type": "array",
@@ -21989,6 +22129,35 @@
         "type": "null"
        }
       ]
+     }
+    }
+   },
+   "SubmoduleStep": {
+    "type": "object",
+    "description": "The project records another commit of a submodule than before",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "from",
+     "to"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "from": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Null if there was no submodule before"
+     },
+     "to": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Null if there is none any more"
      }
     }
    },

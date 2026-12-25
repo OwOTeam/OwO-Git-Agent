@@ -27,9 +27,51 @@ fn reads_the_index_and_what_is_staged() {
 
     let output = ":160000 160000 aa bb M\0lib\0:100644 100644 cc dd M\0file\0\
         :000000 160000 00 ee A\0new\0";
-    let moved = parse_moved(output.as_bytes());
-    assert_eq!(moved.len(), 1);
-    assert_eq!((moved[0].from.as_str(), moved[0].to.as_str()), ("aa", "bb"));
+    let step = |path: &str, from: Option<&str>, to: Option<&str>| Step {
+        path: path.to_owned(),
+        from: from.map(str::to_owned),
+        to: to.map(str::to_owned),
+    };
+    let expected = [
+        step("lib", Some("aa"), Some("bb")),
+        step("new", None, Some("ee")),
+    ];
+    assert_eq!(parse_steps(output.as_bytes()), expected);
+    // `git log` puts something between two commits. A file can take its place.
+    let output = "\0\n:160000 100644 aa bb T\0lib\0\0\n:160000 000000 cc 00 D\0old\0";
+    let expected = [step("lib", Some("aa"), None), step("old", Some("cc"), None)];
+    assert_eq!(parse_steps(output.as_bytes()), expected);
+}
+
+#[test]
+fn compares_two_states_and_leaves_conflicts_alone() {
+    let noted = |path: &str, commit: Option<&str>| Noted {
+        path: path.to_owned(),
+        commit: commit.map(str::to_owned),
+    };
+    let before = [
+        noted("gone", Some("a")),
+        noted("same", Some("a")),
+        noted("step", Some("a")),
+        noted("torn", Some("a")),
+    ];
+    let after = [
+        noted("fresh", Some("b")),
+        noted("same", Some("a")),
+        noted("step", Some("b")),
+        noted("torn", None),
+    ];
+    let steps = steps_between(&before, &after);
+    let short: Vec<_> = steps
+        .iter()
+        .map(|one| (one.path.as_str(), one.from.as_deref(), one.to.as_deref()))
+        .collect();
+    let expected = [
+        ("fresh", None, Some("b")),
+        ("gone", Some("a"), None),
+        ("step", Some("a"), Some("b")),
+    ];
+    assert_eq!(short, expected);
 }
 
 #[test]

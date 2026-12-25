@@ -204,7 +204,7 @@ function CommitDetails({ project, status, id, checked, onFollow }: DetailProps) 
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
       {diff.loading && file && <Loading />}
       {diff.data && changed && (
-        <FileContent project={project} file={changed}>
+        <FileContent project={project} file={changed} diff={diff.data}>
           <Diff diff={diff.data} />
         </FileContent>
       )}

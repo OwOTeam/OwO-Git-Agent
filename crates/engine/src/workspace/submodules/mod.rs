@@ -4,7 +4,9 @@
 mod change;
 mod turn;
 mod view;
+mod walk;
 
 pub use change::{Updated, Wanted};
 pub use turn::Turn;
 pub use view::SubmoduleView;
+pub use walk::{Walk, Way};

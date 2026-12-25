@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::submodule::Step;
+
 /// Lines shown for one file. Longer diffs are cut and marked as such.
 const MAX_LINES: usize = 6000;
 
@@ -44,6 +46,8 @@ pub struct FileDiff {
     pub hunks: Vec<Hunk>,
     /// Changes whenever one of the two sides does, also for binary files.
     pub version: String,
+    /// It is no file, but a submodule at another commit.
+    pub submodule: Option<Step>,
     #[serde(skip)]
     raw_header: Vec<u8>,
 }
@@ -126,7 +130,39 @@ pub fn parse_diff(path: &str, output: &[u8]) -> FileDiff {
     for hunk in &mut file.hunks {
         hunk.fingerprint = fingerprint(&hunk.raw);
     }
+    file.submodule = step_in(&file);
     file
+}
+
+/// For a submodule, Git writes the two commits as if they were the content.
+fn step_in(file: &FileDiff) -> Option<Step> {
+    let header = display_text(&file.raw_header);
+    let starts = ["index ", "new file mode ", "deleted file mode "];
+    let kinds = header.lines();
+    let mut kinds = kinds.filter(|line| starts.iter().any(|start| line.starts_with(start)));
+    // If only files inside have changed, Git leaves this line out. It never does
+    // for a file of which the content is different.
+    let same = kinds.clone().next().is_none() && header.starts_with("diff --git ");
+    if !same && !kinds.any(|line| line.ends_with(" 160000")) {
+        return None;
+    }
+    let mut step = Step {
+        path: file.path.clone(),
+        from: None,
+        to: None,
+    };
+    for line in file.hunks.iter().flat_map(|hunk| &hunk.lines) {
+        let commit = line.text.strip_prefix("Subproject commit ")?;
+        // Git adds this if something inside is not committed.
+        let commit = commit.trim_end_matches("-dirty").to_owned();
+        match line.kind {
+            LineKind::Added => step.to = Some(commit),
+            LineKind::Removed => step.from = Some(commit),
+            _ => return None,
+        }
+    }
+    let told = step.from.is_some() || step.to.is_some();
+    (told && (!same || step.from == step.to)).then_some(step)
 }
 
 /// Shows a file that Git does not track yet as if every line was added.
@@ -224,6 +260,47 @@ mod tests {
         assert!(text.starts_with("diff --git a/a b/a\n"));
         assert!(text.contains("+ten") && !text.contains("+TWO"));
         assert!(file.patch_for("outdated").is_none());
+    }
+
+    #[test]
+    fn knows_a_submodule_from_a_file_that_only_looks_like_one() {
+        let change = |header: &str, lines: &str| {
+            let text =
+                format!("diff --git a/l b/l\n{header}\n--- a/l\n+++ b/l\n@@ -1 +1 @@\n{lines}");
+            let step = parse_diff("l", text.as_bytes()).submodule;
+            step.map(|step| (step.from, step.to))
+        };
+        let (old, new) = ("-Subproject commit aa\n", "+Subproject commit bb\n");
+        let at = |commit: &str| Some(commit.to_owned());
+        let both = format!("{old}{new}");
+        assert_eq!(
+            change("index 1..2 160000", &both),
+            Some((at("aa"), at("bb")))
+        );
+        assert_eq!(change("new file mode 160000", new), Some((None, at("bb"))));
+        assert_eq!(
+            change("deleted file mode 160000", old),
+            Some((at("aa"), None))
+        );
+        let dirty = format!("{old}+Subproject commit aa-dirty\n");
+        assert_eq!(
+            change("index 1..2 160000", &dirty),
+            Some((at("aa"), at("aa")))
+        );
+        assert_eq!(change("index 1..2 100644", &both), None);
+        assert_eq!(change("index 1..2 100644", &dirty), None);
+
+        // This is all that Git writes if only files inside have changed.
+        let quiet = |lines: &str| {
+            let text = format!("diff --git a/l b/l\n--- a/l\n+++ b/l\n@@ -1 +1 @@\n{lines}");
+            let step = parse_diff("l", text.as_bytes()).submodule;
+            step.map(|step| (step.from, step.to))
+        };
+        assert_eq!(quiet(&dirty), Some((at("aa"), at("aa"))));
+        assert_eq!(quiet(&both), None);
+        assert_eq!(quiet("-one\n+two\n"), None);
+        let moved = "diff --git a/k b/l\nsimilarity index 100%\nrename from k\nrename to l\n";
+        assert_eq!(parse_diff("l", moved.as_bytes()).submodule, None);
     }
 
     #[test]

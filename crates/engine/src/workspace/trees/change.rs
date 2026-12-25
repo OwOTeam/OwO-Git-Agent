@@ -5,6 +5,7 @@ use std::path::Path;
 
 use owo_git_domain::history::Commit;
 use owo_git_domain::model::RepoEntry;
+use owo_git_domain::submodule::Loss;
 use owo_git_domain::worktree::{Checkout, folder_name};
 use serde::{Deserialize, Serialize};
 
@@ -38,8 +39,8 @@ pub struct Farewell {
     pub more_ignored: bool,
     /// On no branch. Kept in a backup.
     pub commits: Vec<Commit>,
-    /// Not kept, together with the commits that are only there.
-    pub submodules: Vec<String>,
+    /// Not kept: commits that were never pushed, and files with changes.
+    pub submodules: Vec<Loss>,
     /// Other repositories in the folder. Not kept, with everything in them.
     pub repositories: Vec<String>,
     pub operation: Option<OperationKind>,
@@ -94,7 +95,7 @@ impl Workspace {
             ignored: ignored.paths,
             more_ignored: ignored.more,
             commits: lonely(&git, &found.one).await?,
-            submodules: there.submodules_inside().await?,
+            submodules: there.submodule_losses(None).await?,
             repositories,
             operation: there.operation().await?.map(|running| running.kind),
         })

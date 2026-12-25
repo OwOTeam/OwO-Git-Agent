@@ -100,7 +100,7 @@
 | --- | --- |
 | `GET /status` | 分支、上游、改动、冲突、进行中的操作；`submodules` 说明项目里有没有子模块。改动里的子模块带 `submodule: { commit, changes, untracked }` |
 | `GET /files` | `{ files, truncated }`：Git 跟踪的和没被忽略的文件，最多 50,000 个 |
-| `GET /diff?path&staged&untracked` | 一个文件的差异 |
+| `GET /diff?path&staged&untracked` | 一个文件的差异。是子模块时 `submodule` 为 `{ path, from, to }`，其他差异接口也一样；中间的提交用 `/submodules/commits` 读 |
 | `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |
 | `GET /facts?path&place&commit&entry&md5` | `{ size, md5 }`：给太大、无法显示的文件用，没有大小上限。`md5=false` 时只取大小，立刻返回；`md5=true` 要读完整个文件，断开连接就停止。`entry` 是压缩包里的路径，密码同下 |
 | `POST /play` | `{ path }`，用系统播放器打开文件夹里的声音或影片。其他后缀、链接和项目外的路径返回 `bad_path` 或 `file_missing`；没有程序能打开时返回 `open_failed` |
@@ -120,6 +120,7 @@
 | `POST /fetch`、`POST /pull` | pull 只快进，两边都有新提交时返回 `git_diverged` |
 | `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
 | `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，一个地址一项：`{ remote, url, branches, github, public, rules }`，不推送时为空；`public` 为 `null` 表示查不到。`rules` 是 GitHub 的规则会怎样，每个分支一项：`{ branch, told, obstacles }`，标签的 `branch` 为空。每一条的 `verdict` 为 `blocked`、`maybe` 或 `excepted`；`told` 为 `nothing` 表示 4 秒内没有查到，`part` 表示这个账号看不全。只是提醒，不影响执行 |
+| `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，`public` 为 `null` 表示查不到。演练里的 `submodules` 是之后会换提交的子模块，`unpushed` 是别人还下载不到的子模块提交；后者在关掉推送的演练时也会给 |
 | `GET /integrate?source` | 预演 merge 和 rebase，也返回 `seen` |
 | `GET /integrate/rules?source` | 之后推送时，GitHub 的分支规则会不会挡：`{ branch, told, merge, rebase }`，后两项各是一份 `obstacles`，和 `/forecast` 的相同；快进看 `merge`。推送不去 GitHub 时为 `null`。要问 GitHub，所以和预演分开 |
 | `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
@@ -147,13 +148,14 @@
 | `POST /trees` | `{ folder, start }` → 新的工作目录。`start` 是 `{ of: "branch", name, remote }`、`{ of: "new", name, start }` 或 `{ of: "commit", commit }` |
 | `GET /trees/suggestion?branch=` | `{ folder }`：主文件夹旁边一个还不存在的位置 |
 | `GET /trees/{tree}/size` | `{ size, ignored }`，每次重新统计 |
-| `GET /trees/{tree}/farewell` | 删除它会丢掉什么：改动、不在任何分支里的提交、忽略的文件（最多 200 个）、子模块的历史、里面的其他仓库。不改动任何东西 |
+| `GET /trees/{tree}/farewell` | 删除它会丢掉什么：改动、不在任何分支里的提交、忽略的文件（最多 200 个）、子模块里没推送和没提交的内容（`{ path, commits, files }`）、里面的其他仓库。不改动任何东西 |
 | `POST /trees/{tree}/delete` | 删除这个文件夹，分支留着；改动和不在分支里的提交先存进备份。请求头 `X-Rehearsed` 带上 `farewell` 给的 `seen` |
 | `PUT /trees/{tree}/lock` | `{ reason }`：锁定，原因可以为空；`null` 解除锁定 |
 | `POST /trees/forget` | `{ trees }`：清理文件夹已经不在的记录。还在的和锁定的不动 |
 | `GET /submodules` | 每个子模块：该在哪个提交、现在在哪、`standing`（没下载、一致、更旧、更新、分叉、比不出来、有冲突）、真正会联系的地址、为什么不能更新。不联网 |
 | `POST /submodules/update` | `{ submodules: [{ path, commit, url }] }` → 每个的结果 `{ path, error, detail, kept, inner }`。`commit` 和 `url` 是用户看到的那个；有一个对不上就返回 `git_state_changed`，全部不动。之后一个失败不影响其他的 |
 | `GET /submodules/turns` | 现在提交的话，哪些子模块会离开记录的提交。`id` 放进提交的 `accepted`，没有就返回 `submodule_goes_back` |
+| `GET /submodules/commits?path&from&to&task` | 子模块两个提交之间有什么：`{ standing, more, gone }`，两边各最多 50 个提交。本机比不出来时 `standing` 是 `unknown`。带 `task` 时先看任务的文件夹。不联网 |
 | `GET /compare?from&to` | `{ ahead, behind, commits, files }`，从 `from` 的角度看 `to` 多了什么 |
 | `GET /compare/diff?from&to&path&old_path` | 其中一个文件的差异 |
 | `POST /pick`、`POST /revert` | `{ commit }` → `{ result }` |

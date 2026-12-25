@@ -9,6 +9,7 @@ use owo_git_domain::submodule::Loss;
 use super::Git;
 use super::inner::own_storage;
 use super::rehearse::stamp;
+use super::worktree::repositories_in;
 use crate::error::{EngineError, Result};
 
 /// Where work can be that has never been pushed. `*`, `?` or `[` make it a
@@ -26,15 +27,7 @@ impl Git {
         if self.head().await.is_some() {
             wanted.push("HEAD");
         }
-        // What is not on this computer does not count.
-        let mut args = vec!["rev-list", "--count", "--ignore-missing"];
-        args.extend(wanted);
-        args.extend(["--not", "--remotes"]);
-        args.extend(known);
-        let count = self.line(&args).await?;
-        count
-            .parse()
-            .map_err(|_| EngineError::new("git_failed", count))
+        self.count_unpushed(&wanted, known).await
     }
 
     /// Backups that hold something no server has. Whoever does not look for
@@ -138,32 +131,4 @@ async fn folder_of(storage: &Path) -> Option<PathBuf> {
     let folder = storage.join(folder).canonicalize().ok()?;
     let back = own_storage(&folder)?.canonicalize().ok()?;
     (back == storage).then_some(folder)
-}
-
-/// Names of the repositories below a folder, with slashes.
-fn repositories_in(place: &Path) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut waiting = vec![String::new()];
-    while let Some(name) = waiting.pop() {
-        let folder = place.join(&name);
-        if !name.is_empty() && folder.join("HEAD").is_file() {
-            // It can have submodules of its own.
-            waiting.push(format!("{name}/modules"));
-            found.push(name);
-            continue;
-        }
-        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                let below = entry.file_name().to_string_lossy().into_owned();
-                let below = if name.is_empty() {
-                    below
-                } else {
-                    format!("{name}/{below}")
-                };
-                waiting.push(below);
-            }
-        }
-    }
-    found.sort();
-    found
 }

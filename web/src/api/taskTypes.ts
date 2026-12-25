@@ -1,5 +1,6 @@
 // Tasks for agents. Part of `types.ts`, which mirrors the contract.
 
+import type { Step, Unpushed } from './submodules';
 import type { Agent, FileChange } from './types';
 import type { Tokens } from './moreTypes';
 import type { SecretKind } from './secrets';
@@ -83,6 +84,10 @@ export interface Rehearsal {
   unknown: 'starts_programs' | 'too_large' | 'unfamiliar' | 'elsewhere' | null;
   /** What looks like a secret in what is committed or pushed: where, never what. */
   secrets: Traces | null;
+  /** The project notes other commits afterwards. The folders stay as they are. */
+  submodules: Step[];
+  /** After a push, others would look for commits that are only here. */
+  unpushed: Unpushed[];
 }
 
 export interface Traces {

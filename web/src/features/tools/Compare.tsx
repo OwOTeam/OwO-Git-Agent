@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n';
 import { useResource } from '../../lib/useResource';
 import { useKit } from '../../parts/kit';
 import { ChangedFiles } from '../files/ChangedFiles';
+import { Difference } from '../submodules/StepView';
 
 const short = (name: string) => (/^[0-9a-f]{40,64}$/.test(name) ? name.slice(0, 8) : name);
 
@@ -15,7 +16,7 @@ const short = (name: string) => (/^[0-9a-f]{40,64}$/.test(name) ? name.slice(0, 
  */
 export function Compare({ project, from, to }: { project: Project; from: string; to: string }) {
   const { t, ago } = useI18n();
-  const { Card, Diff, Empty, Loading, Problem, names } = useKit();
+  const { Card, Empty, Loading, Problem, names } = useKit();
   const [path, setPath] = useState<string | null>(null);
   const base = `/projects/${project.id}/compare`;
   const found = useResource(`${from}:${to}`, () => api.get<Comparison>(base, { from, to }));
@@ -65,7 +66,7 @@ export function Compare({ project, from, to }: { project: Project; from: string;
         </Card>
       )}
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
-      {diff.data && <Diff diff={diff.data} />}
+      {diff.data && <Difference project={project} diff={diff.data} />}
     </>
   );
 }

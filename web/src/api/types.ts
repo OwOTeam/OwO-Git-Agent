@@ -2,7 +2,7 @@
 // against that file.
 
 import type { Leaked } from './leaks';
-import type { Inside } from './submodules';
+import type { Inside, Step } from './submodules';
 import type { Label, Updates } from './moreTypes';
 
 export type * from './taskTypes';
@@ -147,6 +147,8 @@ export interface FileDiff {
   hunks: Hunk[];
   /** Changes whenever one of the two sides does. */
   version: string;
+  /** It is no file, but a submodule at another commit. */
+  submodule?: Step | null;
 }
 
 export interface Commit {
@@ -237,6 +239,8 @@ export interface Preview {
   rebase_stop: { step: number; commit: CommitRef; files: string[] } | null;
   rebase_unknown: boolean;
   changed_on_both: string[];
+  /** Have to be updated afterwards. */
+  submodules: Step[];
   dirty: boolean;
   incoming: Commit[];
   local: Commit[];

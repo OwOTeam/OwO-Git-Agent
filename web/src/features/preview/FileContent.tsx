@@ -1,11 +1,12 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import type { Project } from '../../api/types';
+import type { FileDiff, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { formatOf, hasSource, type Format } from '../../lib/formats';
 import { useContents, type ChangedFile, type Contents } from '../../logic/content';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { FileProblem } from '../files/TooLarge';
+import { StepView } from '../submodules/StepView';
 
 export interface PreviewProps extends Contents {
   project: Project;
@@ -33,22 +34,26 @@ const KEY = 'owo-file-view';
 
 /**
  * A changed file, either as what it is meant to be (a picture, a page) or as
- * its lines. `children` are the lines, which each interface draws itself.
+ * its lines. `children` are the lines, which each interface draws itself. With
+ * `diff`, a submodule is told from a file.
  */
 export function FileContent({
   project,
   file,
+  diff,
   heading,
   children,
 }: {
   project: Project;
   file: ChangedFile;
+  diff?: FileDiff;
   heading?: string;
   children: ReactNode;
 }) {
   const { t } = useI18n();
   const { Views } = useKit();
   const [view, setView] = useState(() => localStorage.getItem(KEY) ?? 'preview');
+  if (diff?.submodule) return <StepView project={project} step={diff.submodule} />;
   const format = formatOf(file.path);
   if (!format) return children;
   // Only its list is loaded, not all of its bytes.

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Preview, Project, Strategy } from '../../api/types';
 import { LaterPush } from '../../features/rehearsal/LaterPush';
 import { useI18n } from '../../i18n';
+import { MovedSubmodules } from '../../features/rehearsal/SubmoduleFacts';
 import { stopText, useIntegration } from '../../logic/integration';
 import { useKit } from '../../parts/kit';
 import { Badge, Button, Claim, Dialog, Loading, Problem } from './ui';
@@ -118,6 +119,7 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
             </>
           )}
           <LaterPush later={plan.later} />
+          <MovedSubmodules steps={data.submodules} />
           {data.incoming.length > 0 && (
             <Disclose summary={t('integrate.incoming', { count: data.behind, source })}>
               <ul className="bullets">

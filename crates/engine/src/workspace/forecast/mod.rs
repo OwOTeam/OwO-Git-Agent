@@ -10,7 +10,7 @@ mod rules;
 use std::time::Duration;
 
 use owo_git_domain::advice::Strategy;
-use owo_git_domain::pushed::{Destination, Sent};
+use owo_git_domain::pushed::{Destination, Sent, tips};
 use owo_git_domain::rehearsal::{Moment, Rehearsal};
 use serde::Serialize;
 use tokio::time::Instant;
@@ -198,7 +198,8 @@ async fn try_out(git: &Git, plan: &Plan, folder: &str, look: bool) -> Result<Tri
     }
 }
 
-/// Also without a preview, because the question says where it goes.
+/// Also without a preview, because the question says where it goes, and what
+/// is missing there.
 async fn try_sending(
     git: &Git,
     remote: String,
@@ -214,13 +215,18 @@ async fn try_sending(
             }
         }
     }
-    let rehearsal = match look {
-        true => {
-            let before = git.moment().await?;
-            let after = git.after_push(&before, Some(&remote), &to).await;
-            Some(git.compare_moments(&before, &after).await?)
-        }
-        false => None,
+    let unpushed = git.unpushed_submodules(&tips(&to)).await?;
+    let rehearsal = if look {
+        let before = git.moment().await?;
+        let after = git.after_push(&before, Some(&remote), &to).await;
+        let seen = git.compare_moments(&before, &after).await?;
+        Some(Rehearsal { unpushed, ..seen })
+    } else if unpushed.is_empty() {
+        None
+    } else {
+        // This is no picture of what happens, but a reason not to do it.
+        let still = Git::still(&git.moment().await?, None);
+        Some(Rehearsal { unpushed, ..still })
     };
     Ok(Trial {
         nothing: !to.iter().flat_map(|there| &there.refs).any(Sent::changes),
@@ -276,6 +282,7 @@ async fn in_copy(
     let rehearsal = git.outcome(stage, before, after).await?;
     let same = rehearsal.before == rehearsal.after
         && rehearsal.files.is_empty()
+        && rehearsal.submodules.is_empty()
         && rehearsal.conflicts.is_empty();
     Ok(Trial {
         // The signature is new, although the tag stays where it is.

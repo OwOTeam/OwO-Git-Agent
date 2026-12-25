@@ -7,6 +7,7 @@ import { places, play, type Places } from '../../lib/flip';
 import { isStill, onlyRemote, outcome, total } from '../../lib/rehearsal';
 import { useKit } from '../../parts/kit';
 import { Stage } from './Stage';
+import { MovedSubmodules, UnpushedSubmodules } from './SubmoduleFacts';
 import './rehearsal.css';
 
 /** Long enough to find one's way before something moves. */
@@ -28,7 +29,7 @@ interface FactsProps {
 export function Facts({ rehearsal, quiet = false, fetches = false }: FactsProps) {
   const { t } = useI18n();
   const { Note, names } = useKit();
-  const { conflicts, fails, unknown, files, tags, after } = rehearsal;
+  const { conflicts, fails, unknown, files, tags, after, submodules, unpushed } = rehearsal;
   const { gone, unstashed } = useMemo(() => outcome(rehearsal), [rehearsal]);
   const count = total(rehearsal.files_total, files);
   const deleted = total(rehearsal.deleted_total, files.filter((file) => file.kind === 'D'));
@@ -62,6 +63,8 @@ export function Facts({ rehearsal, quiet = false, fetches = false }: FactsProps)
         </p>
       )}
       {facts.length > 0 && <p className={names.muted}>{facts.join(' · ')}</p>}
+      <MovedSubmodules steps={submodules} />
+      <UnpushedSubmodules unpushed={unpushed} />
     </>
   );
 }

@@ -154,31 +154,80 @@ pub fn parse_agreed(output: &[u8]) -> HashMap<String, String> {
         .collect()
 }
 
-/// A submodule that is about to be committed at another commit than before.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Moved {
+/// A submodule that the project notes at another commit than before. `None`
+/// means that there was none, or that there is none any more.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
     pub path: String,
-    pub from: String,
-    pub to: String,
+    pub from: Option<String>,
+    pub to: Option<String>,
 }
 
-/// Reads `git diff --raw --no-abbrev -z` without renames. What comes or goes
-/// is left out.
-pub fn parse_moved(output: &[u8]) -> Vec<Moved> {
+/// Reads `git diff --raw --no-abbrev -z` without renames, or the same from
+/// `git log`: only the submodules.
+pub fn parse_steps(output: &[u8]) -> Vec<Step> {
     let text = String::from_utf8_lossy(output);
     let mut records = text.split('\0');
-    let mut moved = Vec::new();
-    while let (Some(facts), Some(path)) = (records.next(), records.next()) {
+    let mut steps = Vec::new();
+    while let Some(record) = records.next() {
+        // Between two commits, there can be something else.
+        let Some(facts) = record.trim_start_matches('\n').strip_prefix(':') else {
+            continue;
+        };
+        let Some(path) = records.next() else {
+            break;
+        };
         let facts: Vec<&str> = facts.split(' ').collect();
-        if let [":160000", "160000", from, to, _] = facts[..] {
-            moved.push(Moved {
-                path: path.to_owned(),
-                from: from.to_owned(),
-                to: to.to_owned(),
-            });
+        let [before, after, from, to, _] = facts[..] else {
+            continue;
+        };
+        let at = |mode: &str, commit: &str| (mode == "160000").then(|| commit.to_owned());
+        let (from, to) = (at(before, from), at(after, to));
+        if from.is_some() || to.is_some() {
+            let path = path.to_owned();
+            steps.push(Step { path, from, to });
         }
     }
-    moved
+    steps
+}
+
+/// What is different between two lists of `parse_noted`. Conflicts are left out.
+pub fn steps_between(before: &[Noted], after: &[Noted]) -> Vec<Step> {
+    let find = |all: &[Noted], path: &str| all.iter().find(|one| one.path == path).cloned();
+    let mut paths: Vec<&str> = [before, after]
+        .into_iter()
+        .flatten()
+        .map(|one| one.path.as_str())
+        .collect();
+    paths.sort_unstable();
+    paths.dedup();
+    let mut steps = Vec::new();
+    for path in paths {
+        let (old, new) = (find(before, path), find(after, path));
+        let conflict = |one: &Option<Noted>| one.as_ref().is_some_and(|one| one.commit.is_none());
+        if conflict(&old) || conflict(&new) {
+            continue;
+        }
+        let (from, to) = (
+            old.and_then(|one| one.commit),
+            new.and_then(|one| one.commit),
+        );
+        if from != to {
+            let path = path.to_owned();
+            steps.push(Step { path, from, to });
+        }
+    }
+    steps
+}
+
+/// A submodule with commits that the project needs and that nobody else can
+/// get yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Unpushed {
+    pub path: String,
+    pub commits: u32,
 }
 
 /// What goes away together with the folder of a submodule.

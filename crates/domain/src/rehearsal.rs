@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::history::Commit;
 use crate::secrets::Kind;
+use crate::submodule::{Step, Unpushed};
 
 /// More than this cannot be followed with the eyes.
 const MOST_COMMITS: usize = 40;
@@ -111,6 +112,13 @@ pub struct Rehearsal {
     /// None if nothing was found, or nothing is committed or pushed.
     #[serde(default)]
     pub secrets: Option<Traces>,
+    /// Submodules that the project notes at another commit afterwards. Their
+    /// folders stay as they are.
+    #[serde(default)]
+    pub submodules: Vec<Step>,
+    /// After a push, others would look for commits that are only here.
+    #[serde(default)]
+    pub unpushed: Vec<Unpushed>,
 }
 
 /// What looks like a secret in what a command commits or pushes. Says where it

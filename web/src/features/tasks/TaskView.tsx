@@ -8,6 +8,7 @@ import { RESULTS, STEPS } from '../../parts/results';
 import { Answer } from '../chats/Answer';
 import { CheckWaits } from '../queue/CheckWaits';
 import { RehearsalView } from '../rehearsal/RehearsalView';
+import { Difference } from '../submodules/StepView';
 import { AGENT_NAMES, TaskMark } from './TasksView';
 
 /** The command that checks the work. Unlike a step of the agent it says whether all of it is right. */
@@ -188,7 +189,7 @@ function name(tool: string, t: (key: string) => string) {
 
 function Result({ project, task, control }: { project: Project; task: Task; control: TaskControl }) {
   const { t } = useI18n();
-  const { Card, Diff, Files, Problem, names } = useKit();
+  const { Card, Files, Problem, names } = useKit();
   const [path, setPath] = useState<string | null>(null);
   const { changes, active } = control;
   const { file, diff } = useTaskDiff(project, task.id, changes.data, path);
@@ -204,8 +205,13 @@ function Result({ project, task, control }: { project: Project; task: Task; cont
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
       {diff.data && (
         <>
-          {!active && <p className={names.muted}>{t('task.remark_hint')}</p>}
-          <Diff diff={diff.data} onRemark={active ? undefined : (line) => void control.remark(file!.path, line)} />
+          {!active && !diff.data.submodule && <p className={names.muted}>{t('task.remark_hint')}</p>}
+          <Difference
+            project={project}
+            task={task.id}
+            diff={diff.data}
+            onRemark={active ? undefined : (line) => void control.remark(file!.path, line)}
+          />
         </>
       )}
     </>

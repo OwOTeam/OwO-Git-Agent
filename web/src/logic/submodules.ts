@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
-import type { Submodule, Turn, Updated } from '../api/submodules';
+import type { Step, Submodule, Turn, Updated, Walk } from '../api/submodules';
 import type { Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
@@ -22,6 +22,12 @@ export function useSubmodules(project: Project) {
   const list = useResource(at(project), load(project), 0, sameContent);
   useChanged(project.id, list.reload);
   return list;
+}
+
+/** The commits between the two that the project notes, as far as they are here. `task`: in its folder. */
+export function useWalk(project: Project, { path, from, to }: Step, task?: string) {
+  const wanted = from && to && from !== to ? { path, from, to, task } : null;
+  return useResource(wanted && JSON.stringify([project.id, wanted]), () => api.get<Walk>(`${at(project)}/commits`, { ...wanted }));
 }
 
 /** Tells when submodules no longer fit, for example after a pull. */
