@@ -52,6 +52,9 @@ struct Hearing {
 /// Folders of projects, and to which each belongs.
 struct Roots {
     read: Instant,
+    /// The projects of that moment. One that is added inside of another has a
+    /// consent of its own from then on.
+    projects: Vec<String>,
     folders: Vec<(PathBuf, String)>,
 }
 
@@ -200,11 +203,13 @@ impl Workspace {
     /// that are followed.
     async fn folders_of_projects(&self) -> Vec<(PathBuf, String)> {
         let mut known = self.following.roots.lock().await;
-        if let Some(roots) = known.as_ref().filter(|roots| roots.read.elapsed() < FRESH) {
+        let repos = self.repos();
+        let projects: Vec<String> = repos.iter().map(|repo| repo.id.clone()).collect();
+        let is_fresh = |roots: &&Roots| roots.read.elapsed() < FRESH && roots.projects == projects;
+        if let Some(roots) = known.as_ref().filter(is_fresh) {
             return roots.folders.clone();
         }
         let mut folders = Vec::new();
-        let repos = self.repos();
         for repo in repos.iter().filter(|repo| self.is_followed(&repo.id)) {
             // One that is gone for now has no work trees to look for.
             let trees = Git::new(&repo.path).worktrees().await.unwrap_or_default();
@@ -217,6 +222,7 @@ impl Workspace {
         folders.extend(own.map(|repo| (real(Path::new(&repo.path)), repo.id)));
         *known = Some(Roots {
             read: Instant::now(),
+            projects,
             folders: folders.clone(),
         });
         folders

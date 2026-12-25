@@ -120,12 +120,17 @@ async fn only_what_the_user_wants_is_kept() {
         world.asks(Agent::Claude, world.home.path()).await,
         Heard::Dropped
     );
-    // A project inside of the followed one has a consent of its own.
-    let inner = folder.join("inner");
-    std::fs::create_dir(&inner).unwrap();
-    let inner = TestRepo::at(inner);
+    // A project inside of the followed one has a consent of its own, from the
+    // moment it is one.
+    let inner = TestRepo::at(folder.join("inner"));
+    std::fs::create_dir(&inner.path).unwrap();
+    inner.git(&["init", "-q"]);
+    assert_eq!(world.asks(Agent::Claude, &inner.path).await, Heard::Kept);
+    world
+        .tell(Agent::Claude, &inner.path, "SessionEnd", json!({}))
+        .await;
     let id = world.workspace.add(&inner.path).await.unwrap().id;
-    world.workspace.follow(&world.id, true).await.unwrap();
+    assert_ne!(id, world.id);
     assert_eq!(world.asks(Agent::Claude, &inner.path).await, Heard::Dropped);
     world.workspace.follow(&id, true).await.unwrap();
     assert_eq!(world.asks(Agent::Claude, &inner.path).await, Heard::Kept);

@@ -154,7 +154,7 @@ fn edits(paths: Vec<String>) -> Deed {
 /// whether something may run.
 fn operation(command: &str) -> Option<Operation> {
     let commands = Line::read(command).commands;
-    let changes = commands.into_iter().filter_map(|words| {
+    let mut changes = commands.into_iter().filter_map(|words| {
         let words: Vec<String> = words.into_iter().map(|word| word.text).collect();
         let (program, rest) = words.split_first()?;
         let is_git = Path::new(program).file_stem()? == "git";
@@ -163,7 +163,7 @@ fn operation(command: &str) -> Option<Operation> {
             _ => None,
         }
     });
-    changes.last()
+    changes.next_back()
 }
 
 #[cfg(test)]
