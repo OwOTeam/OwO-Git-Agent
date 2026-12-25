@@ -103,10 +103,33 @@ async function badlyPlaced(page: Page) {
       element.style.overflow = before;
       return spills(element);
     });
-    return [...outside, ...tooHigh, ...cut, ...words, ...squeezed, ...pushed, ...sideways, ...longer, ...wrapped, ...spilling].map(
-      ({ clientWidth, scrollWidth, clientHeight, scrollHeight, outerHTML }) =>
-        `${clientWidth}/${scrollWidth} x ${clientHeight}/${scrollHeight} ${outerHTML.slice(0, 140)}`,
-    );
+    // A name, icon or count must not cover its neighbour's. Checked inside the
+    // rows where tabs, labels and chips repeat; an item's own icon, name and
+    // count may touch, only a different item's parts may not.
+    const crowded: string[] = [];
+    for (const row of document.querySelectorAll('.tab-set, .more-views, .tabline, .labels')) {
+      const items = [...row.children].filter((item) => (item as HTMLElement).checkVisibility({ visibilityProperty: true }));
+      const parts = items.flatMap((item) =>
+        [...item.querySelectorAll<HTMLElement>('*')]
+          .filter((part) => [...part.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()))
+          .map((part) => ({ item, box: part.getBoundingClientRect(), text: part.textContent!.trim().slice(0, 30) })),
+      );
+      for (const a of parts) {
+        for (const b of parts) {
+          if (a.item === b.item) continue;
+          const beside = a.box.right <= b.box.left + 1 || b.box.right <= a.box.left + 1;
+          const above = a.box.bottom <= b.box.top + 1 || b.box.bottom <= a.box.top + 1;
+          if (!beside && !above && a.box.width > 1 && b.box.width > 1) crowded.push(`${a.text} on ${b.text}`);
+        }
+      }
+    }
+    return [
+      ...[...outside, ...tooHigh, ...cut, ...words, ...squeezed, ...pushed, ...sideways, ...longer, ...wrapped, ...spilling].map(
+        ({ clientWidth, scrollWidth, clientHeight, scrollHeight, outerHTML }) =>
+          `${clientWidth}/${scrollWidth} x ${clientHeight}/${scrollHeight} ${outerHTML.slice(0, 140)}`,
+      ),
+      ...crowded,
+    ];
   });
 }
 
