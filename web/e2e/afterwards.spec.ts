@@ -143,3 +143,16 @@ test('a message leaves the question and its button free', async ({ page, world }
     await page.getByRole('button', { name: 'Send' }).click({ trial: true, timeout: 3000 });
   }
 });
+
+test('a branch that is switched somewhere else is shown everywhere', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: start');
+  await open(page, world, [repo]);
+  await page.getByRole('tab', { name: 'History' }).click();
+  const places = page.getByRole('definition').filter({ hasText: 'Which branches contain it?' });
+  await expect(places).toContainText('main');
+  repo.git('switch', '-q', '-c', 'elsewhere');
+  await expect(places).toContainText('elsewhere', { timeout: 15_000 });
+  await expect(page.getByRole('listitem').filter({ hasText: 'feat: start' }).first()).toContainText('elsewhere');
+});

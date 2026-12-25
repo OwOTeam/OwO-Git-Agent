@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { OperationStep } from '../api/forecast';
 import type { Outcome, Project, Status, Summary } from '../api/types';
@@ -55,6 +55,13 @@ export function useProject(
   const refresh = useCallback(() => announce(project.id), [project.id]);
 
   const data = status.data;
+  // Somebody else may commit or switch branches, for example in a terminal.
+  const place = data && `${data.branch} ${data.head}`;
+  const known = useRef(place);
+  useEffect(() => {
+    if (known.current && place && known.current !== place) void refresh();
+    known.current = place;
+  }, [place, refresh]);
   const conflicts = data?.conflicts.length ?? 0;
   const hasConflicts = conflicts > 0;
   // Conflicts come to the front when they appear, wherever the user is.

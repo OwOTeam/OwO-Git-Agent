@@ -3,7 +3,7 @@ import { api, toApiError } from '../api/client';
 import type { CommitDetail, CommitPage, FileDiff, Project, Remote, Status } from '../api/types';
 import { layoutGraph } from '../lib/graph';
 import { useChanged } from '../lib/changed';
-import { useResource } from '../lib/useResource';
+import { sameContent, useResource } from '../lib/useResource';
 import { changedFile } from './content';
 import type { HistoryParts } from './historyParts';
 import { useAction } from './shell';
@@ -79,7 +79,9 @@ export function useHistory(project: Project, status: Status, { all, setAll }: Hi
 export function useCommitDetail(project: Project, id: string) {
   const [path, setPath] = useState<string | null>(null);
   const base = `/projects/${project.id}/commits/${id}`;
-  const detail = useResource(`${project.id}:${id}`, () => api.get<CommitDetail>(base));
+  const detail = useResource(`${project.id}:${id}`, () => api.get<CommitDetail>(base), 0, sameContent);
+  // The commit stays the same, but not the branches and tags on it.
+  useChanged(project.id, detail.reload);
   const file = detail.data?.files.find((item) => item.path === path) ?? detail.data?.files[0];
   const diff = useResource(file ? `${id}:${file.path}` : null, () =>
     api.get<FileDiff>(`${base}/diff`, { path: file!.path, old_path: file!.old_path }),
