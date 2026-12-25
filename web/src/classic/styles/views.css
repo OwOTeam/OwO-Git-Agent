@@ -93,7 +93,7 @@ circle.lane--5 { fill: var(--color-lane-5); }
 .branches__text .muted { font-size: var(--font-size-label); }
 .branches__name > .labels { font-family: var(--font-family-sans); }
 .branches__name { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; font-weight: var(--font-weight-semibold); }
-.branches__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.branches__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); min-width: 0; }
 
 /* Merge or rebase */
 .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
