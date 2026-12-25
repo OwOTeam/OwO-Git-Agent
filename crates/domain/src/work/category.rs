@@ -66,6 +66,14 @@ fn look_at_one(words: &[&str], depth: usize, found: &mut BTreeSet<Category>) {
                 }
                 rest
             }
+            "owo-git-agent" if rest.first() == Some(&"queue") => {
+                let Some(at) = rest.iter().position(|word| *word == "--") else {
+                    // It only looks at the line.
+                    return;
+                };
+                found.insert(Wait);
+                &rest[at + 1..]
+            }
             "uv" | "poetry" | "pipenv" | "bundle" | "pnpm" | "yarn" | "npm" | "bun"
                 if matches!(rest.first(), Some(&("run" | "exec" | "dlx" | "x")))
                     && runs_programs(program, rest[0]) =>
@@ -234,6 +242,11 @@ mod tests {
             ("flock /tmp/a.lock cargo test", (Test, true)),
             ("flock -w 600 /tmp/a.lock -c 'cargo build'", (Build, true)),
             ("sleep 5 && npm test", (Test, true)),
+            (
+                "~/.local/bin/owo-git-agent queue --limit 20 -- cargo test",
+                (Test, true),
+            ),
+            ("owo-git-agent queue", (Other, false)),
             ("flock /tmp/a.lock ls", (Wait, false)),
             (
                 "python3 turn.py --name x -- bash test5.sh rust",

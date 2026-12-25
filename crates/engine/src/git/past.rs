@@ -152,6 +152,8 @@ impl Git {
         let mut steps = parse_reflog(&self.run(&args).await?);
         let is_new = |step: &Step| seconds(&step.date).is_some_and(|at| at >= since);
         let new = steps.iter().take_while(|step| is_new(step)).count();
+        // A young branch has nothing before. Its first step says where it began.
+        let new = new.min(steps.len().saturating_sub(1));
         steps.truncate(new + 1);
         let (Some(before), true) = (steps.get(new), new > 0) else {
             return Ok(Default::default());

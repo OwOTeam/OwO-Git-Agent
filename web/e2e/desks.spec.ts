@@ -1,7 +1,7 @@
 import { LOOKS } from './atWork';
 import { check, colourOf, movedMeanwhile } from './checks';
 import { mistakes } from './client';
-import { call, expect, open, openView, speak, test } from './world';
+import { call, expect, open, openView, test } from './world';
 import { back, desk, desks, needs, NEWS, QUESTION, times, workshop } from './workshop';
 
 test('everybody has a desk around the one that leads, and says what goes on', async ({ page, world }) => {
@@ -135,7 +135,7 @@ test('without a permission nothing is shown, and the page says where to give it'
   await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), read_claude: false, read_codex: false });
   await page.reload();
   await openView(page, 'Board');
-  await page.getByRole('button', { name: 'Desks' }).click();
+  await page.getByRole('button', { name: 'Desks', exact: true }).click();
   await expect(page.getByText('Nobody can be seen here yet')).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);
 });
@@ -143,8 +143,7 @@ test('without a permission nothing is shown, and the page says where to give it'
 for (const { language, scheme, width } of LOOKS) {
   test(`the desks fit in ${language}, ${scheme}, ${width}`, async ({ page, world, ui }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await desks(page, world);
-    await speak(page, language);
+    await desks(page, world, language);
     await page.setViewportSize({ width, height: 860 });
     await expect(page.getByRole('article')).toHaveCount(7);
     const name = (part: string) => `desks-${part}-${ui}-${language}-${scheme}-${width}`;

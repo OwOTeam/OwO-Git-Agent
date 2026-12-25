@@ -69,7 +69,11 @@ export function Wires({ lead, team, events, arrivals, replay }: Props) {
     <>
       <svg className="desk-wires" aria-hidden ref={drawing}>
         {[...lines].map(([id, line]) => (
-          <path key={id} d={line} data-live={flying.some((one) => one.line === line) || undefined} />
+          <path key={id} d={line} />
+        ))}
+        {/* Last, so that no quiet line runs across them. */}
+        {flying.map(({ event, line }) => (
+          <path key={eventKey(event)} d={line} data-live />
         ))}
       </svg>
       {flying.map(({ event, line, isOut, way }) => {

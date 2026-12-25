@@ -44,7 +44,7 @@ export function Times({ rows, state, words }: { rows: TimeDesk[]; state: DesksSt
       <div ref={track} className="desk-times__track" style={{ height: HEAD + rows.length * PITCH }}>
         {width > 0 && <Lanes rows={rows} events={state.view?.events ?? []} range={range} width={width} time={words.time} />}
         <span className="desk-times__later" style={{ left: `${place * 100}%` }} />
-        <span className="desk-times__head" style={{ left: `${place * 100}%` }}>
+        <span className="desk-times__head" style={{ '--desk-place': place, left: `${place * 100}%` } as CSSProperties}>
           <output>{words.time(at)}</output>
         </span>
       </div>

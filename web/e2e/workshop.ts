@@ -1,8 +1,8 @@
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { ago, agentsOf, begins, notice, parts, placeOf, result, user, uses, write } from './atWork';
-import { expect, open, openView, type World } from './world';
+import { ago, agentsOf, begins, notice, placeOf, result, user, uses, write } from './atWork';
+import { call, expect, open, openView, speak, type World } from './world';
 
 /** Words that end a turn. */
 const says = (at: number, id: string, text: string) => {
@@ -20,11 +20,16 @@ const steps = (done: number, ...names: string[]) => ({
   todos: names.map((content, at) => ({ content, status: at < done ? 'completed' : at === done ? 'in_progress' : 'pending' })),
 });
 
+/** Looks at files, every few minutes between two moments. */
+const reads = (from: number, to: number, id: string) =>
+  Array.from({ length: Math.ceil((from - to) / 7) }, (_, at) => from - at * 7).flatMap((at) => [uses(at, `${id}${at}`, 'Read', { file_path: '/x' }), result(at, `${id}${at}`, 'ok')]);
+
 interface Talk {
   title: string;
   lines: object[];
   /** What the program says about it while it is open. */
   is?: 'busy' | 'idle';
+  folder?: string;
 }
 
 /**
@@ -43,10 +48,13 @@ export function workshop(world: World) {
   repo.git('merge', '-q', '--no-ff', '-m', 'Merge the links', 'feature/share');
 
   const cwd = realpathSync(repo.path);
+  // Whoever has nothing to do with the team is in nobody's way.
+  const tree = join(realpathSync(world.folder), 'title');
+  repo.git('worktree', 'add', '-q', '-b', 'fix/title', tree);
   const place = placeOf(world, cwd);
-  const talk = (id: string, { title, lines, is }: Talk) => {
+  const talk = (id: string, { title, lines, is, folder = cwd }: Talk) => {
     const [first, ...rest] = lines;
-    write(join(place, `${id}.jsonl`), [{ type: 'custom-title', customTitle: title }, { ...first, cwd }, ...rest]);
+    write(join(placeOf(world, folder), `${id}.jsonl`), [{ type: 'custom-title', customTitle: title }, { ...first, cwd: folder }, ...rest]);
     if (is) write(join(agentsOf(world), `sessions/${id}.json`), [{ sessionId: id, status: is }]);
   };
   const starts = (at: number, id: string, title: string, prompt: string) => [
@@ -71,10 +79,12 @@ export function workshop(world: World) {
       result(177, 'l0', 'ok'),
       ...starts(174, 's-share', 'Share a note', works.share),
       ...starts(172, 's-import', 'Old notes', works.import),
+      ...reads(168, 124, 'lr'),
       ...starts(120, 's-sort', 'Sort the notes', works.sort),
       ...starts(118, 's-icons', 'Icons for the places', works.icons),
       ...starts(116, 's-print', 'Print a note', works.print),
       ...starts(114, 's-guide', 'Guide for the first start', works.guide),
+      ...reads(110, 64, 'ls'),
       uses(60, 'h-names', 'Agent', { description: 'Find what still has the old name', prompt: 'Look for every place that still says “Notes”.' }),
       { ...result(60, 'h-names', 'It runs.'), toolUseResult: { status: 'async_launched', agentId: 'names' } },
       uses(58, 'h-texts', 'Agent', { description: 'Compare the three languages', prompt: 'Name the texts that are missing in one of the languages.' }),
@@ -90,6 +100,7 @@ export function workshop(world: World) {
       user(173, told(works.share)),
       uses(172, 'a1', 'TodoWrite', steps(3, 'Make the link', 'Let it end', 'Test it')),
       result(172, 'a1', 'ok'),
+      ...reads(170, 153, 'ar'),
       ...begins(150, 'a2', 'npm test', 'All tests'),
       says(149, 'a3', 'The tests run.'),
       notice(130, 'a2', 'completed'),
@@ -111,10 +122,13 @@ export function workshop(world: World) {
       user(119, told(works.sort)),
       uses(118, 'b1', 'TodoWrite', steps(2, 'Sort by date', 'Sort by name', 'Sort by colour', 'Remember the choice')),
       result(118, 'b1', 'ok'),
+      ...reads(116, 102, 'br'),
       ...begins(100, 'b2', 'npm run build', 'Build the page'),
       notice(96, 'b2', 'completed'),
+      ...reads(95, 32, 'bs'),
       ...begins(30, 'b3', 'npm run lint', 'Look for mistakes in the style'),
       notice(28, 'b3', 'failed'),
+      ...reads(27, 8, 'bt'),
       ...begins(6, 'b4', 'npm test', 'All tests'),
       uses(1, 'b5', 'Edit', { file_path: join(cwd, 'src/sort.ts') }),
       result(1, 'b5', 'ok'),
@@ -125,8 +139,10 @@ export function workshop(world: World) {
     is: 'idle',
     lines: [
       user(117, told(works.icons)),
+      ...reads(116, 92, 'cr'),
       uses(90, 'c1', 'Edit', { file_path: join(cwd, 'src/icons.ts') }),
       result(90, 'c1', 'ok'),
+      ...reads(88, 26, 'cs'),
       uses(24, 'c2', 'AskUserQuestion', {
         questions: [
           {
@@ -149,6 +165,7 @@ export function workshop(world: World) {
       user(115, told(works.print)),
       uses(114, 'd1', 'TodoWrite', steps(2, 'A4', 'A5', 'Test both', 'The title on every page')),
       result(114, 'd1', 'ok'),
+      ...reads(112, 34, 'dr'),
       ...begins(32, 'd2', 'npm test -- print', 'Test the printing'),
       says(31, 'd3', 'The tests run.'),
       notice(14, 'd2', 'failed'),
@@ -157,12 +174,13 @@ export function workshop(world: World) {
   talk('guide', {
     title: '[WIP-Docs] Guide for the first start',
     is: 'idle',
-    lines: [user(113, told(works.guide)), uses(110, 'e1', 'Edit', { file_path: join(cwd, 'docs/guide.md') }), result(110, 'e1', 'ok'), says(52, 'e2', 'The guide is written.\nShall the pictures be dark or light?')],
+    lines: [user(113, told(works.guide)), uses(110, 'e1', 'Edit', { file_path: join(cwd, 'docs/guide.md') }), result(110, 'e1', 'ok'), ...reads(108, 54, 'er'), says(52, 'e2', 'The guide is written.\nShall the pictures be dark or light?')],
   });
   talk('typo', {
     title: 'Repair a typing error',
     is: 'busy',
-    lines: [user(16, 'Repair the typing error in the title'), uses(7, 'f1', 'Edit', { file_path: join(cwd, 'README.md') })],
+    lines: [{ ...user(16, 'Repair the typing error in the title'), gitBranch: 'fix/title' }, uses(7, 'f1', 'Edit', { file_path: join(tree, 'README.md') })],
+    folder: tree,
   });
 
   const helper = (id: string, title: string, lines: object[]) => {
@@ -171,17 +189,19 @@ export function workshop(world: World) {
     write(`${file}.jsonl`, lines.map((line) => ({ ...line, cwd, isSidechain: true })));
     write(`${file}.meta.json`, [{ agentType: 'Explore', description: title }]);
   };
-  helper('names', 'Find what still has the old name', [user(60, 'Look for every place that still says “Notes”.'), uses(2, 'g1', 'Read', { file_path: '/x' }), result(1, 'g1', 'ok')]);
+  helper('names', 'Find what still has the old name', [user(60, 'Look for every place that still says “Notes”.'), ...reads(58, 5, 'gr'), uses(2, 'g1', 'Read', { file_path: '/x' }), result(1, 'g1', 'ok')]);
   helper('texts', 'Compare the three languages', [user(58, 'Name the texts that are missing in one of the languages.'), uses(50, 'g2', 'Read', { file_path: '/x' }), says(40, 'g3', 'None is missing.')]);
   return repo;
 }
 
 /** The board with its desks. */
-export async function desks(page: Page, world: World) {
+export async function desks(page: Page, world: World, language: 'de' | 'en' | 'zh-CN' = 'en') {
   const repo = workshop(world);
   await open(page, world, [repo]);
-  await openView(page, 'Board');
-  await parts(page).getByRole('button', { name: 'Desks' }).click();
+  const { projects } = await call(page, 'GET', '/projects');
+  await page.evaluate((project) => localStorage.setItem(`owo-board-part:${project}`, 'desks'), projects[0].id);
+  await speak(page, language);
+  await openView(page, language === 'zh-CN' ? '看板' : 'Board');
   await expect(desk(page, 'Notepad 2.0')).toBeVisible();
   return repo;
 }

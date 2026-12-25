@@ -7,6 +7,7 @@ use common::talks::{Fixture, ago, answer, begin, fixture, notice, result, user};
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::Settings;
 use owo_git_domain::time::{rfc3339, seconds};
+use owo_git_domain::work::category::Category;
 use owo_git_domain::work::desks::events::Kind;
 use owo_git_domain::work::desks::needs::Wish;
 use owo_git_domain::work::desks::{Doing, State, Why};
@@ -346,10 +347,11 @@ async fn a_command_that_waited_in_the_line_shows_it_later() {
     let desk = at(&view, "tests");
     let states: Vec<_> = desk.spells.iter().map(|spell| spell.state).collect();
     assert_eq!(
-        states[states.len() - 4..],
-        [State::InLine, State::Working, State::Working, State::Done]
+        states[states.len() - 3..],
+        [State::InLine, State::Working, State::Done]
     );
     let item = &desk.items[0];
+    assert_eq!(item.category, Some(Category::Test));
     assert_eq!(item.line.map(|(from, to)| to.unwrap() - from), Some(600));
 }
 

@@ -1976,7 +1976,7 @@
   "desks.items_one": "后台的 {{count}} 件事",
   "desks.items": "后台的 {{count}} 件事",
   "desks.last_words": "最后说的话",
-  "desks.with_chief": "和派活的那个往来 {{count}} 次",
+  "desks.with_chief": "和派活的对话往来 {{count}} 次",
   "desks.with_all": "和其他工位往来 {{count}} 次",
   "desks.place": "分支和文件夹",
   "desks.copy_folder": "复制文件夹的位置",

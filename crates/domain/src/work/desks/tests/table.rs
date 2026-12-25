@@ -27,6 +27,8 @@ fn a_question_without_an_answer_is_for_the_user() {
         (0, State::Working),
         (60, State::YourTurn),
         (300, State::Working),
+        // It thinks first, and then it changes a file.
+        (310, State::Working),
         (400, State::Done),
     ];
     assert_eq!(states(&answered), wanted);

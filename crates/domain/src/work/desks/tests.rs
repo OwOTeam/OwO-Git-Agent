@@ -48,7 +48,7 @@ fn edited(second: i64) -> Act {
 }
 
 fn ran(id: &str, from: i64, to: Option<i64>, end: End, background: bool) -> Act {
-    let what = What::ran("Test it", "queue -- cargo test", background);
+    let what = What::ran("Test it", "owo-git-agent queue -- cargo test", background);
     act(id, from, to, end, what)
 }
 

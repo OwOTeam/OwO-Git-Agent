@@ -28,13 +28,15 @@ export function TimesTall({ rows, state, words }: { rows: TimeDesk[]; state: Des
           const Icon = EVENT_ICONS[event.kind];
           const about = event.from === desks[0]?.id && event.to ? event.to : event.from;
           const column = Math.max(0, ids.indexOf(about));
+          const tracks = tracksOf(desks, event);
           return (
             <li key={eventKey(event)} data-later={event.at > state.at || undefined}>
               <span className="desk-tall__lanes" aria-hidden>
-                {tracksOf(desks, event).map(({ above, below, bend }, at) => (
+                {tracks.map(({ above, below, bend }, at) => (
                   <span key={ids[at]} data-above={above || undefined} data-below={below || undefined} data-bend={bend ?? undefined} style={{ '--desk-tint': rows[at]!.tint, left: at * LANE } as CSSProperties} />
                 ))}
-                <Icon size={14} style={{ '--desk-tint': rows[column]!.tint, left: column * LANE - 4 } as CSSProperties} />
+                {tracks[column]!.bend && <i style={{ '--desk-tint': rows[column]!.tint, width: column * LANE } as CSSProperties} />}
+                <Icon size={12} style={{ '--desk-tint': rows[column]!.tint, left: column * LANE - 4 } as CSSProperties} />
               </span>
               <button type="button" onClick={() => state.replay.seek(event.at)}>
                 <time>{words.time(event.at)}</time>
