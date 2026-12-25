@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useI18n } from '../i18n';
 import { Bar } from './Bar';
 import { useFrame } from './frame';
 import { Ask } from './panes/Ask';
@@ -19,6 +20,8 @@ interface ColumnsProps {
 /** Left: talk or navigate. Right: look. Switching never moves the left side. */
 export function Columns({ left, dock, right, rightLabel, foot, rightKey }: ColumnsProps) {
   const { asking } = useFrame();
+  // A page without a right side moves there while a conversation is open.
+  const seen = right || (asking && left);
   return (
     <>
       <main className="left on-white" id="main" role="tabpanel" aria-labelledby="view-title" tabIndex={-1}>
@@ -35,10 +38,10 @@ export function Columns({ left, dock, right, rightLabel, foot, rightKey }: Colum
           </>
         )}
       </main>
-      {right && (
+      {seen && (
         <section className="right" aria-label={rightLabel}>
           <div key={rightKey} className="pane scroll stack enter">
-            {right}
+            {seen}
           </div>
           {foot && (
             <Bar height="--foot" className="foot">
@@ -47,6 +50,28 @@ export function Columns({ left, dock, right, rightLabel, foot, rightKey }: Colum
           )}
         </section>
       )}
+    </>
+  );
+}
+
+/**
+ * One thing over the whole width. A conversation takes the left side, and the
+ * page goes on beside it: it is not loaded again, so what is being edited there
+ * keeps its cursor and its history.
+ */
+export function Whole({ label, children }: { label: string; children: ReactNode }) {
+  const { t } = useI18n();
+  const { asking } = useFrame();
+  return (
+    <>
+      {asking && (
+        <section className="left on-white" aria-label={t('assistant.short')}>
+          <Ask />
+        </section>
+      )}
+      <main className={asking ? 'right' : 'left on-white'} id="main" role="tabpanel" aria-label={label} tabIndex={-1}>
+        <div className="pane whole">{children}</div>
+      </main>
     </>
   );
 }

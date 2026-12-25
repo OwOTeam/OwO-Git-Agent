@@ -1,7 +1,7 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { check, settled } from './checks';
 import { talk } from './talks';
-import { call, expect, open, openView, test } from './world';
+import { expect, open, openView, speak, test } from './world';
 
 /** Whether something is in sight, and not only somewhere in what scrolls. */
 async function inSight(item: Locator, area: Locator) {
@@ -13,12 +13,6 @@ async function inSight(item: Locator, area: Locator) {
     inner.y + inner.height <= outer.y + outer.height + 1
   );
 }
-
-const speak = async (page: Page, language: 'de' | 'en' | 'zh-CN') => {
-  await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), language });
-  await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-};
 
 for (const [width, language, scheme] of [
   [390, 'en', 'light'],

@@ -1,6 +1,6 @@
 import { TriangleAlert } from 'lucide-react';
 import { iconFor, type Kit } from '../parts/kit';
-import { Columns } from './Columns';
+import { Columns, Whole } from './Columns';
 import { useFrame } from './frame';
 import { Btn, Empty, Field, Icon, IconBtn, Loading, Problem, Seg, Statement } from './kit';
 import { Diff, Files } from './panes/shared';
@@ -72,11 +72,7 @@ export const kit: Kit = {
   Panes: ({ left, right, rightKey, rightLabel }) => (
     <Columns left={<div className="stack hub">{left}</div>} right={right ?? <span />} rightKey={rightKey} rightLabel={rightLabel} />
   ),
-  Page: ({ label, children }) => (
-    <main className="left on-white" id="main" role="tabpanel" aria-label={label} tabIndex={-1}>
-      <div className="pane whole">{children}</div>
-    </main>
-  ),
+  Page: Whole,
   useShowRight: () => useFrame().showRight,
   Rows: ({ label, children }) => (
     <ul className="rows" aria-label={label}>

@@ -258,6 +258,12 @@ export async function open(page: Page, world: World, repos: Repo[]) {
   }
 }
 
+export async function speak(page: Page, language: 'de' | 'en' | 'zh-CN') {
+  await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), language });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+}
+
 export async function useModel(page: Page, model: Model) {
   await call(page, 'PUT', '/providers/custom', { base_url: model.url, model: 'large', key: null });
   const settings = await call(page, 'GET', '/settings');
