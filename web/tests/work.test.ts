@@ -1,10 +1,12 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { NewRule } from '../src/api/ignore';
 import type { WikiPage } from '../src/api/types';
 import { FOLDER_ICONS, folderIcon } from '../src/lib/fileIcon';
 import { fileLines, readText, stamp, unify } from '../src/lib/lines';
 import { readBlocks } from '../src/lib/markdown';
+import { waysToIgnore } from '../src/lib/newRule';
 import { buildTree, findFiles, foldersOf, visibleRows } from '../src/lib/tree';
 import { findPage, slug } from '../src/lib/wiki';
 
@@ -33,6 +35,22 @@ describe('the tree of files', () => {
     expect(findFiles(['one/x.ts', 'x/one.ts'], 'one', 9)).toEqual(['x/one.ts', 'one/x.ts']);
     expect(foldersOf('a/b/two.txt')).toEqual(['a', 'a/b']);
     expect(foldersOf('README.md')).toEqual([]);
+  });
+
+  it('offers one folder at a time when something new is ignored', () => {
+    const rule = (scope: NewRule['scope'], text: string, folder: string | null = null) => ({ scope, folder, rule: text, text });
+    const atTop = [rule('file', '/a/b/c.js'), rule('ending', '*.js'), rule('folder', '/a/', 'a/'), rule('folder', '/a/b/', 'a/b/')];
+    const shown = (rules: NewRule[], folder: string | null) => waysToIgnore(rules, folder).ways.map((one) => one.rule);
+    // The folder that the file is in, until somebody chooses.
+    expect(shown(atTop, null)).toEqual(['/a/b/c.js', '*.js', '/a/b/']);
+    expect(shown(atTop, 'a/')).toEqual(['/a/b/c.js', '*.js', '/a/']);
+    expect(waysToIgnore(atTop, 'a/').folders).toHaveLength(2);
+    // The same folder in another file with rules, and one that this file cannot name.
+    const further = [rule('file', '/b/c.js'), rule('folder', '/b/', 'a/b/')];
+    expect(shown(further, 'a/b/')).toEqual(['/b/c.js', '/b/']);
+    expect(shown(further, 'a/')).toEqual(['/b/c.js', '/b/']);
+    expect(shown([rule('file', '/c.js')], 'a/')).toEqual(['/c.js']);
+    expect(waysToIgnore([], null)).toEqual({ ways: [], folders: [] });
   });
 
   it('has a picture for every folder it names', () => {

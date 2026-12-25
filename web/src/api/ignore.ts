@@ -41,6 +41,17 @@ export interface RuleTrial {
   more: Affected;
   /** Would show up as new. */
   less: Affected;
+  /** Named from then on, but Git keeps them because it already knows them. */
+  kept: Affected;
+}
+
+export interface NewRule {
+  scope: 'file' | 'ending' | 'folder';
+  /** Which folder, for a rule about one. It ends with a slash. */
+  folder: string | null;
+  rule: string;
+  /** The whole file with the rule. */
+  text: string;
 }
 
 export interface RuleChoice {
@@ -48,6 +59,6 @@ export interface RuleChoice {
   path: string;
   /** What is in the file now. */
   text: string;
-  /** `text` is the whole file with the rule. */
-  rules: { scope: 'file' | 'ending' | 'folder'; rule: string; text: string }[];
+  /** Folders come last, from the outside in. */
+  rules: NewRule[];
 }

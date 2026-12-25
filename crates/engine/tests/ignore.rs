@@ -135,6 +135,8 @@ async fn a_trial_foretells_what_new_rules_do() {
     // `build/deep/a.o` stays ignored because of the rules in `build`.
     assert_eq!(trial.less.paths, [".env", "build/.gitignore"]);
     assert_eq!(trial.less.count, 2);
+    // Named from now on as well, but Git knows it already.
+    assert_eq!(trial.kept.paths, ["file.txt"]);
 
     // An old view must not overwrite it. Exchanged, the change is taken back.
     let again = git.save_rules(RulePlace::Project, ".gitignore", &old, "");
@@ -208,7 +210,11 @@ async fn offers_rules_for_a_new_file() {
         for rule in &choice.rules {
             let trial = git.try_rules(choice.place, &choice.path, &rule.text, 10);
             let more = trial.await.unwrap().more.paths;
-            assert_eq!(more, [path], "{} in {}", rule.rule, choice.path);
+            let expected: &[&str] = match rule.folder.as_deref() {
+                Some("sub/") => &["sub/keep/3.log", path],
+                _ => &[path],
+            };
+            assert_eq!(more, expected, "{} in {}", rule.rule, choice.path);
         }
     }
     let error = git.rule_choices("known.log").await.unwrap_err();
@@ -223,6 +229,75 @@ async fn offers_rules_for_a_new_file() {
     let save = git.save_rules(choice.place, &choice.path, &choice.text, &rule.text);
     save.await.unwrap();
     assert_eq!(bare.git(&["status", "--porcelain"]).trim(), "?? .gitignore");
+}
+
+#[tokio::test]
+async fn offers_rules_for_a_folder_and_those_around_it() {
+    let repo = shop();
+    repo.write("web/kept/known.js", "x\n");
+    repo.write("web/.gitignore", "*.map\n");
+    repo.commit("web");
+    for file in ["web/kept/new.js", "web/lib/x/a.js", "web/lib/b.js"] {
+        repo.write(file, "x\n");
+    }
+    let git = repo.engine();
+    let rules = async |path: &str| -> Vec<String> {
+        let choices = git.rule_choices(path).await.unwrap();
+        let of = |choice: &owo_git_engine::git::RuleChoice| {
+            let rules: Vec<_> = choice.rules.iter().map(|rule| rule.rule.as_str()).collect();
+            rules.join(" ")
+        };
+        choices.iter().map(of).collect()
+    };
+    let all = "/web/ /web/lib/ /web/lib/x/";
+    assert_eq!(rules("web/lib/x/").await, [all, "/lib/ /lib/x/", all]);
+    // The file with rules in `web` cannot ignore `web`.
+    assert_eq!(rules("web/").await, ["/web/", "/web/"]);
+
+    // Files that Git knows stay, and the trial says so.
+    let choice = git.rule_choices("web/").await.unwrap().remove(0);
+    let text = &choice.rules[0].text;
+    let trial = git.try_rules(choice.place, &choice.path, text, 10);
+    let trial = trial.await.unwrap();
+    let new = ["web/kept/new.js", "web/lib/b.js", "web/lib/x/a.js"];
+    assert_eq!(trial.more.paths, new);
+    assert_eq!(trial.kept.paths, ["web/.gitignore", "web/kept/known.js"]);
+    let save = git.save_rules(choice.place, &choice.path, &choice.text, text);
+    save.await.unwrap();
+    let ignored = git.ignored(100).await.unwrap().paths;
+    assert!(new.iter().all(|path| {
+        let covers = |outer: &String| path.starts_with(outer.as_str());
+        ignored.iter().any(covers)
+    }));
+
+    // Nothing in it is new, so a rule would have no effect.
+    repo.write("done/a", "x\n");
+    repo.commit("done");
+    let error = git.rule_choices("done/").await.unwrap_err();
+    assert_eq!(error.code, "git_already_tracked");
+    assert!(git.rule_choices("../repo/").await.is_err());
+}
+
+#[tokio::test]
+async fn folders_may_have_any_name() {
+    let repo = TestRepo::new();
+    // Windows allows few of these letters.
+    let path = if cfg!(windows) {
+        "#a [1]/!b/"
+    } else {
+        "#a* [1]/!b?\n\\/ c /"
+    };
+    repo.write(&format!("{path}new"), "x\n");
+    // Would fit as well if a letter of the names counted as a pattern.
+    repo.write("#ab 1/!bcde/ c /other", "x\n");
+    let git = repo.engine();
+    let choice = git.rule_choices(path).await.unwrap().remove(0);
+    assert_eq!(choice.rules.len(), path.matches('/').count());
+    for rule in &choice.rules {
+        let trial = git.try_rules(choice.place, &choice.path, &rule.text, 10);
+        let more = trial.await.unwrap().more.paths;
+        assert_eq!(more, [format!("{path}new")], "{}", rule.rule);
+    }
 }
 
 #[tokio::test]

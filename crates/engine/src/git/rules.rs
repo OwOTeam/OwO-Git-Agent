@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use owo_git_domain::ignore::{Scope, has_rules, rules_for, with_rule};
+use owo_git_domain::ignore::{Offer, Scope, has_rules, rules_for, with_rule};
 use serde::Serialize;
 
 use super::Git;
@@ -20,6 +20,9 @@ pub struct RuleTrial {
     pub more: Affected,
     /// Files that would show up as new.
     pub less: Affected,
+    /// Files that the rules would name from then on, without any effect: Git
+    /// knows them already.
+    pub kept: Affected,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -42,6 +45,8 @@ pub struct RuleChoice {
 #[derive(Debug, Serialize)]
 pub struct NewRule {
     pub scope: Scope,
+    /// Which folder, for a rule about one. It ends with a slash.
+    pub folder: Option<String>,
     pub rule: String,
     /// The whole file with this rule.
     pub text: String,
@@ -63,20 +68,22 @@ impl Git {
         // Rules do nothing to files that Git knows already.
         let known = self.names(&["--cached"]).await?;
         let mirror = Mirror::new(self, &all).await?;
-        let others: Vec<u8> = all
-            .difference(&known)
+        let list: Vec<u8> = all
+            .iter()
             .flat_map(|name| name.iter().copied().chain([0]))
             .collect();
-        let before = mirror.ignored(&others).await?;
+        let before = mirror.ignored(&list).await?;
         let changed = match place {
             RulePlace::Project => mirror.git.path().join(path),
             _ => mirror.exclude(),
         };
         write(&changed, text.as_bytes()).await?;
-        let after = mirror.ignored(&others).await?;
+        let after = mirror.ignored(&list).await?;
+        let (named, unnamed) = (&after - &before, &before - &after);
         Ok(RuleTrial {
-            more: affected(&after, &before, limit),
-            less: affected(&before, &after, limit),
+            more: affected(named.difference(&known), limit),
+            less: affected(unnamed.difference(&known), limit),
+            kept: affected(named.intersection(&known), limit),
         })
     }
 
@@ -107,12 +114,12 @@ impl Git {
         write(&file, text.as_bytes()).await
     }
 
-    /// Where and how a new file could be ignored. Only for files Git does not
-    /// know yet: for others, a rule has no effect.
+    /// Where and how a new file could be ignored, or a folder if `path` ends
+    /// with a slash. Not for what Git knows already: a rule has no effect on it.
     pub async fn rule_choices(&self, path: &str) -> Result<Vec<RuleChoice>> {
         self.inside(path)?;
         let known = self.run(&["ls-files", "-z", "--", path]).await?;
-        if !known.is_empty() {
+        if !known.is_empty() && !(path.ends_with('/') && self.anything_new_in(path).await?) {
             return Err(EngineError::new("git_already_tracked", path));
         }
         let mut choices = Vec::new();
@@ -130,7 +137,7 @@ impl Git {
             // The one at the top can be made, others only if they are in use.
             if folder.is_empty() || text.is_some() {
                 let text = text.unwrap_or_default();
-                choices.push(choice(RulePlace::Project, file, text, path, folder));
+                choices.extend(choice(RulePlace::Project, file, text, path, folder));
             }
             let start = if folder.is_empty() {
                 0
@@ -145,8 +152,22 @@ impl Git {
         let own = self.exclude_file().await?;
         let text = read_rules(&own).await?.unwrap_or_default();
         let own = own.to_string_lossy().into_owned();
-        choices.push(choice(RulePlace::Copy, own, text, path, ""));
+        choices.extend(choice(RulePlace::Copy, own, text, path, ""));
         Ok(choices)
+    }
+
+    async fn anything_new_in(&self, folder: &str) -> Result<bool> {
+        let args = [
+            "ls-files",
+            "-z",
+            "--others",
+            "--exclude-standard",
+            "--directory",
+            "--no-empty-directory",
+            "--",
+            folder,
+        ];
+        Ok(!self.run(&args).await?.is_empty())
     }
 
     /// Lets Git forget files that are ignored anyway. They stay on the disk.
@@ -284,23 +305,30 @@ impl Mirror {
     }
 }
 
-fn choice(place: RulePlace, file: String, text: String, path: &str, folder: &str) -> RuleChoice {
-    let rules = rules_for(path, folder).into_iter().map(|(scope, rule)| {
-        let text = with_rule(&text, &rule);
-        NewRule { scope, rule, text }
-    });
-    let rules = rules.collect();
-    RuleChoice {
+/// None if a file with rules in `folder` cannot say anything about the path.
+fn choice(
+    place: RulePlace,
+    file: String,
+    text: String,
+    path: &str,
+    folder: &str,
+) -> Option<RuleChoice> {
+    let new = |offer: Offer| NewRule {
+        text: with_rule(&text, &offer.rule),
+        scope: offer.scope,
+        folder: offer.folder,
+        rule: offer.rule,
+    };
+    let rules: Vec<_> = rules_for(path, folder).into_iter().map(new).collect();
+    (!rules.is_empty()).then_some(RuleChoice {
         place,
         path: file,
         text,
         rules,
-    }
+    })
 }
 
-/// What is only in the first list.
-fn affected(these: &Names, those: &Names, limit: usize) -> Affected {
-    let mut names = these.difference(those);
+fn affected<'a>(mut names: impl Iterator<Item = &'a Vec<u8>>, limit: usize) -> Affected {
     let paths: Vec<String> = names
         .by_ref()
         .take(limit)

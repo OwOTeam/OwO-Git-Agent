@@ -129,6 +129,69 @@ test('a new file can be ignored alone, with its kind or with its folder', async 
   await expect.poll(() => repo.read('web/.gitignore')).toBe('cache/\n');
 });
 
+test('a whole folder can be ignored, also from a file in it', async ({ page, world, ui }) => {
+  const repo = shop(world);
+  repo.write('docs/known.md', 'x\n');
+  repo.commit('docs: start');
+  repo.write('node_modules/x/index.js', 'x\n');
+  repo.write('node_modules/y/index.js', 'x\n');
+  repo.write('web/new.txt', 'x\n');
+  const before = repo.read('.gitignore');
+  await open(page, world, [repo]);
+  const at = (path: string) => page.getByRole('tree').locator(`[data-path="${path}"]`);
+  const ignored = dialog(page).getByRole('list', { name: /will be ignored/ });
+  const rule = (text: string) => dialog(page).getByText(text, { exact: true });
+  const which = dialog(page).getByRole('combobox', { name: 'Which folder' });
+
+  // Git knows everything in this one, so a rule would do nothing.
+  await at('docs').click({ button: 'right' });
+  await expect(item(page, 'Copy path')).toBeVisible();
+  await expect(item(page, 'Ignore from now on')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await at('node_modules').click({ button: 'right' });
+  await item(page, 'Ignore from now on').click();
+  await expect(dialog(page)).toContainText('Ignore node_modules');
+  await expect(rule('/node_modules/')).toBeVisible();
+  await expect(ignored).toHaveText(/x\/index\.js.*y\/index\.js/);
+  await expect(dialog(page).getByRole('radio')).toHaveCount(0);
+  await expect(which).toHaveCount(0);
+  await dialog(page).getByRole('button', { name: 'Ignore', exact: true }).click();
+  await expect.poll(() => repo.read('.gitignore')).toBe(`${before}/node_modules/\n`);
+  await expect(at('node_modules')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => repo.read('.gitignore')).toBe(before);
+
+  // From a file, the folder it is in comes first, and the others can be chosen.
+  await at('node_modules').click();
+  await at('node_modules/x').click();
+  await at('node_modules/x/index.js').click({ button: 'right' });
+  await item(page, 'Ignore from now on').click();
+  await expect(dialog(page).getByRole('radio', { name: /Only this file/ })).toBeChecked();
+  await expect(which).toHaveCount(0);
+  await dialog(page).getByRole('radio', { name: /The whole folder/ }).check();
+  await expect(rule('/node_modules/x/')).toBeVisible();
+  await expect(ignored).toHaveText('node_modules/x/index.js');
+  await expect(which.locator('option')).toHaveText(['node_modules/', 'node_modules/x/']);
+  await which.selectOption('node_modules/');
+  await expect(rule('/node_modules/')).toBeVisible();
+  await expect(ignored).toHaveText(/x\/index\.js.*y\/index\.js/);
+  await check(page, `ignore-folder-${ui}`);
+  await page.keyboard.press('Escape');
+
+  // Something in this one is known already. The rules inside of it cannot name it.
+  await at('web').click({ button: 'right' });
+  await item(page, 'Ignore from now on').click();
+  await expect(ignored).toHaveText('web/new.txt');
+  const kept = dialog(page).getByRole('list', { name: '2 files are not affected, because Git already tracks them' });
+  await expect(kept).toHaveText(/web\/\.gitignore.*web\/notes\.tmp/);
+  await expect(dialog(page).getByRole('combobox', { name: 'Where the rule goes' }).locator('option')).toHaveText(['.gitignore', 'Only on this computer']);
+  await check(page, `ignore-folder-known-${ui}`);
+  await dialog(page).getByRole('button', { name: 'Ignore', exact: true }).click();
+  await expect.poll(() => repo.read('.gitignore')).toBe(`${before}/web/\n`);
+  await expect.poll(() => status(repo)).toBe('M .gitignore\n?? node_modules/');
+});
+
 const LOOKS = [
   { language: 'en', scheme: 'light', width: 1360 },
   { language: 'de', scheme: 'dark', width: 860 },
@@ -158,6 +221,13 @@ for (const { language, scheme, width } of LOOKS) {
     await dialog(page).getByRole('radio').nth(1).check();
     await expect(dialog(page).locator('.effects li')).toHaveCount(3);
     await check(page, `${name}-2-new-rule`);
+    await page.keyboard.press('Escape');
+    await row(page, /^web/).click();
+    await page.locator('[data-path="web/a-very-long-folder-name/with-another-long-one"]').click({ button: 'right' });
+    await menu('eye-off');
+    await expect(dialog(page).locator('select').first().locator('option')).toHaveCount(3);
+    await expect(dialog(page).locator('.effects li')).toHaveCount(1);
+    await check(page, `${name}-2-new-rule-folder`);
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: /^shop/ }).first().click({ button: 'right' });

@@ -60,7 +60,9 @@ export function useFiles(project: Project, opened: string | undefined) {
     for (const file of [...(data?.staged ?? []), ...(data?.unstaged ?? [])]) kinds.set(file.path, file.kind);
     // A folder shows that something inside of it changed.
     const folders = new Set([...kinds.keys()].flatMap(foldersOf));
-    return { kinds, folders };
+    // Only these can be ignored: a rule does nothing to files that Git knows.
+    const fresh = new Set([...kinds].flatMap(([path, kind]) => (kind === 'untracked' ? foldersOf(path) : [])));
+    return { kinds, folders, fresh };
   }, [data]);
   return {
     list,

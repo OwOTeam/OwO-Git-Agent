@@ -147,10 +147,10 @@
 | `POST /tidy` | `{ head, steps: [{ commit, action: "keep" \| "join" \| "drop", message? }], autostash? }` → `{ result }`。`head` 已变时返回 `git_history_changed` |
 | `GET /ignore` | `{ files: [{ place, path, text }], without_effect, more }`：各处的忽略规则，和符合规则但早已跟踪的文件。`place` 为 `project`（项目里的 `.gitignore`）、`copy`（`info/exclude`）或 `user`（`core.excludesFile`，只读） |
 | `PUT /ignore` | `{ place, path, old, new }`：写入整份规则。文件里不是 `old` 时返回 `file_changed`，换行符保持原样 |
-| `POST /ignore/trial` | `{ place, path, text }` → `{ more, less }`：演练，说明会多忽略和少忽略哪些文件，不写入 |
+| `POST /ignore/trial` | `{ place, path, text }` → `{ more, less, kept }`：演练，说明会多忽略和少忽略哪些文件，不写入。`kept` 是新规则也写到、但已跟踪所以不生效的文件 |
 | `GET /ignore/files?folder` | `{ paths, more }`：被忽略的文件；文件夹以 `/` 结尾，算一项。带 `folder` 时只列它的下一层 |
 | `GET /ignore/reason?path` | `{ reason: { path, source, line, rule } \| null }`：是哪条规则。文件夹的路径以 `/` 结尾 |
-| `GET /ignore/choices?path` | 忽略一个新文件时可用的规则和可以写进的文件。已跟踪的文件返回 `git_already_tracked` |
+| `GET /ignore/choices?path` | `[{ place, path, text, rules: [{ scope, folder, rule, text }] }]`：忽略一个新文件或文件夹（以 `/` 结尾）时可用的规则和可以写进的文件。外面的每层文件夹各有一条规则，从外到里，用 `folder` 区分。文件已跟踪，或文件夹里只有已跟踪的文件时，返回 `git_already_tracked` |
 | `POST /ignore/untrack` | `{ paths, dry }` → `{ paths }`：停止跟踪，本机文件保留。`dry` 为 `true` 时只演练。其中有不符合规则的文件时返回 `git_outdated_view` |
 | `POST /secrets/check` | `{ before, names?, place? }` → `{ findings, more, unread, failed }`：提交或推送前可能是密钥的内容，不改动任何东西。`before` 为 `commit`、`amend`、`push`、`push_tags`（带 `names`）、`commit_wiki`（带 `place`）或 `push_wiki`。只返回位置、种类和开头几个字符，不返回密钥 |
 | `GET·POST /secrets/marks` | 用户标为“不是密钥”的内容；`{ marks: [{ id, path, kind }] }` 增加 |

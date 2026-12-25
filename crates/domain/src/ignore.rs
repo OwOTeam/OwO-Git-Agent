@@ -56,33 +56,59 @@ pub enum Scope {
     File,
     /// All files with the same ending.
     Ending,
-    /// The folder the file is in, with everything in it.
+    /// A folder with everything in it. There is a rule for each folder around
+    /// a file, so this alone does not tell which one is meant.
     Folder,
 }
 
-/// Possible rules for a file, written for a file with rules in `folder`, which
-/// is empty at the top of the project. Empty if the file is not below it.
-pub fn rules_for(path: &str, folder: &str) -> Vec<(Scope, String)> {
+/// A rule that could be added.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Offer {
+    pub scope: Scope,
+    /// Which folder it is about, as the project names it, with a slash at the
+    /// end. The same folder has another rule in another file.
+    pub folder: Option<String>,
+    pub rule: String,
+}
+
+/// Possible rules for a file, or for a folder if `path` ends with a slash. They
+/// are written for a file with rules in `folder`, which is empty at the top of
+/// the project. Folders come last, from the outside in. Empty if there is
+/// nothing that such a file could say about the path.
+pub fn rules_for(path: &str, folder: &str) -> Vec<Offer> {
     let inside = match folder {
         "" => Some(path),
         _ => path
             .strip_prefix(folder)
             .and_then(|rest| rest.strip_prefix('/')),
     };
-    let Some(inside) = inside.filter(|inside| !inside.is_empty()) else {
+    let Some(inside) = inside else {
         return Vec::new();
     };
-    let mut rules = vec![(Scope::File, format!("/{}", literal(inside)))];
-    let (around, name) = inside.rsplit_once('/').unwrap_or(("", inside));
+    let outside = path.len() - inside.len();
+    let (around, name) = inside.split_at(inside.rfind('/').map_or(0, |end| end + 1));
+    let mut rules = Vec::new();
+    let mut offer = |scope, folder, rule| {
+        rules.push(Offer {
+            scope,
+            folder,
+            rule,
+        });
+    };
+    if !name.is_empty() {
+        offer(Scope::File, None, format!("/{}", literal(inside)));
+    }
     // `.env` is a name and not an ending.
     if let Some((start, ending)) = name.rsplit_once('.')
         && !start.is_empty()
         && !ending.is_empty()
     {
-        rules.push((Scope::Ending, format!("*.{}", literal(ending))));
+        offer(Scope::Ending, None, format!("*.{}", literal(ending)));
     }
-    if !around.is_empty() {
-        rules.push((Scope::Folder, format!("/{}/", literal(around))));
+    for (slash, _) in around.match_indices('/') {
+        let folder = path[..=outside + slash].to_owned();
+        let rule = format!("/{}", literal(&around[..=slash]));
+        offer(Scope::Folder, Some(folder), rule);
     }
     rules
 }
@@ -102,10 +128,13 @@ pub fn with_rule(text: &str, rule: &str) -> String {
 fn literal(name: &str) -> String {
     let mut text = String::new();
     for letter in name.chars() {
-        if matches!(letter, '*' | '?' | '[' | '\\') {
-            text.push('\\');
+        match letter {
+            '*' | '?' | '[' | '\\' => text.extend(['\\', letter]),
+            // The end of a line would end the rule, and what is left of the
+            // name would be a second one. This stands for any one letter.
+            '\n' | '\r' => text.push('?'),
+            _ => text.push(letter),
         }
-        text.push(letter);
     }
     // Git ignores spaces at the end unless they are marked.
     if text.ends_with(' ') {
@@ -146,34 +175,71 @@ mod tests {
         );
     }
 
+    /// Every rule as text: what it covers, the folder it means, the rule.
+    fn offers(path: &str, folder: &str) -> Vec<String> {
+        let offers = rules_for(path, folder).into_iter();
+        offers
+            .map(
+                |Offer {
+                     scope,
+                     folder,
+                     rule,
+                 }| match folder {
+                    Some(folder) => format!("{scope:?} {folder} {rule}"),
+                    None => format!("{scope:?} {rule}"),
+                },
+            )
+            .collect()
+    }
+
     #[test]
     fn writes_rules_of_different_reach() {
-        use Scope::{Ending, File, Folder};
-        let rules = |path, folder| {
-            let rules = rules_for(path, folder);
-            rules
-                .into_iter()
-                .map(|(scope, rule)| (scope, rule.leak() as &str))
-                .collect::<Vec<_>>()
-        };
         assert_eq!(
-            rules("a/b c/x[1].log", ""),
+            offers("a/b c/x[1].log", ""),
             [
-                (File, "/a/b c/x\\[1].log"),
-                (Ending, "*.log"),
-                (Folder, "/a/b c/")
+                "File /a/b c/x\\[1].log",
+                "Ending *.log",
+                "Folder a/ /a/",
+                "Folder a/b c/ /a/b c/"
             ]
         );
-        assert_eq!(
-            rules("a/b/x.log", "a/b"),
-            [(File, "/x.log"), (Ending, "*.log")]
-        );
-        assert_eq!(rules(".env", ""), [(File, "/.env")]);
-        assert_eq!(rules("x ", ""), [(File, "/x\\ ")]);
-        assert!(rules("ab/x", "a").is_empty() && rules("a", "a").is_empty());
+        assert_eq!(offers("a/b/x.log", "a/b"), ["File /x.log", "Ending *.log"]);
+        assert_eq!(offers(".env", ""), ["File /.env"]);
+        assert_eq!(offers("x ", ""), ["File /x\\ "]);
+        assert!(offers("ab/x", "a").is_empty() && offers("a", "a").is_empty());
         assert_eq!(with_rule("", "/x"), "/x\n");
         assert_eq!(with_rule("a", "/x"), "a\n/x\n");
         assert_eq!(with_rule("a\r\n", "/x"), "a\r\n/x\r\n");
+    }
+
+    #[test]
+    fn offers_each_folder_from_the_outside_in() {
+        assert_eq!(
+            offers("node_modules/x/deep/", ""),
+            [
+                "Folder node_modules/ /node_modules/",
+                "Folder node_modules/x/ /node_modules/x/",
+                "Folder node_modules/x/deep/ /node_modules/x/deep/"
+            ]
+        );
+        // In a file further in, the same folder has a shorter rule, and what
+        // is around that file cannot be named.
+        assert_eq!(
+            offers("a/b/c/x", "a"),
+            ["File /b/c/x", "Folder a/b/ /b/", "Folder a/b/c/ /b/c/"]
+        );
+        assert_eq!(offers("a/b/", "a"), ["Folder a/b/ /b/"]);
+        assert!(offers("a/b/", "a/b").is_empty() && offers("a/b/", "a/c").is_empty());
+        // The folder is named as it is. Only the rule marks its letters.
+        assert_eq!(
+            offers("#a*/[b] /ä?\\/", ""),
+            [
+                "Folder #a*/ /#a\\*/",
+                "Folder #a*/[b] / /#a\\*/\\[b] /",
+                "Folder #a*/[b] /ä?\\/ /#a\\*/\\[b] /ä\\?\\\\/"
+            ]
+        );
+        assert_eq!(offers("a\nb/", ""), ["Folder a\nb/ /a?b/"]);
     }
 
     #[test]

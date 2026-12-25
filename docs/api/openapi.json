@@ -6630,7 +6630,7 @@
   },
   "/projects/{id}/ignore/choices": {
    "get": {
-    "summary": "Rules that would ignore a new file, and where they can go",
+    "summary": "Rules that would ignore a new file or folder, and where they can go",
     "operationId": "getProjectsIdIgnoreChoices",
     "parameters": [
      {
@@ -6645,7 +6645,7 @@
       "name": "path",
       "in": "query",
       "required": true,
-      "description": "A file that is not tracked",
+      "description": "A file that is not tracked, or a folder with something new in it. A folder ends with a slash",
       "schema": {
        "type": "string"
       }
@@ -18559,7 +18559,8 @@
     "additionalProperties": false,
     "required": [
      "more",
-     "less"
+     "less",
+     "kept"
     ],
     "properties": {
      "more": {
@@ -18605,6 +18606,28 @@
        }
       },
       "description": "Would show up as new"
+     },
+     "kept": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "paths",
+       "count"
+      ],
+      "properties": {
+       "paths": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "At most 200"
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "description": "Named by the rules from then on, but without effect, because they are tracked"
      }
     }
    },
@@ -18639,6 +18662,7 @@
        "additionalProperties": false,
        "required": [
         "scope",
+        "folder",
         "rule",
         "text"
        ],
@@ -18649,7 +18673,15 @@
           "file",
           "ending",
           "folder"
-         ]
+         ],
+         "description": "Folders come last, from the outside in"
+        },
+        "folder": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Which folder, for a rule about one. Ends with a slash"
         },
         "rule": {
          "type": "string"

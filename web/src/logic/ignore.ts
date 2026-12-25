@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { api } from '../api/client';
-import type { Affected, IgnoreReason, IgnoreRules, RuleChoice, RuleFile, RuleTrial } from '../api/ignore';
+import type { Affected, IgnoreReason, IgnoreRules, NewRule, RuleChoice, RuleFile, RuleTrial } from '../api/ignore';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
+import { waysToIgnore } from '../lib/newRule';
 import { useResource } from '../lib/useResource';
 import { useText } from './files';
 import { useAction, useShell, type Question } from './shell';
@@ -32,9 +33,10 @@ export function useEffects() {
     title: t(title, { count, number: number(count) }),
     items: count > paths.length ? [...paths, t('ignore.and_more', { number: number(count - paths.length) })] : paths,
   });
-  return ({ more, less }: RuleTrial): NonNullable<Question['groups']> => [
+  return ({ more, less, kept }: RuleTrial): NonNullable<Question['groups']> => [
     ...(more.count ? [group('ignore.more', more)] : []),
     ...(less.count ? [group('ignore.less', less)] : []),
+    ...(kept.count ? [group('ignore.kept', kept)] : []),
   ];
 }
 
@@ -95,17 +97,19 @@ export function useForget(project: Project) {
   return { busy: busy === 'forget', forget };
 }
 
-/** Ignoring a new file: how much, by which file, and what that changes. */
+/** Ignoring something new, where folders end with a slash: how much, by which file, and what that changes. */
 export function useIgnoreFile(project: Project, path: string, onDone: () => void) {
   const { t } = useI18n();
   const { notify, fail } = useShell();
   const { busy, run } = useAction();
   const effects = useEffects();
-  const [scope, setScope] = useState('file');
+  const [scope, setScope] = useState<NewRule['scope']>(path.endsWith('/') ? 'folder' : 'file');
+  const [folder, setFolder] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const choices = useResource(`choices:${project.id}:${path}`, () => api.get<RuleChoice[]>(`${at(project)}/choices`, { path }));
   const place = choices.data?.[index];
-  const rule = place?.rules.find((one) => one.scope === scope) ?? place?.rules[0];
+  const { ways, folders } = waysToIgnore(place?.rules ?? [], folder);
+  const rule = ways.find((one) => one.scope === scope) ?? ways[0];
   const trial = useResource(place && rule ? `trial:${place.place}:${place.path}:${rule.rule}` : null, () =>
     api.post<RuleTrial>(`${at(project)}/trial`, { place: place!.place, path: place!.path, text: rule!.text }),
   );
@@ -125,10 +129,13 @@ export function useIgnoreFile(project: Project, path: string, onDone: () => void
   return {
     choices,
     place,
+    ways,
+    folders,
     rule,
     index,
     setIndex,
     setScope,
+    setFolder,
     trial,
     groups: trial.data && effects(trial.data),
     busy: busy === 'ignore',

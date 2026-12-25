@@ -105,8 +105,14 @@ export async function useIgnoreRules(on: On, repo: Repo) {
   const [choice] = (await on('get', '/ignore/choices', { path: 'secret.env' })).data;
   const rule = { place: choice.place, path: choice.path };
   const tried = await on('post', '/ignore/trial', {}, { ...rule, text: choice.rules[0].text });
-  expect(tried.data).toEqual({ more: { paths: ['secret.env'], count: 1 }, less: { paths: [], count: 0 } });
+  expect(tried.data).toEqual({ more: { paths: ['secret.env'], count: 1 }, less: { paths: [], count: 0 }, kept: { paths: [], count: 0 } });
   const change = { ...rule, old: choice.text, new: choice.rules[0].text };
+  repo.write('built/deep/one.js', '1\n');
+  const [around] = (await on('get', '/ignore/choices', { path: 'built/deep/' })).data;
+  expect(around.rules).toMatchObject([
+    { scope: 'folder', folder: 'built/', rule: '/built/' },
+    { scope: 'folder', folder: 'built/deep/', rule: '/built/deep/' },
+  ]);
   await on('put', '/ignore', {}, change);
   // The view that this came from is old now.
   expect((await on('put', '/ignore', {}, { ...change, new: 'x' })).data).toMatchObject({ code: '30207_file_changed' });

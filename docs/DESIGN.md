@@ -114,7 +114,7 @@
 | FR-82 | 内置的通用技能包：按项目询问，用链接装进项目或用户文件夹，有全局开关，随程序更新，改过的不覆盖 | `skills/work-with-owo-git-agent`、`domain/skill_pack.rs`、`skills/pack.rs`、`skills/pack_files.rs`、`git/hide.rs`、`workspace/skill_pack.rs`、`logic/skillPack.ts`、`features/pack` | `skill_pack.rs`（规则和文件各一份）、`skill_words.rs`、`pack.spec` |
 | FR-83 | 点开大图：缩放、拖动、切换前后版本；影片也能放大 | `lib/zoom.ts`、`logic/zoom.ts`、`logic/largeView.tsx`、`features/preview/LargeView` | `zoom.test`、`large.spec` |
 | FR-84 | 放不了的声音和影片交给系统播放器 | `domain/media.rs`、`git/content.rs`、`logic/playOutside.ts`、`features/preview/PlayOutside` | `media.rs`、`files.rs`、`media.test`、`large.spec` |
-| FR-85 | 查看和修改忽略规则，显示被忽略的文件和原因，停止跟踪规则管不到的文件 | `domain/ignore.rs`、`git/ignore.rs`、`git/rules.rs`、`logic/ignore.ts`、`logic/ignored.ts`、`features/ignore` | `domain/ignore.rs`、`tests/ignore.rs`、`work.test`、`ignore.spec` |
+| FR-85 | 查看和修改忽略规则，忽略新的文件或整个文件夹，显示被忽略的文件和原因，停止跟踪规则管不到的文件 | `domain/ignore.rs`、`git/ignore.rs`、`git/rules.rs`、`lib/newRule.ts`、`logic/ignore.ts`、`logic/ignored.ts`、`features/ignore` | `domain/ignore.rs`、`tests/ignore.rs`、`work.test`、`ignore.spec` |
 | FR-86 | 提交和推送之前查一遍密钥和密码，逐处决定；可选的 Git 钩子 | `domain/secrets`、`git/screen.rs`、`git/hook.rs`、`workspace/screening.rs`、`app/check.rs`、`logic/secrets.ts`、`logic/hook.ts`、`features/secrets` | `domain/secrets`、`tests/secrets.rs`、`secrets.spec`、`windows.spec` |
 | FR-87 | 自己点的 Git 操作也先在副本里试一遍，把结果画在确认框里，同意后才执行；期间项目变了就重新演练 | `workspace/forecast`、`git/rehearse`、`api/forecast.rs`、`logic/rehearsed.ts`、`logic/pull.ts`、`logic/push.ts`、`features/rehearsal/ForecastView` | `tests/forecast.rs`、`rehearsal.test`、`forecast.spec` |
 | FR-88 | 查全部历史里的密钥；推送过的马上告警，每天提醒，直到标为已更换；说明怎么处理 | `domain/leaks`、`git/leaks.rs`、`workspace/leaks`、`speak.rs`、`github/protection.rs`、`api/leaks.rs`、`logic/leaks.ts`、`features/leaks` | `domain/leaks`、`tests/leaks.rs`、`leaks.test`、`leaks.spec`、`shell.spec`、`windows.spec` |
@@ -773,7 +773,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **是否匹配一律问 Git**，不自己实现。规则来自三处：项目里的 `.gitignore`（随项目提交）、`info/exclude`（只在这份副本里生效，位置问 Git，因为在其他工作树里它不在 `.git` 下面）、`core.excludesFile`（用户的全部项目，只能看）。整个被忽略的文件夹里的 `.gitignore`（例如 `.venv`）不列。
 - **先演练再写入**（`git/rules.rs` 的 `Mirror`）：在临时文件夹里建一个空仓库，只放各处的规则，让 `git check-ignore --no-index` 对真实的文件名各判断一次，得出会多忽略和少忽略哪些。真实项目不动。测试会把演练结果和真正写入之后的结果比对。
 - **写入**要带上用户看到的旧内容，不一样就拒绝。换行符保持原样；不是 UTF-8 的文件拒绝写入，否则会丢字节。提示里的“撤销”写回旧内容。
-- **忽略一个新文件**：选范围（这个文件、同类文件、整个文件夹）和写进哪个文件，选的时候就显示会影响哪些文件。
+- **忽略一个新文件**：选范围（这个文件、同类文件、整个文件夹）和写进哪个文件，选的时候就显示会影响哪些文件。文件夹默认是最里面一层，外面的每一层都能选；放在下拉框里，层数再多窗口也不变高。
+- **忽略一个文件夹**：文件树里右键文件夹，打开同一个窗口，默认就是它自己。只在里面有新文件时出现，全部已跟踪的不给，因为规则对它们不起作用。里面有一部分已跟踪时，演练的结果（`kept`）写明哪些文件不受影响。
+- `rules_for` 为每一层文件夹各写一条规则，`Scope` 只说种类，用 `folder`（在项目里的路径）区分是哪一层。换一个规则文件时，同一层的写法会变短；规则文件自己所在的那一层和更外面的，它管不到，所以不列。名字里的换行写成 `?`，否则一条规则会断成两条。
 - **规则没有生效的文件**：Git 早就在跟踪的文件不受规则影响。可以停止跟踪（`git rm --cached`），本机文件保留；确认框写明别人拉取后会失去这些文件。只接受确实符合规则的文件，否则它会作为新文件再次出现。
 - **文件树**里被忽略的用灰色斜体加字母 I，默认不显示，按项目记住。文件夹点开才读取，最多 2000 项。
 - 被忽略的文件常含密钥：用单独的接口列出，不进 `Git::files`，所以看板、Wiki 和 AI 都看不到它们。

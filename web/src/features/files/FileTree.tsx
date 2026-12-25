@@ -111,7 +111,7 @@ export function FileTree({ project, opened, onOpen }: Props) {
             onPress={() => press(row)}
             onMenu={(event) => {
               setAt(row.path);
-              menu.open(event, row.path, entries(row, state.marks.kinds.get(row.path)));
+              menu.open(event, row.path, entries(row, state.marks.kinds.get(row.path), state.marks.fresh.has(row.path)));
             }}
           />
         ))}
