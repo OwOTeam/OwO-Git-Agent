@@ -7,10 +7,12 @@
 //! [`rest`] keeps the file readable for version 0.1.0. [`labels`] and [`order`]
 //! are what the user decides about the cards. [`trash`] keeps conversations
 //! away that came to nothing. [`writing`] puts tasks into a file of the project,
-//! and [`away`] remembers those on other branches.
+//! and [`away`] remembers those on other branches. [`claim`] says who works on
+//! what.
 
 mod advice;
 pub mod away;
+pub mod claim;
 pub mod find;
 mod finished;
 mod given;
@@ -63,6 +65,8 @@ pub struct Talk {
     pub id: String,
     /// As shown in the agent's own list, with marks such as `[done]`.
     pub title: String,
+    /// The model that answered last. Empty if the conversation does not say.
+    pub model: String,
     pub requests: Vec<Ask>,
     pub offers: Vec<Offer>,
     pub updated_at: String,

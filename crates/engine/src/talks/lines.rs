@@ -44,7 +44,7 @@ pub(super) struct Message {
     #[serde(default)]
     id: Option<String>,
     #[serde(default)]
-    model: Option<String>,
+    pub model: Option<String>,
     #[serde(default)]
     pub content: Content,
     #[serde(default)]

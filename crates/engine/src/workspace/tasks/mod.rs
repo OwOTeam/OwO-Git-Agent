@@ -86,6 +86,9 @@ pub struct NewTask {
     pub model: Option<String>,
     pub text: String,
     pub check: Option<Check>,
+    /// The card of the board that it is about.
+    #[serde(default)]
+    pub card: Option<String>,
 }
 
 /// One line of the list.
@@ -226,6 +229,9 @@ impl Workspace {
                 tracing::warn!(%error, "task that never began is still there");
             }
             return Err(error);
+        }
+        if let Some(card) = &new.card {
+            self.claim_for_task(id, card, &live.task());
         }
         Ok(live.task())
     }

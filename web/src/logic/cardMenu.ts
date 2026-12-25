@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  Bot,
   CircleAlert,
   CircleCheck,
   CircleSlash,
@@ -14,6 +15,7 @@ import {
   SquareCheck,
   Tags,
   Trash2,
+  UserRoundPlus,
 } from 'lucide-react';
 import type { Card, Project } from '../api/types';
 import { useI18n } from '../i18n';
@@ -21,9 +23,10 @@ import { WEIGHTS } from '../lib/cardLabels';
 import type { MenuEntry } from '../lib/menu';
 import { placeOf, placesFor } from '../lib/places';
 import { alt } from '../lib/platform';
-import { AGENTS } from './agents';
+import { AGENT_NAMES } from './agents';
 import type { BoardState } from './board';
-import { hasOpenBox, placeName } from './cardWords';
+import { canClaim } from './cardClaims';
+import { hasOpenBox, placeName, sourceOf } from './cardWords';
 import { useWork } from './handover';
 import { useOpenFile } from './openFile';
 import { canMove } from './storing';
@@ -38,7 +41,8 @@ export function useCardMenu(project: Project, state: BoardState) {
   const show = useOpenFile();
   const work = useWork(project);
   return (card: Card): MenuEntry[] => {
-    const talks = [...new Map(card.sources.map((source) => [source.talk, source])).values()].slice(0, TALKS);
+    const talks = card.workers.filter((worker) => worker.talk).slice(0, TALKS);
+    const task = card.workers.find((worker) => worker.task)?.task;
     const places = placesFor(card);
     const steps = ([-1, 1] as const).filter((by) => state.order.canStep(card, by));
     return [
@@ -69,12 +73,14 @@ export function useCardMenu(project: Project, state: BoardState) {
         run: () => void state.order.step(card, by),
       })),
       null,
-      ...talks.map((source) => ({
-        label: t('talk.go_on_with', { title: source.title || t('board.untitled') }),
+      ...talks.map((worker) => ({
+        label: t('talk.go_on_with', { title: worker.title || t('board.untitled') }),
         icon: MessageSquare,
-        hint: AGENTS[source.agent],
-        run: () => void talk.open(source),
+        hint: AGENT_NAMES[worker.agent],
+        run: () => void talk.open(sourceOf(worker)),
       })),
+      ...(task ? [{ label: t('board.who_task'), icon: Bot, run: () => state.claims.showTask(task) }] : []),
+      ...(canClaim(card) ? [{ label: t('board.claim'), icon: UserRoundPlus, run: () => state.claims.open(card.id) }] : []),
       null,
       ...(card.file ? [{ label: t('board.open_file'), icon: FileText, run: () => show(card.file!.path) }] : []),
       ...(canMove(card) ? [{ label: t('storing.move'), icon: FolderInput, run: () => state.storing.move([card.id]) }] : []),

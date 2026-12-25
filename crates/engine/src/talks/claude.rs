@@ -80,6 +80,7 @@ struct Reader {
     /// Task list of the running request.
     tasks: TaskList,
     updated_at: String,
+    model: String,
     course: Course,
 }
 
@@ -116,6 +117,7 @@ impl Reader {
                     self.course.trouble = Some(trouble);
                 } else {
                     self.course.answers.extend(message.sign());
+                    self.model = message.model.clone().unwrap_or_default();
                 }
                 self.answer(message, &line.timestamp);
             }
@@ -229,6 +231,7 @@ impl Reader {
             agent: Agent::Claude,
             id: id.to_owned(),
             title,
+            model: self.model,
             requests: self.requests,
             offers: self.offers,
             updated_at: self.updated_at,
@@ -301,6 +304,20 @@ mod tests {
             requests.collect::<Vec<_>>(),
             [("fix it", "Fixed"), ("thanks", "")]
         );
+    }
+
+    #[test]
+    fn names_the_model_that_answered_last() {
+        let answer = |model: &str| json!({ "type": "assistant", "timestamp": "2", "message": { "model": model } });
+        let mut side = answer("claude-haiku-5-5");
+        side["isSidechain"] = json!(true);
+        let lines = [user("1", "go"), answer("claude-opus-5-6"), side];
+        let failed = [answer("<synthetic>")];
+        assert_eq!(
+            talk(&[&lines[..], &failed].concat()).model,
+            "claude-opus-5-6"
+        );
+        assert_eq!(talk(&lines[..1]).model, "");
     }
 
     #[test]

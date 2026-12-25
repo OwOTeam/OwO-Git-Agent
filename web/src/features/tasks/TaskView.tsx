@@ -1,6 +1,7 @@
 import { Check, CircleStop, EqualApproximately, Send, Trash2, Undo2, X } from 'lucide-react';
 import type { Project, Task, TaskStep } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { AGENT_NAMES } from '../../logic/agents';
 import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/tasks';
 import { useState } from 'react';
 import { useKit } from '../../parts/kit';
@@ -9,7 +10,7 @@ import { Answer } from '../chats/Answer';
 import { CheckWaits } from '../queue/CheckWaits';
 import { RehearsalView } from '../rehearsal/RehearsalView';
 import { Difference } from '../submodules/StepView';
-import { AGENT_NAMES, TaskMark } from './TasksView';
+import { TaskMark } from './TasksView';
 
 /** The command that checks the work. Unlike a step of the agent it says whether all of it is right. */
 const CHECKS = { done: RESULTS.passed, failed: RESULTS.failed, refused: RESULTS.cancelled };

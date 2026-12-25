@@ -1,8 +1,10 @@
-import type { Card, CardSource } from '../api/types';
+import type { Agent, Card, CardSource, CardWorker } from '../api/types';
 import type { Translate } from '../i18n';
 import type { Found } from '../lib/boardSearch';
+import { groupKey, NO_MODEL, NOBODY, workersOf, type Grouping } from '../lib/cardGroups';
+import { modelName } from '../lib/modelName';
 import { placeKey, type Place } from '../lib/places';
-import { AGENTS } from './agents';
+import { AGENT_NAMES } from './agents';
 
 export const placeName = (place: Place, t: Translate) => t(placeKey(place));
 
@@ -12,7 +14,7 @@ export function resumeCommand({ agent, talk }: CardSource): string {
 }
 
 /** A conversation without the marks in front of its title. */
-export const talkName = ({ title }: CardSource, t: Translate): string =>
+export const talkName = ({ title }: Pick<CardSource, 'title'>, t: Translate): string =>
   title.replace(/^(\[[^\]]+\]\s*)+/, '') || t('board.untitled');
 
 /** A card for old ticks has no title of its own, only the name of its file. */
@@ -24,7 +26,36 @@ export type Kept = 'file' | 'program' | 'talk';
 
 export const keptIn = ({ origin }: Card): Kept => (origin === 'file' ? 'file' : origin === 'manual' ? 'program' : 'talk');
 
-/** The quiet line below a title, after where the card is kept: its file or agent, and what is left. */
+/** `Claude Code – Opus 5.6 – Fix the login`, as far as it is known. Nothing is guessed. */
+export const workerName = ({ agent, model, title }: { agent: Agent; model?: string | null; title: string }, t: Translate) =>
+  [AGENT_NAMES[agent], model && modelName(model), title && talkName({ title }, t)].filter(Boolean).join(' – ');
+
+/** Who said the words of a source, and with which model. */
+export const sourceName = (card: Card, { agent, talk }: CardSource, t: Translate) =>
+  workerName({ agent, model: card.workers.find((worker) => worker.talk === talk)?.model, title: '' }, t);
+
+/** For everything that opens a conversation. */
+export const sourceOf = ({ agent, talk, title, at }: CardWorker): CardSource => ({ agent, talk: talk ?? '', title, at, quote: '' });
+
+/** Who works on a card. The conversation is left out where the card has its name already. */
+export function cardWho(card: Card, t: Translate): string {
+  const [latest, ...others] = workersOf(card);
+  if (!latest) return '';
+  const isNamed = (card.origin === 'leftover' && !latest.claimed) || talkName(latest, t) === card.title;
+  const name = workerName({ ...latest, title: isNamed ? '' : latest.title }, t);
+  return others.length ? `${name} · ${t('board.who_more', { count: others.length })}` : name;
+}
+
+/** What the cards of a group have in common. */
+export function groupName(card: Card, by: Grouping, t: Translate): string {
+  const key = groupKey(card, by);
+  if (key === NOBODY) return t('board.group_nobody');
+  if (key === NO_MODEL) return t('board.group_no_model');
+  if (by === 'agent') return AGENT_NAMES[key as Agent];
+  return by === 'model' ? modelName(key) : talkName(workersOf(card)[0]!, t);
+}
+
+/** The quiet line below a title, after where the card is kept: its file, and what is left. */
 export function cardLine(card: Card, t: Translate): string {
   if (card.finished.length) return card.title;
   if (card.file) {
@@ -34,10 +65,8 @@ export function cardLine(card: Card, t: Translate): string {
     return [rest, path.slice(path.lastIndexOf('/') + 1)].filter(Boolean).join(' · ');
   }
   if (card.open_steps.length) return t('board.steps_left', { count: card.open_steps.length });
-  if (card.origin === 'manual') return '';
-  // Conversations explain themselves; leftovers say who left them.
-  if (card.origin === 'leftover' && card.reason) return t(`board.reason_${card.reason}`);
-  return [...new Set(card.sources.map((source) => AGENTS[source.agent]))].join(', ');
+  // Leftovers say who left them.
+  return card.origin === 'leftover' && card.reason ? t(`board.reason_${card.reason}`) : '';
 }
 
 /** Why it is in its column. Empty for what the user or a model put there. */

@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use super::claim::Worker;
 use super::likeness::{Likeness, Parts, parts};
 use super::wording::REACHED;
 use super::{Agent, Board, Card, Entry, Stage, Talk, shorten};
@@ -39,6 +40,8 @@ pub struct Shown {
     pub renamed: bool,
     /// Why a model would do it now.
     pub advice: Option<String>,
+    /// The conversations it comes from or was given to, the latest first.
+    pub workers: Vec<Worker>,
 }
 
 /// An earlier card or request that resembles what the user types.
@@ -92,6 +95,7 @@ impl Board {
             own_weight: card.more.weight,
             renamed: card.is_renamed(),
             advice: advice(card),
+            workers: self.workers(card),
         });
         shown.collect()
     }
@@ -196,6 +200,7 @@ mod tests {
     fn finds_earlier_requests_while_typing() {
         let talk = Talk {
             agent: Agent::Codex,
+            model: String::new(),
             id: "t".to_owned(),
             title: "登录".to_owned(),
             requests: vec![Ask {

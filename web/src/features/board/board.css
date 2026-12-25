@@ -81,6 +81,16 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .card-place__row { display: flex; flex-wrap: wrap; gap: var(--p-gap); margin-top: 4px; }
 .card-kept { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
 .card-kept > svg { flex: none; }
+.card-who { display: inline-flex; gap: 4px; align-items: center; max-width: 100%; vertical-align: bottom; }
+.card-who > svg { flex: none; }
+.card-who > span { min-width: 0; overflow-wrap: anywhere; }
+.card-workers { display: grid; gap: var(--p-gap); margin: 0; padding: 0; list-style: none; }
+.card-workers > li { display: flex; flex-wrap: wrap; gap: 6px var(--p-gap); align-items: center; justify-content: space-between; }
+.card-workers__text { display: grid; flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+/* The cards of one agent, model or conversation */
+.card-group { display: grid; gap: 6px; min-width: 0; width: 100%; }
+.card-group + .card-group { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--p-line); }
+.card-group > h3 { margin: 0; font-size: var(--p-small); font-weight: 600; overflow-wrap: anywhere; }
 /* Where a new task goes: the file, the branch, and the very lines */
 .store { display: grid; gap: var(--p-gap); min-width: 0; padding: 12px 14px; border-radius: var(--p-radius); background: var(--p-fill); }
 .store > p { margin: 0; }

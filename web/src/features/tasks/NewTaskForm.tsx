@@ -1,8 +1,8 @@
 import type { Agent, TaskPermission } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { AGENT_NAMES } from '../../logic/agents';
 import type { TasksState } from '../../logic/tasks';
 import { useKit } from '../../parts/kit';
-import { AGENT_NAMES } from './TasksView';
 
 const PERMISSIONS: TaskPermission[] = ['plan', 'manual', 'auto', 'full'];
 

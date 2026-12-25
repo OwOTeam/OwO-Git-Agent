@@ -104,6 +104,7 @@ mod tests {
     fn board(board: &mut Board, title: &str) {
         let talk = Talk {
             agent: Agent::Claude,
+            model: String::new(),
             id: "a".to_owned(),
             title: title.to_owned(),
             requests: vec![Ask {

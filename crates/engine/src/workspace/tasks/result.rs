@@ -138,6 +138,7 @@ impl Workspace {
         if !live.task().state.is_closed() {
             return Err(EngineError::code("task_open"));
         }
+        self.keep_claims(id);
         live.delete()?;
         lock(&self.tasks.live).remove(task);
         Ok(())

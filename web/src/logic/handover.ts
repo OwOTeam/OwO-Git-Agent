@@ -9,7 +9,10 @@ const MOST_LETTERS = 8000;
 
 /** Work that begins somewhere else, such as at a card, and goes to an agent. */
 export interface Handover {
-  text: string;
+  /** For a new task. */
+  text?: string;
+  /** One that is there already, only to be shown. */
+  task?: string;
   /** Moves to "in progress" when the work begins. */
   card?: Card;
 }

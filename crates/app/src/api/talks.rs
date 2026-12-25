@@ -4,6 +4,7 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use owo_git_domain::board::Agent;
+use owo_git_domain::board::claim::Known;
 use owo_git_engine::error::EngineError;
 use owo_git_engine::talks::Source;
 use owo_git_engine::workspace::{Mention, TalkPage};
@@ -20,6 +21,7 @@ pub fn routes() -> Router<App> {
     Router::new()
         .route("/talk-sources", get(sources))
         .route("/projects/{id}/board/mentions", get(search))
+        .route("/projects/{id}/board/talks", get(list))
         .route("/projects/{id}/board/talks/{agent}/{talk}", get(read))
         .route("/projects/{id}/board/talks/{agent}/{talk}/open", post(open))
 }
@@ -34,6 +36,10 @@ struct Part {
 
 async fn sources(State(app): State<App>) -> Reply<Vec<Source>> {
     reply(app.workspace.talk_sources().await?)
+}
+
+async fn list(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Known>> {
+    reply(app.workspace.known_talks(&id)?)
 }
 
 #[derive(Deserialize)]

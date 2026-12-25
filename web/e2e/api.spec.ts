@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { join } from 'node:path';
 import {
   useBranchRules,
+  useClaims,
   useFolders,
   useForecast,
   useHelpers,
@@ -183,6 +184,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const card = board.data.cards.find((item: { origin: string }) => item.origin === 'manual').id;
   await on('put', '/board/cards/{card}', { card }, { title: 'Greet in French', note: 'later', stage: 'planned' });
   await on('get', '/board/lookup', { text: 'greet everybody in German' });
+  await useClaims(on, card);
   await useNames(on, model);
   model.reply = JSON.stringify({ overview: 'o', cards: [{ title: 't', note: 'n', stage: 'doing', conversations: [1], replaces: [1] }] });
   await on('post', '/assist/board', {}, { language: 'en' });

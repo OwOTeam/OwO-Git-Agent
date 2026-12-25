@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::claim::Claim;
 use super::labels::LabelEdit;
 use super::{Board, Card, Finding, Origin, Stage};
 
@@ -21,6 +22,8 @@ pub struct Away {
     pub weight: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub labels: Option<LabelEdit>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub claims: Vec<Claim>,
 }
 
 /// The branches of a project on this computer.
@@ -41,6 +44,7 @@ impl Away {
             found: card.found_stage.unwrap_or(card.stage),
             weight: card.more.weight,
             labels: card.more.labels.clone(),
+            claims: card.more.claims.clone(),
         })
     }
 }
@@ -84,6 +88,7 @@ impl Board {
             let labels = std::mem::take(&mut card.labels);
             card.follow_labels(labels);
             card.more.branch = Some(task.branch);
+            card.more.claims = task.claims;
         }
     }
 }

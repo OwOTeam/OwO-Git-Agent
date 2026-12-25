@@ -33,6 +33,8 @@ export interface NewTask {
   model: string | null;
   text: string;
   check: TaskCheck | null;
+  /** The card of the board that it is about. */
+  card: string | null;
 }
 
 export type TaskStep =

@@ -16,6 +16,7 @@ import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
 import { CardLine } from '../../features/board/CardLine';
 import { CardLabels } from '../../features/board/CardLabels';
 import { MarkWindow } from '../../features/board/CardMarks';
+import { CardGroups, ClaimWindow } from '../../features/board/CardWorkers';
 import { DropNote } from '../../features/board/DropNote';
 import { FindCards } from '../../features/board/FindCards';
 import { CardProgress, PaperChoice } from '../../features/board/Papers';
@@ -80,6 +81,7 @@ export function BoardPane({ project }: { project: Project }) {
       />
       {state.card && <CardPanel key={state.card.id} project={project} card={state.card} state={state} />}
       {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}
+      <ClaimWindow project={project} state={state} />
       <MoveWindow project={project} state={state} />
     </>
   );
@@ -267,13 +269,17 @@ function Cards({ column, state, beside = null, onMenu }: ColumnProps) {
   if (!column.count) return <p className="small muted">{t('board.empty_stage')}</p>;
   return (
     <>
-      <Packed as="ul" className="tickets">
-        {column.cards.map((card) => (
-          <CardFrame key={card.id} className="ticket" card={card} state={state} beside={beside} onMenu={onMenu}>
-            <Ticket card={card} state={state} />
-          </CardFrame>
-        ))}
-      </Packed>
+      <CardGroups cards={column.cards} state={state}>
+        {(cards) => (
+          <Packed as="ul" className="tickets">
+            {cards.map((card) => (
+              <CardFrame key={card.id} className="ticket" card={card} state={state} beside={beside} onMenu={onMenu}>
+                <Ticket card={card} state={state} />
+              </CardFrame>
+            ))}
+          </Packed>
+        )}
+      </CardGroups>
       {column.cards.length < column.count && (
         <Btn small kind="quiet" onClick={column.showAll}>
           {t('board.show_all', { count: column.count })}

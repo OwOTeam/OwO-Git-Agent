@@ -129,7 +129,7 @@ impl Workspace {
     }
 }
 
-fn find_card<'a>(board: &'a mut Board, id: &str) -> Result<&'a mut Card> {
+pub(super) fn find_card<'a>(board: &'a mut Board, id: &str) -> Result<&'a mut Card> {
     let card = board.cards.iter_mut().find(|card| card.id == id);
     card.ok_or_else(|| EngineError::new("unknown_card", id))
 }

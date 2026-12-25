@@ -128,6 +128,7 @@
 | FR-96 | 对话卡片的标题说清是哪件事，带一两行说明；没做完的事写明来自哪个对话，点一下看到原话；用户改过的标题和说明不覆盖 | `domain/board/wording.rs`、`domain/board/heading.rs`、`domain/board/reply.rs`、`domain/board/given.rs`、`lib/talkSpot.ts`、`features/board/CardLine` | `wording.rs`、`heading.rs`、`reply.rs`、`given.rs`、`talkSpot.test`、`titles.spec` |
 | FR-97 | 让 AI 起标题：选卡片，先看发给谁、发多少、大约多少钱，再逐条对照和修改，同意后才换，换了能撤销 | `domain/board/naming.rs`、`workspace/board/names.rs`、`logic/cardNames.ts`、`features/board/Naming` | `naming.rs`、`tests/names.rs`、`naming.spec` |
 | FR-98 | 新任务可以写进项目的待办文件，写之前看到文件、分支和要加的行，可选马上只提交这个文件；本程序里的卡片可以移过去；卡片写明存在哪；写在别的分支上的有提示 | `domain/board/insertion.rs`、`domain/board/writing.rs`、`domain/board/away.rs`、`workspace/lists/`、`logic/storing.ts`、`features/board/Storing`、`features/board/CardPlace` | `insertion.rs`、`writing.rs`、`away.rs`、`tests/lists.rs`、`storing.spec` |
+| FR-99 | 看得出每件事是谁在做：智能体、模型和对话；卡片能指定给某个对话，任务自动认领；按智能体、模型或对话筛选和分组 | `domain/board/claim.rs`、`workspace/board/claims.rs`、`lib/cardGroups.ts`、`lib/modelName.ts`、`logic/cardClaims.ts`、`features/board/CardWorkers` | `claim.rs`、`tests/claims.rs`、`cardGroups.test`、`claims.spec` |
 | FR-105 | 每个标签写明是不是和服务器一致，列出服务器独有的，勾选后一起推送和取回；两边不一样的只说明，不移动 | `domain/remote_tag.rs`、`git/tag.rs`、`workspace/tags.rs`、`api/tags.rs`、`lib/tagSync.ts`、`logic/tags.ts`、`features/TagSync` | `domain/remote_tag.rs`、`tests/tags.rs`、`forecast.rs`、`tagSync.test`、`tag-sync.spec` |
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
@@ -1081,6 +1082,19 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 **被忽略的文件**只在用户选了它以后才读，由 `shelf_of` 单独加进来，不进 `Git::files`。
 
+### 5.60 谁在做（FR-99）
+
+只有一个人用时，“谁在做”指的是哪个对话。写法是“智能体 – 模型 – 对话标题”，例如 `Claude Code – Opus 5.6 – 登录`。
+
+- **模型**取自对话记录里最后一次回答：Claude Code 是消息的 `model`（跳过 `<synthetic>` 和子代理的），Codex 是 `turn_context` 的 `model`。读不到就不写，不猜。`lib/modelName.ts` 只把 `claude-` 开头的编号改成平常的叫法，别家的照原样显示。
+- **来自对话的卡片**属于它的来源。同一件事有几个对话时都列在卡片详情里，最近的在前；卡片上写最近的一个，后面加“另外 N 个对话”。对话标题和卡片标题相同时不重复写。
+- **认领**（`CardMore.claims`）：自己记的、来自文件的和“没做完的事”可以指定给一个或几个对话，也能取消，两样都能撤销。来自对话的卡片不能再指定，旧事合成的卡片也不能。“没做完的事”指定以后，写的是接手的对话，不是提到它的那个。
+- **交给智能体的任务**从卡片开始时自动认领（`NewTask.card`）。智能体开始以后才知道对话编号，`follow_tasks` 每次读看板时补上。删除任务以后，认领留下，改为指向那个对话。
+- **保留**：认领记着指定时的标题和模型，对话读不到了也显示得出来。和标签一样，重新读取、从程序移到文件、换分支再回来都还在（5.54、5.59）。
+- **能选的对话**是上次读取时的（`BoardMore.talks`），`GET /board/talks` 不重新读取。没有允许读取时没有可选的，窗口里可以去允许。
+
+**分组**（`lib/cardGroups.ts`）在每一栏里按智能体、模型或对话分段，每个项目记住上次的选择（浏览器里的 `owo-board-groups:<项目>`）。各栏里组的先后一致，还没有人做的排在最后。分组只改变看法，不改用户的顺序；拖动和 `Alt+↑`、`Alt+↓` 只在同一组里排。查找栏多了“模型”条件，智能体和对话的条件也认认领。
+
 ### 5.69 标签和服务器的比较（FR-105）
 
 - **一个名称一行**，状态由 `lib/tagSync.ts` 的 `compareTags` 判断：
@@ -1339,7 +1353,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `bin/git` | 指向本程序的替身，只给任务里的智能体用 |
 | `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。结构停在 0.1.0，见 ADR-0033。从列表移除项目后保留 |
-| `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、规则给的标题和说明、写在别的分支上的任务、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |
+| `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、规则给的标题和说明、写在别的分支上的任务、指定给了哪些对话、上次读到的对话的标题和模型、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过。没有版本号，读取时忽略不认识的字段 |

@@ -168,6 +168,7 @@ mod tests {
     fn talk(id: &str, title: &str, requests: Vec<Ask>) -> Talk {
         Talk {
             agent: Agent::Claude,
+            model: String::new(),
             id: id.to_owned(),
             title: title.to_owned(),
             updated_at: requests.last().unwrap_or(&ask("01", "", "")).at.clone(),

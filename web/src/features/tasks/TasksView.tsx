@@ -2,6 +2,7 @@ import { Bot, CircleStop, Eye, MessageCircleQuestion, Plus, Undo2 } from 'lucide
 import { useCallback } from 'react';
 import type { Project, TaskState } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { AGENT_NAMES } from '../../logic/agents';
 import { isActive, useTasks } from '../../logic/tasks';
 import { useKit } from '../../parts/kit';
 import { RESULTS, type Look } from '../../parts/results';
@@ -24,8 +25,6 @@ export function TaskMark({ state }: { state: TaskState }) {
   const { Tag } = useKit();
   return <Tag {...LOOKS[state]}>{t(`task.state_${state}`)}</Tag>;
 }
-
-export const AGENT_NAMES = { claude: 'Claude Code', codex: 'Codex' } as const;
 
 /** Work for Claude Code and Codex: on the left all tasks, on the right one. */
 export function TasksView({ project, onChanged }: { project: Project; onChanged: () => Promise<void> }) {

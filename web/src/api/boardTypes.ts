@@ -19,6 +19,31 @@ export interface CardSource {
   quote: string;
 }
 
+/** A conversation that a card comes from or was given to. */
+export interface CardWorker {
+  agent: Agent;
+  /** `null` until the agent has begun it. */
+  talk: string | null;
+  /** The task of this program that it belongs to. */
+  task: string | null;
+  title: string;
+  /** `null` if the conversation does not say. */
+  model: string | null;
+  at: string;
+  /** The card was given to it, so that can be taken back. */
+  claimed: boolean;
+}
+
+/** A conversation of the project, as it was last read. */
+export interface KnownTalk {
+  agent: Agent;
+  talk: string;
+  title: string;
+  /** Missing if the conversation does not say. */
+  model?: string;
+  at: string;
+}
+
 export interface Card {
   id: string;
   title: string;
@@ -50,6 +75,8 @@ export interface Card {
   renamed: boolean;
   /** Why a model would do it at this point. */
   advice: string | null;
+  /** The latest first. */
+  workers: CardWorker[];
 }
 
 /** What writing labels into the file of a card changes. */

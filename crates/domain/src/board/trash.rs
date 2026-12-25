@@ -199,6 +199,7 @@ mod tests {
         };
         Talk {
             agent: Agent::Claude,
+            model: String::new(),
             id: id.to_owned(),
             title: String::new(),
             requests: vec![ask],

@@ -31,10 +31,12 @@ use crate::git::{Git, LogQuery};
 use crate::store::Home;
 use crate::talks::Library;
 
+mod claims;
 mod files;
 mod names;
 mod trash;
 
+pub use claims::ClaimWish;
 use files::{read_board, write_board};
 pub use names::NamingCost;
 pub use trash::{RemovedTalks, SeenTalk};
@@ -149,7 +151,9 @@ impl Workspace {
     pub fn board(&self, id: &str) -> Result<BoardView> {
         let project = PathBuf::from(self.project(id)?.path);
         let file = self.board_file(id)?;
-        Ok(BoardView::new(&self.load_board(id)?, &project, &file))
+        let mut board = self.load_board(id)?;
+        self.follow_tasks(id, &mut board);
+        Ok(BoardView::new(&board, &project, &file))
     }
 
     /// Reads the conversations about a project and its plans, and brings the
@@ -209,6 +213,9 @@ impl Workspace {
             board.files = choices;
             board.shelf = shelf;
             board.more.trash = trash;
+            if decided {
+                board.know(&talks);
+            }
             board.leave(&findings.open, &branches);
             board.merge(findings, decided.then_some(talks.len()), &rfc3339(seconds));
             board.come_back(&rfc3339(seconds));
@@ -293,6 +300,7 @@ impl Workspace {
         let before = read_board(file)?;
         let mut board = before.clone();
         change(&mut board)?;
+        self.follow_tasks(id, &mut board);
         if board != before {
             write_board(file, &board)?;
         }

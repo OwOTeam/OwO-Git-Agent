@@ -136,7 +136,8 @@ impl Card {
 
     /// Whether the user did something to it that would be lost with the card.
     pub(super) fn is_kept(&self) -> bool {
-        self.edited || self.more.labels.is_some() || self.more.weight.is_some()
+        let more = &self.more;
+        self.edited || more.labels.is_some() || more.weight.is_some() || !more.claims.is_empty()
     }
 }
 

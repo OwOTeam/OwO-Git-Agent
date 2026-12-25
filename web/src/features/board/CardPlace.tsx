@@ -2,9 +2,8 @@ import { Copy, FileText, FolderInput, FolderOpen, HardDrive, MessageSquare } fro
 import { api } from '../../api/client';
 import type { Card } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENTS } from '../../logic/agents';
 import type { BoardState } from '../../logic/board';
-import { keptIn, talkName, type Kept } from '../../logic/cardWords';
+import { keptIn, workerName, type Kept } from '../../logic/cardWords';
 import { useCopy } from '../../logic/copy';
 import { useAction } from '../../logic/shell';
 import { canMove } from '../../logic/storing';
@@ -34,14 +33,15 @@ export function CardPlace({ card, state, onLeave }: { card: Card; state: BoardSt
   const kept = keptIn(card);
   if (kept === 'file') return <CardFile card={card} onLeave={onLeave} />;
   if (kept === 'program') return <InProgram card={card} state={state} onLeave={onLeave} />;
-  const talks = [...new Map(card.sources.map((source) => [source.talk, source])).values()];
   return (
     <div className="card-place">
-      {talks.slice(0, 3).map((source) => (
-        <strong key={source.talk} className="break-anywhere">
-          {t('board.kept_talk_of', { agent: AGENTS[source.agent], title: talkName(source, t) })}
-        </strong>
-      ))}
+      {card.workers
+        .filter((worker) => !worker.claimed)
+        .map((worker) => (
+          <strong key={worker.talk} className="break-anywhere">
+            {workerName(worker, t)}
+          </strong>
+        ))}
       <span className={names.muted}>{t('board.kept_talk_text')}</span>
     </div>
   );

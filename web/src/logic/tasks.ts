@@ -14,7 +14,7 @@ import { useAction, useShell } from './shell';
 export const isActive = (state: TaskState) => state === 'working' || state === 'asking';
 export const isClosed = (state: TaskState) => state === 'accepted' || state === 'discarded';
 
-type Choice = Omit<NewTask, 'text' | 'check'>;
+type Choice = Omit<NewTask, 'text' | 'check' | 'card'>;
 
 /**
  * What was chosen last in a project. Pushing, and an agent that asks for
@@ -49,7 +49,12 @@ export function useTasks(project: Project) {
   const take = useCallback(() => {
     const handover = takeHandover(project.id);
     if (!handover) return;
-    setDraft({ text: handover.text, card: handover.card ?? null });
+    if (handover.task) {
+      choose(handover.task);
+      setWriting(false);
+      return;
+    }
+    setDraft({ text: handover.text ?? '', card: handover.card ?? null });
     setWriting(true);
   }, [project.id, setDraft]);
   useEffect(take, [take]);
@@ -60,7 +65,7 @@ export function useTasks(project: Project) {
     run('begin', async () => {
       if (lacksCheck) return;
       const wanted = checks && check.command.trim() ? check : null;
-      const task = await permit(project, () => api.post<Task>(base, { ...choice, text, check: wanted }));
+      const task = await permit(project, () => api.post<Task>(base, { ...choice, text, check: wanted, card: draft.card?.id ?? null }));
       if (!task) return;
       // From here on it exists. What follows can fail, but nobody should have a
       // reason to start it a second time.

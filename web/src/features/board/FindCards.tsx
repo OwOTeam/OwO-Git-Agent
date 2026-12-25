@@ -3,9 +3,10 @@ import { useId, useState, type KeyboardEvent } from 'react';
 import type { BoardRule } from '../../api/types';
 import { useI18n, type Translate } from '../../i18n';
 import { STATES, type Condition, type State } from '../../lib/boardSearch';
+import { GROUPINGS, type Grouping } from '../../lib/cardGroups';
 import { STAGES, type Place } from '../../lib/places';
 import { shortcut } from '../../lib/platform';
-import { AGENTS } from '../../logic/agents';
+import { AGENT_NAMES } from '../../logic/agents';
 import type { BoardState } from '../../logic/board';
 import { placeName } from '../../logic/cardWords';
 import { useKit } from '../../parts/kit';
@@ -18,7 +19,7 @@ const PLACES: string[] = ['unsorted', ...STAGES, 'archived', 'dropped'];
 function nameOf({ kind, value }: Condition, t: Translate): string {
   if (kind === 'stage' && PLACES.includes(value)) return placeName(value as Place, t);
   if (kind === 'state' && STATES.includes(value as State)) return t(`board.state_${value}`);
-  if (kind === 'agent' && value in AGENTS) return AGENTS[value as keyof typeof AGENTS];
+  if (kind === 'agent' && value in AGENT_NAMES) return AGENT_NAMES[value as keyof typeof AGENT_NAMES];
   return value;
 }
 
@@ -118,6 +119,16 @@ export function FindCards({ state }: { state: BoardState }) {
             {order.rules.map((rule) => (
               <option key={rule} value={rule}>
                 {t(`board.order_${rule}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="finder__order">
+          <span className={names.muted}>{t('board.group')}</span>
+          <select className={names.input} value={order.grouping} onChange={(event) => order.group(event.target.value as Grouping)}>
+            {GROUPINGS.map((by) => (
+              <option key={by} value={by}>
+                {t(`board.group_${by}`)}
               </option>
             ))}
           </select>

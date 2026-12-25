@@ -71,11 +71,14 @@ struct Payload {
     /// Of a tool, the same in a copy of the conversation.
     call_id: Option<String>,
     codex_error_info: Value,
+    /// Of a turn.
+    model: Option<String>,
 }
 
 fn is_useful(line: &str) -> bool {
     [
         "\"session_meta\"",
+        "\"turn_context\"",
         "\"role\":\"user\"",
         "\"role\":\"assistant\"",
         "\"task_complete\"",
@@ -142,12 +145,17 @@ struct Reader {
     /// The latest words of the agent, in case the turn ends without them.
     words: String,
     updated_at: String,
+    model: String,
     course: Course,
 }
 
 impl Reader {
     fn take(&mut self, line: Line) {
         let payload = line.payload;
+        if line.kind == "turn_context" {
+            self.model = payload.model.unwrap_or_default();
+            return;
+        }
         if line.timestamp > self.updated_at {
             self.updated_at.clone_from(&line.timestamp);
         }
@@ -211,6 +219,7 @@ impl Reader {
             agent: Agent::Codex,
             id: self.id,
             title,
+            model: self.model,
             requests: self.requests,
             offers: Vec::new(),
             updated_at: self.updated_at,

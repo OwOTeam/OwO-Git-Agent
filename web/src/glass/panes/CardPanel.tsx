@@ -2,13 +2,13 @@ import { MessageSquare, Trash2 } from 'lucide-react';
 import { useId } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENTS } from '../../logic/agents';
 import { placesFor, type Place } from '../../lib/places';
 import { useCard, type BoardState } from '../../logic/board';
-import { cardReason, cardTitle, placeName } from '../../logic/cardWords';
+import { cardReason, cardTitle, placeName, sourceName } from '../../logic/cardWords';
 import { useOpenTalk } from '../../logic/talk';
 import { CardPlace } from '../../features/board/CardPlace';
 import { LabelField, WeightField } from '../../features/board/CardMarks';
+import { CardWorkers, hasWorkers } from '../../features/board/CardWorkers';
 import { Finished } from '../../features/board/Finished';
 import { Btn, Field } from '../kit';
 import { Window } from '../Window';
@@ -93,6 +93,12 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
           <h3>{t('board.kept')}</h3>
           <CardPlace card={card} state={state} onLeave={close} />
         </section>
+        {hasWorkers(card) && (
+          <section className="card">
+            <h3>{t('board.who')}</h3>
+            <CardWorkers project={project} card={card} state={state} />
+          </section>
+        )}
         {card.open_steps.length > 0 && (
           <section className="card">
             <h3>{t('board.open_steps')}</h3>
@@ -112,7 +118,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
                   <div>
                     <strong>{source.title || t('board.untitled')}</strong>
                     <span className="small muted">
-                      {AGENTS[source.agent]} · {dateTime(source.at)}
+                      {sourceName(card, source, t)} · {dateTime(source.at)}
                     </span>
                     <p className="prose">{source.quote}</p>
                   </div>

@@ -5,7 +5,7 @@ use axum::extract::{Path, State};
 use axum::routing::{post, put};
 use owo_git_domain::board::Stage;
 use owo_git_domain::board::order::Beside;
-use owo_git_engine::workspace::{BoardView, LabelChange};
+use owo_git_engine::workspace::{BoardView, ClaimWish, LabelChange};
 use serde::Deserialize;
 
 use super::{App, Json, Reply, reply};
@@ -25,6 +25,7 @@ pub fn routes() -> Router<App> {
         )
         .route("/projects/{id}/board/cards/{card}/weight", put(weigh))
         .route("/projects/{id}/board/cards/{card}/place", put(place))
+        .route("/projects/{id}/board/cards/{card}/claim", put(claim))
 }
 
 #[derive(Deserialize)]
@@ -172,4 +173,12 @@ async fn place(
     let beside = before.or(body.after.as_deref().map(Beside::After));
     let column = (body.stage, body.unsorted);
     reply(app.workspace.place_card(&id, &card, column, beside)?)
+}
+
+async fn claim(
+    State(app): State<App>,
+    Path((id, card)): Path<(String, String)>,
+    Json(wish): Json<ClaimWish>,
+) -> Reply<BoardView> {
+    reply(app.workspace.claim_card(&id, &card, &wish)?)
 }

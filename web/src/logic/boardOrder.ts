@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../api/client';
-import type { Board, BoardRule, Card } from '../api/types';
+import type { Board, BoardRule, Card, Project } from '../api/types';
 import { useI18n } from '../i18n';
+import { groupKey, GROUPINGS, inGroups, type Grouping } from '../lib/cardGroups';
 import { stepFrom, type Beside } from '../lib/dropPlace';
-import { placeOf } from '../lib/places';
+import { placeOf, type Place } from '../lib/places';
 import { cardTitle } from './cardWords';
 import { useShell, type Notice } from './shell';
 
@@ -15,14 +16,22 @@ export interface Changes {
   undo: (action: () => Promise<Board>) => Notice['action'];
 }
 
+const GROUPED = 'owo-board-groups:';
+
 const RULES: BoardRule[] = ['mine', 'weight', 'suggested', 'recent', 'first'];
 
-/** In which order the cards stand, and moving one by hand. */
-export function useBoardOrder({ base, board, change, undo }: Changes, shown: Card[]) {
+/** In which order and which groups the cards stand, and moving one by hand. */
+export function useBoardOrder(project: Project, { base, board, change, undo }: Changes, found: Card[]) {
   const { t } = useI18n();
   const { notify } = useShell();
   /** Read aloud after a step with the keyboard, because nothing else says it. */
   const [said, setSaid] = useState('');
+  const [grouping, setGrouping] = useState<Grouping>(() => {
+    const last = localStorage.getItem(GROUPED + project.id);
+    return GROUPINGS.find((one) => one === last) ?? 'none';
+  });
+  /** All cards that can be seen, as they stand. */
+  const shown = useMemo(() => inGroups(found, grouping), [found, grouping]);
   const rule = board?.order.rule ?? 'weight';
   const send = (next: BoardRule, mine: string[] | null = null) => api.put<Board>(`${base}/order`, { rule: next, mine });
 
@@ -39,12 +48,19 @@ export function useBoardOrder({ base, board, change, undo }: Changes, shown: Car
       action: undo(() => send(before.rule, before.mine)),
     });
   };
-  /** The cards around it that can be seen, in their order. */
-  const around = (card: Card) => shown.filter((other) => placeOf(other) === placeOf(card));
+  /** The cards that can stand next to it in a column: those of its group, in their order. */
+  const around = (card: Card, place: Place = placeOf(card)) =>
+    shown.filter((other) => placeOf(other) === place && groupKey(other, grouping) === groupKey(card, grouping));
   const stepOf = (card: Card, by: 1 | -1) =>
     card.stage === 'archived' || card.stage === 'dropped' ? null : stepFrom(around(card).map(({ id }) => id), card.id, by);
 
   return {
+    shown,
+    grouping,
+    group: (by: Grouping) => {
+      localStorage.setItem(GROUPED + project.id, by);
+      setGrouping(by);
+    },
     rule,
     rules: RULES.filter((one) => one !== 'suggested' || board?.order.suggested_at),
     choose: (next: BoardRule) => void change('order', () => send(next)),

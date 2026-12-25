@@ -39,6 +39,7 @@ async fn begin_in(line: &str, tree: bool) -> Fixture {
     entry.agent_policy = AgentPolicy::Allow;
     let project = workspace.update(entry).unwrap().id;
     let new = NewTask {
+        card: None,
         agent: Agent::Codex,
         permission: Permission::Manual,
         tree,

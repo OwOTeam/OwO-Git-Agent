@@ -184,6 +184,7 @@ mod tests {
     fn talk(id: &str, day: &str, text: &str) -> Talk {
         Talk {
             agent: Agent::Claude,
+            model: String::new(),
             id: id.to_owned(),
             title: format!("Talk {id}"),
             requests: vec![Ask {

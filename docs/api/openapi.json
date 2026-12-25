@@ -6437,6 +6437,40 @@
     }
    }
   },
+  "/projects/{id}/board/talks": {
+   "get": {
+    "summary": "The conversations of the last scan, the latest first",
+    "operationId": "getProjectsIdBoardTalks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/KnownTalk"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/cards": {
    "post": {
     "summary": "Write down a card",
@@ -6864,6 +6898,86 @@
           "minimum": 0,
           "maximum": 3,
           "description": "null follows the exclamation marks again"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/cards/{card}/claim": {
+   "put": {
+    "summary": "Give a card to a conversation or a task, or take it back",
+    "operationId": "putProjectsIdBoardCardsCardClaim",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "card",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "agent",
+         "claimed"
+        ],
+        "properties": {
+         "agent": {
+          "type": "string",
+          "enum": [
+           "claude",
+           "codex"
+          ]
+         },
+         "talk": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "A conversation that the last scan found"
+         },
+         "task": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Counts more than the conversation"
+         },
+         "claimed": {
+          "type": "boolean"
          }
         }
        }
@@ -17511,7 +17625,8 @@
      "weight",
      "own_weight",
      "renamed",
-     "advice"
+     "advice",
+     "workers"
     ],
     "properties": {
      "id": {
@@ -17722,6 +17837,100 @@
        "null"
       ],
       "description": "Why a model would do it at this point"
+     },
+     "workers": {
+      "type": "array",
+      "description": "The latest first",
+      "items": {
+       "$ref": "#/components/schemas/CardWorker"
+      }
+     }
+    }
+   },
+   "CardWorker": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A conversation that a card comes from or was given to",
+    "required": [
+     "agent",
+     "talk",
+     "task",
+     "title",
+     "model",
+     "at",
+     "claimed"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "talk": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Id of the conversation; null until the agent has begun it"
+     },
+     "task": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The task of this program that it belongs to"
+     },
+     "title": {
+      "type": "string"
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The model that answered last; null if the conversation does not say"
+     },
+     "at": {
+      "type": "string"
+     },
+     "claimed": {
+      "type": "boolean",
+      "description": "The card was given to it, so that can be taken back"
+     }
+    }
+   },
+   "KnownTalk": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A conversation of the project, as the last scan saw it",
+    "required": [
+     "agent",
+     "talk",
+     "title",
+     "at"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "talk": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string",
+      "description": "The model that answered last; missing if the conversation does not say"
+     },
+     "at": {
+      "type": "string"
      }
     }
    },
@@ -20759,6 +20968,13 @@
         "type": "null"
        }
       ]
+     },
+     "card": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The card of the board that it is about; it belongs to the task from then on"
      }
     }
    },

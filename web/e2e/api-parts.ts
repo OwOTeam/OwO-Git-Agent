@@ -391,3 +391,14 @@ export async function useLists(on: On, repo: Repo) {
   const gone = await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: false });
   expect(gone.status).toBeGreaterThanOrEqual(400);
 }
+
+/** Who works on a card: a conversation that was read, and nobody else. */
+export async function useClaims(on: On, card: string) {
+  const [known] = (await on('get', '/board/talks')).data;
+  expect(known).toMatchObject({ agent: 'claude', talk: 'a', title: '[WIP] Greeting' });
+  const claim = (talk: string, claimed: boolean) => on('put', '/board/cards/{card}/claim', { card }, { agent: 'claude', talk, claimed });
+  const workers = (board: { cards: { id: string; workers: unknown[] }[] }) => board.cards.find(({ id }) => id === card)!.workers;
+  expect(workers((await claim('a', true)).data)).toMatchObject([{ talk: 'a', model: null, claimed: true }]);
+  expect((await claim('x', true)).data).toMatchObject({ code: '20451_unknown_talk' });
+  expect(workers((await claim('a', false)).data)).toEqual([]);
+}

@@ -180,6 +180,7 @@ mod tests {
     fn talk(id: &str, title: &str, reply: &str) -> Talk {
         Talk {
             agent: Agent::Claude,
+            model: String::new(),
             id: id.to_owned(),
             title: title.to_owned(),
             requests: vec![Ask {

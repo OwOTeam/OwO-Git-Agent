@@ -21,13 +21,22 @@ const card = (id: string, part: Partial<Card>) =>
     alike: null,
     news: false,
     finished: [],
+    workers: [],
     ...part,
   }) as unknown as Card;
 
-const source = (title: string, agent: 'claude' | 'codex' = 'claude') => ({ agent, talk: `id of ${title}`, title, at: '', quote: '' });
+const worker = (title: string, agent: 'claude' | 'codex' = 'claude', model: string | null = null) => ({
+  agent,
+  talk: `id of ${title}`,
+  task: null,
+  title,
+  model,
+  at: '',
+  claimed: false,
+});
 const CARDS = [
-  card('Sign-in', { labels: ['!!backend', 'api'], stage: 'doing', reason: 'waiting', sources: [source('Accounts')] }),
-  card('用户列表', { note: '按最后登录排序', labels: ['api'], stage: 'done', sources: [source('列表', 'codex')] }),
+  card('Sign-in', { labels: ['!!backend', 'api'], stage: 'doing', reason: 'waiting', workers: [worker('Accounts', 'claude', 'claude-opus-5-6')] }),
+  card('用户列表', { note: '按最后登录排序', labels: ['api'], stage: 'done', workers: [worker('列表', 'codex')] }),
   card('Export', { file: { path: 'docs/TODO.md', line: 3, done: 0, all: 0 }, open_steps: ['Choose the columns'], origin: 'file' }),
   card('Old', { stage: 'archived', news: true }),
 ];
@@ -66,6 +75,9 @@ describe('the search of the board', () => {
     expect(find('file:todo.md')).toEqual(['Export']);
     expect(find('state:waiting')).toEqual(['Sign-in']);
     expect(find('state:news')).toEqual(['Old']);
+    expect(find('model:"opus 5.6"')).toEqual(['Sign-in']);
+    expect(find('model:claude-opus')).toEqual(['Sign-in']);
+    expect(find('talk:列表')).toEqual(['用户列表']);
   });
 
   it('proposes what is there', () => {
@@ -73,6 +85,8 @@ describe('the search of the board', () => {
     expect(propose(CARDS, 'x label:b', []).map((one) => one.value)).toEqual(['backend']);
     expect(propose(CARDS, '完', []).map((one) => one.value)).toEqual(['done']);
     expect(propose(CARDS, 'label:', [{ kind: 'label', value: 'API' }]).map((one) => one.value)).toEqual(['backend']);
+    expect(propose(CARDS, 'model:', [])).toEqual([{ kind: 'model', value: 'Opus 5.6', count: 1 }]);
+    expect(propose(CARDS, 'talk:acc', []).map((one) => one.value)).toEqual(['Accounts']);
     expect(withoutLast('sign label:b')).toBe('sign ');
   });
 

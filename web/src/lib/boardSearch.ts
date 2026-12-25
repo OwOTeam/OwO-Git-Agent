@@ -1,10 +1,11 @@
 import type { Card } from '../api/types';
 import { LANGUAGES, translate } from '../i18n';
 import { readCardLabel, sameLabel } from './cardLabels';
+import { modelName } from './modelName';
 import { placeKey, placeOf, type Place } from './places';
 
 /** What a search can be narrowed to. Written in English, like the marks in titles: `label:api`. */
-export const KINDS = ['label', 'agent', 'file', 'stage', 'state', 'talk'] as const;
+export const KINDS = ['label', 'agent', 'model', 'file', 'stage', 'state', 'talk'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface Condition {
@@ -72,7 +73,9 @@ export function meets(card: Card, { kind, value }: Condition): boolean {
     case 'label':
       return card.labels.some((label) => sameLabel(label, value));
     case 'agent':
-      return card.sources.some((source) => source.agent.startsWith(wanted));
+      return card.workers.some((worker) => worker.agent.startsWith(wanted));
+    case 'model':
+      return card.workers.some(({ model }) => model && plain(`${model}\n${modelName(model)}`).includes(wanted));
     case 'file':
       return card.file !== null && plain(card.file.path).includes(wanted);
     case 'stage':
@@ -80,7 +83,7 @@ export function meets(card: Card, { kind, value }: Condition): boolean {
     case 'state':
       return statesOf(card).some((state) => state === wanted);
     case 'talk':
-      return card.sources.some((source) => source.talk === value || plain(source.title).includes(wanted));
+      return card.workers.some((worker) => worker.talk === value || plain(worker.title).includes(wanted));
   }
 }
 
@@ -118,7 +121,7 @@ export function search(cards: Card[], { words, conditions }: Query, more: More):
     const hidden: [Spot, string][] = [
       ...card.open_steps.map((step): [Spot, string] => ['step', step]),
       ...card.finished.map((entry): [Spot, string] => ['finished', [entry.title, entry.note].filter(Boolean).join(': ')]),
-      ...card.sources.map((source): [Spot, string] => ['talk', source.title]),
+      ...card.workers.map((worker): [Spot, string] => ['talk', worker.title]),
       ['file', card.file?.path ?? ''],
       ['reason', more.reason(card)],
     ];
@@ -152,7 +155,9 @@ export function propose(cards: Card[], typed: string, used: Condition[]): Propos
   };
   for (const card of cards) {
     for (const label of card.labels) count('label', readCardLabel(label).name);
-    for (const agent of new Set(card.sources.map((source) => source.agent))) count('agent', agent);
+    for (const agent of new Set(card.workers.map((worker) => worker.agent))) count('agent', agent);
+    for (const model of new Set(card.workers.flatMap(({ model }) => (model ? [modelName(model)] : [])))) count('model', model);
+    for (const title of new Set(card.workers.map((worker) => worker.title))) if (title) count('talk', title);
     if (card.file) count('file', card.file.path.slice(card.file.path.lastIndexOf('/') + 1));
     count('stage', placeOf(card));
     for (const state of statesOf(card)) count('state', state);

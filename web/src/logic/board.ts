@@ -10,6 +10,7 @@ import { useResource } from '../lib/useResource';
 import { useFinder } from './boardFinder';
 import { useBoardOrder } from './boardOrder';
 import { useBoardTrash } from './boardTrash';
+import { useCardClaims } from './cardClaims';
 import { useCardMarks } from './cardMarks';
 import { useCardNames } from './cardNames';
 import { cardTitle, hasOpenBox } from './cardWords';
@@ -122,14 +123,16 @@ export function useBoard(project: Project) {
 
   const finder = useFinder(project, board?.cards ?? NONE);
   const { found } = finder;
-  const shown = useMemo(() => {
+  const matching = useMemo(() => {
     const cards = board?.cards ?? NONE;
     return found ? cards.filter((card) => found.has(card.id)) : cards;
   }, [board, found]);
   const changes = { base, board: board ?? null, change, undo };
-  const order = useBoardOrder(changes, shown);
+  const order = useBoardOrder(project, changes, matching);
+  const { shown } = order;
   const marks = useCardMarks(project, changes);
   const names = useCardNames(changes);
+  const claims = useCardClaims(project, changes);
   const talk = useOpenTalk(project);
   const trash = useBoardTrash(changes, finder, talk.read);
   const storing = useStoring(project, changes, typed, target);
@@ -298,6 +301,7 @@ export function useBoard(project: Project) {
     finder,
     trash,
     names,
+    claims,
     storing,
     /** Opens the conversation at the words a card is based on. */
     readWords: (source: CardSource) => talk.read(source, true),

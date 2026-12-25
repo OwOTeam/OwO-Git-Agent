@@ -145,6 +145,9 @@ impl Board {
         let both: Vec<String> = card.labels.iter().chain(&old.labels).cloned().collect();
         card.set_labels(&both);
         card.more.weight = old.more.weight.or(card.more.weight);
+        for claim in old.more.claims {
+            card.claim(claim);
+        }
         card.merged_into = card.merged_into.take().or(old.merged_into);
         if self.more.mine.contains(&old.id) {
             self.more.mine.retain(|other| *other != id);

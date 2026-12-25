@@ -14,7 +14,7 @@ import {
 } from '../lib/boardSearch';
 import { hasCommandKey } from '../lib/platform';
 import { windowIsOpen } from '../lib/windows';
-import { cardLine, cardReason } from './cardWords';
+import { cardLine, cardReason, cardWho } from './cardWords';
 import { useShell } from './shell';
 
 /**
@@ -59,7 +59,7 @@ export function useFinder(project: Project, cards: Card[]) {
   const found = useMemo(() => {
     if (!active) return null;
     const content = new Map(answered?.map(({ card, quote }) => [card, quote]));
-    const hits = search(cards, query, { line: (card) => cardLine(card, t), reason: (card) => cardReason(card, t), content });
+    const hits = search(cards, query, { line: (card) => `${cardLine(card, t)}\n${cardWho(card, t)}`, reason: (card) => cardReason(card, t), content });
     return new Map<string, Found>(hits.map((hit) => [hit.card.id, hit]));
   }, [cards, query, active, answered, t]);
 

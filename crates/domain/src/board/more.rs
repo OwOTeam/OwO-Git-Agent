@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Entry;
 use super::away::Away;
+use super::claim::{Claim, Known};
 use super::labels::LabelEdit;
 use super::order::{Rule, Suggestion};
 use super::trash::Trashed;
@@ -40,6 +41,9 @@ pub struct CardMore {
     /// The branch on which this program wrote it into its file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+    /// Conversations it was given to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub claims: Vec<Claim>,
 }
 
 /// About the board as a whole.
@@ -65,6 +69,9 @@ pub struct BoardMore {
     /// Tasks that this program wrote into files of other branches.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub away: Vec<Away>,
+    /// The conversations of the last scan, the latest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub talks: Vec<Known>,
 }
 
 /// Keeps empty things out of the file.

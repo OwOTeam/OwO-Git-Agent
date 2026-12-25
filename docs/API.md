@@ -302,7 +302,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
+| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
 | `GET`、`DELETE /projects/{id}/tasks/{task}` | 一个任务和它的全部过程，运行时每秒读一次；从列表删除已结束的 |
 | `POST …/{task}/say`、`…/stop` | 接着说；停止 |
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求。没等到回答任务就结束的，`allowed` 是 `false`，`unanswered` 是 `true` |
@@ -323,11 +323,13 @@
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup`、`/mentions`、名为 `preview` 的、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, kept_in }`，卡片按 `order.rule` 排好。
+除 `/lookup`、`/mentions`、`/talks`、名为 `preview` 的、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, kept_in }`，卡片按 `order.rule` 排好。
 
 `labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
 
 `trash` 是分拣出去的对话：`[{ agent, talk, title, opening, cause, newer?, at, bytes }]`。`cause` 是 `limit`、`login`、`failed`、`interrupted`、`command`、`unanswered` 或 `copy`；只有 `copy` 带 `newer`，它是取代这个对话的编号。
+
+`workers` 是谁在做这张卡片，最近的在前：`[{ agent, talk, task, title, model, at, claimed }]`。`claimed` 为真表示是指定的，可以取消；`task` 是本程序里的任务；`talk` 在智能体开始之前为 `null`；`model` 读不到时为 `null`。
 
 `away` 是写在别的分支上的任务：`[{ branch, path, count }]`，它们现在不在 `cards` 里。`kept_in` 是本程序保存看板的文件。
 
@@ -343,6 +345,7 @@
 | `PUT /cards/{card}/labels` | `{ labels, line? }`，换掉全部标签，最多四个有效。不带 `line` 时只记在看板里，重新读取后还在；带上时写进文件里那一行，`line` 是用户看到的原文，对不上就返回 `file_changed`，文件不变 |
 | `POST /cards/{card}/labels/preview` | `{ labels }`，写进文件会改什么：`{ path, line, old, new, card }`，`card` 是写入后卡片的新编号。计划文件改的是大标题；没有地方可写时返回 `file_changed` |
 | `PUT /cards/{card}/weight` | `{ weight }`，0 到 3，`null` 表示按标记算 |
+| `PUT /cards/{card}/claim` | `{ agent, talk?, task?, claimed }`，把卡片指定给一个对话或任务，或者取消。带 `task` 时以它为准。对话不在上次读取的里面时返回 `unknown_talk`；来自对话的卡片和旧事合成的卡片返回 `bad_request` |
 | `PUT /cards/{card}/place` | `{ stage, unsorted?, before?, after? }`，放进一栏，并排在另一张卡片的上面或下面。带 `before` 或 `after` 时，看板从此按用户的顺序显示 |
 | `PUT /order` | `{ rule, mine? }`，选排序规则；带 `mine` 时换掉用户自己的顺序 |
 | `POST /names/preview` | `{ cards, language }` → `{ provider, model, local, plan, cards, characters, cost }`：让模型起标题会发送什么、大约多少钱，不发送任何内容。`cost` 为 `null` 表示价格未知 |
@@ -355,6 +358,7 @@
 | `POST /trash/delete` | `{ talks: [{ talk, bytes }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，和现在的对不上就不删 |
 | `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
 | `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |
+| `GET /talks` | 上次读取时这个项目有哪些对话，最近的在前：`[{ agent, talk, title, model?, at }]`。不重新读取 |
 | `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话 |
 | `POST /talks/{agent}/{talk}/open` | 在 Claude 应用里打开，仅限 `claude` |
 

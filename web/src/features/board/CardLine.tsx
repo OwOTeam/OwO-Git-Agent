@@ -5,11 +5,12 @@ import { cardLine, cardReason, talkName } from '../../logic/cardWords';
 import { useKit } from '../../parts/kit';
 import { Marked } from './CardFrame';
 import { KeptMark } from './CardPlace';
+import { CardWho } from './CardWorkers';
 import './board.css';
 
 /**
- * The quiet line of a card: where it is kept, what is left, and when something
- * happened last. What a conversation left open names it, and leads to the very words.
+ * The quiet line of a card: where it is kept, what is left, who works on it, and
+ * when something happened last. What a conversation left open names it, and leads to the very words.
  */
 export function CardLine({ card, state }: { card: Card; state: BoardState }) {
   const { t, ago, dateTime } = useI18n();
@@ -34,6 +35,7 @@ export function CardLine({ card, state }: { card: Card; state: BoardState }) {
           </>
         )
       )}
+      <CardWho card={card} words={words} />
       <time dateTime={card.updated_at} title={dateTime(card.updated_at)}>
         {ago(card.updated_at)}
       </time>

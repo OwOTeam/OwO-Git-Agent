@@ -10,10 +10,10 @@ interface Over {
 
 const isSame = (one: Over | null, other: Over) => JSON.stringify(one) === JSON.stringify(other);
 
-/** Where the cards of a part of the board are, without the one that is held. */
-const boxesIn = (area: Element, held: string) =>
+/** Where the cards are that something can go next to. */
+const boxesIn = (area: Element, near: string[]) =>
   [...area.querySelectorAll<HTMLElement>('li[data-card]')]
-    .filter((item) => item.dataset.card !== held)
+    .filter((item) => near.includes(item.dataset.card!))
     .map((item) => {
       const { left, top, right, bottom } = item.getBoundingClientRect();
       return { id: item.dataset.card!, left, top, right, bottom };
@@ -34,8 +34,10 @@ export function useCardDrop(state: BoardState, place: Place) {
     const isHome = placeOf(card) === place;
     // With another rule, the rule says where a card stands that comes from elsewhere.
     if (!isHome && state.order.rule !== 'mine') return null;
-    const beside = gapAt(boxesIn(event.currentTarget, card.id), event.clientX, event.clientY);
-    const order = state.order.around(card).map(({ id }) => id);
+    // In groups, it goes to the others of its own.
+    const order = state.order.around(card, place).map(({ id }) => id);
+    const near = order.filter((id) => id !== card.id);
+    const beside = gapAt(boxesIn(event.currentTarget, near), event.clientX, event.clientY);
     return beside && isHome && isSamePlace(order, card.id, beside) ? null : beside;
   };
 
