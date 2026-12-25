@@ -132,17 +132,17 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
           {hub.repository.can_write && isOver(run.state) && (
             <>
               {state.canRerunFailed && (
-                <Button icon={RotateCcw} busy={busy === 'failed'} onClick={() => void state.rerun(true)}>
+                <Button kind="caution" icon={RotateCcw} busy={busy === 'failed'} onClick={() => void state.rerun(true)}>
                   {t('run.rerun_failed')}
                 </Button>
               )}
-              <Button icon={RotateCcw} busy={busy === 'all'} onClick={() => void state.rerun(false)}>
+              <Button kind="caution" icon={RotateCcw} busy={busy === 'all'} onClick={() => void state.rerun(false)}>
                 {t('run.rerun')}
               </Button>
             </>
           )}
           {hub.repository.can_write && !isOver(run.state) && (
-            <Button icon={Square} busy={busy === 'cancel'} onClick={() => void state.cancel()}>
+            <Button kind="caution" icon={Square} busy={busy === 'cancel'} onClick={() => void state.cancel()}>
               {t('run.cancel')}
             </Button>
           )}

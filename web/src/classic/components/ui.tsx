@@ -7,7 +7,7 @@ import { useModal } from '../../parts/useModal';
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
   /** `remove` is quiet with red words. It asks first, and there the button is `danger`. */
-  tone?: 'primary' | 'plain' | 'quiet' | 'remove' | 'danger';
+  tone?: 'primary' | 'plain' | 'quiet' | 'remove' | 'caution' | 'danger';
   busy?: boolean;
 }
 

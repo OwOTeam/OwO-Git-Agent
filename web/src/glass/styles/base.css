@@ -39,6 +39,7 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 .btn.quiet{background:none;color:var(--act-ink);padding-inline:var(--s3)} .btn.remove{color:var(--danger-ink)} .btn.quiet:hover:not(:disabled){background:var(--hover)} .btn.quiet:active:not(:disabled){background:var(--press)}
 .btn.small{min-height:var(--ctl-s);padding-block:0;font-size:var(--f2)}
 .btn.glass,.btn.glass:is(:hover,:active):not(:disabled){background:none} .btn.glass:hover:not([aria-pressed=true])::before{background:linear-gradient(var(--hover),var(--hover)) var(--glass)}
+.btn.caution{background:var(--alarm-soft);color:var(--alarm-ink);font-weight:600} .btn.caution:hover:not(:disabled){background:linear-gradient(var(--hover),var(--hover)) var(--alarm-soft)} .btn.caution:active:not(:disabled){background:linear-gradient(var(--press),var(--press)) var(--alarm-soft)}
 .btn.danger{background:var(--danger-soft);color:var(--danger-ink);font-weight:600} .btn.danger:hover:not(:disabled){background:linear-gradient(var(--hover),var(--hover)) var(--danger-soft)} .btn.danger:active:not(:disabled){background:linear-gradient(var(--press),var(--press)) var(--danger-soft)}
 /* 已开启、已选用：浅蓝底蓝字，和图标按钮一致 */
 .btn[aria-pressed=true],.btn[aria-pressed=true]:is(:hover,:active):not(:disabled){background:var(--act-soft);color:var(--act-ink);font-weight:600} .btn.glass[aria-pressed=true]::before{background:var(--act-soft)}

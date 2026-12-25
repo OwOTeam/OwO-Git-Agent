@@ -24,6 +24,7 @@
 | 取消、跳过、失效 | `tone="over"` | 灰底灰字 |
 | 正在进行 | `tone="active"` | 图标带蓝 |
 | 会删掉东西的按钮 | `kind="remove"` | 红字；确认框里才用浅红底 |
+| 停止、重跑一次运行 | `kind="caution"` | 浅橙底、橙字 |
 | Git 标签 | `tone="tag"` | 黄，两套一样 |
 | 当前分支 | `tone="current"` | 浅蓝底、蓝框、对勾，写“当前” |
 | 模型写的、要核对的 | “≈”加 `--inf-soft` / `--color-inference-soft` | 浅黄。不用紫色和星芒 |

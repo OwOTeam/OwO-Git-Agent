@@ -231,6 +231,10 @@ test('shows why CI failed and runs it again', async ({ page, world, outside }) =
   await expect.poll(inSight).toBe(true);
   await expect(log).toContainText('expected 1, received 2');
   await expect(log).not.toContainText('[31m');
+  // Both cost time again, so they are orange.
+  for (const name of ['Run failed jobs again', 'Run all again']) {
+    expect(await colourOf(page.getByRole('button', { name })), name).toBe('orange');
+  }
   await page.getByRole('button', { name: 'Run failed jobs again' }).click();
   await expect(page.getByRole('button', { name: 'Run failed jobs again' })).toHaveCount(0);
   expect(outside.hub.rerun).toBe(true);
@@ -272,6 +276,9 @@ test('the colour of a run says how it ended', async ({ page, world, outside, ui 
     expect(await colourOf(jobs.getByText('passed', { exact: true }).first())).toBe('green');
     await check(page, `${ui}-hub-ended-${scheme}`);
   }
+  await row('ended: null').click();
+  expect(await colourOf(page.getByRole('button', { name: 'Stop the run' }))).toBe('orange');
+  await check(page, `${ui}-hub-running`);
 });
 
 test('publishes a release for a tag that is pushed first', async ({ page, world, outside }) => {

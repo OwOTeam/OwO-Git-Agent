@@ -7,7 +7,8 @@ import type { MenuEntry } from '../lib/menu';
 export interface ButtonProps {
   icon?: LucideIcon;
   /** `remove` takes something away: quiet, with red words. */
-  kind?: 'primary' | 'quiet' | 'remove';
+  /** `remove` for what deletes, `caution` for what throws away the result of a run or costs time again. */
+  kind?: 'primary' | 'quiet' | 'remove' | 'caution';
   type?: 'button' | 'submit';
   busy?: boolean;
   disabled?: boolean;

@@ -76,6 +76,10 @@ export class Hub {
       return { body: { total_count: runs.length, workflow_runs: runs } };
     }
     if (path === '/actions/runs/100') return { body: this.run(100) };
+    // The others only say how they ended, without any jobs.
+    const other = this.ended[98 - Number(path.match(/^\/actions\/runs\/(\d+)$/)?.[1])];
+    if (other === null) return { body: run(98 - this.ended.indexOf(null), 'in_progress', null, 'ended: null') };
+    if (/^\/actions\/runs\/\d\d\/jobs/.test(path)) return { body: { jobs: [] } };
     if (path.startsWith('/actions/runs/100/jobs')) {
       const step = (number: number, name: string, conclusion: string) => ({ number, name, status: 'completed', conclusion });
       const job = (id: number, name: string, conclusion: string, steps: unknown[]) => ({

@@ -167,6 +167,8 @@ main:focus-visible,
 /* It destroys something, so it is never dressed as the main action */
 .button--danger:not(:disabled) { border-color: transparent; background: var(--color-danger-soft); color: var(--color-danger-ink); font-weight: var(--font-weight-semibold); }
 .button--danger:is(:hover, :active):not(:disabled) { background: linear-gradient(var(--color-on-surface-a04), var(--color-on-surface-a04)) var(--color-danger-soft); }
+.button--caution:not(:disabled) { border-color: transparent; background: var(--color-warning-soft); color: var(--color-warning-ink); font-weight: var(--font-weight-semibold); }
+.button--caution:is(:hover, :active):not(:disabled) { background: linear-gradient(var(--color-on-surface-a04), var(--color-on-surface-a04)) var(--color-warning-soft); }
 .button--quiet:not(:disabled) { border-color: transparent; background: none; color: var(--color-primary-ink); }
 .button--quiet:hover:not(:disabled) { background: var(--color-on-surface-a04); }
 .button--quiet:active:not(:disabled) { background: var(--color-on-surface-a08); }

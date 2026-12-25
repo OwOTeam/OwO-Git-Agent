@@ -18,8 +18,8 @@ export function Icon({ of: Picture, className = '' }: { of: LucideIcon; classNam
 }
 
 interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** `primary` at most once per screen, `danger` only to confirm. `remove` asks first. */
-  kind?: 'primary' | 'quiet' | 'remove' | 'danger';
+  /** `primary` at most once per screen, `danger` only to confirm. `remove` asks first, `caution` is orange. */
+  kind?: 'primary' | 'quiet' | 'remove' | 'caution' | 'danger';
   small?: boolean;
   glass?: boolean;
   icon?: LucideIcon;
