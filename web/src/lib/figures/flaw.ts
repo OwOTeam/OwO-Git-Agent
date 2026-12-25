@@ -8,6 +8,8 @@ export interface Flaw {
     | 'kind'
     | 'large'
     | 'slow'
+    /** There is no room left on the page. */
+    | 'many'
     /** The part of the program that draws did not arrive. */
     | 'missing';
   line?: number;

@@ -2,7 +2,7 @@ import { ArrowDown } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type RefObject, type SyntheticEvent } from 'react';
 import { useI18n } from '../../i18n';
 import type { Row } from '../../lib/align';
-import { alignBlocks, type Block } from '../../lib/blocks';
+import { followBlocks, type Block } from '../../lib/blocks';
 import { buildBlock, type PageLink } from '../../lib/markdown';
 import { showHeading } from '../../lib/wiki';
 import { changedRanges, markRanges } from '../../lib/words';
@@ -91,26 +91,40 @@ export function BlockPage({ rows, both, pictures, heading }: PageProps & { headi
   );
 }
 
+interface Lasting {
+  name: number;
+  row: Row<Block>;
+}
+
+const sameBlock = (one?: Block, other?: Block) =>
+  one === other || (one?.html === other?.html && one?.label === other?.label && one?.indent === other?.indent && one?.mark === other?.mark);
+
 /**
- * Names for the rows. While somebody types, each part keeps its name, also if
- * a line above moves it. So its pictures and diagrams stay where they are.
+ * While somebody types, each part keeps its name, also if a line above moves
+ * it. So its pictures and diagrams stay where they are. What says the same as
+ * before stays the same row, and is not built again.
  */
-function useNames(rows: Row<Block>[]) {
-  const last = useRef(new Map<Block, number>());
+function useLasting(rows: Row<Block>[]): Lasting[] {
+  const last = useRef(new Map<Block, Lasting>());
   const count = useRef(0);
   return useMemo(() => {
-    const names = new Map<Block, number>();
-    for (const { before, after } of alignBlocks([...last.current.keys()], rows.map((row) => (row.after ?? row.before)!))) {
-      if (after) names.set(after, (before && last.current.get(before)) ?? count.current++);
+    const now = new Map<Block, Lasting>();
+    for (const { before, after } of followBlocks([...last.current.keys()], rows.map((row) => (row.after ?? row.before)!))) {
+      if (!after) continue;
+      const row = rows[now.size]!;
+      const old = before && last.current.get(before);
+      const same = old && old.row.type === row.type && sameBlock(old.row.before, row.before) && sameBlock(old.row.after, row.after);
+      const kept = same ? old.row : row;
+      now.set((kept.after ?? kept.before)!, { name: old?.name ?? count.current++, row: kept });
     }
-    last.current = names;
-    return [...names.values()];
+    last.current = now;
+    return [...now.values()];
   }, [rows]);
 }
 
 export function BlockRows({ rows, both, pictures, link, outside }: PageProps) {
   const { t } = useI18n();
-  const names = useNames(rows);
+  const lasting = useLasting(rows);
   return (
     <>
       {both && (
@@ -119,8 +133,8 @@ export function BlockRows({ rows, both, pictures, link, outside }: PageProps) {
           <strong>{t('preview.after')}</strong>
         </div>
       )}
-      {rows.map((row, at) => (
-        <Line key={names[at]} {...{ row, both, pictures, link, outside }} />
+      {lasting.map(({ name, row }) => (
+        <Line key={name} {...{ row, both, pictures, link, outside }} />
       ))}
     </>
   );

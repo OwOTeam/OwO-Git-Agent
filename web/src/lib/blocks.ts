@@ -28,3 +28,13 @@ function textOf(block: Block): string {
 
 export const alignBlocks = (before: Block[], after: Block[]): Row<Block>[] =>
   align(before, after, (block) => block.key, (one, two) => likeness(textOf(one), textOf(two)));
+
+/** `<p>`, or `<pre><code data-lang="mermaid">`. */
+const kindOf = (block: Block) => /^<[^>]*>(<code[^>]*>)?/.exec(block.html)?.[0];
+
+/**
+ * Which block was which before somebody typed. Comparing all the words, as
+ * above, takes seconds if a whole text was replaced, so only the kind counts.
+ */
+export const followBlocks = (before: Block[], after: Block[]): Row<Block>[] =>
+  align(before, after, (block) => block.key, (one, two) => (kindOf(one) === kindOf(two) ? 1 : 0));

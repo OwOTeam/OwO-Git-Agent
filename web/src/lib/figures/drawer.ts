@@ -6,14 +6,16 @@ interface Options<Answer, Made> {
   limit: number;
   /** What to keep of an answer. */
   make: (answer: Answer) => Made;
-  /** How many results are kept, and what to do with one that goes. */
+  /** How many results are kept, or how much they may weigh together, and what to do with one that goes. */
   most: number;
+  weigh?: (made: Made) => number;
   drop?: (made: Made) => void;
 }
 
 interface Item<Job, Made> {
   key: string;
   job: Job;
+  signal: AbortSignal;
   resolve: (result: Made | Flaw) => void;
 }
 
@@ -27,6 +29,8 @@ const LOADING = 20_000;
  */
 export function drawer<Job, Answer extends object, Made extends object>(options: Options<Answer, Made>) {
   const results = new Map<string, Made | Flaw>();
+  let held = 0;
+  const weigh = (result: Made | Flaw) => ('reason' in result ? 1 : (options.weigh?.(result as Made) ?? 1));
   const waiting: Item<Job, Made>[] = [];
   let now: Item<Job, Made> | undefined;
   let worker: Worker | undefined;
@@ -48,10 +52,14 @@ export function drawer<Job, Answer extends object, Made extends object>(options:
     now = undefined;
     if (!done) return;
     // What did not arrive may do so the next time.
-    if (!('reason' in result && result.reason === 'missing')) results.set(done.key, result);
+    if (!('reason' in result && result.reason === 'missing')) {
+      results.set(done.key, result);
+      held += weigh(result);
+    }
     for (const [key, old] of results) {
-      if (results.size <= options.most) break;
+      if (held <= options.most) break;
       results.delete(key);
+      held -= weigh(old);
       if (!('reason' in old)) options.drop?.(old);
     }
     done.resolve(result);
@@ -100,12 +108,16 @@ export function drawer<Job, Answer extends object, Made extends object>(options:
   };
 
   const next = () => {
-    if (now) return;
-    now = waiting.shift();
-    if (!now) return;
-    const known = results.get(now.key);
-    if (known) finish(known);
-    else if (!worker) begin();
+    // The same thing may be wanted thousands of times.
+    while (!now) {
+      const item = waiting.shift();
+      if (!item) return;
+      const known = results.get(item.key);
+      if (item.signal.aborted) continue;
+      if (known) item.resolve(known);
+      else now = item;
+    }
+    if (!worker) begin();
     else if (ready) send();
   };
 
@@ -124,15 +136,13 @@ export function drawer<Job, Answer extends object, Made extends object>(options:
     /** Never answers if nobody wants it any more before its turn. */
     draw(job: Job, signal: AbortSignal) {
       return new Promise<Made | Flaw>((resolve) => {
-        const item = { key: keyOf(job), job, resolve };
-        signal.addEventListener('abort', () => {
-          const at = waiting.indexOf(item);
-          if (at >= 0) waiting.splice(at, 1);
-        });
-        waiting.push(item);
-        next();
+        waiting.push({ key: keyOf(job), job, signal, resolve });
+        if (!now) next();
       });
     },
-    forget: (job: Job) => void results.delete(keyOf(job)),
+    forget(job: Job) {
+      const found = results.get(keyOf(job));
+      if (found && results.delete(keyOf(job))) held -= weigh(found);
+    },
   };
 }

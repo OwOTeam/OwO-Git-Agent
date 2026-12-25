@@ -133,10 +133,14 @@
 .figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap-small); margin: 0 0 0.6em; }
 .figure--waiting { min-height: 8rem; place-content: center; border: 1px solid var(--v-line); border-radius: var(--v-radius); }
 .figure .sight { background: var(--v-ground); }
-.figure .sight img { max-width: none; }
+/* It shrinks to its place as long as one can read it (--least). A wider one is moved sideways, and fades where it goes on. */
+.figure .sight__open { width: 100%; }
+.figure .sight img { min-width: calc(var(--wide) * var(--least)); max-width: 100%; }
+.figure .sight:is([data-before], [data-after]) { --start: #000; --end: #000; mask-image: linear-gradient(to right, var(--start), #000 2.5rem calc(100% - 2.5rem), var(--end)); }
+.figure .sight[data-before] { --start: transparent; }
+.figure .sight[data-after] { --end: transparent; }
 /* Next to its other version it shrinks to half at most, so that one sees as much as possible of both. */
-.md-row .figure .sight__open { width: 100%; }
-.md-row .figure .sight img { min-width: calc(var(--wide) / 2); max-width: 100%; }
+.md-row .figure .sight img { min-width: calc(var(--wide) / 2); }
 .figure figcaption { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .figure figcaption > * { grid-row: 1; }
 .figure figcaption > :first-child { grid-column: 1 / -1; min-width: 0; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { markMore } from './useMore';
 
 /** How much of the neighbour stays in sight, so that one sees there is more. */
 const PEEK = 48;
@@ -18,10 +19,7 @@ export function useTabRow(chosen: string) {
     // Who looks at the other tabs is not taken back when a number changes.
     let follows = true;
     const place = () => row.querySelector('[aria-selected=true]')?.getBoundingClientRect();
-    const mark = () => {
-      row.toggleAttribute('data-before', row.scrollLeft > 1);
-      row.toggleAttribute('data-after', row.scrollLeft < row.scrollWidth - row.clientWidth - 1);
-    };
+    const mark = () => markMore(row);
     const show = () => {
       const tab = place();
       if (tab && follows) {

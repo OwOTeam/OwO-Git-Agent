@@ -12,12 +12,17 @@ const MOST = 5_000;
 const LETTER = /[A-Za-z0-9$\\]$/;
 /** The sign that closes has no space before it, and no letter or number after it. */
 const WITH_CODE = /^\$`[^`\n]+`\$(?![A-Za-z0-9])/;
-const ALONE = /^\$\$(?!\s)(?:\\[\s\S]|[^\\$])+(?<!\s)\$\$(?![A-Za-z0-9$])/;
-const IN_LINE = /^\$(?!\s)((?:\\[\s\S]|[^\\$])+)(?<!\s)\$(?![A-Za-z0-9$])/;
-const BLOCK = /^ {0,3}(\$\$(?:\\[\s\S]|\$(?!\$)|[^\\$])+\$\$)[ \t]*(?:\n|$)/;
+const ALONE = /^\$\$(?!\s)((?:\\[^`]|[^\\$`])+)(?<!\s)\$\$(?![A-Za-z0-9$])/;
+const IN_LINE = /^\$(?!\s)((?:\\[^`]|[^\\$`])+)(?<!\s)\$(?![A-Za-z0-9$])/;
+const BLOCK = /^ {0,3}(\$\$(?:\\[^`]|\$(?!\$)|[^\\$`])+\$\$)[ \t]*(?:\n|$)/;
 
+/** Two letters in a row, or one of a script that writes a word with it. */
+const WORD = /(^|[^\p{L}])\p{L}{2}|[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u;
 /** "$5, or US$" has words after a number, and nothing that only a formula has. */
-const isMoney = (inside: string) => /^\d/.test(inside) && /(^|[^\p{L}])\p{L}{2}/u.test(inside) && !/[\\{}^_=]/.test(inside);
+const isMoney = (inside: string) => /^\d/.test(inside) && WORD.test(inside) && !/[\\{}^_=]/.test(inside);
+
+/** `${A}/${B}` and `$(a)/$(b)`: the second sign begins the next name. A single `$f$(x)` is a formula. */
+const isCommand = (inside: string, after: string) => /^[{(]/.test(inside) && after.startsWith(inside[0]!);
 
 /**
  * A formula at the beginning of a text, written as on GitHub: `$…$`,
@@ -29,10 +34,11 @@ export function formulaAt(rest: string, before = ''): Found | null {
   if (LETTER.test(before)) return null;
   const text = rest.slice(0, MOST);
   const alone = ALONE.exec(text);
-  if (alone) return { raw: alone[0], alone: true };
-  const found = WITH_CODE.exec(text) ?? IN_LINE.exec(text);
-  if (!found || (found[1] && isMoney(found[1]))) return null;
-  return { raw: found[0], alone: false };
+  const found = alone ?? WITH_CODE.exec(text) ?? IN_LINE.exec(text);
+  if (!found) return null;
+  const [raw, inside] = found;
+  if (inside && (isMoney(inside) || isCommand(inside, text.slice(raw.length)))) return null;
+  return { raw, alone: alone !== null };
 }
 
 /** What is between the signs. */
@@ -47,11 +53,10 @@ export const formulas: TokenizerAndRendererExtension[] = [
     name: 'formulaBlock',
     level: 'block',
     start(text) {
-      for (let at = text.indexOf('$$'); at >= 0; at = text.indexOf('$$', at + 2)) {
-        const line = text.lastIndexOf('\n', at) + 1;
-        if (line > 0 && at - line <= 3 && !text.slice(line, at).trim()) return line;
-      }
-      return undefined;
+      // Asked again for every paragraph, so it must not look further than that one.
+      const end = text.search(/\n[ \t]*\n/);
+      const line = (end < 0 ? text : text.slice(0, end)).search(/\n {0,3}\$\$/);
+      return line < 0 ? undefined : line + 1;
     },
     tokenizer(text) {
       const found = BLOCK.exec(text.slice(0, MOST));

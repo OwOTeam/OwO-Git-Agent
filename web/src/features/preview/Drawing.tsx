@@ -7,13 +7,18 @@ import { isFlaw, type Flaw } from '../../lib/figures/flaw';
 import { useCopy } from '../../logic/copy';
 import { useLargeView } from '../../logic/largeView';
 import { useKit } from '../../parts/kit';
+import { useMore } from '../../parts/useMore';
 import { useNear } from '../../parts/useNear';
-import { useColourChange, useFlawText } from './figures';
+import { useColourChange } from './figures';
+import { useFlawText } from './flawText';
 
 /** Longer ones take a while, and nobody can read them at a glance. They are drawn when somebody asks. */
 const LARGE = 10_000;
 /** Whoever types pauses for a moment. Before that, half a word would count as a mistake. */
 const PAUSE = 400;
+
+/** A diagram that is too wide shrinks as long as its smallest letters are this high on the screen, in pixels. */
+const READABLE = 11;
 
 /** The colours around an element, now and after every change. */
 function useLook(box: RefObject<HTMLElement | null>) {
@@ -84,6 +89,7 @@ export default function Drawing({ text, source, changed }: Props) {
   const [asked, setAsked] = useState(false);
   const held = text.length > LARGE && !asked;
   const { drawn, again } = useDrawn(text, held ? undefined : look, near);
+  const sight = useMore<HTMLDivElement>(drawn);
   const written = <Written source={source} />;
   const copyIt = () => void copy(text.trimEnd(), t('figure.copied'));
 
@@ -99,6 +105,7 @@ export default function Drawing({ text, source, changed }: Props) {
         <div className="figure__do">
           {held && <Button onClick={() => setAsked(true)}>{t('figure.draw')}</Button>}
           {retry && <Button onClick={again}>{t('common.retry')}</Button>}
+          {retry && drawn.reason === 'missing' && <Button onClick={() => location.reload()}>{t('menu.reload')}</Button>}
           <Button kind="quiet" icon={Copy} onClick={copyIt}>
             {t('figure.copy')}
           </Button>
@@ -113,7 +120,8 @@ export default function Drawing({ text, source, changed }: Props) {
       </figure>
     );
   }
-  const { address, width, height, words } = drawn as Drawn;
+  const { address, width, height, words, letters } = drawn as Drawn;
+  const sizes = { '--wide': `${width}px`, '--least': Math.min(1, READABLE / letters) } as CSSProperties;
   const name = t('figure.name', { words });
   const enlarge = () => {
     const shot = { source: (drawn as Drawn).source, width: Math.round(width), height: Math.round(height) };
@@ -121,9 +129,9 @@ export default function Drawing({ text, source, changed }: Props) {
   };
   return (
     <figure className="figure" ref={box}>
-      <div className="sight sight--actual">
+      <div className="sight sight--actual" ref={sight}>
         <button type="button" className="sight__open" title={t('preview.enlarge')} aria-label={t('preview.enlarge_name', { name })} onClick={enlarge}>
-          <img src={address} width={width} height={height} alt={name} style={{ '--wide': `${width}px` } as CSSProperties} />
+          <img src={address} width={width} height={height} alt={name} style={sizes} />
         </button>
       </div>
       <figcaption>

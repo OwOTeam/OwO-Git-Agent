@@ -39,7 +39,7 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 .icon-btn:hover{background:var(--hover)} .icon-btn:active{background:var(--press)} .icon-btn[aria-pressed=true]{background:var(--act-soft);color:var(--act-ink)}
 /* 分段选择：选中的是浮起的中性色块，由 ::before 画，切换时滑过去；没选中的字轻一级 */
 .seg{display:inline-flex;isolation:isolate;padding:2px;border-radius:var(--pill);background:var(--fill)} .seg.glass{background:none}
-.seg button{position:relative;flex:1;border:0;border-radius:var(--pill);background:none;padding:0 var(--s4);min-height:calc(var(--ctl) - 4px);white-space:nowrap;font-weight:500;color:var(--muted)} @media (pointer:coarse){.seg button{min-height:var(--ctl)}} .seg button:hover{background:var(--hover)}
+.seg button{position:relative;flex:1;border:0;border-radius:var(--pill);background:none;padding:0 var(--s4);min-height:calc(var(--ctl) - 4px);white-space:nowrap;font-weight:500;color:var(--muted)} @media (pointer:coarse){.seg button{min-height:var(--ctl)}} .seg button:hover{background:var(--hover);color:var(--ink)}
 .seg :is([aria-pressed=true],[aria-selected=true]),.seg :is([aria-pressed=true],[aria-selected=true]):hover{background:none;color:var(--ink);font-weight:600} .seg :is([aria-pressed=true],[aria-selected=true])::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--knob);box-shadow:var(--low);transform-origin:0 0} .seg.glass :is([aria-pressed=true],[aria-selected=true])::before{background:var(--pick);box-shadow:none}
 
 /* 标签：不能点，所以是小圆角，不是胶囊。颜色按轻重分四级，见 docs/color.md
