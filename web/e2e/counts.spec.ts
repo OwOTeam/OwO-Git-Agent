@@ -154,7 +154,6 @@ for (const { language, scheme, width, shown } of LOOKS) {
     await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
     if (language === 'en') await expect(numbers.first()).toHaveText('128.4K');
     expect(await linesOf(buttons)).toEqual([1, 1]);
-    // Below the switch, the search field of the glass interface is too wide then, see docs/TODO.md.
-    if (ui === 'classic' || width > 320) await check(page, `${name}-large`);
+    await check(page, `${name}-large`);
   });
 }
