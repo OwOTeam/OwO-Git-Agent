@@ -16,10 +16,7 @@ impl Git {
         };
         let new = with_rules(&old, paths, hidden);
         if new != old {
-            if let Some(folder) = file.parent() {
-                tokio::fs::create_dir_all(folder).await?;
-            }
-            tokio::fs::write(&file, new).await?;
+            self.write_file(file, new).await?;
         }
         Ok(())
     }

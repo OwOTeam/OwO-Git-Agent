@@ -163,6 +163,7 @@ Git 和服务：
 - 打开之后才加载的部件用 `parts/part.tsx` 的 `part`，其他 `import()` 用 `lib/later.ts` 的 `later`，不要直接写 `lazy`；`later.test` 会检查。网络一变，Chrome 会中断正在加载的文件，本机的也算（设计文档 5.18）。后台程序（`Worker`）没加载成时也要能重来。
 - 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。换个视图也要保留的，用 `lib/kept.ts` 的 `useKept`，它会自己登记。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
+- 改写项目里已有的文件只用 `Git::write_file`，不要用 `tokio::fs::write`：它先清空再写，硬盘满了原文就没了。
 
 错误码：先在 `crates/domain/src/codes/` 登记（按首位数字分文件），再在三份译文里加 `error.<名称>`，否则测试失败。
 

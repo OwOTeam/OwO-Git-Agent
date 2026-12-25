@@ -62,7 +62,7 @@ impl Git {
             EditError::BadLine => EngineError::new("bad_request", "a line contains a line break"),
         })?;
         if edited != content {
-            tokio::fs::write(&file, edited).await?;
+            self.write_file(file, edited).await?;
         }
         Ok(())
     }

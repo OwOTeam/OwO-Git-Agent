@@ -31,6 +31,7 @@ mod submodule_conflict;
 mod sync;
 mod tag;
 mod worktree;
+mod write;
 
 use std::path::{Path, PathBuf};
 

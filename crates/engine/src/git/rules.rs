@@ -111,7 +111,7 @@ impl Git {
         if now.contains("\r\n") {
             text = text.replace('\n', "\r\n");
         }
-        write(&file, text.as_bytes()).await
+        self.write_file(file, text.into_bytes()).await
     }
 
     /// Where and how a new file could be ignored, or a folder if `path` ends
@@ -338,6 +338,7 @@ fn affected<'a>(mut names: impl Iterator<Item = &'a Vec<u8>>, limit: usize) -> A
     Affected { paths, count }
 }
 
+/// Only for the copy, in which nothing can be lost.
 async fn write(file: &Path, text: &[u8]) -> Result<()> {
     if let Some(folder) = file.parent() {
         tokio::fs::create_dir_all(folder).await?;

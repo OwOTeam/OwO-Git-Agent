@@ -258,7 +258,7 @@ impl Git {
         if has_markers(&merged) {
             return Err(EngineError::new("markers_left", path));
         }
-        tokio::fs::write(file, merged).await?;
+        self.write_file(file, merged.into_bytes()).await?;
         self.run(&["add", "--", path]).await?;
         Ok(())
     }

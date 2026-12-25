@@ -212,6 +212,11 @@ pub(super) const CODES: &[Code] = &[
         "The program was closed while the agent worked",
     ),
     code(
+        30_933,
+        "file_not_written",
+        "The file could not be written and is unchanged",
+    ),
+    code(
         30_307,
         "ai_sensitive_file",
         "The file may contain secrets and is not sent",
