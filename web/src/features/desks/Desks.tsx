@@ -50,8 +50,11 @@ export default function Desks({ project, state: board }: { project: Project; sta
     }
     return false;
   };
-  const rows: TimeDesk[] = [...(lead ? [{ desk: lead, tint: LEAD, isTeam: false }] : []), ...seats.map((desk, place) => ({ desk, tint: tintOf(place), isTeam: isUnder(desk) }))];
-  const box = ({ desk, tint }: TimeDesk) => {
+  const placed: TimeDesk[] = seats.map((desk, place) => ({ desk, tint: tintOf(place), isTeam: isUnder(desk) }));
+  // One below the other, the line of the team would run through whoever is alone. They come last there.
+  const members = isNarrow ? [...placed.filter(({ isTeam }) => isTeam), ...placed.filter(({ isTeam }) => !isTeam)] : placed;
+  const rows: TimeDesk[] = [...(lead ? [{ desk: lead, tint: LEAD, isTeam: false }] : []), ...members];
+  const box = ({ desk, tint, isTeam }: TimeDesk) => {
     const look = state.look(desk);
     return (
       <DeskBox
@@ -63,6 +66,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
         sender={desk.chief && desk.chief !== lead?.id ? words.nameOf(desk.chief) : ''}
         tint={tint}
         isLead={desk === lead}
+        isAlone={desk !== lead && !isTeam}
         isOpen={opened?.id === desk.id}
         onOpen={open}
       />

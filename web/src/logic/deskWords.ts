@@ -13,8 +13,8 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export function useDeskWords(desks: Desk[]) {
   const { t, span, language } = useI18n();
   const hours = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' });
-  /** Whole minutes: seconds would change all the time. */
-  const minutes = (seconds: number) => span(Math.max(60, Math.floor(seconds / 60) * 60));
+  /** Whole minutes: seconds would change all the time. In Chinese, a space as in “2 步” beside it. */
+  const minutes = (seconds: number) => span(Math.max(60, Math.floor(seconds / 60) * 60)).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ');
 
   /** A helper without a name is a helper. */
   const name = (desk: Desk) => (desk.is_helper && !desk.title ? t('desks.helper') : talkName(desk, t));

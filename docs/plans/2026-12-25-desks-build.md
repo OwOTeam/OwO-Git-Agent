@@ -62,6 +62,7 @@
 - [x] `engine/workspace/desks.rs`，`git/past.rs` 加读某个分支的 reflog，`app/api/work.rs` 加两个接口
 - [x] `web/src/api/desks.ts`；`lib/desks.ts`（某个时刻的样子）、`lib/seats.ts`（谁有工位、坐哪里）；`logic/desks.ts`、`logic/replay.ts`；`features/desks/`：`Desks`、`Desk`、`Face`、`Needs`、`Wires`、`DeskCard`、`Exchange`、`Line`（排队）、`Times`（横着）、`TimesTall`（竖着）、`MoreDesks`，样式一份；看板的“卡片、对话”后面加“工位”，两套界面各接一处
 - [x] 以后几步的位置：额度在“要你处理”上面，立体版换掉平面的那一块，说话在小卡片底部，详情在小卡片正文后面。现在不画，也不放按钮
+- [ ] 留给第 3 步：**平面版的表情和角色**。现在每个都在笑，失败的也一样，只有不清楚、停下和还没来的闭眼。小样里也只有笑脸和闭眼，等你决定（举手看着你）和失败（低头不动）只在立体版里画了动作。平面版跟着补一张等人的脸和一张失败的脸，PM 戴上小样里的耳机
 
 ## 怎么测
 

@@ -115,7 +115,7 @@
 .desk-times__track [data-of=stop] > circle { fill: var(--p-ground); stroke: var(--p-control); stroke-width: 1.5; }
 .desk-times__track [data-tone=good] { color: var(--p-good-ink); }
 .desk-times__track [data-tone=problem] { color: var(--p-danger); }
-.desk-times__track [data-tone=warning] { color: var(--p-alarm); }
+.desk-times__track [data-tone=decide] { color: var(--p-alarm); }
 .desk-times__later { position: absolute; inset: 22px -4px 0 auto; background: var(--p-ground); opacity: .72; }
 .desk-times__head { position: absolute; inset-block: 20px 0; width: 2px; margin-inline-start: -1px; border-radius: 1px; background: var(--p-ink); }
 .desk-times__head > output { position: absolute; top: -20px; left: 50%; padding: 0 8px; border-radius: 10px; background: var(--p-ink); color: var(--p-ground); font-size: var(--p-tiny); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 20px; white-space: nowrap; transform: translateX(calc(var(--desk-place) * -100%)); }
@@ -175,6 +175,8 @@
 @container desks (max-width: 639.98px) {
   .desks__floor { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-inline-start: 26px; }
   .desk[data-lead] { justify-self: stretch; width: auto; margin: 0 0 4px -26px; }
+  /* Whoever works for nobody here is not below anybody either */
+  .desk[data-alone] { margin-inline-start: -26px; }
   .desk-needs:not([data-quiet]) { flex-direction: column; align-items: stretch; padding: 12px; }
   .desk-needs h2 { padding-block: 0; }
   .desk-needs li { grid-template-columns: auto minmax(0, 1fr); }

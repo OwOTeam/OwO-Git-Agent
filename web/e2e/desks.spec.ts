@@ -30,6 +30,7 @@ test('everybody has a desk around the one that leads, and says what goes on', as
   await expect(print.locator('.desk-number')).toHaveCount(0);
 
   // Only the question is for the user, with the same number at both places.
+  expect(await colourOf(desk(page, 'Icons for the places').locator('.desk__top .tag, .desk__top .badge'))).toBe('orange');
   await expect(needs(page).getByRole('listitem')).toHaveCount(1);
   await expect(needs(page)).toContainText(QUESTION);
   await expect(desk(page, 'Icons for the places').locator('.desk-number')).toHaveText('1');
@@ -160,6 +161,13 @@ for (const { language, scheme, width } of LOOKS) {
     await expect(page.getByRole('article')).toHaveCount(7);
     const name = (part: string) => `desks-${part}-${ui}-${language}-${scheme}-${width}`;
     await check(page, name('page'));
+    if (language === 'zh-CN') await expect(needs(page)).toContainText(/等了 2\d 分钟/);
+    if (width < 640) {
+      // Whoever belongs to nobody stands at the edge, like the one that leads.
+      const left = async (title: string) => (await desk(page, title).boundingBox())!.x;
+      expect(await left('Repair a typing error')).toBe(await left('Notepad 2.0'));
+      expect(await left('Print a note')).toBeGreaterThan(await left('Notepad 2.0'));
+    }
     await page.locator('.desk-times').scrollIntoViewIfNeeded();
     await check(page, name('times'));
     await page.getByRole('article').filter({ hasText: 'Print a note' }).getByRole('button').click();

@@ -22,9 +22,10 @@ export interface ButtonProps {
 
 /**
  * `tag` is the yellow of tags, the same in both interfaces. `over` is for what
- * was cancelled or left out: quieter than `plain`.
+ * was cancelled or left out: quieter than `plain`. `decide` waits for the user
+ * among other labels with a coloured ground, so it has one in both interfaces.
  */
-export type Tone = 'good' | 'active' | 'plain' | 'over' | 'warning' | 'problem' | 'open' | 'tag' | 'current';
+export type Tone = 'good' | 'active' | 'plain' | 'over' | 'warning' | 'decide' | 'problem' | 'open' | 'tag' | 'current';
 
 /** A warning without a picture was grey in one interface, because only the picture is orange there. */
 export const iconFor = (tone: Tone, icon?: LucideIcon) => icon ?? (tone === 'warning' ? TriangleAlert : undefined);

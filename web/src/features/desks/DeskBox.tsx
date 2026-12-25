@@ -17,6 +17,8 @@ interface Props {
   sender: string;
   tint: string;
   isLead?: boolean;
+  /** It neither leads nor works for the one that does. */
+  isAlone?: boolean;
   isOpen: boolean;
   onOpen: (id: string) => void;
 }
@@ -25,12 +27,12 @@ export const isAsleep = ({ state }: DeskLook) => state === 'unclear' || state ==
 
 /** One desk. While times are played, most of them stay as they are. */
 export const DeskBox = memo(
-  function DeskBox({ desk, look, words, doing, sender, tint, isLead = false, isOpen, onOpen }: Props) {
+  function DeskBox({ desk, look, words, doing, sender, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
     const { t } = useI18n();
     const id = useId();
     const { items, need, spell, state } = look;
     return (
-      <article className="desk" data-desk={desk.id} data-lead={isLead || undefined} data-need={need !== null || undefined} data-absent={state === 'absent' || undefined} style={{ '--desk-tint': tint } as CSSProperties}>
+      <article className="desk" data-desk={desk.id} data-lead={isLead || undefined} data-alone={isAlone || undefined} data-need={need !== null || undefined} data-absent={state === 'absent' || undefined} style={{ '--desk-tint': tint } as CSSProperties}>
         <span className="desk__face">
           <Face agent={desk.agent} asleep={isAsleep(look)} />
           {need !== null && <b className="desk-number">{need}</b>}

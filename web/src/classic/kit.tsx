@@ -11,6 +11,7 @@ const TONES = {
   plain: 'plain',
   over: 'over',
   warning: 'warning',
+  decide: 'warning',
   problem: 'danger',
   open: 'plain',
   tag: 'tag',

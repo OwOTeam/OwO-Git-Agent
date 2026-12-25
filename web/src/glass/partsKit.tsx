@@ -13,6 +13,7 @@ const TONES = {
   plain: '',
   over: 'over',
   warning: 'bad',
+  decide: 'late',
   problem: 'fail',
   open: 'open',
   tag: 'label',

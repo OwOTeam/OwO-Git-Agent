@@ -62,7 +62,7 @@ export const MESSAGES = {
 export const DESKS = {
   working: { icon: Ellipsis, tone: 'active' },
   in_line: { icon: Hourglass, tone: 'plain' },
-  your_turn: RESULTS.approval,
+  your_turn: { icon: RESULTS.approval.icon, tone: 'decide' },
   done: RESULTS.passed,
   halted: { icon: Minus, tone: 'over' },
   failed: RESULTS.failed,
