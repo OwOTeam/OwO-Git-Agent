@@ -2,7 +2,8 @@ import { ArrowUpToLine, ListOrdered, Pause, Play, Square, X } from 'lucide-react
 import { Fragment } from 'react';
 import type { QueueEntry, QueueState } from '../../api/queue';
 import { useI18n } from '../../i18n';
-import { hasStarted, runs, useQueue, useQueueCourse } from '../../logic/queue';
+import { hasStarted, runs } from '../../lib/queue';
+import { useQueue, useQueueCourse } from '../../logic/queue';
 import { useKit } from '../../parts/kit';
 import { MESSAGES, RESULTS, type Look } from '../../parts/results';
 import { QueuePrefix } from './QueuePrefix';

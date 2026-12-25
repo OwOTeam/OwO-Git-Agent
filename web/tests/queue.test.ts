@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { QueueEntry } from '../src/api/queue';
-import { countQueue, hasStarted } from '../src/logic/queue';
+import { countQueue, hasStarted } from '../src/lib/queue';
 
 const entry = (more: Partial<QueueEntry>) => ({ id: 1, state: 'waiting', ran: null, ...more }) as QueueEntry;
 
