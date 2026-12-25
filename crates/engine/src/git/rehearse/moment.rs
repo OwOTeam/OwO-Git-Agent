@@ -10,7 +10,7 @@ use owo_git_domain::rehearsal::{Moment, Picture, Pointer, Rehearsal, Touched, dr
 use owo_git_domain::status::{ChangeKind, FileChange};
 use sha2::{Digest, Sha256};
 
-use super::LISTED_FILES;
+use super::MOST_FILES;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 
@@ -74,8 +74,7 @@ impl Git {
             });
         }
         let status = self.status().await?;
-        let list =
-            |files: Vec<FileChange>| files.into_iter().take(LISTED_FILES).map(touch).collect();
+        let list = |files: Vec<FileChange>| files.into_iter().take(MOST_FILES).map(touch).collect();
         let branch = self.line(&["symbolic-ref", "--quiet", "HEAD"]).await.ok();
         let short = |name: String| name.trim_start_matches("refs/heads/").to_owned();
         Ok(Moment {
@@ -91,7 +90,7 @@ impl Git {
     pub(super) async fn touched(&self, files: &str) -> Result<Vec<Touched>> {
         let now = self.snapshot().await?;
         let changes = self.changed_between(files, &now).await?;
-        Ok(changes.into_iter().take(LISTED_FILES).map(touch).collect())
+        Ok(changes.into_iter().take(MOST_FILES).map(touch).collect())
     }
 
     /// The commits both moments differ in, and the one they have in common.

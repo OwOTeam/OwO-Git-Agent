@@ -23,7 +23,6 @@ use crate::error::Result;
 
 /// Writing more files than this takes longer than anybody wants to wait.
 const MOST_FILES: usize = 30_000;
-const LISTED_FILES: usize = 200;
 /// Beginnings of options that start a program, or need a person at an editor.
 /// Only for the words of the explanation: `trial` decides.
 const STARTS_PROGRAMS: [&str; 9] = [

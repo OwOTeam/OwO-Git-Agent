@@ -128,6 +128,18 @@ async fn shows_what_gets_lost() {
 }
 
 #[tokio::test]
+async fn counts_all_files_that_get_lost() {
+    let repo = TestRepo::new();
+    for at in 0..300 {
+        repo.write(&format!("bulk/{at}.txt"), "x\n");
+    }
+    let shown = rehearse(&repo, &["add", "."]).await;
+    assert_eq!(shown.after.staged.len(), 300);
+    let shown = rehearse(&repo, &["clean", "-fd"]).await;
+    assert_eq!(shown.files.len(), 300);
+}
+
+#[tokio::test]
 async fn stashes_picks_switches_and_tags() {
     let repo = TestRepo::diverged();
     repo.write("file.txt", "a\nTOPIC\nmine\n");
