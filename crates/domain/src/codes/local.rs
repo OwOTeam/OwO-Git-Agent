@@ -73,6 +73,11 @@ pub(super) const CODES: &[Code] = &[
         "foreign_address",
         "The request came from or for another address",
     ),
+    code(
+        10_003,
+        "pictures_off",
+        "Pictures from the internet are switched off",
+    ),
     // 2: the request
     code(
         20_001,
@@ -103,6 +108,11 @@ pub(super) const CODES: &[Code] = &[
         20_010,
         "mcp_bad_variables",
         "Each line has to look like NAME=value",
+    ),
+    code(
+        20_011,
+        "picture_refused",
+        "This address does not lead to the internet",
     ),
     code(
         20_401,

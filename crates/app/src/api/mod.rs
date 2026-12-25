@@ -17,6 +17,7 @@ mod leaks;
 mod logo;
 mod mcp;
 mod past;
+mod pictures;
 mod program;
 mod projects;
 mod remotes;
@@ -133,6 +134,7 @@ pub fn router(app: App) -> Router {
         .merge(talk::routes())
         .merge(wiki::routes())
         .merge(logo::routes())
+        .merge(pictures::routes())
         .merge(skill_pack::routes())
         .merge(skills::routes())
         .route("/links", post(create_link))

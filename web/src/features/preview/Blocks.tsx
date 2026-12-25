@@ -6,6 +6,7 @@ import type { Block } from '../../lib/blocks';
 import { buildBlock, type PageLink } from '../../lib/markdown';
 import { changedRanges, markRanges } from '../../lib/words';
 import { useLargePicture } from '../../logic/largeView';
+import type { LoadOnline } from '../../logic/onlinePictures';
 import { useKit } from '../../parts/kit';
 import { useHighlighter } from '../code';
 
@@ -15,6 +16,8 @@ export type LoadPicture = (address: string) => Promise<Blob | null>;
 export interface Pictures {
   before: LoadPicture;
   after: LoadPicture;
+  /** Only where the user may want pictures from the internet. */
+  online?: LoadOnline;
 }
 
 /** What a change looks like in the page, whatever kind of document it is. */
@@ -103,7 +106,7 @@ function Line({ row, both, pictures, link, outside }: { row: Row<Block> } & Omit
   const built = useMemo(() => {
     const external = (alt: string) => t('preview.external', { name: alt || '…' });
     const [old, fresh] = [row.before, row.after].map(
-      (block) => block && buildBlock(block.html, { external, link, outside }),
+      (block) => block && buildBlock(block.html, { external, online: Boolean(pictures.online), link, outside }),
     );
     for (const part of [old, fresh]) if (part) highlighter?.colourBlocks(part, t('code.too_long'));
     if (row.type === 'changed' && old && fresh) {
@@ -114,9 +117,9 @@ function Line({ row, both, pictures, link, outside }: { row: Row<Block> } & Omit
       }
     }
     return { old, fresh };
-  }, [row, t, link, outside, highlighter]);
-  const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} />;
-  const after = built.fresh && <Part part={built.fresh} block={row.after!} load={pictures.after} />;
+  }, [row, t, link, outside, highlighter, pictures.online]);
+  const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} online={pictures.online} />;
+  const after = built.fresh && <Part part={built.fresh} block={row.after!} load={pictures.after} online={pictures.online} />;
   if (!both) return after ?? before;
   const label = row.type === 'same' ? undefined : t(`preview.${row.type === 'removed' ? 'deleted' : row.type}`);
   return (
@@ -148,7 +151,14 @@ function offerLarge(image: HTMLImageElement, name: string) {
   image.ariaLabel = name;
 }
 
-function Part({ part, block, load }: { part: DocumentFragment; block: Block; load: LoadPicture }) {
+interface PartProps {
+  part: DocumentFragment;
+  block: Block;
+  load: LoadPicture;
+  online?: LoadOnline;
+}
+
+function Part({ part, block, load, online }: PartProps) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const openLarge = useLargePicture();
@@ -159,38 +169,43 @@ function Part({ part, block, load }: { part: DocumentFragment; block: Block; loa
   }, [part]);
 
   useEffect(() => {
-    let current = true;
+    const gone = new AbortController();
     const addresses: string[] = [];
     for (const image of box.current?.querySelectorAll('img') ?? []) {
-      const offer = () => current && offerLarge(image, t('preview.enlarge_name', { name: image.alt || '…' }));
+      const offer = () => !gone.signal.aborted && offerLarge(image, t('preview.enlarge_name', { name: image.alt || '…' }));
       if (image.complete && image.naturalWidth) offer();
       else image.addEventListener('load', offer, { once: true });
     }
+    const show = async (image: HTMLImageElement, picture: Promise<Blob | null>, missing: string) => {
+      const blob = await picture;
+      if (gone.signal.aborted) return;
+      if (!blob) {
+        // Its name says more than the sign for a broken picture.
+        const note = document.createElement('span');
+        note.dataset.external = '';
+        note.title = image.dataset.online ?? '';
+        note.textContent = t(missing, { name: image.alt || '…' });
+        image.replaceWith(note);
+        return;
+      }
+      const address = URL.createObjectURL(blob);
+      addresses.push(address);
+      sources.current.set(image, blob);
+      image.src = address;
+    };
     for (const image of box.current?.querySelectorAll<HTMLImageElement>('img[data-file]') ?? []) {
-      load(image.dataset.file!)
-        .then((blob) => {
-          if (!current) return;
-          if (!blob) {
-            // Its name says more than the sign for a broken picture.
-            const note = document.createElement('span');
-            note.dataset.external = '';
-            note.textContent = t('preview.missing_picture', { name: image.alt || '…' });
-            image.replaceWith(note);
-            return;
-          }
-          const address = URL.createObjectURL(blob);
-          addresses.push(address);
-          sources.current.set(image, blob);
-          image.src = address;
-        })
-        // The alternative text says what is missing.
-        .catch(() => undefined);
+      // The alternative text says what is missing.
+      show(image, load(image.dataset.file!), 'preview.missing_picture').catch(() => undefined);
+    }
+    for (const image of box.current?.querySelectorAll<HTMLImageElement>('img[data-online]') ?? []) {
+      const picture = online?.(image.dataset.online!, gone.signal).catch(() => null);
+      if (picture) void show(image, picture, 'preview.online_failed');
     }
     return () => {
-      current = false;
+      gone.abort();
       addresses.forEach((address) => URL.revokeObjectURL(address));
     };
-  }, [part, load, t]);
+  }, [part, load, online, t]);
   const enlarge = (event: SyntheticEvent) => {
     const image = (event.target as Element).closest<HTMLImageElement>('img[data-large]');
     if (!image) return;

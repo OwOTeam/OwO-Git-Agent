@@ -1,5 +1,6 @@
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { readBlocks, type PageLink } from '../../lib/markdown';
+import type { LoadOnline } from '../../logic/onlinePictures';
 import { BlockRows, type LoadPicture } from './Blocks';
 
 interface Props {
@@ -7,6 +8,8 @@ interface Props {
   kind?: 'file' | 'wiki' | 'html';
   /** Pictures that lie next to the text. */
   load?: LoadPicture;
+  /** From `useOnlinePictures`, and only for texts of a project. */
+  online?: LoadOnline;
   link?: (address: string) => PageLink | null;
   /** Where links to other files lead, if they can be seen somewhere. */
   outside?: (address: string) => string | null;
@@ -18,12 +21,12 @@ interface Props {
 const nothing: LoadPicture = () => Promise.resolve(null);
 
 /** Written text as it is meant to be read. It may come from anybody. */
-export function Prose({ text, kind = 'file', load = nothing, link, outside, onLink, beside }: Props) {
+export function Prose({ text, kind = 'file', load = nothing, online, link, outside, onLink, beside }: Props) {
   const rows = useMemo(() => {
     const blocks = kind === 'html' ? [{ key: text, html: text }] : readBlocks(text, kind);
     return blocks.map((block) => ({ type: 'same' as const, before: block, after: block }));
   }, [text, kind]);
-  const pictures = useMemo(() => ({ before: load, after: load }), [load]);
+  const pictures = useMemo(() => ({ before: load, after: load, online }), [load, online]);
   const follow = (event: MouseEvent) => {
     const target = (event.target as Element).closest<HTMLElement>('a[data-name]');
     if (!target) return;

@@ -118,6 +118,7 @@
 | FR-86 | 提交和推送之前查一遍密钥和密码，逐处决定；可选的 Git 钩子 | `domain/secrets`、`git/screen.rs`、`git/hook.rs`、`workspace/screening.rs`、`app/check.rs`、`logic/secrets.ts`、`logic/hook.ts`、`features/secrets` | `domain/secrets`、`tests/secrets.rs`、`secrets.spec`、`windows.spec` |
 | FR-87 | 自己点的 Git 操作也先在副本里试一遍，把结果画在确认框里，同意后才执行；期间项目变了就重新演练 | `workspace/forecast`、`git/rehearse`、`api/forecast.rs`、`logic/rehearsed.ts`、`logic/pull.ts`、`logic/push.ts`、`features/rehearsal/ForecastView` | `tests/forecast.rs`、`rehearsal.test`、`forecast.spec` |
 | FR-88 | 查全部历史里的密钥；推送过的马上告警，每天提醒，直到标为已更换；说明怎么处理 | `domain/leaks`、`git/leaks.rs`、`workspace/leaks`、`speak.rs`、`github/protection.rs`、`api/leaks.rs`、`logic/leaks.ts`、`features/leaks` | `domain/leaks`、`tests/leaks.rs`、`leaks.test`、`leaks.spec`、`shell.spec`、`windows.spec` |
+| FR-89 | 用户允许后获取文档里的网络图片，只放在内存里，不访问用户自己的网络 | `domain/picture.rs`、`engine/pictures.rs`、`workspace/pictures.rs`、`api/pictures.rs`、`logic/onlinePictures.ts`、`features/preview/Blocks` | `domain/picture.rs`、`tests/pictures.rs`、`onlinePictures.test`、`online-pictures.spec`、`feedback.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -267,7 +268,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 不跟随符号链接，否则会改到项目外面的文件。
 - 颜色由输入框后面的一层显示：输入框的字透明，两层的文字、字体和位置完全相同，由测试比对。输入时每个字母都要重新上色，所以超过 6 万个字符就按普通文字显示，并写明原因。
 
-### 5.13 预览和对比（FR-26 到 FR-28、FR-32、FR-83、FR-84）
+### 5.13 预览和对比（FR-26 到 FR-28、FR-32、FR-83、FR-84、FR-89）
 
 选型和安全规则见 ADR-0010。差异带有 `version`，任何一侧变化它就变，预览据此决定是否重新读取。
 
@@ -293,6 +294,15 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 点图片以外的地方、右上角的 × 或 Esc 关闭，焦点回到点开的地方。按住拖动后松手不算点击。
 - 影片放大后从同一时刻接着播，关闭时把时刻带回来。同一时间只有一个在播。声音没有画面，不提供放大。
 - 用的是浏览器自带的模态窗口：焦点不会跑到后面去。它在 `logic/Root` 里只有一份，内容由打开它的部件给出。
+
+**网络图片（FR-89）**
+
+取舍见 [ADR-0032](adr/0032-pictures-from-the-internet.md)。
+
+- 默认不获取，只显示图片的名称和“未加载”。设置的“通用”里和引导的最后一页各有同一个开关，打开后马上生效，不用重新打开文件。
+- 只用于 md 文件、Wiki 和 GitHub 首页的 README。显示文字的部件要主动传入 `useOnlinePictures` 才会获取，所以新的地方默认是不获取。
+- 由服务获取：`domain/picture.rs` 判断地址和内容，`engine/pictures.rs` 负责连接。每次跳转都重新检查，只连接检查过的地址。获取不到的显示名称和“没有加载成功”。
+- 页面同时最多要 3 张。浏览器和服务之间只有 6 条连接，网站迟迟不回答时不能全被占住。
 
 **交给系统播放器（FR-84）**
 
@@ -470,7 +480,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - 每个对话一个文件，放在数据文件夹的 `chats/<项目 id>/`，不进仓库。有回答之后才保存，所以失败的提问不会留下空对话。
 - 发给模型的是最近约 6 万个字符，更早的消息保留在文件里。
-- 回答用 `lib/markdown.ts` 处理，规则和预览仓库里的文件相同：不运行脚本，不加载网络图片。
+- 回答用 `lib/markdown.ts` 处理，规则和预览仓库里的文件相同，不运行脚本。网络图片永远不加载，打开了 5.13 里的开关也一样：模型可以把读到的内容写进图片地址。
 
 ### 5.29 窗口（FR-63、FR-64）
 
@@ -557,7 +567,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - 内容来自 GitHub 的 `/readme`，和 github.com 上显示的是同一份，不是本机的文件。
 - 每次进入 GitHub 页面都从首页开始。没有 README 时没有这一项，从上次看的部分开始。
-- 图片通过服务从默认分支读取，因为私有仓库需要令牌。图片地址是别人写的，所以含有 `..` 的路径一律拒绝，否则会带着令牌访问别的接口。网络图片不加载，和其他预览一致。
+- 图片通过服务从默认分支读取，因为私有仓库需要令牌。图片地址是别人写的，所以含有 `..` 的路径一律拒绝，否则会带着令牌访问别的接口。网络图片按 5.13 的开关处理。
 - 指向仓库里其他文件的链接在浏览器里打开 github.com；指向本页标题的就地滚动。
 - 仓库的地址不直接写在页面上。各部分的左边有一个 GitHub 标志，点一下打开仓库；鼠标停在上面或用键盘选中时，弹出归属、名称、公开或私有、说明和地址，地址可以复制。触屏没有悬停，第一次点只弹出详情，从里面再打开。
 - 公开仓库的 star 和 fork 数量是两个胶囊标签，跟在首页的项目名后面，来自已经在读的 `/repos` 接口，不多发请求。README 以一级标题开头时就跟在那个标题后面，否则先补一行仓库名。没有 README 就没有首页，只在标志的详情里显示。私有仓库没有。

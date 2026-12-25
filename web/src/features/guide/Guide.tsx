@@ -189,7 +189,8 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
 
 function Ready({ onFinish }: { onFinish: () => void }) {
   const { t } = useI18n();
-  const { openSettings } = useShell();
+  const { openSettings, settings, saveSettings } = useShell();
+  const { names } = useKit();
   const state = useReadiness();
   const setUp = (section: SettingsSection) => () => {
     onFinish();
@@ -207,6 +208,20 @@ function Ready({ onFinish }: { onFinish: () => void }) {
           onSetUp={setUp('signing')}
         />
         <Item state={state.ai} title={t('guide.ai')} text={t('guide.ai_text')} onSetUp={setUp('models')} />
+        <li>
+          <span className="guide-checks__text">
+            <strong>{t('settings.online_pictures')}</strong>
+            <span className={names.muted}>{t('settings.online_pictures_hint')}</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            aria-label={t('settings.online_pictures')}
+            checked={settings.online_pictures}
+            onChange={(event) => void saveSettings({ online_pictures: event.target.checked })}
+          />
+        </li>
       </ul>
     </Page>
   );

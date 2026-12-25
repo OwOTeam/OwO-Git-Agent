@@ -17,6 +17,7 @@ mod leaks;
 mod logo;
 mod papers;
 mod people;
+mod pictures;
 mod plans;
 mod providers;
 mod quota;
@@ -125,6 +126,7 @@ pub struct Workspace {
     /// For the list of what is not a secret, and its key.
     marks_lock: tokio::sync::Mutex<()>,
     leaks: leaks::Leaks,
+    pictures: crate::pictures::OnlinePictures,
 }
 
 /// Locks by project id.
@@ -206,6 +208,7 @@ impl Workspace {
             changes: TaskTracker::new(),
             marks_lock: tokio::sync::Mutex::default(),
             leaks: leaks::Leaks::new(&home),
+            pictures: crate::pictures::OnlinePictures::new(None),
             home,
         })
     }
@@ -370,6 +373,9 @@ impl Workspace {
     pub fn save_settings(&self, settings: Settings) -> Result<Settings> {
         let mut current = lock(&self.settings);
         write_json(&self.home.config.join("settings.json"), &settings)?;
+        if !settings.online_pictures {
+            self.pictures.forget();
+        }
         *current = settings.clone();
         Ok(settings)
     }

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { alignBlocks } from '../../lib/blocks';
 import { readBlocks, resolvePath } from '../../lib/markdown';
 import { readFile, useFrom, type Place } from '../../logic/content';
+import { useOnlinePictures } from '../../logic/onlinePictures';
 import { useKit } from '../../parts/kit';
 import { BlockPage, type LoadPicture } from './Blocks';
 import type { PreviewProps } from './FileContent';
@@ -13,6 +14,7 @@ export default function Markdown({ project, file, before, after }: PreviewProps)
     const [one, two] = await Promise.all([before, after].map(async (blob) => (blob ? readBlocks(await blob.text()) : [])));
     return alignBlocks(one!, two!);
   });
+  const online = useOnlinePictures();
   // Pictures of the project, as they were in each version.
   const pictures = useMemo(() => {
     const from = (place: Place | null): LoadPicture => async (address) => {
@@ -21,8 +23,8 @@ export default function Markdown({ project, file, before, after }: PreviewProps)
       const path = resolvePath(place.entry ?? place.path, address);
       return path ? readFile(project, place.entry ? { ...place, entry: path } : { ...place, path }) : null;
     };
-    return { before: from(file.before), after: from(file.after) };
-  }, [file.before?.commit, file.after?.commit, file.path, file.version, project]);
+    return { before: from(file.before), after: from(file.after), online };
+  }, [file.before?.commit, file.after?.commit, file.path, file.version, project, online]);
   if (read.error) return <Problem error={read.error} />;
   if (!read.data) return <Loading />;
   return <BlockPage rows={read.data} both={Boolean(before && after)} pictures={pictures} />;

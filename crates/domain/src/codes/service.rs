@@ -209,4 +209,14 @@ pub(super) const CODES: &[Code] = &[
         "mcp_refused",
         "The MCP server does not accept the token",
     ),
+    code(
+        40_701,
+        "picture_unreachable",
+        "The website did not give the picture",
+    ),
+    code(
+        40_702,
+        "picture_unusable",
+        "This is no picture, or it is too large",
+    ),
 ];

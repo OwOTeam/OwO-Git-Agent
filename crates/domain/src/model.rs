@@ -178,6 +178,8 @@ pub struct Settings {
     pub updates: Updates,
     /// Asks in each project whether its agents should get the skill.
     pub offer_skill_pack: bool,
+    /// Gets pictures from the internet that a document mentions.
+    pub online_pictures: bool,
 }
 
 impl Default for Settings {
@@ -204,6 +206,7 @@ impl Default for Settings {
             check_history: true,
             updates: Updates::Ask,
             offer_skill_pack: true,
+            online_pictures: false,
         }
     }
 }

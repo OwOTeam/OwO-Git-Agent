@@ -35,7 +35,9 @@ def main() -> int:
     if "owo-git-app" in dependencies("engine") or "axum" in dependencies("engine"):
         wrong.append("crates/engine must not know the web service")
     for file in (ROOT / "crates/domain/src").rglob("*.rs"):
-        for used in re.findall(r"\bstd::(fs|net|process|env|thread)\b", file.read_text(encoding="utf-8")):
+        # An address by itself contacts nobody.
+        text = re.sub(r"\bstd::net::(\{(\s*Ip(v4|v6)?Addr,?\s*)+\}|Ip(v4|v6)?Addr\b)", "", file.read_text(encoding="utf-8"))
+        for used in re.findall(r"\bstd::(fs|net|process|env|thread)\b", text):
             wrong.append(f"{file.relative_to(ROOT)} uses std::{used}, but the domain does no input or output")
 
     source = ROOT / "web/src"

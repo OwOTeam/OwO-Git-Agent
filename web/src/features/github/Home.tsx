@@ -4,6 +4,7 @@ import { formatOf } from '../../lib/formats';
 import { beginsWithTitle, resolvePath, type PageLink } from '../../lib/markdown';
 import { slug } from '../../lib/wiki';
 import { readHosted } from '../../logic/hosting';
+import { useOnlinePictures } from '../../logic/onlinePictures';
 import { useKit } from '../../parts/kit';
 import { FileIcon } from '../../parts/FileIcon';
 import { Prose } from '../preview/Prose';
@@ -15,6 +16,7 @@ export function Home({ project, repository, readme, head }: SectionProps) {
   const { t } = useI18n();
   const { Card, Page, names } = useKit();
   const area = useRef<HTMLDivElement>(null);
+  const online = useOnlinePictures();
   const { path = '', text = '' } = readme ?? {};
   const load = useCallback(
     async (address: string) => {
@@ -62,7 +64,7 @@ export function Home({ project, repository, readme, head }: SectionProps) {
               {path}
             </p>
             {markdown ? (
-              <Prose {...{ text, load, link, outside }} onLink={follow} beside={titled && counts} />
+              <Prose {...{ text, load, online, link, outside }} onLink={follow} beside={titled && counts} />
             ) : (
               <pre className="hub-home__plain">{text}</pre>
             )}

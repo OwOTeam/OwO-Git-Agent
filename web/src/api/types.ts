@@ -303,6 +303,8 @@ export interface Settings {
   updates: Updates;
   /** Asks in each project whether its agents should get the skill of the program. */
   offer_skill_pack: boolean;
+  /** Gets pictures from the internet that a document mentions. */
+  online_pictures: boolean;
 }
 
 /** One of the keys for a provider. It says where the key is, never what it is. */

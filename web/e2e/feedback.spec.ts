@@ -107,10 +107,17 @@ test('the first start leads through everything and is over afterwards', async ({
   await tour.getByRole('button', { name: 'Done' }).click();
   await expect(dialog(page)).toContainText('Almost ready');
   await expect(dialog(page)).toContainText('Ann <ann@example.com>');
+  // Pictures from the internet are off, and can be switched on right here.
+  const pictures = dialog(page).getByRole('switch', { name: 'Show pictures from the internet' });
+  await expect(pictures).not.toBeChecked();
   await check(page, `${ui}-guide-4`);
+  await pictures.click();
+  await expect(pictures).toBeChecked();
   await dialog(page).getByRole('button', { name: 'Start' }).click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect.poll(async () => (await call(page, 'GET', '/settings')).guide_done).toBe(true);
+  await expect
+    .poll(() => call(page, 'GET', '/settings'))
+    .toMatchObject({ guide_done: true, online_pictures: true });
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('shop');
   await expect(dialog(page)).toHaveCount(0);

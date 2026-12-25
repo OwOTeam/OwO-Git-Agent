@@ -60,6 +60,7 @@
 | `POST /links` | `{ path? }` → `{ url }`，可顺便添加项目 |
 | `POST /quit` | 停止服务 |
 | `GET`、`PUT /settings` | 读取、整体保存设置 |
+| `GET /online-picture?address` | 文档里的一张网络图片，最大 10 MB，只放在内存里。`online_pictures` 没有打开时返回 `pictures_off`；本机和局域网的地址返回 `picture_refused` |
 | `GET /folders`、`POST /folders/{name}/open` | 数据和设置所在的文件夹；在文件管理器中打开 `data` 或 `settings` |
 
 ### 程序本身

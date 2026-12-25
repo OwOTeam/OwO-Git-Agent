@@ -45,6 +45,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await api.call('post', '/links', {}, {});
   const settings = await api.call('get', '/settings');
   await api.call('put', '/settings', {}, { ...settings.data, default_provider: 'custom', fetch_minutes: 0 });
+  // Off until the user wants it. `online-pictures.spec` has the rest.
+  const online = await api.call('get', '/online-picture', { address: 'http://pictures.example/a.png' });
+  expect(online.data.code).toContain('pictures_off');
   await useProgram(api, outside);
   const removed = await api.call('delete', '/projects/{id}', { id: added.data[1].repo.id });
   await api.call('post', '/projects/restore', {}, removed.data);

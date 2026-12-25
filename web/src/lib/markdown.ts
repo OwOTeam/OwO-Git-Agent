@@ -80,6 +80,8 @@ export interface PageLink {
 
 interface Options {
   external: (alt: string) => string;
+  /** Pictures from the internet are wanted. Whoever shows the text gets them. */
+  online?: boolean;
   /** Finds pages. Without it, or if it returns null, a link leads nowhere. */
   link?: (address: string) => PageLink | null;
   /** The full address of what lies next to the text, if it can be seen somewhere else. */
@@ -89,9 +91,9 @@ interface Options {
 /**
  * Harmless elements for a block. The text comes from a repository, which may
  * be anybody's: no scripts, no styles, no forms, no names that this interface
- * uses itself, and nothing is fetched from the internet.
+ * uses itself, and nothing is fetched from the internet by the page.
  */
-export function buildBlock(html: string, { external, link: find, outside }: Options): DocumentFragment {
+export function buildBlock(html: string, { external, online, link: find, outside }: Options): DocumentFragment {
   const part = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: { html: true },
@@ -138,7 +140,9 @@ export function buildBlock(html: string, { external, link: find, outside }: Opti
     if (!image.hasAttribute('alt')) image.alt = address.startsWith('data:') ? '' : address.slice(address.lastIndexOf('/') + 1);
     if (address.startsWith('data:image/')) continue;
     image.removeAttribute('src');
-    if (/^([a-z][a-z\d+.-]*:|\/\/)/i.test(address)) {
+    if (online && /^(https?:)?\/\//i.test(address)) {
+      image.dataset.online = address.startsWith('//') ? `https:${address}` : address;
+    } else if (/^([a-z][a-z\d+.-]*:|\/\/)/i.test(address)) {
       const note = document.createElement('span');
       note.dataset.external = '';
       note.title = address;

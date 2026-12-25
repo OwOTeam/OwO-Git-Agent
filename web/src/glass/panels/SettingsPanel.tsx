@@ -164,6 +164,16 @@ function General() {
             onChange={(event) => saveSettings({ confirm_changes: event.target.checked })}
           />
         </Row>
+        <Row label={t('settings.online_pictures')} hint={t('settings.online_pictures_hint')}>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            aria-label={t('settings.online_pictures')}
+            checked={settings.online_pictures}
+            onChange={(event) => saveSettings({ online_pictures: event.target.checked })}
+          />
+        </Row>
       </div>
       <DesktopSettings />
       <LeakSettings />

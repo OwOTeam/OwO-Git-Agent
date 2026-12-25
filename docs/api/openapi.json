@@ -229,6 +229,38 @@
     }
    }
   },
+  "/online-picture": {
+   "get": {
+    "summary": "A picture from the internet, at most 10 MB. Kept in memory only, and refused unless the setting is on",
+    "operationId": "getOnlinePicture",
+    "parameters": [
+     {
+      "name": "address",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "image/*": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/folders": {
    "get": {
     "summary": "Where this program keeps its files",
@@ -12967,6 +12999,7 @@
      "default_agent",
      "rehearse",
      "offer_skill_pack",
+     "online_pictures",
      "notify_leaks",
      "check_history"
     ],
@@ -13101,6 +13134,10 @@
      "offer_skill_pack": {
       "type": "boolean",
       "description": "Asks in each project whether its agents should get the skill of the program"
+     },
+     "online_pictures": {
+      "type": "boolean",
+      "description": "Gets pictures from the internet that a document mentions"
      },
      "notify_leaks": {
       "type": "boolean",

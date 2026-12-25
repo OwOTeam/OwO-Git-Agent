@@ -122,6 +122,7 @@ Git 和服务：
 - 压缩包只在内存里读，不解压到硬盘。它声明的大小和文件名都不可信；新格式要沿用 `archive/mod.rs` 的上限。密码只走请求头 `x-archive-password`，不进地址和日志。
 - 测试用的压缩包在 `crates/engine/tests/archives`，由 7-Zip 和 Info-ZIP 生成，不要用自己的代码重新生成。
 - 定时刷新的数据每次都是新对象，由它算出的内容会跟着重画，表现为闪烁。内容可能很长或要在后台计算时，给 `useResource` 传 `same`；测试用 `e2e/checks.ts` 的 `movedMeanwhile`。
+- 网络图片只经过 `engine/pictures.rs`，它挡住本机和局域网的地址；不要另外发请求，也不要把地址写进日志。`useOnlinePictures` 只给项目自己的文字用，**不要给 AI 的回答用**：模型能把读到的内容写进图片地址（ADR-0032）。
 - 显示代码一律用 `features/code.tsx`，不要直接写文字；它负责语言、后台上色和“太长”的说明。
 - 经典界面的颜色只写在 `classic/styles/tokens.css`，数值以 `ui-ux-design` 为准，由 `scripts/check_classic.py` 比对。
 - 代码编辑器在 shadow root 里，外面的样式进不去，颜色用 `--code-*` 变量传入（ADR-0015）。

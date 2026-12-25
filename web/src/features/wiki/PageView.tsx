@@ -4,6 +4,7 @@ import type { Project, WikiPage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { resolvePath, type PageLink } from '../../lib/markdown';
 import { slug } from '../../lib/wiki';
+import { useOnlinePictures } from '../../logic/onlinePictures';
 import { useWikiPart, useWikiText, type WikiState } from '../../logic/wiki';
 import { useKit } from '../../parts/kit';
 import { EditActions, Editor, Refused } from '../files/TextPane';
@@ -25,6 +26,7 @@ export function PageView({ project, state, page }: Props) {
   /** Where only one of the two fits. */
   const [side, setSide] = useState('write');
   const area = useRef<HTMLDivElement>(null);
+  const online = useOnlinePictures();
   const { read } = state;
   const load = useCallback(
     async (address: string) => {
@@ -49,7 +51,7 @@ export function PageView({ project, state, page }: Props) {
   if (!data) return <Loading />;
   const reading = (
     <div className="wiki-page__text" ref={area}>
-      <Prose text={text.text ?? ''} kind={kind} load={load} link={link} onLink={follow} />
+      <Prose text={text.text ?? ''} kind={kind} load={load} online={online} link={link} onLink={follow} />
     </div>
   );
   return (
@@ -97,6 +99,7 @@ export function PageView({ project, state, page }: Props) {
               <Prose
                 text={footer.data}
                 kind={state.footer!.format === 'html' ? 'html' : 'wiki'}
+                online={online}
                 link={state.link(state.footer!.path)}
                 onLink={follow}
               />

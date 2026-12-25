@@ -138,6 +138,17 @@ function General() {
         </label>
         <span className="field__hint">{t('settings.confirm_changes_hint')}</span>
       </div>
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.online_pictures}
+            onChange={(event) => saveSettings({ online_pictures: event.target.checked })}
+          />
+          {t('settings.online_pictures')}
+        </label>
+        <span className="field__hint">{t('settings.online_pictures_hint')}</span>
+      </div>
       <DesktopSettings />
       <LeakSettings />
       <UpdateSettings />

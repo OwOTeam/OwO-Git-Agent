@@ -17,6 +17,7 @@ mod journal;
 pub mod ledger;
 pub mod mcp;
 pub mod measure;
+mod pictures;
 pub mod skills;
 pub mod space;
 mod speak;

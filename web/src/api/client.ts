@@ -91,6 +91,9 @@ export const api = {
   remove: <T = void>(path: string) => request<T>('DELETE', path),
   bytes: async (path: string, query?: Query, headers?: Headers) =>
     (await send('GET', withQuery(path, query), undefined, undefined, headers)).arrayBuffer(),
+  /** With the type that the service found out. */
+  blob: async (path: string, query: Query, signal: AbortSignal) =>
+    (await send('GET', withQuery(path, query), undefined, signal)).blob(),
   /** Sends a file as it is. The browser reads it piece by piece. */
   upload: async (path: string, file: Blob, query?: Query) => {
     const token = localStorage.getItem(TOKEN_KEY);
