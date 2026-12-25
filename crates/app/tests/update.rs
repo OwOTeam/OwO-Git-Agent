@@ -182,7 +182,8 @@ async fn installing_by_hand_ends_the_old_version_and_starts_the_new_one() {
 fn hooked() -> String {
     let line = r#"/bin/sh -c '{ test -x "$0" && "$0" agent-step claude || cat; } >/dev/null 2>&1; exit 0' '/x'"#;
     let hook = json!([{ "hooks": [{ "type": "command", "command": line }] }]);
-    json!({ "model": "opus", "hooks": { "Stop": hook } }).to_string()
+    let settings = json!({ "model": "opus", "hooks": { "Stop": hook } });
+    format!("{settings:#}\n")
 }
 
 /// The settings cannot be copied to a safe place, for example because the disk
