@@ -236,13 +236,15 @@ async fn a_used_up_quota_waits_for_the_user_also_after_an_hour() {
     let ask = json!({ "type": "message", "role": "user", "content": [{ "type": "input_text", "text": "Sort the list" }] });
     let full =
         json!({ "type": "error", "message": "x", "codex_error_info": "usage_limit_exceeded" });
+    // Without any answer it would be in the trash.
+    let done = json!({ "type": "message", "role": "assistant", "content": [{ "type": "output_text", "text": "Sorted." }] });
+    let begun = json!({ "id": "x", "cwd": it.repo.path });
     let events = [
-        event(
-            100,
-            "session_meta",
-            json!({ "id": "x", "cwd": it.repo.path }),
-        ),
-        event(100, "response_item", ask),
+        event(100, "session_meta", begun),
+        event(100, "response_item", ask.clone()),
+        event(99, "response_item", done),
+        event(98, "event_msg", json!({ "type": "task_complete" })),
+        event(95, "response_item", ask),
         event(90, "event_msg", full),
     ];
     let file = Path::new("codex/sessions/2026/12/25/rollout-x.jsonl");
