@@ -36,7 +36,8 @@ test('says what the program is, who makes it, and what it is made of', async ({ 
   await direct.scrollIntoViewIfNeeded();
   await check(page, `${ui}-about-components`);
   await area.getByText(/^\d+ that these need$/).click();
-  expect(await area.getByRole('list', { name: /that these need/ }).getByRole('listitem').count()).toBeGreaterThan(200);
+  const needed = area.getByRole('list', { name: /that these need/ }).getByRole('listitem');
+  await expect.poll(() => needed.count()).toBeGreaterThan(200);
   // Everything is on this computer. Links are only followed by a click.
   expect(asked.filter((url) => !url.startsWith('http://127.0.0.1') && !url.startsWith('data:') && !url.startsWith('blob:'))).toEqual([]);
 });

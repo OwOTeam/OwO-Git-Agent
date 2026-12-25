@@ -16,12 +16,22 @@ function complaints(page: Page) {
     // A picture that a text mentions may be missing. That is no fault here.
     const missing = message.text().includes('404');
     // Chrome 158 and older also report what is blocked while the text is being
-    // cleaned, before anything of it is on the page.
-    const cleaning = message.location().url.includes('/purify') && message.text().includes('inline event handler');
+    // cleaned, before anything of it is on the page. `nothingRuns` looks there.
+    const cleaning = message.text().includes('inline event handler');
     if (!missing && !cleaning) found.push(message.text());
   });
   page.on('pageerror', (error) => found.push(String(error)));
   return found;
+}
+
+/** No code of a file has run, and none of it has reached the page. */
+async function nothingRuns(page: Page) {
+  const [ran, handlers] = await page.evaluate(() => {
+    const names = [...document.querySelectorAll('*')].flatMap((element) => element.getAttributeNames());
+    return ['broken' in window, names.filter((name) => name.startsWith('on'))];
+  });
+  expect(ran).toBe(false);
+  expect(handlers).toEqual([]);
 }
 
 test('a file that is too large says how large, and gives its MD5', async ({ page, world, ui }) => {
@@ -149,7 +159,7 @@ test('shows Markdown as it reads, with its changes, and as source', async ({ pag
   // Nothing from the file runs or is fetched from elsewhere.
   await expect(page.getByText('Picture from the internet, not loaded: spy')).toBeVisible();
   await expect(page.getByText('bad', { exact: true })).not.toHaveAttribute('href');
-  expect(await page.evaluate(() => 'broken' in window)).toBe(false);
+  await nothingRuns(page);
 
   await page.getByRole('button', { name: 'Source', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Changes in guide.md' })).toContainText('![spy](https://example.com/spy.png)');
@@ -184,7 +194,7 @@ test('compares diagrams by meaning', async ({ page, world }) => {
   }
   await page.getByRole('button', { name: 'moved.drawio' }).first().click();
   await expect(page.getByText('Nothing changed on this page.')).toBeVisible();
-  expect(await page.evaluate(() => 'broken' in window)).toBe(false);
+  await nothingRuns(page);
   expect(found).toEqual([]);
 });
 
