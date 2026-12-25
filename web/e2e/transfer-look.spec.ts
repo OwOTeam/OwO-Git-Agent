@@ -76,8 +76,12 @@ for (const scheme of ['light', 'dark'] as const) {
     state.fresh();
     await state.show({}, { kind: 'fetch', step: 'downloading', load: null, bytes: 8_400_000, speed: 640_000, running: 13, silent: 45 });
     await expect(card(page)).toContainText('2 projects are under way');
+    // The last speed is no news if nothing comes.
+    const website = card(page).getByRole('button', { name: /^website/ });
+    await expect(website).toContainText('8.4 MB');
+    await expect(website).not.toContainText('per second');
     await look('several');
-    await card(page).getByRole('button', { name: /^website/ }).click();
+    await website.click();
     await expect(card(page)).toContainText('No data for 45 sec');
     await expect(card(page)).toContainText('8.4 MB downloaded');
     await card(page).getByRole('button', { name: 'Show all projects' }).click();

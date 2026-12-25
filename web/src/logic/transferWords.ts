@@ -127,7 +127,7 @@ export function useTransferWords() {
       figures: (one: Transfer) =>
         one.bytes === null
           ? [after(one)]
-          : [size(one.bytes), one.speed === null ? after(one) : t('transfer.speed', { size: size(one.speed) })],
+          : [size(one.bytes), one.speed === null || isLate(one) ? after(one) : t('transfer.speed', { size: size(one.speed) })],
       /** On the small button. */
       amount: (one: Transfer) => (one.bytes === null ? null : size(one.bytes)),
       success,

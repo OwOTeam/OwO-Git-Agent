@@ -56,9 +56,12 @@ export async function pretend(page: Page) {
   return {
     /** One for each project, in this order. */
     show: async (...states: Partial<Transfer>[]) => {
+      // Without anything under way, the page looks only now and then, so it is opened again. The old
+      // one has to be gone before: it would take the result, and that is said only once.
+      const address = page.url();
+      await page.goto('about:blank');
       list = states.map((state, at) => ({ ...PUSH, id: next + at, project: projects[at]!.id, ...state }));
-      // Without anything under way, the page looks only now and then.
-      await page.reload();
+      await page.goto(address);
     },
     change: (...states: Partial<Transfer>[]) => {
       list = list.map((one, at) => ({ ...one, ...states[at] }));
