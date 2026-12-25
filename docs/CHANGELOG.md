@@ -76,10 +76,6 @@
 
 - 添加项目时可以点“选择文件夹”，打开系统自己的窗口来选，选好马上查找。接管文件夹、新建工作目录和首次引导里也有。只在程序自己的窗口里有；用浏览器打开时没有，因为浏览器不把路径告诉页面。
 - 登录 GitHub 缺命令行工具时，写出程序所在系统的安装命令，可以复制；装好后点“再找一次”就行，不用重启程序。使用令牌时，有链接直接打开 GitHub 新建令牌的页面，需要的权限已经勾好，并写明三步怎么做；管理签名公钥的权限只有要用时才勾。
-- 手动把公钥加到 GitHub 时，写明这是 GPG 公钥、该放进哪一栏，链接直接打开要填的那一页；也写明为什么加好以后仍显示没有登录。
-- 点了复制马上切到别的程序时，不再报错：切回来就复制好了。复制公钥不用再等。
-- Windows 上的程序文件有自己的图标。
-- 每次构建都有构建号，例如 `v0.1.0 (build 202612251708)`，写在标题栏、“设置 → 通用”、“设置 → 关于”和 `owo-git-agent --version` 里。版本号相同时，看它就知道装的是哪一次；后两处还写出是哪个提交，末尾有 `+` 表示构建时有没提交的改动。
 - 接管还没有 Git 的文件夹：拖进窗口、扫描时选到，或者从设置里选。先说明会发生什么，同意后才执行 `git init`，原有文件不动，也不自动提交。接着建议忽略哪些内容，列出第一次提交的文件，检查密钥后由你提交。
 - 管理工作目录（worktree）：同一个仓库可以同时打开几个分支，各在一个文件夹。可以从分支或提交新建，在侧边栏里切换过去，锁定、删除，以及清理文件夹已经不在的记录。删除之前列出会丢掉什么，没提交的改动先存进备份。
 - 子模块：列出每个子模块从哪来、该停在哪个提交、现在停在哪，下载和更新到记录的提交。先写明会联系哪些服务器，同意后才联网；里面有没提交的改动就不动。拉取或切换分支以后对不上会提醒，提交时要是会把子模块退回去，也先问一次。
@@ -122,7 +118,7 @@
 - 你决定时，如果只是无关的文件变了，“问 AI”提议的操作照常执行，不再要求重来。
 - 询问装技能包时，可以顺便勾选“也让它能用本程序”，不用再去“设置 → AI 服务”里找。“设置 → Skills”里也能接上和断开。
 
-## [0.1.0] - 2026-12-25
+## [0.1.0] - 2026-12-26
 
 第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。
 
@@ -191,12 +187,13 @@
 
 - 两套界面，功能相同：“玻璃”和“经典”。中文、英文、德文；浅色、深色、跟随系统；动效可以关闭；手机宽度也能用。
 - 自己的窗口、托盘和系统通知，也可以用浏览器打开。可选开机自启。
+- 标题栏写着版本和构建号，例如 `v0.1.0 (build 202612260030)`：版本号相同时，看它就知道装的是哪一次。“设置 → 关于”和 `owo-git-agent --version` 还写出是哪个提交。
 - 每天检查一次新版本，可以选“告诉我”“自动更新”或“不检查”。只安装有作者签名的版本，启动不了就换回原来的。macOS 上只提醒。
 - 数据留在这台电脑上；你选用云端模型时，才会把相关内容发给它。没有统计和跟踪。源代码公开；社区版只能用于个人学习和研究，不可商用。
 
 ### 还没有验证的
 
-- 在 Linux 上开发和日常使用。Windows 和 macOS 由自动测试检查过安装、启动和卸载，界面还没有人实际用过，程序也没有系统认可的签名。
+- 在 Linux 上开发和日常使用。Windows 11 上实际试过安装、打开、签名密钥和任务栏，其他功能只有自动测试；macOS 上只有自动测试装过、启动过。两个系统上都没有系统认可的签名。
 - Claude、OpenAI、DeepSeek 等云端模型只用模拟的服务器测试过，ChatGPT 用真实账号登录成功过，还没有核对过提问和额度；“问 AI”用本地模型实际试过。Claude Code 还没有用真实账号跑过完整的任务。
 - 新建、合并和发布等会改动 GitHub 的操作，只用模拟的 GitHub 测试过。
 - 完整的限制见[设计文档](https://github.com/OwOTeam/OwO-Git-Agent/blob/main/docs/DESIGN.md)第 9 节。
@@ -214,4 +211,4 @@ First public release. OwO! Git Agent is a Git client that runs on your own compu
 - **AI is optional**: Claude, OpenAI, DeepSeek or local models. Claude Code and Codex can work on tasks, and nothing is pushed without you.
 - Your data stays on your computer. Only if you choose a cloud model does it get what the question needs. No tracking. The source code is public; the Community edition is for personal study and research, not for commercial use.
 
-Used every day on Linux. On Windows and macOS only automatic tests have installed and started it so far, and the program is not signed for these systems, so they warn you at the first start.
+Used every day on Linux. On Windows 11, a person has tried installing, opening, signing keys and the taskbar; everything else there, and all of macOS, is only covered by automatic tests. The program is not signed for these systems, so they warn you at the first start.
