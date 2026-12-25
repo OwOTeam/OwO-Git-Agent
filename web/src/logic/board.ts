@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { api } from '../api/client';
-import type { Board, Card, Hit, Project, Stage, Weight } from '../api/types';
+import type { Board, Card, CardSource, Hit, Project, Stage, Weight } from '../api/types';
 import { useI18n } from '../i18n';
 import { sameLabels } from '../lib/cardLabels';
 import { announce, useTalksChanged } from '../lib/changed';
@@ -14,6 +14,7 @@ import { useCardMarks } from './cardMarks';
 import { cardTitle, hasOpenBox } from './cardWords';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
+import { useOpenTalk } from './talk';
 import { useTalkSources } from './talkSources';
 
 /** Finished work piles up. More than this is shown on request. */
@@ -126,7 +127,8 @@ export function useBoard(project: Project) {
   const changes = { base, board: board ?? null, change, undo };
   const order = useBoardOrder(changes, shown);
   const marks = useCardMarks(project, changes);
-  const trash = useBoardTrash(project, changes, finder);
+  const talk = useOpenTalk(project);
+  const trash = useBoardTrash(changes, finder, talk.read);
 
   const add = async () => {
     const title = typed.trim();
@@ -291,6 +293,8 @@ export function useBoard(project: Project) {
     order,
     finder,
     trash,
+    /** Opens the conversation at the words a card is based on. */
+    readWords: (source: CardSource) => talk.read(source, true),
     save,
     saveAll,
     /** For drag and drop. */

@@ -11,6 +11,10 @@ export function resumeCommand({ agent, talk }: CardSource): string {
   return agent === 'claude' ? `claude --resume ${talk}` : `codex resume ${talk}`;
 }
 
+/** A conversation without the marks in front of its title. */
+export const talkName = ({ title }: CardSource, t: Translate): string =>
+  title.replace(/^(\[[^\]]+\]\s*)+/, '') || t('board.untitled');
+
 /** A card for old ticks has no title of its own, only the name of its file. */
 export const cardTitle = (card: Card, t: Translate): string =>
   card.finished.length ? t('board.finished', { count: card.finished.length }) : card.title;

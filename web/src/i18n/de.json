@@ -331,6 +331,7 @@
   "board.found_content": "Im Gespräch gesagt: {{text}}",
   "board.open_steps": "Offene Schritte",
   "board.sources": "Aus diesen Gesprächen",
+  "board.from_talk": "Aus „{{title}}“",
   "board.resume_copied": "Kopiert. Im Terminal ausführen.",
   "board.drop": "Verwerfen",
   "board.dropped": "„{{title}}“ verworfen",

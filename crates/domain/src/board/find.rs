@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use super::open::leftovers;
-use super::plain::plain;
-use super::{Finding, Findings, Origin, Reason, Source, Stage, Talk, shorten, title};
+use super::wording::{former_title, headline, says_something, story, wish};
+use super::{Ask, Finding, Findings, Origin, Reason, Source, Stage, Talk, shorten, title};
 use crate::diff::fingerprint;
 
 pub(super) const TITLE_CHARS: usize = 60;
@@ -24,8 +24,11 @@ pub struct Context {
 pub fn find(talks: &[Talk], context: &Context) -> Findings {
     let mut findings = leftovers(talks, context);
     let topics = topics(talks);
-    let topics = topics.iter().map(|topic| topic_finding(topic, context));
-    findings.open.extend(topics);
+    for topic in &topics {
+        let (finding, former) = topic_finding(topic, context);
+        findings.former.insert(finding.id.clone(), former);
+        findings.open.push(finding);
+    }
     findings
 }
 
@@ -48,7 +51,8 @@ fn topics(talks: &[Talk]) -> Vec<Vec<&Talk>> {
     topics.into_values().collect()
 }
 
-fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
+/// What to show for a conversation, and what version 0.1.0 called it.
+fn topic_finding(topic: &[&Talk], context: &Context) -> (Finding, String) {
     let mut talks = topic.to_vec();
     talks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     let latest = talks[0];
@@ -67,17 +71,24 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
     let requests = || talks.iter().flat_map(|talk| &talk.requests);
     let first = requests().min_by(|a, b| a.at.cmp(&b.at));
     let first = first.cloned().unwrap_or_default();
-    let own = talks.iter().flat_map(|talk| talk.own_requests());
-    let own = own.min_by(|a, b| a.at.cmp(&b.at)).unwrap_or(&first);
+    let mut own: Vec<&Ask> = talks.iter().flat_map(|talk| talk.own_requests()).collect();
+    own.sort_by(|a, b| a.at.cmp(&b.at));
+    let begins = own.first().copied().unwrap_or(&first);
     let name = match titles[0].name {
-        "" => first_sentence(&own.text),
-        name => name.to_owned(),
+        // "Hello" comes before what the user wants.
+        "" => own
+            .iter()
+            .map(|ask| wish(&ask.text))
+            .find(|wish| says_something(wish)),
+        name => Some(name.to_owned()),
     };
-    Finding {
+    let former = former_title(titles[0].name, &begins.text);
+    let title = headline(&name.unwrap_or_else(|| former.clone()));
+    let finding = Finding {
         // From the first request, so that renaming keeps the card.
         id: fingerprint(format!("talk {} {}", first.at, first.text).as_bytes()),
-        title: shorten(&name, TITLE_CHARS),
-        note: String::new(),
+        note: story(&title, begins, &latest.requests),
+        title,
         stage,
         origin: Origin::Talk,
         reason: Some(reason),
@@ -92,7 +103,8 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> Finding {
         unsorted: false,
         finished: Vec::new(),
         at: latest.updated_at.clone(),
-    }
+    };
+    (finding, former)
 }
 
 /// Without a mark, the task list and the end of the conversation decide.
@@ -128,15 +140,6 @@ fn open_steps(talk: &Talk) -> Vec<String> {
         .collect()
 }
 
-fn first_sentence(text: &str) -> String {
-    let mut own = text.lines().map(str::trim);
-    let line = own
-        .find(|line| !line.is_empty() && !line.starts_with('>'))
-        .unwrap_or_default();
-    let end = line.find(['。', '！', '？', '；']).unwrap_or(line.len());
-    plain(&line[..end])
-}
-
 pub(super) fn source(talk: &Talk, at: &str, quote: &str) -> Source {
     Source {
         agent: talk.agent,
@@ -149,7 +152,7 @@ pub(super) fn source(talk: &Talk, at: &str, quote: &str) -> Source {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Agent, Ask, Course, Offer, Step};
+    use super::super::{Agent, Course, Offer, Step};
     use super::*;
 
     fn ask(at: &str, text: &str, reply: &str) -> Ask {

@@ -40,7 +40,7 @@ pub fn parts(text: &str) -> Parts {
 }
 
 /// Chinese characters and Japanese kana.
-fn is_wide(c: char) -> bool {
+pub(super) fn is_wide(c: char) -> bool {
     matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}')
 }
 

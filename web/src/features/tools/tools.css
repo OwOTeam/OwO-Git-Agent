@@ -40,5 +40,6 @@
 .talk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .talk > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
 .talk > .talk__user > .talk__words { padding: 10px 14px; border-radius: var(--p-radius); background: var(--p-fill); }
+.talk > li[aria-current] { padding-inline-start: 12px; border-inline-start: 3px solid var(--p-accent); scroll-margin-top: 16px; }
 .talk__words { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); min-width: 0; }
 .talk__plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

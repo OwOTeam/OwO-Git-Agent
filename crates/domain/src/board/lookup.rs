@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use super::likeness::{Likeness, Parts, parts};
+use super::wording::REACHED;
 use super::{Agent, Board, Card, Entry, Stage, Talk, shorten};
 
 /// Good enough to be shown next to a card.
@@ -118,7 +119,10 @@ pub fn lookup(text: &str, board: &Board, talks: &[Talk]) -> Vec<Hit> {
                 quote: shorten(note, QUOTE_CHARS),
                 at: card.updated_at.clone(),
             };
-            hits.push((parts(&format!("{title}\n{note}")), hit));
+            // How far the agent got is not what the user had in mind.
+            let wish = note.lines().filter(|line| !line.starts_with(REACHED));
+            let words: Vec<&str> = [title].into_iter().chain(wish).collect();
+            hits.push((parts(&words.join("\n")), hit));
         }
     }
     for talk in talks {

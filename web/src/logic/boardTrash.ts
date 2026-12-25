@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
-import type { Board, Project, Removal, Trashed } from '../api/types';
+import type { Board, CardSource, Removal, Trashed } from '../api/types';
 import { useI18n } from '../i18n';
 import type { Changes } from './boardOrder';
 import type { Finder } from './boardFinder';
-import { useOpenTalk } from './talk';
 import { useAction, useShell } from './shell';
 
 const NONE: Trashed[] = [];
@@ -16,11 +15,14 @@ export const trashedName = (item: Trashed) => item.title || item.opening;
  * Conversations that came to nothing. The program only keeps them off the
  * board. Their files go if the user asks for it, after a list of what goes.
  */
-export function useBoardTrash(project: Project, { base, board, change, undo }: Changes, finder: Finder) {
+export function useBoardTrash(
+  { base, board, change, undo }: Changes,
+  finder: Finder,
+  read: (source: CardSource) => void,
+) {
   const { t, size } = useI18n();
   const { confirm, notify } = useShell();
   const { run } = useAction();
-  const talk = useOpenTalk(project);
   /** Which ones the window shows. `null` while it is closed. */
   const [shown, show] = useState<'all' | 'found' | null>(null);
   const all = board?.trash ?? NONE;
@@ -126,7 +128,7 @@ export function useBoardTrash(project: Project, { base, board, change, undo }: C
       return newer ? t('board.trash_cause_copy_of', { title: newer }) : t(`board.trash_cause_${item.cause}`);
     },
     /** There is nothing to read if only a command was typed. */
-    read: (item: Trashed) => talk.read({ ...item, quote: item.opening }),
+    read: (item: Trashed) => read({ ...item, quote: item.opening }),
   };
 }
 

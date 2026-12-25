@@ -4,6 +4,8 @@
 use super::find::{Context, QUOTE_CHARS, TITLE_CHARS, source};
 use super::leftover::{self, Leftover};
 use super::likeness::{Likeness, Parts, parts};
+use super::reply::{in_one_language, in_reply};
+use super::wording::{beyond, headline, squeezed, tongue};
 use super::{Ask, Finding, Findings, Origin, Reason, Source, Stage, Talk, shorten, title};
 use crate::diff::fingerprint;
 
@@ -24,7 +26,7 @@ struct Candidate {
 
 impl Candidate {
     fn id(&self) -> String {
-        fingerprint(format!("open {}", leftover::squeezed(&self.found.quote)).as_bytes())
+        fingerprint(format!("open {}", squeezed(&self.found.key)).as_bytes())
     }
 }
 
@@ -52,12 +54,14 @@ pub(super) fn leftovers(talks: &[Talk], context: &Context) -> Findings {
     }
     // Agreed to in one copy of a conversation is agreed to in all.
     kept.retain(|candidate| !settled.contains(&candidate.id()));
+    let named = |candidate: &Candidate| (candidate.id(), candidate.found.former.clone());
+    let former = kept.iter().map(named).collect();
     let open = kept
         .into_iter()
         .map(|candidate| Finding {
             id: candidate.id(),
             title: candidate.found.title,
-            note: String::new(),
+            note: candidate.found.note,
             stage: candidate.found.stage,
             origin: Origin::Leftover,
             reason: Some(candidate.reason),
@@ -71,7 +75,11 @@ pub(super) fn leftovers(talks: &[Talk], context: &Context) -> Findings {
             finished: Vec::new(),
         })
         .collect();
-    Findings { open, settled }
+    Findings {
+        open,
+        settled,
+        former,
+    }
 }
 
 fn candidates(talk: &Talk) -> Vec<Candidate> {
@@ -85,27 +93,45 @@ fn candidates(talk: &Talk) -> Vec<Candidate> {
             reason,
         });
     };
-    for (index, ask) in talk.requests.iter().enumerate() {
+    for ask in &talk.requests {
         if !ask.summary {
             for found in leftover::in_request(&ask.text) {
                 add(found, Reason::Postponed, &ask.at, false);
             }
         }
+    }
+    let said: Vec<&str> = talk.own_requests().map(|ask| ask.text.as_str()).collect();
+    let own = tongue(&said.join("\n"));
+    let mut asked: Vec<usize> = Vec::new();
+    let mut lists: Vec<Vec<Leftover>> = Vec::new();
+    for (index, ask) in talk.requests.iter().enumerate() {
+        for list in in_reply(&ask.reply, own) {
+            asked.push(index);
+            lists.push(list);
+        }
+    }
+    let kept = in_one_language(&lists, own, 2);
+    let lists = asked.into_iter().zip(lists).zip(kept);
+    for ((index, list), _) in lists.filter(|(_, kept)| *kept) {
         // "Yes, do that" right after the answer takes up all of it.
         let next: Option<&Ask> = talk.requests.get(index + 1);
         let agreed = next.is_some_and(|next| leftover::agrees(&next.text));
-        for found in leftover::in_reply(&ask.reply) {
-            add(found, Reason::Mentioned, &ask.at, agreed);
+        for found in list {
+            add(found, Reason::Mentioned, &talk.requests[index].at, agreed);
         }
     }
     for offer in &talk.offers {
+        let quote = shorten(&format!("{}\n{}", offer.title, offer.note), QUOTE_CHARS);
         let found = Leftover {
             lead: String::new(),
             stage: Stage::Idea,
             labels: Vec::new(),
             weight: 0,
-            title: shorten(&offer.title, TITLE_CHARS),
-            quote: shorten(&format!("{}\n{}", offer.title, offer.note), QUOTE_CHARS),
+            title: headline(&offer.title),
+            note: beyond("", &offer.note),
+            key: quote.clone(),
+            former: shorten(&offer.title, TITLE_CHARS),
+            quote,
         };
         // The background explains more than the task, so only the title counts.
         all.push(Candidate {
@@ -147,7 +173,7 @@ impl Evidence {
                 for step in ask.steps.iter().filter(|step| step.done) {
                     texts.push((ask.at.clone(), parts(&step.text)));
                 }
-                let quoted = leftover::squeezed(&leftover::quotes(own));
+                let quoted = squeezed(&leftover::quotes(own));
                 if !quoted.is_empty() {
                     quotes.push((ask.at.clone(), quoted));
                 }
@@ -167,7 +193,7 @@ impl Evidence {
 
     fn takes_up(&self, candidate: &Candidate) -> bool {
         let since = candidate.source.at.as_str();
-        let words = leftover::squeezed(&candidate.found.quote);
+        let words = squeezed(&candidate.found.quote);
         let start: String = words.chars().take(16).collect();
         let quoted = self
             .quotes

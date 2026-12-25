@@ -125,6 +125,7 @@
 | FR-93 | 感叹号表示重要程度；五种排序规则，能拖动和用键盘排；采用 AI 建议的顺序 | `domain/board/order.rs`、`domain/board/advice.rs`、`lib/dropPlace.ts`、`logic/boardOrder.ts`、`logic/cardDrag.ts` | `order.rs`、`advice.rs`、`tests/cards.rs`、`dropPlace.test`、`marks.spec` |
 | FR-94 | 看板的查找：词和条件叠加，收起来的也找得到，可选在对话内容里找 | `domain/board/mention.rs`、`talks/mod.rs`、`lib/boardSearch.ts`、`logic/boardFinder.ts`、`features/board/FindCards` | `mention.rs`、`tests/cards.rs`、`boardSearch.test`、`marks.spec` |
 | FR-95 | 看板的垃圾桶：分拣出没有得到回答的对话和旧副本，可以放回；用户看过清单并确认后永久删除对话文件 | `domain/board/trash.rs`、`talks/removal.rs`、`workspace/board/trash.rs`、`logic/boardTrash.ts`、`features/board/Trash` | `trash.rs`、`tests/trash.rs`、`trash.spec` |
+| FR-96 | 对话卡片的标题说清是哪件事，带一两行说明；没做完的事写明来自哪个对话，点一下看到原话；用户改过的标题和说明不覆盖 | `domain/board/wording.rs`、`domain/board/heading.rs`、`domain/board/reply.rs`、`domain/board/given.rs`、`lib/talkSpot.ts`、`features/board/CardLine` | `wording.rs`、`heading.rs`、`reply.rs`、`given.rs`、`talkSpot.test`、`titles.spec` |
 | FR-105 | 每个标签写明是不是和服务器一致，列出服务器独有的，勾选后一起推送和取回；两边不一样的只说明，不移动 | `domain/remote_tag.rs`、`git/tag.rs`、`workspace/tags.rs`、`api/tags.rs`、`lib/tagSync.ts`、`logic/tags.ts`、`features/TagSync` | `domain/remote_tag.rs`、`tests/tags.rs`、`forecast.rs`、`tagSync.test`、`tag-sync.spec` |
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
@@ -357,6 +358,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 **标记的写法**（`title.rs`）：`[状态-类型-范围] 标题`，状态词只有英文，免得每种语言各写一套。按 `-`、`/`、`,` 等分段，第一个状态词决定栏目，其余是标签，最多四个；前面的感叹号表示重要程度，见 5.55。含有表示放弃的词时一律算放弃，如 `[done-deprecated]`；其次是归档，如 `[done-archived]`。没有状态词的 `[backend]` 也是标记，按上表其余各条放。方括号后面紧跟 `(` 的是链接，不算；显示标题和步骤时也只去掉链接的方括号（`plain.rs`）。计划文件里卡片的编号仍按去掉全部左括号的文字计算（`unbracketed`），改了它，手动移动过的卡片会丢。在看板上自己写卡片时同样有效。
 
 **AI 回答里的标记**：以 `[todo]`、`[next]`、`[idea]` 开头的行不需要标题，直接列出。`[WIP]` 这类不算，因为那通常是在提另一个对话的标题（用真实对话核对时发现）。
+
+**标题和说明**见 5.57。
 
 **没做完的事变成“想法”**，来源有三种：AI 回答里标题为“还没做”“下一步”一类的列表；AI 提议过但没有开始的任务；用户说“以后再做”的句子。之后出现下面任何一种，就算已经处理，不再列出：用户引用了它；下一句就同意了；后来的提问、完成的步骤、对话标题或提交说明和它相似。
 
@@ -1014,6 +1017,29 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 界面上，“垃圾桶”按钮和数量在“计划文件”旁边，空的时候不显示。查找的词在垃圾桶里也有时，查找栏下面多一行“垃圾桶里也有 N 个”，点开只列出这几条。只输入过命令的没有内容可看，不给“看对话”。
 
+### 5.57 卡片的标题和说明（FR-96）
+
+从对话读到的卡片只用对话里的原话，不编；读不出来就不写。规则在 `wording.rs`（标题和说明）、`heading.rs`（小标题）、`reply.rs`（AI 的回答）。
+
+**标题**
+
+- 对话：先用智能体给的标题；没有标题就用第一句说了要做什么的话，跳过“你好”、引用和代码。
+- 没做完的事：优先用那一条加粗的小标题，去掉“以后再说”“for later”这样只表示没做的部分；小标题太短（如“Wiki”）或只有这些词时，用后面的第一句。
+- 去掉句末标点。超过 60 个字时在分句之间断开，不加省略号；没有分句就在词之间断开，加省略号。不满三个字的不成卡片。
+
+**不成卡片的**
+
+- 只起分类作用的小标题，如“你需要决定的：”“还没验证的：”，改读它下面的一层。
+- 说明现状的句子，如“计划最上面有一份总表”“见 PLAN.md”“已经能用”。句子里还有“还、没、缺、要”这类字时，仍当作要做的事。
+- `TODO.md` 这样的文件名不算“待办”。
+- 同一件事用另一种语言又列了一遍的：同一个对话里两份清单条数相同、语言不同，就只留用户用的那种语言。不在同一个回答里时，至少两条才算，免得碰巧相同。
+
+**说明**（`note`）最多几行：对话写“要做什么”，换行后用“→”开头写最后一个回答的第一句；和标题重复的不写。没做完的事写那一条除标题以外的原文，再加它下面的细节，最多三条。
+
+**用户改过的不覆盖。** 只移动过或贴过标签的卡片会跟着规则换标题。做法：卡片第一次被改动时，把规则给的标题和说明记在 `CardMore.given`，下次读取时两项分别比较，还一样就跟着换。0.1.0 改过的卡片没有这份记录，用当时的取法（`former_title`）算出旧标题来比较。卡片的编号仍按 0.1.0 用的那几个字算（`Leftover.key`），改了取标题的办法，也认得出原来的卡片。
+
+**来自哪个对话**：没做完的事在卡片最下面写“来自‘对话标题’”，点它就打开对话，停在那句原话（`lib/talkSpot.ts`）。同样的话后来可能被引用，所以找那个时间以后的第一处；还没读到那里时，一次往前读 200 条。
+
 ### 5.69 标签和服务器的比较（FR-105）
 
 - **一个名称一行**，状态由 `lib/tagSync.ts` 的 `compareTags` 判断：
@@ -1272,7 +1298,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `bin/git` | 指向本程序的替身，只给任务里的智能体用 |
 | `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。结构停在 0.1.0，见 ADR-0033。从列表移除项目后保留 |
-| `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |
+| `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、规则给的标题和说明、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过。没有版本号，读取时忽略不认识的字段 |

@@ -47,7 +47,7 @@ test('conversations become a board that remembers what the user decides', async 
   await expect(card(page, 'Done', 'User list')).toBeVisible();
   await expect(card(page, 'In progress', 'Single sign-on for customers')).toContainText('2 steps open');
   await expect(card(page, 'Planned', 'Mail service')).toContainText('Paused');
-  await expect(card(page, 'Ideas', 'Remember the chosen order')).toContainText('The agent said this was not done');
+  await expect(card(page, 'Ideas', 'Remember the chosen order')).toContainText('From “User list”');
 
   // The source is one click away, with the words it is based on.
   await opener(page, 'Ideas', 'Export the user list as a spreadsheet').click();

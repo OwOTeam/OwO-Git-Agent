@@ -91,7 +91,7 @@ mod tests {
         let file = shelf::candidates(&["docs/TODO.md".to_owned()]).remove(0);
         let open = paper::read(&file, text, |line| format!("2026-12-{:02}", line.unwrap()));
         let settled = Vec::new();
-        board.merge(Findings { open, settled }, None, "2026-12-24");
+        board.merge(Findings::of(open, settled), None, "2026-12-24");
     }
 
     /// The titles of all cards, and how many old ticks they stand for.
@@ -138,7 +138,7 @@ mod tests {
         board.cards[1].change("b", "mine", Stage::Planned, "2026-12-02");
         let open = paper::read(&file, text, |_| "2026-12-01".to_owned());
         let settled = Vec::new();
-        board.merge(Findings { open, settled }, None, "2026-12-24");
+        board.merge(Findings::of(open, settled), None, "2026-12-24");
         assert_eq!(cards(&board), [("TODO.md", 3), ("b", 0)]);
     }
 }

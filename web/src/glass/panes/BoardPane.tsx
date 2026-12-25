@@ -6,13 +6,14 @@ import type { Beside } from '../../lib/dropPlace';
 import { useBoard, type BoardState } from '../../logic/board';
 import { useCardDrop } from '../../logic/cardDrag';
 import { useCardMenu } from '../../logic/cardMenu';
-import { cardLine, cardMark, cardTitle } from '../../logic/cardWords';
+import { cardMark, cardTitle } from '../../logic/cardWords';
 import { useMenu } from '../../logic/menu';
 import { Packed } from '../../parts/Packed';
 import { useKit } from '../../parts/kit';
 import { Archive } from '../../features/board/Archive';
 import { BoardHelp } from '../../features/board/BoardHelp';
 import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
+import { CardLine } from '../../features/board/CardLine';
 import { CardLabels } from '../../features/board/CardLabels';
 import { MarkWindow } from '../../features/board/CardMarks';
 import { DropNote } from '../../features/board/DropNote';
@@ -276,7 +277,7 @@ function Cards({ column, state, beside = null, onMenu }: ColumnProps) {
 }
 
 function Ticket({ card, state }: { card: Card; state: BoardState }) {
-  const { t, ago, dateTime } = useI18n();
+  const { t } = useI18n();
   const { Tag } = useKit();
   const mark = cardMark(card);
   const { words } = state.finder;
@@ -290,12 +291,7 @@ function Ticket({ card, state }: { card: Card; state: BoardState }) {
         </span>
       )}
       <CardAdvice card={card} state={state} />
-      <span className="small muted">
-        <Marked text={cardLine(card, t)} words={words} /> ·{' '}
-        <time dateTime={card.updated_at} title={dateTime(card.updated_at)}>
-          {ago(card.updated_at)}
-        </time>
-      </span>
+      <CardLine card={card} state={state} />
       {card.origin === 'model' && <span className="tag inf">≈ {t('board.by_model')}</span>}
       {mark && <span className="tag open">{t(`board.${mark}`)}</span>}
       {card.news && <Tag tone="active" icon={BellDot}>{t('board.news')}</Tag>}

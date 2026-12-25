@@ -331,6 +331,7 @@
   "board.found_content": "Said in the conversation: {{text}}",
   "board.open_steps": "Open steps",
   "board.sources": "From these conversations",
+  "board.from_talk": "From “{{title}}”",
   "board.resume_copied": "Copied. Run it in a terminal.",
   "board.drop": "Decide against it",
   "board.dropped": "Decided against “{{title}}”",

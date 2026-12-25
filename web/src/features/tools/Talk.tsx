@@ -1,4 +1,5 @@
 import { ChevronUp, ExternalLink } from 'lucide-react';
+import { useCallback } from 'react';
 import type { CardSource, Project, TalkPage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
@@ -7,14 +8,17 @@ import { useKit } from '../../parts/kit';
 import { Answer } from '../chats/Answer';
 
 /** A conversation as it was. There is nothing to type into. */
-export function Talk({ project, source }: { project: Project; source: CardSource }) {
+export function Talk({ project, source, toWords }: { project: Project; source: CardSource; toWords?: boolean }) {
   const { t, dateTime } = useI18n();
   const { Button, Loading, Problem, names } = useKit();
-  const talk = useTalk(project, source);
+  const talk = useTalk(project, source, toWords);
   const { open } = useOpenTalk(project);
-  const { latest, messages, before } = talk;
+  const { latest, messages, before, spot } = talk;
+  const show = useCallback((place: HTMLElement | null) => {
+    place?.scrollIntoView({ block: 'start' });
+  }, []);
   if (latest.error) return <Problem error={latest.error} onRetry={latest.reload} />;
-  if (!latest.data) return <Loading />;
+  if (!latest.data || talk.isLooking) return <Loading />;
   return (
     <>
       <div className="talk-head">
@@ -32,7 +36,12 @@ export function Talk({ project, source }: { project: Project; source: CardSource
       )}
       <ol className="talk" aria-label={source.title}>
         {messages.map((message, at) => (
-          <li key={before + at} className={`talk__${message.role}`}>
+          <li
+            key={before + at}
+            ref={at === spot ? show : undefined}
+            className={`talk__${message.role}`}
+            aria-current={at === spot || undefined}
+          >
             <p className={names.muted}>
               <strong>{message.role === 'user' ? t('talk.you') : AGENTS[source.agent]}</strong>{' '}
               {message.at && dateTime(message.at)}

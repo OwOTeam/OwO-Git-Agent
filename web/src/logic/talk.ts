@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { CardSource, Project, TalkPage } from '../api/types';
 import { useI18n } from '../i18n';
+import { reaches, spotOf } from '../lib/talkSpot';
 import { useResource } from '../lib/useResource';
 import { resumeCommand } from './cardWords';
 import { useAction, useShell } from './shell';
@@ -23,8 +24,8 @@ export function useOpenTalk(project: Project) {
     if (!may) tools.open({ kind: 'consent' });
     return may;
   };
-  const read = (source: CardSource) => {
-    if (allowed(source)) tools.open({ kind: 'talk', project, source });
+  const read = (source: CardSource, toWords = false) => {
+    if (allowed(source)) tools.open({ kind: 'talk', project, source, toWords });
   };
   const copy = async (source: CardSource) => {
     await navigator.clipboard.writeText(resumeCommand(source));
@@ -56,23 +57,44 @@ export function useOpenTalk(project: Project) {
   return { open, read, copy, busy: busy !== null };
 }
 
+/** So many messages at once, while the words of a card are looked for. */
+const MANY = 200;
+
 /** The messages of a conversation, from the end backwards. */
-export function useTalk(project: Project, source: CardSource) {
+export function useTalk(project: Project, source: CardSource, toWords = false) {
   const { busy, run } = useAction();
   const base = place(project, source);
   const latest = useResource(base, () => api.get<TalkPage>(base));
   const [earlier, setEarlier] = useState<TalkPage | null>(null);
   const first = earlier?.first ?? latest.data?.first ?? 0;
+  const messages = [...(earlier?.messages ?? []), ...(latest.data?.messages ?? [])];
+  const load = (limit?: number) =>
+    run('earlier', async () => {
+      const page = await api.get<TalkPage>(base, limit ? { before: first, limit } : { before: first });
+      setEarlier({ ...page, messages: [...page.messages, ...(earlier?.messages ?? [])] });
+    });
+  // Once the words were found, more earlier messages must not move the page again.
+  const [isLooking, setLooking] = useState(toWords);
+  const isLoaded = latest.data !== undefined && latest.data !== null;
+  const isThere = isLoaded && reaches({ messages, first }, source.at);
+  useEffect(() => {
+    if (!isLooking || !isLoaded || busy) return;
+    if (isThere) {
+      setLooking(false);
+      return;
+    }
+    // If it cannot be loaded, the end of the conversation is better than nothing.
+    void load(MANY).then((done) => done || setLooking(false));
+  });
   return {
     latest,
-    messages: [...(earlier?.messages ?? []), ...(latest.data?.messages ?? [])],
+    messages,
+    isLooking,
+    /** Position of the message with the words of the card, or -1. */
+    spot: toWords && isThere ? spotOf(messages, source) : -1,
     /** Messages that are not loaded yet. */
     before: first,
     busy: busy !== null,
-    loadEarlier: () =>
-      run('earlier', async () => {
-        const page = await api.get<TalkPage>(base, { before: first });
-        setEarlier({ ...page, messages: [...page.messages, ...(earlier?.messages ?? [])] });
-      }),
+    loadEarlier: () => load(),
   };
 }

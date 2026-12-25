@@ -260,7 +260,7 @@ mod tests {
         let mut board = Board::default();
         let scan = |board: &mut Board, open: Vec<Finding>| {
             let settled = Vec::new();
-            board.merge(Findings { open, settled }, Some(1), "2026-12-24");
+            board.merge(Findings::of(open, settled), Some(1), "2026-12-24");
         };
         let a = |stage| finding("a", stage, &["!api"]);
         scan(

@@ -11,6 +11,8 @@
 mod advice;
 pub mod find;
 mod finished;
+mod given;
+mod heading;
 pub mod labels;
 pub mod leftover;
 pub mod likeness;
@@ -23,12 +25,14 @@ pub mod paper;
 mod plain;
 pub mod question;
 mod relabel;
+mod reply;
 pub mod rest;
 pub mod shelf;
 pub mod summary;
 pub mod title;
 pub mod transcript;
 pub mod trash;
+mod wording;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -235,6 +239,8 @@ pub struct Findings {
     /// Ids of leftovers that were taken up. They appear only on cards the user
     /// already works with.
     pub settled: Vec<String>,
+    /// What version 0.1.0 would have called them, by id.
+    pub former: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -298,6 +304,9 @@ pub struct CardMore {
     pub weight: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels: Option<LabelEdit>,
+    /// Its words by the rules, once the user has changed something.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub given: Option<Entry>,
 }
 
 /// Keeps empty things out of the file.

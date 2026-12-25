@@ -70,6 +70,7 @@ impl Card {
     /// the conversation itself has news.
     pub fn change(&mut self, title: &str, note: &str, stage: Stage, now: &str) {
         if !self.edited {
+            self.remember_words();
             self.edited = true;
             self.found_stage = Some(self.stage);
         }
@@ -201,7 +202,10 @@ impl Board {
         let mut news = Vec::new();
         for finding in open {
             match self.cards.iter_mut().find(|card| card.id == finding.id) {
-                Some(card) => news.extend(card.learn(finding, new_rules, now)),
+                Some(card) => {
+                    card.follow_words(&finding, &findings.former);
+                    news.extend(card.learn(finding, new_rules, now));
+                }
                 None => self.cards.push(Card::found(finding)),
             }
         }
@@ -243,7 +247,7 @@ mod tests {
 
     fn scan(board: &mut Board, open: Vec<Finding>, settled: &[&str]) {
         let settled = settled.iter().map(|id| (*id).to_owned()).collect();
-        board.merge(Findings { open, settled }, Some(1), "2026-12-24");
+        board.merge(Findings::of(open, settled), Some(1), "2026-12-24");
     }
 
     fn stages(board: &Board) -> Vec<(&str, Stage)> {

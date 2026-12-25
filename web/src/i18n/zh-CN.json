@@ -331,6 +331,7 @@
   "board.found_content": "对话里说过：{{text}}",
   "board.open_steps": "没做完的步骤",
   "board.sources": "来自这些对话",
+  "board.from_talk": "来自“{{title}}”",
   "board.resume_copied": "已复制，在终端里运行。",
   "board.drop": "放弃",
   "board.dropped": "已放弃“{{title}}”",

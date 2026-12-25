@@ -225,7 +225,7 @@ mod tests {
             finding("b", Stage::Idea, Reason::Mentioned),
         ];
         let settled = Vec::new();
-        board.merge(Findings { open, settled }, Some(2), "2026-12-24");
+        board.merge(Findings::of(open, settled), Some(2), "2026-12-24");
         let talks = [
             talk("t1", "2026-12-01", "old"),
             talk("t2", "2026-12-09", "new"),
@@ -311,11 +311,11 @@ mod tests {
         let (mut board, question) = start();
         apply(&mut board, &question, vec![card("X", &[], &[1])]);
         let open = vec![finding("a", Stage::Done, Reason::Marked)];
-        let findings = Findings {
-            open,
-            settled: vec!["b".to_owned()],
-        };
-        board.merge(findings, Some(2), "2026-12-24");
+        board.merge(
+            Findings::of(open, vec!["b".to_owned()]),
+            Some(2),
+            "2026-12-24",
+        );
         assert_eq!(shown(&board), [("X".to_owned(), Stage::Done)]);
     }
 }
