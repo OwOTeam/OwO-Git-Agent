@@ -1,12 +1,17 @@
 import type { Page } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { LOOKS } from './atWork';
 import { check, colourOf, movedMeanwhile } from './checks';
 import { mistakes } from './client';
-import { account, ALARM, CALM, EMPTY, limits, line, NEW, OLD, OTHER, paces, PRESSING, teller, TIGHT, TIME, WEEKLY } from './limits';
+import { account, ALARM, AT, CALM, EMPTY, limits, line, NEW, OLD, OTHER, OVER, paces, PRESSING, readAgain, teller, TIGHT, TIME, WEEKLY } from './limits';
 import { call, expect, open, openView, test } from './world';
 import { desks, showDesks } from './workshop';
 
 const tag = '.tag, .badge';
+const loud = (page: Page) => page.locator('.pace[data-loud]');
+/** The row says "it is gone", and a message names the limit. */
+const message = (page: Page) => page.getByText(/hours is gone/);
 
 /** As if no alarm had been told yet. */
 async function tellAgain(page: Page) {
@@ -19,7 +24,7 @@ test('as long as all is well, it is one line that opens and closes by hand', asy
   await desks(page, world);
   await expect(line(page)).toContainText('Claude Code');
   await expect(line(page)).toContainText('5 hours: 36% used');
-  await expect(line(page)).toContainText(new RegExp(`about \\d\\d% at ${TIME}`));
+  await expect(line(page)).toContainText(new RegExp(`about \\d\\d% ${AT}`));
   await expect(line(page)).toContainText('5 hours: 24% used');
   await expect(line(page).locator(tag)).toHaveText(['Enough', 'Enough']);
   expect(await colourOf(line(page).locator(tag).first())).toBe('green');
@@ -50,7 +55,7 @@ test('just enough is yellow, and opens by itself', async ({ page, world }) => {
   expect(await colourOf(claude.locator(tag))).toBe('yellow');
   // Not an alarm: no countdown, nothing that beats, nothing to press.
   await expect(claude).toContainText('67% used');
-  await expect(page.locator('.pace[data-loud]')).toHaveCount(0);
+  await expect(loud(page)).toHaveCount(0);
   await expect(page.locator('.pace [data-of=without]')).toHaveCount(0);
   await expect(claude.getByRole('button')).toHaveCount(0);
 });
@@ -64,7 +69,7 @@ test('an alarm comes from what the program reads, and is quiet once it was seen'
   await expect(claude).toContainText('Runs out early');
   expect(await colourOf(claude.locator(tag))).toBe('red');
   await expect(claude.locator('.pace__hero')).toHaveText(/^(5|6)\d:\d\d left, 66% used$/);
-  await expect(claude).toContainText(new RegExp(`gone at ${TIME}, \\d\\d min before the reset`));
+  await expect(claude).toContainText(new RegExp(`gone ${AT}, \\d\\d min before the reset`));
   await expect(claude).toContainText(/about \d\d% less/);
   await expect(claude.locator('[data-of=without]')).toBeVisible();
   // It counts, and only there.
@@ -72,25 +77,128 @@ test('an alarm comes from what the program reads, and is quiet once it was seen'
   await expect(claude.locator('.pace__hero strong')).not.toHaveText(before);
   for (const plan of await call(page, 'GET', '/plans?refresh=false')) expect(mistakes('Plan', plan)).toEqual([]);
 
-  const loud = page.locator('.pace[data-loud]');
-  await expect(loud).toHaveCount(1);
+  await expect(loud(page)).toHaveCount(1);
   // The row says it already, so there is no message as well.
-  await expect(page.getByText(/hours is gone at/)).toHaveCount(0);
+  await expect(message(page)).toHaveCount(0);
   await claude.getByRole('button', { name: 'Got it' }).click();
-  await expect(loud).toHaveCount(0);
+  await expect(loud(page)).toHaveCount(0);
   await expect(claude.getByRole('button', { name: 'See who uses most' })).toBeFocused();
   await page.reload();
   await expect(claude).toContainText('Runs out early');
-  await expect(loud).toHaveCount(0);
+  await expect(loud(page)).toHaveCount(0);
 
   // It gets worse, so it is heard again.
   say(91, ALARM.left);
   await call(page, 'GET', '/plans?refresh=true');
   await page.reload();
   await expect(claude).toContainText('Stop what can wait now');
-  await expect(loud).toHaveCount(1);
+  await expect(loud(page)).toHaveCount(1);
   await claude.getByRole('button', { name: 'See who uses most' }).click();
   await expect(page.getByRole('dialog').getByRole('tab', { name: 'Usage' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a row that was closed opens again when it cannot wait, and no message says the same', async ({ page, world }) => {
+  const say = teller(world);
+  limits(world, { claude: [{ ...ALARM, read: ALARM.read.slice(0, -1) }] });
+  say(66, ALARM.left);
+  await desks(page, world);
+  await expect(loud(page)).toHaveCount(1);
+  await paces(page).getByRole('button', { name: 'Close' }).click();
+  await expect(line(page)).toContainText('Runs out early');
+  // The same once more is no news.
+  await readAgain(page);
+  await page.waitForTimeout(500);
+  await expect(line(page)).toBeVisible();
+
+  say(91, ALARM.left);
+  await readAgain(page);
+  await expect(account(page, 'Claude Code')).toContainText('Stop what can wait now');
+  await expect(loud(page)).toHaveCount(1);
+  await page.waitForTimeout(2_000);
+  await expect(message(page)).toHaveCount(0);
+  // Nor does the other one, that only little is left.
+  await expect(page.getByText(/only \d+% left/)).toHaveCount(0);
+});
+
+test('an alarm takes the card back from the limit that was picked', async ({ page, world }) => {
+  const say = teller(world);
+  limits(world, { claude: [{ ...CALM, read: CALM.read.slice(0, -1) }, { ...WEEKLY, read: WEEKLY.read.slice(0, -1) }] });
+  say(36, CALM.left, 44);
+  await desks(page, world);
+  await line(page).click();
+  const claude = account(page, 'Claude Code');
+  const [five, week] = ['5 hours', 'Week'].map((name) => claude.getByRole('button', { name, exact: true }));
+  await week!.click();
+  await expect(claude.locator('.pace__hero')).toContainText('44%');
+
+  say(90, CALM.left, 44);
+  await readAgain(page);
+  await expect(five!).toHaveAttribute('aria-pressed', 'true');
+  await expect(claude).toContainText('Runs out early');
+  await expect(loud(page)).toHaveCount(1);
+  // Whoever goes back to the week now knows about it.
+  await week!.click();
+  await expect(claude.locator('.pace__hero')).toContainText('44%');
+  await page.waitForTimeout(2_000);
+  await expect(week!).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a message comes when something covers the row', async ({ page, world }) => {
+  const say = teller(world);
+  limits(world, { claude: [{ ...ALARM, read: ALARM.read.slice(0, -1) }] });
+  say(66, ALARM.left);
+  await desks(page, world);
+  const button = account(page, 'Claude Code').getByRole('button', { name: 'See who uses most' });
+  await expect(button).toBeVisible();
+  await page.waitForTimeout(2_000);
+  // Nothing was said so far: the row is in sight.
+  await expect(message(page)).toHaveCount(0);
+  await button.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  say(91, ALARM.left);
+  await readAgain(page);
+  await expect(message(page).first()).toBeVisible();
+});
+
+test('a row that closes by itself leaves the keyboard in its place', async ({ page, world }) => {
+  const say = teller(world);
+  limits(world, { claude: [{ ...ALARM, read: ALARM.read.slice(0, -1) }] });
+  say(66, ALARM.left);
+  await desks(page, world);
+  const button = account(page, 'Claude Code').getByRole('button', { name: 'See who uses most' });
+  await button.focus();
+  await expect(button).toBeFocused();
+  // The provider gives it back before its time.
+  say(4, ALARM.left);
+  await readAgain(page);
+  await expect(line(page)).toContainText('Not clear yet');
+  await expect(line(page)).toBeFocused();
+});
+
+test('a time that has passed is not announced any more', async ({ page, world }) => {
+  limits(world, { claude: [OVER] });
+  await desks(page, world);
+  const claude = account(page, 'Claude Code');
+  await expect(claude).toContainText('Probably used up by now.');
+  await expect(claude).toContainText(new RegExp(`The reset is ${AT}`));
+  await expect(claude.locator('.pace__hero')).toHaveText('93% used');
+  await expect(claude).not.toContainText(/gone/);
+});
+
+test('says which account cannot be read, beside the one that can', async ({ page, world, ui }) => {
+  const silent = join(world.folder, 'codex-is-silent');
+  writeFileSync(silent, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  world.env.OWO_GIT_AGENT_CODEX = silent;
+  limits(world, { claude: [CALM] });
+  await desks(page, world);
+  await readAgain(page);
+  await expect(paces(page)).toContainText('The limits of Codex could not be read');
+  await expect(line(page)).toContainText('5 hours: 36% used');
+  await expect(paces(page).getByRole('button', { name: 'Try again' })).toBeVisible();
+  for (const width of [1360, 320]) {
+    await page.setViewportSize({ width, height: 860 });
+    await check(page, `paces-missing-${ui}-${width}`);
+  }
 });
 
 test('elsewhere, a message says it once', async ({ page, world }) => {
@@ -101,13 +209,13 @@ test('elsewhere, a message says it once', async ({ page, world }) => {
   await open(page, world, [repo]);
   // It can have been told before the page was opened with the project.
   await tellAgain(page);
-  const message = page.getByText(new RegExp(`^Claude Code · 5 hours is gone at ${TIME}, \\d\\d min before the reset$`));
-  await expect(message).toBeVisible();
+  const whole = page.getByText(new RegExp(`^Claude Code · 5 hours is gone ${AT}, \\d\\d min before the reset$`));
+  await expect(whole).toBeVisible();
   await page.reload();
   await openView(page, 'History');
   await expect(page.getByText('feat: start').first()).toBeVisible();
   await page.waitForTimeout(2_000);
-  await expect(message).toHaveCount(0);
+  await expect(message(page)).toHaveCount(0);
 });
 
 test('whoever does not want to be warned only sees it', async ({ page, world }) => {
@@ -117,8 +225,8 @@ test('whoever does not want to be warned only sees it', async ({ page, world }) 
   await tellAgain(page);
   await expect(line(page)).toContainText('Runs out early');
   await expect(line(page)).toContainText(new RegExp(`gone ${TIME}`));
-  await expect(page.locator('.pace[data-loud]')).toHaveCount(0);
-  await expect(page.getByText(/hours is gone at/)).toHaveCount(0);
+  await expect(loud(page)).toHaveCount(0);
+  await expect(message(page)).toHaveCount(0);
 });
 
 test('what cannot be known is neither an alarm nor a promise', async ({ page, world }) => {
@@ -138,6 +246,14 @@ test('used up counts down to the reset', async ({ page, world }) => {
   await expect(claude).toContainText('Used up');
   await expect(claude.locator('.pace__hero')).toContainText(/1 hr (40|3\d) min\s*until it is back/);
   await expect(claude.getByRole('button')).toHaveCount(0);
+});
+
+test('used up without a reset says that nobody knows it', async ({ page, world }) => {
+  limits(world, { claude: [{ ...EMPTY, left: null }] });
+  await desks(page, world);
+  const claude = account(page, 'Claude Code');
+  await expect(claude).toContainText('Used up. It is not known when it is back.');
+  await expect(claude.locator('.pace__hero')).toHaveText('100% used');
 });
 
 test('the most urgent limit comes first, and the others are one click away', async ({ page, world }) => {
