@@ -3379,6 +3379,58 @@
     }
    }
   },
+  "/transfers": {
+   "get": {
+    "summary": "What is being fetched, pulled and pushed right now, and what ended within the last minute",
+    "operationId": "getTransfers",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Transfer"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/transfers/{number}/stop": {
+   "post": {
+    "summary": "End Git and everything it has started. The operation itself answers what has become of it",
+    "operationId": "postTransfersNumberStop",
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/usage": {
    "get": {
     "summary": "What the models used and cost",
@@ -15833,7 +15885,8 @@
      "untracked",
      "unpublished",
      "leaks",
-     "submodules"
+     "submodules",
+     "transferring"
     ],
     "properties": {
      "id": {
@@ -15937,6 +15990,10 @@
      "submodules": {
       "type": "boolean",
       "description": "The project names other repositories that belong into it"
+     },
+     "transferring": {
+      "type": "boolean",
+      "description": "Something is being fetched, pulled or pushed for the user"
      }
     }
    },
@@ -29541,6 +29598,262 @@
      "overdue": {
       "type": "boolean",
       "description": "It has waited for two hours, so it goes before the others of the same importance"
+     }
+    }
+   },
+   "Transfer": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "project",
+     "kind",
+     "rehearsal",
+     "step",
+     "done",
+     "total",
+     "bytes",
+     "speed",
+     "load",
+     "remote",
+     "running",
+     "silent",
+     "can_stop",
+     "stopping",
+     "end"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "project": {
+      "type": "string",
+      "description": "The project, or a further folder of one"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "fetch",
+       "pull",
+       "push"
+      ]
+     },
+     "rehearsal": {
+      "type": "boolean",
+      "description": "Only the trial before the question. It disappears when it goes well"
+     },
+     "step": {
+      "type": "string",
+      "enum": [
+       "waiting",
+       "rehearsing",
+       "checking",
+       "saving",
+       "connecting",
+       "packing",
+       "uploading",
+       "downloading",
+       "server",
+       "finishing",
+       "files",
+       "asking"
+      ]
+     },
+     "done": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Objects of this step"
+     },
+     "total": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Null if Git does not say it"
+     },
+     "bytes": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "So far, also after everything was sent"
+     },
+     "speed": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Bytes in a second"
+     },
+     "load": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TransferLoad"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "remote": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TransferRemote"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "running": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Seconds"
+     },
+     "silent": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Seconds since the last sign of life"
+     },
+     "can_stop": {
+      "type": "boolean"
+     },
+     "stopping": {
+      "type": "boolean",
+      "description": "The user has stopped it, and it is just ending"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TransferEnd"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "description": "One operation of the user with a remote. Automatic fetching is not among them"
+   },
+   "TransferLoad": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "bytes",
+     "commits",
+     "files",
+     "largest"
+    ],
+    "properties": {
+     "bytes": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "commits": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "files": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "largest": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "bytes"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "bytes": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "description": "What a push has to send at most. An estimate"
+   },
+   "TransferRemote": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "github",
+     "number",
+     "count"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "github": {
+      "type": "boolean"
+     },
+     "number": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    "description": "Several remotes are asked one after the other"
+   },
+   "TransferEnd": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "outcome",
+     "ago",
+     "error",
+     "detail"
+    ],
+    "properties": {
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "done",
+       "arrived",
+       "stopped",
+       "failed",
+       "unknown"
+      ],
+      "description": "`arrived`: it was cut off, but the server had everything already. `unknown`: it was cut off, and nobody knows"
+     },
+     "ago": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Seconds"
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the error, without its number"
+     },
+     "detail": {
+      "type": "string",
+      "description": "In the words of Git"
      }
     }
    },

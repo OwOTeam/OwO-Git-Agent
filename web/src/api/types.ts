@@ -71,6 +71,8 @@ export interface Summary {
   fetched_at: string | null;
   fetch_error: string | null;
   leaks: Leaked;
+  /** Something is being fetched, pulled or pushed for the user, see `transfers.ts`. */
+  transferring: boolean;
 }
 
 export type ChangeKind =

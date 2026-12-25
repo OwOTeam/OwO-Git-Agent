@@ -118,7 +118,7 @@
 | `GET`、`POST /branches` | 列表；新建并切换 `{ name, start? }` |
 | `POST /branches/switch` | `{ name, remote }` |
 | `POST /branches/delete` | `{ name, force }` |
-| `POST /fetch`、`POST /pull` | pull 只快进，两边都有新提交时返回 `git_diverged` |
+| `POST /fetch`、`POST /pull` | pull 只快进，两边都有新提交时返回 `git_diverged`。有几个远程时逐个获取，一个失败时其余的继续。进行到哪了，见[正在传的](#正在传的) |
 | `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
 | `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，一个地址一项：`{ remote, url, branches, github, public, rules }`，不推送时为空；`public` 为 `null` 表示查不到。`rules` 是 GitHub 的规则会怎样，每个分支一项：`{ branch, told, obstacles }`，标签的 `branch` 为空。每一条的 `verdict` 为 `blocked`、`maybe` 或 `excepted`；`told` 为 `nothing` 表示 4 秒内没有查到，`part` 表示这个账号看不全。只是提醒，不影响执行。演练里的 `submodules` 是之后会换提交的子模块，`unpushed` 是别人还下载不到的子模块提交；后者在关掉推送的演练时也会给 |
 | `GET /readers` | 谁看得到从这个项目推送的内容：`local`（没有远程）、`private`、`unknown`（查不到）或 `public` |
@@ -411,6 +411,31 @@
 | `POST /queue/{number}/cancel` | 取消；正在跑的由排队的那个程序自己结束 |
 
 已经不在队伍里时返回 `20950_queue_gone`。
+
+## 正在传的
+
+获取、拉取和推送要等到做完才回答。中途进行到哪了，另外来问；只读内存，可以每 0.5 秒问一次。
+
+| 方法与路径 | 内容 |
+| --- | --- |
+| `GET /transfers` | 正在进行的，和最近 1 分钟内结束的，先开始的在前。自动获取不在里面。只放在内存里 |
+| `POST /transfers/{number}/stop` | 结束 Git 和它启动的全部程序。只是提出要求，结果由原来那个请求回答。已经结束，或者拉取已在更新文件时返回 `transfer_settled` |
+
+每一条的字段（时间都是秒数，不是时刻）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `project`、`kind`、`rehearsal` | 哪个项目（也可能是它的另一个工作目录），`fetch`、`pull` 或 `push`；`rehearsal` 表示还在预演，顺利结束就从列表里消失 |
+| `step` | `waiting`（等同一个远程上的另一个操作）、`rehearsing`、`checking`（查密钥）、`saving`（备份）、`connecting`、`packing`（整理）、`uploading`、`downloading`、`server`（都传完了，服务器在处理）、`finishing`（都收到了，在本机收尾）、`files`（更新文件）、`asking`（中断后问服务器收到没有） |
+| `done`、`total` | 这一步的对象个数，Git 没说时为 `null` |
+| `bytes`、`speed` | 已传多少字节、每秒多少。`bytes` 在传完后留着 |
+| `load` | 只有推送有：最多要传多少字节、几个提交、几个文件、最大的是哪个。是估算的上限；3 秒算不完就是 `null` |
+| `remote` | 远程的名称、是不是 GitHub、第几个、共几个 |
+| `running`、`silent` | 已经多久；多久没有动静。满 10 分钟没有动静就停止（自动获取是 2 分钟） |
+| `can_stop`、`stopping` | 现在能不能停；已经要求停止，正在结束 |
+| `end` | 结束后才有：`outcome`、`ago`、`error`、`detail` |
+
+`outcome` 有五种：`done`；`arrived`（中断了，但服务器已经收到，原来的请求算成功）；`stopped`（`transfer_stopped`）；`failed`；`unknown`（`push_unconfirmed`：中断了，问不出收到没有）。
 
 ## 和模型的对话（前缀 `/projects/{id}/chats`）
 
