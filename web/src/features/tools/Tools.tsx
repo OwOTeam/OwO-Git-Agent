@@ -19,6 +19,7 @@ import { Submodules } from '../submodules/Submodules';
 import { UpdateSubmodules } from '../submodules/UpdateSubmodules';
 import { NewTree } from '../trees/NewTree';
 import { Trees } from '../trees/Trees';
+import { VisitsWindow } from '../visits/VisitsWindow';
 import { Compare } from './Compare';
 import { FileStory } from './FileStory';
 import { Remotes } from './Remotes';
@@ -36,6 +37,7 @@ export function Tools() {
   if (!tool) return null;
   if (tool.kind === 'consent') return <TalkConsent onClose={close} />;
   if (tool.kind === 'queue') return <QueueWindow onClose={close} />;
+  if (tool.kind === 'visits') return <VisitsWindow onClose={close} />;
   const { project } = tool;
   switch (tool.kind) {
     case 'compare':

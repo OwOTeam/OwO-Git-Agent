@@ -42,6 +42,7 @@ Look for tools of a server called `owo` or `owo-git-agent`. They only read, so u
 - No such tools: work with plain Git, and mention once that they can be switched on under “Settings → AI services”
   in the program. Do not change settings of the agent yourself.
 - “OwO! Git Agent is not running”: ask the user to open it, or go on with plain Git. Do not start it yourself.
+- “The user has paused the tools for agents”: go on with plain Git, and do not try again until the user says so.
 - “The project allows only local models”: its owner does not let the program tell a cloud model about it. Accept that,
   and do not collect the same facts in another way to get around it.
 

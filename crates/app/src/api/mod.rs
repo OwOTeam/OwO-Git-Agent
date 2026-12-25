@@ -65,7 +65,7 @@ use tokio::sync::Notify;
 use tokio_util::task::TaskTracker;
 use tracing::Instrument;
 
-pub use mcp::{general, said};
+pub use mcp::{CLIENT, CONNECTION, general, said};
 
 use crate::access::{Access, check_address, require_token};
 use crate::client::APP_NAME;

@@ -5,6 +5,7 @@ mod common;
 
 use common::TestRepo;
 use owo_git_domain::model::AiPolicy;
+use owo_git_domain::visits::Visitor;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{Caller, Workspace, explain};
 use serde_json::json;
@@ -16,7 +17,7 @@ async fn tools_see_only_the_project_they_are_used_in() {
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
     let mut entry = workspace.add(&repo.path).await.unwrap();
     assert!(workspace.task_caller("").is_none());
-    let user = Caller::User;
+    let user = Caller::Outside(Visitor::default());
     let here = json!({ "folder": repo.path });
     // Nobody has decided yet, which is not the same as a no.
     for (policy, code) in [
@@ -45,7 +46,9 @@ async fn tools_see_only_the_project_they_are_used_in() {
     let wrong = |name: &'static str, input: serde_json::Value| {
         let workspace = &workspace;
         async move {
-            let answer = workspace.use_tool(&Caller::User, name, &input).await;
+            let answer = workspace
+                .use_tool(&Caller::Outside(Visitor::default()), name, &input)
+                .await;
             explain(&answer.unwrap_err())
         }
     };

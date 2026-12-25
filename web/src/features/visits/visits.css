@@ -1,0 +1,15 @@
+/* At the foot of the project list, always two lines high, so that nothing jumps when an agent does the next thing */
+.visit-notice { display: flex; flex: none; gap: 8px; align-items: center; width: 100%; min-width: 0; min-height: var(--p-control-height); padding: 6px 12px; border: 0; border-radius: var(--p-radius-button); background: var(--p-fill); color: var(--p-ink); font: inherit; text-align: start; cursor: pointer; }
+.visit-notice:hover { background: var(--p-hover); }
+.visit-notice > svg { flex: none; color: var(--p-accent-ink); }
+.visit-notice[data-small] { justify-content: center; padding: 0; }
+.visit-notice__text { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); min-width: 0; line-height: 1.35; }
+.visit-notice__text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visit-notice__text > strong { font-weight: 600; }
+.visit-notice__text > small { color: var(--p-muted); font-size: var(--p-small); }
+
+.visits { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.visits > li { display: flex; gap: 12px; align-items: center; min-width: 0; padding-block: 8px; border-top: 1px solid var(--p-line); }
+.visits > li:first-child { border-top: 0; }
+.visits__text { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.visits__side { display: grid; flex: none; gap: 2px; justify-items: end; font-size: var(--p-small); text-align: end; }

@@ -2,6 +2,7 @@ import {
   ChevronDown,
   ChevronRight,
   FolderPlus,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Pin,
@@ -19,11 +20,13 @@ import { shortcut } from '../../lib/platform';
 import { FileTree } from '../../features/files/FileTree';
 import { QueueMark } from '../../features/queue/QueueMark';
 import { TreeRows } from '../../features/trees/TreeRows';
+import { VisitNotice } from '../../features/visits/VisitNotice';
 import { describeRow, useClosedGroups, useTreeOpen } from '../../logic/projects';
 import { useShell } from '../../logic/shell';
 import { useSidebarMenus } from '../../logic/sidebarMenus';
 import { useFamily } from '../../logic/trees';
 import { useUpdate } from '../../logic/update';
+import { useVisitNotice } from '../../logic/visits';
 import { NAME } from '../../lib/version';
 import { ProjectStates } from '../../parts/ProjectStates';
 import { inset } from '../../parts/inset';
@@ -201,8 +204,17 @@ export function Sidebar({
           {tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} />}
         </section>
       )}
+      <VisitNotice small={folded} />
     </nav>
   );
+}
+
+/** Opens the list where there is no room for it. The notice at its foot is out of sight then. */
+export function SidebarButton({ onOpen }: { onOpen: () => void }) {
+  const { t } = useI18n();
+  const words = useVisitNotice()?.words;
+  const label = [t('sidebar.open'), words].filter(Boolean).join(' · ');
+  return <IconButton icon={Menu} className="only-narrow" label={label} data-news={words} onClick={onOpen} />;
 }
 
 interface RowProps {

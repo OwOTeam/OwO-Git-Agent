@@ -44,7 +44,9 @@ export type Tool =
   /** Whether conversations may be read. For all projects, so it names none. */
   | { kind: 'consent' }
   /** The line of heavy work, of all projects and of programs in a terminal. */
-  | { kind: 'queue' };
+  | { kind: 'queue' }
+  /** Which agents outside of the program use it. For all projects. */
+  | { kind: 'visits' };
 
 interface Tools {
   tool: Tool | null;

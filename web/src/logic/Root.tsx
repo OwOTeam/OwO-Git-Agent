@@ -26,6 +26,7 @@ import { TakeoverProvider } from './takeover';
 import { ToolsProvider, useTools } from './tools';
 import { FamilyProvider } from './trees';
 import { UpdateProvider } from './update';
+import { VisitsProvider } from './visits';
 
 /** What an interface has to provide. Everything else is shared. */
 export interface InterfaceParts {
@@ -182,15 +183,17 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                 <UpdateProvider>
                   <QuotaProvider>
                     <PlanProvider>
-                      {desktop && <DesktopLink workspace={workspace} />}
-                      <PackOffer project={project} />
-                      <OpenFileProvider value={workspace.openFile}>
-                        <LargeViewProvider>
-                          <TakeoverProvider>
-                            <Main workspace={workspace} />
-                          </TakeoverProvider>
-                        </LargeViewProvider>
-                      </OpenFileProvider>
+                      <VisitsProvider>
+                        {desktop && <DesktopLink workspace={workspace} />}
+                        <PackOffer project={project} />
+                        <OpenFileProvider value={workspace.openFile}>
+                          <LargeViewProvider>
+                            <TakeoverProvider>
+                              <Main workspace={workspace} />
+                            </TakeoverProvider>
+                          </LargeViewProvider>
+                        </OpenFileProvider>
+                      </VisitsProvider>
                     </PlanProvider>
                   </QuotaProvider>
                 </UpdateProvider>

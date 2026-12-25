@@ -1,4 +1,4 @@
-import { FolderGit2, FolderPlus, Menu } from 'lucide-react';
+import { FolderGit2, FolderPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useMedia } from '../lib/useMedia';
@@ -21,8 +21,8 @@ import { Notices } from './components/Notices';
 import { ProjectDialog } from './components/ProjectDialog';
 import { QuickSwitcher } from './components/QuickSwitcher';
 import { SettingsDialog } from './components/SettingsDialog';
-import { Sidebar } from './components/Sidebar';
-import { Button, Empty, IconButton, Loading, Problem } from './components/ui';
+import { Sidebar, SidebarButton } from './components/Sidebar';
+import { Button, Empty, Loading, Problem } from './components/ui';
 import { LogoDialog } from './components/LogoDialog';
 import { useCover } from './cover';
 import { kit } from './kit';
@@ -95,7 +95,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
           />
         ) : (
           <main className="center" id="main-content" tabIndex={-1} inert={covered}>
-            <IconButton icon={Menu} className="only-narrow" label={t('sidebar.open')} onClick={() => setDrawer(true)} />
+            <SidebarButton onOpen={() => setDrawer(true)} />
             {workspace.error && <Problem error={workspace.error} onRetry={workspace.reload} />}
             {!workspace.loaded && !workspace.error && <Loading />}
             {workspace.loaded && (

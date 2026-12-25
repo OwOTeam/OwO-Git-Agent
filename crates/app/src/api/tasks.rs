@@ -8,7 +8,8 @@ use owo_git_domain::diff::FileDiff;
 use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
-    Agreed, NewTask, PlanChange, PlanView, Task, TaskChanges, TaskSummary, ToolsView,
+    Agreed, NewTask, PlanChange, PlanView, Task, TaskChanges, TaskSummary, ToolsView, VisitsChange,
+    VisitsView,
 };
 use serde::Deserialize;
 
@@ -34,6 +35,7 @@ pub fn routes() -> Router<App> {
         .route("/plans/{agent}", put(change_plan))
         .route("/agents/tools", get(tools))
         .route("/agents/{agent}/tools", put(connect).delete(disconnect))
+        .route("/agents/visits", get(visits).put(change_visits))
 }
 
 type Place = Path<(String, String)>;
@@ -198,4 +200,15 @@ async fn connect(State(app): State<App>, Path(agent): Path<Agent>) -> Done {
 async fn disconnect(State(app): State<App>, Path(agent): Path<Agent>) -> Done {
     app.workspace.disconnect_tools(agent).await?;
     DONE
+}
+
+async fn visits(State(app): State<App>) -> Reply<VisitsView> {
+    reply(app.workspace.visits())
+}
+
+async fn change_visits(
+    State(app): State<App>,
+    Json(change): Json<VisitsChange>,
+) -> Reply<VisitsView> {
+    reply(app.workspace.change_visits(change)?)
 }

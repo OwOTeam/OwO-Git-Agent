@@ -88,6 +88,11 @@ pub(super) const CODES: &[Code] = &[
         "pictures_off",
         "Pictures from the internet are switched off",
     ),
+    code(
+        10_880,
+        "agents_paused",
+        "The user has paused the tools for agents in OwO! Git Agent",
+    ),
     // 2: the request
     code(
         20_001,

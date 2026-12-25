@@ -55,6 +55,7 @@ pub mod tidy;
 pub mod time;
 pub mod trial;
 pub mod usage;
+pub mod visits;
 pub mod wiki;
 pub mod words;
 pub mod work;

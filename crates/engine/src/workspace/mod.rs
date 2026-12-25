@@ -45,6 +45,7 @@ mod tools;
 mod trees;
 mod updates;
 mod usage;
+mod visits;
 mod wiki;
 mod work;
 
@@ -95,6 +96,7 @@ pub use tools::{Caller, TOOLS, Tool, explain};
 pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, TreeSize, TreeView};
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
+pub use visits::{VisitsChange, VisitsView};
 pub use wiki::{WikiPlace, WikiView};
 pub use work::{ActorView, ChangedPath, Lately, NamedCommit, WorkPage, WorkView};
 
@@ -145,6 +147,7 @@ pub struct Workspace {
     leaks: leaks::Leaks,
     /// The line of heavy work. Programs without this service wait in it, too.
     pub queue: Line,
+    outside: visits::Outside,
     pictures: crate::pictures::OnlinePictures,
 }
 
@@ -189,6 +192,7 @@ impl Workspace {
             marks_lock: tokio::sync::Mutex::default(),
             leaks: leaks::Leaks::new(&home),
             queue: Line::of(&home),
+            outside: visits::Outside::open(&home)?,
             pictures: crate::pictures::OnlinePictures::new(None),
             home,
         })

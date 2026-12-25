@@ -9,6 +9,7 @@ use std::time::Duration;
 use common::TestRepo;
 use common::trees::{new_branch, world};
 use owo_git_domain::model::{AiPolicy, RepoEntry};
+use owo_git_domain::visits::Visitor;
 use owo_git_engine::git::{Git, Start};
 use owo_git_engine::workspace::Caller;
 use serde_json::json;
@@ -238,9 +239,8 @@ async fn tools_know_the_project_of_a_folder() {
     };
     world.workspace.update(allowed).unwrap();
     let there = json!({ "folder": Path::new(&entry.path).join("deeper") });
-    let status = world
-        .workspace
-        .use_tool(&Caller::User, "project_status", &there);
+    let agent = Caller::Outside(Visitor::default());
+    let status = world.workspace.use_tool(&agent, "project_status", &there);
     let status = status.await.unwrap();
     assert!(status.contains("\"branch\": \"tree\""), "{status}");
 }

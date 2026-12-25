@@ -9,6 +9,7 @@ import { useQuotas } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { ProviderKeys } from '../ProviderKeys';
+import { VisitsCard } from '../visits/VisitsCard';
 import { Subscriptions } from './Subscriptions';
 import { ToolServers } from './ToolServers';
 import '../usage/usage.css';
@@ -58,6 +59,7 @@ export function AiServices() {
       <Subscriptions onAccount={providers.reload} />
       <Keys all={keyed} shown={ready.filter((item) => !item.plan && (item.key_place || !item.needs_key || isUsed(item)))} state={state} />
       <ToolServers />
+      <VisitsCard />
     </>
   );
 }

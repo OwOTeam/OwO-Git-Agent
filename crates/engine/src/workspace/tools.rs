@@ -8,6 +8,7 @@ use owo_git_domain::model::{AiPolicy, RepoEntry};
 use owo_git_domain::prompt::{MAX_CONTEXT_CHARS, limit};
 use owo_git_domain::redact::Masked;
 use owo_git_domain::task::Permission;
+use owo_git_domain::visits::Visitor;
 use serde_json::{Value, json};
 
 use super::assistant::facts;
@@ -115,7 +116,7 @@ pub enum Caller {
     /// An agent that works on a task. It only sees its own project.
     Task(TaskCaller),
     /// A program the user has connected. It names the folder it works in.
-    User,
+    Outside(Visitor),
 }
 
 #[derive(Clone)]
@@ -129,14 +130,33 @@ impl Workspace {
     }
 
     pub async fn use_tool(&self, caller: &Caller, name: &str, input: &Value) -> Result<String> {
-        if name == "approve" {
-            return match caller {
-                Caller::Task(TaskCaller(live)) => self.approve(live, input).await,
-                Caller::User => Err(EngineError::new("bad_request", name)),
-            };
+        match caller {
+            Caller::Task(TaskCaller(live)) if name == "approve" => self.approve(live, input).await,
+            Caller::Task(TaskCaller(live)) => {
+                let task = lock(&live.task).clone();
+                let repo = self.repo(&live.project())?;
+                let own = repo.path.clone().into();
+                let folder = task.tree.map_or(own, |tree| tree.folder);
+                self.look(&repo, &Git::new(folder), name, input).await
+            }
+            Caller::Outside(visitor) => {
+                let folder = Path::new(input["folder"].as_str().unwrap_or_default());
+                let (repo, place) = self.place_around(folder).unzip();
+                let refused = self.refuses_outside(repo.as_ref());
+                let call = self.note_visit(visitor, repo.as_ref(), name, refused);
+                let (repo, place) = match (repo.zip(place), refused) {
+                    (Some(both), None) => both,
+                    (None, Some("unknown_project")) => {
+                        let folder = folder.display().to_string();
+                        return Err(EngineError::new("unknown_project", folder));
+                    }
+                    (_, code) => return Err(EngineError::code(code.unwrap_or("unknown_project"))),
+                };
+                let answer = self.look(&repo, &Git::new(&place.path), name, input).await;
+                call.ended(answer.is_err());
+                answer
+            }
         }
-        let (repo, folder) = self.project_of(caller, input)?;
-        self.look(&repo, &Git::new(folder), name, input).await
     }
 
     /// Answers one of `TOOLS`.
@@ -219,38 +239,29 @@ impl Workspace {
         Ok(Value::Array(runs))
     }
 
-    /// The project a tool is about, and the folder the caller works in.
-    fn project_of(
-        &self,
-        caller: &Caller,
-        input: &Value,
-    ) -> Result<(RepoEntry, std::path::PathBuf)> {
-        match caller {
-            Caller::Task(TaskCaller(live)) => {
-                let task = lock(&live.task).clone();
-                let repo = self.repo(&live.project())?;
-                let own = repo.path.clone().into();
-                Ok((repo, task.tree.map_or(own, |tree| tree.folder)))
-            }
-            Caller::User => {
-                let folder = Path::new(input["folder"].as_str().unwrap_or_default());
-                let trees = self.all_trees().into_iter().map(|tree| tree.project);
-                let mut repos: Vec<_> = self.repos().into_iter().chain(trees).collect();
-                // The innermost project, if one lies in another.
-                repos.sort_by_key(|repo| std::cmp::Reverse(repo.path.len()));
-                let found = repos
-                    .into_iter()
-                    .find(|repo| folder.starts_with(&repo.path));
-                let missing = || EngineError::new("unknown_project", folder.display().to_string());
-                let repo = found.ok_or_else(missing)?;
-                // Most agents send what they read to a cloud.
-                match repo.ai_policy {
-                    AiPolicy::Allow => {}
-                    AiPolicy::Ask => return Err(EngineError::code("ai_consent_needed")),
-                    AiPolicy::LocalOnly => return Err(EngineError::code("ai_local_only")),
-                }
-                Ok((self.project(&repo.id)?, repo.path.into()))
-            }
+    /// The project a folder belongs to, and which of its folders: the innermost,
+    /// if one lies in another.
+    fn place_around(&self, folder: &Path) -> Option<(RepoEntry, RepoEntry)> {
+        let trees = self.all_trees().into_iter().map(|tree| tree.project);
+        let around = self.repos().into_iter().chain(trees);
+        let around = around.filter(|repo| folder.starts_with(&repo.path));
+        let place = around.max_by_key(|repo| repo.path.len())?;
+        Some((self.project(&place.id).ok()?, place))
+    }
+
+    /// Why an agent outside of this program gets nothing.
+    fn refuses_outside(&self, repo: Option<&RepoEntry>) -> Option<&'static str> {
+        if self.visits_paused() {
+            return Some("agents_paused");
+        }
+        match repo {
+            None => Some("unknown_project"),
+            // Most agents send what they read to a cloud.
+            Some(repo) => match repo.ai_policy {
+                AiPolicy::Allow => None,
+                AiPolicy::Ask => Some("ai_consent_needed"),
+                AiPolicy::LocalOnly => Some("ai_local_only"),
+            },
         }
     }
 }

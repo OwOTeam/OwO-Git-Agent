@@ -1,0 +1,204 @@
+import type { Page } from '@playwright/test';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { check } from './checks';
+import { call, expect, open, PROGRAM, Repo, test, type World } from './world';
+
+const agents: ChildProcess[] = [];
+test.afterEach(() => {
+  for (const agent of agents.splice(0)) agent.kill();
+});
+
+/** Speaks like an agent in a terminal: starts the real command and writes one message per line. */
+function connect(page: Page, world: World, folder: string) {
+  const env = { ...process.env, OWO_GIT_AGENT_HOME: join(world.folder, 'home') };
+  const { port } = new URL(page.url());
+  const program = spawn(PROGRAM, ['mcp', '--port', port], { cwd: folder, env, stdio: ['pipe', 'pipe', 'ignore'] });
+  agents.push(program);
+  const answers = createInterface({ input: program.stdout! })[Symbol.asyncIterator]();
+  let id = 0;
+  const say = async (method: string, params: object) => {
+    program.stdin!.write(`${JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params })}\n`);
+    return JSON.parse((await answers.next()).value).result;
+  };
+  return {
+    introduce: (clientInfo?: object) => say('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo }),
+    use: async (name: string, more: object = {}) => {
+      const { content, isError } = await say('tools/call', { name, arguments: {}, ...more });
+      return { text: content[0].text as string, failed: isError as boolean };
+    },
+  };
+}
+
+async function begin(page: Page, world: World, policy = 'allow') {
+  const repo = world.repo('shop');
+  repo.write('a.txt', 'a\n');
+  repo.commit('feat: start');
+  await open(page, world, [repo]);
+  const { projects } = await call(page, 'GET', '/projects');
+  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: policy });
+  return repo;
+}
+
+async function claude(page: Page, world: World, repo: Repo) {
+  const agent = connect(page, world, repo.path);
+  await agent.introduce({ name: 'claude-code', version: '2.1.0' });
+  return agent;
+}
+
+const notice = (page: Page) => page.locator('.visit-notice');
+const list = (page: Page) => page.getByRole('dialog', { name: 'Agents that use this program' });
+const pause = (page: Page) => page.getByRole('switch', { name: 'Pause outside agents' });
+
+async function services(page: Page) {
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'AI services' }).click();
+}
+
+test('says quietly which agent is here, and lists what it did', async ({ page, world }) => {
+  const repo = await begin(page, world);
+  const agent = await claude(page, world, repo);
+  // Being connected is not worth a word.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(notice(page)).toHaveCount(0);
+
+  await agent.use('project_status');
+  for (let time = 0; time < 3; time++) expect((await agent.use('board')).failed).toBe(false);
+  await expect(notice(page)).toContainText('Claude Code', { timeout: 10_000 });
+  await expect(notice(page)).toContainText('Looking at the board of shop');
+  // It only reads, so nothing asks for attention.
+  await expect(page.getByRole('dialog').or(page.getByRole('alertdialog')).or(page.locator('.toast, .notice'))).toHaveCount(0);
+
+  await notice(page).click();
+  const lines = list(page).getByRole('listitem');
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first()).toContainText('Looking at the board of shop · 3 times');
+  await expect(lines.first()).toContainText('Here now');
+  await expect(lines.last()).toContainText('the status of shop');
+  await expect(list(page)).toContainText('gives its own name, and nobody can check it');
+  await expect(list(page)).toContainText('not what it does in its own terminal');
+});
+
+test('shows any name as plain text, and what has no name', async ({ page, world }) => {
+  const repo = await begin(page, world);
+  const names = [
+    undefined,
+    { name: 'bad\n\u202e\u001b[31mname <b>x</b>' },
+    { name: 'x', title: 'Very long name '.repeat(40) },
+    { name: 7, title: ['no text'] },
+  ];
+  for (const name of names) {
+    const agent = connect(page, world, repo.path);
+    await agent.introduce(name);
+    expect((await agent.use('board')).failed).toBe(false);
+  }
+  // Agents of the newest revision do not introduce themselves, but say it each time.
+  const _meta = { 'io.modelcontextprotocol/clientInfo': { name: 'codex-mcp-client', version: '1' } };
+  await connect(page, world, repo.path).use('board', { _meta });
+  await expect(notice(page)).toContainText('Codex and 4 more', { timeout: 10_000 });
+  await notice(page).click();
+  const shown = list(page).getByRole('listitem').locator('strong');
+  await expect(shown).toHaveText(['Codex', 'Unknown program', 'Very long name Very long name Very long…', 'bad [31mname <b>x</b>', 'Unknown program']);
+  await page.setViewportSize({ width: 320, height: 860 });
+  await check(page, 'visits-names-320');
+});
+
+test('a pause counts at once and after a restart', async ({ page, world }) => {
+  const repo = await begin(page, world);
+  const agent = await claude(page, world, repo);
+  await agent.use('board');
+  await notice(page).click({ timeout: 10_000 });
+  await pause(page).click();
+  await expect(pause(page)).toBeChecked();
+  const refused = { text: 'The user has paused the tools for agents in OwO! Git Agent', failed: true };
+  expect(await agent.use('board')).toEqual(refused);
+  await expect(list(page).getByRole('listitem').first()).toContainText('Refused', { timeout: 10_000 });
+  await expect(list(page).getByRole('listitem').first()).toContainText('You have paused outside agents');
+  // Another window, which saves all settings at once, does not let them in again.
+  await call(page, 'PUT', '/settings', await call(page, 'GET', '/settings'));
+
+  await page.goto(await world.restart());
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const later = await claude(page, world, repo);
+  expect(await later.use('board')).toEqual(refused);
+  await services(page);
+  await expect(pause(page)).toBeChecked();
+  await pause(page).click();
+  await expect(pause(page)).not.toBeChecked();
+  expect((await later.use('board')).failed).toBe(false);
+});
+
+test('says why an agent got nothing', async ({ page, world }) => {
+  const repo = await begin(page, world, 'local_only');
+  expect((await (await claude(page, world, repo)).use('board')).failed).toBe(true);
+  expect((await (await claude(page, world, new Repo(world.folder))).use('board')).failed).toBe(true);
+  await notice(page).click({ timeout: 10_000 });
+  const lines = list(page).getByRole('listitem');
+  await expect(lines.first()).toContainText('Wanted to see the board of a folder that is not on the list · Add the folder to the projects first');
+  await expect(lines.last()).toContainText('Wanted to see the board of shop · This project does not allow cloud models');
+  await expect(lines.getByText('Refused')).toHaveCount(2);
+});
+
+test('the notice can be switched off, and goes by itself', async ({ page, world }) => {
+  const repo = await begin(page, world);
+  const agent = await claude(page, world, repo);
+  await agent.use('board');
+  await expect(notice(page)).toBeVisible({ timeout: 10_000 });
+  await services(page);
+  await page.getByRole('switch', { name: 'Say when an agent is here' }).click();
+  await expect(notice(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show the list' }).click();
+  await expect(list(page).getByRole('listitem')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.getByRole('switch', { name: 'Say when an agent is here' }).click();
+  await expect(notice(page)).toHaveCount(1);
+  // As the service answers a minute later.
+  await page.route('**/api/v1/agents/visits', async (route) => {
+    const answer = await (await route.fetch()).json();
+    const visits = answer.visits.map((visit: object) => ({ ...visit, now: false }));
+    await route.fulfill({ json: { ...answer, visits } });
+  });
+  await expect(notice(page)).toHaveCount(0, { timeout: 10_000 });
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`looks right at every width, ${scheme}`, async ({ page, world, ui }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const repo = await begin(page, world);
+    const agent = await claude(page, world, repo);
+    await agent.use('project_status');
+    await agent.use('board');
+    await agent.use('ci_log', { arguments: { job: 1 } });
+    await agent.use('no_such_tool');
+    await call(page, 'PUT', '/agents/visits', { paused: true });
+    await agent.use('board');
+    await call(page, 'PUT', '/agents/visits', { paused: false });
+    await agent.use('board');
+    for (const width of [1360, 860, 320]) {
+      await page.setViewportSize({ width, height: 860 });
+      const opener = page.getByRole('button', { name: /^Show projects · Claude Code: Looking at the board of shop$/ });
+      await expect(notice(page).filter({ visible: true }).or(opener).first()).toBeVisible({ timeout: 10_000 });
+      await check(page, `${ui}-visits-${scheme}-${width}`);
+      if (await opener.isVisible()) {
+        await opener.click();
+        await expect(notice(page)).toBeInViewport();
+        await check(page, `${ui}-visits-${scheme}-${width}-projects`);
+      }
+      await notice(page).click();
+      await expect(list(page).getByRole('listitem')).toHaveCount(6);
+      await check(page, `${ui}-visits-${scheme}-${width}-list`);
+      await page.keyboard.press('Escape');
+      await expect(list(page)).toHaveCount(0);
+      if (width !== 1360) {
+        // The list of projects lies on top of the page there.
+        await page.keyboard.press('Escape');
+        continue;
+      }
+      await services(page);
+      await pause(page).scrollIntoViewIfNeeded();
+      await check(page, `${ui}-visits-${scheme}-${width}-settings`);
+      await page.keyboard.press('Escape');
+    }
+  });
+}

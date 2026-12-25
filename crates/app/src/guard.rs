@@ -14,8 +14,8 @@ use owo_git_engine::Result;
 use owo_git_engine::git::CHECKED;
 use serde_json::{Value, json};
 
-const URL: &str = "OWO_GIT_AGENT_TASK_URL";
-const TOKEN: &str = "OWO_GIT_AGENT_TASK_TOKEN";
+pub const URL: &str = "OWO_GIT_AGENT_TASK_URL";
+pub const TOKEN: &str = "OWO_GIT_AGENT_TASK_TOKEN";
 /// Set for what Git itself starts, such as hooks. The user has agreed to the
 /// command they belong to.
 const INSIDE: &str = "OWO_GIT_AGENT_INSIDE";

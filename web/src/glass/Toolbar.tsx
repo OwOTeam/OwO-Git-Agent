@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode,
 import { useI18n } from '../i18n';
 import type { ProjectState } from '../logic/project';
 import { Lifted } from '../parts/Lifted';
+import { useVisitNotice } from '../logic/visits';
 import { useTabRow } from '../parts/useTabRow';
 import { Bar } from './Bar';
 import { Btn, Icon, IconBtn, Seg, type SegProps } from './kit';
@@ -56,14 +57,19 @@ export function Views<T extends string>({ value, options, onChange }: Pick<SegPr
 
 export function SideToggle({ open, onToggle, ref }: { open: boolean; onToggle: () => void; ref: Ref<HTMLButtonElement> }) {
   const { t } = useI18n();
+  // The notice is at the foot of the list, where nobody sees it now.
+  const visit = useVisitNotice();
+  const hidden = open ? undefined : visit?.words;
+  const label = [t(open ? 'sidebar.close' : 'sidebar.open'), hidden].filter(Boolean).join(' · ');
   return (
     <button
       ref={ref}
       type="button"
       className="icon-btn glass side-toggle"
       aria-expanded={open}
-      aria-label={t(open ? 'sidebar.close' : 'sidebar.open')}
-      title={t(open ? 'sidebar.close' : 'sidebar.open')}
+      aria-label={label}
+      title={label}
+      data-news={hidden}
       onClick={onToggle}
     >
       <Icon of={PanelLeft} />

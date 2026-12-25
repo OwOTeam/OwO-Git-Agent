@@ -82,6 +82,12 @@ export async function useTasks(api: Client, on: On, id: string) {
   await api.call('delete', '/agents/{agent}/tools', { agent: 'codex' });
   const usage = await api.call('get', '/usage', { days: '7', offset: '0', agents: 'true' });
   await api.call('get', '/usage/day', { day: usage.data.to, offset: '0', agents: 'true' });
+  const look = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'board', arguments: { folder: '/nowhere' } } };
+  expect((await api.call('post', '/mcp', {}, look)).data.result.isError).toBe(true);
+  const visits = (await api.call('get', '/agents/visits')).data.visits;
+  expect(visits).toMatchObject([{ name: null, project: null, tool: 'board', refused: 'unknown_project', now: true }]);
+  expect((await api.call('put', '/agents/visits', {}, { paused: true })).data).toMatchObject({ paused: true, shown: true });
+  await api.call('put', '/agents/visits', {}, { paused: false });
   const tools = await api.call('post', '/mcp', {}, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
   expect(tools.data.result.tools.length).toBeGreaterThan(3);
   // Only the agent of a running task may ask, and this is the token of the page.

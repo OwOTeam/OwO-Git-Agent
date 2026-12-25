@@ -9,6 +9,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use owo_git_domain::visits::Visitor;
 use owo_git_engine::EngineError;
 use owo_git_engine::git::Wish;
 use owo_git_engine::workspace::{Caller, TOOLS, Verdict, explain};
@@ -26,7 +27,7 @@ async fn message(
     Json(message): Json<Value>,
 ) -> Result<Response, ApiError> {
     let caller = if app.access.accepts(&headers) {
-        Some(Caller::User)
+        Some(Caller::Outside(visitor(&message)))
     } else {
         bearer(&headers).and_then(|token| app.workspace.task_caller(token))
     };
@@ -51,6 +52,23 @@ async fn message(
     };
     let answer = json!({ "jsonrpc": "2.0", "id": id, "result": said(&text, failed) });
     Ok(axum::Json(answer).into_response())
+}
+
+/// Where a request says who asks, since revision 2026-07-28 of the protocol.
+/// For older agents, `owo-git-agent mcp` adds it.
+pub const CLIENT: &str = "io.modelcontextprotocol/clientInfo";
+/// Tells the runs of `owo-git-agent mcp` apart.
+pub const CONNECTION: &str = "owo-git-agent/connection";
+
+fn visitor(message: &Value) -> Visitor {
+    let meta = &message["params"]["_meta"];
+    let said = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let client = &meta[CLIENT];
+    Visitor::new(
+        &said(&meta[CONNECTION]),
+        &said(&client["name"]),
+        &said(&client["title"]),
+    )
 }
 
 #[derive(Deserialize)]

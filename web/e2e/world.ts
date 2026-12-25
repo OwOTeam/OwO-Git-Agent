@@ -7,7 +7,7 @@ import { devNull, tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import type { InterfaceId } from '../src/api/types';
 
-const PROGRAM = process.env.OWO_GIT_AGENT_BIN ?? join(import.meta.dirname, '../../target/debug/owo-git-agent');
+export const PROGRAM = process.env.OWO_GIT_AGENT_BIN ?? join(import.meta.dirname, '../../target/debug/owo-git-agent');
 
 /** A real repository. */
 export class Repo {
@@ -239,6 +239,16 @@ export class World {
     if (service.exitCode !== null) return true;
     const ended = new Promise<boolean>((resolve) => service.once('exit', () => resolve(true)));
     return Promise.race([ended, new Promise<boolean>((resolve) => setTimeout(resolve, milliseconds, false))]);
+  }
+
+  /** Ends the program and starts it again with the same data. Returns the new link. */
+  async restart() {
+    const service = this.service!;
+    service.removeAllListeners('exit');
+    const ended = new Promise((resolve) => service.once('exit', resolve));
+    service.kill();
+    await ended;
+    return this.start();
   }
 
   stop() {

@@ -14062,6 +14062,72 @@
     }
    }
   },
+  "/agents/visits": {
+   "get": {
+    "summary": "Which agents outside of this program use its tools",
+    "operationId": "getAgentsVisits",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Visits"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Pause them, or say no longer that they are here",
+    "operationId": "putAgentsVisits",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "paused": {
+          "type": "boolean",
+          "description": "Every use of a tool is refused, also after a restart"
+         },
+         "shown": {
+          "type": "boolean",
+          "description": "Whether the window says that an agent is here"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Visits"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/agents/{agent}/tools": {
    "put": {
     "summary": "Give an agent of the user the tools of this program",
@@ -23959,6 +24025,101 @@
        "type": "string"
       },
       "description": "Where copies with changes of the user are now"
+     }
+    }
+   },
+   "Visits": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "paused",
+     "shown",
+     "visits"
+    ],
+    "properties": {
+     "paused": {
+      "type": "boolean"
+     },
+     "shown": {
+      "type": "boolean"
+     },
+     "visits": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Visit"
+      }
+     }
+    }
+   },
+   "Visit": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "The same thing done once or several times in a row. Never what was asked for or answered",
+    "required": [
+     "id",
+     "connection",
+     "name",
+     "project",
+     "tool",
+     "refused",
+     "count",
+     "failed",
+     "now",
+     "first",
+     "last"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "connection": {
+      "type": "string",
+      "description": "One conversation of an agent"
+     },
+     "name": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "What the agent calls itself. Nobody has checked it"
+     },
+     "project": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "tool": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Null for a tool that does not exist"
+     },
+     "refused": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the error with which it was turned away"
+     },
+     "count": {
+      "type": "integer"
+     },
+     "failed": {
+      "type": "integer"
+     },
+     "now": {
+      "type": "boolean",
+      "description": "It is happening, or was less than a minute ago"
+     },
+     "first": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last": {
+      "type": "string",
+      "format": "date-time"
      }
     }
    },

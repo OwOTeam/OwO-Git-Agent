@@ -17,6 +17,7 @@ import { shortcut } from '../lib/platform';
 import { FileTree } from '../features/files/FileTree';
 import { QueueMark } from '../features/queue/QueueMark';
 import { TreeRows } from '../features/trees/TreeRows';
+import { VisitNotice } from '../features/visits/VisitNotice';
 import { describeRow, useClosedGroups, useTreeOpen } from '../logic/projects';
 import { useShell } from '../logic/shell';
 import { useSidebarMenus } from '../logic/sidebarMenus';
@@ -165,6 +166,7 @@ export function Side({
           {tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} />}
         </section>
       )}
+      <VisitNotice />
     </nav>
   );
 }

@@ -9,7 +9,6 @@ import {
   GitBranch,
   GitFork,
   History,
-  Menu,
   RefreshCw,
   SquareKanban,
   SquareTerminal,
@@ -40,7 +39,8 @@ import { TerminalDock } from '../../features/terminal/Dock';
 import { StandingTags } from '../../parts/Standing';
 import { Assistant } from '../components/Assistant';
 import { IntegrateDialog } from '../components/IntegrateDialog';
-import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
+import { SidebarButton } from '../components/Sidebar';
+import { Badge, Button, Loading, Problem } from '../components/ui';
 import { useCover } from '../cover';
 import { BoardView } from './BoardView';
 import { BranchesView } from './BranchesView';
@@ -91,7 +91,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
       {/* On a phone the assistant covers all of it. Elsewhere a part stays in sight, and in use. */}
       <div className="project__main" inert={assistant && phone}>
         <header className="topbar">
-          <IconButton icon={Menu} className="only-narrow" label={t('sidebar.open')} onClick={onMenu} />
+          <SidebarButton onOpen={onMenu} />
           <ProjectLogo project={project} size={28} />
           <h1 title={project.path}>{project.name}</h1>
           <TreeMark project={project} />

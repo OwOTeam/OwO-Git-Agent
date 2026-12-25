@@ -28,9 +28,11 @@ fn messages_are_the_real_ones() {
     }
     let bridge = include_str!("../src/bridge.rs");
     let codes = include_str!("../../domain/src/codes/project.rs");
+    let local = include_str!("../../domain/src/codes/local.rs");
     for (source, message) in [
         (bridge, "OwO! Git Agent is not running"),
         (codes, "The project allows only local models"),
+        (local, "The user has paused the tools for agents"),
     ] {
         assert!(
             source.contains(message) && SKILL.contains(message),

@@ -142,7 +142,7 @@ fn same(left: &str, right: &str) -> bool {
             == 0
 }
 
-fn random_hex() -> Result<String> {
+pub fn random_hex() -> Result<String> {
     let mut bytes = [0; 32];
     getrandom::fill(&mut bytes)
         .map_err(|error| EngineError::new("no_random", error.to_string()))?;
