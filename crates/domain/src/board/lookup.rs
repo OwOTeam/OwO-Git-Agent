@@ -35,6 +35,8 @@ pub struct Shown {
     pub weight: u8,
     /// The same as the user chose it. `None` follows the marks.
     pub own_weight: Option<u8>,
+    /// Its words are not those of the rules any more.
+    pub renamed: bool,
     /// Why a model would do it now.
     pub advice: Option<String>,
 }
@@ -88,6 +90,7 @@ impl Board {
             finished: card.more.finished.clone(),
             weight: card.weight(),
             own_weight: card.more.weight,
+            renamed: card.is_renamed(),
             advice: advice(card),
         });
         shown.collect()

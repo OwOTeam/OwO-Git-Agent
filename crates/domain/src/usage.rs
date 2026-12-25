@@ -21,6 +21,13 @@ pub struct Tokens {
     pub output: u64,
 }
 
+/// About how many tokens a text has. Chinese takes about one for a character,
+/// other languages one for four letters.
+pub fn rough_tokens(text: &str) -> u64 {
+    let (narrow, wide): (Vec<char>, Vec<char>) = text.chars().partition(char::is_ascii);
+    (narrow.len().div_ceil(4) + wide.len()) as u64
+}
+
 impl Tokens {
     /// Everything that was sent.
     pub fn prompt(&self) -> u64 {

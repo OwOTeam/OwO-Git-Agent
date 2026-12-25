@@ -134,7 +134,7 @@ fn find_card<'a>(board: &'a mut Board, id: &str) -> Result<&'a mut Card> {
     card.ok_or_else(|| EngineError::new("unknown_card", id))
 }
 
-fn check_words(title: &str, note: &str) -> Result<()> {
+pub(super) fn check_words(title: &str, note: &str) -> Result<()> {
     let fits = !title.trim().is_empty()
         && title.chars().count() <= MAX_TITLE
         && note.chars().count() <= MAX_NOTE;

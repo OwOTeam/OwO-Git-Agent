@@ -21,6 +21,7 @@ import { FindCards } from '../../features/board/FindCards';
 import { CardProgress, PaperChoice } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
+import { NamingButton } from '../../features/board/Naming';
 import { TrashButton } from '../../features/board/Trash';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
@@ -69,7 +70,7 @@ export function BoardPane({ project }: { project: Project }) {
           <>
             {saved.error && !board && <Problem error={saved.error} onRetry={saved.reload} />}
             {saved.loading && !board && <Loading />}
-            {board && (state.gate ? <TalkGate state={state} /> : <Head state={state} />)}
+            {board && (state.gate ? <TalkGate state={state} /> : <Head project={project} state={state} />)}
             {stages}
           </>
         }
@@ -82,7 +83,7 @@ export function BoardPane({ project }: { project: Project }) {
   );
 }
 
-function Head({ state }: { state: BoardState }) {
+function Head({ project, state }: { project: Project; state: BoardState }) {
   const { t, ago } = useI18n();
   const { busy } = state;
   const board = state.board!;
@@ -108,6 +109,7 @@ function Head({ state }: { state: BoardState }) {
         </span>
         <ReadFrom state={state.sources} />
         <PaperChoice state={state} />
+        <NamingButton project={project} state={state} />
         <TrashButton state={state} />
         <BoardHelp />
       </div>

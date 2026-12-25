@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Board, Card, Stage};
+use super::{Board, Card, Origin, Stage};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -48,6 +48,18 @@ pub type Places = BTreeMap<String, (Stage, bool)>;
 pub enum Beside<'a> {
     Before(&'a str),
     After(&'a str),
+}
+
+impl Card {
+    /// Whether the user can move the card there. Old ticks are over, so there
+    /// is no place for them among what is still to do.
+    pub fn fits(&self, stage: Stage, unsorted: bool) -> bool {
+        if !self.more.finished.is_empty() {
+            return !unsorted && matches!(stage, Stage::Done | Stage::Archived);
+        }
+        // Only plans in files wait for the user to sort them.
+        !unsorted || self.origin == Origin::File
+    }
 }
 
 impl Board {

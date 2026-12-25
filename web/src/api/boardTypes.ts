@@ -44,6 +44,8 @@ export interface Card {
   weight: Weight;
   /** The same as the user chose it. `null` follows the marks. */
   own_weight: Weight | null;
+  /** Its words are not those of the rules any more. */
+  renamed: boolean;
   /** Why a model would do it at this point. */
   advice: string | null;
 }
@@ -102,6 +104,27 @@ export interface Removal {
   refused: 'running' | 'wanted' | 'changed' | 'failed' | null;
   /** Attached files stay, because another conversation uses them. */
   files_stay: boolean;
+}
+
+/** Other words for a card, proposed by a model or agreed to by the user. */
+export interface CardName {
+  card: string;
+  title: string;
+  note: string;
+}
+
+/** What asking a model for titles would send, and about what it costs. */
+export interface NamingCost {
+  provider: string;
+  model: string;
+  /** Runs on this computer or in the own network. */
+  local: boolean;
+  /** Paid by a subscription. */
+  plan: boolean;
+  cards: number;
+  characters: number;
+  /** Billionths of a dollar. `null` if the price is not known. */
+  cost: number | null;
 }
 
 /** An earlier card, or an earlier request if `card` is `null`. */

@@ -126,6 +126,7 @@
 | FR-94 | 看板的查找：词和条件叠加，收起来的也找得到，可选在对话内容里找 | `domain/board/mention.rs`、`talks/mod.rs`、`lib/boardSearch.ts`、`logic/boardFinder.ts`、`features/board/FindCards` | `mention.rs`、`tests/cards.rs`、`boardSearch.test`、`marks.spec` |
 | FR-95 | 看板的垃圾桶：分拣出没有得到回答的对话和旧副本，可以放回；用户看过清单并确认后永久删除对话文件 | `domain/board/trash.rs`、`talks/removal.rs`、`workspace/board/trash.rs`、`logic/boardTrash.ts`、`features/board/Trash` | `trash.rs`、`tests/trash.rs`、`trash.spec` |
 | FR-96 | 对话卡片的标题说清是哪件事，带一两行说明；没做完的事写明来自哪个对话，点一下看到原话；用户改过的标题和说明不覆盖 | `domain/board/wording.rs`、`domain/board/heading.rs`、`domain/board/reply.rs`、`domain/board/given.rs`、`lib/talkSpot.ts`、`features/board/CardLine` | `wording.rs`、`heading.rs`、`reply.rs`、`given.rs`、`talkSpot.test`、`titles.spec` |
+| FR-97 | 让 AI 起标题：选卡片，先看发给谁、发多少、大约多少钱，再逐条对照和修改，同意后才换，换了能撤销 | `domain/board/naming.rs`、`workspace/board/names.rs`、`logic/cardNames.ts`、`features/board/Naming` | `naming.rs`、`tests/names.rs`、`naming.spec` |
 | FR-105 | 每个标签写明是不是和服务器一致，列出服务器独有的，勾选后一起推送和取回；两边不一样的只说明，不移动 | `domain/remote_tag.rs`、`git/tag.rs`、`workspace/tags.rs`、`api/tags.rs`、`lib/tagSync.ts`、`logic/tags.ts`、`features/TagSync` | `domain/remote_tag.rs`、`tests/tags.rs`、`forecast.rs`、`tagSync.test`、`tag-sync.spec` |
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
@@ -1039,6 +1040,18 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 **用户改过的不覆盖。** 只移动过或贴过标签的卡片会跟着规则换标题。做法：卡片第一次被改动时，把规则给的标题和说明记在 `CardMore.given`，下次读取时两项分别比较，还一样就跟着换。0.1.0 改过的卡片没有这份记录，用当时的取法（`former_title`）算出旧标题来比较。卡片的编号仍按 0.1.0 用的那几个字算（`Leftover.key`），改了取标题的办法，也认得出原来的卡片。
 
 **来自哪个对话**：没做完的事在卡片最下面写“来自‘对话标题’”，点它就打开对话，停在那句原话（`lib/talkSpot.ts`）。同样的话后来可能被引用，所以找那个时间以后的第一处；还没读到那里时，一次往前读 200 条。
+
+### 5.58 让 AI 起标题（FR-97）
+
+规则取不出好标题时，用户可以选一些卡片，让模型重写标题和说明。规则在 `domain/board/naming.rs`，分三步：
+
+1. **选卡片**：只列来自对话的卡片（`talk`、`leftover`），归档和“不做了”的除外。默认全选，标题改过的除外；一次最多 40 张。
+2. **先说明再发送**：`POST /board/names/preview` 不发送任何内容，返回模型、是不是本机、张数、字数和大约的费用。字数是真正要发送的内容；费用按“中文一个字算一个、其他文字四个字母算一个”估算 token，回答按每张 120 个算。价格查不到时写“费用未知”，订阅里的写“不另外收费”。项目还没允许云端模型时也能看，点了发送才询问。
+3. **对照**：`POST /assist/names` 只返回建议，不改看板。和现在一样的、编号对不上的、同一张的第二个建议都去掉。用户可以逐条勾选、直接改字，`PUT /board/names` 才换掉，提示里能撤销。
+
+- **发送的内容**：卡片标题、对话标题；对话卡片再加前三句提问和最后回答的结尾，没做完的事加那一条原文和第一句提问。密钥先遮盖。没选的卡片、手写的卡片和项目文件里的内容不发送。
+- **换了标题，卡片照常更新**：只换文字，不算“用户动过”，所以状态、标签和步骤仍然跟着对话走。规则给的文字记在 `CardMore.given`；撤销就是写回旧文字，写回的和规则给的一样时，又跟着规则走。
+- 用量记在“看板”这一项（`Feature::Board`）。没有另设一项，因为 0.1.0 读不懂新的取值。
 
 ### 5.69 标签和服务器的比较（FR-105）
 

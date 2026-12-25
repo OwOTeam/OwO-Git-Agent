@@ -19,6 +19,7 @@ pub mod likeness;
 pub mod lookup;
 pub mod mention;
 pub mod merge;
+pub mod naming;
 mod open;
 pub mod order;
 pub mod paper;
@@ -304,7 +305,7 @@ pub struct CardMore {
     pub weight: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels: Option<LabelEdit>,
-    /// Its words by the rules, once the user has changed something.
+    /// Its words by the rules, once the user or a model changed something.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub given: Option<Entry>,
 }

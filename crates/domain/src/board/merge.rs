@@ -86,16 +86,6 @@ impl Card {
         self.updated_at = now.to_owned();
     }
 
-    /// Whether the user can move the card there. Old ticks are over, so there
-    /// is no place for them among what is still to do.
-    pub fn fits(&self, stage: Stage, unsorted: bool) -> bool {
-        if !self.more.finished.is_empty() {
-            return !unsorted && matches!(stage, Stage::Done | Stage::Archived);
-        }
-        // Only plans in files wait for the user to sort them.
-        !unsorted || self.origin == Origin::File
-    }
-
     fn put(&mut self, stage: Stage, now: &str) {
         self.stage = stage;
         self.more.news = false;
@@ -150,17 +140,18 @@ impl Card {
     /// The user did not touch it, so it is what the scan says.
     fn replace(&mut self, finding: Finding, goes_on: bool) {
         let old = std::mem::replace(self, Card::found(finding));
-        self.merged_into = old.merged_into;
+        self.merged_into.clone_from(&old.merged_into);
         self.more.weight = old.more.weight;
-        self.more.labels = old.more.labels;
+        self.more.labels.clone_from(&old.more.labels);
         let labels = std::mem::take(&mut self.labels);
         self.follow_labels(labels);
         let ticked = |reason| reason == Some(Reason::Ticked);
         self.more.watched = ticked(self.reason) && (old.more.watched || !ticked(old.reason));
         if self.stage == Stage::Archived && old.stage == Stage::Archived {
             self.more.news = old.more.news || goes_on;
-            self.more.archived_at = old.more.archived_at;
+            self.more.archived_at.clone_from(&old.more.archived_at);
         }
+        self.keep_words(old);
     }
 }
 

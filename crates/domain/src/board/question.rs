@@ -175,12 +175,12 @@ fn describe(talk: &Talk, number: usize) -> String {
     text
 }
 
-fn one_line(text: &str, max_chars: usize) -> String {
+pub(super) fn one_line(text: &str, max_chars: usize) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     shorten(&words.join(" "), max_chars)
 }
 
-fn tail(text: &str, max_chars: usize) -> String {
+pub(super) fn tail(text: &str, max_chars: usize) -> String {
     let text = text.trim();
     let skip = text.chars().count().saturating_sub(max_chars);
     let rest: String = text.chars().skip(skip).collect();

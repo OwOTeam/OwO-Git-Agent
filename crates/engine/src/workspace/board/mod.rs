@@ -1,6 +1,6 @@
 //! The board of a project: reads conversations, applies the rules, saves the
-//! result. Only `summarize_board` sends anything away, under the same
-//! conditions as every other AI feature.
+//! result. Only `summarize_board` and `propose_names` send anything away, under
+//! the same conditions as every other AI feature.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -31,9 +31,11 @@ use crate::store::Home;
 use crate::talks::Library;
 
 mod files;
+mod names;
 mod trash;
 
 use files::{read_board, write_board};
+pub use names::NamingCost;
 pub use trash::{RemovedTalks, SeenTalk};
 
 /// Open work without news for this long is resting.

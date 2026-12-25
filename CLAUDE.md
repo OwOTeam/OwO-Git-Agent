@@ -162,6 +162,7 @@ Git 和服务：
 - 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选和写回标签、解决冲突、加入 `.gitignore`、skill 的项目开关和安装、任务的撤回。看板勾选和写标签前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
 - 项目里的文件只能经过 `Git::media_file` 交给系统的程序打开，并且只限声音和影片，因为打开文件也可能是运行它。见 `docs/DESIGN.md` 5.13。
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
+- 看板卡片的标题和说明只通过 `Card::change`（用户改的）和 `Board::name`（用户同意的 AI 标题）来换。直接写 `card.title`，下次读取对话时会被规则换回去（设计文档 5.57、5.58）。
 - 看板的新内容只加在 `CardMore` 和 `BoardMore`，它们存在第二个文件里。给 `Card`、`Board` 或 `Stage` 直接加字段或取值，0.1.0 就打不开看板（ADR-0033）；`tests/board_files.rs` 用抄下来的旧类型检查。
 - 打开模态弹窗用 `lib/windows.ts` 的 `showWindow`，不要直接调用 `showModal`，否则提示会被挡在后面。
 - 显示浮在最上面的东西用 `lib/windows.ts` 的 `showOnTop`，不要直接调用 `showPopover`：它所在的弹窗可能正好关掉，浏览器会报错，整个窗口跟着出错。

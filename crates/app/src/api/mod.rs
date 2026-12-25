@@ -18,6 +18,7 @@ mod integration;
 mod leaks;
 mod logo;
 mod mcp;
+mod names;
 mod past;
 mod pictures;
 mod program;
@@ -127,6 +128,7 @@ pub fn router(app: App) -> Router {
         .merge(talks::routes())
         .merge(tasks::routes())
         .merge(terminals::routes())
+        .merge(names::routes())
         .merge(trash::routes())
         .merge(usage::routes())
         .merge(branches::routes())

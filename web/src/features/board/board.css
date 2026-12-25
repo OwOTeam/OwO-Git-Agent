@@ -62,11 +62,16 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .finder__count:empty { display: none; }
 @media (hover: none) { .card-label, .finder__chip { min-height: 32px; } .card-label > button { width: 32px; height: 32px; } }
 @media (forced-colors: active) { .card-label, .finder__chip { border-color: currentcolor; } li[data-drop]::before { background: Highlight; } }
-.trash { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.trash > li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--p-line); }
-.trash label { flex: 1 1 16rem; align-items: start; min-width: 0; }
-.trash__text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.trash__text > * { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:is(.trash, .card-picks) { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+:is(.trash, .card-picks) > li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--p-line); }
+:is(.trash, .card-picks) label { flex: 1 1 16rem; align-items: start; min-width: 0; }
+:is(.trash__text, .card-picks__text) { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+:is(.trash__text, .card-picks__text) > * { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.naming-cost { display: grid; gap: 4px; padding: 10px 14px; border-radius: var(--p-radius); background: var(--p-fill); }
+.naming-cost > p { margin: 0; }
+.naming-new { display: grid; flex: 1 1 100%; grid-template-columns: 16px minmax(0, 1fr); gap: 6px var(--p-gap); align-items: center; }
+.naming-new > textarea { grid-column: 2; min-height: 0; }
+.naming-new[data-off] { opacity: .6; }
 .papers { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-progress { display: block; width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--p-ink) 12%, transparent); }
 .card-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--p-accent); }

@@ -251,6 +251,16 @@ impl Workspace {
         self.model_of(repo, repo.chat_model.as_ref()).await
     }
 
+    /// The usual model, to say what it would get and cost. Whether the project
+    /// may use it is asked before anything is sent.
+    pub(super) async fn model_to_show(&self, repo: &RepoEntry) -> Result<Connected> {
+        let mut allowed = repo.clone();
+        if allowed.ai_policy == AiPolicy::Ask {
+            allowed.ai_policy = AiPolicy::Allow;
+        }
+        self.model_of(&allowed, None).await
+    }
+
     async fn model_of(&self, repo: &RepoEntry, choice: Option<&ModelChoice>) -> Result<Connected> {
         let usual = || self.settings().default_provider;
         let id = choice.map(|choice| choice.provider.clone()).or_else(usual);

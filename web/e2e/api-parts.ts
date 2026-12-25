@@ -348,3 +348,15 @@ export async function useBranchRules(on: On, rules: HubRules) {
   await on('get', '/integrate/rules', { source: 'main' });
   expect((await on('get', '/github/protected-branches')).data).toEqual({ remote: 'origin', branches: ['main'], more: false });
 }
+
+/** Titles by a model: what they cost, what it proposes, and what the user takes. */
+export async function useNames(on: On, model: Model) {
+  const open = (await on('get', '/board')).data.cards.find((item: { origin: string }) => item.origin === 'leftover');
+  const picked = { cards: [open.id], language: 'en' };
+  expect((await on('post', '/board/names/preview', {}, picked)).data).toMatchObject({ local: true, cards: 1, cost: 0 });
+  model.reply = JSON.stringify({ names: [{ card: 1, title: 'German greeting', note: 'Only English so far' }] });
+  await on('post', '/assist/names', {}, picked);
+  const names = [{ card: open.id, title: 'German greeting', note: '' }];
+  const named = (await on('put', '/board/names', {}, { names })).data.cards.find((item: { id: string }) => item.id === open.id);
+  expect(named).toMatchObject({ title: 'German greeting', renamed: true, edited: false });
+}

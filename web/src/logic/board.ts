@@ -11,6 +11,7 @@ import { useFinder } from './boardFinder';
 import { useBoardOrder } from './boardOrder';
 import { useBoardTrash } from './boardTrash';
 import { useCardMarks } from './cardMarks';
+import { useCardNames } from './cardNames';
 import { cardTitle, hasOpenBox } from './cardWords';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
@@ -127,6 +128,7 @@ export function useBoard(project: Project) {
   const changes = { base, board: board ?? null, change, undo };
   const order = useBoardOrder(changes, shown);
   const marks = useCardMarks(project, changes);
+  const names = useCardNames(changes);
   const talk = useOpenTalk(project);
   const trash = useBoardTrash(changes, finder, talk.read);
 
@@ -293,6 +295,7 @@ export function useBoard(project: Project) {
     order,
     finder,
     trash,
+    names,
     /** Opens the conversation at the words a card is based on. */
     readWords: (source: CardSource) => talk.read(source, true),
     save,

@@ -6074,6 +6074,118 @@
     }
    }
   },
+  "/projects/{id}/board/names": {
+   "put": {
+    "summary": "Take over titles and descriptions the user agreed to",
+    "operationId": "putProjectsIdBoardNames",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "names"
+        ],
+        "properties": {
+         "names": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/CardName"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/names/preview": {
+   "post": {
+    "summary": "What asking a model for titles would send and cost",
+    "operationId": "postProjectsIdBoardNamesPreview",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "cards",
+         "language"
+        ],
+        "properties": {
+         "cards": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids of cards that come from conversations"
+         },
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NamingCost"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/mentions": {
    "get": {
     "summary": "Cards whose conversations contain all of the words",
@@ -6779,6 +6891,142 @@
             },
             "result": {
              "$ref": "#/components/schemas/Board"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "error"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "error"
+             ]
+            },
+            "error": {
+             "$ref": "#/components/schemas/Error"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/assist/names": {
+   "post": {
+    "summary": "Let the model propose titles and descriptions; nothing changes",
+    "operationId": "postProjectsIdAssistNames",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "cards",
+         "language"
+        ],
+        "properties": {
+         "cards": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids of cards that come from conversations"
+         },
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "One JSON object per line: progress, then the result or an error",
+      "content": {
+       "application/x-ndjson": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "thinking"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "text"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "text"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "result"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "done"
+             ]
+            },
+            "result": {
+             "type": "array",
+             "items": {
+              "$ref": "#/components/schemas/CardName"
+             },
+             "description": "Only what differs from the card"
             }
            }
           },
@@ -17069,6 +17317,7 @@
      "finished",
      "weight",
      "own_weight",
+     "renamed",
      "advice"
     ],
     "properties": {
@@ -17269,6 +17518,10 @@
       "minimum": 0,
       "maximum": 3,
       "description": "The same as the user chose it; null follows the marks"
+     },
+     "renamed": {
+      "type": "boolean",
+      "description": "Its words are not those of the rules any more"
      },
      "advice": {
       "type": [
@@ -17518,6 +17771,70 @@
      "files_stay": {
       "type": "boolean",
       "description": "Attached files stay, because another conversation uses them"
+     }
+    }
+   },
+   "CardName": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "card",
+     "title",
+     "note"
+    ],
+    "properties": {
+     "card": {
+      "type": "string",
+      "description": "Id of the card"
+     },
+     "title": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   },
+   "NamingCost": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "provider",
+     "model",
+     "local",
+     "plan",
+     "cards",
+     "characters",
+     "cost"
+    ],
+    "properties": {
+     "provider": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "local": {
+      "type": "boolean",
+      "description": "Runs on this computer or in the own network"
+     },
+     "plan": {
+      "type": "boolean",
+      "description": "Paid by a subscription"
+     },
+     "cards": {
+      "type": "integer"
+     },
+     "characters": {
+      "type": "integer",
+      "description": "How much would be sent"
+     },
+     "cost": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "About this many billionths of a dollar; null if the price is not known"
      }
     }
    },

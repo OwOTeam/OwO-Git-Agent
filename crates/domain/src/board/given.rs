@@ -1,14 +1,16 @@
-//! Which words of a card are the user's own. Better rules may give a card
-//! another title, even if the user has moved it, but never one they changed.
+//! Which words of a card are not those of the rules, because the user wrote
+//! them or agreed to those of a model. Better rules may give a card another
+//! title, even if the user has moved it, but never one of these.
 
 use std::collections::BTreeMap;
 
-use super::{Card, Entry, Finding, Origin};
+use super::naming::Named;
+use super::{Board, Card, Entry, Finding, Origin, title};
 
 impl Card {
-    /// Before the first change by the user, all words are those of the rules.
+    /// Before the first change, all words are those of the rules.
     pub(super) fn remember_words(&mut self) {
-        if self.is_named_by_rules() {
+        if self.is_named_by_rules() && self.more.given.is_none() {
             self.more.given = Some(Entry {
                 title: self.title.clone(),
                 note: self.note.clone(),
@@ -20,7 +22,8 @@ impl Card {
     /// user left it as it was. Cards changed with version 0.1.0 do not know how
     /// it was, but the rules of that time are in `former`.
     pub(super) fn follow_words(&mut self, finding: &Finding, former: &BTreeMap<String, String>) {
-        if !self.edited || !self.is_named_by_rules() {
+        let is_changed = self.edited || self.more.given.is_some();
+        if !is_changed || !self.is_named_by_rules() {
             return;
         }
         let given = self.more.given.take().or_else(|| {
@@ -41,8 +44,41 @@ impl Card {
         });
     }
 
+    /// For a card that is otherwise what the scan says.
+    pub(super) fn keep_words(&mut self, old: Card) {
+        if old.more.given.is_some() {
+            self.title = old.title;
+            self.note = old.note;
+            self.more.given = old.more.given;
+        }
+    }
+
+    /// Whether the title or the description is not what the rules say.
+    pub fn is_renamed(&self) -> bool {
+        let given = self.more.given.as_ref();
+        given.is_some_and(|given| given.title != self.title || given.note != self.note)
+    }
+
     fn is_named_by_rules(&self) -> bool {
         matches!(self.origin, Origin::Talk | Origin::Leftover)
+    }
+}
+
+impl Board {
+    /// Takes over words the user agreed to. The cards stay where they are and
+    /// go on following their conversations. Cards that are gone need none.
+    pub fn name(&mut self, names: &[Named]) {
+        for named in names {
+            let mut cards = self.cards.iter_mut();
+            let card = cards.find(|card| card.id == named.card && card.is_named_by_rules());
+            let Some(card) = card else { continue };
+            card.remember_words();
+            card.title = title::read(&named.title).name.to_owned();
+            card.note = named.note.trim().to_owned();
+            if !card.edited && !card.is_renamed() {
+                card.more.given = None;
+            }
+        }
     }
 }
 

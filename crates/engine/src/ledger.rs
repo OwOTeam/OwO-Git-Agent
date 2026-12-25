@@ -42,6 +42,19 @@ impl Ledger {
         prices.get(provider)?.get(model).copied()
     }
 
+    /// What this many tokens cost at a moment. `None` if the price is unknown.
+    /// `name` is the model that answers, which can be another one.
+    pub fn cost(&self, model: &Connected, name: &str, tokens: &Tokens, at: i64) -> Option<u64> {
+        if model.local || model.plan {
+            return Some(Price::FREE.cost(tokens));
+        }
+        let own = self.own_price(model.provider, name);
+        // Somebody else's service may have any price.
+        let known = || official_price(model.provider, name, tokens, at);
+        let price = own.or_else(|| known().filter(|_| model.official))?;
+        Some(price.cost(tokens))
+    }
+
     /// `None` goes back to the published price.
     pub fn set_price(&self, provider: &str, model: &str, price: Option<Price>) -> Result<()> {
         let mut prices = self.prices.lock().unwrap_or_else(PoisonError::into_inner);
@@ -156,23 +169,14 @@ impl Entry<'_> {
             key_id,
             name,
             local,
-            official,
             plan,
             ..
         } = self.model;
         let at = now();
         let model = self.bill.model.as_ref().unwrap_or(name);
-        let price = |tokens: &Tokens| {
-            if *local || *plan {
-                return Some(Price::FREE);
-            }
-            let own = self.ledger.own_price(provider, model);
-            // Somebody else's service may have any price.
-            own.or_else(|| official_price(provider, model, tokens, at).filter(|_| *official))
-        };
         let tokens = self.bill.tokens;
         let cost = match tokens {
-            Some(tokens) => price(&tokens).map(|price| price.cost(&tokens)),
+            Some(tokens) => self.ledger.cost(self.model, model, &tokens, at),
             None => (*local || *plan).then_some(0),
         };
         Record {

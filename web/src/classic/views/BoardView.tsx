@@ -21,6 +21,7 @@ import { FindCards } from '../../features/board/FindCards';
 import { CardProgress, PaperChoice } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
+import { NamingButton } from '../../features/board/Naming';
 import { TrashButton } from '../../features/board/Trash';
 import { Badge, Button, Claim, Empty, IconButton, Loading, Problem } from '../components/ui';
 import { CardDialog } from './CardDialog';
@@ -51,6 +52,7 @@ export function BoardView({ project }: { project: Project }) {
           </p>
           <ReadFrom state={state.sources} />
           <PaperChoice state={state} />
+          <NamingButton project={project} state={state} />
           <TrashButton state={state} />
           <BoardHelp />
           <Button icon={RefreshCw} busy={reading} disabled={!state.canRead} onClick={state.read}>
