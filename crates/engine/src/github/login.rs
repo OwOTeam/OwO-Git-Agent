@@ -3,6 +3,8 @@
 //! It is an application GitHub already knows, and it keeps the token in the
 //! keyring. So this program needs neither a registration nor a password.
 
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -29,12 +31,23 @@ pub struct LoginCode {
 #[derive(Debug, Clone)]
 pub struct Gh {
     program: String,
+    /// Where it is if it is not on the `PATH`.
+    places: Vec<PathBuf>,
 }
 
 impl Gh {
     pub fn new(program: impl Into<String>) -> Self {
         Gh {
             program: program.into(),
+            places: Vec::new(),
+        }
+    }
+
+    /// The one of this computer, also if it was installed a moment ago.
+    pub fn of_this_computer() -> Self {
+        Gh {
+            places: usual_places(std::env::consts::OS, |name| std::env::var_os(name)),
+            ..Gh::new("gh")
         }
     }
 
@@ -87,7 +100,8 @@ impl Gh {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(&self.program);
+        let paths = std::env::var_os("PATH").unwrap_or_default();
+        let mut command = Command::new(locate(&self.program, &paths, &self.places));
         command
             .args(args)
             .env("GH_PROMPT_DISABLED", "1")
@@ -99,6 +113,44 @@ impl Gh {
         hide(command.as_std_mut());
         command
     }
+}
+
+/// Where the usual installers put `gh`: its own one and winget on Windows,
+/// Homebrew on a Mac.
+fn usual_places(system: &str, variable: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+    let below = |name: &str, parts: [&str; 2]| {
+        let folder = variable(name).filter(|folder| !folder.is_empty())?;
+        Some(
+            parts
+                .iter()
+                .fold(PathBuf::from(folder), |path, part| path.join(part)),
+        )
+    };
+    match system {
+        "windows" => [
+            below("ProgramFiles", ["GitHub CLI", "gh.exe"]),
+            below("LOCALAPPDATA", ["Microsoft/WinGet/Links", "gh.exe"]),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+        "macos" => ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"]
+            .map(PathBuf::from)
+            .to_vec(),
+        _ => Vec::new(),
+    }
+}
+
+/// A program that is running does not learn of a new `PATH`, and one that was
+/// started from the Dock has a short one. The `PATH` comes first all the same:
+/// the user may have put another `gh` there.
+fn locate(program: &str, paths: &OsStr, places: &[PathBuf]) -> PathBuf {
+    let file = format!("{program}{}", std::env::consts::EXE_SUFFIX);
+    let known = std::env::split_paths(paths).any(|folder| folder.join(&file).is_file());
+    let place = places.iter().find(|place| !known && place.is_file());
+    place
+        .map_or_else(|| Path::new(program), PathBuf::as_path)
+        .to_owned()
 }
 
 /// MATCHED: `! First copy your one-time code: ABCD-1234`.
@@ -115,7 +167,9 @@ fn find_code(line: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::find_code;
+    use super::{find_code, locate, usual_places};
+    use std::ffi::OsString;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn finds_the_code() {
@@ -123,5 +177,44 @@ mod tests {
         assert_eq!(find_code(line).as_deref(), Some("AB12-CD34"));
         assert_eq!(find_code("one-time code: <script>"), None);
         assert_eq!(find_code("Open this URL to continue"), None);
+    }
+    #[test]
+    fn knows_where_the_installers_put_it() {
+        let variable = |name: &str| match name {
+            "ProgramFiles" => Some(OsString::from("programs")),
+            "LOCALAPPDATA" => Some(OsString::from("local")),
+            _ => None,
+        };
+        let windows = usual_places("windows", variable);
+        let expected = [
+            Path::new("programs").join("GitHub CLI").join("gh.exe"),
+            Path::new("local")
+                .join("Microsoft/WinGet/Links")
+                .join("gh.exe"),
+        ];
+        assert_eq!(windows, expected);
+        // Without the variable, or with an empty one, it is not looked for in the current folder.
+        assert_eq!(usual_places("windows", |_| None), Vec::<PathBuf>::new());
+        assert!(usual_places("windows", |_| Some(OsString::new())).is_empty());
+        assert_eq!(usual_places("macos", |_| None).len(), 2);
+        assert!(usual_places("linux", variable).is_empty());
+    }
+
+    #[test]
+    fn finds_it_beside_the_path_and_prefers_the_one_on_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let (on_path, usual) = (folder.path().join("bin"), folder.path().join("usual/gh"));
+        let paths = on_path.as_os_str();
+        let places = [folder.path().join("missing"), usual.clone()];
+        // Not installed: the name alone, so that starting it says so.
+        assert_eq!(locate("gh", paths, &places), Path::new("gh"));
+        std::fs::create_dir_all(usual.parent().unwrap()).unwrap();
+        std::fs::write(&usual, "").unwrap();
+        // Installed while this program runs.
+        assert_eq!(locate("gh", paths, &places), usual);
+        std::fs::create_dir_all(&on_path).unwrap();
+        let file = format!("gh{}", std::env::consts::EXE_SUFFIX);
+        std::fs::write(on_path.join(file), "").unwrap();
+        assert_eq!(locate("gh", paths, &places), Path::new("gh"));
     }
 }

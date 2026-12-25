@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
+import { MissingTool, TokenSteps } from './GitHubSetup';
 
 /** One key, two switches and one account: everything for a green label. */
 export function SigningSettings() {
@@ -165,15 +166,17 @@ export function Account({ state }: { state: State }) {
           void state.saveToken(token).then((done) => done && setToken(''));
         }}
       >
-        <Field label={t('github.token')} hint={t('github.token_hint')}>
-          <input
-            className={names.input}
-            type="password"
-            autoComplete="off"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-          />
-        </Field>
+        <TokenSteps>
+          <Field label={t('github.token')} hint={t('github.token_hint')}>
+            <input
+              className={names.input}
+              type="password"
+              autoComplete="off"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+            />
+          </Field>
+        </TokenSteps>
         <div className={names.row}>
           <Button type="submit" busy={busy === 'token'} disabled={!token.trim()}>
             {t('common.save')}
@@ -209,7 +212,7 @@ export function Account({ state }: { state: State }) {
         </Button>
       </div>
     ) : (
-      <Note>{t('github.no_gh')}</Note>
+      <MissingTool busy={busy === 'look'} onLook={state.lookAgain} />
     );
   return (
     <Card title="GitHub">

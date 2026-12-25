@@ -237,3 +237,10 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 /* The answer to a search for projects. Before that, it only waits to be read aloud. */
 .found > p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .found > p:empty, .found:has(> p:empty:only-child) { position: absolute; }
+
+/* How to set something up that lies outside of the program (features/GitHubSetup.tsx) */
+.setup-command { display: grid; gap: 4px; min-width: 0; }
+.setup-command > p, .setup-steps p { margin: 0; }
+.setup-steps { display: grid; gap: 12px; margin: 0; padding-inline-start: 1.5rem; list-style: decimal; }
+.setup-steps > li { min-width: 0; padding-inline-start: 4px; overflow-wrap: anywhere; }
+.setup-steps > li::marker { color: var(--p-muted); font-variant-numeric: tabular-nums; }

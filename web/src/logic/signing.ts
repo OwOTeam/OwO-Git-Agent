@@ -103,6 +103,13 @@ export function useSigning() {
         await navigator.clipboard.writeText(public_key);
         notify({ tone: 'ok', title: t('signing.copied') });
       }),
+    /** For `gh`, after it was installed. Without a word, nothing would seem to have happened. */
+    lookAgain: () =>
+      run('look', async () => {
+        const { gh_installed } = await api.get<GitHubState>('/github');
+        await github.reload();
+        notify(gh_installed ? { tone: 'ok', title: t('github.gh_found') } : { tone: 'attention', title: t('github.gh_still_missing') });
+      }),
     signIn: () => run('login', () => api.post('/github/login').then(github.reload)),
     cancelSignIn: () => run('cancel', () => api.remove('/github/login').then(github.reload)),
     saveToken: (token: string) => run('token', () => api.put('/github/token', { token }).then(github.reload)),

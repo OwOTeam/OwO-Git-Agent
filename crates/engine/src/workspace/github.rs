@@ -84,7 +84,7 @@ impl Access {
             gh: if home.isolated {
                 variable("OWO_GIT_AGENT_GH").map(Gh::new)
             } else {
-                Some(Gh::new("gh"))
+                Some(Gh::of_this_computer())
             },
             login: Default::default(),
             client: Default::default(),
