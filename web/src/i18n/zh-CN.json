@@ -2621,7 +2621,7 @@
   "queue.minutes": "{{count}} 分钟",
   "queue.hours": "{{hours}} 小时 {{minutes}} 分钟",
   "queue.comma": "，",
-  "queue.has_run": "已经跑了 {{time}}",
+  "queue.has_run": "运行时间：{{time}}",
   "queue.is_left": "大约还要 {{time}}",
   "queue.is_soon": "马上就好",
   "queue.is_late": "比平时久",

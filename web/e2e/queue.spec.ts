@@ -175,6 +175,7 @@ test('the check of a task waits for its turn, and says so', async ({ page, world
   await openView(page, 'Tasks');
   await page.getByRole('button', { name: /make something/ }).first().click();
   await expect(page.getByText('The check has not started yet. 1 before it')).toBeVisible(patient);
+  await expect(page.locator('.task__check').getByText('Waiting', { exact: true })).toBeVisible();
   await check(page, `${ui}-queue-task`);
   await page.locator('.task').getByRole('button', { name: 'Show the queue' }).click();
   await expect(rows(page).nth(1)).toContainText('shop · main · Check of a task');

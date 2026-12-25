@@ -11,7 +11,7 @@ import { RehearsalView } from '../rehearsal/RehearsalView';
 import { AGENT_NAMES, TaskMark } from './TasksView';
 
 /** The command that checks the work. Unlike a step of the agent it says whether all of it is right. */
-const CHECKS = { running: RESULTS.running, done: RESULTS.passed, failed: RESULTS.failed, refused: RESULTS.cancelled };
+const CHECKS = { done: RESULTS.passed, failed: RESULTS.failed, refused: RESULTS.cancelled };
 
 /** The course of a task, its result, and what can be done with it. */
 export function TaskView({ project, id, onChanged }: { project: Project; id: string; onChanged: () => Promise<void> }) {
@@ -148,11 +148,14 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
       );
       return (
         <div className="task__check">
-          <p className="task__tool">
-            <span>{line}</span>
-            <Tag {...CHECKS[step.outcome]}>{t(`check.${step.outcome}`)}</Tag>
-          </p>
-          {step.outcome === 'running' && <CheckWaits folder={task.tree?.folder ?? project.path} />}
+          {step.outcome === 'running' ? (
+            <CheckWaits folder={task.tree?.folder ?? project.path}>{line}</CheckWaits>
+          ) : (
+            <p className="task__tool">
+              <span>{line}</span>
+              <Tag {...CHECKS[step.outcome]}>{t(`check.${step.outcome}`)}</Tag>
+            </p>
+          )}
           {/* Nobody needs the output of a check that has passed. If there is one, it says why it did not run. */}
           {step.output && step.outcome === 'done' && <p className={names.muted}>{t('check.reused')}</p>}
           {step.output && step.outcome !== 'done' && (
