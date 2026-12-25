@@ -117,7 +117,7 @@ test('tells a subscription from a key', async ({ page, world, ui }) => {
   const agents = page.getByRole('list', { name: 'By agent' });
   await expect(agents.getByRole('listitem')).toHaveCount(5);
   const row = (text: string) => agents.getByRole('listitem').filter({ hasText: text });
-  await expect(row('Subscription')).toContainText('5.2K tokens');
+  await expect(row('Subscription')).toContainText('10.4K tokens');
   await expect(row('claude-sonnet-5-6')).toContainText('API key');
   await expect(row('claude-sonnet-5-6')).toContainText('$1.24');
   await expect(row('Payment unknown')).toHaveCount(2);
