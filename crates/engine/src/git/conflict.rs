@@ -284,6 +284,19 @@ impl Git {
                 return Err(EngineError::code("file_changed"));
             }
         }
+        if let Some([ours, theirs]) = self.submodule_sides(path).await? {
+            let commit = match choice {
+                WholeFile::Ours => ours,
+                WholeFile::Theirs => theirs,
+                WholeFile::Delete => None,
+                // The one that is open in its folder.
+                WholeFile::AsIs => {
+                    self.run(&["add", "--", path]).await?;
+                    return Ok(());
+                }
+            };
+            return self.settle_submodule(path, commit.as_deref()).await;
+        }
         let missing = match choice {
             WholeFile::Ours => matches!(
                 entry.kind,
@@ -323,6 +336,9 @@ impl Git {
     /// Brings the conflict of a resolved file back, for a second try.
     pub async fn reopen_conflict(&self, path: &str) -> Result<()> {
         self.inside(path)?;
+        if self.reopen_submodule(path).await? {
+            return Ok(());
+        }
         self.run(&["checkout", "--merge", "--", path]).await?;
         Ok(())
     }

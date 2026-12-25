@@ -26,6 +26,7 @@ mod screen;
 mod search;
 mod signature;
 mod snapshot;
+mod submodule_conflict;
 mod sync;
 mod tag;
 mod worktree;
