@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS } from '../../parts/results';
 import { Answer } from '../chats/Answer';
+import { ChangedFiles } from '../files/ChangedFiles';
 import { CheckWaits } from '../queue/CheckWaits';
 import { RehearsalView } from '../rehearsal/RehearsalView';
 import { Difference } from '../submodules/StepView';
@@ -190,7 +191,7 @@ function name(tool: string, t: (key: string) => string) {
 
 function Result({ project, task, control }: { project: Project; task: Task; control: TaskControl }) {
   const { t } = useI18n();
-  const { Card, Files, Problem, names } = useKit();
+  const { Card, Problem, names } = useKit();
   const [path, setPath] = useState<string | null>(null);
   const { changes, active } = control;
   const { file, diff } = useTaskDiff(project, task.id, changes.data, path);
@@ -198,10 +199,18 @@ function Result({ project, task, control }: { project: Project; task: Task; cont
   if (!changes.data) return null;
   const { files } = changes.data;
   if (!files.length) return active ? null : <p className={names.muted}>{t('task.no_changes')}</p>;
+  const title = t('task.changes', { count: files.length });
   return (
     <>
-      <Card title={t('task.changes', { count: files.length })}>
-        <Files label={t('task.changes', { count: files.length })} files={files} selected={file?.path ?? null} onSelect={(item) => setPath(item.path)} />
+      <Card>
+        <ChangedFiles
+          key={task.id}
+          title={title}
+          label={title}
+          files={files}
+          selected={file?.path ?? null}
+          onSelect={(item) => setPath(item.path)}
+        />
       </Card>
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
       {diff.data && (

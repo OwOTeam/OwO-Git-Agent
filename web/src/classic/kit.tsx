@@ -118,6 +118,7 @@ export const kit: Kit = {
     input: 'input',
     check: 'check',
     muted: 'muted',
+    none: 'hint',
     mono: 'mono',
     raw: 'raw',
     row: 'inline',

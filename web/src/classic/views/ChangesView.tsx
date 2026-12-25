@@ -1,17 +1,14 @@
-import { Check, Minus, PartyPopper, PenLine, Plus, TriangleAlert, Undo2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Check, Minus, PartyPopper, PenLine, Plus, TriangleAlert } from 'lucide-react';
 import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
-import { canStage } from '../../lib/submodules';
 import { useChanges, useCommit } from '../../logic/changes';
-import { useFileMenu } from '../../logic/menus';
+import { ChangeLists } from '../../features/files/ChangeLists';
 import { TooLarge } from '../../features/files/TooLarge';
 import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { DiffView } from '../components/DiffView';
-import { FileList } from '../components/FileList';
-import { Button, Empty, IconButton, Loading, Problem } from '../components/ui';
+import { Button, Empty, Loading, Problem } from '../components/ui';
 
 interface Props {
   project: Project;
@@ -22,9 +19,7 @@ interface Props {
 export function ChangesView({ project, status, refresh }: Props) {
   const { t } = useI18n();
   const changes = useChanges(project, status, refresh);
-  const { selection, select, diff, busy, stage, unstage, discard } = changes;
-  const unstagedMenu = useFileMenu({ project, onStage: (file) => stage([file]), onDiscard: (file) => discard([file]) });
-  const stagedMenu = useFileMenu({ project, onUnstage: (file) => unstage([file]) });
+  const { selection, select, diff, busy } = changes;
   if (changes.empty) {
     return (
       <Empty icon={changes.empty.left ? TriangleAlert : PartyPopper} title={changes.empty.title}>
@@ -35,63 +30,19 @@ export function ChangesView({ project, status, refresh }: Props) {
   return (
     <div className="split">
       <div className="split__list">
-        <FileSection
-          title={t('changes.unstaged')}
-          count={status.unstaged.length}
-          action={
-            <Button icon={Plus} busy={busy === 'stage'} onClick={() => stage(status.unstaged)}>
-              {t('changes.stage_all')}
-            </Button>
-          }
-        >
-          <FileList
-            label={t('changes.unstaged')}
-            files={status.unstaged}
-            selected={selection && !selection.staged ? selection.path : null}
-            onSelect={(item) => select(item.path, false)}
-            menu={unstagedMenu.entries}
-            actions={(item) => (
-              <>
-                <IconButton
-                  icon={Undo2}
-                  label={t('changes.discard_file', { path: item.path })}
-                  onClick={() => discard([item])}
-                />
-                {canStage(item) && (
-                  <IconButton
-                    icon={Plus}
-                    label={t('changes.stage_file', { path: item.path })}
-                    onClick={() => stage([item])}
-                  />
-                )}
-              </>
+        <div className="change-lists">
+          <ChangeLists
+            project={project}
+            status={status}
+            changes={changes}
+            onSelect={select}
+            all={({ id, files, move, busy }) => (
+              <Button icon={id === 'staged' ? Minus : Plus} busy={busy} onClick={() => move(files)}>
+                {t(id === 'staged' ? 'changes.unstage_all' : 'changes.stage_all')}
+              </Button>
             )}
           />
-        </FileSection>
-        <FileSection
-          title={t('changes.staged')}
-          count={status.staged.length}
-          action={
-            <Button icon={Minus} busy={busy === 'unstage'} onClick={() => unstage(status.staged)}>
-              {t('changes.unstage_all')}
-            </Button>
-          }
-        >
-          <FileList
-            label={t('changes.staged')}
-            files={status.staged}
-            selected={selection?.staged ? selection.path : null}
-            onSelect={(item) => select(item.path, true)}
-            menu={stagedMenu.entries}
-            actions={(item) => (
-              <IconButton
-                icon={Minus}
-                label={t('changes.unstage_file', { path: item.path })}
-                onClick={() => unstage([item])}
-              />
-            )}
-          />
-        </FileSection>
+        </div>
         <CommitBox project={project} status={status} refresh={refresh} />
       </div>
       <div className="split__detail">
@@ -118,21 +69,6 @@ export function ChangesView({ project, status, refresh }: Props) {
         )}
       </div>
     </div>
-  );
-}
-
-function FileSection({ title, count, action, children }: { title: string; count: number; action: ReactNode; children: ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <section className="file-section">
-      <header>
-        <h2>
-          {title} <span className="muted">{count}</span>
-        </h2>
-        {count > 0 && action}
-      </header>
-      {count > 0 ? children : <p className="hint">{t('changes.none')}</p>}
-    </section>
   );
 }
 

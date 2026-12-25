@@ -8,7 +8,6 @@
 .toolbar .search { flex: 1 1 180px; }
 
 /* Files */
-.file-section header { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; justify-content: space-between; min-height: var(--row); margin-bottom: var(--space-xs); }
 .files li { display: flex; align-items: center; border-radius: var(--radius-sm); }
 .files li:hover { background: var(--color-on-surface-a04); }
 .files .files__current,
@@ -23,7 +22,10 @@
 .kind--deleted { color: var(--color-danger-ink); }
 .kind--renamed,
 .kind--copied { color: var(--color-warning-ink); }
-.commit-box { display: grid; gap: var(--space-sm); margin-top: auto; padding-top: var(--space-md); border-top: 1px solid var(--color-border); }
+/* The lists scroll by themselves, so that the message below them stays where it is */
+.change-lists { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-md); min-height: 10rem; margin-inline: calc(var(--space-xs) * -1); padding-inline: var(--space-xs); overflow-y: auto; }
+.change-lists > * { flex: none; }
+.commit-box { display: grid; flex: none; gap: var(--space-sm); padding-top: var(--space-md); border-top: 1px solid var(--color-border); background: var(--color-surface); }
 
 /* Differences */
 /* A card on the page, like everything that is looked at */
@@ -146,9 +148,15 @@ circle.lane--5 { fill: var(--color-lane-5); }
   .split,
   .split--history { grid-template-columns: minmax(0, 1fr); height: auto; }
   .split__list { overflow: visible; border-inline-end: 0; border-bottom: 1px solid var(--color-border); }
+  .change-lists { overflow: visible; }
   .split--history .commits { max-height: 50dvh; overflow-y: auto; }
   .options,
   .block__sides { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Here the page scrolls. While the lists are on it, the message stays at its lower end, if that leaves enough of them. */
+@media (max-width: 760px) and (min-height: 700px) {
+  .commit-box { position: sticky; z-index: 2; bottom: 0; padding-bottom: var(--space-sm); }
 }
 
 /* Logos, signatures, tags and skills */

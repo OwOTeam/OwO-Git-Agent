@@ -1,9 +1,11 @@
 import { ChevronRight } from 'lucide-react';
 import {
+  useEffect,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
   type CSSProperties,
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -18,6 +20,12 @@ interface Walk {
   onOpen: (path: string) => void;
 }
 
+/** Enter and the space bar belong to a button inside a row, and not to the row. */
+const isForButton = (event: KeyboardEvent) =>
+  (event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement).closest('button') !== null;
+
+const rowAt = (target: EventTarget) => (target as HTMLElement).closest<HTMLElement>('[data-row]')?.dataset.row;
+
 /** Tab reaches one row of a tree. From there, the arrows move, unfold and fold. */
 export function useTreeWalk({ rows, selected, toggle, onOpen }: Walk) {
   const box = useRef<HTMLDivElement>(null);
@@ -25,10 +33,12 @@ export function useTreeWalk({ rows, selected, toggle, onOpen }: Walk) {
   const [at, setId] = useState<string | null>(null);
   const setAt = (row: TreeRow) => setId(rowId(row));
   const active = rows.find((row) => rowId(row) === at) ?? rows.find((row) => rowId(row) === selected) ?? rows[0];
+  const focus = (row: TreeRow, options?: FocusOptions) =>
+    box.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(rowId(row))}"]`)?.focus(options);
   const go = (row: TreeRow | undefined) => {
     if (!row) return;
     setAt(row);
-    box.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(rowId(row))}"]`)?.focus();
+    focus(row);
   };
   const press = (row: TreeRow) => {
     setAt(row);
@@ -36,12 +46,30 @@ export function useTreeWalk({ rows, selected, toggle, onOpen }: Walk) {
     else onOpen(row.path);
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (isForButton(event)) return;
     // A screen reader can also put the focus on a row that Tab does not reach.
-    const here = (event.target as HTMLElement).closest<HTMLElement>('[data-row]')?.dataset.row;
+    const here = rowAt(event.target);
     const from = rows.find((row) => rowId(row) === here) ?? active;
     if (from && treeKey(event.key, rows, from, { go, toggle: (row) => toggle(row.path), press })) event.preventDefault();
   };
-  return { box, active, setAt, go, press, onKeyDown };
+  /** Which row has the focus, counted from the top. */
+  const held = useRef<number | null>(null);
+  // Staging a file takes its row away. The focus goes on with the row that takes its place.
+  useEffect(() => {
+    const next = held.current !== null && document.activeElement === document.body && rows[Math.min(held.current, rows.length - 1)];
+    if (next) focus(next, { preventScroll: true });
+  }, [rows]);
+  const following = {
+    onFocus: (event: FocusEvent) => {
+      const id = rowAt(event.target);
+      const index = rows.findIndex((row) => rowId(row) === id);
+      held.current = index < 0 ? null : index;
+      if (index >= 0) setId(id!);
+    },
+    // Not called for a row that is taken away.
+    onBlur: () => void (held.current = null),
+  };
+  return { box, active, setAt, go, press, onKeyDown, following };
 }
 
 interface Props extends ComponentPropsWithoutRef<'div'> {

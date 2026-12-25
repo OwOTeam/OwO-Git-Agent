@@ -99,6 +99,7 @@ export const kit: Kit = {
     input: 'inp',
     check: 'pick',
     muted: 'small muted',
+    none: 'missing',
     mono: 'mono',
     raw: 'raw',
     row: 'row',

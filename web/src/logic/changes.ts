@@ -71,14 +71,14 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     });
   };
   const discard = async (all: FileChange[]) => {
-    // For a submodule, it means going back to the commit that is noted.
+    // For a submodule, it means going back to the commit that is noted. Its own window says what that does.
     const submodules = all.filter((item) => item.submodule).map((item) => item.path);
-    if (submodules.length) open({ kind: 'update_submodules', project, paths: submodules });
+    const submodulesToo = () => submodules.length > 0 && open({ kind: 'update_submodules', project, paths: submodules });
     const files = all.filter((item) => !item.submodule);
-    if (!files.length) return;
+    if (!files.length) return void submodulesToo();
     const agreed = await confirm({
       title: t('changes.discard_title', { count: files.length }),
-      lines: [t('changes.discard_text')],
+      lines: [t('changes.discard_text'), ...(submodules.length ? [t('changes.discard_submodules', { count: submodules.length })] : [])],
       items: someOf(files.map((item) => item.path)),
       confirm: t('changes.discard'),
       danger: true,
@@ -86,7 +86,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     if (!agreed) return;
     const paths = (wanted: boolean) =>
       files.filter((item) => (item.kind === 'untracked') === wanted).map((item) => item.path);
-    await act('discard', async () => {
+    const done = await act('discard', async () => {
       const { moved_to } = await api.post<{ moved_to: string | null }>(`${base}/discard`, {
         tracked: paths(false),
         untracked: paths(true),
@@ -97,6 +97,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
         detail: moved_to ? t('changes.moved_to', { folder: moved_to }) : undefined,
       });
     });
+    if (done) submodulesToo();
   };
   const moveHunk = async (hunk: Hunk) => {
     const { path, staged } = selection!;

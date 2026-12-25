@@ -87,3 +87,34 @@ export function countInside(files: string[]): Map<string, number> {
 /** `src/a/b.ts` lies in `src` and `src/a`. */
 export const foldersOf = (path: string) =>
   path.split('/').slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join('/'));
+
+/**
+ * The folders that are open, when all of them are until somebody folds them.
+ * What lies in a folded folder counts as folded, too: once it is the only one
+ * left in there, both share a row, and that must not open by itself.
+ */
+export const openFolders = (folders: Iterable<string>, folds: Record<string, boolean>): Set<string> =>
+  new Set([...folders].filter((path) => ![path, ...foldersOf(path)].some((one) => folds[one] === false)));
+
+/** The row that stands for a file: its own, or the folded folder that hides it. */
+export function rowFor(rows: TreeRow[], file: string): TreeRow | undefined {
+  const own = rows.find((row) => !row.folder && row.path === file);
+  if (own) return own;
+  const around = new Set(foldersOf(file));
+  return rows.find((row) => row.folder && !row.open && around.has(row.path));
+}
+
+/** How many of the files belong to each row: to the folder that is closest to them, among those that can be seen. */
+export function countAt(rows: TreeRow[], files: string[]): Map<string, number> {
+  const seen = new Set(rows.filter((row) => row.folder).map((row) => row.path));
+  const counts = new Map<string, number>();
+  for (const file of files) {
+    const at = foldersOf(file).findLast((folder) => seen.has(folder));
+    if (at !== undefined) counts.set(at, (counts.get(at) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** The files that lie in a folder, however deep. */
+export const filesIn = <File extends { path: string }>(folder: string, files: File[]) =>
+  files.filter((file) => file.path.startsWith(`${folder}/`));

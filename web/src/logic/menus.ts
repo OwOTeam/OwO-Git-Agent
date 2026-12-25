@@ -200,9 +200,9 @@ export function useBranchMenu({ project, status, branches, onSwitch, onDelete, o
 interface FileMenuProps {
   project: Project;
   /** Set where the file is a change that is not committed yet. */
-  onStage?: (file: FileChange) => void;
-  onUnstage?: (file: FileChange) => void;
-  onDiscard?: (file: FileChange) => void;
+  onStage?: (files: FileChange[]) => void;
+  onUnstage?: (files: FileChange[]) => void;
+  onDiscard?: (files: FileChange[]) => void;
   /** Where the file is looked at, if not in the folder. */
   commit?: string;
 }
@@ -216,12 +216,17 @@ export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: 
     icon: EyeOff,
     run: () => tools.open({ kind: 'ignore_file', project, path }),
   });
+  const move = (files: FileChange[]): MenuEntry[] => [
+    ...(onStage ? [{ label: t('changes.stage'), icon: Plus, disabled: !files.some(canStage), run: () => onStage(files) }] : []),
+    ...(onUnstage ? [{ label: t('changes.unstage'), icon: Minus, run: () => onUnstage(files) }] : []),
+  ];
+  const discard = (files: FileChange[]): MenuEntry[] =>
+    onDiscard ? [{ label: t('changes.discard'), icon: Trash2, danger: true, run: () => onDiscard(files) }] : [];
   const entries = (file: FileChange): MenuEntry[] => {
     const known = file.kind !== 'untracked' && file.kind !== 'added';
     const show = (view: 'history' | 'lines') => tools.open({ kind: 'file', project, path: file.path, commit, view });
     return [
-      ...(onStage ? [{ label: t('changes.stage'), icon: Plus, disabled: !canStage(file), run: () => onStage(file) }] : []),
-      ...(onUnstage ? [{ label: t('changes.unstage'), icon: Minus, run: () => onUnstage(file) }] : []),
+      ...move([file]),
       null,
       { label: t('file.history'), icon: FileClock, disabled: !known && !commit, run: () => show('history') },
       {
@@ -234,10 +239,19 @@ export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: 
       { label: t('file.copy_path'), icon: Copy, run: () => void git.copy(file.path) },
       ...(file.kind === 'untracked' && !commit ? [ignore(file.path)] : []),
       null,
-      ...(onDiscard ? [{ label: t('changes.discard'), icon: Trash2, danger: true, run: () => onDiscard(file) }] : []),
+      ...discard([file]),
     ];
   };
-  return { entries, ignore, git };
+  /** For a folder that is shown because of the changes in it. */
+  const folder = (path: string, files: FileChange[]): MenuEntry[] => [
+    ...move(files),
+    null,
+    { label: t('file.copy_path'), icon: Copy, run: () => void git.copy(path) },
+    ...(files.some((file) => file.kind === 'untracked') ? [ignore(`${path}/`)] : []),
+    null,
+    ...discard(files),
+  ];
+  return { entries, folder, ignore, git };
 }
 
 /** For the files and folders next to the project. */

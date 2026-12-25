@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
+import { useFolds } from '../lib/folds';
 import type { TreeLine } from '../lib/treeKeys';
 import { contentsOf, readContents, type Entry } from '../lib/wikiContents';
 import { useWikiPart, type WikiState } from './wiki';
@@ -32,22 +33,11 @@ interface Node extends Omit<ContentsRow, 'depth' | 'open' | 'holds'> {
 
 const FOLDS_KEY = 'owo-wiki-folds:';
 
-/** What somebody folded or unfolded. The key must stay the same for one component. */
-function useFolds(key: string) {
-  const [folds, setFolds] = useState(() => JSON.parse(localStorage.getItem(FOLDS_KEY + key) ?? '{}') as Record<string, boolean>);
-  const change = (more: Record<string, boolean>) => {
-    const next = { ...folds, ...more };
-    localStorage.setItem(FOLDS_KEY + key, JSON.stringify(next));
-    setFolds(next);
-  };
-  return { folds, change };
-}
-
 /** The way through a wiki: what its authors listed, then everything else. */
 export function useContents(project: Project, state: WikiState) {
   const { t } = useI18n();
   const written = useWikiPart(project, state, state.sidebar?.format === 'markdown' ? state.sidebar : undefined);
-  const { folds, change } = useFolds(`${project.id}:${state.place}`);
+  const { folds, change } = useFolds(`${FOLDS_KEY}${project.id}:${state.place}`);
   const { pages, sidebar, footer } = state;
   const current = state.creating === null ? state.page?.path : undefined;
   const data = state.wiki.data;

@@ -42,6 +42,8 @@ export interface Kit {
     label: string;
     busy?: boolean;
     disabled?: boolean;
+    /** -1 where the arrow keys lead to it instead of Tab. */
+    tabIndex?: number;
     onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   }>;
   /** In the middle of the window, on top of everything else. */
@@ -63,6 +65,8 @@ export interface Kit {
     files: FileChange[];
     selected: string | null;
     onSelect: (file: FileChange) => void;
+    /** Buttons for one file, at the end of its row. */
+    actions?: (file: FileChange) => ReactNode;
     /** For a right click on a file. */
     menu?: (file: FileChange) => MenuEntry[];
   }>;
@@ -106,6 +110,8 @@ export interface Kit {
     input: string;
     check: string;
     muted: string;
+    /** Says that a list has nothing in it. */
+    none: string;
     mono: string;
     raw: string;
     row: string;
