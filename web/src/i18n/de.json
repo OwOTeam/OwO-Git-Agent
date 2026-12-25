@@ -1110,6 +1110,7 @@
   "pack.disconnect_label": "{{name}} dieses Programm nicht mehr nutzen lassen",
   "pack.waits_one": "Er lässt dir nur {{number}} Sekunde zum Antworten.",
   "pack.waits": "Er lässt dir nur {{number}} Sekunden zum Antworten.",
+  "pack.waits_unsure": "Es ist nicht festgelegt, wie lange er auf dich wartet. Hast du sein Zeitlimit verkürzt, gibt er vielleicht auf, bevor du antwortest, und denkt, es sei nichts passiert.",
   "pack.wait_longer": "Auf 10 Minuten verlängern",
   "pack.waits_longer": "{{name}} lässt dir jetzt bis zu 10 Minuten. Gilt für neue Gespräche.",
   "error.gpg_not_found": "GnuPG wurde nicht gefunden. Installiere es und öffne diese Seite erneut.",

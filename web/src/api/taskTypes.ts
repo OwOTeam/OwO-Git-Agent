@@ -172,6 +172,6 @@ export interface ConnectedTools {
   connected: boolean;
   /** Seconds the user has to answer a request of this agent. */
   waits: number | null;
-  /** It gives up too early, and that can be changed. */
+  /** It gives up too early, or does not say when. That can be changed. */
   is_hasty: boolean;
 }

@@ -93,6 +93,29 @@ test('the settings connect and disconnect, and say where it does not work', asyn
   await expect(list).toContainText(only);
 });
 
+/** As an older version of the program has connected Claude Code: without a word about the time. */
+function forgetLimit(world: World) {
+  const place = file(world, 'agents/claude/.claude.json');
+  const settings = JSON.parse(readFileSync(place, 'utf8'));
+  delete settings.mcpServers['owo-git-agent'].timeout;
+  writeFileSync(place, JSON.stringify(settings));
+  return () => JSON.parse(readFileSync(place, 'utf8')).mcpServers['owo-git-agent'];
+}
+
+test('Claude Code that was connected before gets a time, too, if the user wants it', async ({ page, world }) => {
+  both(world, { offer_skill_pack: false });
+  await open(page, world, [shop(world)]);
+  await call(page, 'PUT', '/agents/claude/tools', {});
+  const entry = forgetLimit(world);
+  await settings(page);
+  const list = page.getByRole('region', { name: 'Agents that may use this program' });
+  await expect(list).toContainText('It does not say how long it waits for you.');
+  expect(entry().timeout).toBeUndefined();
+  await list.getByRole('button', { name: 'Make it 10 minutes' }).click();
+  await expect(list).not.toContainText('It does not say how long');
+  expect(entry()).toMatchObject({ args: ['mcp'], timeout: 1_800_000 });
+});
+
 for (const [language, theme, width] of [
   ['en', 'light', 1360],
   ['zh-CN', 'dark', 1360],
@@ -121,6 +144,7 @@ for (const [language, theme, width] of [
     await expect(boxes.first()).toBeEnabled();
     await settled(page);
     await check(page, `${ui}-tools-${name}-2-left`);
+    forgetLimit(world);
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const gear = page.locator('[data-tour="settings"]:visible');

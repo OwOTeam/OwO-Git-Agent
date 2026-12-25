@@ -311,7 +311,7 @@
 | `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些 |
 | `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份 |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体装了没有（`installed`）、有没有接上本程序的工具；接上；断开。`waits` 是它等用户回答的秒数，`is_hasty` 表示时限太短、可以延长 |
-| `PUT /agents/{agent}/tools/limit` | 把 Codex 等本程序的时限改成 10 分钟，只改我们自己的那一段；写完它读不出时恢复原文 |
+| `PUT /agents/{agent}/tools/limit` | 让智能体等到用户回答：在它的设置里，只给我们自己的那一条写明时限。写完读不出来时恢复原样 |
 | `GET`、`PUT /agents/visits` | 用户自己开的智能体用过哪些工具，最近的在前，只在内存里；`PUT` 用 `{ paused?, shown? }` 暂停它们、关掉提示，重启后仍然有效。`name` 是智能体自己报的，没有核实过；`refused` 是拒绝它的错误名；申请 Git 操作的另有 `operation` 和 `ended`。`stopped` 是不能再申请的 |
 | `POST /agents/visits/allow` | `{ project, name }`：让这个智能体在这个项目里再申请 |
 | `GET /agents/requests?after=` | 正在等用户决定的 Git 操作，附预演。带上次的 `version` 时，有变化才回答，最长 25 秒 |

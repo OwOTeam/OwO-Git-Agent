@@ -14066,7 +14066,7 @@
            },
            "is_hasty": {
             "type": "boolean",
-            "description": "It gives up on a tool too early, and that can be changed"
+            "description": "It gives up on a tool too early, or does not say when. That can be changed"
            }
           }
          }
@@ -14371,7 +14371,7 @@
   },
   "/agents/{agent}/tools/limit": {
    "put": {
-    "summary": "Let an agent wait up to ten minutes for a tool of this program, in its own settings. Only for Codex",
+    "summary": "Let an agent wait until the user has answered, in its own settings. Only the entry of this program changes",
     "operationId": "putAgentsAgentToolsLimit",
     "description": "The agent changes its own settings",
     "parameters": [

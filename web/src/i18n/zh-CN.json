@@ -1110,6 +1110,7 @@
   "pack.disconnect_label": "不再让 {{name}} 使用本程序",
   "pack.waits_one": "它等你回答的时间只有 {{number}} 秒。",
   "pack.waits": "它等你回答的时间只有 {{number}} 秒。",
+  "pack.waits_unsure": "没写明它等你多久。如果你把它的时限调短过，它可能在你回答之前就放弃，还以为没做成。",
   "pack.wait_longer": "延长到 10 分钟",
   "pack.waits_longer": "{{name}} 现在最多等你 10 分钟，新开的对话里有效。",
   "error.gpg_not_found": "没有找到 GnuPG。安装后重新打开这一页。",

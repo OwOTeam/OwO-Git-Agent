@@ -53,6 +53,17 @@ pub(crate) fn folder_of(home: &Home, agent: Agent) -> Option<PathBuf> {
     }
 }
 
+/// Where Claude Code keeps its MCP servers. Without the variable, the file is
+/// beside its folder and not in it.
+pub(crate) fn claude_settings(home: &Home) -> Option<PathBuf> {
+    let folder = Places::locate(home).claude?;
+    let is_moved = std::env::var_os("CLAUDE_CONFIG_DIR").is_some_and(|value| !value.is_empty());
+    if home.isolated || is_moved {
+        return Some(folder.join(".claude.json"));
+    }
+    Some(folder.parent()?.join(".claude.json"))
+}
+
 impl Places {
     fn locate(home: &Home) -> Self {
         if home.isolated {

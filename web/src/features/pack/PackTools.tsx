@@ -80,7 +80,10 @@ export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
               </div>
               {is_hasty && (
                 <div className="pack-place">
-                  <span className={names.muted}>{t('pack.waits', { number: number(waits ?? 0), count: waits ?? 0 })}</span>
+                  <span className={names.muted}>
+                    {/* Ten minutes are enough, but nothing in its settings promises them. */}
+                    {(waits ?? 0) >= 590 ? t('pack.waits_unsure') : t('pack.waits', { number: number(waits ?? 0), count: waits ?? 0 })}
+                  </span>
                   <Button icon={Clock} disabled={busy !== null} onClick={() => void waitLonger(agent)}>
                     {t('pack.wait_longer')}
                   </Button>

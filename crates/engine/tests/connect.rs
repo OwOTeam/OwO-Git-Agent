@@ -2,16 +2,29 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::Agent;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::Workspace;
+use serde_json::{Value, json};
 
 fn open(home: &Path, claude: &str) -> Workspace {
     let agents = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents");
     let workspace = Workspace::open(Home::isolated_in(home)).unwrap();
     workspace.with_agents(&agents.join(claude), &agents.join("codex"))
+}
+
+fn claude_file(home: &Path) -> PathBuf {
+    let folder = home.join("agents/claude");
+    std::fs::create_dir_all(&folder).unwrap();
+    folder.join(".claude.json")
+}
+
+fn claude_entry(home: &Path) -> Value {
+    let text = std::fs::read_to_string(claude_file(home)).unwrap();
+    let settings: Value = serde_json::from_str(&text).unwrap();
+    settings["mcpServers"]["owo-git-agent"].clone()
 }
 
 /// Codex and Claude Code: on this computer, and connected.
@@ -36,10 +49,15 @@ async fn connects_one_agent_and_leaves_the_other() {
         .unwrap();
     assert_eq!(state(&workspace).await, [(true, false), (true, true)]);
     let entry = std::fs::read_to_string(home.path().join("tools-claude")).unwrap();
-    assert_eq!(
-        entry,
-        "mcp add --scope user owo-git-agent -- /opt/owo git agent mcp"
+    assert!(
+        entry.starts_with("mcp add-json --scope user owo-git-agent {"),
+        "{entry}"
     );
+    let entry = claude_entry(home.path());
+    assert_eq!(entry["command"], "/opt/owo git agent");
+    assert_eq!(entry["args"], json!(["mcp"]));
+    // Longer than the user has, because Git needs time as well.
+    assert_eq!(entry["timeout"], 1_800_000);
     // Again, for a program that was moved.
     workspace
         .connect_tools(Agent::Claude, program)
@@ -122,7 +140,6 @@ async fn codex_waits_as_long_as_the_user_may_take() {
         left.starts_with("# Mine\n") && left.contains("[tui]"),
         "{left}"
     );
-    assert!(workspace.wait_longer(Agent::Claude).await.is_err());
 }
 
 #[tokio::test]
@@ -149,4 +166,78 @@ async fn settings_of_codex_that_make_trouble_stay_as_they_were() {
         .await
         .unwrap();
     assert_eq!(codex(&workspace).await, (Some(50), true));
+}
+
+#[tokio::test]
+async fn claude_code_says_how_long_it_waits() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = open(home.path(), "claude");
+    let claude = async || {
+        let found = &workspace.connected_tools().await[1];
+        (found.waits, found.is_hasty)
+    };
+    let own = |timeout: Option<u64>| {
+        // Connected by an older version, and the user has added something.
+        let mut entry =
+            json!({ "type": "stdio", "command": "/old", "args": ["mcp"], "env": { "A": "b" } });
+        if let Some(timeout) = timeout {
+            entry["timeout"] = json!(timeout);
+        }
+        entry
+    };
+    let write = |entry: &Value| {
+        let settings = json!({ "theme": "dark", "mcpServers": {
+            "other": { "command": "x" }, "owo-git-agent": entry } });
+        std::fs::write(claude_file(home.path()), settings.to_string()).unwrap();
+    };
+    for (timeout, expected) in [
+        (None, (Some(600), true)),
+        // Too short to count for Claude Code, so it is the same as none.
+        (Some(500), (Some(600), true)),
+        (Some(300_000), (Some(290), true)),
+        (Some(600_000), (Some(590), false)),
+        (Some(3_600_000), (Some(600), false)),
+    ] {
+        write(&own(timeout));
+        assert_eq!(claude().await, expected, "{timeout:?}");
+        // Looking changes nothing.
+        assert_eq!(claude_entry(home.path()), own(timeout));
+    }
+    write(&own(None));
+    workspace.wait_longer(Agent::Claude).await.unwrap();
+    assert_eq!(claude().await, (Some(600), false));
+    assert_eq!(claude_entry(home.path()), own(Some(1_800_000)));
+    let text = std::fs::read_to_string(claude_file(home.path())).unwrap();
+    assert!(
+        text.contains("\"other\"") && text.contains("dark"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn claude_code_is_connected_even_if_it_takes_no_limit() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = open(home.path(), "claude");
+    std::fs::write(home.path().join("stubborn-claude"), "").unwrap();
+    let program = Path::new("/opt/owo");
+    workspace
+        .connect_tools(Agent::Claude, program)
+        .await
+        .unwrap();
+    let entry = claude_entry(home.path());
+    assert_eq!(
+        (&entry["command"], &entry["timeout"]),
+        (&json!("/opt/owo"), &Value::Null)
+    );
+    let error = workspace.wait_longer(Agent::Claude).await.unwrap_err();
+    assert_eq!(error.code, "agent_failed");
+    // Taken out and put back.
+    assert_eq!(claude_entry(home.path()), entry);
+    std::fs::write(claude_file(home.path()), "{").unwrap();
+    let error = workspace.wait_longer(Agent::Claude).await.unwrap_err();
+    assert_eq!(error.code, "skill_settings_unreadable");
+    assert_eq!(
+        std::fs::read_to_string(claude_file(home.path())).unwrap(),
+        "{"
+    );
 }

@@ -105,7 +105,7 @@ Git 和服务：
 - 外部智能体的暂停存在 `outside-agents.json`，不要并进设置：设置是整份保存的，旧窗口会把它改回去。它们报的名字先过 `domain/visits.rs` 的 `Visitor`，不要直接显示；清单只记做了什么，不记参数和回答。
 - 外部智能体的 `request_git` 只提出申请，同意只能来自 `POST /agents/requests/{id}`，不要给工具加同意的入口。“问 AI”的提议和它共用 `workspace/proposals.rs`，改一处就两边都测。给人看的命令和预演先过 `domain/hidden.rs` 的 `revealed`，给 `Rehearsal` 加文字字段时也要加进去。
 - 外部智能体的 `/mcp` 请求断开就停（`finish_changes` 不管它），所以那里的工具不能自己改东西；要改的另起 `changes` 任务。
-- `codex mcp add` 会重写我们的那一段，所以每次接上后都要重新写 `tool_timeout_sec`。值的类型写错会让 Codex 整个打不开，写完必须读一遍。
+- `codex mcp add` 会重写我们的那一段，所以每次接上后都要重新写 `tool_timeout_sec`。值的类型写错会让 Codex 整个打不开，写完必须读一遍。Claude Code 的时限在 `claude mcp add-json` 的 `timeout` 里，单位是毫秒；已经有的那一条不能覆盖，要先移除再加，所以先把它整个读出来，失败时放回去。
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
 - 触发 Git 的操作先演练，把结果告诉用户，同意后才执行。新功能也一样：在 `workspace/forecast/plan.rs` 的 `Plan` 里加一项，界面用 `logic/rehearsed.ts` 的 `useRehearsed`（拉取和推送用 `logic/pull.ts`、`logic/push.ts`），处理函数取 `Seen` 并在拿到锁之后调用 `is_still`。同一个操作的所有入口都要走这里，侧边栏的右键菜单就漏过一次。

@@ -25,15 +25,28 @@ if "/usage" in args:
     sys.exit()
 if args[:1] == ["mcp"]:
     # Its settings: one file, in the folder it is started in.
-    entry = pathlib.Path("tools-claude")
+    entry, config = pathlib.Path("tools-claude"), pathlib.Path("agents/claude/.claude.json")
     if args[1] != "get" and pathlib.Path("unreadable-claude").exists():
         sys.exit("the settings cannot be read")
-    if args[1] == "add":
+    settings = json.loads(config.read_text()) if config.exists() else {}
+    servers = settings.setdefault("mcpServers", {})
+    if args[1] in ("add", "add-json"):
+        name = args[4]
+        if name in servers:
+            sys.exit(f"MCP server {name} already exists in user config")
+        added = json.loads(args[5]) if args[1] == "add-json" else {"type": "stdio", "command": args[6], "args": args[7:], "env": {}}
+        if "timeout" in added and pathlib.Path("stubborn-claude").exists():
+            sys.exit("Invalid configuration")
+        servers[name] = added
         entry.write_text(" ".join(args))
-    elif not entry.exists():
+    elif args[-1] not in servers:
         sys.exit(1)
     elif args[1] == "remove":
-        entry.unlink()
+        del servers[args[-1]]
+        entry.unlink(missing_ok=True)
+    if args[1] != "get":
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(json.dumps(settings))
     sys.exit()
 
 server = json.load(open(value("--mcp-config")))["mcpServers"]["owo"]

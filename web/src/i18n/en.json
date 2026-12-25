@@ -1110,6 +1110,7 @@
   "pack.disconnect_label": "Stop {{name}} from using this program",
   "pack.waits_one": "It gives you only {{number}} second to answer.",
   "pack.waits": "It gives you only {{number}} seconds to answer.",
+  "pack.waits_unsure": "It does not say how long it waits for you. If you have made its limit shorter, it may give up before you answer, and think that nothing was done.",
   "pack.wait_longer": "Make it 10 minutes",
   "pack.waits_longer": "{{name}} now gives you up to 10 minutes. It works in new conversations.",
   "error.gpg_not_found": "GnuPG was not found. Install it, then open this page again.",
