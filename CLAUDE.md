@@ -59,6 +59,7 @@ scripts/setup.sh            # 构建并安装到当前用户（Windows 用 scrip
 scripts/check.sh            # 全部检查，约 20 分钟，大部分是浏览器测试
 scripts/check.sh --quick    # 不含浏览器测试，约 20 到 50 秒
 python3 scripts/caches.py   # 各个工作树的编译缓存占多少；--trim 清旧结果，--clean 全清
+python3 scripts/merge_json.py git rebase main   # 变基时按键合并接口说明和译文，不报假冲突
 cargo test -p owo-git-engine --test integrate   # 只跑一组测试
 cargo run -- serve          # 运行服务
 npm --prefix web run dev    # 界面热更新（5421），代理到 7421 的服务
