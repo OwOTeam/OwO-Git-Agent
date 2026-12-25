@@ -22,7 +22,10 @@ if [[ ! -x $electron/dist/electron ]]; then
   (cd desktop && npx install-electron)
 fi
 npm --prefix desktop run --silent build
-tests=(npm --prefix web run --silent e2e -- e2e/electron.spec.ts --project glass --workers 1 --reporter line "$@")
+# A folder of its own for the results: Playwright empties it at the start, also
+# while the other browser tests still write into theirs.
+results="${TMPDIR:-/tmp}/owo-window-results"
+tests=(npm --prefix web run --silent e2e -- e2e/electron.spec.ts --project glass --workers 1 --reporter line --output "$results" "$@")
 
 if command -v xvfb-run > /dev/null; then
   exec xvfb-run -a "${tests[@]}"
