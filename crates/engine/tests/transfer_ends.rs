@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use common::TestRepo;
-use common::slow::{behind, commit_large, has};
+use common::slow::{behind, commit_large, has, write_hook};
 use owo_git_engine::git::PushMode;
 
 const MEGABYTE: usize = 1024 * 1024;
@@ -62,13 +62,9 @@ async fn what_is_given_up_ends_with_everything() {
 /// An agent asks for a push in its own words. It is told the truth as well.
 #[tokio::test]
 async fn an_agent_hears_that_it_has_arrived() {
-    use std::os::unix::fs::PermissionsExt;
     let repo = TestRepo::new();
     let remote = behind(&repo, "");
-    let hook = remote.join("hooks/pre-receive");
-    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
-    std::fs::write(&hook, "#!/bin/sh\nsleep 4\n").unwrap();
-    std::fs::set_permissions(&hook, PermissionsExt::from_mode(0o755)).unwrap();
+    write_hook(&remote.join("hooks/pre-receive"), "sleep 4");
     repo.write("notes.txt", "small\n");
     repo.commit("add notes");
     let git = repo.engine().patient_for(Duration::from_secs(2));

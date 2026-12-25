@@ -5,12 +5,13 @@ use std::process::Output;
 use std::sync::Arc;
 use std::time::Duration;
 
+use owo_git_domain::failure::was_answered;
 use owo_git_domain::pushed::Sent;
 use owo_git_domain::transfer::{Kind, Step};
 use tokio::time::Instant;
 
 use super::Git;
-use super::run::Network;
+use super::run::{Network, failure};
 use crate::error::{EngineError, Result};
 use crate::transfer::{Handed, Transfer};
 
@@ -36,24 +37,26 @@ impl Git {
         let alone = self.alone_on_push().await?;
         let mut args = vec!["push", "--progress"];
         args.extend(alone.iter().chain(words).map(String::as_str));
-        let error = match git.execute(&args, None, &[], Network::Foreground).await {
-            Ok(output) => return Ok(Some(output)),
-            Err(error) => error,
+        let (error, output) = match git.execute(&args, None, &[], Network::Foreground).await {
+            Ok(output) if output.status.success() => return Ok(Some(output)),
+            Ok(output) => (failure(&output), Some(output)),
+            Err(error) => (error, None),
         };
         let handed = transfer.handed();
-        let cut_off = match error.code {
-            "git_timeout" | "transfer_stopped" => true,
-            // The connection was lost under way, not refused at the start.
-            "git_network" => handed != Handed::Nothing,
+        let nobody_knows = match (&output, error.code) {
+            // The line broke. Git was heard to its end, so whatever it had not
+            // handed over by then cannot be there.
+            (Some(output), "git_network") => handed == Handed::All && !is_answered(output),
+            // We have ended it. Deleting sends nothing, and an agent can switch
+            // the numbers off.
+            (None, "git_timeout" | "transfer_stopped") => {
+                let certain = watched.is_some() && !deletes(words);
+                !certain || handed != Handed::Nothing
+            }
             _ => false,
         };
-        if !cut_off {
-            return Err(error);
-        }
-        // Deleting sends nothing, and an agent can switch the numbers off.
-        let certain = watched.is_some() && !deletes(words);
-        if certain && handed == Handed::Nothing {
-            return Err(error);
+        if !nobody_knows {
+            return as_it_was(error, output);
         }
         transfer.at(Step::Asking);
         match self.fate_of(words, handed != Handed::Part).await {
@@ -61,7 +64,7 @@ impl Git {
                 transfer.has_arrived();
                 Ok(None)
             }
-            Fate::NotThere => Err(error),
+            Fate::NotThere => as_it_was(error, output),
             Fate::Unknown => Err(EngineError::code("push_unconfirmed")),
         }
     }
@@ -73,8 +76,12 @@ impl Git {
         let git = self.unwatched();
         let until = Instant::now() + ASKING;
         loop {
-            let Ok(answer) = tokio::time::timeout_at(until, git.try_push(words)).await else {
-                return Fate::Unknown;
+            let answer = tokio::time::timeout_at(until, git.try_push(words)).await;
+            let Ok(answer) = answer else {
+                return match may_come {
+                    true => Fate::Unknown,
+                    false => Fate::NotThere,
+                };
             };
             match answer {
                 Ok(to) if !to.iter().flat_map(|there| &there.refs).any(Sent::changes) => {
@@ -121,6 +128,23 @@ impl Git {
             ..self.clone()
         }
     }
+}
+
+/// What Git has said itself says more than its code.
+fn as_it_was(error: EngineError, output: Option<Output>) -> Result<Option<Output>> {
+    match output {
+        Some(output) => Ok(Some(output)),
+        None => Err(error),
+    }
+}
+
+/// An agent can ask for the table in the other form.
+fn is_answered(output: &Output) -> bool {
+    let tables = [&output.stderr, &output.stdout];
+    let mut tables = tables
+        .map(|table| String::from_utf8_lossy(table))
+        .into_iter();
+    tables.any(|table| was_answered(&table))
 }
 
 fn deletes(words: &[String]) -> bool {

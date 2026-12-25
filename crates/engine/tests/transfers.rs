@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use common::TestRepo;
-use common::slow::{behind, commit_large, has, line};
+use common::slow::{behind, commit_large, has, line, write_hook};
 use owo_git_domain::transfer::{Kind, Step};
 use owo_git_engine::git::PushMode;
 use owo_git_engine::store::Home;
@@ -96,11 +96,10 @@ impl Fixture {
 
 /// The server looks at everything for this long before it takes it.
 fn works_for(remote: &Path, seconds: u32) {
-    use std::os::unix::fs::PermissionsExt;
-    let hook = remote.join("hooks/pre-receive");
-    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
-    std::fs::write(&hook, format!("#!/bin/sh\nsleep {seconds}\n")).unwrap();
-    std::fs::set_permissions(&hook, PermissionsExt::from_mode(0o755)).unwrap();
+    write_hook(
+        &remote.join("hooks/pre-receive"),
+        &format!("sleep {seconds}"),
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -228,6 +227,43 @@ async fn a_line_that_breaks_is_told_as_such() {
     let view = test.last().unwrap();
     assert_eq!(view.end.unwrap().outcome, Outcome::Failed);
     assert!(view.bytes > Some(500_000));
+    assert_eq!(has(&test.remote), before);
+}
+
+/// The server has everything, and only its answer gets lost. Git says then that
+/// the push has failed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_that_breaks_at_the_end_does_not_hide_that_it_has_arrived() {
+    let test = Fixture::new("--lose 100000").await;
+    commit_large(&test.repo, "video.bin", MEGABYTE);
+    test.push().await.unwrap().unwrap();
+    let view = test.last().unwrap();
+    assert_eq!(view.end.unwrap().outcome, Outcome::Arrived);
+    assert_eq!(has(&test.remote), test.repo.head());
+    let status = test.repo.engine().status().await.unwrap();
+    assert_eq!(status.ahead, 0);
+}
+
+/// A server that says no has answered, so nobody has to ask it again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_push_that_is_refused_is_no_broken_line() {
+    let test = Fixture::new("").await;
+    let before = has(&test.remote);
+    write_hook(
+        &test.remote.join("hooks/pre-receive"),
+        "echo 'Connection refused by the check' >&2\nexit 1",
+    );
+    test.repo.write("notes.txt", "small\n");
+    test.repo.commit("add notes");
+    let start = Instant::now();
+    let error = test.push().await.unwrap().unwrap_err();
+    assert!(
+        error.detail.contains("hook declined"),
+        "{}: {}",
+        error.code,
+        error.detail
+    );
+    assert!(start.elapsed() < Duration::from_secs(10));
     assert_eq!(has(&test.remote), before);
 }
 

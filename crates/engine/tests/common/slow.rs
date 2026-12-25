@@ -33,3 +33,11 @@ pub fn commit_large(repo: &TestRepo, name: &str, bytes: usize) {
 pub fn has(remote: &Path) -> String {
     TestRepo::at(remote).git(&["rev-parse", "main"])
 }
+
+/// What Git runs at a certain time, here or on the server.
+pub fn write_hook(path: &Path, lines: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, format!("#!/bin/sh\n{lines}\n")).unwrap();
+    std::fs::set_permissions(path, PermissionsExt::from_mode(0o755)).unwrap();
+}

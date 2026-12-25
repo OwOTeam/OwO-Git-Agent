@@ -6,6 +6,8 @@ goes on when this program is ended.
 --rate N         bytes in a second, in both directions
 --pause AFTER S  after so many bytes to the server, nothing for S seconds
 --drop N         the line breaks after so many bytes to the server
+--lose N         the same, but the server has everything by then: only its
+                 answer gets lost
 --silent         the server never answers
 """
 import argparse, os, sys, threading, time
@@ -14,6 +16,7 @@ options = argparse.ArgumentParser()
 options.add_argument("--rate", type=int, default=0)
 options.add_argument("--pause", nargs=2, type=float)
 options.add_argument("--drop", type=int)
+options.add_argument("--lose", type=int)
 options.add_argument("--silent", action="store_true")
 options.add_argument("rest", nargs=argparse.REMAINDER)
 options = options.parse_args()
@@ -41,9 +44,17 @@ def serve(command):
     return to_there, from_there
 
 
+sent = 0
+
+
 def carry(source, target, pause=None, drop=None):
+    global sent
     passed = 0
     while piece := os.read(source, 16384):
+        if source == 0:
+            sent += len(piece)
+        elif is_lost():
+            continue
         try:
             while piece:
                 piece = piece[os.write(target, piece):]
@@ -60,6 +71,12 @@ def carry(source, target, pause=None, drop=None):
     os.close(target)
 
 
+def is_lost():
+    return options.lose is not None and sent > options.lose
+
+
 to_server, from_server = serve(options.rest[-1])
 threading.Thread(target=carry, args=(0, to_server, options.pause, options.drop), daemon=True).start()
 carry(from_server, 1)
+if is_lost():
+    os._exit(255)

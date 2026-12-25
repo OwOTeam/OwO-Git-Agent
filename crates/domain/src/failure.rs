@@ -65,6 +65,11 @@ const RULES: &[(&str, &str)] = &[
     ("patch failed", "git_outdated_view"),
     ("hook", "git_hook_failed"),
     // Last, because Git says these after the actual reason, too.
+    // Somebody in between has given up waiting for the server.
+    ("RPC failed; HTTP 502", "git_network"),
+    ("RPC failed; HTTP 504", "git_network"),
+    // An answer, such as 413 for too much at once. Trying again does not help.
+    ("RPC failed; HTTP", "git_failed"),
     ("hung up unexpectedly", "git_network"),
     ("unexpected disconnect", "git_network"),
     ("RPC failed", "git_network"),
@@ -82,6 +87,16 @@ pub fn classify(stderr: &str) -> &'static str {
         .iter()
         .find(|(text, _)| stderr.contains(text))
         .map_or("git_failed", |(_, code)| code)
+}
+
+/// Whether the server has decided about a push. Then the line has not broken,
+/// whatever else is written there, for example by a hook on the server.
+pub fn was_answered(told: &str) -> bool {
+    // MATCHED: " ! [remote rejected] main -> main (pre-receive hook declined)".
+    // Over HTTP, a broken line has a table, too: " ! [remote failure]      main
+    // -> main (remote failed to report status)".
+    let has = |word: &str| told.contains(word);
+    !has("[remote failure]") && (has("[remote rejected]") || has("[rejected]"))
 }
 
 /// All codes `classify` can return.
@@ -146,7 +161,33 @@ pub fn refused_by_github(stderr: &str) -> Option<Refusal> {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify, refused_by_github};
+    use super::{classify, refused_by_github, was_answered};
+
+    #[test]
+    fn a_table_of_the_server_is_an_answer() {
+        for (told, answered) in [
+            (
+                "remote: Connection refused by the check\n ! [remote rejected] main -> main (pre-receive hook declined)",
+                true,
+            ),
+            (" ! [rejected]        main -> main (fetch first)", true),
+            // With `--porcelain`.
+            (
+                "!\trefs/heads/main:refs/heads/main\t[remote rejected] (declined)",
+                true,
+            ),
+            (
+                " ! [remote failure]  main -> main (remote failed to report status)",
+                false,
+            ),
+            (
+                "send-pack: unexpected disconnect while reading sideband packet\nfatal: the remote end hung up unexpectedly",
+                false,
+            ),
+        ] {
+            assert_eq!(was_answered(told), answered, "{told}");
+        }
+    }
 
     #[test]
     fn known_messages_get_their_own_code() {
@@ -216,6 +257,15 @@ mod tests {
             ),
             (
                 "error: RPC failed; curl 55 Send failure: Broken pipe",
+                "git_network",
+            ),
+            // Too much at once, and it stays that way.
+            (
+                "error: RPC failed; HTTP 413 curl 22 The requested URL returned error: 413\nfatal: the remote end hung up unexpectedly",
+                "git_failed",
+            ),
+            (
+                "error: RPC failed; HTTP 504 curl 22 The requested URL returned error: 504\nfatal: the remote end hung up unexpectedly",
                 "git_network",
             ),
             // The same words, but the server has said why.
