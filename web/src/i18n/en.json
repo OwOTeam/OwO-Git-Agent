@@ -2106,7 +2106,7 @@
   "tour.marks": "Marks sort by themselves",
   "tour.marks_text": "Call a conversation “[WIP] Sign-in”, or write “- [ ] Export” in TODO.md, and the card goes to the right column. “How it works” on the board has all of it.",
   "tour.talks": "Who does what",
-  "tour.talks_text": "Switch to “Conversations” to see how far each one with Claude or Codex is, which files it changed, and whether two are changing the same. “Desks” also shows who waits for you.",
+  "tour.talks_text": "Switch to “Conversations” to see how far each one with Claude or Codex is, which files it changed, and whether two are changing the same. “Desks” also shows who waits for you. Switch on “Follow live” there to know it at once.",
   "tour.github": "GitHub",
   "tour.github_text": "Checks, issues, pull requests and releases. The wiki is one tab further.",
   "tour.files": "Files",

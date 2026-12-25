@@ -2106,7 +2106,7 @@
   "tour.marks": "写个标记，自动归类",
   "tour.marks_text": "对话标题写成“[WIP] 登录页”，或者在 TODO.md 里写“- [ ] 导出”，卡片就会自己进对应的栏。看板上的“用法”里有全部写法。",
   "tour.talks": "谁在做什么",
-  "tour.talks_text": "切换到“对话”，看每个 Claude 和 Codex 对话做到哪、改了哪些文件，有没有两个在改同一处。“工位”里还能看到谁在等你。",
+  "tour.talks_text": "切换到“对话”，看每个 Claude 和 Codex 对话做到哪、改了哪些文件，有没有两个在改同一处。“工位”里还能看到谁在等你。打开“实时跟随”，马上就知道。",
   "tour.github": "GitHub",
   "tour.github_text": "看检查结果，处理 Issue 和 PR，发布版本。旁边一栏是 wiki。",
   "tour.files": "文件",

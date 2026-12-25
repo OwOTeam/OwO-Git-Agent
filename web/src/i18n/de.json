@@ -2106,7 +2106,7 @@
   "tour.marks": "Marken sortieren von selbst",
   "tour.marks_text": "Nenn ein Gespräch „[WIP] Anmeldung“ oder schreib „- [ ] Export“ in TODO.md, und die Karte landet in der passenden Spalte. Alles Weitere steht auf dem Board unter „So geht’s“.",
   "tour.talks": "Wer was macht",
-  "tour.talks_text": "Wechsle zu „Gespräche“ und sieh, wie weit jedes mit Claude oder Codex ist, welche Dateien es geändert hat und ob zwei dasselbe ändern. „Arbeitsplätze“ zeigt auch, wer auf dich wartet.",
+  "tour.talks_text": "Wechsle zu „Gespräche“ und sieh, wie weit jedes mit Claude oder Codex ist, welche Dateien es geändert hat und ob zwei dasselbe ändern. „Arbeitsplätze“ zeigt auch, wer auf dich wartet. Mit „Live folgen“ erfährst du es dort sofort.",
   "tour.github": "GitHub",
   "tour.github_text": "Prüfungen, Issues, Pull-Requests und Releases. Das Wiki ist gleich daneben.",
   "tour.files": "Dateien",

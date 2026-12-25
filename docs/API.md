@@ -318,6 +318,12 @@
 | `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份。`windows[].pace` 说撑不撑得到重置：`mood` 是哪一档，`readings` 是这一期的读数，`at_reset` 是重置时约百分之几，`runs_out_at` 是几点用完；看不出来时 `why` 写原因。`runs_out_at` 已过又没有新读数时，下一次请求会多读一次，同一期只有一次。读不全时 `error` 是 `agent_failed`，`windows` 留着上次的 |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体装了没有（`installed`）、有没有接上本程序的工具；接上；断开。`waits` 是它等用户回答的秒数，`is_hasty` 表示时限太短、可以延长 |
 | `PUT /agents/{agent}/tools/limit` | 让智能体等到用户回答：在它的设置里，只给我们自己的那一条写明时限。写完读不出来时恢复原样 |
+| `GET /agents/hooks` | 跟随外部智能体（设计文档 5.104）：`{ agents, projects }`。每个智能体有 `installed`、`version`、`oldest`（最旧能用的版本）、`state`（`off`、`on`、`outdated`）、`silenced`（用户关掉了全部钩子）、`file` 和 `entries`（会写进哪个文件、写什么，一字不差）、`obstacle`（不能接上的错误名）。`projects` 是正在跟随的项目 |
+| `PUT /agents/{agent}/hook` | `{ on }`：把钩子写进它的设置，或者去掉。版本太旧返回 `20995_hook_agent_too_old`，读不懂的文件不写 |
+| `PUT /projects/{id}/follow` | `{ on }`：跟随这个项目里的智能体，或者停止 |
+| `GET /agents/news?after` | 哪些项目里的智能体刚走了一步：`{ number, projects }`。带上上次的 `number` 时，有新的才回答，最长等 25 秒。只说哪里有动静，不说是什么 |
+| `GET /agents/lamps` | 每个有动静的项目一个灯：`waits`、`works` 或 `limit`，是谁、在做什么、从何时起、另有几个、额度何时恢复。安静的项目不在里面 |
+| `POST /agents/steps` | 只给钩子用，只认 `ear.json` 里的那把钥匙，界面的令牌不行。收到的只用来显示 |
 | `GET`、`PUT /agents/visits` | 用户自己开的智能体用过哪些工具，最近的在前，只在内存里；`PUT` 用 `{ paused?, shown? }` 暂停它们、关掉提示，重启后仍然有效。`name` 是智能体自己报的，没有核实过；`refused` 是拒绝它的错误名；申请 Git 操作的另有 `operation` 和 `ended`。`stopped` 是不能再申请的 |
 | `POST /agents/visits/allow` | `{ project, name }`：让这个智能体在这个项目里再申请 |
 | `GET /agents/requests?after=` | 正在等用户决定的 Git 操作，附预演。带上次的 `version` 时，有变化才回答，最长 25 秒 |
@@ -379,7 +385,8 @@
 | `GET /work?lately` | 谁在这个项目里做过事，最近的在前：`{ actors, bonds, week, older, trashed }`。`week` 是最近 7 天开始的后台命令每一类用了多久，格式和下面的 `took` 相同，几个对话同时跑的也只算一次。`bonds` 是两个对话之间推出来的关系，撞车的在前：`[{ between, clash, files, apart, branch, cards }]`，`files` 是在同一个文件夹里都改过的，`apart` 是各在自己的工作树里改的，`cards` 是卡片编号。`lately` 是 `now`（一小时内有动静的）、`week`（默认，最近 7 天）或 `all`；`older` 是没列出来的更早的个数；`trashed` 是垃圾桶里的个数。只读允许读取的对话 |
 | `GET /work/{agent}/{actor}?since&limit` | 其中一个做了什么：`{ actor, goal, steps, files, commits, jobs, took, acts, total }`。`files` 是 `[{ path, elsewhere }]`，在别的工作树里改的，`elsewhere` 写着那个文件夹，否则是 `null`；`commits` 是 `[{ id, subject }]`，`subject` 是提交说明的第一行。`jobs` 是后台命令，在跑的在前，其余最近的在前，最多 200 条：`[{ id, note, category, waits, command, from, to, end, seconds }]`，`command` 已经遮住密钥；`took` 是每一类有几条、用了多少秒：`[{ category, count, running, seconds, added, waits, unclear }]`，`seconds` 把同时跑的只算一次，`added` 是各条相加。`acts` 按时间排，只给最近的 `limit` 条（默认 500，最多 5000），`total` 是全部条数。带 `since` 时只要那之后发生或结束的，以及还在跑的 |
 | `GET /timeline?lately` | 每个对话什么时候在工作，最近的在前：`{ rows: [{ agent, id, title, going, busy, clashes }] }`。`busy` 是 `[{ from, to }]`，停 10 分钟以内的算连着；`clashes` 是其中和别的对话撞车的部分：`[{ agent, id, times }]`。`lately` 同上 |
-| `GET /desks?since` | 从 `since` 起谁在做什么：`{ desks, events, needs }`，时间都是 1970 年以来的秒数。每个工位有 `spells`（`[{ from, to, state, doing, step, steps }]`，首尾相接，`to` 为 `null` 表示还在继续）和 `items`（后台每一项）。`events` 是往来：`handed_out`、`told`、`returned`、`asked`、`broke`、`merged`、`cut_off`。`needs` 是要用户处理的，等得最久的在前。除了等回答的问题和最后一句问话，没有原文 |
+| `GET /desks?since` | 从 `since` 起谁在做什么：`{ desks, events, needs }`，时间都是 1970 年以来的秒数。每个工位有 `spells`（`[{ from, to, state, doing, step, steps }]`，首尾相接，`to` 为 `null` 表示还在继续）和 `items`（后台每一项）。`events` 是往来：`handed_out`、`told`、`returned`、`asked`、`broke`、`merged`、`cut_off`。`needs` 是要用户处理的，等得最久的在前。除了等回答的问题和最后一句问话，没有原文。`live` 表示这个工位现在的状态来自钩子，`followed` 表示正在跟随这个项目 |
+| `POST /desks/{agent}/{actor}/answered` | `{ since }`：用户已经在智能体自己的终端里回答了。只改显示，不告诉智能体。返回 `{ answered }`，它已经不在等时是 `false` |
 | `GET /desks/{agent}/{actor}?since` | 其中一个的原文：`{ task, said, letters, commits }`。`letters` 按 `events` 的编号放着往来的话。每段最多 300 个字，密钥已遮住。没有允许读取时返回 `unknown_talk` |
 
 ## 模型

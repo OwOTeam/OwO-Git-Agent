@@ -155,7 +155,9 @@
 | FR-132 | 按读过的额度预测撑不撑得到重置，写明有多大把握；数据不够就说看不出来 | `domain/pace`、`workspace/paces.rs`、`lib/pace.ts` | `pace/tests.rs`、`tests/paces.rs`、`pace.test` |
 | FR-133 | 额度平时收成一行；偏紧（黄）和会提前用完（红）时自己展开成曲线，每个账号一格 | `logic/pace.ts`、`features/paces` | `pace.test`、`paces.spec` |
 | FR-134 | 会提前用完时倒数，每一档只提醒一次，看过就安静；不在工位时用一条提示说 | `logic/pace.ts` 的 `usePaces`、`PaceWarnings` | `paces.spec` |
-| FR-143 | 跟随外部智能体：它们的钩子每一步说一声，本程序算出每个对话现在的状态。规则、设置里的条目和内存里的状态已经有了，命令、接口和界面还没做 | `domain/follow`、`engine/follow`、`workspace/following.rs` | `domain/follow/tests.rs`、`engine/follow` 的单元测试、`following.rs` |
+| FR-143 | 跟随外部智能体：它们的钩子每一步说一声，本程序算出每个对话现在的状态。写进智能体的设置之前，列出文件和内容 | `domain/follow`、`engine/follow`、`workspace/following.rs`、`workspace/hooks.rs`、`features/follow` | `domain/follow/tests.rs`、`following.rs`、`app/tests/hook.rs`、`follow.spec` |
+| FR-144 | 工位和对话马上显示智能体在做什么、是不是在等你；“已经回答了”由用户点 | `domain/work/desks/now.rs`、`desks/seated.rs`、`logic/follow.ts` | `desks/tests/now.rs`、`followed_desks.rs`、`follow.spec` |
+| FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。侧边栏的灯还没画 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
 | FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
@@ -1658,17 +1660,55 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 还没读过额度时写一行并给“现在读”，因为读要启动智能体。有一个账号读不到、也没有旧数字时，下面另起一行写明是谁的，并给“重试”；读得到的照常显示。没有订阅的不显示这一行。
 - 自己展开、收起或按钮消失时，焦点如果在里面，就移到展开或收起的按钮上。
 
-### 5.104 跟随外部智能体（FR-143，还没有接上）
+### 5.104 跟随外部智能体（FR-143）
 
-取舍见 [ADR-0060](adr/0060-hear-agents-through-hooks.md)，核对过的事实和后面几步见[方案](plans/2026-12-25-follow-agents.md)。现在只有下面这些，没有命令和接口会用到它们。
+取舍见 [ADR-0060](adr/0060-hear-agents-through-hooks.md)，核对过的事实见[方案](plans/2026-12-25-follow-agents.md)。还没有用真的 Claude Code 和 Codex 跑过。
+
+```
+ 智能体 ─每一步─► owo-git-agent agent-step ─ 丢掉原话 ─► POST /agents/steps ─► Live（只在内存里）
+                    没有 ear.json 就马上结束                                      │
+ 工位、对话、灯 ◄── 记录算出的每一段，最后一段换成钩子说的 ◄──────────────────────┘
+```
+
 
 - **一步**（`domain/follow` 的 `Step`）：谁、什么时候、在哪个文件夹、发生了什么。`Deed` 只有工具的种类、改的文件、命令的类别和 Git 操作的种类，没有地方放原话。`engine/follow/event.rs` 把两家的消息变成它，用的名字和读记录时是同一份（`talks/log/tools.rs`）。
 - **状态**（`live.rs`）：在想、在做、等你、说完了、被打断、出错、不清楚。消息会晚到、乱序或丢失：结束先到的那一步不算；一轮结束后 0.5 秒内才到的开始算上一轮的；请求许可过 6 秒没有动静才算等你，提问和等着看的计划马上算；没有东西在做、10 分钟没消息就是不清楚。最多记 500 个对话和子代理，一天没消息就忘掉。
+- **命令 `agent-step`**（`tell.rs`）：在 `main` 的最前面，先于命令行解析和 tokio，所以很快；它不在 `--help` 里。读完消息才结束，免得智能体写进断掉的管道；总共最多等服务 0.2 秒；不打印，永远成功。Windows 由 `owo-git-agent-start.exe` 自己做完，不启动另一个程序，也不弹窗。
+- **接口**：`POST /agents/steps` 不经过界面的令牌，只认 `ear.json` 的钥匙；那把钥匙也打不开别的接口。每一步在日志里只算“读取”，默认不写。
+- **版本**（`version.rs`）：Claude Code 2.1.335、Codex 0.150 起才有 `Interrupt`。更旧、找不到程序或看不出版本时不写，并说明原因：旧版本怎么对待不认识的设置，没有核实过。
 - **设置里的条目**（`entry.rs`）：每个事件的最后一组，同一条命令。外面包一层 `/bin/sh`，程序不在、出错或被杀掉时都安静地成功。Codex 按位置记用户的确认，所以去掉时，后面有别人的就留一个空组。读不懂的文件不写；写之前再读一次，被别人改过就重来；缩进和换行照原来的。
 - **命令以后不能随便改**：改一个字，Codex 就要用户重新确认。改了 `entry.rs` 的 `line` 或 `limit`，要在更新记录里写明。
 - **钥匙**（`ear.rs`）：`ear.json` 里有端口和一把每次启动都换的钥匙，只有用户能读。没有要跟随的项目，或服务没开着时，就没有这个文件。
 - **同意**（`workspace/following.rs`）：要允许读取这个智能体的对话，并且打开这个项目的跟随。项目里面的另一个项目要自己的同意。从列表移除项目，同意也一起收回。文件写成工作树里的路径，项目外面的只留名字。
 - **只用来显示。** 同一个用户的程序都能编造一步，所以不能因为它执行、同意或发送任何东西。
+- **卸载**先去掉两处条目，再删程序：Windows 上没有外面那层 `sh`，留着会每一步都报错。读不懂的文件留着，并写明是哪个。
+
+### 5.105 工位和对话里的实时状态（FR-144）
+
+- **只换最后一段**（`domain/work/desks/now.rs` 的 `follow`）：过去的仍然只看记录。记录比钩子新 2 秒以上就用记录的；说完以后，记录知道得更多（问了什么、剩几步、后台还有什么在跑），记录追上来就用记录的；同一步记录里有智能体自己写的说明，也留着。
+- **按对话编号对上**：Claude Code 的子代理在记录里叫 `对话:编号`，钩子里的 `agent_id` 带不带 `agent-` 都认；Codex 的子代理是自己的编号。这一点来自文档，还没有用真程序核对。
+- **被强行关掉的**不会说一声：记录说对话已经关了，并且 10 秒没有消息，就只看记录。
+- **“问过你，还没有下文”**（`Doing::AskedYou`）：用户在智能体的终端里答没答，两家都不说，所以不自己变灰。“已经回答了”只改内存里的状态（`Live::answered`），带上看到的时刻，之后新问的不受影响；同一步再问一次又变成等你。
+- **马上知道**：页面看得见、并且项目在跟随时，用 `GET /agents/news?after=` 等着（`engine/follow/news.rs`），有动静就重新读自己显示的内容，最多一秒一次。和 `GET /agents/requests?after=` 是同一种做法。没有用一直开着的流：浏览器对一个地址最多开 6 个连接，藏起来的窗口也会占着。消息里只有项目编号，**“页面跟着它走”以后也用它**：收到后再去问这一步是什么。
+- 每 5 秒的读取照旧，等不到消息时最多慢这么久。
+- 项目在跟随时，每个工位写“实时”或“几秒前”；小卡片里一直写。
+
+### 5.106 每个项目一个灯（FR-145，还没有画出来）
+
+`GET /agents/lamps` 一次回答全部项目，给侧边栏用。规则在 `domain/work/desks/lamp.rs`，从工位的同一份状态得出，所以两处不会说得不一样。
+
+| 灯 | 什么时候 |
+| --- | --- |
+| `waits` | 有一个在等你 |
+| `works` | 没有等你的，有一个在做或在排队 |
+| `limit` | 都没有在做，有一个额度用完了 |
+| 没有 | 其余 |
+
+- **不闪**：`since` 是不间断地做了多久，不随每一步变。一轮结束后等几秒再灭，由画灯的一方决定。
+- **额度**：恢复时间取自已有的额度查询（`plans.json`），到点就灭。不知道时，下一次有动静或过一天才灭。
+- **没打开跟随、但允许读取对话的项目**也有灯，慢几秒。只看对话文件的修改时间，10 分钟内变过的才读；每个文件的文件夹只读一次。上次亮着的接着看，因为跑一小时的测试不写记录。
+- 在别处的工作树里干活时，从它的 `.git` 文件找到所属的项目。
+- 从本程序派出的任务也会触发钩子，按对话编号合并，不算两次。
 
 ### 5.74 看得见外部的智能体（FR-110）
 
