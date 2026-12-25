@@ -105,6 +105,18 @@ test('Codex is refused, stopped, and everything is taken back', async ({ page, w
   await expect(page.getByText('No tasks yet')).toBeVisible();
 });
 
+test('a check without a command is not left out in silence', async ({ page, world }) => {
+  await start(page, world);
+  await page.getByRole('textbox', { name: 'What should be done?' }).fill('Please greet people');
+  const begins = page.getByRole('button', { name: 'Start', exact: true });
+  await expect(begins).toBeEnabled();
+  await page.getByRole('checkbox', { name: 'Run a check afterwards' }).check();
+  await expect(begins).toBeDisabled();
+  await expect(page.getByText('The check needs a command')).toBeVisible();
+  await page.getByRole('textbox', { name: /^Command/ }).fill('true');
+  await expect(begins).toBeEnabled();
+});
+
 test('works in a worktree, asks for consent first, and leaves a branch', async ({ page, world }) => {
   const repo = await start(page, world, false);
   await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();

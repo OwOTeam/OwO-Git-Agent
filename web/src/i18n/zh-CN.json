@@ -2313,6 +2313,7 @@
   "check.switch": "做完后运行检查",
   "check.command": "检查命令",
   "check.command_hint": "在任务的文件夹里运行，会执行项目里的代码。",
+  "check.missing": "还没填检查命令",
   "check.rounds": "没通过时",
   "check.times_one": "让智能体再改一次",
   "check.times": "最多让智能体再改 {{count}} 次",

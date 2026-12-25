@@ -2313,6 +2313,7 @@
   "check.switch": "Danach eine Prüfung ausführen",
   "check.command": "Befehl",
   "check.command_hint": "Läuft im Ordner der Aufgabe und führt Code des Projekts aus.",
+  "check.missing": "Für die Prüfung fehlt noch der Befehl",
   "check.rounds": "Wenn sie fehlschlägt",
   "check.times_one": "Der Agent versucht es noch einmal",
   "check.times": "Der Agent versucht es bis zu {{count}}-mal erneut",

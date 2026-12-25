@@ -47,8 +47,11 @@ export function useTasks(project: Project) {
   }, [project.id, setDraft]);
   useEffect(take, [take]);
   useHandover(project.id, take);
+  /** The check is switched on, and nobody has said which. A plan is not checked. */
+  const lacksCheck = checks && choice.permission !== 'plan' && !check.command.trim();
   const begin = () =>
     run('begin', async () => {
+      if (lacksCheck) return;
       const wanted = checks && check.command.trim() ? check : null;
       const task = await permit(project, () => api.post<Task>(base, { ...choice, text, check: wanted }));
       if (!task) return;
@@ -98,6 +101,7 @@ export function useTasks(project: Project) {
     setChecks,
     check,
     setCheck,
+    lacksCheck,
     begin,
     busy: busy !== null,
   };

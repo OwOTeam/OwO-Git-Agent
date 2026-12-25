@@ -2313,6 +2313,7 @@
   "check.switch": "Run a check afterwards",
   "check.command": "Command",
   "check.command_hint": "Runs in the folder of the task and executes code of the project.",
+  "check.missing": "The check needs a command",
   "check.rounds": "If it fails",
   "check.times_one": "The agent tries again once",
   "check.times": "The agent tries again, up to {{count}} times",

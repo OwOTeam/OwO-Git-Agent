@@ -91,10 +91,11 @@ export function NewTaskForm({ state }: { state: TasksState }) {
         </>
       )}
       <div className={names.row}>
-        <Button type="submit" kind="primary" busy={state.busy} disabled={!text.trim()}>
+        <Button type="submit" kind="primary" busy={state.busy} disabled={!text.trim() || state.lacksCheck}>
           {t('task.begin')}
         </Button>
         {all.length > 0 && <Button onClick={() => state.setWriting(false)}>{t('common.cancel')}</Button>}
+        {state.lacksCheck && <span className={names.muted}>{t('check.missing')}</span>}
       </div>
     </form>
   );
