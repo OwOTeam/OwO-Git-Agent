@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n';
+import { countOf } from '../../lib/boardSearch';
 import type { BoardState } from '../../logic/board';
 import { useCardDrop } from '../../logic/cardDrag';
 import { useKit } from '../../parts/kit';
@@ -14,21 +15,21 @@ export function Archive({ state, children }: { state: BoardState; children: Reac
   const { t } = useI18n();
   const { Disclose, names } = useKit();
   const { over, refusal, area } = useCardDrop(state, 'archived');
-  const { count, news } = state.archived;
+  const { count, total, news } = state.archived;
   const name = t('board.stage_archived');
   return (
     <section
       className="archive"
       data-over={over || undefined}
-      data-empty={!count || undefined}
+      data-empty={!total || undefined}
       data-held={state.holding || undefined}
       aria-label={name}
       {...area}
     >
-      {count > 0 ? (
+      {total > 0 ? (
         <Disclose
-          open={state.finder.active}
-          summary={[`${name} ${count}`, news > 0 && t('board.news_count', { count: news })].filter(Boolean).join(' · ')}
+          open={state.finder.active && count > 0}
+          summary={[`${name} ${countOf(state.archived)}`, news > 0 && t('board.news_count', { count: news })].filter(Boolean).join(' · ')}
         >
           {children}
         </Disclose>

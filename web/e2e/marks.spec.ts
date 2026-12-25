@@ -163,6 +163,7 @@ test('one search finds cards wherever they are', async ({ page, world, ui }) => 
   // A label on a card is the shortest way.
   await label(card(lane(page, 'Planned'), 'Paging'), '!!api').click();
   await expect(page.getByText('3 of 7 cards')).toBeVisible();
+  await expect(archive).toContainText('Archive 0/1');
   await expect(card(lane(page, 'Done'), 'User list')).toBeVisible();
   await expect(page.getByText('Export as a spreadsheet')).toHaveCount(0);
   await page.getByRole('button', { name: 'Remove “Label: api”' }).click();

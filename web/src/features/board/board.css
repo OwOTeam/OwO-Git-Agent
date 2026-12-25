@@ -79,11 +79,10 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .card-file > span { display: grid; min-width: 0; }
 .card-place { display: grid; gap: 6px; min-width: 0; }
 .card-place__row { display: flex; flex-wrap: wrap; gap: var(--p-gap); margin-top: 4px; }
-.card-kept { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
-.card-kept > svg { flex: none; }
-.card-who { display: inline-flex; gap: 4px; align-items: center; max-width: 100%; vertical-align: bottom; }
-.card-who > svg { flex: none; }
-.card-who > span { min-width: 0; overflow-wrap: anywhere; }
+/* Icons stand in the line of the text. In a flexible box, the first icon would decide where the line is. */
+.card-kept { white-space: nowrap; }
+.card-kept > svg, .card-who > svg { display: inline-block; margin-inline-end: 4px; vertical-align: -2px; }
+.card-who { overflow-wrap: anywhere; }
 .card-workers { display: grid; gap: var(--p-gap); margin: 0; padding: 0; list-style: none; }
 .card-workers > li { display: flex; flex-wrap: wrap; gap: 6px var(--p-gap); align-items: center; justify-content: space-between; }
 .card-workers__text { display: grid; flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
@@ -108,7 +107,8 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .capture { container: capture / inline-size; }
 .capture-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--p-gap); }
 .capture-line > select { width: auto; min-width: 0; }
-@container capture (max-width: 38rem) { .capture-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .capture-line > input { grid-column: 1 / -1; } .capture-line > select { width: 100%; } }
+/* Every choice can be read, so what has no room goes into the next line */
+@container capture (max-width: 38rem) { .capture-line { display: flex; flex-wrap: wrap; } .capture-line > * { flex: 1 1 auto; max-width: 100%; } .capture-line > input { flex-basis: 100%; } }
 .lane-title { display: flex; gap: 4px; align-items: center; justify-content: space-between; width: 100%; }
 .drop-target { position: relative; }
 /* Why a card cannot go there. It covers the place, so that nothing moves meanwhile */

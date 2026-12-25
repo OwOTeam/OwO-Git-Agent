@@ -2,6 +2,7 @@ import { BellDot, NotebookPen, Plus, RefreshCw, TriangleAlert } from 'lucide-rea
 import type { MouseEvent } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { countOf } from '../../lib/boardSearch';
 import type { Beside } from '../../lib/dropPlace';
 import { useBoard, type BoardState } from '../../logic/board';
 import { useCardDrop } from '../../logic/cardDrag';
@@ -203,9 +204,6 @@ function Capture({ state }: { state: BoardState }) {
 }
 
 type ColumnState = BoardState['dropped'];
-
-/** During a search, also how many there are without it. */
-const countOf = ({ count, total }: ColumnState) => (count === total ? count : `${count}/${total}`);
 
 interface ColumnProps {
   column: ColumnState;

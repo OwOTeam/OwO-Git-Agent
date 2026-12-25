@@ -191,3 +191,7 @@ export function pieces(text: string, words: string[]): { text: string; hit: bool
     .map((piece, index) => ({ text: piece, hit: index % 2 === 1 }))
     .filter((piece) => piece.text);
 }
+
+/** How many cards are in a column. During a search, also how many there are without it. */
+export const countOf = ({ count, total }: { count: number; total: number }) =>
+  count === total ? `${count}` : `${count}/${total}`;
