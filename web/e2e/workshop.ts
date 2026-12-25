@@ -198,12 +198,17 @@ export function workshop(world: World) {
 export async function desks(page: Page, world: World, language: 'de' | 'en' | 'zh-CN' = 'en') {
   const repo = workshop(world);
   await open(page, world, [repo]);
+  await showDesks(page, language);
+  return repo;
+}
+
+/** The program can have a new address after a restart, where the page remembers nothing. */
+export async function showDesks(page: Page, language: 'de' | 'en' | 'zh-CN') {
   const { projects } = await call(page, 'GET', '/projects');
   await page.evaluate((project) => localStorage.setItem(`owo-board-part:${project}`, 'desks'), projects[0].id);
   await speak(page, language);
   await openView(page, language === 'zh-CN' ? '看板' : 'Board');
   await expect(desk(page, 'Notepad 2.0')).toBeVisible();
-  return repo;
 }
 
 export const desk = (page: Page, name: string) => page.getByRole('article').filter({ has: page.getByRole('button', { name, exact: true }) });

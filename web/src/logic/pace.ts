@@ -15,6 +15,13 @@ const levels = (name: string) => JSON.parse(localStorage.getItem(name) ?? '{}') 
 /** How many rows are on the page. They say themselves what a message would say. */
 let rows = 0;
 
+interface Choice {
+  isOpen: boolean;
+  worst: number;
+}
+/** What the user chose stays when the view is changed, until it gets worse. */
+let kept: Choice | null = null;
+
 export const clock = () => Math.floor(Date.now() / 1000);
 
 /** What the words around the picture say, the same wherever it stands. */
@@ -76,14 +83,14 @@ export function usePaces() {
 
   // It opens by itself when it gets worse. Whatever the user chose holds until then.
   const worst = Math.max(0, ...places.filter(({ plan }) => plan.watched).map(({ first }) => URGENCY[first.pace.mood]));
-  const [choice, choose] = useState<{ isOpen: boolean; worst: number } | null>(null);
+  const [choice, choose] = useState(kept);
   const isOpen = choice && choice.worst >= worst ? choice.isOpen : worst > 0;
 
   useEffect(() => {
     rows++;
     return () => void rows--;
   }, []);
-  return { plans: data, places, worst, isLoud, hush, isOpen, toggle: () => choose({ isOpen: !isOpen, worst }), showUse: () => openSettings('usage') };
+  return { plans: data, places, worst, isLoud, hush, isOpen, toggle: () => choose((kept = { isOpen: !isOpen, worst })), showUse: () => openSettings('usage') };
 }
 
 export type PacesState = ReturnType<typeof usePaces>;
