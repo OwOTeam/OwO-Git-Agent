@@ -261,7 +261,7 @@ mod tests {
         let check = "(sleep 60 & echo $! > server); sleep 60";
         let server = folder.path().join("server");
         let stopped = async {
-            while std::fs::read_to_string(&server).is_ok_and(|id| id.ends_with('\n')) == false {
+            while !std::fs::read_to_string(&server).is_ok_and(|id| id.ends_with('\n')) {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
             stop.notify_one();

@@ -1,4 +1,5 @@
 //! What needs less patience than usual, or a look inside.
+#![allow(clippy::unwrap_used)]
 
 use std::sync::{Arc, Mutex};
 
