@@ -320,6 +320,8 @@
   "board.label_take": "加上“{{label}}”",
   "board.labels_known": "用过的",
   "board.labels_full": "最多 {{count}} 个标签",
+  "board.labels_taken": "“{{labels}}”是表示状态的词，不能当标签",
+  "board.labels_taken_hint": "要改状态，把卡片拖到别的栏，或者在卡片里选。",
   "board.label_on": "只看带“{{label}}”的",
   "board.label_off": "不再只看“{{label}}”",
   "board.labels_title": "标签也写进文件吗？",

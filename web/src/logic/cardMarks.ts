@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { api, ApiError } from '../api/client';
 import type { Board, Card, LabelChange, Project, Weight } from '../api/types';
 import { useI18n } from '../i18n';
-import { readCardLabel, sameLabels } from '../lib/cardLabels';
+import { MOST_LABELS, readCardLabel, sameLabel, sameLabels } from '../lib/cardLabels';
 import { announce } from '../lib/changed';
 import type { Changes } from './boardOrder';
 import { useShell } from './shell';
@@ -33,10 +33,23 @@ export function useCardMarks(project: Project, { base, board, change, undo }: Ch
     return found;
   };
 
+  /** A word such as "later" stands for a column. The program knows them all, so its answer says which labels stayed. */
+  const told = (found: Board, id: string, labels: string[]) => {
+    const kept = found.cards.find((card) => card.id === id)?.labels ?? labels;
+    const lost = labels.filter((label) => !kept.some((other) => sameLabel(other, label)));
+    if (lost.length && kept.length < MOST_LABELS) {
+      const words = lost.map((label) => readCardLabel(label).name).join(', ');
+      notify({ tone: 'attention', title: t('board.labels_taken', { labels: words }), detail: t('board.labels_taken_hint') });
+    } else if (lost.length) {
+      notify({ tone: 'attention', title: t('board.labels_full', { count: MOST_LABELS }) });
+    }
+    return found;
+  };
+
   /** For a card from a file, the user sees what would change there and can keep the file as it is. */
   const label = async (card: Card, labels: string[]): Promise<boolean> => {
     if (sameLabels(labels, card.labels)) return true;
-    const onBoard = () => change('labels', () => put(card.id, labels, null));
+    const onBoard = () => change('labels', async () => told(await put(card.id, labels, null), card.id, labels));
     if (!card.file) return onBoard();
     let plan: LabelChange;
     try {
@@ -65,7 +78,7 @@ export function useCardMarks(project: Project, { base, board, change, undo }: Ch
     });
     if (!answer) return false;
     if (answer.option === 'board') return onBoard();
-    if (!(await change('labels', () => write(card.id, labels, plan.old)))) return false;
+    if (!(await change('labels', async () => told(await write(card.id, labels, plan.old), plan.card, labels)))) return false;
     // The words of the line name the card, so it is another one now.
     const back = async () => write(plan.card, card.labels, (await preview(plan.card, card.labels)).old);
     notify({ tone: 'ok', title: t('board.labels_written', { file, line }), action: undo(back) });

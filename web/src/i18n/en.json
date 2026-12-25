@@ -320,6 +320,8 @@
   "board.label_take": "Add “{{label}}”",
   "board.labels_known": "Used before",
   "board.labels_full": "{{count}} labels are the most a card can have",
+  "board.labels_taken": "“{{labels}}” stands for a status, so it cannot be a label",
+  "board.labels_taken_hint": "To change the status, drag the card to another column or choose it in the card.",
   "board.label_on": "Show only “{{label}}”",
   "board.label_off": "No longer only “{{label}}”",
   "board.labels_title": "Write the labels into the file, too?",

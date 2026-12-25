@@ -6,7 +6,7 @@ import { expect, open, openView, speak, test, useModel, type World } from './wor
 const lane = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const card = (place: Locator, title: string) => place.getByRole('listitem').filter({ hasText: title });
 /** The label itself, not the words beside it. */
-const label = (place: Locator, name: string) => place.getByRole('button', { name, exact: true });
+const label = (place: Locator, name: string) => place.locator('button.card-label').filter({ hasText: new RegExp(`^${name}$`) });
 const titles = (place: Locator) => place.locator('.card-open');
 const find = (page: Page) => page.getByRole('combobox', { name: 'Find cards' });
 
@@ -55,13 +55,20 @@ test('labels by hand stay after the next reading, and go into a file when asked 
   await dialog.getByRole('button', { name: 'Remove “backend”' }).click();
   await check(page, `${ui}-marks-card`);
   // What is still in the field counts, too.
-  await field.fill('later');
+  await field.fill('billing');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Read again' }).click();
   await page.reload();
   await openView(page, 'Board');
   await expect(signOn.locator('.card-label')).toHaveText(['!!!customers', 'api']);
+  await expect(signOn).toContainText('+1');
+
+  // Some words stand for a column. They do not vanish without a word.
+  await signOn.locator('.card-open').click();
+  await field.fill('later');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('“later” stands for a status, so it cannot be a label')).toBeVisible();
   await expect(signOn).toContainText('+1');
 
   // For a line in a file, the change is shown first. It can stay out of the file.

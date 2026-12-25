@@ -320,6 +320,8 @@
   "board.label_take": "„{{label}}“ hinzufügen",
   "board.labels_known": "Schon verwendet",
   "board.labels_full": "Eine Karte kann höchstens {{count}} Labels haben",
+  "board.labels_taken": "„{{labels}}“ steht für einen Status und kann kein Label sein",
+  "board.labels_taken_hint": "Um den Status zu ändern, zieh die Karte in eine andere Spalte oder wähle ihn in der Karte.",
   "board.label_on": "Nur „{{label}}“ zeigen",
   "board.label_off": "Nicht mehr nur „{{label}}“ zeigen",
   "board.labels_title": "Labels auch in die Datei schreiben?",
