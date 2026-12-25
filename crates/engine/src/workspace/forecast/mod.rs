@@ -198,11 +198,12 @@ async fn try_out(git: &Git, plan: &Plan, folder: &str, look: bool) -> Result<Tri
         Plan::PushTags { names } => git.words_to_push_tags(names).await?,
         Plan::DeleteRemoteBranch { name } => git.words_to_delete(name).await?.0,
         Plan::Prune { name } => {
-            let after = git.try_fetch(&["--prune", name], &before).await?;
-            return Ok(Trial {
-                nothing: after == before,
-                rehearsal: Some(git.compare_moments(&before, &after).await?),
-            });
+            let words = ["--prune", name].map(str::to_owned);
+            return fetched(git, &words, &before).await;
+        }
+        Plan::FetchTags { names } => {
+            let words = git.words_to_fetch_tags(names).await?;
+            return fetched(git, &words, &before).await;
         }
         _ => return in_copy(git, plan, folder, publishes, &before).await,
     };
@@ -210,6 +211,14 @@ async fn try_out(git: &Git, plan: &Plan, folder: &str, look: bool) -> Result<Tri
     Ok(Trial {
         nothing: !sends,
         rehearsal: Some(git.compare_moments(&before, &after).await?),
+    })
+}
+
+async fn fetched(git: &Git, words: &[String], before: &Moment) -> Result<Trial> {
+    let after = git.try_fetch(words, before).await?;
+    Ok(Trial {
+        nothing: after == *before,
+        rehearsal: Some(git.compare_moments(before, &after).await?),
     })
 }
 

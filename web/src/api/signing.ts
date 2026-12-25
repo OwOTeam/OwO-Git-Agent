@@ -32,6 +32,23 @@ export interface TagObject {
   id: string;
 }
 
+export interface ServerTag extends TagObject {
+  commit: string;
+  /** First line of the commit. Null if the commit is not here. */
+  subject: string | null;
+}
+
+/** What is known about the tags on the server. */
+export interface ServerTags {
+  /** Null if the project has no remote. */
+  remote: string | null;
+  tags: ServerTag[];
+  /** When the server gave this answer. Null if it never did. */
+  checked_at: string | null;
+  /** Why it did not answer now. */
+  problem: { code: string; detail: string } | null;
+}
+
 export interface SigningKey {
   fingerprint: string;
   algorithm: string;

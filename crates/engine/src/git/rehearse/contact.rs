@@ -56,9 +56,8 @@ impl Git {
     }
 
     /// What fetching would bring or take away.
-    pub async fn try_fetch(&self, words: &[&str], before: &Moment) -> Result<Moment> {
-        let words: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
-        match self.fetched(&words, before).await? {
+    pub async fn try_fetch(&self, words: &[String], before: &Moment) -> Result<Moment> {
+        match self.fetched(words, before).await? {
             (after, None) => Ok(after),
             (_, Some(refused)) => Err(refused),
         }
@@ -117,6 +116,14 @@ impl Git {
             }
             after.pointers.retain(|p| p.name != name);
             if commit.bytes().any(|byte| byte != b'0') {
+                if name.starts_with("refs/tags/") {
+                    // A tag can be an object of its own, in front of the commit.
+                    if let Ok(behind) = self.resolve(commit).await
+                        && behind != commit
+                    {
+                        after.tags.insert(commit.to_owned(), behind);
+                    }
+                }
                 after.pointers.push(Pointer {
                     name: name.to_owned(),
                     commit: commit.to_owned(),

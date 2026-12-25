@@ -218,7 +218,10 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   repo.git('push', '-q', '--delete', remote, 'v1');
   repo.git('remote', 'add', 'origin', remote);
   expect((await on('post', '/tags/push', {}, { names: ['v1'] })).status).toBe(204);
-  expect((await on('get', '/tags/remote')).data).toEqual([{ name: 'v1', id: tag.id }]);
+  const there = (await on('get', '/tags/remote')).data;
+  expect(there).toMatchObject({ remote: 'origin', tags: [{ name: 'v1', id: tag.id, commit: tag.commit }], problem: null });
+  await on('post', '/tags/delete', {}, { name: 'v1' });
+  expect((await on('post', '/tags/fetch', {}, { names: ['v1'] })).status).toBe(204);
 
   await api.call('get', '/github');
   await api.call('post', '/github/login');

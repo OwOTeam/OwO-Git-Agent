@@ -1,6 +1,7 @@
-import { PenLine, Trash2, Upload } from 'lucide-react';
-import type { Project, Tag } from '../api/types';
+import { Download, PenLine, Trash2, Upload } from 'lucide-react';
+import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
+import type { TagRow } from '../lib/tagSync';
 import { useShell } from '../logic/shell';
 import { useProjectSigning } from '../logic/signing';
 import type { Tags } from '../logic/tags';
@@ -75,38 +76,39 @@ export function TagForm({ state }: { state: Tags }) {
   );
 }
 
-export function TagPlaceLabel({ state, tag }: { state: Tags; tag: Tag }) {
-  const { t } = useI18n();
-  const { Tag: Label } = useKit();
-  const place = state.place(tag);
-  if (place === 'unknown') return null;
-  return <Label tone={place === 'other' ? 'problem' : 'plain'}>{t(`tag.place_${place}`)}</Label>;
-}
-
-export function TagActions({ state, tag }: { state: Tags; tag: Tag }) {
+export function TagActions({ state, row }: { state: Tags; row: TagRow }) {
   const { t } = useI18n();
   const { Button, names } = useKit();
   const { busy } = state;
-  const place = state.place(tag);
-  const named = (action: string) => t(action, { tag: tag.name });
+  const { name, here } = row;
+  const named = (action: string) => t(action, { tag: name });
+  if (!here) {
+    return (
+      <div className={names.row}>
+        <Button icon={Download} label={named('tag.fetch_label')} busy={busy === `fetch:${name}`} onClick={() => state.bring(name)}>
+          {t('tag.fetch')}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className={names.row}>
-      {state.canSign(tag) && (
+      {state.canSign(row) && (
         <Button
           icon={PenLine}
           label={named('tag.sign_label')}
-          busy={busy === `sign:${tag.name}`}
-          onClick={() => state.signTag(tag)}
+          busy={busy === `sign:${name}`}
+          onClick={() => state.signTag(here)}
         >
           {t('tag.sign_now')}
         </Button>
       )}
-      {state.canPush && place !== 'published' && (
+      {state.canPush(row) && (
         <Button
           icon={Upload}
           label={named('tag.push_label')}
-          busy={busy === `push:${tag.name}`}
-          onClick={() => state.push(tag)}
+          busy={busy === `push:${name}`}
+          onClick={() => state.push(name)}
         >
           {t('tag.push')}
         </Button>
@@ -115,8 +117,8 @@ export function TagActions({ state, tag }: { state: Tags; tag: Tag }) {
         kind="remove"
         icon={Trash2}
         label={named('tag.delete_label')}
-        busy={busy === `delete:${tag.name}`}
-        onClick={() => state.remove(tag)}
+        busy={busy === `delete:${name}`}
+        onClick={() => state.remove(here)}
       >
         {t('tag.delete')}
       </Button>

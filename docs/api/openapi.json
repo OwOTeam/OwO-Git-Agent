@@ -4159,7 +4159,7 @@
   },
   "/projects/{id}/tags/remote": {
    "get": {
-    "summary": "Tags of the main remote",
+    "summary": "Tags of the main remote; without an answer the last one, with the reason",
     "operationId": "getProjectsIdTagsRemote",
     "parameters": [
      {
@@ -4177,10 +4177,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/TagObject"
-         }
+         "$ref": "#/components/schemas/ServerTags"
         }
        }
       }
@@ -4371,6 +4368,58 @@
           "type": "boolean"
          },
          "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/tags/fetch": {
+   "post": {
+    "summary": "Bring tags from the main remote; one that is here is never replaced",
+    "operationId": "postProjectsIdTagsFetch",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "names"
+        ],
+        "properties": {
+         "names": {
           "type": "array",
           "items": {
            "type": "string"
@@ -13663,6 +13712,91 @@
      }
     }
    },
+   "ServerTag": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "id",
+     "commit",
+     "subject"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "id": {
+      "type": "string"
+     },
+     "commit": {
+      "type": "string"
+     },
+     "subject": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "First line of the commit. Null if the commit is not here"
+     }
+    }
+   },
+   "ServerTags": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "remote",
+     "tags",
+     "checked_at",
+     "problem"
+    ],
+    "properties": {
+     "remote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Null if the project has no remote. Then nobody was asked"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ServerTag"
+      }
+     },
+     "checked_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "When the server gave this answer. Null if it never did"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "code",
+         "detail"
+        ],
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "detail": {
+          "type": "string"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why it did not answer now"
+     }
+    }
+   },
    "SigningKey": {
     "type": "object",
     "additionalProperties": false,
@@ -19589,6 +19723,28 @@
         "type": "string",
         "enum": [
          "push_tags"
+        ]
+       },
+       "names": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "names"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "fetch_tags"
         ]
        },
        "names": {

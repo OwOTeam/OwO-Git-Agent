@@ -68,7 +68,7 @@
 @media (forced-colors:active){.letter,.kind,.version,.note,.alert,.spot,.notice,.way{border:1px solid} .diff .added .t{border-inline-start:3px solid} .diff .removed .t{border-inline-start:3px double} .spot [aria-selected=true]{outline:2px solid Highlight;outline-offset:-3px}}
 
 /* 项目图标、签名和标签 */
-.top-line .tag{flex:none} .top-line .labels>.tag{flex:0 1 auto} .title .logo{align-self:center} fieldset legend{padding:0;font-weight:600} .card .logo-choices{padding-block:var(--s1)}
+.top-line.ends{flex-wrap:nowrap;align-items:start} .top-line.ends>.top-line{flex:1;min-width:0} .top-line .tag{flex:none} .top-line .labels>.tag{flex:0 1 auto} .title .logo{align-self:center} fieldset legend{padding:0;font-weight:600} .card .logo-choices{padding-block:var(--s1)}
 .composer .unsigned-hint{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2)}
 .side-b .logo{flex:none} .card.stack>h2{padding-bottom:0} .card>.card-title>h2{font-size:var(--f4);line-height:1.35} .window-h>.tag{flex:none} .card.stack>.choice+.choice{margin-top:0}
 /* 四个以上的选项在手机上放不下一行 */

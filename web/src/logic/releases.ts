@@ -8,7 +8,7 @@ import { useDiscard } from './agree';
 import type { HubProps } from './hosting';
 import { usePages } from './pages';
 import { useAction, useShell } from './shell';
-import { usePushTag } from './tags';
+import { usePushTags } from './tags';
 
 export interface ReleaseDraft {
   tag: string;
@@ -21,7 +21,7 @@ export function useReleases({ project, status }: HubProps) {
   const { t } = useI18n();
   const { confirm, notify } = useShell();
   const { busy, run } = useAction();
-  const pushTag = usePushTag(project);
+  const pushTags = usePushTags(project);
   const base = `/projects/${project.id}/github/releases`;
   const list = usePages(
     project.id,
@@ -49,7 +49,7 @@ export function useReleases({ project, status }: HubProps) {
         lines: [t('release.push_tag_text')],
         confirm: t('release.push_tag'),
       };
-      return (await pushTag(tag, about)) ? action() : null;
+      return (await pushTags([tag], about)) ? action() : null;
     }
   };
   const words = (item: ReleaseDraft | Release, isDraft: boolean) => ({

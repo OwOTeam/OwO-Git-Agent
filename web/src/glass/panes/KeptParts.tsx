@@ -151,7 +151,7 @@ export function Backups({ project, status, refresh, head }: PartProps) {
             <p className="muted">{dateTime(chosen.time)}</p>
             <div className="card stack">
               <p>{describe(chosen)}</p>
-              <p className="mono muted">{chosen.commit}</p>
+              <p className="mono prose muted">{chosen.commit}</p>
             </div>
             <div className="row">
               <Btn kind="primary" icon={History} busy={busy === 'restore'} onClick={() => restore(chosen)}>

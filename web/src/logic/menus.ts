@@ -3,6 +3,7 @@ import {
   Cherry,
   CloudOff,
   Copy,
+  Download,
   EyeOff,
   FileClock,
   FileText,
@@ -25,6 +26,7 @@ import {
 import type { Branch, ChangeKind, Commit, FileChange, Project, Stash, Status, Tag } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MenuEntry } from '../lib/menu';
+import type { TagRow } from '../lib/tagSync';
 import type { TreeRow } from '../lib/tree';
 import { canIntegrate, type useStashes } from './branches';
 import { useGit } from './git';
@@ -237,7 +239,11 @@ export function useTreeMenu(project: Project, onOpen: (path: string) => void) {
 export function useTagMenu(project: Project, status: Status, state: Tags) {
   const { t } = useI18n();
   const git = useGit(project);
-  return (tag: Tag): MenuEntry[] => [
+  const onlyThere = (name: string): MenuEntry[] => [
+    { label: t('git.copy_name'), icon: Copy, run: () => void git.copy(name) },
+    { label: t('tag.fetch'), icon: Download, run: () => void state.bring(name) },
+  ];
+  const ofTag = (row: TagRow, tag: Tag): MenuEntry[] => [
     { label: t('git.copy_name'), icon: Copy, run: () => void git.copy(tag.name) },
     {
       label: t('git.branch_from'),
@@ -246,13 +252,12 @@ export function useTagMenu(project: Project, status: Status, state: Tags) {
       run: () => void git.branchFrom(tag.name, tag.name),
     },
     null,
-    ...(state.canSign(tag) ? [{ label: t('tag.sign_now'), icon: PenLine, run: () => void state.signTag(tag) }] : []),
-    ...(state.canPush && state.place(tag) !== 'published'
-      ? [{ label: t('tag.push'), icon: Upload, run: () => void state.push(tag) }]
-      : []),
+    ...(state.canSign(row) ? [{ label: t('tag.sign_now'), icon: PenLine, run: () => void state.signTag(tag) }] : []),
+    ...(state.canPush(row) ? [{ label: t('tag.push'), icon: Upload, run: () => void state.push(tag.name) }] : []),
     null,
     { label: t('tag.delete'), icon: Trash2, danger: true, run: () => void state.remove(tag) },
   ];
+  return (row: TagRow) => (row.here ? ofTag(row, row.here) : onlyThere(row.name));
 }
 
 /** `state` is what the list of put-away changes works with. */

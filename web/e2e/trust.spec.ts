@@ -126,7 +126,7 @@ test('warns before an unsigned tag, and can sign from then on', async ({ page, w
   await page.getByRole('button', { name: 'Push v1' }).click();
   await agree(page, 'Push');
   await expect.poll(() => repo.git('ls-remote', '--tags', 'origin')).toContain('refs/tags/v1');
-  await expect(page.getByText('Pushed', { exact: true })).toBeVisible();
+  await expect(page.getByText('In sync', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign v1' })).toBeHidden();
 
   await expect(page.getByRole('checkbox', { name: 'Always sign tags from now on' })).toBeChecked();

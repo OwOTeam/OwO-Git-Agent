@@ -1,5 +1,8 @@
 //! Tags: list, create, sign, delete and push.
 
+use std::collections::HashMap;
+
+use owo_git_domain::remote_tag::{RemoteTag, parse_remote_tags};
 use owo_git_domain::signature::{TAG_FORMAT, Tag, parse_tags};
 use serde::Deserialize;
 
@@ -118,22 +121,63 @@ impl Git {
         Ok(())
     }
 
-    /// Tags the main remote already has, with their objects. In the background,
-    /// it never asks for a password.
-    pub async fn remote_tags(&self, background: bool) -> Result<Vec<(String, String)>> {
+    /// Tags the main remote already has. In the background, it never asks for a
+    /// password.
+    pub async fn remote_tags(&self, background: bool) -> Result<Vec<RemoteTag>> {
         let remote = self.default_remote().await?;
         let network = match background {
             true => Network::Background,
             false => Network::Foreground,
         };
-        let args = ["ls-remote", "--tags", "--refs", "--quiet", "--", &remote];
-        let output = self.run_network(&args, network).await?;
+        let args = ["ls-remote", "--tags", "--quiet", "--", &remote];
+        Ok(parse_remote_tags(&self.run_network(&args, network).await?))
+    }
+
+    /// The first lines of those commits that are here.
+    pub async fn subjects(&self, commits: &[&str]) -> Result<HashMap<String, String>> {
+        if commits.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let args = [
+            "log",
+            "--no-walk=unsorted",
+            "--ignore-missing",
+            "--format=%H%x1f%s",
+            "--stdin",
+        ];
+        let output = self
+            .run_with_input(&args, commits.join("\n").as_bytes())
+            .await?;
         let text = String::from_utf8_lossy(&output);
-        let tags = text.lines().filter_map(|line| {
-            let (id, name) = line.split_once('\t')?;
-            Some((name.strip_prefix("refs/tags/")?.to_owned(), id.to_owned()))
-        });
-        Ok(tags.collect())
+        let pairs = text.lines().filter_map(|line| line.split_once('\x1f'));
+        Ok(pairs
+            .map(|(id, subject)| (id.to_owned(), subject.to_owned()))
+            .collect())
+    }
+
+    /// Brings tags from the main remote. One that is here stays as it is.
+    pub async fn fetch_tags(&self, names: &[String]) -> Result<()> {
+        let words = self.words_to_fetch_tags(names).await?;
+        let mut args = vec!["fetch", "--quiet"];
+        args.extend(words.iter().map(String::as_str));
+        self.run_network(&args, Network::Foreground).await?;
+        Ok(())
+    }
+
+    /// For `git fetch`. The time of `FETCH_HEAD` says when there were news of
+    /// all branches, so it is left alone.
+    pub async fn words_to_fetch_tags(&self, names: &[String]) -> Result<Vec<String>> {
+        if names.is_empty() {
+            return Err(EngineError::code("bad_request"));
+        }
+        let options = ["--no-tags", "--no-write-fetch-head", "--"];
+        let mut words = options.map(str::to_owned).to_vec();
+        words.push(self.default_remote().await?);
+        for name in names {
+            self.check_tag_name(name).await?;
+            words.push(format!("refs/tags/{name}:refs/tags/{name}"));
+        }
+        Ok(words)
     }
 
     /// Sends tags. Without `allow_unsigned`, tags without a signature stop it:

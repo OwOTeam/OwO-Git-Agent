@@ -190,10 +190,11 @@
 | `GET /logo` | `{ candidates, path, undecided, language }` |
 | `GET /logo/picture?path` | 项目内的图片，最大 1 MB |
 | `GET`、`POST /tags` | 列表；创建 `{ name, target?, message?, sign }`，`sign` 必填 |
-| `GET /tags/remote` | 主要远程上的标签 `[{ name, id }]` |
+| `GET /tags/remote` | 主要远程上的标签 `{ remote, tags, checked_at, problem }`，`tags` 是 `[{ name, id, commit, subject }]`。没有远程时 `remote` 为 `null`，不联网；没查到时 `problem` 写明原因，`tags` 和 `checked_at` 是上次的结果，从来没查到过就是空的。`subject` 为 `null` 表示本机没有这个提交 |
 | `POST /tags/sign` | `{ name }`，换成同一提交、同一说明的签名标签 |
 | `POST /tags/delete`、`POST /tags/restore` | 删除返回 `{ name, id }`，原样传回即可恢复 |
 | `POST /tags/push` | `{ names, allow_unsigned? }`；有未签名的标签时返回 `tag_unsigned` |
+| `POST /tags/fetch` | `{ names }`，从主要远程取回标签；本机已有的同名标签不会被覆盖 |
 | `GET /signatures?ids` | 用本机密钥检查提交和标签，逗号分隔，最多 200 个 |
 | `GET /signatures/github?ids` | GitHub 的结论；没有签名或 GitHub 上没有的对象不返回 |
 

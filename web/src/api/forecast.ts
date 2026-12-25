@@ -17,7 +17,7 @@ export type Plan =
   | { does: 'reset'; commit: string; mode: string }
   | { does: 'tidy'; head: string; steps: TidyStep[] }
   | { does: 'tag'; name: string; target: string | null; message: string }
-  | { does: 'push_tags'; names: string[] }
+  | { does: 'push_tags' | 'fetch_tags'; names: string[] }
   | { does: 'commit_wiki'; place: WikiPlace; message: string }
   | { does: 'sync_wiki' };
 

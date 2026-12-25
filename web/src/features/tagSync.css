@@ -1,0 +1,19 @@
+/* Tags here and on the server */
+.tag-sum { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; justify-items: start; min-width: 0; }
+/* Without a remote the answer comes at once, and nothing should flash up before it */
+.tag-sum__wait { animation: tag-sum-wait 0s 0.5s both; }
+@keyframes tag-sum-wait { from { visibility: hidden; } }
+.tag-sum__when { display: flex; gap: 4px; align-items: center; }
+.tag-sum__problem, .tag-sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.tag-sum__parts { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+/* The words, and not their buttons, begin where everything else does */
+.tag-sum__parts:has(> button) { margin-inline-start: -8px; }
+.tag-sum__parts > button { min-height: 28px; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--p-radius-small); background: none; color: var(--p-accent-ink); font: inherit; text-align: start; cursor: pointer; }
+.tag-sum__parts > button:hover { background: var(--p-hover); }
+.tag-sum__parts > button[aria-pressed='true'] { border-color: var(--p-control); background: var(--p-pick); color: var(--p-ink); font-weight: 600; }
+@media (pointer: coarse) { .tag-sum__parts > button { min-height: 44px; } }
+.tag-sides__one { overflow-wrap: anywhere; }
+.tag-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.tag-pick__text { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-wrap: anywhere; }
+.tag-pick__name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.tag-pick__name > .labels { min-width: 0; }

@@ -20,7 +20,8 @@ import { useTags } from '../../logic/tags';
 import { useTools } from '../../logic/tools';
 import { Labels } from '../../parts/Labels';
 import { SignatureMark } from '../../features/SignatureMark';
-import { TagActions, TagForm, TagPlaceLabel } from '../../features/TagParts';
+import { TagActions, TagForm } from '../../features/TagParts';
+import { TagDifference, TagStateLabel, TagSummary } from '../../features/TagSync';
 import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
 
 interface PartProps {
@@ -189,7 +190,7 @@ function BranchRow({ branch, current, busy, canIntegrate, isSame, onSwitch, onIn
 function Tags({ project, status, refresh }: PartProps) {
   const { t, ago } = useI18n();
   const state = useTags(project, status, refresh);
-  const { tags, all } = state;
+  const { tags, rows, shown } = state;
   const menu = useMenu();
   const entries = useTagMenu(project, status, state);
   return (
@@ -198,21 +199,23 @@ function Tags({ project, status, refresh }: PartProps) {
       <TagForm state={state} />
       {tags.error && <Problem error={tags.error} onRetry={tags.reload} />}
       {tags.loading && <Loading />}
-      {tags.data?.length === 0 && <p className="hint">{t('tag.empty')}</p>}
-      <ul className="branches" aria-label={t('tag.title')} hidden={!all.length}>
-        {all.map((tag) => (
-          <li key={tag.name} onContextMenu={(event) => menu.open(event, tag.name, entries(tag))}>
+      {tags.data && !rows.length && <p className="hint">{t('tag.empty')}</p>}
+      <TagSummary state={state} />
+      <ul className="branches" aria-label={t('tag.title')} hidden={!shown.length}>
+        {shown.map((row) => (
+          <li key={row.name} onContextMenu={(event) => menu.open(event, row.name, entries(row))}>
             <div className="branches__text">
               <span className="branches__name">
-                <Labels labels={[{ kind: 'tag', name: tag.name, current: false }]} />
-                <SignatureMark checked={state.signatures.get(tag.id)} />
-                <TagPlaceLabel state={state} tag={tag} />
+                <Labels labels={[{ kind: 'tag', name: row.name, current: false }]} />
+                <TagStateLabel state={row.state} />
+                {row.here && <SignatureMark checked={state.signatures.get(row.here.id)} />}
               </span>
               <span className="muted">
-                {tag.subject} · {ago(tag.date)}
+                {row.here ? `${row.here.subject} · ${ago(row.here.date)}` : (row.there?.subject ?? t('tag.not_here'))}
               </span>
+              <TagDifference state={state} row={row} />
             </div>
-            <TagActions state={state} tag={tag} />
+            <TagActions state={state} row={row} />
           </li>
         ))}
       </ul>

@@ -65,15 +65,17 @@ impl Workspace {
     /// Files of projects that are not in the list any more. They stay until the
     /// next start, so that removing a project can be undone.
     fn forget_removed(&self) {
-        let Ok(files) = std::fs::read_dir(&self.leaks.folder) else {
-            return;
-        };
         let repos = self.repos();
-        for file in files.flatten() {
-            let name = file.file_name().to_string_lossy().into_owned();
-            let known = |id: &str| repos.iter().any(|repo| repo.id == id);
-            if name.strip_suffix(".json").is_some_and(|id| !known(id)) {
-                let _ = std::fs::remove_file(file.path());
+        for folder in [&self.leaks.folder, &self.server_tags_folder()] {
+            let Ok(files) = std::fs::read_dir(folder) else {
+                continue;
+            };
+            for file in files.flatten() {
+                let name = file.file_name().to_string_lossy().into_owned();
+                let known = |id: &str| repos.iter().any(|repo| repo.id == id);
+                if name.strip_suffix(".json").is_some_and(|id| !known(id)) {
+                    let _ = std::fs::remove_file(file.path());
+                }
             }
         }
     }
@@ -195,7 +197,7 @@ impl Workspace {
             drop(guard);
             // Without a connection, the next look asks again.
             if let Ok(tags) = tags {
-                let tags: Vec<String> = tags.into_iter().map(|(_, commit)| commit).collect();
+                let tags: Vec<String> = tags.into_iter().map(|tag| tag.commit).collect();
                 let there = git.within(&open, &tags).await?;
                 self.were_pushed(id, &remote, &|commit| there.contains(commit))?;
                 self.leaks.record(id, |record| record.tags_at = now())?;

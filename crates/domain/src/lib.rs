@@ -35,6 +35,7 @@ pub mod reflog;
 pub mod rehearsal;
 pub mod release;
 pub mod remote;
+pub mod remote_tag;
 pub mod rewriting;
 pub mod secrets;
 pub mod signature;

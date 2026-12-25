@@ -7,6 +7,7 @@ use owo_git_domain::signature::{Signature, Tag};
 use owo_git_engine::EngineError;
 use owo_git_engine::git::NewTag;
 use owo_git_engine::github::Verdict;
+use owo_git_engine::workspace::ServerTags;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -24,6 +25,7 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/tags/delete", post(delete_tag))
         .route("/projects/{id}/tags/restore", post(restore))
         .route("/projects/{id}/tags/push", post(push))
+        .route("/projects/{id}/tags/fetch", post(fetch))
         .route("/projects/{id}/signatures", get(signatures))
         .route("/projects/{id}/signatures/github", get(verdicts))
 }
@@ -44,13 +46,8 @@ async fn create(
     DONE
 }
 
-async fn remote_tags(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Value>> {
-    let tags = app.workspace.git(&id)?.remote_tags(false).await?;
-    let tags = tags.into_iter();
-    reply(
-        tags.map(|(name, id)| json!({ "name": name, "id": id }))
-            .collect(),
-    )
+async fn remote_tags(State(app): State<App>, Path(id): Path<String>) -> Reply<ServerTags> {
+    reply(app.workspace.server_tags(&id).await?)
 }
 
 /// Not in the path, because names of tags contain slashes.
@@ -124,6 +121,24 @@ async fn push(
             &body.accepted,
             seen.state(),
         )
+        .await?;
+    DONE
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FetchTags {
+    names: Vec<String>,
+}
+
+async fn fetch(
+    State(app): State<App>,
+    seen: Seen,
+    Path(id): Path<String>,
+    Json(body): Json<FetchTags>,
+) -> Done {
+    app.workspace
+        .fetch_tags(&id, &body.names, seen.state())
         .await?;
     DONE
 }

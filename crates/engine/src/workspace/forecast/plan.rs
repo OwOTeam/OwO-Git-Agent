@@ -71,6 +71,9 @@ pub enum Plan {
     PushTags {
         names: Vec<String>,
     },
+    FetchTags {
+        names: Vec<String>,
+    },
     /// On GitHub, it is sent there right away.
     CommitWiki {
         place: WikiPlace,
@@ -84,7 +87,11 @@ impl Plan {
         self.sends_only()
             || matches!(
                 self,
-                Plan::Pull | Plan::Prune { .. } | Plan::SyncWiki | Plan::CommitWiki { .. }
+                Plan::Pull
+                    | Plan::Prune { .. }
+                    | Plan::FetchTags { .. }
+                    | Plan::SyncWiki
+                    | Plan::CommitWiki { .. }
             )
     }
 
@@ -106,7 +113,7 @@ impl Plan {
             Plan::CommitWiki { .. } => Operation::Commit,
             Plan::Switch { .. } => Operation::Switch,
             Plan::Branch { .. } | Plan::DeleteBranch { .. } => Operation::Branch,
-            Plan::Prune { .. } => Operation::Fetch,
+            Plan::Prune { .. } | Plan::FetchTags { .. } => Operation::Fetch,
             Plan::Stash { .. } | Plan::Unstash { .. } => Operation::Stash,
             Plan::Pick { .. } => Operation::Pick,
             Plan::Revert { .. } => Operation::Revert,
@@ -157,6 +164,7 @@ impl Plan {
             // Tried with the remote itself.
             Plan::Push { .. }
             | Plan::PushTags { .. }
+            | Plan::FetchTags { .. }
             | Plan::DeleteRemoteBranch { .. }
             | Plan::Prune { .. } => return Err(EngineError::code("bad_request")),
         }

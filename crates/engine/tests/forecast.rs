@@ -283,6 +283,15 @@ async fn tags_branches_and_old_names_on_the_remote() {
     world.repo.git(&["push", "-q", "origin", "v1"]);
     assert!(world.look(push).await.unwrap().nothing);
 
+    let fetch = json!({ "does": "fetch_tags", "names": ["v1"] });
+    assert!(world.look(fetch.clone()).await.unwrap().nothing);
+    world.repo.git(&["tag", "-d", "v1"]);
+    let git = world.repo.engine();
+    let act = Box::pin(async { git.fetch_tags(&["v1".to_owned()]).await.unwrap() });
+    let shown = world.compare(fetch, act).await.rehearsal.unwrap();
+    assert_eq!(place(&shown.before, "tags/v1"), None);
+    assert_eq!(place(&shown.after, "tags/v1"), Some("base"));
+
     let prune = json!({ "does": "prune", "name": "origin" });
     assert!(world.look(prune.clone()).await.unwrap().nothing);
     let delete = json!({ "does": "delete_remote_branch", "name": "origin/old" });
