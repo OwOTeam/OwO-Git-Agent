@@ -12,7 +12,7 @@ use common::task_folder::{fixture, folder_of, git};
 use owo_git_domain::task::State;
 use owo_git_engine::EngineError;
 use owo_git_engine::git::Git;
-use owo_git_engine::workspace::Task;
+use owo_git_engine::workspace::{Agreed, Task};
 
 const HOLDS: &str = "task_holds_repositories";
 
@@ -188,5 +188,16 @@ async fn ignored_ones_and_submodules_do_not_stand_in_the_way() {
     other(&folder, "deps/two", false);
     let inside = Git::new(&folder).repositories_inside().await.unwrap();
     assert_eq!(inside, ["deps/one", "deps/two"]);
-    assert_eq!(all.accept(&task).await.unwrap().state, State::Accepted);
+    let own = &all.workspace;
+    let stopping = own.task_repositories(&all.id, &task.id).await.unwrap();
+    assert!(stopping.is_empty(), "{stopping:?}");
+    // Like everything that is ignored, they are named, and can be agreed to.
+    let shown = own.task_ignored(&all.id, &task.id).await.unwrap();
+    assert_eq!(shown.paths, ["deps/"]);
+    let agreed = Agreed {
+        ignored: shown.state,
+        ..Agreed::default()
+    };
+    let done = own.accept_task(&all.id, &task.id, "feat: make it", &[], &agreed);
+    assert_eq!(done.await.unwrap().state, State::Accepted);
 }

@@ -126,9 +126,13 @@ async fn ignored_files_of_a_submodule_are_named_before_they_go() {
         found.await.unwrap()
     };
     let accept = async |agreed: &[Loss]| {
+        let agreed = Agreed {
+            submodules: agreed.to_vec(),
+            ..Agreed::default()
+        };
         let done = all
             .workspace
-            .accept_task(&all.id, &task.id, "feat: make it", &[], agreed);
+            .accept_task(&all.id, &task.id, "feat: make it", &[], &agreed);
         done.await.map(|task| task.state)
     };
     let shown = losses().await;

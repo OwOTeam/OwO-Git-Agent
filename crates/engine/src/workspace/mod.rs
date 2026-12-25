@@ -94,7 +94,7 @@ pub use submodules::{
 pub use tags::{ServerTag, ServerTags, Unanswered};
 pub use takeover::{Obstacle, Outlook, Preparation};
 pub use talk::{Mention, TalkPage};
-pub use tasks::{Agreed, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
+pub use tasks::{Agreed, IgnoredFiles, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;
 pub use tools::{Caller, TOOLS, Tool, explain};
 pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, TreeSize, TreeView};

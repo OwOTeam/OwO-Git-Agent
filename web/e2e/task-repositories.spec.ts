@@ -13,9 +13,10 @@ const test = base.extend({
 });
 
 /** A task that made a file in a folder of its own and has ended its turn. */
-async function ready(page: Page, world: World) {
+async function ready(page: Page, world: World, rules = '') {
   const repo = world.repo('shop');
   repo.write('greeting.txt', 'hi\n');
+  if (rules) repo.write('.gitignore', rules);
   repo.commit('feat: start');
   await open(page, world, [repo]);
   const { projects } = await call(page, 'GET', '/projects');
@@ -124,13 +125,69 @@ test('work in a submodule is not lost with the folder of a task', async ({ page,
   await check(page, `${ui}-task-submodule-accept`);
   inside('push', '-q', 'origin', 'HEAD:refs/heads/mine');
   await wait.getByRole('button', { name: 'Pushed, go on' }).click();
-  const ignored = page.getByRole('dialog', { name: 'Ignored files in submodules are deleted, too' });
-  await expect(ignored.getByRole('listitem')).toHaveText([`${place}: ignored files: .env`]);
+  const ignored = page.getByRole('dialog', { name: 'Ignored files are deleted, too' });
+  await expect(ignored.getByRole('list', { name: folder }).getByRole('listitem')).toHaveText(['icons: ignored files: .env']);
   await check(page, `${ui}-task-submodule-ignored`);
   await ignored.getByRole('button', { name: 'Not needed, go on' }).click();
   const last = page.getByRole('dialog', { name: 'Accept the result?' });
   await last.getByRole('textbox').fill('feat: make something');
   await last.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByText(`The result is on ${branch}`)).toBeVisible();
+  expect(existsSync(folder)).toBe(false);
+});
+
+/** Pictures of a question on a phone and on a large screen. */
+async function look(page: Page, name: string) {
+  for (const [width, height] of [[320, 640], [1360, 860]] as const) {
+    await page.setViewportSize({ width, height });
+    await check(page, `${name}-${width}`);
+  }
+}
+
+test('ignored files are named before a result is accepted, and again if there are more', async ({ page, world, ui }) => {
+  const { repo, folder, branch } = await ready(page, world, '.env\n*.log\nnode_modules\n');
+  mkdirSync(join(folder, 'node_modules/x'), { recursive: true });
+  writeFileSync(join(folder, 'node_modules/x/index.js'), '1\n');
+  writeFileSync(join(folder, '.env'), 'KEY=1\n');
+  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  const question = page.getByRole('dialog', { name: 'Ignored files are deleted, too' });
+  await expect(question.getByRole('list', { name: folder }).getByRole('listitem')).toHaveText(['.env']);
+  await expect(question).toContainText('in no backup');
+  await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await question.getByRole('button', { name: 'Not needed, go on' }).click();
+  const last = page.getByRole('dialog', { name: 'Accept the result?' });
+  await last.getByRole('textbox').fill('feat: make something');
+  // While the message is written, more of them appear.
+  for (let at = 10; at < 32; at += 1) writeFileSync(join(folder, `${at}.log`), '1\n');
+  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(question.getByRole('listitem')).toHaveCount(21);
+  await expect(question.getByRole('listitem').last()).toHaveText('3 more');
+  expect(existsSync(join(folder, '.env'))).toBe(true);
+  await look(page, `${ui}-task-ignored-accept`);
+  await question.getByRole('button', { name: 'Not needed, go on' }).click();
+  // What was entered is still there.
+  await expect(last.getByRole('textbox')).toHaveValue('feat: make something');
+  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.getByText(`The result is on ${branch}`)).toBeVisible();
+  expect(existsSync(folder)).toBe(false);
+  expect(repo.git('ls-tree', '-r', '--name-only', branch)).toBe('.gitignore\ngreeting.txt\nmade.txt');
+});
+
+test('ignored files are named before a task is taken back, and again if there are more', async ({ page, world, ui }) => {
+  const { folder } = await ready(page, world, '.env\n*.pdf\n');
+  writeFileSync(join(folder, '.env'), 'KEY=1\n');
+  await page.getByRole('button', { name: 'Take back' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Take back everything this task did?' });
+  const lost = dialog.getByRole('list', { name: /^Ignored files .*not in the backup/ });
+  await expect(lost.getByRole('listitem')).toHaveText(['.env']);
+  await expect(dialog.getByRole('list', { name: '1 changed file' })).toContainText('made.txt');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  writeFileSync(join(folder, 'report.pdf'), '1\n');
+  await dialog.getByRole('button', { name: 'Take back' }).click();
+  await expect(lost.getByRole('listitem')).toHaveText(['.env', 'report.pdf']);
+  expect(existsSync(join(folder, '.env'))).toBe(true);
+  await look(page, `${ui}-task-ignored-discard`);
+  await dialog.getByRole('button', { name: 'Take back' }).click();
+  await expect(page.getByText('Everything is as before the task')).toBeVisible();
   expect(existsSync(folder)).toBe(false);
 });

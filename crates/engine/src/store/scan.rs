@@ -6,6 +6,11 @@ const MAX_FOUND: usize = 500;
 /// Folders that hold generated or downloaded files.
 pub(super) const SKIPPED: [&str; 6] = ["node_modules", "target", "vendor", "dist", "build", "venv"];
 
+/// Whether a folder with this name can be made again, as far as names tell.
+pub(crate) fn is_generated(name: &str) -> bool {
+    SKIPPED.contains(&name)
+}
+
 /// Searches a few levels deep. A repository is not searched any further, so
 /// submodules and vendored sources do not show up as projects.
 pub fn scan_for_repositories(root: &Path, depth: usize) -> Vec<PathBuf> {

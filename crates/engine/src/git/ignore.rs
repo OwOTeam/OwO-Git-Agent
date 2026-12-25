@@ -103,6 +103,14 @@ impl Git {
         Ok(Ignored { paths, more })
     }
 
+    /// The same without a limit, and without folders that are empty.
+    pub async fn ignored_files(&self) -> Result<Vec<String>> {
+        let mut args = IGNORED.to_vec();
+        args.push("--no-empty-directory");
+        let output = self.run(&args).await?;
+        Ok(parse_ignored(&String::from_utf8_lossy(&output)))
+    }
+
     /// What is directly in a folder and ignored.
     pub async fn ignored_in(&self, folder: &str, limit: usize) -> Result<Ignored> {
         let folder = folder.trim_end_matches('/');
