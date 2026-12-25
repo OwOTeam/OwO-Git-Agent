@@ -207,6 +207,11 @@ pub(super) const CODES: &[Code] = &[
         "The project does not allow agents yet",
     ),
     code(
+        30_932,
+        "task_cut_off",
+        "The program was closed while the agent worked",
+    ),
+    code(
         30_307,
         "ai_sensitive_file",
         "The file may contain secrets and is not sent",

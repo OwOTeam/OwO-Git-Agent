@@ -183,6 +183,7 @@ impl Live {
                 command,
                 rehearsal: Box::new(rehearsal),
                 allowed: None,
+                unanswered: false,
             });
             task.state = State::Asking;
         })?;

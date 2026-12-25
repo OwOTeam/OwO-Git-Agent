@@ -31,7 +31,7 @@ function Asked({ assistant }: { assistant: Assistant }) {
     return (
       <RehearsalView
         key={id}
-        step={{ ...question, id, allowed: null }}
+        step={{ ...question, id, allowed: null, unanswered: false }}
         agent={t('looked.ai')}
         busy={deciding && `${id} ${deciding !== 'no'}`}
         onAnswer={(allow) => void decide(allow ? 'once' : 'no')}

@@ -282,6 +282,18 @@ test('the task on screen stays there when another one has news', async ({ page, 
   await expect(page.getByRole('alert').getByRole('button', { name: 'Allow' })).toBeVisible();
 });
 
+test('says that the program was closed, and not that the user refused', async ({ page, world }) => {
+  await start(page, world);
+  await begin(page, 'Please greet people', 'Claude Code', 'Ask me');
+  await expect(page.getByRole('alert').filter({ hasText: 'Claude Code asks for permission' })).toBeVisible();
+  await page.goto(await world.startAgain());
+  await openView(page, 'Tasks');
+  await page.getByRole('button', { name: /Please greet people/ }).first().click();
+  await expect(page.getByText('The task ended before you answered:')).toBeVisible();
+  await expect(page.getByText('OwO! Git Agent was closed or restarted')).toBeVisible();
+  await expect(page.getByText('Refused:')).toHaveCount(0);
+});
+
 test('says at once when Claude Code cannot reach its model', async ({ page, world }) => {
   await start(page, world);
   await begin(page, 'offline', 'Claude Code', 'Automatic');

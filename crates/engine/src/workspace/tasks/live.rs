@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::task::{
-    Check, Outcome, Permission, State, Step, finish, settle, without_folder,
+    Check, Outcome, Permission, State, Step, cut_off, finish, settle, without_folder,
 };
 use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
@@ -110,7 +110,7 @@ impl Live {
         };
         if task.state.is_active() {
             task.state = State::Stopped;
-            settle(&mut task.steps);
+            cut_off(&mut task.steps);
         }
         Ok(Some(Live {
             file,
@@ -233,6 +233,7 @@ impl Live {
                 name: name.to_owned(),
                 about: self.short(about),
                 allowed: None,
+                unanswered: false,
             });
             task.state = State::Asking;
         })

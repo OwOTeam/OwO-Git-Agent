@@ -192,6 +192,14 @@ export class World {
     });
   }
 
+  /** As after an update. Its data stays. */
+  async startAgain() {
+    this.service!.removeAllListeners('exit');
+    this.service!.kill();
+    if (!(await this.endsWithin(20_000))) throw new Error('the service does not end');
+    return this.start();
+  }
+
   /** Whether the service ends by itself within this time. */
   async endsWithin(milliseconds: number) {
     const service = this.service!;

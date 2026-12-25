@@ -131,6 +131,33 @@ async fn asks_before_it_writes_and_goes_on_later() {
 }
 
 #[tokio::test]
+async fn an_open_question_is_not_refused_when_the_program_ends() {
+    let all = fixture().await;
+    let task = all.begin(new("write a file")).await;
+    all.until(&task.id, State::Asking).await;
+    // Killed: only the file is left.
+    let later = open(all.home.path()).task(&all.id, &task.id).unwrap();
+    // Closed: it still has time to write it down.
+    all.workspace.stop_all_tasks();
+    let closed = all.until(&task.id, State::Stopped).await;
+    for task in [later, closed] {
+        assert_eq!(task.state, State::Stopped);
+        let [.., question, reason] = &task.steps[..] else {
+            panic!("{:?}", task.steps);
+        };
+        assert!(matches!(
+            question,
+            Step::Request {
+                allowed: Some(false),
+                unanswered: true,
+                ..
+            }
+        ));
+        assert!(matches!(reason, Step::Problem { code, .. } if code == "task_cut_off"));
+    }
+}
+
+#[tokio::test]
 async fn a_refusal_reaches_the_agent() {
     let all = fixture().await;
     let task = all.begin(new("write")).await;

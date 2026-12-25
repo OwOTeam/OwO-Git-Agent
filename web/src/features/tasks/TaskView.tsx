@@ -104,10 +104,11 @@ function Step({ step, task, control, last }: { step: TaskStep; task: Task; contr
       );
     case 'request': {
       const open = step.allowed === null;
+      const title = open ? 'task.asks' : step.allowed ? 'task.allowed' : step.unanswered ? 'task.unanswered' : 'task.refused';
       return (
         <div className="task__request" role={open ? 'alert' : undefined}>
           <p>
-            <strong>{t(open ? 'task.asks' : step.allowed ? 'task.allowed' : 'task.refused', { agent: AGENT_NAMES[task.agent] })}</strong>{' '}
+            <strong>{t(title, { agent: AGENT_NAMES[task.agent] })}</strong>{' '}
             <span className={names.muted}>{name(step.name, t)}</span>
           </p>
           <pre className={names.raw}>{step.about}</pre>

@@ -15,6 +15,8 @@ interface Props {
     /** Null if the user does not want to see it. */
     rehearsal: Rehearsal | null;
     allowed: boolean | null;
+    /** It ended before the user decided. */
+    unanswered: boolean;
   };
   agent: string;
   busy: string | null;
@@ -27,7 +29,7 @@ export function RehearsalView({ step, agent, busy, onAnswer }: Props) {
   const { Button, Disclose, names } = useKit();
   const { rehearsal, allowed, operation, command } = step;
   const open = allowed === null;
-  const title = t(open ? 'rehearse.wants' : allowed ? 'rehearse.done' : 'rehearse.refused', {
+  const title = t(open ? 'rehearse.wants' : allowed ? 'rehearse.done' : step.unanswered ? 'rehearse.unanswered' : 'rehearse.refused', {
     agent,
     operation: t(`operation_kind.${operation}`),
   });

@@ -104,6 +104,9 @@ pub enum Step {
         name: String,
         about: String,
         allowed: Option<bool>,
+        /// The task ended first, so it was not the user who refused.
+        #[serde(default)]
+        unanswered: bool,
     },
     /// A change with Git, shown before it happens.
     Git {
@@ -112,6 +115,8 @@ pub enum Step {
         command: String,
         rehearsal: Box<Rehearsal>,
         allowed: Option<bool>,
+        #[serde(default)]
+        unanswered: bool,
     },
     /// The check of the project, after the agent said that it is done.
     Check {
@@ -161,12 +166,32 @@ pub fn settle(steps: &mut [Step]) {
             {
                 *outcome = Outcome::Failed;
             }
-            Step::Request { allowed, .. } | Step::Git { allowed, .. } if allowed.is_none() => {
+            Step::Request {
+                allowed,
+                unanswered,
+                ..
+            }
+            | Step::Git {
+                allowed,
+                unanswered,
+                ..
+            } if allowed.is_none() => {
                 *allowed = Some(false);
+                *unanswered = true;
             }
             _ => {}
         }
     }
+}
+
+/// The program was closed while the agent worked. The course says so, because
+/// otherwise it looks as if the user had stopped it.
+pub fn cut_off(steps: &mut Vec<Step>) {
+    settle(steps);
+    steps.push(Step::Problem {
+        code: "task_cut_off".to_owned(),
+        detail: String::new(),
+    });
 }
 
 /// What the agent hears when the check failed. The output comes from programs
@@ -278,17 +303,20 @@ mod tests {
                 name: "Write".to_owned(),
                 about: "x.txt".to_owned(),
                 allowed: None,
+                unanswered: false,
             },
         ];
-        settle(&mut steps);
+        cut_off(&mut steps);
         assert_eq!(outcome(&steps[0]), Some(Outcome::Failed));
         assert!(matches!(
             steps[1],
             Step::Request {
                 allowed: Some(false),
+                unanswered: true,
                 ..
             }
         ));
+        assert!(matches!(&steps[2], Step::Problem { code, .. } if code == "task_cut_off"));
     }
 
     #[test]

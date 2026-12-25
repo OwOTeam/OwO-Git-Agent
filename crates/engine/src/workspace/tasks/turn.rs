@@ -151,7 +151,7 @@ impl Workspace {
         }
         // The service is stopping, or the wire broke.
         let _ = live.change(|task| {
-            owo_git_domain::task::settle(&mut task.steps);
+            owo_git_domain::task::cut_off(&mut task.steps);
             task.state = State::Stopped;
         });
     }

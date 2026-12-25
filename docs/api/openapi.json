@@ -17440,7 +17440,8 @@
        "id",
        "name",
        "about",
-       "allowed"
+       "allowed",
+       "unanswered"
       ],
       "properties": {
        "kind": {
@@ -17464,6 +17465,10 @@
          "null"
         ],
         "description": "Null until it is answered"
+       },
+       "unanswered": {
+        "type": "boolean",
+        "description": "The task ended first, so nobody refused"
        }
       }
      },
@@ -17476,7 +17481,8 @@
        "operation",
        "command",
        "rehearsal",
-       "allowed"
+       "allowed",
+       "unanswered"
       ],
       "properties": {
        "kind": {
@@ -17503,6 +17509,10 @@
          "null"
         ],
         "description": "Null until it is answered"
+       },
+       "unanswered": {
+        "type": "boolean",
+        "description": "The task ended first, so nobody refused"
        }
       }
      },

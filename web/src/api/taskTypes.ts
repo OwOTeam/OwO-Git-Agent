@@ -37,8 +37,8 @@ export interface NewTask {
 export type TaskStep =
   | { kind: 'user' | 'agent'; text: string }
   | { kind: 'tool'; id: string; name: string; about: string; outcome: 'running' | 'done' | 'failed' | 'refused' }
-  | { kind: 'request'; id: string; name: string; about: string; allowed: boolean | null }
-  | { kind: 'git'; id: string; operation: GitOperation; command: string; rehearsal: Rehearsal; allowed: boolean | null }
+  | { kind: 'request'; id: string; name: string; about: string; allowed: boolean | null; unanswered: boolean }
+  | { kind: 'git'; id: string; operation: GitOperation; command: string; rehearsal: Rehearsal; allowed: boolean | null; unanswered: boolean }
   | { kind: 'check'; command: string; output: string; outcome: 'running' | 'done' | 'failed' | 'refused' }
   | { kind: 'problem'; code: string; detail: string };
 
