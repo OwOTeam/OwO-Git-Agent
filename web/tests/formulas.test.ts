@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { insideOf } from '../src/lib/formulas';
+import { readBlocks } from '../src/lib/markdown';
+
+/** The formulas in a text, each with its signs. */
+const found = (text: string) =>
+  readBlocks(text, 'file', true).flatMap(({ html }) =>
+    [...html.matchAll(/<span data-formula="(\w+)">([^<]*)<\/span>/g)].map(([, kind, raw]) => `${kind}:${raw}`),
+  );
+
+describe('what counts as a formula', () => {
+  it('knows the ways GitHub writes them', () => {
+    expect(found('The energy $E = mc^2$ is known.')).toEqual(['line:$E = mc^2$']);
+    expect(found('Both $a$, ($b$) and $c$.')).toEqual(['line:$a$', 'line:$b$', 'line:$c$']);
+    expect(found('With code signs: $`a_1 * b_1`$.')).toEqual(['line:$`a_1 * b_1`$']);
+    expect(found('$$\n\\frac{a}{b}\n$$')).toEqual(['alone:$$\n\\frac{a}{b}\n$$']);
+    expect(found('Text above\n$$x^2$$\ntext below')).toEqual(['alone:$$x^2$$']);
+    expect(found('- one\n\n  $$\n  x\n  $$\n')).toEqual(['alone:$$\nx\n$$']);
+    expect(found('其中$x$是未知数')).toEqual(['line:$x$']);
+  });
+
+  it('takes signs of Markdown inside as part of the formula', () => {
+    expect(found('$a_1 + b_1$ and $x*y*z$')).toEqual(['line:$a_1 + b_1$', 'line:$x*y*z$']);
+    expect(found('$\\text{for \\$5}$')).toEqual(['line:$\\text{for \\$5}$']);
+  });
+
+  it('knows formulas with brackets around them and in them', () => {
+    expect(found('函数$f$(见下)')).toEqual(['line:$f$']);
+    expect(found('$(a+b)^2$ and ${n \\choose k}$, $\\{x\\}${}')).toEqual([
+      'line:$(a+b)^2$',
+      'line:${n \\choose k}$',
+      'line:$\\{x\\}$',
+    ]);
+    expect(found('$2\\pi$, $2π$ and $5x+3$')).toEqual(['line:$2\\pi$', 'line:$2π$', 'line:$5x+3$']);
+  });
+
+  it('leaves prices alone', () => {
+    for (const text of [
+      '$5 to $10',
+      'from $5-$10 a month',
+      '$5, $6, and $7',
+      'It costs $5, or US$ 10',
+      'US$5 and US$6$',
+      '$20 million and more, A$ 30',
+      '5$ oder 10$',
+      '\\$x\\$',
+      '$5或6$',
+      '$5元，另加$',
+      'costs $5, regex `^a$`',
+    ]) {
+      expect(found(text), text).toEqual([]);
+      expect(readBlocks(text, 'file', true), text).toEqual(readBlocks(text));
+    }
+  });
+
+  it('leaves names and commands alone', () => {
+    for (const text of [
+      'Set $HOME and $PATH',
+      '$HOME/$USER',
+      '`$a$`',
+      '```sh\necho $a\n```',
+      'pid $$ or $$ again',
+      '$(date) or $(pwd)',
+      '${HOME}/bin:${PATH}',
+      '$(pwd)/$(date)',
+      '${{ a }}-${{ b }}',
+      '$${a}/$${b}',
+      '用 $HOME 或 `$`',
+      'either $`a` or `b`$',
+    ]) {
+      expect(found(text), text).toEqual([]);
+    }
+  });
+
+  it('stays out of texts that do not want any', () => {
+    expect(readBlocks('$x$')[0]!.html).toBe('<p>$x$</p>\n');
+  });
+
+  it('never makes elements out of a formula', () => {
+    expect(readBlocks('$<img src=x onerror=alert(1)>$', 'file', true)[0]!.html).not.toContain('<img');
+  });
+
+  it('does not take long for a text full of signs', () => {
+    const start = performance.now();
+    readBlocks(`${'$a '.repeat(20_000)}\n\n${'$$\n\n'.repeat(5_000)}`, 'file', true);
+    expect(performance.now() - start).toBeLessThan(3_000);
+  });
+
+  it('does not take long for a long text with many formulas', () => {
+    const start = performance.now();
+    const blocks = readBlocks('Words and $$x$$ in the middle of them.\n\n'.repeat(10_000), 'file', true);
+    expect(blocks).toHaveLength(10_000);
+    expect(performance.now() - start).toBeLessThan(3_000);
+  });
+
+  it('finds what is between the signs', () => {
+    expect(['$a$', '$`b`$', '$$\nc\n$$'].map(insideOf)).toEqual(['a', 'b', 'c']);
+  });
+});

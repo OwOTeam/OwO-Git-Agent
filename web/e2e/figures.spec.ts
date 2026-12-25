@@ -245,3 +245,88 @@ test('a text cannot run anything, fetch anything or stop the page', async ({ pag
   expect([...asked, ...outsiders]).toEqual([]);
   server.close();
 });
+
+test('a wide diagram shrinks as long as one can read it, then it is moved', async ({ page, world, ui }) => {
+  await show(page, world, `# Plan\n\n${block('mermaid', FLOW)}`);
+  const sight = page.locator('.figure .sight');
+  for (const width of [1800, 1360, 320]) {
+    await page.setViewportSize({ width, height: 860 });
+    if (ui === 'glass' && width < 1024) await page.getByRole('button', { name: /notes\.md$/ }).first().click();
+    await page.mouse.move(0, 0);
+    await sight.scrollIntoViewIfNeeded();
+    await settled(page);
+    const { full, shown, place } = await sight.evaluate((area) => {
+      const image = area.querySelector('img')!;
+      return { full: image.naturalWidth, shown: image.getBoundingClientRect().width, place: area.clientWidth };
+    });
+    // Its letters are 14 pixels high, and 11 are enough.
+    expect(Math.abs(shown - Math.max((full * 11) / 14, Math.min(full, place)))).toBeLessThan(2);
+    if (shown > place + 1) await expect(sight).toHaveAttribute('data-after');
+    else await expect(sight).not.toHaveAttribute('data-after');
+    await check(page, `${ui}-figures-wide-${width}`);
+  }
+  // At its end there is nothing more to the right, but something to the left.
+  await sight.evaluate((area) => area.scrollTo(area.scrollWidth, 0));
+  await expect(sight).toHaveAttribute('data-before');
+  await expect(sight).not.toHaveAttribute('data-after');
+});
+
+test('the areas of a sequence can be read in the dark', async ({ page, world, ui }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const areas = `sequenceDiagram
+  box rgb(200,240,255) Team
+  participant A
+  participant B
+  end
+  rect rgb(191, 223, 255)
+  A->>B: On light blue
+  end
+  rect rgba(255, 255, 0, .4)
+  B-->>A: On yellow
+  end`;
+  await show(page, world, `# Plan\n\n${block('mermaid', areas)}`);
+  await expect(picture(page, /On light blue/)).toBeVisible();
+  await check(page, `${ui}-figures-areas-dark`);
+});
+
+test('formulas that stand for a million parts do not stop the page', async ({ page, world }) => {
+  const parts = `\\def\\a{${'x+'.repeat(20)}}`;
+  const many = Array.from({ length: 200 }, (_, at) => `$${parts}${'\\a'.repeat(28)}${at}$`).join(' and ');
+  await show(page, world, `Before $${parts}${'\\a'.repeat(500)} x$ after.\n\n${many}\n`);
+  await page.evaluate(() => {
+    const seen = window as unknown as { longest: number };
+    seen.longest = 0;
+    let last = performance.now();
+    const look = () => {
+      const now = performance.now();
+      seen.longest = Math.max(seen.longest, now - last);
+      last = now;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await expect(page.getByText('This formula is too large to be shown.')).toBeVisible();
+  await expect(page.getByText('There are too many formulas on this page.')).toHaveCount(1, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Source', exact: true }).click();
+  await expect(page.locator('math')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { longest: number }).longest)).toBeLessThan(3_000);
+});
+
+test('offers to reload the window if the part that draws is gone', async ({ page, world, ui }) => {
+  // So it is after an update: the files have other names by then.
+  const drawing = /(formula|diagram)Worker/;
+  await page.route(drawing, (route) => route.abort());
+  await show(page, world, `The sum is $a + b$ and $c$.\n\n${block('mermaid', FLOW)}`);
+  const figure = page.locator('.figure');
+  await expect(figure.getByRole('button', { name: 'Reload the window' })).toBeVisible({ timeout: 20_000 });
+  await expect(figure.locator('pre')).toContainText('A[Start]');
+  await expect(page.getByText('$a + b$')).toBeVisible();
+  // Said once, however many formulas there are.
+  const message = page.locator('.toast, .notice').filter({ hasText: 'The part that shows formulas did not load.' });
+  await expect(message).toHaveCount(1);
+  await check(page, `${ui}-figures-missing`);
+  await page.unroute(drawing);
+  await message.getByRole('button', { name: 'Reload the window' }).click();
+  await expect(page.locator('math')).toHaveCount(2);
+  await expect(picture(page, /Start/)).toBeVisible();
+});

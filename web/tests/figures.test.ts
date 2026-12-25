@@ -1,98 +1,36 @@
+import { composite, contrastRatio, parseColor } from '@mermaid-js/core/theme';
 import { describe, expect, it, vi } from 'vitest';
 import { mix, themeFor, toHex, type Look } from '../src/lib/figures/colours';
 import { drawDiagram, type Sketch } from '../src/lib/figures/diagram';
 import { drawer } from '../src/lib/figures/drawer';
 import type { Flaw } from '../src/lib/figures/flaw';
-import { readFormula } from '../src/lib/figures/formula';
+import { readFormula, type Formula } from '../src/lib/figures/formula';
 import { clean, type Piece } from '../src/lib/figures/mathml';
-import { insideOf } from '../src/lib/formulas';
-import { readBlocks } from '../src/lib/markdown';
-
-/** The formulas in a text, each with its signs. */
-const found = (text: string) =>
-  readBlocks(text, 'file', true).flatMap(({ html }) =>
-    [...html.matchAll(/<span data-formula="(\w+)">([^<]*)<\/span>/g)].map(([, kind, raw]) => `${kind}:${raw}`),
-  );
-
-describe('what counts as a formula', () => {
-  it('knows the ways GitHub writes them', () => {
-    expect(found('The energy $E = mc^2$ is known.')).toEqual(['line:$E = mc^2$']);
-    expect(found('Both $a$, ($b$) and $c$.')).toEqual(['line:$a$', 'line:$b$', 'line:$c$']);
-    expect(found('With code signs: $`a_1 * b_1`$.')).toEqual(['line:$`a_1 * b_1`$']);
-    expect(found('$$\n\\frac{a}{b}\n$$')).toEqual(['alone:$$\n\\frac{a}{b}\n$$']);
-    expect(found('Text above\n$$x^2$$\ntext below')).toEqual(['alone:$$x^2$$']);
-    expect(found('- one\n\n  $$\n  x\n  $$\n')).toEqual(['alone:$$\nx\n$$']);
-    expect(found('其中$x$是未知数')).toEqual(['line:$x$']);
-  });
-
-  it('takes signs of Markdown inside as part of the formula', () => {
-    expect(found('$a_1 + b_1$ and $x*y*z$')).toEqual(['line:$a_1 + b_1$', 'line:$x*y*z$']);
-    expect(found('$\\text{for \\$5}$')).toEqual(['line:$\\text{for \\$5}$']);
-  });
-
-  it('leaves prices alone', () => {
-    for (const text of [
-      '$5 to $10',
-      'from $5-$10 a month',
-      '$5, $6, and $7',
-      'It costs $5, or US$ 10',
-      'US$5 and US$6$',
-      '$20 million and more, A$ 30',
-      '5$ oder 10$',
-      '\\$x\\$',
-    ]) {
-      expect(found(text), text).toEqual([]);
-      expect(readBlocks(text, 'file', true), text).toEqual(readBlocks(text));
-    }
-  });
-
-  it('leaves names and commands alone', () => {
-    for (const text of ['Set $HOME and $PATH', '$HOME/$USER', '`$a$`', '```sh\necho $a$\n```', 'pid $$ or $$ again', '$(date) or $(pwd)']) {
-      expect(found(text), text).toEqual([]);
-    }
-  });
-
-  it('stays out of texts that do not want any', () => {
-    expect(readBlocks('$x$')[0]!.html).toBe('<p>$x$</p>\n');
-  });
-
-  it('never makes elements out of a formula', () => {
-    expect(readBlocks('$<img src=x onerror=alert(1)>$', 'file', true)[0]!.html).not.toContain('<img');
-  });
-
-  it('does not take long for a text full of signs', () => {
-    const start = performance.now();
-    readBlocks(`${'$a '.repeat(20_000)}\n\n${'$$\n\n'.repeat(5_000)}`, 'file', true);
-    expect(performance.now() - start).toBeLessThan(3_000);
-  });
-
-  it('finds what is between the signs', () => {
-    expect(['$a$', '$`b`$', '$$\nc\n$$'].map(insideOf)).toEqual(['a', 'b', 'c']);
-  });
-});
+import { turns } from '../src/lib/figures/turns';
 
 const every = (piece: Piece | string): Piece[] => (typeof piece === 'string' ? [] : [piece, ...piece.children.flatMap(every)]);
 const wordsOf = (piece: Piece | string): string => (typeof piece === 'string' ? piece : piece.children.map(wordsOf).join(''));
 const read = (text: string, alone = false) => readFormula({ text, alone });
+const pieceOf = (text: string, alone = false) => (read(text, alone) as Formula).piece;
 
 describe('formulas', () => {
   it('become elements for mathematics', () => {
-    const piece = read('\\frac{a}{b}', true) as Piece;
+    const piece = pieceOf('\\frac{a}{b}', true);
     expect(piece.tag).toBe('math');
     expect(every(piece).map(({ tag }) => tag)).toContain('mfrac');
     expect(wordsOf(piece)).toBe('ab');
     // An element of the page in between would end the formula there.
-    expect(every(read('x^2 + \\sqrt{y} = \\sum_i i') as Piece).map(({ tag }) => tag)).not.toContain('span');
+    expect(every(pieceOf('x^2 + \\sqrt{y} = \\sum_i i')).map(({ tag }) => tag)).not.toContain('span');
   });
 
   it('keep the colours and lines they need', () => {
-    const styles = every(read('\\color{red} x \\begin{array}{l|r} a & b \\end{array}') as Piece).flatMap(({ style }) => style);
+    const styles = every(pieceOf('\\color{red} x \\begin{array}{l|r} a & b \\end{array}')).flatMap(({ style }) => style);
     expect(styles).toContainEqual(['color', '#ff0000']);
     expect(styles.map(([name]) => name)).toContain('border-right');
   });
 
   it('draw bars in the colour of the text', () => {
-    expect(every(read('\\rule{1em}{2pt}') as Piece).flatMap(({ attributes }) => attributes)).toContainEqual(['mathbackground', 'currentcolor']);
+    expect(every(pieceOf('\\rule{1em}{2pt}')).flatMap(({ attributes }) => attributes)).toContainEqual(['mathbackground', 'currentcolor']);
   });
 
   it('say where the mistake is', () => {
@@ -103,6 +41,17 @@ describe('formulas', () => {
   it('do not run for ever', () => {
     expect(read('\\def\\a{\\a\\a}\\a')).toEqual({ reason: 'large' });
     expect(read('{'.repeat(20_000) + '}'.repeat(20_000))).toEqual({ reason: 'large' });
+  });
+
+  it('are not larger than the page can bear', () => {
+    // Short to write, and half a minute of standstill to show.
+    expect(read(`\\def\\a{${'x+'.repeat(200)}}${'\\a'.repeat(500)}`)).toEqual({ reason: 'large' });
+    // Few elements, but every box measures the ones in it again.
+    expect(read(`${'\\fbox{$'.repeat(200)}x${'$}'.repeat(200)}`)).toEqual({ reason: 'large' });
+    // What people write stays far below.
+    const row = Array.from({ length: 12 }, (_, at) => `a_{${at}}`).join(' & ');
+    expect(read(`\\begin{pmatrix}${Array(12).fill(row).join('\\\\')}\\end{pmatrix}`, true)).toHaveProperty('piece');
+    expect(read(`${'1+\\frac{1}{'.repeat(12)}x${'}'.repeat(12)}`, true)).toHaveProperty('piece');
   });
 
   it('refuse links, pictures and styles of the author', () => {
@@ -121,9 +70,9 @@ describe('formulas', () => {
   });
 
   it('keep words as words', () => {
-    const words = wordsOf(read('\\text{<img src=x onerror=alert(1)>}') as Piece);
+    const words = wordsOf(pieceOf('\\text{<img src=x onerror=alert(1)>}'));
     expect(words.replaceAll('\u00a0', ' ')).toBe('<img src=x onerror=alert(1)>');
-    expect(every(read('x \\label{root}', true) as Piece).flatMap(({ attributes }) => attributes.map(([name]) => name))).not.toContain('id');
+    expect(every(pieceOf('x \\label{root}', true)).flatMap(({ attributes }) => attributes.map(([name]) => name))).not.toContain('id');
   });
 
   it('let nothing through that is not known', () => {
@@ -184,6 +133,42 @@ describe('diagrams', () => {
     expect(await draw(`flowchart TD\n${many(300, (at) => `subgraph s${at}`)}\na-->b\n${many(300, () => 'end')}`)).toEqual({ reason: 'large' });
   });
 
+  it('keep words readable on the areas of a sequence', async () => {
+    const text = `sequenceDiagram
+      box rgb(200,240,255) Team
+      participant A
+      end
+      box Navy Others
+      participant B
+      end
+      rect rgb(191, 223, 255)
+      A->>B: Hello
+      rect rgba(255, 255, 0, .6)
+      B->>A: Hi
+      end
+      end
+      rect hsl(240, 60%, 20%)
+      A->>B: Bye
+      end`;
+    for (const now of [look, { ...look, ink: '#f5f5f7', muted: '#bcbfc9', ground: '#2f323b' }]) {
+      const { svg } = (await drawDiagram({ text, look: now })) as Sketch;
+      const [ink, muted, ground] = [now.ink, now.muted, now.ground].map((colour) => parseColor(colour)!);
+      const areas = [...svg.matchAll(/<rect class="rect"[^>]* fill="([^"]*)"/g)].map(([, fill]) => composite(parseColor(fill!)!, ground!));
+      expect(areas).toHaveLength(5);
+      for (const area of areas) {
+        expect(contrastRatio(ink!, area)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(muted!, area)).toBeGreaterThanOrEqual(3);
+      }
+    }
+    // What can be read anyway stays as it was written.
+    expect(((await draw(text)) as Sketch).svg).toContain('fill="rgb(191, 223, 255)"');
+  });
+
+  it('say how small their letters are', async () => {
+    expect(await draw('flowchart LR\n A --> B')).toMatchObject({ letters: 14 });
+    expect(await draw('gantt\n dateFormat YYYY-MM-DD\n section One\n Done :a1, 2026-01-01, 5d')).toMatchObject({ letters: 10 });
+  });
+
   it('read and mix colours', () => {
     expect(toHex('rgb(18, 52, 86)')).toBe('#123456');
     expect(toHex('color(srgb 1 0.5 0 / 0.5)')).toBe('#ff8000');
@@ -233,6 +218,15 @@ describe('drawing in the background', () => {
     expect(dropped).toEqual(['A']);
   });
 
+  it('shows the same thing as often as somebody wants', async () => {
+    const { draw, never } = setUp();
+    const results = Array.from({ length: 20_000 }, () => draw('a', never));
+    Fake.all[0]!.say('ready');
+    Fake.all[0]!.say({ text: 'A' });
+    expect(new Set(await Promise.all(results))).toEqual(new Set([{ text: 'A' }]));
+    expect(Fake.all[0]!.jobs).toEqual(['a']);
+  });
+
   it('stops what never ends, and goes on with the next', async () => {
     const { draw, known, never } = setUp();
     const [endless, next] = [draw('endless', never), draw('next', never)];
@@ -268,5 +262,41 @@ describe('drawing in the background', () => {
     Fake.all[0]!.say('ready');
     Fake.all[0]!.say({ text: 'A' });
     expect(Fake.all[0]!.jobs).toEqual(['a']);
+  });
+});
+
+describe('work for the window itself', () => {
+  it('is spread over several pictures of the page', () => {
+    const frames: (() => void)[] = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run));
+    const next = () => {
+      frames.splice(0).forEach((run) => run());
+      vi.runAllTimers();
+    };
+    const inTurns = turns(100);
+    const { signal } = new AbortController();
+    const gone = new AbortController();
+    const done: string[] = [];
+    // What is small is there at once.
+    inTurns(60, signal, () => done.push('a'));
+    inTurns(60, signal, () => done.push('b'));
+    inTurns(60, signal, () => done.push('c'));
+    inTurns(5_000, gone.signal, () => done.push('gone'));
+    inTurns(60, signal, () => done.push('d'));
+    inTurns(5_000, signal, () => done.push('large'));
+    inTurns(1, signal, () => done.push('last'));
+    expect(done).toEqual(['a', 'b']);
+    gone.abort();
+    next();
+    expect(done).toEqual(['a', 'b', 'c', 'd']);
+    next();
+    next();
+    expect(done).toEqual(['a', 'b', 'c', 'd', 'large', 'last']);
+    next();
+    expect(frames).toEqual([]);
+    inTurns(1, signal, () => done.push('at once'));
+    expect(done.at(-1)).toBe('at once');
+    vi.unstubAllGlobals();
   });
 });
