@@ -57,6 +57,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     /// Stands for a program that runs on Windows.
+    #[allow(clippy::unwrap_used)]
     fn lock(folder: &Path, locked: bool) {
         let mode = if locked { 0o555 } else { 0o755 };
         std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)).unwrap();
