@@ -159,7 +159,7 @@ pub fn lookup(text: &str, board: &Board, talks: &[Talk]) -> Vec<Hit> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Ask;
+    use super::super::{Ask, Course};
     use super::*;
 
     fn board(cards: &[(&str, Stage)]) -> Board {
@@ -198,6 +198,7 @@ mod tests {
             }],
             offers: Vec::new(),
             updated_at: "2026-12-05".to_owned(),
+            course: Course::default(),
         };
         let board = board(&[("暗色主题", Stage::Done)]);
         let hits = lookup(

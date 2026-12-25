@@ -20,6 +20,7 @@ import { FindCards } from '../../features/board/FindCards';
 import { CardProgress, PaperChoice } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
+import { TrashButton } from '../../features/board/Trash';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { CardPanel } from './CardPanel';
@@ -106,6 +107,7 @@ function Head({ state }: { state: BoardState }) {
         </span>
         <ReadFrom state={state.sources} />
         <PaperChoice state={state} />
+        <TrashButton state={state} />
         <BoardHelp />
       </div>
       {board.above && (

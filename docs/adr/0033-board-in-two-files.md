@@ -15,7 +15,7 @@
 - **两个文件对不上时，以第一个为准**。旧版本移动过的卡片，用它放下的位置；它删掉的卡片，第二个文件里的那一条不用。其余新内容仍然有效。
 - **先写第二个文件，再写第一个**。中途断电时，最多是第二个文件里多出用不到的内容。
 
-规则在 `domain/board/rest.rs`，读写在 `workspace/board_files.rs`。`tests/board_files.rs` 里抄了一份 0.1.0 的类型，不跟着改，用它读新版本写出的文件。
+规则在 `domain/board/rest.rs`，读写在 `workspace/board/files.rs`。`tests/board_files.rs` 里抄了一份 0.1.0 的类型，不跟着改，用它读新版本写出的文件。
 
 ## 后果
 

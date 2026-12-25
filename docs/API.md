@@ -321,9 +321,11 @@
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup`、`/mentions` 和 `/labels/preview` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order }`，卡片按 `order.rule` 排好。
+除 `/lookup`、`/mentions`、`/labels/preview` 和 `/trash` 下的两个 `POST` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash }`，卡片按 `order.rule` 排好。
 
 `labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
+
+`trash` 是分拣出去的对话：`[{ agent, talk, title, opening, cause, newer?, at, bytes }]`。`cause` 是 `limit`、`login`、`failed`、`interrupted`、`command`、`unanswered` 或 `copy`；只有 `copy` 带 `newer`，它是取代这个对话的编号。
 
 | 方法与路径 | 内容 |
 | --- | --- |
@@ -339,6 +341,9 @@
 | `PUT /cards/{card}/weight` | `{ weight }`，0 到 3，`null` 表示按标记算 |
 | `PUT /cards/{card}/place` | `{ stage, unsorted?, before?, after? }`，放进一栏，并排在另一张卡片的上面或下面。带 `before` 或 `after` 时，看板从此按用户的顺序显示 |
 | `PUT /order` | `{ rule, mine? }`，选排序规则；带 `mine` 时换掉用户自己的顺序 |
+| `PUT /trash` | `{ talks, back }`，把垃圾桶里的对话放回看板，以后不再自动收走；`back` 为假时重新按规则判断 |
+| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, refused, files_stay }]`。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`failed`，可以删时为 `null`。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
+| `POST /trash/delete` | `{ talks: [{ talk, bytes }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，和现在的对不上就不删 |
 | `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
 | `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |
 | `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话 |

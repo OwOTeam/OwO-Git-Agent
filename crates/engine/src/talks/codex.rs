@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use owo_git_domain::board::trash::{Cause, Course};
 use owo_git_domain::board::{Agent, Ask, Step, Talk};
+use owo_git_domain::diff::fingerprint;
 use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
 use serde_json::Value;
@@ -66,6 +68,9 @@ struct Payload {
     name: Option<String>,
     arguments: Option<String>,
     last_agent_message: Option<String>,
+    /// Of a tool, the same in a copy of the conversation.
+    call_id: Option<String>,
+    codex_error_info: Value,
 }
 
 fn is_useful(line: &str) -> bool {
@@ -75,6 +80,12 @@ fn is_useful(line: &str) -> bool {
         "\"role\":\"assistant\"",
         "\"task_complete\"",
         "\"update_plan\"",
+        // Results of tools are called `…_output` and can be huge.
+        "\"type\":\"function_call\"",
+        "\"type\":\"custom_tool_call\"",
+        "\"type\":\"local_shell_call\"",
+        "\"type\":\"turn_aborted\"",
+        "\"type\":\"error\"",
     ]
     .iter()
     .any(|sign| line.contains(sign))
@@ -131,6 +142,7 @@ struct Reader {
     /// The latest words of the agent, in case the turn ends without them.
     words: String,
     updated_at: String,
+    course: Course,
 }
 
 impl Reader {
@@ -146,6 +158,13 @@ impl Reader {
             }
             return;
         }
+        let is_call = payload
+            .kind
+            .as_deref()
+            .is_some_and(|kind| kind.ends_with("_call"));
+        self.course
+            .answers
+            .extend(payload.call_id.clone().filter(|_| is_call));
         match (payload.kind.as_deref(), payload.role.as_deref()) {
             (Some("message"), Some("user")) => {
                 if let Some(text) = request(&text_of(&payload.content)) {
@@ -157,7 +176,21 @@ impl Reader {
                     });
                 }
             }
-            (Some("message"), Some("assistant")) => self.words = text_of(&payload.content),
+            (Some("message"), Some("assistant")) => {
+                self.words = text_of(&payload.content);
+                if !self.words.trim().is_empty() {
+                    let sign = fingerprint(self.words.as_bytes());
+                    self.course.answers.insert(sign);
+                }
+            }
+            (Some("turn_aborted"), _) => self.course.trouble = Some(Cause::Interrupted),
+            (Some("error"), _) => {
+                self.course.trouble = Some(match payload.codex_error_info.as_str() {
+                    Some("usage_limit_exceeded") => Cause::Limit,
+                    Some("unauthorized") => Cause::Login,
+                    _ => Cause::Failed,
+                });
+            }
             (Some("task_complete"), _) => {
                 if let Some(last) = self.requests.last_mut() {
                     let words = std::mem::take(&mut self.words);
@@ -181,6 +214,7 @@ impl Reader {
             requests: self.requests,
             offers: Vec::new(),
             updated_at: self.updated_at,
+            course: self.course,
         })
     }
 }

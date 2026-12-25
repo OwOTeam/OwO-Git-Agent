@@ -5,7 +5,8 @@
 //! them into the saved board without undoing what the user changed, [`lookup`]
 //! recognises what was there before, and [`summary`] lets a model tidy up.
 //! [`rest`] keeps the file readable for version 0.1.0. [`labels`] and [`order`]
-//! are what the user decides about the cards.
+//! are what the user decides about the cards. [`trash`] keeps conversations
+//! away that came to nothing.
 
 mod advice;
 pub mod find;
@@ -27,13 +28,15 @@ pub mod shelf;
 pub mod summary;
 pub mod title;
 pub mod transcript;
+pub mod trash;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
 use labels::LabelEdit;
 use order::{Rule, Suggestion};
+use trash::{Course, Trashed};
 
 /// The program a conversation was held with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -54,6 +57,7 @@ pub struct Talk {
     pub requests: Vec<Ask>,
     pub offers: Vec<Offer>,
     pub updated_at: String,
+    pub course: Course,
 }
 
 impl Talk {
@@ -65,7 +69,7 @@ impl Talk {
     /// How the conversation begins, if possible in the user's own words.
     pub fn opening(&self) -> &str {
         let first = self.own_requests().next().or(self.requests.first());
-        first.map_or("", |ask| &ask.text)
+        first.map_or(&self.course.command, |ask| &ask.text)
     }
 }
 
@@ -345,6 +349,12 @@ pub struct BoardMore {
     pub mine: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suggested: Option<Suggestion>,
+    /// Conversations that came to nothing, as the last scan saw them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trash: Vec<Trashed>,
+    /// Conversations the user took out of the trash. They stay out.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub put_back: BTreeSet<String>,
 }
 
 /// A file the board can read, and whether it does.

@@ -9,6 +9,7 @@ import { AGENTS } from '../../logic/agents';
 import type { BoardState } from '../../logic/board';
 import { placeName } from '../../logic/cardWords';
 import { useKit } from '../../parts/kit';
+import { FoundInTrash } from './Trash';
 import './board.css';
 
 const PLACES: string[] = ['unsorted', ...STAGES, 'archived', 'dropped'];
@@ -156,6 +157,7 @@ export function FindCards({ state }: { state: BoardState }) {
       <p className={`finder__count ${names.muted}`} role="status">
         {finder.reading ? t('board.find_reading') : found && t('board.found', { count: found.size, all: board!.cards.length })}
       </p>
+      <FoundInTrash state={state} />
       {found?.size === 0 && !finder.reading && (
         <Empty icon={SearchX} title={t('board.find_none')}>
           <p className={names.muted}>{t('board.find_none_text')}</p>

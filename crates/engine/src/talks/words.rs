@@ -7,6 +7,10 @@ pub(super) enum Words {
     /// When a conversation gets too long, Claude Code goes on with a summary
     /// that it wrote itself.
     Summary(String),
+    /// A command of the program, such as `/model`.
+    Command(String),
+    /// The user stopped the agent.
+    Interruption,
     Nothing,
 }
 
@@ -14,18 +18,27 @@ pub(super) enum Words {
 /// own summaries.
 pub(super) fn claude(text: &str, is_summary: bool) -> Words {
     // MATCHED: what Claude Code itself writes. Never translate these.
-    const WRITTEN: &[&str] = &[
-        "Base directory for this skill:",
-        "[Request interrupted by user",
-    ];
-    if WRITTEN.iter().any(|start| text.starts_with(start)) {
+    const SKILL: &str = "Base directory for this skill:";
+    const STOPPED: &str = "[Request interrupted by user";
+    if text.starts_with(SKILL) {
         return Words::Nothing;
+    }
+    if text.starts_with(STOPPED) {
+        return Words::Interruption;
     }
     match own_words(text) {
         Some(text) if is_summary => Words::Summary(text),
         Some(text) => Words::User(text),
-        None => Words::Nothing,
+        None => command(text).map_or(Words::Nothing, Words::Command),
     }
+}
+
+/// The name of a command that was typed instead of a request.
+fn command(text: &str) -> Option<String> {
+    let (_, rest) = text.split_once("<command-name>")?;
+    let (name, _) = rest.split_once("</command-name>")?;
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 /// Removes what programs put into a request: notes, tags and hidden comments.
@@ -77,13 +90,23 @@ mod tests {
         let user = |text: &str| Words::User(text.to_owned());
         assert_eq!(claude("fix it", false), user("fix it"));
         assert_eq!(claude("so far", true), Words::Summary("so far".into()));
-        for written in [
-            "[Request interrupted by user]",
-            "[Request interrupted by user for tool use]",
-            "Base directory for this skill: /x",
-            "<command-name>/clear</command-name>",
+        for (written, words) in [
+            ("[Request interrupted by user]", Words::Interruption),
+            (
+                "[Request interrupted by user for tool use]",
+                Words::Interruption,
+            ),
+            ("Base directory for this skill: /x", Words::Nothing),
+            (
+                "<command-message>clear</command-message>\n<command-name>/clear</command-name>",
+                Words::Command("/clear".to_owned()),
+            ),
+            (
+                "<local-command-stdout>x</local-command-stdout>",
+                Words::Nothing,
+            ),
         ] {
-            assert_eq!(claude(written, false), Words::Nothing);
+            assert_eq!(claude(written, false), words);
         }
         // The user may write about it, too.
         let quoted = "Why does it say [Request interrupted by user]?";

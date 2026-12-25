@@ -149,7 +149,7 @@ pub(super) fn source(talk: &Talk, at: &str, quote: &str) -> Source {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Agent, Ask, Offer, Step};
+    use super::super::{Agent, Ask, Course, Offer, Step};
     use super::*;
 
     fn ask(at: &str, text: &str, reply: &str) -> Ask {
@@ -169,6 +169,7 @@ mod tests {
             title: title.to_owned(),
             updated_at: requests.last().unwrap_or(&ask("01", "", "")).at.clone(),
             requests,
+            course: Course::default(),
             offers: Vec::new(),
         }
     }

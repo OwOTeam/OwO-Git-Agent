@@ -12,6 +12,7 @@ use owo_git_domain::board::lookup::{Hit, Shown, lookup};
 use owo_git_domain::board::order::Rule;
 use owo_git_domain::board::question::question;
 use owo_git_domain::board::summary::SummaryReply;
+use owo_git_domain::board::trash::Trashed;
 use owo_git_domain::board::{Board, Listed, Overview};
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
@@ -21,7 +22,6 @@ use owo_git_domain::usage::Feature;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::board_files::{read_board, write_board};
 use super::papers::read_papers;
 use super::{Workspace, lock};
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
@@ -29,6 +29,12 @@ use crate::error::{EngineError, Result};
 use crate::git::LogQuery;
 use crate::store::Home;
 use crate::talks::Library;
+
+mod files;
+mod trash;
+
+use files::{read_board, write_board};
+pub use trash::{RemovedTalks, SeenTalk};
 
 /// Open work without news for this long is resting.
 const RESTING_AFTER: i64 = 3 * 86_400;
@@ -64,6 +70,8 @@ pub struct BoardView {
     /// Plans and to-do lists in the project.
     pub files: Vec<Listed>,
     pub order: OrderView,
+    /// Conversations that came to nothing.
+    pub trash: Vec<Trashed>,
 }
 
 /// How the cards are sorted, with all that is needed to go back to it.
@@ -97,6 +105,7 @@ impl BoardView {
             talks: board.talks,
             overview: board.overview.clone(),
             files: board.shelf.clone(),
+            trash: board.more.trash.clone(),
             order: OrderView {
                 rule: board.more.order,
                 mine: board.more.mine.clone(),
@@ -121,18 +130,19 @@ impl Workspace {
         above: Option<bool>,
         files: Option<BTreeMap<String, bool>>,
     ) -> Result<BoardView> {
-        let board = self.load_board(id)?;
-        let (mut folder, mut choices) = (board.above, board.files);
-        let known = choices.clone();
+        let mut board = self.load_board(id)?;
+        let known = board.files.clone();
+        let mut choices = known.clone();
         choices.extend(files.unwrap_or_default());
-        folder.wanted = above.or(folder.wanted);
+        board.above.wanted = above.or(board.above.wanted);
         // Until somebody agrees or refuses, conversations stay out of it.
         let settings = self.settings();
         let decided = settings.read_claude.is_some() || settings.read_codex.is_some();
-        let talks = match decided {
-            true => self.talks(id, &mut folder).await?,
-            false => Vec::new(),
+        let (talks, trash) = match decided {
+            true => self.sorted_talks(id, &mut board).await?,
+            false => (Vec::new(), board.more.trash.clone()),
         };
+        let folder = board.above;
         let query = LogQuery {
             limit: COMMITS,
             all: true,
@@ -155,6 +165,7 @@ impl Workspace {
         let mut findings = find(&talks, &context);
         tracing::info!(
             talks = talks.len(),
+            trash = trash.len(),
             open = findings.open.len(),
             settled = findings.settled.len(),
             files = papers.len(),
@@ -165,6 +176,7 @@ impl Workspace {
             board.above = folder;
             board.files = choices;
             board.shelf = shelf;
+            board.more.trash = trash;
             board.merge(findings, decided.then_some(talks.len()), &rfc3339(seconds));
             Ok(())
         })
@@ -173,7 +185,7 @@ impl Workspace {
     /// Earlier cards and requests that resemble `text`.
     pub async fn look_up(&self, id: &str, text: &str) -> Result<Vec<Hit>> {
         let mut board = self.load_board(id)?;
-        let talks = self.talks(id, &mut board.above).await?;
+        let talks = self.sorted_talks(id, &mut board).await?.0;
         Ok(lookup(text, &board, &talks))
     }
 
@@ -189,7 +201,7 @@ impl Workspace {
         let model = self.model_for(&repo).await?;
         self.scan_board(id, None, None).await?;
         let mut board = self.load_board(id)?;
-        let talks = self.talks(id, &mut board.above).await?;
+        let talks = self.sorted_talks(id, &mut board).await?.0;
         let mut asked = question(language, &repo.name, &talks, &board, SUMMARY_CHARS);
         if asked.talks.is_empty() {
             return Err(EngineError::code("no_conversations"));

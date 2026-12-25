@@ -1,11 +1,14 @@
 //! Reads the conversations that coding agents keep on this computer.
 //!
-//! Nothing is ever written there. The files of a project can have hundreds of
+//! Nothing is ever written there. [`removal`] deletes conversations if the user
+//! asks for it, and is the only part that changes something. The files of a project can have hundreds of
 //! megabytes, nearly all of it output of tools, so the readers skip what the
 //! board does not need and remember every file until it changes.
 
 mod claude;
 mod codex;
+mod lines;
+mod removal;
 mod tasks;
 mod transcript;
 mod words;
@@ -24,6 +27,8 @@ use serde::Serialize;
 
 use crate::error::{EngineError, Result};
 use crate::store::Home;
+
+pub use removal::{Refusal, Removal, STILL_GOING};
 
 /// Files that are read at the same time.
 const PARALLEL_FILES: usize = 6;

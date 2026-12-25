@@ -3,7 +3,6 @@
 
 mod assistant;
 mod board;
-mod board_files;
 mod branch_rules;
 mod cards;
 mod chatgpt;
@@ -53,7 +52,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use owo_git_domain::model::{RepoEntry, Settings};
 use serde::Serialize;
 
-pub use board::{BoardView, OrderView};
+pub use board::{BoardView, OrderView, RemovedTalks, SeenTalk};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
 pub use chatgpt::ChatGptView;
 pub use chats::{Answered, Chat, ChatSummary};

@@ -176,6 +176,7 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use super::super::question::question;
+    use super::super::trash::Course;
     use super::super::{Agent, Ask, Findings, Talk};
     use super::*;
     use crate::model::Language;
@@ -194,6 +195,7 @@ mod tests {
             }],
             offers: Vec::new(),
             updated_at: day.to_owned(),
+            course: Course::default(),
         }
     }
 

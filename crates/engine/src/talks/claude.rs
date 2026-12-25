@@ -3,10 +3,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use owo_git_domain::board::trash::{Cause, Course};
 use owo_git_domain::board::{Agent, Ask, Offer, Talk};
-use serde::Deserialize;
 use serde_json::Value;
 
+use super::lines::{Content, Line, Message, is_useful};
 use super::tasks::TaskList;
 use super::words::{self, Words};
 use super::{Entry, Place, each_line, entry, may_belong, open};
@@ -54,78 +55,6 @@ fn folder_name(folder: &Path) -> String {
     name.take(NAME_CHARS).collect()
 }
 
-/// The parts of a line the board needs. Everything else is skipped.
-#[derive(Deserialize)]
-struct Line {
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    timestamp: String,
-    #[serde(default)]
-    cwd: Option<PathBuf>,
-    #[serde(default, rename = "isSidechain")]
-    side: bool,
-    #[serde(default, rename = "isMeta")]
-    meta: bool,
-    #[serde(default, rename = "isCompactSummary")]
-    compact: bool,
-    #[serde(default)]
-    origin: Value,
-    #[serde(default)]
-    message: Option<Message>,
-    #[serde(default, rename = "customTitle")]
-    custom_title: Option<String>,
-    #[serde(default, rename = "aiTitle")]
-    ai_title: Option<String>,
-    #[serde(default)]
-    summary: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Message {
-    #[serde(default)]
-    content: Content,
-    #[serde(default)]
-    stop_reason: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Content {
-    Text(String),
-    Blocks(Vec<Block>),
-}
-
-impl Default for Content {
-    fn default() -> Self {
-        Content::Blocks(Vec::new())
-    }
-}
-
-#[derive(Deserialize)]
-struct Block {
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    text: Option<String>,
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    input: Option<Value>,
-}
-
-/// Whether a line can be of interest, without parsing it: copies of requests
-/// alone can be most of a file.
-fn is_useful(line: &str) -> bool {
-    match line.strip_prefix("{\"type\":\"") {
-        Some(rest) => matches!(
-            rest.split('"').next(),
-            Some("user" | "assistant" | "custom-title" | "ai-title" | "summary")
-        ),
-        None => !line.contains("\"type\":\"tool_result\""),
-    }
-}
-
 pub fn read(path: &Path, wanted: &[Place]) -> io::Result<(PathBuf, Option<Talk>)> {
     let mut reader = Reader::default();
     each_line(open(path)?, |line| {
@@ -151,10 +80,12 @@ struct Reader {
     /// Task list of the running request.
     tasks: TaskList,
     updated_at: String,
+    course: Course,
 }
 
 impl Reader {
     fn take(&mut self, line: Line) {
+        let trouble = line.trouble();
         if let Some(title) = line.custom_title {
             self.custom_title = title;
         }
@@ -165,7 +96,7 @@ impl Reader {
             return;
         }
         if self.folder.is_none() {
-            self.folder = line.cwd;
+            self.folder.clone_from(&line.cwd);
         }
         let Some(message) = line.message else {
             return;
@@ -180,7 +111,14 @@ impl Reader {
                     self.request(message.content, line.timestamp, line.compact);
                 }
             }
-            "assistant" => self.answer(message, &line.timestamp),
+            "assistant" => {
+                if line.failed || message.is_synthetic() {
+                    self.course.trouble = Some(trouble);
+                } else {
+                    self.course.answers.extend(message.sign());
+                }
+                self.answer(message, &line.timestamp);
+            }
             _ => {}
         }
     }
@@ -197,6 +135,16 @@ impl Reader {
             Words::User(text) => (text, false),
             // Later on, the work on the last request just continues.
             Words::Summary(text) if self.requests.is_empty() => (text, true),
+            Words::Command(name) => {
+                if self.course.command.is_empty() {
+                    self.course.command = name;
+                }
+                return;
+            }
+            Words::Interruption => {
+                self.course.trouble = Some(Cause::Interrupted);
+                return;
+            }
             _ => return,
         };
         self.keep_steps(false);
@@ -276,13 +224,15 @@ impl Reader {
         } else {
             self.custom_title
         };
-        (!self.requests.is_empty()).then(|| Talk {
+        let is_empty = self.requests.is_empty() && self.course.command.is_empty();
+        (!is_empty).then(|| Talk {
             agent: Agent::Claude,
             id: id.to_owned(),
             title,
             requests: self.requests,
             offers: self.offers,
             updated_at: self.updated_at,
+            course: self.course,
         })
     }
 }

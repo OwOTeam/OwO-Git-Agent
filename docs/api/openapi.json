@@ -5874,6 +5874,206 @@
     }
    }
   },
+  "/projects/{id}/board/trash": {
+   "put": {
+    "summary": "Put conversations back on the board",
+    "operationId": "putProjectsIdBoardTrash",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "talks",
+         "back"
+        ],
+        "properties": {
+         "talks": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids of conversations in the trash"
+         },
+         "back": {
+          "type": "boolean",
+          "description": "False lets the rules decide again"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/trash/preview": {
+   "post": {
+    "summary": "What deleting these conversations would do",
+    "operationId": "postProjectsIdBoardTrashPreview",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "talks"
+        ],
+        "properties": {
+         "talks": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids of conversations in the trash"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Removal"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/trash/delete": {
+   "post": {
+    "summary": "Delete conversations for good",
+    "operationId": "postProjectsIdBoardTrashDelete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "talks"
+        ],
+        "properties": {
+         "talks": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "talk",
+            "bytes"
+           ],
+           "properties": {
+            "talk": {
+             "type": "string"
+            },
+            "bytes": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "As the preview said. If it is different now, the conversation stays"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "board",
+          "talks"
+         ],
+         "properties": {
+          "board": {
+           "$ref": "#/components/schemas/Board"
+          },
+          "talks": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Removal"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/mentions": {
    "get": {
     "summary": "Cards whose conversations contain all of the words",
@@ -17089,7 +17289,8 @@
      "overview",
      "above",
      "files",
-     "order"
+     "order",
+     "trash"
     ],
     "properties": {
      "cards": {
@@ -17215,6 +17416,108 @@
         "description": "When a model proposed an order"
        }
       }
+     },
+     "trash": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TrashedTalk"
+      },
+      "description": "Conversations that came to nothing, newest first"
+     }
+    }
+   },
+   "TrashedTalk": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agent",
+     "talk",
+     "title",
+     "opening",
+     "cause",
+     "at",
+     "bytes"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "talk": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "opening": {
+      "type": "string",
+      "description": "How it begins"
+     },
+     "cause": {
+      "type": "string",
+      "enum": [
+       "limit",
+       "login",
+       "failed",
+       "interrupted",
+       "command",
+       "unanswered",
+       "copy"
+      ]
+     },
+     "newer": {
+      "type": "string",
+      "description": "The conversation that took its place, only for a copy"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Of the conversation itself"
+     }
+    }
+   },
+   "Removal": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "talk",
+     "bytes",
+     "refused",
+     "files_stay"
+    ],
+    "properties": {
+     "talk": {
+      "type": "string"
+     },
+     "bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Of everything that goes"
+     },
+     "refused": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "running",
+       "wanted",
+       "changed",
+       "failed",
+       null
+      ],
+      "description": "Why it stays"
+     },
+     "files_stay": {
+      "type": "boolean",
+      "description": "Attached files stay, because another conversation uses them"
      }
     }
    },

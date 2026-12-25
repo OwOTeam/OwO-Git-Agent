@@ -88,8 +88,15 @@ impl Workspace {
             below: false,
         };
         let more = library.talks(&[place], &others, &allowed).await?;
-        above.talks = more.len();
-        above.used = above.wanted.unwrap_or(talks.is_empty() && product);
+        // A command alone is no reason for or against a folder.
+        let real = |talks: &[Talk]| {
+            talks
+                .iter()
+                .filter(|talk| !talk.requests.is_empty())
+                .count()
+        };
+        above.talks = real(&more);
+        above.used = above.wanted.unwrap_or(real(&talks) == 0 && product);
         if above.used {
             talks.extend(more);
         }

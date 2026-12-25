@@ -76,6 +76,32 @@ export interface Board {
   files: { path: string; used: boolean }[];
   /** `mine` holds the ids in the order of the user. */
   order: { rule: BoardRule; mine: string[]; suggested_at: string | null };
+  /** Conversations that came to nothing, newest first. */
+  trash: Trashed[];
+}
+
+/** A conversation that has no card, because nobody answered it or a newer copy has everything. */
+export interface Trashed {
+  agent: Agent;
+  talk: string;
+  title: string;
+  /** How it begins. */
+  opening: string;
+  cause: 'limit' | 'login' | 'failed' | 'interrupted' | 'command' | 'unanswered' | 'copy';
+  /** Id of the conversation that took its place. */
+  newer?: string;
+  at: string;
+  bytes: number;
+}
+
+/** What deleting a conversation does, or did. */
+export interface Removal {
+  talk: string;
+  bytes: number;
+  /** Why it stays. */
+  refused: 'running' | 'wanted' | 'changed' | 'failed' | null;
+  /** Attached files stay, because another conversation uses them. */
+  files_stay: boolean;
 }
 
 /** An earlier card, or an earlier request if `card` is `null`. */

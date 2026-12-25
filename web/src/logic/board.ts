@@ -9,6 +9,7 @@ import { placeOf, refusalOf, STAGES, type Place } from '../lib/places';
 import { useResource } from '../lib/useResource';
 import { useFinder } from './boardFinder';
 import { useBoardOrder } from './boardOrder';
+import { useBoardTrash } from './boardTrash';
 import { useCardMarks } from './cardMarks';
 import { cardTitle, hasOpenBox } from './cardWords';
 import { useGuide } from './guide';
@@ -125,6 +126,7 @@ export function useBoard(project: Project) {
   const changes = { base, board: board ?? null, change, undo };
   const order = useBoardOrder(changes, shown);
   const marks = useCardMarks(project, changes);
+  const trash = useBoardTrash(project, changes, finder);
 
   const add = async () => {
     const title = typed.trim();
@@ -288,6 +290,7 @@ export function useBoard(project: Project) {
     marks,
     order,
     finder,
+    trash,
     save,
     saveAll,
     /** For drag and drop. */

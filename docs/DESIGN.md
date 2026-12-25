@@ -119,11 +119,12 @@
 | FR-87 | 自己点的 Git 操作也先在副本里试一遍，把结果画在确认框里，同意后才执行；期间项目变了就重新演练 | `workspace/forecast`、`git/rehearse`、`api/forecast.rs`、`logic/rehearsed.ts`、`logic/pull.ts`、`logic/push.ts`、`features/rehearsal/ForecastView` | `tests/forecast.rs`、`rehearsal.test`、`forecast.spec` |
 | FR-88 | 查全部历史里的密钥；推送过的马上告警，每天提醒，直到标为已更换；说明怎么处理 | `domain/leaks`、`git/leaks.rs`、`workspace/leaks`、`speak.rs`、`github/protection.rs`、`api/leaks.rs`、`logic/leaks.ts`、`features/leaks` | `domain/leaks`、`tests/leaks.rs`、`leaks.test`、`leaks.spec`、`shell.spec`、`windows.spec` |
 | FR-89 | 用户允许后获取文档里的网络图片，只放在内存里，不访问用户自己的网络 | `domain/picture.rs`、`engine/pictures.rs`、`workspace/pictures.rs`、`api/pictures.rs`、`logic/onlinePictures.ts`、`features/preview/Blocks` | `domain/picture.rs`、`tests/pictures.rs`、`onlinePictures.test`、`online-pictures.spec`、`feedback.spec` |
-| FR-90 | 看板的“待验收”和“归档”；拖到不能放的地方时说明原因；0.1.0 仍能读新版本写的看板 | `domain/board/rest.rs`、`domain/board/title.rs`、`workspace/board_files.rs`、`lib/places.ts`、`logic/cardDrag.ts`、`features/board/Archive`、`features/board/DropNote` | `rest.rs`、`merge.rs`、`board_files.rs`、`places.test`、`columns.spec` |
+| FR-90 | 看板的“待验收”和“归档”；拖到不能放的地方时说明原因；0.1.0 仍能读新版本写的看板 | `domain/board/rest.rs`、`domain/board/title.rs`、`workspace/board/files.rs`、`lib/places.ts`、`logic/cardDrag.ts`、`features/board/Archive`、`features/board/DropNote` | `rest.rs`、`merge.rs`、`board_files.rs`、`places.test`、`columns.spec` |
 | FR-91 | 待办文件里早就做完的合成一张卡片，点开看每一条 | `domain/board/finished.rs`、`features/board/Finished` | `finished.rs`、`board_files.rs`、`columns.spec` |
 | FR-92 | 给卡片手动贴标签，重新读取后还在；来自文件的可以写回那一行，写之前先看改动；点标签只看带它的 | `domain/board/labels.rs`、`domain/board/relabel.rs`、`workspace/cards.rs`、`workspace/papers.rs`、`logic/cardMarks.ts`、`features/board/CardMarks`、`features/board/CardLabels` | `labels.rs`、`relabel.rs`、`tests/cards.rs`、`marks.spec` |
 | FR-93 | 感叹号表示重要程度；五种排序规则，能拖动和用键盘排；采用 AI 建议的顺序 | `domain/board/order.rs`、`domain/board/advice.rs`、`lib/dropPlace.ts`、`logic/boardOrder.ts`、`logic/cardDrag.ts` | `order.rs`、`advice.rs`、`tests/cards.rs`、`dropPlace.test`、`marks.spec` |
 | FR-94 | 看板的查找：词和条件叠加，收起来的也找得到，可选在对话内容里找 | `domain/board/mention.rs`、`talks/mod.rs`、`lib/boardSearch.ts`、`logic/boardFinder.ts`、`features/board/FindCards` | `mention.rs`、`tests/cards.rs`、`boardSearch.test`、`marks.spec` |
+| FR-95 | 看板的垃圾桶：分拣出没有得到回答的对话和旧副本，可以放回；用户看过清单并确认后永久删除对话文件 | `domain/board/trash.rs`、`talks/removal.rs`、`workspace/board/trash.rs`、`logic/boardTrash.ts`、`features/board/Trash` | `trash.rs`、`tests/trash.rs`、`trash.spec` |
 | FR-105 | 每个标签写明是不是和服务器一致，列出服务器独有的，勾选后一起推送和取回；两边不一样的只说明，不移动 | `domain/remote_tag.rs`、`git/tag.rs`、`workspace/tags.rs`、`api/tags.rs`、`lib/tagSync.ts`、`logic/tags.ts`、`features/TagSync` | `domain/remote_tag.rs`、`tests/tags.rs`、`forecast.rs`、`tagSync.test`、`tag-sync.spec` |
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
 | FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务。界面上能看、插队、暂停、取消 | `domain/queue`、`engine/queue`、`app/queue.rs`、`app/api/queue.rs`、`logic/queue.ts`、`features/queue` | `domain/queue`、`engine/queue/tests.rs`、`app/tests/queue.rs`、`app/tests/queue_ends.rs`、`queue.spec` |
@@ -335,10 +336,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 ADR-0011。
 
 ```
- ~/.claude、~/.codex ──只读──▶ engine/talks ──▶ domain/board/find ──▶ merge ──▶ boards/<项目>.json、<项目>.more.json
-                                                      ▲                 ▲
-                                       提交记录 ──────┘     模型（可选）┘
+ ~/.claude、~/.codex ──只读──▶ engine/talks ──▶ domain/board/trash ──▶ find ──▶ merge ──▶ boards/<项目>.json、<项目>.more.json
+                                                                  ▲        ▲
+                                                   提交记录 ──────┘        └── 模型（可选）
 ```
+
+“只读”有一个例外：用户在垃圾桶里确认的删除，见 5.56。
 
 **哪些对话算这个项目的**：在项目文件夹、它的其他 worktree 或里面的文件夹开始的对话；里面的另一个项目除外。一个产品的几个仓库常放在同一个文件夹，而对话开在上一级，所以上级文件夹的对话可以勾选加入。项目自己没有对话、且上级文件夹里不超过 4 个仓库时，默认加入。
 
@@ -987,6 +990,30 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 **卡片本身不再是一个按钮**：标题是按钮，点击区域铺满整张卡片，标签浮在上面，也是按钮（`features/board/CardFrame`）。
 
+### 5.56 垃圾桶（FR-95）
+
+取舍见 [ADR-0034](adr/0034-delete-conversations.md)。
+
+**分拣**（`domain/board/trash.rs`）在找卡片之前进行，所以垃圾桶里的对话不参与归类、AI 归纳、相似卡片和遗留问题。不用 AI，每次读取都重新判断：
+
+| 情况 | 去哪里 |
+| --- | --- |
+| AI 一句话都没说、一个工具都没用 | 垃圾桶，原因取记录里的：额度、登录、服务出错、中断、只有命令；看不出来就写“没有得到回答” |
+| 同一个智能体有更新的一份，包含它的全部回答 | 垃圾桶，“旧副本”。改写一条消息时，Claude Code 会留下这样一份。用户的话不比较，因为改的就是它 |
+| 其他，包括得到回答以后才用完额度、被中断的 | 看板 |
+
+- 这些一律留在看板：一小时内有过动静的，用户放回来的，以及从本程序派出的任务的对话。没有回答但标题带状态标记的、卡片被用户改过或移动过的，也留下。
+- 没有标题、出现过额度提示，都不单独作为依据：很多正常的对话也这样。
+- 判断“有没有回答”用消息的编号，没有编号时用内容的指纹；程序自己写进记录的提示（`<synthetic>`）不算回答。
+- 后来有了回答，下次读取时自动回到看板。
+- 只输入过命令的对话以前完全不读，现在列进垃圾桶，但不计入对话的数量，也不影响要不要包括上级文件夹。
+
+**放回**记在 `more.json` 的 `put_back` 里，以后不再自动收走，提示里可以撤销。
+
+**删除**分两次请求。`/trash/preview` 只说明会怎样，`/trash/delete` 带上预览里的大小执行；两者都从重新读取和分拣开始，用同一个 `Library::plan_removal`。大小对不上、已经不在垃圾桶里、还开着、一小时内写过，或者不是智能体文件夹里的普通文件，都不删，并在清单里写明原因。附带的文件夹只删认识的三个；别的对话引用了里面的文件，就全部留下。
+
+界面上，“垃圾桶”按钮和数量在“计划文件”旁边，空的时候不显示。查找的词在垃圾桶里也有时，查找栏下面多一行“垃圾桶里也有 N 个”，点开只列出这几条。只输入过命令的没有内容可看，不给“看对话”。
+
 ### 5.69 标签和服务器的比较（FR-105）
 
 - **一个名称一行**，状态由 `lib/tagSync.ts` 的 `compareTags` 判断：
@@ -1245,7 +1272,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `bin/git` | 指向本程序的替身，只给任务里的智能体用 |
 | `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。结构停在 0.1.0，见 ADR-0033。从列表移除项目后保留 |
-| `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、用户的顺序、AI 建议的顺序。少了它看板照样能读。权限和保留同上 |
+| `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过。没有版本号，读取时忽略不认识的字段 |

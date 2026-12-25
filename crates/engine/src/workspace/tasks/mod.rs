@@ -146,6 +146,13 @@ impl Workspace {
         Ok(tasks)
     }
 
+    /// Conversations that belong to a task. It can go on with them.
+    pub(super) fn task_conversations(&self, id: &str) -> Result<Vec<String>> {
+        let tasks = self.tasks(id)?.into_iter();
+        let live = tasks.filter_map(|task| self.live_task(id, &task.id).ok());
+        Ok(live.filter_map(|live| live.task().conversation).collect())
+    }
+
     pub fn task(&self, id: &str, task: &str) -> Result<Task> {
         Ok(self.live_task(id, task)?.task())
     }
