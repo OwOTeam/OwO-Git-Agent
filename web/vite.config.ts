@@ -39,6 +39,9 @@ function pdfFiles(): Plugin {
  * so both always say the same.
  */
 function buildNumber(): string {
+  // A release is built on several computers, and has one number everywhere.
+  const given = process.env.OWO_BUILD;
+  if (given) return given;
   const now = new Date();
   const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes()];
   const time = parts.map((part) => String(part).padStart(2, '0')).join('');
