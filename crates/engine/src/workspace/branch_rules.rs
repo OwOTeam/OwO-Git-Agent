@@ -101,8 +101,10 @@ impl Workspace {
         let settings = if applied.manages { "/settings" } else { "" };
         let older = applied.older.set.as_ref();
         let repeated = older.map(|older| repeated(older, &applied.sets));
+        let mut there: Vec<u64> = applied.sets.iter().filter_map(|set| set.id).collect();
+        there.extend(resting.iter().map(|set| set.id));
         let removed = match applied.manages {
-            true => self.removed_rules(id),
+            true => self.removed_rules(id, &there),
             false => Vec::new(),
         };
         Ok(BranchRules {

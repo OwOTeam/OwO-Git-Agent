@@ -84,12 +84,13 @@ impl Workspace {
         }
     }
 
-    /// Newest first.
-    pub(super) fn removed_rules(&self, project: &str) -> Vec<KeptRules> {
+    /// Newest first. Those in `there` are still on GitHub: deleting them failed
+    /// in a way that nobody could be sure of.
+    pub(super) fn removed_rules(&self, project: &str, there: &[u64]) -> Vec<KeptRules> {
         let mut found = Vec::new();
         for key in self.keys_of_rules(project).into_iter().rev() {
             match self.kept(project, &key) {
-                Ok(kept) if kept.deleted => found.push(KeptRules {
+                Ok(kept) if kept.deleted && !there.contains(&kept.set) => found.push(KeptRules {
                     key,
                     name: kept.name,
                     at: rfc3339(kept.at),

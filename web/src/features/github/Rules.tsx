@@ -22,55 +22,55 @@ export function Rules({ head, ...hub }: SectionProps) {
   return (
     <>
       <Panes
-      rightKey={chosen}
-      rightLabel={chosen}
-      left={
-        <>
-          {head}
-          {state.searchable && (
-            <input
-              className={names.input}
-              type="search"
-              value={state.filter}
-              placeholder={t('branch_rule.filter')}
-              aria-label={t('branch_rule.filter')}
-              onChange={(event) => state.setFilter(event.target.value)}
-            />
-          )}
-          {state.unknown && <p className={names.muted}>{t('branch_rule.list_unknown')}</p>}
-          {state.shown.length > 0 ? (
-            <Rows label={t('branch_rule.branches')}>
-              {state.shown.map((name) => (
-                <Row
-                  key={name}
-                  current={name === chosen}
-                  title={name}
-                  marks={state.isProtected(name) && <ProtectedMark name={name} />}
-                  onOpen={() => {
-                    state.choose(name);
-                    showRight();
-                  }}
-                />
-              ))}
-            </Rows>
-          ) : (
-            <p className={names.muted}>{t('branch_rule.no_hits')}</p>
-          )}
-          {state.more && <p className={names.muted}>{t('branch_rule.more')}</p>}
-        </>
-      }
-      right={
-        <>
-          {rules.error?.code === 'branch_rules_plan' ? (
-            <Empty icon={Shield} title={t('error.branch_rules_plan')} />
-          ) : (
-            rules.error && <Problem error={rules.error} onRetry={state.reload} />
-          )}
-          {rules.loading && <Loading />}
-          {rules.data && <RulesOfBranch rules={rules.data} isDefault={rules.data.branch === hub.repository.default_branch} onJob={setJob} />}
-        </>
-      }
-    />
+        rightKey={chosen}
+        rightLabel={chosen}
+        left={
+          <>
+            {head}
+            {state.searchable && (
+              <input
+                className={names.input}
+                type="search"
+                value={state.filter}
+                placeholder={t('branch_rule.filter')}
+                aria-label={t('branch_rule.filter')}
+                onChange={(event) => state.setFilter(event.target.value)}
+              />
+            )}
+            {state.unknown && <p className={names.muted}>{t('branch_rule.list_unknown')}</p>}
+            {state.shown.length > 0 ? (
+              <Rows label={t('branch_rule.branches')}>
+                {state.shown.map((name) => (
+                  <Row
+                    key={name}
+                    current={name === chosen}
+                    title={name}
+                    marks={state.isProtected(name) && <ProtectedMark name={name} />}
+                    onOpen={() => {
+                      state.choose(name);
+                      showRight();
+                    }}
+                  />
+                ))}
+              </Rows>
+            ) : (
+              <p className={names.muted}>{t('branch_rule.no_hits')}</p>
+            )}
+            {state.more && <p className={names.muted}>{t('branch_rule.more')}</p>}
+          </>
+        }
+        right={
+          <>
+            {rules.error?.code === 'branch_rules_plan' ? (
+              <Empty icon={Shield} title={t('error.branch_rules_plan')} />
+            ) : (
+              rules.error && <Problem error={rules.error} onRetry={state.reload} />
+            )}
+            {rules.loading && <Loading />}
+            {rules.data && <RulesOfBranch rules={rules.data} isDefault={rules.data.branch === hub.repository.default_branch} onJob={setJob} />}
+          </>
+        }
+      />
       {job && <RuleWindow key={JSON.stringify(job)} project={hub.project} branch={chosen} job={job} onClose={() => setJob(null)} onDone={state.reload} onNext={setJob} />}
     </>
   );
@@ -131,7 +131,6 @@ function RulesOfBranch({ rules, isDefault, onJob }: OfBranch) {
   );
 }
 
-/** One ruleset, or the older protection: what it demands, of whom, and who can change it. */
 interface GroupProps {
   set: RuleSet;
   manages: boolean;
@@ -141,6 +140,7 @@ interface GroupProps {
   onJob: (job: RuleJob) => void;
 }
 
+/** One ruleset, or the older protection: what it demands, of whom, and who can change it. */
 function Group({ set, manages, part = false, repeated = [], onJob }: GroupProps) {
   const { t } = useI18n();
   const { Button, Card, Tag, names } = useKit();

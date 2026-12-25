@@ -29,6 +29,10 @@ pub struct Rulesets {
     /// GitHub keeps rulesets, but does not follow them.
     pub idle: bool,
     pub people: usize,
+    /// The connection breaks after such a request.
+    pub breaks_at: Option<&'static str>,
+    /// And it breaks before the request has arrived.
+    pub too_early: bool,
 }
 
 impl Rulesets {
@@ -86,6 +90,19 @@ impl Rulesets {
     }
 
     pub fn reply(&mut self, line: &str, body: &str) -> Answer {
+        let method = line.split_once(' ').unwrap().0;
+        let breaks = self.breaks_at == Some(method) && !line.ends_with("/graphql");
+        if breaks && self.too_early {
+            return answer(0, Value::Null);
+        }
+        let answered = self.know(line, body);
+        if breaks {
+            return answer(0, Value::Null);
+        }
+        answered
+    }
+
+    fn know(&mut self, line: &str, body: &str) -> Answer {
         let (method, address) = line.split_once(' ').unwrap();
         if address == "/user" {
             return answer(200, json!({ "login": "ann" }));

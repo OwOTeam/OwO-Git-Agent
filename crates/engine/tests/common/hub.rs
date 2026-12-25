@@ -12,6 +12,7 @@ use tokio::net::TcpListener;
 use super::TestRepo;
 
 pub struct Answer {
+    /// With 0, the connection ends without an answer.
     pub status: u16,
     pub headers: Vec<(&'static str, String)>,
     pub body: Vec<u8>,
@@ -59,6 +60,9 @@ impl FakeHub {
                     body,
                 } = reply(line, body, &own);
                 log.lock().unwrap().push(request.clone());
+                if status == 0 {
+                    continue;
+                }
                 let mut head = format!("HTTP/1.1 {status} X\r\ncontent-length: {}\r\n", body.len());
                 for (name, value) in headers {
                     head.push_str(&format!("{name}: {value}\r\n"));

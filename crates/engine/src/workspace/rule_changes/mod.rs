@@ -105,10 +105,7 @@ impl Workspace {
         };
         let found = warnings(&before, &after, &around);
         Ok(RulesPreview {
-            nothing: match &prepared.send {
-                Send::Change(_, body) => *body == json!({}),
-                Send::Create(_) | Send::Delete(_) => false,
-            },
+            nothing: prepared.old == prepared.new,
             seen: prepared.seen,
             name: if new.name.is_empty() { &old } else { &new }.name.clone(),
             branches: known.branches.clone(),
@@ -149,7 +146,9 @@ impl Workspace {
             Send::Delete(_) => Some(self.keep_rules(id, &prepared.old, true)?),
         };
         let done = self.send_rules(&github, &place, &prepared).await;
-        if done.is_err()
+        // After a lost connection, nobody knows whether it has arrived.
+        let refused = |error: &EngineError| error.code != "github_unreachable";
+        if done.as_ref().is_err_and(refused)
             && let Some(key) = &kept
         {
             self.forget_rules(id, key);

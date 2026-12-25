@@ -189,6 +189,11 @@ async fn what_it_does_not_know_comes_back_word_for_word() {
         .await;
     assert!(done.as_shown);
     assert_eq!(world.set(7)["rules"], odd()["rules"]);
+    let again = world
+        .look(&RulesPlan::Switch { set: 7, on: true })
+        .await
+        .unwrap();
+    assert!(again.nothing);
 }
 
 #[tokio::test]
@@ -299,6 +304,54 @@ async fn a_deleted_ruleset_can_be_made_again() {
         kept: "../../x".to_owned(),
     };
     assert_eq!(world.look(&odd_key).await.unwrap_err().code, "bad_request");
+}
+
+#[tokio::test]
+async fn a_broken_connection_is_looked_into_and_nothing_is_sent_twice() {
+    let world = World::of(Rulesets::default()).await;
+    let breaks = |at, too_early| {
+        let mut sets = world.sets.lock().unwrap();
+        (sets.breaks_at, sets.too_early) = (Some(at), too_early);
+    };
+    breaks("POST", false);
+    let (_, done) = world.both(&create(Wish::recommended())).await;
+    assert!(done.works && done.as_shown);
+    let set = done.set.unwrap();
+    assert_eq!(world.sent().len(), 1);
+
+    let off = RulesPlan::Switch { set, on: false };
+    let shown = world.look(&off).await.unwrap();
+    breaks("PUT", true);
+    let error = world.save(&off, &shown.seen).await.unwrap_err();
+    assert_eq!(error.code, "github_unreachable");
+    assert_eq!(world.set(set)["enforcement"], "active");
+    breaks("PUT", false);
+    assert!(world.save(&off, &shown.seen).await.unwrap().as_shown);
+    let on = world.both(&RulesPlan::Switch { set, on: true }).await;
+    assert!(on.1.works);
+
+    // It is still there, so there is nothing to make again.
+    let delete = RulesPlan::Delete { set };
+    let shown = world.look(&delete).await.unwrap();
+    breaks("DELETE", true);
+    let error = world.save(&delete, &shown.seen).await.unwrap_err();
+    assert_eq!(error.code, "github_unreachable");
+    let rules = world
+        .workspace
+        .branch_rules(&world.id, "main")
+        .await
+        .unwrap();
+    assert_eq!((rules.sets.len(), rules.removed.len()), (1, 0));
+    breaks("DELETE", false);
+    assert!(
+        world
+            .save(&delete, &shown.seen)
+            .await
+            .unwrap()
+            .kept
+            .is_some()
+    );
+    assert!(world.set(set).is_null());
 }
 
 #[tokio::test]
