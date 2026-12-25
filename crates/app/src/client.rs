@@ -111,6 +111,9 @@ pub async fn link(port: u16, home: &Home, path: Option<&Path>) -> Result<String>
 fn client() -> Result<reqwest::Client> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(5))
+        // Windows asks a port on which nobody listens again and again, for two
+        // seconds. Whoever listens on this computer accepts at once.
+        .connect_timeout(Duration::from_millis(500))
         // The address is this computer; a proxy could not reach it.
         .no_proxy()
         .build()

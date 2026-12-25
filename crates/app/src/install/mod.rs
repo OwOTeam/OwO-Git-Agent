@@ -3,6 +3,8 @@
 
 mod aside;
 pub mod autostart;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod first_run;
 mod icon;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod linux;
@@ -41,6 +43,12 @@ pub fn install(shell: Option<&Path>) -> Result<()> {
         && let Some(hint) = desktop::hint(&system::program(&folders))
     {
         println!("\n{hint}");
+    }
+    if cfg!(windows) {
+        let beside = system::BESIDE.map(|name| installed.with_file_name(name));
+        // The one beside it runs the program itself as well.
+        let programs: Vec<&Path> = beside.iter().map(PathBuf::as_path).collect();
+        first_run::get_ready(&programs, installed_shell().as_deref());
     }
     println!("You find it in the menu of your system as \"{NAME}\".");
     Ok(())
