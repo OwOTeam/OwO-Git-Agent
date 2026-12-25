@@ -39,7 +39,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude Code 和 Codex；queue/ 让重的命令排队；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、终端、贡献者、占用空间、依赖包、外部的智能体、接管文件夹、工作目录、子模块、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、工位、终端、贡献者、占用空间、依赖包、外部的智能体、接管文件夹、工作目录、子模块、AI 对话、AI 用量、AI 服务、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
