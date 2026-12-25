@@ -1,0 +1,156 @@
+//! What GitHub demands of a branch, in words of this program. GitHub has two
+//! ways to protect a branch: rulesets, and the older branch protection. Both
+//! apply at the same time, so both are told with the same words (ADR-0046).
+
+mod older;
+
+use serde::Serialize;
+
+pub use older::{Account, Older};
+
+/// One thing that is demanded or forbidden.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Demand {
+    NoForcePush,
+    NoDeletion,
+    NoCreation,
+    /// Nobody may push, except for those with an exception.
+    NoUpdate,
+    /// There is a list of those who may push.
+    ChosenPeople,
+    /// Can only be read.
+    Locked,
+    NoMergeCommits,
+    Signatures,
+    PullRequest(PullRequest),
+    /// Everything that was discussed has to be settled.
+    Conversations,
+    /// Ways to merge that are allowed: `merge`, `squash`, `rebase`.
+    MergeWays {
+        ways: Vec<String>,
+    },
+    Checks {
+        names: Vec<String>,
+        /// The branch must have everything from the target first.
+        up_to_date: bool,
+        /// Not looked at when a branch is new.
+        not_for_new: bool,
+    },
+    Deployments {
+        places: Vec<String>,
+    },
+    MergeQueue,
+    Workflows {
+        files: Vec<String>,
+    },
+    /// Results of tools that look for weak spots in the code.
+    Scans {
+        tools: Vec<String>,
+    },
+    Quality,
+    Coverage,
+    Licenses,
+    /// Only asks for a review. It does not stop anything.
+    CopilotReview,
+    Pattern {
+        of: PatternOf,
+        how: Match,
+        text: String,
+        /// It must not match.
+        not: bool,
+    },
+    Paths {
+        list: Vec<String>,
+    },
+    PathLength {
+        most: u64,
+    },
+    Extensions {
+        list: Vec<String>,
+    },
+    FileSize {
+        /// In megabytes.
+        most: u64,
+    },
+    /// Something this program has no words for. Never left out, since it can
+    /// stop a push as well.
+    Unknown {
+        name: String,
+    },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct PullRequest {
+    /// People who have to agree. With 0, the pull request alone is enough.
+    pub approvals: u64,
+    /// Also those who are responsible for the files.
+    pub code_owners: bool,
+    /// Somebody else than the last person who pushed.
+    pub last_push: bool,
+    /// New commits make an approval void.
+    pub again: bool,
+    /// There are further options. The page on GitHub has them.
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PatternOf {
+    Message,
+    Author,
+    Committer,
+    Branch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Match {
+    StartsWith,
+    EndsWith,
+    Contains,
+    /// A regular expression.
+    Regex,
+}
+
+/// Whether the signed-in account may do it anyway.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Exception {
+    Never,
+    /// Only by merging a pull request, not by pushing.
+    PullRequests,
+    Always,
+    /// GitHub did not tell.
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Rule {
+    #[serde(flatten)]
+    pub demand: Demand,
+    pub exception: Exception,
+}
+
+/// Where rules come from, and so who can change them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    Repository,
+    Organization,
+    Enterprise,
+    /// The older protection of the repository.
+    Older,
+}
+
+/// Rules that were set up together: a ruleset, or the older protection.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RuleSet {
+    pub origin: Origin,
+    /// The organization or enterprise. Empty for the repository itself.
+    pub owner: String,
+    /// For the older protection, the pattern of the branches it is for.
+    pub name: String,
+    pub page: String,
+    pub rules: Vec<Rule>,
+}

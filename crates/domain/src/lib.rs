@@ -7,6 +7,7 @@
 pub mod advice;
 pub mod blame;
 pub mod board;
+pub mod branch_rules;
 pub mod chat;
 pub mod codes;
 pub mod conflict;
