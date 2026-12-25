@@ -125,6 +125,11 @@ jobs:
           "$program" link | grep -q 'http://127.0.0.1'
           kill "$service"
           "$program" uninstall
+      # Windows opens one for every program of the console that nobody hides.
+      - name: Nobody sees the window of a console
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: scripts\windows\no-consoles.ps1 -Package out\owo-git-agent
 
   security:
     name: Secrets and known vulnerabilities
