@@ -266,7 +266,7 @@ impl Reader {
         };
         let known = self.background.get(notice.task).map(String::as_str);
         if let Some(call) = notice.call.or(known) {
-            self.acts.end(&call.to_owned(), at, end);
+            self.acts.end(call, at, end);
         }
     }
 

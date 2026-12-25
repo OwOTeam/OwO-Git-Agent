@@ -243,7 +243,10 @@ pub(crate) mod tests {
             vec![begun.clone(), ended.clone(), begun.clone()],
             vec![ended.clone(), begun],
         ] {
-            assert_eq!(settle(records, Presence::Busy), [ended.clone()]);
+            assert_eq!(
+                settle(records, Presence::Busy),
+                std::slice::from_ref(&ended)
+            );
         }
     }
 

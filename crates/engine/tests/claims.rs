@@ -208,7 +208,7 @@ async fn a_task_takes_the_card_it_began_from() {
     while all.workspace.task(&all.id, &begun).unwrap().state != State::Stopped {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    let discarded = all.workspace.discard_task(&all.id, &begun).await;
+    let discarded = all.workspace.discard_task(&all.id, &begun, &[]).await;
     discarded.unwrap();
     all.workspace.remove_task(&all.id, &begun).unwrap();
     // Off the list, it is still known which conversation it was.
