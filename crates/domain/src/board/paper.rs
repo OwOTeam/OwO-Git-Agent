@@ -1,6 +1,8 @@
 //! Reads plans and to-do lists that a project keeps as files. A list becomes
 //! one card for each box, a plan becomes one card with its steps.
 
+use std::collections::BTreeMap;
+
 use super::plain::{plain, unbracketed};
 use super::relabel::relabel;
 use super::shelf::{Candidate, Kind};
@@ -104,6 +106,9 @@ pub struct Labelled {
     pub new: String,
     /// The id of the card from then on: it comes from the words of the line.
     pub card: String,
+    /// All cards of the file that get another id by it, from the old one to the
+    /// new one.
+    pub moved: BTreeMap<String, String>,
 }
 
 /// Writes labels into the line of a card. For a plan, that is its heading.
@@ -128,10 +133,18 @@ pub fn labelled(file: &Candidate, text: &str, card: &str, labels: &[String]) -> 
     let lines = text.lines().enumerate();
     let lines = lines.map(|(index, other)| if index + 1 == line { &new } else { other });
     let after = lines.collect::<Vec<&str>>().join("\n");
+    // Lines with the same words are told apart by their order, so the others
+    // can get another id, too.
+    let later = ids(&after);
+    let moved = findings.iter().zip(&later);
+    let moved = moved.filter(|(before, after)| before.id != after.id);
+    let moved = moved.map(|(before, after)| (before.id.clone(), after.id.clone()));
+    let moved = moved.collect();
     Some(Labelled {
         line,
         old: old.to_owned(),
-        card: ids(&after).into_iter().nth(index)?.id,
+        card: later.get(index)?.id.clone(),
+        moved,
         new,
     })
 }

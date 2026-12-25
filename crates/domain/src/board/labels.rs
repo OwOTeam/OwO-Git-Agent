@@ -2,6 +2,8 @@
 //! and the user can change both by hand. A scan reads the marks again and must
 //! not undo that.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::title::{self, LABEL_CHARS, MAX_LABELS, Part, SEPARATORS};
@@ -142,16 +144,25 @@ impl Card {
 }
 
 impl Board {
-    /// The labels of a card now stand in its file, which gave it a new id.
-    pub fn rename(&mut self, card: &str, id: &str, labels: &[String]) {
-        for known in self.cards.iter_mut().filter(|known| known.id == card) {
-            id.clone_into(&mut known.id);
-            known.set_labels(labels);
-            // From now on, the file says so.
-            known.more.labels = None;
+    /// The labels of a card now stand in its file, which gave it a new id, and
+    /// others with the same words, too. `moved` leads from the old ids to the
+    /// new ones. One card can get the old id of another one, so all of them
+    /// change at once.
+    pub fn rename(&mut self, moved: &BTreeMap<String, String>, card: &str, labels: &[String]) {
+        for known in &mut self.cards {
+            if known.id == card {
+                known.set_labels(labels);
+                // From now on, the file says so.
+                known.more.labels = None;
+            }
+            if let Some(id) = moved.get(&known.id) {
+                known.id.clone_from(id);
+            }
         }
-        for place in self.more.mine.iter_mut().filter(|place| *place == card) {
-            id.clone_into(place);
+        for place in &mut self.more.mine {
+            if let Some(id) = moved.get(place) {
+                place.clone_from(id);
+            }
         }
     }
 }

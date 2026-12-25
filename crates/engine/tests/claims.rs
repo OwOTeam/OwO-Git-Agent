@@ -217,6 +217,17 @@ async fn a_task_takes_the_card_it_began_from() {
     assert_eq!(worker.talk, Some(conversation));
     assert_eq!(worker.task, None);
 
+    // One that was removed before it had begun leaves nothing behind that
+    // nobody could take away.
+    let file = format!("boards/{}.more.json", all.id);
+    let file = Home::isolated_in(all.home.path()).data.join(file);
+    let saved = std::fs::read_to_string(&file).unwrap();
+    let talk = serde_json::to_string(worker.talk.as_ref().unwrap()).unwrap();
+    assert!(saved.contains(&talk));
+    std::fs::write(&file, saved.replace(&talk, "null")).unwrap();
+    let board = all.workspace.board(&all.id).unwrap();
+    assert!(card(&board, "Sort").workers.is_empty());
+
     // A card that is gone does not stop the work.
     let begun = all.workspace.begin_task(&all.id, task("none")).await;
     all.workspace

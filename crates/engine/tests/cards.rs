@@ -139,6 +139,15 @@ async fn a_removed_card_comes_back_with_all_that_belongs_to_it() {
     let without = it.workspace.remove_card(&it.id, &id).unwrap();
     assert_eq!(titles(&without), ["Second"]);
     assert_eq!(it.workspace.restore_card(&it.id, &id).unwrap(), before);
+    // Another one was removed in between, and both can come back.
+    let second = card(&before, "Second").card.id.clone();
+    it.workspace.remove_card(&it.id, &id).unwrap();
+    it.workspace.remove_card(&it.id, &second).unwrap();
+    let first = it.workspace.restore_card(&it.id, &id).unwrap();
+    assert_eq!(titles(&first), ["First"]);
+    let both = it.workspace.restore_card(&it.id, &second).unwrap();
+    assert_eq!(both.cards.len(), 2);
+    let before = both;
     // A second click changes nothing, and nothing else can come back.
     assert_eq!(it.workspace.restore_card(&it.id, &id).unwrap(), before);
     let error = it.workspace.restore_card(&it.id, "other").unwrap_err();
@@ -187,6 +196,43 @@ async fn labels_are_written_into_the_line_the_user_has_seen() {
     let noted = card(&noted.unwrap(), "By hand").card.id.clone();
     let refused = workspace.labels_in_file(&it.id, &noted, &labels).await;
     assert_eq!(refused.unwrap_err().code, "bad_request");
+}
+
+#[tokio::test]
+async fn lines_with_the_same_words_keep_their_own_cards() {
+    let it = fixture().await;
+    it.repo.write(
+        "TODO.md",
+        "- [ ] [api] Test\n- [ ] [api] Test\n- [ ] [web] Test\n",
+    );
+    let board = it.scan().await;
+    let line = |board: &BoardView, line: usize| {
+        let mut all = board.cards.iter();
+        let shown = all.find(|one| one.card.file.as_ref().unwrap().line == Some(line));
+        let shown = shown.unwrap();
+        (
+            shown.card.id.clone(),
+            shown.own_weight,
+            shown.card.labels.clone(),
+        )
+    };
+    for (at, weight) in [(1, 1), (2, 2), (3, 3)] {
+        let id = line(&board, at).0;
+        it.workspace.weigh_card(&it.id, &id, Some(weight)).unwrap();
+    }
+    // The first becomes the same as the third, and the second is alone now.
+    let (id, web) = (line(&board, 1).0, list(&["web"]));
+    let written = it
+        .workspace
+        .write_labels(&it.id, &id, &web, "- [ ] [api] Test");
+    let board = written.await.unwrap();
+    assert_eq!(board.cards.len(), 3);
+    let now = [1, 2, 3].map(|at| (line(&board, at).1, line(&board, at).2));
+    let expected = [(1, "web"), (2, "api"), (3, "web")];
+    assert_eq!(
+        now,
+        expected.map(|(weight, label)| (Some(weight), list(&[label])))
+    );
 }
 
 #[tokio::test]

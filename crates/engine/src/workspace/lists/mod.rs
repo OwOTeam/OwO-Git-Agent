@@ -151,6 +151,8 @@ impl Workspace {
             check_words(title, "")?;
         }
         let (git, guard) = self.git_exclusive(id).await?;
+        // A scan in between would not know the new lines, and drop their cards.
+        let papers = self.boards.papers.wait(id).await;
         let board = self.load_board(id)?;
         let places = places(&git, &board).await?;
         let chosen = |place: &TaskPlace| wish.path.as_ref() == Some(&place.path);
@@ -195,7 +197,7 @@ impl Workspace {
             }
             (saved, _) => saved?,
         };
-        drop(guard);
+        drop((guard, papers));
         // It is written now, so a problem with something else is no failure.
         let scanned = self.scan_board(id, None, None).await;
         if let Err(error) = &scanned {

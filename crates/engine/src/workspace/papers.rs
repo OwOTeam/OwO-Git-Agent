@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use owo_git_domain::blame::Blame;
+use owo_git_domain::board::away::Branches;
 use owo_git_domain::board::shelf::{Candidate, candidates};
 use owo_git_domain::board::{Finding, Listed, paper};
 use owo_git_domain::time::rfc3339;
@@ -32,6 +33,9 @@ pub struct LabelChange {
     pub new: String,
     /// The id that the card gets by it.
     pub card: String,
+    /// Every card that gets another id, from the old one to the new one.
+    #[serde(skip)]
+    pub moved: BTreeMap<String, String>,
 }
 
 /// The plans and lists of a project, and whether the board reads them.
@@ -94,6 +98,19 @@ fn written(blame: Option<&Blame>, line: Option<usize>) -> Option<String> {
     block.commit.as_ref().map(|_| block.date.clone())
 }
 
+pub(super) async fn branches(git: &Git) -> Result<Branches> {
+    let found = git.branches().await?;
+    let here = found.into_iter().filter(|branch| !branch.remote);
+    let mut branches = Branches::default();
+    for branch in here {
+        if branch.current {
+            branches.current = Some(branch.name.clone());
+        }
+        branches.all.push(branch.name);
+    }
+    Ok(branches)
+}
+
 /// The text of a small file and the time of its last change.
 pub(super) async fn read_text(file: &Path) -> Result<(String, String)> {
     let info = tokio::fs::symlink_metadata(file).await?;
@@ -113,6 +130,7 @@ impl Workspace {
         let path = self.box_of(id, card)?;
         {
             let (git, _guard) = self.git_exclusive(id).await?;
+            let _papers = self.boards.papers.wait(id).await;
             let gone = || EngineError::new("file_changed", &path);
             let file = candidates(std::slice::from_ref(&path)).pop();
             let (text, _) = read_text(&git.path().join(&path)).await?;
@@ -147,8 +165,10 @@ impl Workspace {
         labels: &[String],
         old: &str,
     ) -> Result<BoardView> {
-        let change = {
+        {
             let (git, _guard) = self.git_exclusive(id).await?;
+            // A scan in between would find a line that no card belongs to.
+            let _papers = self.boards.papers.wait(id).await;
             let change = self.find_label_change(&git, id, card, labels).await?;
             if change.old != old {
                 return Err(EngineError::new("file_changed", change.path));
@@ -156,14 +176,13 @@ impl Workspace {
             let (before, after) = (change.old.clone(), change.new.clone());
             git.edit_lines(&change.path, change.line, &[before], &[after])
                 .await?;
-            change
-        };
-        // The words of the line are the name of the card. With other words it
-        // would be a new one, and what the user did to it would be gone.
-        self.change_board(id, |board| {
-            board.rename(card, &change.card, labels);
-            Ok(())
-        })?;
+            // The words of the line are the name of the card. With other words
+            // it would be a new one, and what the user did to it would be gone.
+            self.change_board(id, |board| {
+                board.rename(&change.moved, card, labels);
+                Ok(())
+            })?;
+        }
         self.scan_board(id, None, None).await
     }
 
@@ -196,6 +215,7 @@ impl Workspace {
             old: found.old,
             new: found.new,
             card: found.card,
+            moved: found.moved,
         })
     }
 

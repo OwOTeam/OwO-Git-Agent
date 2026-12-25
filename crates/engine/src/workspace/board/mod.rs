@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use owo_git_domain::board::away::{Away, Branches};
+use owo_git_domain::board::away::Away;
 use owo_git_domain::board::find::{Context, find};
 use owo_git_domain::board::lookup::{Hit, Shown, lookup};
 use owo_git_domain::board::order::Rule;
@@ -23,11 +23,12 @@ use owo_git_domain::usage::Feature;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::papers::read_papers;
+use super::locks::Named;
+use super::papers::{branches, read_papers};
 use super::{Workspace, lock};
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, LogQuery};
+use crate::git::LogQuery;
 use crate::store::Home;
 use crate::talks::Library;
 
@@ -52,9 +53,16 @@ pub(super) struct Boards {
     pub(super) library: Library,
     /// A board is read, changed and saved as a whole.
     saving: Mutex<()>,
-    /// The last card that was removed from each project, and its place. Only
-    /// for "Undo", so it is not saved.
-    pub(super) removed: Mutex<HashMap<String, (usize, Card)>>,
+    /// One scan of a project after the other. One that began earlier would
+    /// otherwise write an older state over a newer one.
+    scans: Named,
+    /// Held from reading the files of a project until the board knows what
+    /// they say, and from writing one until the board knows that. In between,
+    /// a card would belong to a line that is not there.
+    pub(super) papers: Named,
+    /// The last cards that were removed from each project, and their places.
+    /// Only for "Undo", so they are not saved.
+    pub(super) removed: Mutex<HashMap<String, Vec<(usize, Card)>>>,
 }
 
 impl Boards {
@@ -62,6 +70,8 @@ impl Boards {
         Boards {
             library: Library::new(home),
             saving: Mutex::default(),
+            scans: Named::default(),
+            papers: Named::default(),
             removed: Mutex::default(),
         }
     }
@@ -169,10 +179,8 @@ impl Workspace {
         above: Option<bool>,
         files: Option<BTreeMap<String, bool>>,
     ) -> Result<BoardView> {
+        let _turn = self.boards.scans.wait(id).await;
         let mut board = self.load_board(id)?;
-        let known = board.files.clone();
-        let mut choices = known.clone();
-        choices.extend(files.unwrap_or_default());
         board.above.wanted = above.or(board.above.wanted);
         // Until somebody agrees or refuses, conversations stay out of it.
         let settings = self.settings();
@@ -188,11 +196,6 @@ impl Workspace {
             ..LogQuery::default()
         };
         let git = self.git(id)?;
-        let (shelf, papers) = read_papers(&git, &choices).await?;
-        // Another branch can have other files, and the choice about them stays.
-        choices.retain(|path, _| {
-            known.contains_key(path) || shelf.iter().any(|file| file.path == *path)
-        });
         let commits = git.log(&query).await?.into_iter();
         let seconds = now_seconds();
         let context = Context {
@@ -202,6 +205,19 @@ impl Workspace {
                 .collect(),
         };
         let mut findings = find(&talks, &context);
+        let branches = branches(&git).await?;
+        // The conversations took a while. Nobody writes a task from here on
+        // until it is on the board, but other work with Git goes on.
+        let _papers = self.boards.papers.wait(id).await;
+        let known = self.load_board(id)?.files;
+        let mut wanted = files.unwrap_or_default();
+        let mut choices = known.clone();
+        choices.extend(wanted.clone());
+        let (shelf, papers) = read_papers(&git, &choices).await?;
+        // Another branch can have other files, and the choice about them stays.
+        wanted.retain(|path, _| {
+            known.contains_key(path) || shelf.iter().any(|file| file.path == *path)
+        });
         tracing::info!(
             talks = talks.len(),
             trash = trash.len(),
@@ -210,11 +226,10 @@ impl Workspace {
             files = papers.len(),
             "board"
         );
-        let branches = branches(&git).await?;
         findings.open.extend(papers);
         self.change_board(id, |board| {
             board.above = folder;
-            board.files = choices;
+            board.files.extend(wanted);
             board.shelf = shelf;
             board.more.trash = trash;
             if decided {
@@ -310,19 +325,6 @@ impl Workspace {
         }
         Ok(BoardView::new(&board, &project, file))
     }
-}
-
-async fn branches(git: &Git) -> Result<Branches> {
-    let found = git.branches().await?;
-    let here = found.into_iter().filter(|branch| !branch.remote);
-    let mut branches = Branches::default();
-    for branch in here {
-        if branch.current {
-            branches.current = Some(branch.name.clone());
-        }
-        branches.all.push(branch.name);
-    }
-    Ok(branches)
 }
 
 fn since_1970() -> std::time::Duration {

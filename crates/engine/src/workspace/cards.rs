@@ -10,6 +10,8 @@ use crate::error::{EngineError, Result};
 
 const MAX_TITLE: usize = 200;
 const MAX_NOTE: usize = 4_000;
+/// Removed cards that can still be brought back, for each project.
+const MOST_REMOVED: usize = 50;
 
 impl Workspace {
     pub fn add_card(&self, id: &str, title: &str, note: &str, stage: Stage) -> Result<BoardView> {
@@ -63,18 +65,25 @@ impl Workspace {
             Ok(())
         })?;
         if let Some(removed) = removed {
-            lock(&self.boards.removed).insert(id.to_owned(), removed);
+            let mut all = lock(&self.boards.removed);
+            let last = all.entry(id.to_owned()).or_default();
+            last.push(removed);
+            // Nobody can still see the button of an older one.
+            let old = last.len().saturating_sub(MOST_REMOVED);
+            last.drain(..old);
         }
         Ok(view)
     }
 
-    /// Takes back the last [`Self::remove_card`] of a project, with labels,
-    /// importance, place and claims.
+    /// Takes back [`Self::remove_card`], with labels, importance, place and
+    /// claims.
     pub fn restore_card(&self, id: &str, card: &str) -> Result<BoardView> {
-        let removed = lock(&self.boards.removed).get(id).cloned();
-        let Some((at, removed)) = removed.filter(|(_, removed)| removed.id == card) else {
-            return Err(EngineError::new("unknown_card", card));
+        let removed = {
+            let all = lock(&self.boards.removed);
+            let mut last = all.get(id).into_iter().flatten().rev();
+            last.find(|(_, removed)| removed.id == card).cloned()
         };
+        let (at, removed) = removed.ok_or_else(|| EngineError::new("unknown_card", card))?;
         self.change_board(id, |board| {
             if board.card(card).is_none() {
                 board.cards.insert(at.min(board.cards.len()), removed);

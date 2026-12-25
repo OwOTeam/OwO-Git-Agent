@@ -81,17 +81,18 @@ impl Workspace {
     /// Agents name their conversation a moment after a task has begun. A task
     /// that was removed is only its conversation from then on.
     pub(super) fn follow_tasks(&self, id: &str, board: &mut Board) {
-        let claims = board
-            .cards
-            .iter_mut()
-            .flat_map(|card| &mut card.more.claims);
-        for claim in claims {
-            let Some(task) = &claim.task else { continue };
-            match self.task(id, task) {
-                Ok(task) => claim.talk = task.conversation.or(claim.talk.take()),
-                Err(error) if error.code == "unknown_task" => claim.task = None,
-                Err(error) => tracing::warn!(%error, "a card has a task that cannot be read"),
+        for card in &mut board.cards {
+            for claim in &mut card.more.claims {
+                let Some(task) = &claim.task else { continue };
+                match self.task(id, task) {
+                    Ok(task) => claim.talk = task.conversation.or(claim.talk.take()),
+                    Err(error) if error.code == "unknown_task" => claim.task = None,
+                    Err(error) => tracing::warn!(%error, "a card has a task that cannot be read"),
+                }
             }
+            // It was removed before it had begun: nobody works on this card.
+            let claims = &mut card.more.claims;
+            claims.retain(|claim| claim.talk.is_some() || claim.task.is_some());
         }
     }
 }
