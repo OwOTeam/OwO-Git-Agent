@@ -211,7 +211,7 @@ async fn rules_for_tags_are_named_but_not_judged() {
     };
     let hub = site.start().await;
     let (_folder, workspace, id) = open(&hub, &repo).await;
-    repo.git(&["tag", "v1"]);
+    repo.git(&["tag", "--no-sign", "v1"]);
     let tags = json!({ "does": "push_tags", "names": ["v1"] });
     let found = look(&workspace, &id, tags).await;
     assert!(found.to[0].branches.is_empty());

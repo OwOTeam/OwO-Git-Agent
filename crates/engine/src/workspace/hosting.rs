@@ -44,7 +44,11 @@ pub struct Published {
 impl Workspace {
     /// The account and the repository of a project.
     pub async fn on_github(&self, id: &str) -> Result<(GitHub, Place)> {
-        let url = self.git(id)?.remote_url().await.unwrap_or_default();
+        let url = match self.git(id)?.remote_url().await {
+            // Then nobody knows. A new repository would be the wrong advice.
+            Err(error) if error.code == "folder_missing" => return Err(error),
+            found => found.unwrap_or_default(),
+        };
         // The interface offers a new repository only where there is no remote.
         let elsewhere = || EngineError::new("not_on_github", remote_host(&url));
         let place = github_repository(&url).ok_or_else(elsewhere)?;

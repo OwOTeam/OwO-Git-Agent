@@ -33,7 +33,8 @@ async fn the_older_protection_counts_as_well() {
         ..Site::with(&[("ann/demo/main", "required_signatures")])
     };
     let hub = older.start().await;
-    let (_folder, workspace, id) = open(&hub, &merged()).await;
+    let repo = merged();
+    let (_folder, workspace, id) = open(&hub, &repo).await;
     let found = ahead(&workspace, &id, push("normal")).await;
     assert_eq!(found.told, Told::All);
     let both = [
@@ -58,7 +59,8 @@ async fn a_part_of_the_older_protection_is_called_a_part() {
         ..Site::with(&[])
     };
     let hub = site.start().await;
-    let (_folder, workspace, id) = open(&hub, &merged()).await;
+    let repo = merged();
+    let (_folder, workspace, id) = open(&hub, &repo).await;
     let found = ahead(&workspace, &id, push("normal")).await;
     assert_eq!(found.told, Told::Part);
     // The account could be on a list of exceptions.

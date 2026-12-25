@@ -79,7 +79,8 @@ fn demands(set: &RuleSet) -> Vec<Demand> {
 
 async fn look(shop: Shop) -> owo_git_engine::workspace::BranchRules {
     let hub = FakeHub::start(move |line, _, _| shop.reply(line)).await;
-    let (_folder, workspace, id) = open(&hub, &on_github()).await;
+    let repo = on_github();
+    let (_folder, workspace, id) = open(&hub, &repo).await;
     let found = workspace.branch_rules(&id, "main").await.unwrap();
     let changes = ["PUT", "PATCH", "DELETE", "POST /repos"];
     assert!(changes.iter().all(|start| hub.asked(start).is_empty()));
@@ -264,7 +265,8 @@ async fn a_plan_without_rules_is_named() {
         }
     })
     .await;
-    let (_folder, workspace, id) = open(&hub, &on_github()).await;
+    let repo = on_github();
+    let (_folder, workspace, id) = open(&hub, &repo).await;
     let error = workspace.branch_rules(&id, "main").await.unwrap_err();
     assert_eq!(error.code, "branch_rules_plan");
     let error = workspace.protected_branches(&id).await.unwrap_err();
@@ -295,7 +297,8 @@ async fn long_lists_and_names_with_a_slash() {
         _ => not_found(),
     })
     .await;
-    let (_folder, workspace, id) = open(&hub, &on_github()).await;
+    let repo = on_github();
+    let (_folder, workspace, id) = open(&hub, &repo).await;
     let all = workspace.protected_branches(&id).await.unwrap();
     assert_eq!((all.branches.len(), all.more), (101, false));
     assert_eq!(all.remote, "origin");
@@ -305,4 +308,18 @@ async fn long_lists_and_names_with_a_slash() {
     assert_eq!(found.sets[0].rules[100].demand, Demand::NoDeletion);
     // The account may not even ask about the older protection.
     assert_eq!(found.older.sight, Sight::Hidden);
+}
+
+#[tokio::test]
+async fn a_folder_that_is_gone_is_not_called_a_project_without_github() {
+    let hub = FakeHub::start(|line, _, _| match line {
+        "GET /user" => answer(200, json!({ "login": "ann" })),
+        _ => not_found(),
+    })
+    .await;
+    let repo = on_github();
+    let (_folder, workspace, id) = open(&hub, &repo).await;
+    drop(repo);
+    let error = workspace.branch_rules(&id, "main").await.unwrap_err();
+    assert_eq!(error.code, "folder_missing");
 }

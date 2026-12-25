@@ -235,7 +235,8 @@ async fn a_blocked_pull_request_says_what_is_missing() {
         ..site("pull_request required_status_checks deletion")
     };
     let hub = site.start().await;
-    let (_folder, workspace, id) = open(&hub, &on_github()).await;
+    let repo = on_github();
+    let (_folder, workspace, id) = open(&hub, &repo).await;
     let found = workspace.rules_of_pull(&id, 12).await.unwrap();
     assert_eq!((found.branch.as_str(), found.told), ("main", Told::All));
     // Only what is not there yet.
