@@ -130,7 +130,7 @@ export function useCheckAll() {
   const start = () =>
     run('check', async () => {
       await api.post('/leaks/check');
-      notify({ tone: 'ok', title: t('leaks.all_started') });
+      notify({ tone: 'info', title: t('leaks.all_started') });
     });
   return { busy: busy === 'check', start };
 }

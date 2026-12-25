@@ -35,7 +35,7 @@ export function useRehearse() {
     for (let round = 1; ; round++) {
       const forecast: Forecast = await api.post<Forecast>(`/projects/${project.id}/forecast`, plan);
       if (forecast.nothing) {
-        notify({ tone: 'ok', title: nothing ?? t('rehearse.nothing') });
+        notify({ tone: 'info', title: nothing ?? t('rehearse.nothing') });
         return null;
       }
       // What was agreed to has not become something else.

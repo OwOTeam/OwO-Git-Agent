@@ -1,4 +1,4 @@
-import { Ban, Check, CircleX, Clock, Hand, Loader2, SkipForward, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Ban, Check, CircleAlert, CircleX, Clock, Hand, Info, Loader2, SkipForward, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { RunState, UseOutcome } from '../api/types';
 import type { Tone } from './kit';
 
@@ -32,3 +32,11 @@ export const STEPS = {
   failed: { icon: TriangleAlert, tone: 'warning' },
   refused: RESULTS.cancelled,
 } as const satisfies Record<UseOutcome, Look>;
+
+/** The message after an action: green has worked, red has not, orange has to be decided. */
+export const MESSAGES = {
+  ok: RESULTS.passed,
+  info: { icon: Info, tone: 'plain' },
+  attention: { icon: TriangleAlert, tone: 'warning' },
+  problem: { icon: CircleAlert, tone: 'problem' },
+} as const satisfies Record<'ok' | 'info' | 'attention' | 'problem', Look>;

@@ -9,8 +9,11 @@ import { tellOutside } from '../lib/desktop';
 
 export interface Notice {
   id: number;
-  /** `attention`: it worked, and now something has to be decided. */
-  tone: 'ok' | 'attention' | 'problem';
+  /**
+   * `ok`: what was asked for is done. `info`: nothing was done, or it has only begun.
+   * `attention`: something has to be decided. The colours are in `parts/results.ts`.
+   */
+  tone: 'ok' | 'info' | 'attention' | 'problem';
   title: string;
   detail?: string;
   action?: { label: string; run: () => void };

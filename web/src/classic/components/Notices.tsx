@@ -1,10 +1,11 @@
-import { CheckCircle2, TriangleAlert, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { QuestionBody } from '../../features/QuestionBody';
 import { hasPictures } from '../../features/rehearsal/Pictures';
 import { useQuestion } from '../../logic/question';
-import { useShell, type Shell } from '../../logic/shell';
+import { useShell, type Notice, type Shell } from '../../logic/shell';
 import { useI18n } from '../../i18n';
 import { OnTop } from '../../parts/OnTop';
+import { MESSAGES } from '../../parts/results';
 import { Button, Dialog, IconButton } from './ui';
 
 /** Messages, confirmations and the question before code goes to the cloud. */
@@ -16,7 +17,7 @@ export function Notices() {
       <OnTop className="toasts">
         {notices.map((toast) => (
           <div key={toast.id} className={`toast toast--${toast.tone}`} role={toast.tone === 'problem' ? 'alert' : 'status'}>
-            {toast.tone === 'ok' ? <CheckCircle2 size={18} aria-hidden /> : <TriangleAlert size={18} aria-hidden />}
+            <Picture tone={toast.tone} />
             <div className="toast__text">
               <p>{toast.title}</p>
               {toast.detail && (
@@ -68,6 +69,11 @@ export function Notices() {
       )}
     </>
   );
+}
+
+function Picture({ tone }: { tone: Notice['tone'] }) {
+  const { icon: Icon } = MESSAGES[tone];
+  return <Icon size={18} aria-hidden />;
 }
 
 function Asked({ question }: { question: NonNullable<Shell['question']> }) {

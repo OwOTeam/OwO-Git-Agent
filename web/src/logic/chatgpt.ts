@@ -49,7 +49,7 @@ export function useChatGpt(onChanged: () => Promise<unknown>) {
       run('sign-out', async () => {
         const { everywhere } = await api.remove<{ everywhere: boolean }>('/chatgpt');
         await Promise.all([reload(), onChanged()]);
-        notify({ tone: 'ok', title: t(everywhere ? 'chatgpt.signed_out' : 'chatgpt.signed_out_here') });
+        notify(everywhere ? { tone: 'ok', title: t('chatgpt.signed_out') } : { tone: 'attention', title: t('chatgpt.signed_out_here') });
       }),
     choose: (model: string) =>
       run('model', async () => {

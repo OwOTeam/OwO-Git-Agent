@@ -336,7 +336,12 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
 /* Messages */
 .toasts { position: fixed; z-index: 10; inset-inline-end: var(--space-md); bottom: var(--space-md); display: grid; gap: var(--space-sm); width: min(420px, calc(100vw - 32px)); }
 .toast { display: flex; gap: var(--space-sm); align-items: flex-start; padding: var(--space-sm); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-lg); }
-.toast > svg { flex: none; margin-top: 6px; color: var(--color-success-ink); }
+.toast > svg { flex: none; margin-top: 6px; color: var(--color-text-secondary); }
+/* A result the user just caused may be tinted. The text keeps its own colour. */
+.toast--ok { background: var(--color-success-soft); }
+.toast--attention { background: var(--color-warning-soft); }
+.toast--problem { background: var(--color-danger-soft); }
+.toast--ok > svg { color: var(--color-success-ink); }
 .toast--attention > svg { color: var(--color-warning-ink); }
 .toast--problem > svg { color: var(--color-danger-ink); }
 .toast__text { display: grid; flex: 1; gap: var(--space-sm); justify-items: start; min-width: 0; padding-top: 5px; overflow-wrap: anywhere; }

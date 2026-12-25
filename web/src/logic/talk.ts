@@ -49,7 +49,7 @@ export function useOpenTalk(project: Project) {
     else if (allowed(source)) {
       await run('open', async () => {
         await api.post(`${place(project, source)}/open`);
-        notify({ tone: 'ok', title: t('talk.opened') });
+        notify({ tone: 'info', title: t('talk.opened') });
       });
     }
   };

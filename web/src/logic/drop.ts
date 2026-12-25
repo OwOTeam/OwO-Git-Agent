@@ -75,7 +75,7 @@ export function useDrop({ projects, onShow, onAdded, onEnter }: Options) {
       }
       const shown = added[0] ?? projects.find((project) => paths.includes(project.path));
       if (!shown) return;
-      if (!added.length) notify({ tone: 'ok', title: t('drop.known', { name: shown.name }) });
+      if (!added.length) notify({ tone: 'info', title: t('drop.known', { name: shown.name }) });
       onShow(shown.id);
     });
 

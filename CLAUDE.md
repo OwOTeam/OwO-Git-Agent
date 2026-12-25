@@ -136,6 +136,8 @@ Git 和服务：
 - 用户同意之前会执行的东西只能用允许清单（`domain/trial.rs`、`domain/proposal.rs`），不要改成禁止清单：Git 的长选项能缩写，`--no-dry-run` 能推翻 `--dry-run`。判断一行命令时用 `git_command/shell.rs` 的 `only_git`，不要按空格拆；改了它就跑 `tests/shell_words.rs`，它和真的 bash 对照。改了命令的分类或清单就用 `ROUNDS=3000 SEED=<任意数>` 多跑几次 `tests/harmless.rs`。
 - 会删掉东西的按钮用 `kind="remove"`（经典界面自己的 `Button` 是 `tone="remove"`），不要用 `quiet` 或自己加颜色。
 - 表示结果的标签（通过、失败、取消……）用 `parts/results.ts` 的 `RESULTS`，不要自己配颜色；测试用 `e2e/checks.ts` 的 `colourOf`。
+- 操作之后的提示用 `notify` 的 `tone` 表示含义：做成了 `ok`，什么都没做或刚开始 `info`，要接着决定 `attention`，失败 `problem`。颜色在 `parts/results.ts` 的 `MESSAGES`。
+- 界面文字默认不能选中（`parts/selection.css`）。显示用户的内容时用已有的 `prose`、`mono`、`raw`，或者写上 `data-copyable`，否则没法复制。
 - 指向外部网站的链接用 `parts/OutLink.tsx` 的 `GitHubLink` 或 `OutLink`，不要直接写 `<a>`。只有外观特殊的三处例外：登录按钮、仓库卡片、星标数；它们也要带 `target="_blank"` 和 `rel="noreferrer"`。
 - 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、解决冲突、加入 `.gitignore`、skill 的项目开关和安装、任务的撤回。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
 - 项目里的文件只能经过 `Git::media_file` 交给系统的程序打开，并且只限声音和影片，因为打开文件也可能是运行它。见 `docs/DESIGN.md` 5.13。

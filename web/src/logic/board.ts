@@ -77,7 +77,7 @@ export function useBoard(project: Project) {
     if (!found || !fromQuestion) return;
     const { talks, cards }: Board = found;
     const done = `${t('sources.done', { count: talks })} · ${t('sources.done_cards', { count: cards.length })}`;
-    notify({ tone: 'ok', title: sources.read.length ? done : t('sources.refused') });
+    notify(sources.read.length ? { tone: 'ok', title: done } : { tone: 'info', title: t('sources.refused') });
   });
 
   useEffect(() => {
