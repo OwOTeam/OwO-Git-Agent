@@ -189,6 +189,7 @@ test('a list that cannot be loaded says so', async ({ page, world }) => {
 
 const LOOKS = [
   { language: 'zh-CN', scheme: 'dark', width: 1360, menu: '依赖包', all: /^显示全部/, more: /带进来的/ },
+  { language: 'zh-CN', scheme: 'light', width: 1360, menu: '依赖包', all: /^显示全部/, more: /带进来的/ },
   { language: 'zh-CN', scheme: 'light', width: 320, menu: '依赖包', all: /^显示全部/, more: /带进来的/ },
   { language: 'de', scheme: 'light', width: 860, menu: 'Pakete', all: /^Alle .* anzeigen/, more: /mitgebracht$/ },
   { language: 'de', scheme: 'dark', width: 320, menu: 'Pakete', all: /^Alle .* anzeigen/, more: /mitgebracht$/ },
