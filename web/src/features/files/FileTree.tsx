@@ -86,7 +86,7 @@ export function FileTree({ project, opened, onOpen }: Props) {
               data-ignored={row.ignored || undefined}
               onClick={() => press(row)}
               onContextMenu={(event) => {
-                setAt(row.path);
+                setAt(row);
                 menu.open(event, row.path, entries(row, kind, state.marks.fresh.has(row.path)));
               }}
             >

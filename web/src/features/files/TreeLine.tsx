@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import type { TreeRow } from '../../lib/tree';
+import { rowId, type TreeRow } from '../../lib/tree';
 import { treeKey } from '../../lib/treeKeys';
 import { FileIcon, FolderIcon } from '../../parts/FileIcon';
 
@@ -22,22 +22,23 @@ interface Walk {
 export function useTreeWalk({ rows, selected, toggle, onOpen }: Walk) {
   const box = useRef<HTMLDivElement>(null);
   /** The row the keyboard is at. */
-  const [at, setAt] = useState<string | null>(null);
-  const active = rows.find((row) => row.path === at) ?? rows.find((row) => row.path === selected) ?? rows[0];
+  const [at, setId] = useState<string | null>(null);
+  const setAt = (row: TreeRow) => setId(rowId(row));
+  const active = rows.find((row) => rowId(row) === at) ?? rows.find((row) => rowId(row) === selected) ?? rows[0];
   const go = (row: TreeRow | undefined) => {
     if (!row) return;
-    setAt(row.path);
-    box.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(row.path)}"]`)?.focus();
+    setAt(row);
+    box.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(rowId(row))}"]`)?.focus();
   };
   const press = (row: TreeRow) => {
-    setAt(row.path);
+    setAt(row);
     if (row.folder) toggle(row.path);
     else onOpen(row.path);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     // A screen reader can also put the focus on a row that Tab does not reach.
-    const here = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path;
-    const from = rows.find((row) => row.path === here) ?? active;
+    const here = (event.target as HTMLElement).closest<HTMLElement>('[data-row]')?.dataset.row;
+    const from = rows.find((row) => rowId(row) === here) ?? active;
     if (from && treeKey(event.key, rows, from, { go, toggle: (row) => toggle(row.path), press })) event.preventDefault();
   };
   return { box, active, setAt, go, press, onKeyDown };
@@ -65,6 +66,7 @@ export function TreeLine({ row, selected, reachable, mark, children, ...rest }: 
       aria-selected={selected}
       tabIndex={reachable ? 0 : -1}
       data-path={row.path}
+      data-row={rowId(row)}
       title={row.path}
       style={{ '--depth': row.depth } as CSSProperties}
       {...rest}

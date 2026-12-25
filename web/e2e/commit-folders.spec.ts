@@ -86,6 +86,47 @@ test('shows the files of a commit in their folders', async ({ page, world }) => 
   await expect(tree(page).getByRole('treeitem')).toHaveCount(8);
 });
 
+test('tells a file from a folder that took its name', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('notes', 'one file\n');
+  repo.commit('feat: start');
+  repo.git('rm', '-q', 'notes');
+  repo.write('notes/first.md', '# First\n');
+  repo.commit('feat: a folder instead');
+  await open(page, world, [repo]);
+  await openView(page, 'History');
+  await page.getByRole('button', { name: /feat: a folder instead/ }).first().click();
+  await page.getByRole('button', { name: 'Folders', exact: true }).click();
+  expect(await names(page)).toEqual(['notes', 'first.md', 'notes']);
+  const [folder, inside, file] = [0, 1, 2].map((at) => tree(page).getByRole('treeitem').nth(at));
+  await folder!.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(inside!).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(file!).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(file!).toHaveAttribute('aria-selected', 'true');
+  await expect(folder!).toHaveAttribute('aria-selected', 'false');
+  await expect(folder!).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowUp');
+  await expect(inside!).toBeFocused();
+});
+
+test('a commit with very many files is drawn in parts', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('README.md', '# Shop\n');
+  repo.commit('feat: start');
+  for (let at = 0; at < 700; at++) repo.write(`bulk/${String(at).padStart(3, '0')}.txt`, 'x\n');
+  repo.commit('feat: many files');
+  await open(page, world, [repo]);
+  await openView(page, 'History');
+  await page.getByRole('button', { name: /feat: many files/ }).first().click();
+  await page.getByRole('button', { name: 'Folders', exact: true }).click();
+  await expect(tree(page).getByRole('treeitem')).toHaveCount(500);
+  await page.getByRole('button', { name: 'Show more, 201 left' }).click();
+  await expect(tree(page).getByRole('treeitem')).toHaveCount(701);
+});
+
 test('shows a comparison in folders as well', async ({ page, world }) => {
   const repo = shop(world);
   repo.git('branch', 'old', 'HEAD~1');

@@ -7,7 +7,7 @@ import { FOLDER_ICONS, folderIcon } from '../src/lib/fileIcon';
 import { fileLines, readText, stamp, unify } from '../src/lib/lines';
 import { readBlocks } from '../src/lib/markdown';
 import { waysToIgnore } from '../src/lib/newRule';
-import { buildTree, countInside, findFiles, foldersOf, visibleRows } from '../src/lib/tree';
+import { buildTree, countInside, findFiles, foldersOf, rowId, visibleRows } from '../src/lib/tree';
 import { around, findPage, placeOf, slug, steadyLinks } from '../src/lib/wiki';
 
 const FILES = ['README.md', 'src/main/java/App.java', 'src/main/java/Zoo.java', 'docs/a10.md', 'docs/a9.md', 'a/one.txt', 'a/b/two.txt'];
@@ -51,6 +51,12 @@ describe('the tree of files', () => {
     expect(shown(further, 'a/')).toEqual(['/b/c.js', '/b/']);
     expect(shown([rule('file', '/c.js')], 'a/')).toEqual(['/c.js']);
     expect(waysToIgnore([], null)).toEqual({ ways: [], folders: [] });
+  });
+
+  it('tells a file from a folder that took its name', () => {
+    const rows = visibleRows(buildTree(['notes', 'notes/first.md']), new Set(['notes']));
+    expect(rows.map((row) => row.path)).toEqual(['notes', 'notes/first.md', 'notes']);
+    expect(rows.map(rowId)).toEqual(['notes/', 'notes/first.md', 'notes']);
   });
 
   it('counts the files in a folder and in all folders below it', () => {

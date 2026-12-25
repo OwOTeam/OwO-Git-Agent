@@ -17,6 +17,9 @@ export interface TreeRow {
   ignored: boolean;
 }
 
+/** A file can have made way for a folder of the same name, so the path alone does not say which row it is. */
+export const rowId = ({ path, folder }: TreeRow) => (folder ? `${path}/` : path);
+
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
 

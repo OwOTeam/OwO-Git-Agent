@@ -3,6 +3,7 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import type { FileChange } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { MenuEntry } from '../../lib/menu';
+import { rowId } from '../../lib/tree';
 import { useChangedTree, type FilesView } from '../../logic/changedTree';
 import { useMenu } from '../../logic/menu';
 import { CardTitle } from '../../parts/CardTitle';
@@ -98,7 +99,7 @@ function Folders({ label, files, selected, onSelect, menu, state }: FoldersProps
           const count = inside.get(row.path);
           return (
             <TreeLine
-              key={row.path}
+              key={rowId(row)}
               row={row}
               selected={!row.folder && row.path === selected}
               reachable={row === active}
@@ -107,7 +108,7 @@ function Folders({ label, files, selected, onSelect, menu, state }: FoldersProps
               onClick={() => press(row)}
               onContextMenu={(event) => {
                 if (row.folder || !file || !menu) return;
-                setAt(row.path);
+                setAt(row);
                 open(event, row.path, menu(file));
               }}
             >
