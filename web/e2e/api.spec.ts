@@ -238,6 +238,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/contributors');
   await on('get', '/storage');
   await on('get', '/storage/folder', { path: '' });
+  await on('get', '/packages');
   await on('get', '/compare', { from: 'main', to: 'topic' });
   await on('get', '/compare/diff', { from: 'main', to: 'topic', path: 'kept.txt' });
   await on('post', '/branches', {}, { name: 'side', start: 'HEAD' });
