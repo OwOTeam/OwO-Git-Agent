@@ -1414,7 +1414,7 @@
   "guide.place": "{{at}} von {{of}}",
   "guide.skip": "Überspringen",
   "guide.welcome": "Willkommen bei OwO! Git Agent",
-  "guide.welcome_text": "Drei kurze Schritte, und du kannst jederzeit aufhören. Zuerst: Wie soll es aussehen?",
+  "guide.welcome_text": "Ein paar kurze Schritte, und du kannst jederzeit aufhören. Zuerst: Wie soll es aussehen?",
   "guide.interface_hint": "Beide können dasselbe. Beim Wechsel lädt das Fenster neu.",
   "guide.projects": "Projekte hinzufügen",
   "guide.projects_text": "Nenne einen Ordner. Alles darin, was Git nutzt, wird gefunden. Nichts wird verändert.",

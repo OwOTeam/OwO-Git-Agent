@@ -1414,7 +1414,7 @@
   "guide.place": "{{at}} of {{of}}",
   "guide.skip": "Skip",
   "guide.welcome": "Welcome to OwO! Git Agent",
-  "guide.welcome_text": "Three short steps, and you can leave at any time. First: how should it look?",
+  "guide.welcome_text": "A few short steps, and you can leave at any time. First: how should it look?",
   "guide.interface_hint": "Both can do the same. The window reloads when you switch.",
   "guide.projects": "Add your projects",
   "guide.projects_text": "Name a folder. Everything below it that uses Git is found. Nothing in it is changed.",
