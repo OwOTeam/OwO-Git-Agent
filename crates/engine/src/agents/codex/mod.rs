@@ -1,5 +1,6 @@
 //! Codex through `codex app-server`: JSON-RPC, one message for each line.
 
+mod count;
 mod limits;
 mod turn;
 
@@ -11,6 +12,7 @@ use serde_json::{Value, json};
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
+use self::count::Counter;
 use self::limits::all_windows;
 use self::turn::Run;
 use super::process::{Pushing, Talking, command, guard};
@@ -38,7 +40,7 @@ pub async fn start(start: Start) -> Result<Session> {
         return Err(EngineError::new("agent_failed", "no conversation"));
     }
     let model = answer["model"].as_str().unwrap_or_default();
-    let run = Run::new(thread, model);
+    let run = Run::new(thread, Counter::new(thread, model, start.counted));
     let (orders, received) = mpsc::channel(8);
     let (sender, events) = mpsc::channel(64);
     tokio::spawn(run.run(server, received, sender));

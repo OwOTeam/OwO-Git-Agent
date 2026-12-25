@@ -104,6 +104,8 @@ export interface Task {
   conversation: string | null;
   steps: TaskStep[];
   tokens: Tokens;
+  /** What the agent itself counts for the whole conversation. */
+  counted?: Tokens;
   check: TaskCheck | null;
   tries: number;
 }

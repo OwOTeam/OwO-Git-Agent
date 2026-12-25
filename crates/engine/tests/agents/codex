@@ -15,6 +15,11 @@ def item(**fields):
 def end(status="completed", **more):
     tell("turn/completed", turn={"id": "turn", "status": status, **more})
 
+def use(rounds):
+    """All of the conversation so far, and what the last request took."""
+    count = lambda times: {"inputTokens": 10 * times, "cachedInputTokens": 4 * times, "outputTokens": 2 * times}
+    tell("thread/tokenUsage/updated", threadId=thread, turnId="turn", tokenUsage={"total": count(rounds), "last": count(1)})
+
 def say(text):
     tell("item/completed", item={"id": "m", "type": "agentMessage", "text": text})
 
@@ -23,6 +28,8 @@ if sys.argv[1:2] == ["mcp"]:
 
 waiting = None
 sandbox = None
+thread = None
+earlier = 0
 token = None
 holding = False
 for line in sys.stdin:
@@ -36,7 +43,9 @@ for line in sys.stdin:
     elif method in ("thread/start", "thread/resume"):
         sandbox = params["sandbox"]
         token = params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"].split()[1]
-        send(id=message["id"], result={"thread": {"id": params.get("threadId", "thread")}, "model": "test"})
+        thread = params.get("threadId", "thread")
+        earlier = 1 if method == "thread/resume" else 0
+        send(id=message["id"], result={"thread": {"id": thread}, "model": "test"})
     elif method == "turn/start":
         send(id=message["id"], result={})
         tell("turn/started", turn={"id": "turn"})
@@ -68,7 +77,11 @@ for line in sys.stdin:
         else:
             open("made.txt", "w").write("x\n")
             say(f"{params['threadId']} {sandbox}")
-            tell("thread/tokenUsage/updated", tokenUsage={"last": {"inputTokens": 10, "cachedInputTokens": 4, "outputTokens": 2}})
+            # The same comes again whenever the limits change.
+            if earlier:
+                use(earlier)
+            use(earlier + 1)
+            use(earlier + 1)
             end()
     elif method == "turn/interrupt":
         send(id=message["id"], result={})

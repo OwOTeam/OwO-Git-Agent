@@ -201,6 +201,7 @@ impl Workspace {
             conversation: None,
             steps: Vec::new(),
             tokens: Tokens::default(),
+            counted: None,
             check: new.check,
             tries: 0,
         };

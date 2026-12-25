@@ -9,7 +9,8 @@ use tokio::sync::mpsc;
 
 use super::super::{End, Event, Order, brief};
 use super::Server;
-use super::limits::{text, tokens, windows};
+use super::count::Counter;
+use super::limits::{text, windows};
 use crate::error::Result;
 
 /// After this, a turn that does not stop is ended with its process.
@@ -24,7 +25,7 @@ struct Waiting {
 #[derive(Default)]
 pub struct Run {
     thread: String,
-    model: String,
+    counter: Counter,
     turn: Option<String>,
     /// The user has ended the turn, maybe before Codex gave it a name.
     stopping: bool,
@@ -34,10 +35,10 @@ pub struct Run {
 }
 
 impl Run {
-    pub fn new(thread: &str, model: &str) -> Self {
+    pub fn new(thread: &str, counter: Counter) -> Self {
         Run {
             thread: thread.to_owned(),
-            model: model.to_owned(),
+            counter,
             ..Run::default()
         }
     }
@@ -174,10 +175,7 @@ impl Run {
                 }],
                 _ => Vec::new(),
             },
-            "thread/tokenUsage/updated" => vec![Event::Used {
-                model: self.model.clone(),
-                tokens: tokens(&params["tokenUsage"]["last"]),
-            }],
+            "thread/tokenUsage/updated" => self.counter.count(params).into_iter().collect(),
             "account/rateLimits/updated" => {
                 let windows = windows(&params["rateLimits"]);
                 (!windows.is_empty())

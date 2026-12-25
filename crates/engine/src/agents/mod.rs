@@ -32,6 +32,8 @@ pub struct Start {
     pub model: Option<String>,
     /// Goes on with this conversation of the agent.
     pub resume: Option<String>,
+    /// What was already written down of it, see `Event::Used`.
+    pub counted: Option<Tokens>,
     pub tools: Tools,
     /// Folder with a stand-in for `git` that asks the service first.
     pub guard: Option<PathBuf>,
@@ -96,6 +98,9 @@ pub enum Event {
     Used {
         model: String,
         tokens: Tokens,
+        /// The whole conversation so far, for agents that go on counting in the
+        /// next turn.
+        total: Option<Tokens>,
     },
     Limits(Vec<Window>),
     Ended(End),

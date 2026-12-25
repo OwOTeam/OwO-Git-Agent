@@ -26,6 +26,17 @@ impl Tokens {
     pub fn prompt(&self) -> u64 {
         self.input + self.cached + self.cache_write
     }
+
+    /// What was added since an earlier count of the same thing. `None` if it
+    /// cannot be the same, because something is less than before.
+    pub fn since(&self, earlier: &Tokens) -> Option<Tokens> {
+        Some(Tokens {
+            input: self.input.checked_sub(earlier.input)?,
+            cached: self.cached.checked_sub(earlier.cached)?,
+            cache_write: self.cache_write.checked_sub(earlier.cache_write)?,
+            output: self.output.checked_sub(earlier.output)?,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

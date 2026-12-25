@@ -146,7 +146,11 @@ impl Run {
             };
             if tokens != Tokens::default() {
                 let model = model.clone();
-                events.push(Event::Used { model, tokens });
+                events.push(Event::Used {
+                    model,
+                    tokens,
+                    total: None,
+                });
             }
         }
         events

@@ -17574,6 +17574,10 @@
      "tokens": {
       "$ref": "#/components/schemas/Tokens"
      },
+     "counted": {
+      "$ref": "#/components/schemas/Tokens",
+      "description": "What the agent itself counts for the whole conversation. Missing if it does not say so"
+     },
      "check": {
       "anyOf": [
        {
