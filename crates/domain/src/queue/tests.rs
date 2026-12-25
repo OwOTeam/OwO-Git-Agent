@@ -106,26 +106,28 @@ fn a_command_without_a_record_counts_as_a_long_one() {
     assert_eq!(order(&mut queue, 30), ["known", "unknown"]);
 }
 
-/// Short ones come without end, as fast as they can be done.
+/// Short ones come without end: each of the others asks for the next one as
+/// soon as its last one is done.
 #[test]
 fn a_long_one_gets_its_turn_in_the_end() {
-    let mut queue = Queue::default();
-    queue.enter(ticket("long", 0, 20 * MINUTE));
-    let mut now = 0;
-    loop {
-        queue.enter(ticket("short", now, 30));
-        queue.enter(ticket("short", now, 30));
-        now += 30;
-        let name = next(&mut queue, now).unwrap();
-        if name == "long" {
-            break;
+    const LONG: i64 = 20 * MINUTE;
+    for others in [2, 5] {
+        let mut queue = Queue::default();
+        for _ in 0..others {
+            queue.enter(ticket("short", 0, 30));
         }
-        let ran = queue.tickets.iter().find(|one| one.runs()).unwrap().id;
-        queue.leave(ran);
-        assert!(now < 60 * MINUTE, "it waits for ever");
+        queue.enter(ticket("long", 0, LONG));
+        let mut now = 0;
+        while next(&mut queue, now).unwrap() != "long" {
+            let ran = queue.tickets.iter().find(|one| one.runs()).unwrap().id;
+            now += 30;
+            queue.leave(ran);
+            queue.enter(ticket("short", now, 30));
+            assert!(now < others * LONG, "it waits for ever");
+        }
+        // Others really were first.
+        assert!(now > 5 * MINUTE, "{now}");
     }
-    // Others really were first.
-    assert!(now > 5 * MINUTE, "{now}");
 }
 
 /// The reason for this order: shorter waiting than "first come, first served".
@@ -192,8 +194,8 @@ fn whoever_does_not_answer_is_passed_over() {
 fn whoever_runs_for_very_long_goes_on_but_lets_the_next_one_start() {
     let mut queue = Queue::default();
     let hangs = queue.enter(ticket("hangs", 0, 9 * HOLDS));
-    let next = queue.enter(ticket("next", 0, 60));
     assert_eq!(queue.visit(hangs, 100, 1), Turn::Go);
+    let next = queue.enter(ticket("next", 100, 60));
     assert_eq!(outlook(&queue, 100, 1)[0].starts_in, Some(HOLDS));
     // The computer was asleep, or its clock was put forward.
     let now = 100 + 5 * HOLDS;

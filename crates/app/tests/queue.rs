@@ -285,6 +285,34 @@ mod signals {
         assert_eq!(world.list(), "Nothing runs and nothing waits.\n");
     }
 
+    /// Every line counts from 1, and at a terminal all are in one group.
+    #[test]
+    fn a_command_of_another_line_is_somebody_else() {
+        let (one, other) = (World::new(), World::new());
+        let first = one.hold("first");
+        let same_number = other.hold("same-number");
+        assert!(one.queue(&["cancel", "1"]).status().unwrap().success());
+        assert_eq!(code(first), 125);
+
+        // Having a turn in one line does not count in the other.
+        let home = format!("OWO_GIT_AGENT_HOME={}", other.home.path().display());
+        let program = env!("CARGO_BIN_EXE_owo-git-agent");
+        let outer = ["--space", "0", "--", "env", &home, program];
+        let inner = ["queue", "--space", "0", "--", "git", "--version"];
+        let mut command = one.queue(&[outer, inner].concat());
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        let waits = command.spawn().unwrap();
+        other.wait("it does not wait", || {
+            other.list().contains("git --version")
+        });
+        other.may_end("same-number");
+        assert_eq!(code(same_number), 0);
+        let output = waits.wait_with_output().unwrap();
+        let said = text(&output.stderr);
+        assert!(!said.contains("already has its turn"), "{said}");
+        assert!(text(&output.stdout).starts_with("git version"));
+    }
+
     /// As `nohup` does it.
     #[test]
     fn goes_on_after_the_terminal_if_it_was_told_to() {

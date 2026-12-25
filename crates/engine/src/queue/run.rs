@@ -16,7 +16,8 @@ use super::{Held, Line, Request, now};
 use crate::error::{EngineError, Result};
 
 /// Set for a command that has its turn. What it starts must not wait in the
-/// line again: it would wait for itself.
+/// line again: it would wait for itself. The value says which command of which
+/// line it is, because every line counts from 1.
 pub const INSIDE: &str = "OWO_GIT_AGENT_QUEUED";
 
 /// `timeout` uses the same number for its own problems.
@@ -116,9 +117,7 @@ impl Line {
         tell: impl Fn(Notice),
     ) -> Result<Ending> {
         // A check is started by the service, which is never in the line.
-        let inside = std::env::var(INSIDE).ok().and_then(|id| id.parse().ok());
-        let inside = inside.filter(|_| request.who != Who::Check);
-        if inside.is_some_and(|id| self.runs(id)) {
+        if request.who != Who::Check && self.is_inside() {
             tell(Notice::Inside);
             let mut gauge = Gauge::start(&Room::of(&request.folder));
             let run = self.watch(

@@ -50,7 +50,8 @@ impl Ending {
     /// Only while the command has not been waited for: until then, nobody else
     /// gets its number.
     ///
-    /// `mark` is in the environment of the command and of nobody else.
+    /// `mark` is in the environment of the command and of what it starts, and
+    /// of nobody else.
     pub(super) fn ask(id: u32, mark: Option<String>, signal: Signal) -> Self {
         let asked = family(id, mark.as_deref());
         send(name(signal), &asked, id);

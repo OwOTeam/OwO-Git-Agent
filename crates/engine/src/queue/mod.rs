@@ -129,6 +129,21 @@ impl Line {
         })
     }
 
+    /// What a command of this line has in its environment.
+    fn mark(&self, id: u64) -> String {
+        let folder = self.folder.canonicalize();
+        let folder = folder.unwrap_or_else(|_| self.folder.clone());
+        format!("{id}:{}", folder.display())
+    }
+
+    /// Whether this program was started by a command that has its turn here.
+    fn is_inside(&self) -> bool {
+        let mark = std::env::var_os(INSIDE).unwrap_or_default();
+        let mark = mark.to_string_lossy();
+        let id = mark.split(':').next().and_then(|id| id.parse().ok());
+        id.is_some_and(|id| mark == self.mark(id) && self.runs(id))
+    }
+
     /// Whether a command that belongs to the line runs with this number.
     fn runs(&self, id: u64) -> bool {
         let queue = self.read().unwrap_or_default();

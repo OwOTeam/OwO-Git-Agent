@@ -1,7 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { check, colourOf } from './checks';
+import { check, colourOf, settled } from './checks';
 import { agree, call, expect, open, openView, speak, test, type World } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -96,9 +96,10 @@ test('reads well in every size, colour and language', async ({ page, world, ui }
     const button = page.getByRole('button', { name });
     await expect(button).toBeVisible(patient);
     await page.setViewportSize({ width, height: 860 });
-    // On a phone the projects are behind a button.
+    // In a narrow window the projects are behind a button.
     const show = { en: 'Show projects', de: 'Projekte anzeigen', 'zh-CN': '显示项目列表' }[language];
-    if (!(await button.isVisible())) await page.getByRole('button', { name: show }).first().click();
+    await settled(page);
+    if (await button.isHidden()) await page.getByRole('button', { name: show }).first().click();
     await expect(button).toBeInViewport();
     await check(page, `${ui}-queue-side-${width}-${scheme}`);
     await button.click();
@@ -165,7 +166,7 @@ test('the check of a task waits for its turn, and says so', async ({ page, world
   const build = world.tool('build-all');
   await open(page, world, [repo]);
   const { projects } = await call(page, 'GET', '/projects');
-  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
+  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow', agent_policy: 'allow' });
   void world.queue(repo, 'build-all');
   await expect.poll(async () => (await call(page, 'GET', '/queue')).entries.length, patient).toBe(1);
   const wish = { agent: 'codex', permission: 'auto', tree: false, push: false, model: null, text: 'make something' };

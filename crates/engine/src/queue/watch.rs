@@ -30,7 +30,7 @@ impl Line {
         tell: &impl Fn(Notice),
     ) -> Result<Ending> {
         if let Some(held) = held {
-            command.env(INSIDE, held.id.to_string());
+            command.env(INSIDE, self.mark(held.id));
         }
         // While Git was asked something, nobody was there to hear it.
         if let Some(heard) = caller.already().await {
@@ -51,7 +51,7 @@ impl Line {
             return Err(EngineError::code("unexpected"));
         };
         self.note(held, id);
-        let mark = held.map(|held| format!("{INSIDE}={}", held.id));
+        let mark = held.map(|held| format!("{INSIDE}={}", self.mark(held.id)));
         let ask = |signal: Signal| tree::Ending::ask(id, mark.clone(), signal);
         let mut awake = Awake::since(Instant::now());
         let mut reason: Option<(End, i32)> = None;

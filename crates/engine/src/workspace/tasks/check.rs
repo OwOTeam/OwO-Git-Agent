@@ -282,13 +282,18 @@ mod tests {
     async fn an_interruption_is_tried_again_and_never_the_fault_of_the_agent() {
         let folder = tempfile::tempdir().unwrap();
         let line = Line::of(&Home::isolated_in(folder.path().join("home")));
-        let check = "echo x >> tries; wc -l < tries; kill -KILL $$";
+        let check = "echo x >> tries; echo try $(wc -l < tries); kill -KILL $$";
         let failed = run(&line, check, folder.path(), Arc::default());
         let Checked::Failed { text, by_code } = failed.await.unwrap() else {
             panic!("it passed");
         };
         assert!(!by_code);
-        assert_eq!(text.trim(), "2\n\n[something else ended it]");
+        // The shell of the user may say something of its own before.
+        assert!(
+            text.ends_with("try 2\n\n[something else ended it]"),
+            "{text}"
+        );
+        assert!(!text.contains("try 1"), "{text}");
     }
 
     #[test]

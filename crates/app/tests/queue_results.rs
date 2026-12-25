@@ -287,7 +287,11 @@ fn makes_room_with_its_own_old_files_only() {
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
             std::fs::write(file, "").unwrap();
         }
-        std::fs::write(at.join("target/debug/incremental/large"), [0; 9_000_000]).unwrap();
+        std::fs::write(
+            at.join("target/debug/incremental/large"),
+            vec![0; 9_000_000],
+        )
+        .unwrap();
         let about = "[package]\nname = \"shop\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
         std::fs::write(at.join("Cargo.toml"), about).unwrap();
     }
