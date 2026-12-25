@@ -45,10 +45,10 @@ function Reasons({ bond, state }: { bond: WorkBond; state: BoardState }) {
   );
 }
 
-function ClashTag({ bond }: { bond: WorkBond }) {
+export function ClashTag() {
   const { t } = useI18n();
   const { Tag } = useKit();
-  return bond.clash ? <Tag tone="warning">{t('talks.clash')}</Tag> : null;
+  return <Tag tone="warning">{t('talks.clash')}</Tag>;
 }
 
 /** In the details: every other conversation that has something in common with this one. */
@@ -65,7 +65,7 @@ export function Related({ actor, state, talks }: { actor: WorkActor; state: Boar
             key={`${other.agent} ${other.id}`}
             icon={MessageSquare}
             onOpen={() => state.parts.open(other)}
-            note={<ClashTag bond={bond} />}
+            note={bond.clash && <ClashTag />}
             below={<Reasons bond={bond} state={state} />}
           >
             {talkName(other, t)}
@@ -93,7 +93,7 @@ export function BondWindow({ bond, state, talks, onOpen, onClose }: Props) {
   return (
     <Window title={t('talks.bond')} onClose={onClose}>
       <div className="bond">
-        <ClashTag bond={bond} />
+        {bond.clash && <ClashTag />}
         <Things>
           {ends.map((actor) => (
             <Thing key={`${actor.agent} ${actor.id}`} icon={MessageSquare} onOpen={() => onOpen(actor)} note={<Presence actor={actor} />}>

@@ -94,6 +94,7 @@ export function useConversations(project: Project, state: BoardState) {
     showAll: () => setAll(true),
     named: (id: ActorId) => actors.find((actor) => isSame(actor, id)),
     branches: (id: ActorId) => branchesOf(actors, id),
+    bonds,
     ties: (id: ActorId) => tiesOf(bonds, actors, id),
     /** The lines of a map that no record names. */
     drawn: drawnOf(bonds, actors),

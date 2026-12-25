@@ -86,6 +86,34 @@ test('a line in the map says why it is there', async ({ page, world }) => {
   await expect(why).toBeHidden();
 });
 
+test('the map can also be arranged by what they have in common, or freely', async ({ page, world }) => {
+  await conversations(page, world, (repo) => rivals(world, repo));
+  await page.getByRole('group', { name: 'How they are shown' }).getByRole('button', { name: 'Map' }).click();
+  const map = page.getByRole('region', { name: 'Map' });
+  const arrange = page.getByRole('group', { name: 'Arrangement' });
+  await arrange.getByRole('button', { name: 'In common' }).click();
+  const files = map.getByRole('region', { name: 'Files' }).getByRole('listitem');
+  await expect(files).toHaveCount(1);
+  await expect(files).toContainText('src/sort.ts');
+  await expect(files).toContainText('3 conversations');
+  await expect(files).toContainText('In each other’s way');
+  // Two that share nothing are only counted.
+  await expect(map).toContainText('2 more conversations share nothing with another one');
+  await expect(map.getByRole('button', { name: 'Mail service' })).toHaveCount(0);
+
+  await arrange.getByRole('button', { name: 'Network' }).click();
+  await expect(map.locator('[data-box]')).toHaveCount(5);
+  await expect(map.getByRole('button', { name: /have something in common/ })).toHaveCount(2);
+  const before = await map.locator('[data-box]').evaluateAll((boxes) => boxes.map((box) => box.parentElement!.style.left));
+  // The choice stays, and so does the picture.
+  await page.reload();
+  await openView(page, 'Board');
+  await expect(map.locator('[data-box]')).toHaveCount(5);
+  expect(await map.locator('[data-box]').evaluateAll((boxes) => boxes.map((box) => box.parentElement!.style.left))).toEqual(before);
+  await map.getByRole('button', { name: 'Mail service' }).click();
+  await expect(details(page, 'Mail service')).toBeVisible();
+});
+
 for (const { language, scheme, width } of LOOKS) {
   test(`every way to show conversations looks right: ${language}, ${scheme}, ${width}`, async ({ page, world, ui }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -109,6 +137,13 @@ for (const { language, scheme, width } of LOOKS) {
     await page.locator('.talk-node__more').first().click();
     await expect(page.locator('.map-ties button')).toHaveCount(3);
     await check(page, `${name}-map`);
+    const arrange = page.locator('.talk-map__bar').getByRole('group').first().getByRole('button');
+    await arrange.nth(1).click();
+    await expect(page.locator('.shared-thing')).toHaveCount(1);
+    await check(page, `${name}-shared`);
+    await arrange.nth(2).click();
+    await expect(page.locator('.talk-free > li')).toHaveCount(5);
+    await check(page, `${name}-free`);
     await page.locator('.map-ties button').first().click();
     await check(page, `${name}-why`);
   });

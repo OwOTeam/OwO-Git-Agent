@@ -49,7 +49,7 @@ export function useSheet() {
     handlers: {
       onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
         // Fingers scroll by themselves, and on a box the words can be chosen.
-        const isFree = event.pointerType === 'mouse' && event.button === 0 && !(event.target as Element).closest('button, .talk-node');
+        const isFree = event.pointerType === 'mouse' && event.button === 0 && !(event.target as Element).closest('button, [data-box], .talk-node');
         const { scrollLeft: left, scrollTop: top } = event.currentTarget;
         if (isFree) held.current = { x: event.clientX, y: event.clientY, left, top };
       },
