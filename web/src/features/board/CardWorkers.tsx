@@ -9,6 +9,7 @@ import { cardTitle, cardWho, groupName, sourceOf, talkName, workerName } from '.
 import { useOpenTalk } from '../../logic/talk';
 import { useKit } from '../../parts/kit';
 import { Marked } from './CardFrame';
+import { SeeWork } from './SeeWork';
 import './board.css';
 
 /** In the quiet line of a card: the agent, its model and the conversation. */
@@ -64,9 +65,12 @@ export function CardWorkers({ project, card, state }: { project: Project; card: 
                   </Button>
                 ) : (
                   worker.talk && (
-                    <Button icon={MessageSquare} onClick={() => void talk.open(sourceOf(worker))}>
-                      {t('talk.go_on')}
-                    </Button>
+                    <>
+                      <SeeWork state={state} agent={worker.agent} talk={worker.talk} />
+                      <Button icon={MessageSquare} onClick={() => void talk.open(sourceOf(worker))}>
+                        {t('talk.go_on')}
+                      </Button>
+                    </>
                   )
                 )}
                 <Button kind="quiet" icon={X} disabled={state.busy === 'claim'} onClick={() => void claims.takeBack(card, worker)}>

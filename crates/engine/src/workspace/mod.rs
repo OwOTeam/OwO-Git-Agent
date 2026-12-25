@@ -94,7 +94,7 @@ pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, Tr
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use wiki::{WikiPlace, WikiView};
-pub use work::{ActorView, WorkPage, WorkView};
+pub use work::{ActorView, ChangedPath, NamedCommit, WorkPage, WorkView};
 
 use crate::error::{EngineError, Result};
 use crate::git::Git;

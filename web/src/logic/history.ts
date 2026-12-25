@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { CommitDetail, CommitPage, FileDiff, Project, Remote, Status } from '../api/types';
 import { layoutGraph } from '../lib/graph';
 import { useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
 import { changedFile } from './content';
+import { takeCommit, useGoToCommit } from './goto';
 import type { HistoryParts } from './historyParts';
 import { useAction } from './shell';
 
@@ -30,7 +31,23 @@ export function useHistory(project: Project, status: Status, { all, setAll }: Hi
   // Pages of another search, or of a list that has changed, would not fit.
   const after = `${key}:${(first.data?.commits ?? []).map((commit) => commit.id).join()}`;
   const more = pages?.after === after ? pages : null;
-  useEffect(() => setSelected((old) => (old?.linked ? null : old)), [search, all]);
+  const wanted = `${all} ${search}`;
+  const before = useRef(wanted);
+  useEffect(() => {
+    if (before.current === wanted) return;
+    before.current = wanted;
+    setSelected((old) => (old?.linked ? null : old));
+  }, [wanted]);
+  /** Counts the commits that another view led to. */
+  const [led, setLed] = useState(0);
+  const take = useCallback(() => {
+    const id = takeCommit(project.id);
+    if (!id) return;
+    setSelected({ id, linked: true });
+    setLed((count) => count + 1);
+  }, [project.id]);
+  useEffect(take, [take]);
+  useGoToCommit(project.id, take);
   // Tells `origin/main` from a branch whose name has a slash in it.
   const remotes = useResource(`remotes:${project.id}`, () => api.get<Remote[]>(`/projects/${project.id}/remotes`));
   const names = useMemo(() => new Set((remotes.data ?? []).map((remote) => remote.name)), [remotes.data]);
@@ -72,6 +89,8 @@ export function useHistory(project: Project, status: Status, { all, setAll }: Hi
         : commits[0]?.id,
     select: (id: string) => setSelected({ id, linked: false }),
     follow: (id: string) => setSelected({ id, linked: true }),
+    /** Changes when another view led to a commit, whose details then come to the front. Zero until then. */
+    led,
   };
 }
 

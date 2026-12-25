@@ -195,6 +195,9 @@ async fn shows_what_a_conversation_did() {
 
     let page = it.of("a").await;
     assert_eq!((&page.goal[..], page.steps.len()), ("Sort the list", 2));
+    let subjects: Vec<_> = page.commits.iter().map(|one| &one.subject[..]).collect();
+    assert_eq!(subjects, ["feat: sort"]);
+    assert_eq!((page.files.len(), &page.files[0].elsewhere), (1, &None));
     let last = page.acts.last().unwrap();
     let is_command = matches!(&last.what, What::Ran { note, .. } if note == "Build it");
     assert!(is_command || matches!(last.what, What::Answered { .. }));

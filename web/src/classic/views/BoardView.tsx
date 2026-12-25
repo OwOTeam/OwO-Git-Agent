@@ -1,6 +1,6 @@
 import { BellDot, Info, NotebookPen, NotebookText, Plus, RefreshCw, Square, TriangleAlert } from 'lucide-react';
 import type { MouseEvent } from 'react';
-import type { Card, Project } from '../../api/types';
+import type { Board, Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { countOf } from '../../lib/boardSearch';
 import type { Beside } from '../../lib/dropPlace';
@@ -18,6 +18,7 @@ import { CardLine } from '../../features/board/CardLine';
 import { CardLabels } from '../../features/board/CardLabels';
 import { MarkWindow } from '../../features/board/CardMarks';
 import { CardGroups, ClaimWindow } from '../../features/board/CardWorkers';
+import { Conversations, PartSwitch } from '../../features/board/Conversations';
 import { DropNote } from '../../features/board/DropNote';
 import { FindCards } from '../../features/board/FindCards';
 import { CardProgress, PaperChoice } from '../../features/board/Papers';
@@ -31,20 +32,46 @@ import { CardDialog } from './CardDialog';
 
 /** What was started, what is left and what was only mentioned. */
 export function BoardView({ project }: { project: Project }) {
-  const { t, ago } = useI18n();
-  const { Disclose } = useKit();
+  const { t } = useI18n();
   const state = useBoard(project);
   const menu = useMenu();
   const entries = useCardMenu(project, state);
   const onMenu = (event: MouseEvent, card: Card) => menu.open(event, cardTitle(card, t), entries(card));
-  const { saved, board, columns, archived, dropped, busy } = state;
+  const { saved, board } = state;
   if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
   if (!board) return <Loading />;
-  const reading = busy === 'scan';
-  const { active, found } = state.finder;
   if (state.gate) return <TalkGate state={state} />;
   return (
     <div className="board">
+      <PartSwitch state={state} />
+      {state.parts.part === 'talks' ? (
+        <Conversations project={project} state={state} />
+      ) : (
+        <Stages project={project} board={board} state={state} onMenu={onMenu} />
+      )}
+      {state.card && <CardDialog key={state.card.id} project={project} card={state.card} state={state} />}
+      {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}
+      <ClaimWindow project={project} state={state} />
+      <MoveWindow project={project} state={state} />
+    </div>
+  );
+}
+
+interface StagesProps {
+  project: Project;
+  board: Board;
+  state: BoardState;
+  onMenu: ColumnProps['onMenu'];
+}
+
+function Stages({ project, board, state, onMenu }: StagesProps) {
+  const { t, ago } = useI18n();
+  const { Disclose } = useKit();
+  const { columns, archived, dropped, busy } = state;
+  const reading = busy === 'scan';
+  const { active, found } = state.finder;
+  return (
+    <>
       <div className="board__top">
         <Capture state={state} />
         <div className="inline">
@@ -129,11 +156,7 @@ export function BoardView({ project }: { project: Project }) {
           </Disclose>
         </div>
       )}
-      {state.card && <CardDialog key={state.card.id} project={project} card={state.card} state={state} />}
-      {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}
-      <ClaimWindow project={project} state={state} />
-      <MoveWindow project={project} state={state} />
-    </div>
+    </>
   );
 }
 

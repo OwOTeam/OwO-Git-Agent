@@ -84,6 +84,9 @@ export interface WorkPage {
   /** How the conversation begins. Empty for a helper. */
   goal: string;
   steps: { text: string; done: boolean }[];
+  /** One that was changed in two work trees is there twice. `elsewhere` is the other one. */
+  files: { path: string; elsewhere: string | null }[];
+  commits: { id: string; subject: string }[];
   /** The latest ones, in the order of time. */
   acts: WorkAct[];
   total: number;

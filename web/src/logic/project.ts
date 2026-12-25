@@ -5,6 +5,7 @@ import type { Outcome, Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
+import { useGoToCommit } from './goto';
 import { useHandover } from './handover';
 import { useOpenTab } from './openTab';
 import { usePullOf } from './pull';
@@ -72,6 +73,7 @@ export function useProject(
   }, [hasConflicts]);
   useHandover(useFamily().home(project).id, useCallback(() => setTab('tasks'), []));
   useOpenTab(project.id, setTab);
+  useGoToCommit(project.id, useCallback(() => setTab('history'), []));
   // A file that is chosen in the tree is what the user wants to see.
   const fileAt = file?.at;
   useEffect(() => {

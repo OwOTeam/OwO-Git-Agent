@@ -151,6 +151,7 @@ impl Git {
         }
         let args = [
             "log",
+            "--no-show-signature",
             "--no-walk=unsorted",
             "--ignore-missing",
             "--format=%H%x1f%s",

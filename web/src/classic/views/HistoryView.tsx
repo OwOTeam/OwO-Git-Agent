@@ -1,5 +1,5 @@
 import { GitCommitHorizontal, ListOrdered, Search } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import type { Commit, Label, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { GraphRow } from '../../lib/graph';
@@ -39,7 +39,13 @@ export function HistoryView(props: Props) {
 function Commits({ project, status, parts }: Props & { parts: HistoryParts }) {
   const { t } = useI18n();
   const history = useHistory(project, status, parts);
-  const { first, commits, graph, current } = history;
+  const { first, commits, graph, current, led } = history;
+  const detail = useRef<HTMLDivElement>(null);
+  const isListed = commits.length > 0;
+  useEffect(() => {
+    // In a narrow window the details are below the list, which takes its place first.
+    if (led && isListed && matchMedia('(max-width: 760px)').matches) detail.current?.scrollIntoView();
+  }, [led, isListed]);
   const menu = useMenu();
   const commitMenu = useCommitMenu(project, status);
   const tools = useTools();
@@ -98,7 +104,7 @@ function Commits({ project, status, parts }: Props & { parts: HistoryParts }) {
           </Button>
         )}
       </div>
-      <div className="split__detail">
+      <div className="split__detail" ref={detail}>
         {current && (
           <CommitView
             key={current}

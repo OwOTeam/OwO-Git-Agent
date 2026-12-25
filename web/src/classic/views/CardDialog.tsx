@@ -8,6 +8,7 @@ import { useOpenTalk } from '../../logic/talk';
 import { CardPlace } from '../../features/board/CardPlace';
 import { LabelField, WeightField } from '../../features/board/CardMarks';
 import { CardWorkers, hasWorkers } from '../../features/board/CardWorkers';
+import { SeeWork } from '../../features/board/SeeWork';
 import { Finished } from '../../features/board/Finished';
 import { Button, Dialog, Field } from '../components/ui';
 
@@ -115,9 +116,12 @@ export function CardDialog({ project, card, state }: { project: Project; card: C
                   </span>
                   <p className="prose">{source.quote}</p>
                 </div>
-                <Button icon={MessageSquare} onClick={() => void talk.open(source)}>
-                  {t('talk.go_on')}
-                </Button>
+                <span className="inline">
+                  <SeeWork state={state} agent={source.agent} talk={source.talk} />
+                  <Button icon={MessageSquare} onClick={() => void talk.open(source)}>
+                    {t('talk.go_on')}
+                  </Button>
+                </span>
               </li>
             ))}
           </ul>

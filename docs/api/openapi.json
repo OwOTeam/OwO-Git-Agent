@@ -24995,6 +24995,8 @@
      "actor",
      "goal",
      "steps",
+     "files",
+     "commits",
      "acts",
      "total"
     ],
@@ -25021,6 +25023,50 @@
         },
         "done": {
          "type": "boolean"
+        }
+       }
+      }
+     },
+     "files": {
+      "type": "array",
+      "description": "Those in `totals`. One that was changed in two work trees is there twice",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "elsewhere"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "elsewhere": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "The work tree, if it is another one than the project"
+        }
+       }
+      }
+     },
+     "commits": {
+      "type": "array",
+      "description": "Those in `totals`, with the first line of their messages",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "subject"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "subject": {
+         "type": "string"
         }
        }
       }

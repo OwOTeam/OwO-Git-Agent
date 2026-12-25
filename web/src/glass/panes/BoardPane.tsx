@@ -18,6 +18,7 @@ import { CardLine } from '../../features/board/CardLine';
 import { CardLabels } from '../../features/board/CardLabels';
 import { MarkWindow } from '../../features/board/CardMarks';
 import { CardGroups, ClaimWindow } from '../../features/board/CardWorkers';
+import { Conversations, PartSwitch } from '../../features/board/Conversations';
 import { DropNote } from '../../features/board/DropNote';
 import { FindCards } from '../../features/board/FindCards';
 import { CardProgress, PaperChoice } from '../../features/board/Papers';
@@ -66,6 +67,9 @@ export function BoardPane({ project }: { project: Project }) {
       )}
     </div>
   );
+  const isTalks = state.parts.part === 'talks';
+  const parts = board && !state.gate && <PartSwitch state={state} />;
+  const shown = isTalks && parts ? <Conversations project={project} state={state} /> : stages;
   return (
     <>
       <Columns
@@ -73,12 +77,21 @@ export function BoardPane({ project }: { project: Project }) {
           <>
             {saved.error && !board && <Problem error={saved.error} onRetry={saved.reload} />}
             {saved.loading && !board && <Loading />}
-            {board && (state.gate ? <TalkGate state={state} /> : <Head project={project} state={state} />)}
-            {stages}
+            {board && state.gate && <TalkGate state={state} />}
+            {parts}
+            {parts && !isTalks && <Head project={project} state={state} />}
+            {shown}
           </>
         }
         // While a conversation takes the left side, the board stays in view.
-        right={asking ? stages : undefined}
+        right={
+          asking ? (
+            <>
+              {parts}
+              {shown}
+            </>
+          ) : undefined
+        }
       />
       {state.card && <CardPanel key={state.card.id} project={project} card={state.card} state={state} />}
       {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}

@@ -9,6 +9,7 @@ import { useOpenTalk } from '../../logic/talk';
 import { CardPlace } from '../../features/board/CardPlace';
 import { LabelField, WeightField } from '../../features/board/CardMarks';
 import { CardWorkers, hasWorkers } from '../../features/board/CardWorkers';
+import { SeeWork } from '../../features/board/SeeWork';
 import { Finished } from '../../features/board/Finished';
 import { Btn, Field } from '../kit';
 import { Window } from '../Window';
@@ -122,9 +123,12 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
                     </span>
                     <p className="prose">{source.quote}</p>
                   </div>
-                  <Btn small icon={MessageSquare} onClick={() => void talk.open(source)}>
-                    {t('talk.go_on')}
-                  </Btn>
+                  <span className="row">
+                    <SeeWork state={state} agent={source.agent} talk={source.talk} />
+                    <Btn icon={MessageSquare} onClick={() => void talk.open(source)}>
+                      {t('talk.go_on')}
+                    </Btn>
+                  </span>
                 </li>
               ))}
             </ul>

@@ -3,7 +3,7 @@
 //! is saved, and nothing leaves this computer.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
@@ -44,6 +44,21 @@ pub struct WorkView {
     pub trashed: usize,
 }
 
+/// A file of the project that somebody changed with the tools for it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct ChangedPath {
+    pub path: String,
+    /// The work tree, if it is another one than the project that is open.
+    pub elsewhere: Option<String>,
+}
+
+/// A commit of a conversation, with the first line of its message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NamedCommit {
+    pub id: String,
+    pub subject: String,
+}
+
 /// One of them in detail.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WorkPage {
@@ -52,6 +67,9 @@ pub struct WorkPage {
     pub goal: String,
     /// Its task list, as it stands.
     pub steps: Vec<Step>,
+    /// One that was changed in two work trees is there twice.
+    pub files: Vec<ChangedPath>,
+    pub commits: Vec<NamedCommit>,
     /// The latest ones, in the order of time.
     pub acts: Vec<Act>,
     /// How many there are, with those that were left out.
@@ -114,6 +132,7 @@ impl Workspace {
             .find(|one| one.actor.agent == agent && one.actor.id == actor)
             .ok_or_else(unknown)?;
         let shown = view(&played);
+        let files = changed(&played, &PathBuf::from(self.repo(id)?.path));
         let is_later = |act: &Act| {
             let last = act.to.as_ref().unwrap_or(&act.from);
             since.is_none_or(|since| last.as_str() > since) || act.end == End::Running
@@ -122,6 +141,13 @@ impl Workspace {
         let total = played.acts.len();
         let acts = played.acts.split_off(total.saturating_sub(limit));
         let own = actor == talk.id;
+        let ids: Vec<&str> = shown.totals.commits.iter().map(String::as_str).collect();
+        let subjects = self.git(id)?.subjects(&ids).await?;
+        let commits = shown.totals.commits.iter().map(|id| NamedCommit {
+            subject: subjects.get(id).cloned().unwrap_or_default(),
+            id: id.clone(),
+        });
+        let commits = commits.collect();
         let steps = talk.requests.last().map(|ask| ask.steps.clone());
         Ok(WorkPage {
             actor: shown,
@@ -130,6 +156,8 @@ impl Workspace {
                 false => String::new(),
             },
             steps: steps.filter(|_| own).unwrap_or_default(),
+            files,
+            commits,
             acts,
             total,
         })
@@ -211,6 +239,28 @@ async fn check_commits(git: &Git, played: &mut [Played]) -> Result<()> {
         });
     }
     Ok(())
+}
+
+/// Every file with the work tree it was changed in.
+fn changed(played: &Played, project: &Path) -> Vec<ChangedPath> {
+    // Git tells where a folder really is, and the project may be named by a link.
+    let real = |folder: &Path| folder.canonicalize().unwrap_or_else(|_| folder.into());
+    let here = real(project);
+    let files: BTreeSet<ChangedPath> = played
+        .acts
+        .iter()
+        .filter_map(|act| match &act.what {
+            What::Edited {
+                folder: Some(folder),
+                path,
+            } => Some(ChangedPath {
+                path: path.clone(),
+                elsewhere: (real(Path::new(folder)) != here).then(|| folder.clone()),
+            }),
+            _ => None,
+        })
+        .collect();
+    files.into_iter().collect()
 }
 
 fn view(played: &Played) -> ActorView {

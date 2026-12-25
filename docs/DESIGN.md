@@ -141,6 +141,7 @@
 | FR-103 | 看清子模块变了什么：历史、改动和预演里写明从哪个提交到哪个提交；推送前和任务结束前，说明子模块里有哪些内容还没推送 | `domain/submodule`、`git/submodule_commits.rs`、`git/submodule_loss.rs`、`git/rehearse/stage.rs`、`workspace/submodules/walk.rs`、`workspace/tasks/result.rs`、`features/submodules/StepView.tsx`、`features/rehearsal/SubmoduleFacts.tsx` | `domain/submodule`、`domain/diff`、`tests/submodule_steps.rs`、`tests/task_submodules.rs`、`tests/trees_submodules.rs`、`submodules.test`、`submodule-steps.spec` |
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`web/src/api/work.ts` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec` |
+| FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1099,7 +1100,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.61 谁做了什么（`domain/work`）
 
-“对话”子页面、以后的工位和团队用同一份数据：**谁**（`Actor`，一个对话或子代理）和**做了什么**（`Act`，一条一件事，写着什么时候、怎么结束、用了多少）。规则都在 `domain/work`，不知道是给哪个页面用的；读取在 `engine/talks/log`，用例在 `workspace/work.rs`。`GET /board/work` 列出谁做过事，`GET /board/work/{agent}/{actor}` 给出其中一个做了什么。页面还没有做，批次见[方案](plans/2026-12-25-conversations-view.md)。
+“对话”子页面、以后的工位和团队用同一份数据：**谁**（`Actor`，一个对话或子代理）和**做了什么**（`Act`，一条一件事，写着什么时候、怎么结束、用了多少）。规则都在 `domain/work`，不知道是给哪个页面用的；读取在 `engine/talks/log`，用例在 `workspace/work.rs`。`GET /board/work` 列出谁做过事，`GET /board/work/{agent}/{actor}` 给出其中一个做了什么。页面做到列表和详情，其余视图的批次见[方案](plans/2026-12-25-conversations-view.md)。
 
 - **状态不猜**（`presence.rs`）：Claude Code 开着的对话自己写着忙或闲，关掉的就是停了；Codex 没有这种记录，只看一小时内有没有动静。有开始、没有结束的事，对话还开着才算在运行，否则是“不清楚”。对话闲着时，只有后台命令和它派出去的还可能在跑。
 - **同一件事只算一次**（`settle`）：记录里会重复，按编号合成一条，用量取最大的那次。复制出来的对话带着同样的回答，合计时也只算一次（`totals.rs`）。
@@ -1113,6 +1114,15 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **读取**是单独的一遍，不和看板的读取合在一起：看板跳过工具的结果，这里需要它们。只读最近 7 天的和点开的那个，文件变了才重读，内容只留在内存里。用来比较的原文（派活的说明、消息）不进接口和日志。
 - **两家读得到的不一样**：Claude Code 的后台命令和子代理结束时有通知；Codex 的命令没有说明，也看不出是不是在后台。Codex 的用量是累计数，同一个数会重复出现，只算一次。
 - 开着的对话由 `talks/opened.rs` 判断，删除对话前的检查也用它。文件的格式没有公开，只认“忙”和“闲”两个词，别的词当作“开着，不知道在做什么”。
+
+**页面**（`features/board/Conversations.tsx`、`Conversation.tsx`）：看板最上面切换“卡片”和“对话”，每个项目各记各的选择。
+
+- 两个智能体分开列，正在工作的在前，其余按最近活动排。默认只列最近 7 天的，更早的写着有几个，点了才读。子代理不单独占一行，写在派出它的对话里，点开详情能看到。
+- **涉及哪个功能**取自对应卡片的标签，没有卡片或标签就不写。卡片和对话按 `workers` 对应，读到的和你指定的都算。
+- **详情**：目标、步骤、文件、提交、它派出的、对应的卡片、用量和费用。提交带说明的第一行。在别的工作树里改的文件只写在哪，不能点开，因为这个项目里的同名文件可能不一样，也可能没有。
+- **点提交**去历史（`logic/goto.ts`，和把任务交给智能体用同样的办法：先放好，再通知，那一页打开时来取）。那个提交不在当前列表里也能显示。窄窗口里直接显示详情。
+- **从卡片跳过来**只在这一次切到“对话”，不改记住的选择。
+- 每 10 秒重读一次，内容没变就不重画。费用按 API 价格估算，写明用订阅时不会另外收。
 
 ### 5.69 标签和服务器的比较（FR-105）
 
@@ -1414,6 +1424,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 大图的底色几乎不透明，只留一点后面的页面，表示它盖在上面。名称、关闭和缩放是浮在内容上的控件，玻璃界面里用玻璃，经典界面里用浮层的白底和边框。
 - 预览和就地编辑写在 `web/src/features`，布局只有一份，颜色和尺寸由两套界面各自的 `preview.css` 提供。图和 PDF 在深色主题下也是白纸，和打印出来一致。
 - 看板的标签按重要程度上色，规则见 5.55，变量是 `--p-weight-*` 和 `--p-on-weight-3`，对比度都在 4.5:1 以上。红底白字只给最重要的标签，删除按钮是红字或浅红底，两者不会看混：标签小、不带图标，鼠标停上去只在字下面加线，不换底色；编辑时去掉标签的“×”放在色块外面。
+- 看板最上面切换“卡片”和“对话”。“对话”按智能体分成两组，够宽时并排；整行都能点，详情在弹窗里。只有“正在工作”用蓝色，其余状态是灰色。
 - 看板的每张卡片都说明来源和理由，点开能看到原话。可能重复时只提醒，不自动合并。没有左右之分，所以占满整宽，按区域宽度排成五栏、三栏、两栏或一栏。拖动之外，在卡片里也能改状态。
 - 会改动仓库的操作，确认框里用分组的清单写明会发生什么（`Question` 的 `groups`，`features/Groups.tsx`）。
 - 弹窗开着时，提示显示在最上面的弹窗里，“撤销”照样能点（`parts/OnTop.tsx`）。浏览器会挡住模态窗口以外的一切，提高层级没有用。
