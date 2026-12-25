@@ -101,7 +101,7 @@
 | FR-68 | 登录电脑后自动在后台启动 | `app/install/autostart.rs`、`linux.rs`、`macos.rs`、`windows.rs` | `linux.rs`、`macos.rs`、`app/tests/update.rs`、`updates.spec`、`electron.spec` |
 | FR-69 | 分析一个项目占用多少磁盘空间，是什么占的 | `domain/storage.rs`、`engine/space.rs`、`workspace/storage.rs`、`lib/storage.ts`、`logic/storage.ts`、`features/storage` | `domain/storage.rs`、`tests/storage.rs`、`storage.test`、`storage.spec` |
 | FR-71 | 把任务交给 Claude Code 或 Codex：四种权限模式，可选 worktree，看过程、批准、追问、停止 | `domain/task.rs`、`engine/agents`、`workspace/tasks`、`logic/tasks.ts`、`features/tasks` | `tasks.rs`、`pushing.rs`、`tasks.spec` |
-| FR-72 | 验收任务：看改动、在行上写意见退回、采用、整个撤回 | `git/snapshot.rs`、`workspace/tasks/result.rs`、`features/tasks/TaskView` | `snapshots.rs`、`tasks.rs`、`tasks.spec` |
+| FR-72 | 验收任务：看改动、在行上写意见退回、采用、整个撤回 | `git/snapshot.rs`、`git/inner.rs`、`workspace/tasks/result.rs`、`features/tasks/TaskView` | `snapshots.rs`、`tasks.rs`、`inner_repositories.rs`、`tasks.spec`、`task-repositories.spec` |
 | FR-73 | 智能体通过 MCP 使用本程序：状态、合并预演、冲突、看板、CI；用户自己开的 Claude Code 和 Codex 也能接上 | `workspace/tools.rs`、`workspace/connect.rs`、`app/api/mcp.rs`、`app/bridge.rs` | `tasks.rs`、`api/mcp.rs`、`tasks.spec` |
 | FR-74 | 订阅账号的额度、提醒和用量；设置里把订阅和 API 密钥分开 | `domain/plan.rs`、`workspace/plans.rs`、`logic/plans.tsx`、`features/services`、`features/usage/Plans` | `plan.rs`、`tasks.rs`、`tasks.spec` |
 | FR-75 | 智能体的 Git 操作先预演：动画对比执行前后，由用户决定；每种操作一个开关，另有总开关 | `domain/git_command.rs`、`domain/rehearsal.rs`、`git/rehearse`、`tasks/wishes.rs`、`app/guard.rs`、`features/rehearsal`、`lib/flip.ts` | `git_command`、`rehearsal`、`rehearse.rs`、`rehearsal.spec` |
@@ -648,6 +648,11 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 改动 = 现在和快照的差别，所以任务开始前就有的改动不会算进去。用户在任务期间自己改的分不出来，界面在撤回前说明。
 - **撤回**先备份，再还原文件、索引和分支。新文件移到 `.git/owo-trash/`。分支已经换了就拒绝。
 - **worktree** 放在数据文件夹的 `worktrees/`，从最后一次提交开始。采用时提交并删除文件夹，留下分支，用已有的预演来合并。
+- **文件夹里有别的 Git 仓库**（智能体克隆或新建的）时，Git 只记下它停在哪个提交，里面的内容不进分支，也不进备份；还没有提交的仓库，Git 连这一条都记不下，整个暂存都会失败。所以采用和撤回都先查（`git/inner.rs`、`tasks/result.rs` 的 `nothing_unseen`），拿到锁以后再查一次：
+  - 采用：停下，请用户先移走，不能跳过。带着一条空的引用进分支，拿到分支的人也打不开它。
+  - 撤回：列出来，用户同意后才删。请求里带着看过的那几个，多出来的重新问。
+  - 直接在项目里做的任务不删文件夹：采用时原样留着，撤回时整个移到 `.git/owo-trash/`。
+  - 被忽略的不算，它们本来就进不了提交，例如下载的依赖。子模块也不算。
 - 同一个文件夹里一次只有一个会改文件的任务。
 
 ### 5.41 给智能体的工具（FR-73）

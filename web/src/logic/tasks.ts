@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../api/client';
+import { api, toApiError } from '../api/client';
 import type { Card, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, announceUsage } from '../lib/changed';
@@ -156,12 +156,26 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   }, [reload, onChanged]);
   const act = (name: string, work: () => Promise<unknown>) => run(name, () => work().finally(after));
 
+  /** Other repositories in the folder of the task. They go with it, and no branch or backup has them. */
+  const others = async (): Promise<string[]> => (task.data?.tree ? api.get(`${base}/repositories`) : []);
+
   const accept = () =>
     act('accept', async () => {
       const tree = task.data?.tree;
       let message = '';
       let accepted: string[] = [];
       if (tree) {
+        const divider = tree.folder.includes('\\') ? '\\' : '/';
+        for (let found = await others(); found.length; found = await others()) {
+          const moved = await confirm({
+            title: t('task.others_title'),
+            lines: [t('task.others_text'), t('task.others_way')],
+            // The whole path, because the user has to go there.
+            items: found.map((name) => [tree.folder, ...name.split('/')].join(divider)),
+            confirm: t('task.others_moved'),
+          });
+          if (!moved) return;
+        }
         const seen = await check(project, { before: 'task', task: id });
         if (!seen) return;
         accepted = seen;
@@ -179,21 +193,37 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
       announce(project.id);
       notify({ tone: 'ok', title: t(tree ? 'task.accepted_branch' : 'task.accepted', { branch: tree?.branch ?? '' }) });
     });
-  const discard = async () => {
+  /** Asks and takes everything back. `false` if there is something new to ask about. */
+  const takeBack = async () => {
+    const repositories = await others();
+    const files = (changes.data?.files ?? []).map((file) => file.path).filter((path) => !repositories.includes(path));
+    const lists = [
+      { title: t('task.others_lost'), items: repositories },
+      { title: t('task.changes', { count: files.length }), items: files },
+    ].filter(({ items }) => items.length);
     const agreed = await confirm({
       title: t('task.discard_title'),
       lines: [t(task.data?.tree ? 'task.discard_tree' : 'task.discard_text')],
-      items: changes.data?.files.map((file) => file.path),
+      ...(repositories.length ? { groups: lists } : { items: changes.data && files }),
       confirm: t('task.discard'),
       danger: true,
     });
-    if (!agreed) return;
-    await act('discard', async () => {
-      await api.post(`${base}/discard`);
-      announce(project.id);
-      notify({ tone: 'ok', title: t('task.discarded') });
-    });
+    if (!agreed) return true;
+    try {
+      await api.post(`${base}/discard`, { repositories });
+    } catch (error) {
+      if (toApiError(error).code === 'task_holds_repositories') return false;
+      throw error;
+    }
+    announce(project.id);
+    notify({ tone: 'ok', title: t('task.discarded') });
+    return true;
   };
+  const discard = () =>
+    act('discard', async () => {
+      let done = false;
+      while (!done) done = await takeBack();
+    });
   return {
     task,
     active,

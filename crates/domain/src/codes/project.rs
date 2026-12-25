@@ -283,4 +283,9 @@ pub(super) const CODES: &[Code] = &[
         "task_open",
         "The task has to be accepted or thrown away first",
     ),
+    code(
+        30_856,
+        "task_holds_repositories",
+        "The folder of the task holds other Git repositories",
+    ),
 ];

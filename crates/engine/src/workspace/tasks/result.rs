@@ -43,6 +43,12 @@ impl Workspace {
             .await
     }
 
+    /// Other repositories in the folder of its own that a task has. They would
+    /// go with the folder, and neither the branch nor the backup has them.
+    pub async fn task_repositories(&self, id: &str, task: &str) -> Result<Vec<String>> {
+        others_in(self.open_task(id, task)?.tree.as_ref()).await
+    }
+
     /// Takes the result over. In a folder of its own, everything is committed
     /// first; the branch can then be brought in like any other. In the project
     /// itself, the changes are simply there.
@@ -55,12 +61,18 @@ impl Workspace {
     ) -> Result<Task> {
         let live = self.ended_task(id, task)?;
         let task = live.task();
+        let tree = task.tree.as_ref();
+        // There is no way to agree to this: whoever gets the branch would find
+        // an empty folder. Asked first, because Git cannot even read the
+        // changes next to a repository without a commit.
+        nothing_unseen(tree, &[]).await?;
         let before = Before::Task {
             task: task.id.clone(),
         };
         self.stop_secrets(id, &before, accepted).await?;
         let (git, _guard) = self.git_exclusive(id).await?;
-        if let Some(tree) = &task.tree {
+        nothing_unseen(tree, &[]).await?;
+        if let Some(tree) = tree {
             let place = Git::new(&tree.folder);
             if place.status().await?.changed_files() > 0 {
                 place.stage_all().await?;
@@ -73,11 +85,14 @@ impl Workspace {
         Ok(live.task())
     }
 
-    /// Puts everything back to how it was before the task. A backup stays.
-    pub async fn discard_task(&self, id: &str, task: &str) -> Result<Task> {
+    /// Puts everything back to how it was before the task. A backup stays, but
+    /// without other repositories in the folder. `agreed` are those of which
+    /// the user knows that they are lost.
+    pub async fn discard_task(&self, id: &str, task: &str, agreed: &[String]) -> Result<Task> {
         let live = self.ended_task(id, task)?;
         let task = live.task();
         let (git, _guard) = self.git_exclusive(id).await?;
+        nothing_unseen(task.tree.as_ref(), agreed).await?;
         if let Some(tree) = &task.tree {
             if tree.folder.is_dir() {
                 Git::new(&tree.folder).keep_for_later().await?;
@@ -146,6 +161,27 @@ impl Workspace {
             None => self.git(id),
         }
     }
+}
+
+async fn others_in(tree: Option<&Tree>) -> Result<Vec<String>> {
+    match tree {
+        Some(tree) if tree.folder.is_dir() => Git::new(&tree.folder).repositories_noted().await,
+        _ => Ok(Vec::new()),
+    }
+}
+
+/// Refuses to go on when a repository would be lost that the user has not
+/// seen. Changes nothing.
+async fn nothing_unseen(tree: Option<&Tree>, agreed: &[String]) -> Result<()> {
+    let mut found = others_in(tree).await?;
+    found.retain(|name| !agreed.contains(name));
+    if found.is_empty() {
+        return Ok(());
+    }
+    Err(EngineError::new(
+        "task_holds_repositories",
+        found.join("\n"),
+    ))
 }
 
 /// Removes what was prepared for a task. Each part for itself: one that cannot

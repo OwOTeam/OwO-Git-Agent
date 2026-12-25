@@ -80,6 +80,8 @@ Never edit the files in which the program keeps the board. Tick a box only when 
 - **A “no” is an answer.** Do not repeat a refused command, and do not try another way to the same result.
 - **In a task started from the program**, every Git command that changes something is held until the user has seen a
   preview. This is normal, not an error. What the messages mean: [references/git.md](references/git.md).
+- **Leave no other Git repository in the folder you work in**, neither a clone nor a new one. What is in it reaches no
+  commit, and the result of a task cannot be accepted while it is there. Clone to a temporary folder instead.
 - **Commit** one concern at a time, in the style of the recent commits. Stage by path, never `git add -A`: other
   people and agents may have changes in the same folder. Never commit passwords, tokens or keys.
 - **Never** force-push, rewrite commits that were pushed, or move a published tag, unless the user asks for it by name.

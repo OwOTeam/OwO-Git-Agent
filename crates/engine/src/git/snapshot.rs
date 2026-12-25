@@ -36,7 +36,8 @@ struct Different {
 impl Git {
     /// Takes a snapshot and keeps it under this name until it is let go.
     pub async fn begin(&self, task: &str) -> Result<Beginning> {
-        let files = self.snapshot().await?;
+        // Nothing is left out here. So whatever cannot be noted later is new.
+        let files = self.snapshot_without(&[]).await?;
         let name = format!("{PREFIX}{task}");
         self.run(&["update-ref", &name, &files]).await?;
         Ok(Beginning {
@@ -54,8 +55,19 @@ impl Git {
 
     /// A commit shaped like one of `git stash`: its files are those of the
     /// folder, and its second parent is what was staged. So `git stash apply`
-    /// can bring it back.
+    /// can bring it back. Repositories without a commit are left out, because
+    /// Git cannot note them.
     pub async fn snapshot(&self) -> Result<String> {
+        if let Ok(files) = self.snapshot_without(&[]).await {
+            return Ok(files);
+        }
+        // If there is none any more, it got its first commit just now. So the
+        // second attempt decides in any case.
+        let empty = self.repositories_without_commit().await?;
+        self.snapshot_without(&empty).await
+    }
+
+    async fn snapshot_without(&self, left_out: &[String]) -> Result<String> {
         let folder = tempfile::tempdir()?;
         let index = folder.path().join("index");
         // With a copy, Git only has to read files that changed.
@@ -74,7 +86,17 @@ impl Git {
         let head = self.head().await;
         // Fails while there are conflicts. Then nothing counts as staged.
         let staged = run(&["write-tree"]).await.ok();
-        run(&["add", "--all"]).await?;
+        // Without `--`, or these would be taken for names of files.
+        let left_out: Vec<String> = left_out
+            .iter()
+            .map(|name| format!(":(exclude,top,literal){name}"))
+            .collect();
+        let mut add = vec!["add", "--all"];
+        if !left_out.is_empty() {
+            add.push(".");
+            add.extend(left_out.iter().map(String::as_str));
+        }
+        run(&add).await?;
         let files = run(&["write-tree"]).await?;
         let staged = staged.unwrap_or_else(|| files.clone());
         let Some(head) = head else {
@@ -124,17 +146,29 @@ impl Git {
             self.run(&["reset", "--soft", before]).await?;
         }
         let trash = self.trash().await?;
+        let mut new = Vec::new();
+        // The snapshot does not have them, so they are not among the files.
+        for name in self.repositories_without_commit().await? {
+            let noted = format!("{}:{name}", beginning.files);
+            let args = ["rev-parse", "--verify", "--quiet", &noted];
+            if self.run(&args).await.is_err() {
+                new.push(name);
+            }
+        }
         let mut back = Vec::new();
         for file in self.different(&beginning.files, &now).await? {
             if file.kind == 'A' {
-                let target = trash.join(&file.path);
-                if let Some(parent) = target.parent() {
-                    tokio::fs::create_dir_all(parent).await?;
-                }
-                tokio::fs::rename(self.inside(&file.path)?, target).await?;
+                new.push(file.path);
             } else {
                 back.push(file.path);
             }
+        }
+        for path in new {
+            let target = trash.join(&path);
+            if let Some(parent) = target.parent() {
+                tokio::fs::create_dir_all(parent).await?;
+            }
+            tokio::fs::rename(self.inside(&path)?, target).await?;
         }
         for paths in back.chunks(200) {
             let mut args = vec!["restore", "--worktree", "--source", &beginning.files, "--"];

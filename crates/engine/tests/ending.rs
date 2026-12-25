@@ -112,7 +112,7 @@ async fn a_folder_behind_a_link_goes_as_well() {
     }
     let folder = task.tree.unwrap().folder;
     assert!(folder.starts_with(&link) && folder.is_dir());
-    let gone = all.workspace.discard_task(&all.id, &task.id).await;
+    let gone = all.workspace.discard_task(&all.id, &task.id, &[]).await;
     assert_eq!(gone.unwrap().state, State::Discarded);
     assert!(!folder.exists());
     assert_eq!(all.repo.git(&["branch", "--list", "task/*"]), "");

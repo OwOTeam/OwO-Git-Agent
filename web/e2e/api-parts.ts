@@ -66,7 +66,8 @@ export async function useTasks(api: Client, on: On, id: string) {
   await on('post', '/tasks/{task}/say', { task }, { text: 'wait for me' });
   await on('post', '/tasks/{task}/stop', { task });
   await until(task, 'stopped');
-  await on('post', '/tasks/{task}/discard', { task });
+  await on('get', '/tasks/{task}/repositories', { task });
+  await on('post', '/tasks/{task}/discard', { task }, { repositories: [] });
   await on('delete', '/tasks/{task}', { task });
   const second = await begin('make something');
   await until(second, 'ready');

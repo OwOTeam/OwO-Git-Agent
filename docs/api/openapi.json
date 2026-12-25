@@ -10510,11 +10510,54 @@
     }
    }
   },
+  "/projects/{id}/tasks/{task}/repositories": {
+   "get": {
+    "summary": "Other Git repositories in the task's own folder",
+    "operationId": "getProjectsIdTasksTaskRepositories",
+    "description": "They would be lost with the folder: neither the branch nor the backup has what is in them. Without the ones Git ignores. Empty if the task works in the project itself",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/tasks/{task}/accept": {
    "post": {
     "summary": "Take the result over",
     "operationId": "postProjectsIdTasksTaskAccept",
-    "description": "With a folder of its own, the result is a branch afterwards and the folder is deleted",
+    "description": "With a folder of its own, the result is a branch afterwards and the folder is deleted. Refused with `task_holds_repositories` while another Git repository is in that folder",
     "parameters": [
      {
       "name": "id",
@@ -10582,7 +10625,7 @@
    "post": {
     "summary": "Put everything back to how it was before the task",
     "operationId": "postProjectsIdTasksTaskDiscard",
-    "description": "A backup stays",
+    "description": "A backup stays, without other Git repositories in the task's own folder",
     "parameters": [
      {
       "name": "id",
@@ -10604,6 +10647,27 @@
       "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+         "repositories": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Other Git repositories in the task's own folder that the user has seen and agrees to lose. With any more than these, it is refused with `task_holds_repositories`"
+         }
+        }
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Done",

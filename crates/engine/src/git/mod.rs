@@ -13,6 +13,7 @@ mod files;
 mod hide;
 mod hook;
 mod ignore;
+mod inner;
 mod inspect;
 mod integrate;
 mod leaks;

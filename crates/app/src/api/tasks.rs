@@ -22,6 +22,10 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/tasks/{task}/stop", post(stop))
         .route("/projects/{id}/tasks/{task}/changes", get(changes))
         .route("/projects/{id}/tasks/{task}/diff", get(diff))
+        .route(
+            "/projects/{id}/tasks/{task}/repositories",
+            get(repositories),
+        )
         .route("/projects/{id}/tasks/{task}/accept", post(accept))
         .route("/projects/{id}/tasks/{task}/discard", post(discard))
         .route("/plans", get(plans))
@@ -135,8 +139,26 @@ async fn accept(
     reply(done.await?)
 }
 
-async fn discard(State(app): State<App>, Path((id, task)): Place) -> Reply<Task> {
-    reply(app.workspace.discard_task(&id, &task).await?)
+/// What is asked about before a task is accepted or taken back.
+async fn repositories(State(app): State<App>, Path((id, task)): Place) -> Reply<Vec<String>> {
+    reply(app.workspace.task_repositories(&id, &task).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Farewell {
+    /// Other repositories the user has seen and agrees to lose.
+    #[serde(default)]
+    repositories: Vec<String>,
+}
+
+async fn discard(
+    State(app): State<App>,
+    Path((id, task)): Place,
+    Json(body): Json<Farewell>,
+) -> Reply<Task> {
+    let done = app.workspace.discard_task(&id, &task, &body.repositories);
+    reply(done.await?)
 }
 
 #[derive(Deserialize)]

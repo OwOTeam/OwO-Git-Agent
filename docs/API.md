@@ -275,7 +275,8 @@
 | `POST …/{task}/say`、`…/stop` | 接着说；停止 |
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求 |
 | `GET …/{task}/changes`、`…/diff` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
-| `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回 |
+| `GET …/{task}/repositories` | 任务自己的文件夹里别的 Git 仓库，不含被忽略的。它们进不了分支，也不在备份里 |
+| `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。撤回可以在 `repositories` 里带上用户同意丢掉的那几个，多出来的仍然拒绝 |
 | `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份 |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体有没有接上本程序的工具；接上；断开 |
 | `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答 |

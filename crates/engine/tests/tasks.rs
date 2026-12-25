@@ -165,8 +165,8 @@ async fn stops_and_takes_everything_back() {
     all.repo.write("file.txt", "by the agent\n");
     all.workspace.stop_task(&all.id, &task.id).await.unwrap();
     all.until(&task.id, State::Stopped).await;
-    let task = all.workspace.discard_task(&all.id, &task.id).await.unwrap();
-    assert_eq!(task.state, State::Discarded);
+    let gone = all.workspace.discard_task(&all.id, &task.id, &[]).await;
+    assert_eq!(gone.unwrap().state, State::Discarded);
     assert_eq!(all.repo.read("file.txt"), "a\nb\nc\n");
     assert_eq!(all.repo.read("mine.txt"), "mine\n");
     assert_eq!(all.repo.git(&["for-each-ref", "refs/owo-task"]), "");
