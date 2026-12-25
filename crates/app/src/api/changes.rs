@@ -38,12 +38,18 @@ struct RepositoryState {
     #[serde(flatten)]
     status: Status,
     operation: Option<Operation>,
+    /// The project names some. Whether they are there takes longer to find out.
+    submodules: bool,
 }
 
 async fn status(State(app): State<App>, Path(id): Path<String>) -> Reply<RepositoryState> {
     let git = app.workspace.git(&id)?;
     let (status, operation) = tokio::try_join!(git.status(), git.operation())?;
-    reply(RepositoryState { status, operation })
+    reply(RepositoryState {
+        submodules: git.declares_submodules(),
+        status,
+        operation,
+    })
 }
 
 #[derive(Deserialize)]
@@ -283,7 +289,10 @@ async fn discard(
 ) -> Reply<Value> {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
     let folder = git.discard(&body.tracked, &body.untracked).await?;
-    reply(json!({ "moved_to": folder }))
+    // Git leaves them as they are, and says nothing.
+    let submodules = git.submodules_among(&body.tracked).await?;
+    let submodules: Vec<String> = submodules.into_iter().map(|one| one.path).collect();
+    reply(json!({ "moved_to": folder, "submodules": submodules }))
 }
 
 #[derive(Deserialize)]
@@ -292,7 +301,7 @@ struct CommitRequest {
     message: String,
     #[serde(default)]
     amend: bool,
-    /// Findings the user has seen, see `secrets`.
+    /// What the user has seen, see `secrets` and `submodules`.
     #[serde(default)]
     accepted: Vec<String>,
 }

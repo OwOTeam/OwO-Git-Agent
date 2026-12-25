@@ -129,6 +129,7 @@
 | FR-116 | 推送、删除远程分支、合并和变基之前，说 GitHub 的分支规则会不会挡、是哪一条；PR 不能合并时指出缺什么；被拒绝后给出 GitHub 写的原因 | `domain/branch_rules/ahead.rs`、`domain/pushed.rs`、`domain/failure.rs`、`git/arrival.rs`、`github/tag_rules.rs`、`workspace/forecast`、`lib/ruleWords.ts`、`logic/branchOff.ts`、`features/rehearsal/Obstacles`、`features/rehearsal/LaterPush` | `domain/branch_rules`、`domain/failure.rs`、`domain/pushed.rs`、`tests/branch_rules_ahead.rs`、`tests/older_rules_ahead.rs`、`tests/push_targets.rs`、`ruleWords.test`、`rules-ahead.spec` |
 | FR-100 | 接管还没有 Git 的文件夹：先说明会发生什么，同意后才 `git init`；接着建议忽略规则，准备第一次提交 | `domain/takeover.rs`、`git/init.rs`、`workspace/takeover.rs`、`api/takeover.rs`、`logic/takeover.tsx`、`logic/openTab.ts`、`features/takeover` | `domain/takeover.rs`、`tests/takeover.rs`、`rules.test`、`takeover.spec`、`ask.spec` |
 | FR-101 | 管理同一个仓库的其他工作目录（worktree）：列出、新建、切换过去、锁定、删除、清理不在了的 | `domain/worktree.rs`、`git/worktree.rs`、`workspace/trees`、`workspace/locks.rs`、`api/trees.rs`、`logic/trees.tsx`、`features/trees` | `domain/worktree.rs`、`tests/trees.rs`、`tests/trees_ending.rs`、`trees.spec` |
+| FR-102 | 看见子模块在哪个提交、该在哪个提交，下载和更新到项目记录的提交；提交时不会误退 | `domain/submodule`、`git/submodule.rs`、`workspace/submodules`、`api/submodules.rs`、`logic/submodules.ts`、`features/submodules` | `domain/submodule`、`tests/submodules.rs`、`tests/submodule_addresses.rs`、`tests/submodule_commits.rs`、`submodules.test`、`submodules.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1123,6 +1124,22 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 新的工作目录里没有忽略的文件。项目装了通用技能包时，像任务的文件夹一样再放一次链接。
 - 大小一个一个统计，不同时读，免得硬盘忙不过来。
 
+### 5.66 子模块（FR-102）
+
+子模块是放在项目里的另一个仓库，项目只记录它该停在哪个提交。为什么由程序来问、不跟着 Git 的设置自动走，见 [ADR-0038](adr/0038-submodules-are-asked-about.md)。
+
+- **`.gitmodules` 不可信**：克隆谁的项目，就由谁来写。地址只放行 `https`、`ssh`、`http`、`git`，先把 `../lib.git` 这样的相对地址按主项目的远程换算完整再检查（`domain/submodule/address.rs`）。会启动程序的（`ext::…`）、本机路径、不完整的、名称或路径里有控制字符或 `..` 的一律不下载，写明原因。命令还带上 `GIT_ALLOW_PROTOCOL`，Git 自己再拦一次。
+- **联系谁，先让用户看到**：显示的是 `insteadOf` 改写之后的地址，因为真正联系的是它；和 `.gitmodules` 里写的不同时两个都写。不在主项目自己的服务器上的、没有加密的各有一个标签。地址里的密码不显示，也不进日志。
+- **地址变了要重新同意**：`.git/config` 里的地址就是用户同意过的。`.gitmodules` 换了地址，就把新旧都列出来；没同意之前继续用旧的。界面把看到的提交和地址一起发回来（`Wanted`），服务拿到锁以后重新读一次，任何一项不同就返回 `git_state_changed`，全部不动。
+- **更新的命令固定带 `--checkout`**：否则 `.git/config` 里的 `submodule.<名称>.update = !命令` 会被运行。不用 `--force`、`--recursive` 和 `submodule foreach`。里面还有子模块时只说有几个，不下载。
+- **不丢东西**：里面有没提交的改动，或者合并、变基没做完，就不更新，写明是哪几个文件。停着的提交不在任何分支里时，先在子模块自己的备份里存一份。一个失败不影响其他的。
+- **两把锁**：先主项目，再子模块（`lock_changes_in`、`lock_remote_in`）。联网时不占着改动的锁，拿回锁以后再核对一次。
+- **提醒**：状态里只有一个 `submodules`，说明项目里有没有 `.gitmodules`，不启动 Git。完整的列表在打开项目、`HEAD` 变了、或者改动里子模块那部分变了时读一次；提醒条显示着的时候每 15 秒读一次，因为用户可能在终端里更新。“先不用”只管到下次变化。停在更新的提交、并且在分支上的，当作有人正在里面工作，不提醒。
+- **不会误退**：拉取以后子模块还停在旧提交，看起来像用户的改动，“全部暂存”再提交就把别人的更新退回去了。所以提交前比较暂存的提交和 `HEAD` 里记录的（`turn.rs`）：更旧、分叉、或者本机没有那个提交而比不出来的，都要用户同意，同意的编号放进 `accepted`。合并时和对方分支一致的不问。这里直接比较两个提交，不看状态，所以 `ignore = all` 也藏不住。
+- **放弃子模块的改动**，等于回到记录的提交，走同一个窗口。只有里面的文件变了时，主项目没有东西可以暂存，所以不给暂存的按钮，并说明要在子模块里提交。
+- **自己的命令一律关掉 `submodule.recurse`**（`Git::command`），只有获取除外：它不改文件，只联系同意过的地址。否则放弃改动、切换分支和 `reset --hard` 会丢掉子模块里的改动，预演里却没有。差异固定用 `diff.submodule=short`，别的格式读不懂。
+- 需要 Git 2.45.1：2.45.0 在大小写不敏感的硬盘上有漏洞（CVE-2024-32002），只有它不给下载。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -1267,8 +1284,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 费用只是估算：价格写在程序里，服务商改价后要更新程序或自己填写；不知道中国节假日，所以 DeepSeek 在节假日会算贵；中途停止的请求通常没有用量。安装这个版本之前的请求没有记录。
 - 单个文件的差异最多显示 6000 行，没有行内差异。
 - 差异只含改动附近的几行，从多行注释或多行文字中间开始时，前几行的颜色可能不对。没写语言、也没有明显特征的代码块按原样显示。
+- 子模块只能查看、下载和更新到记录的提交：不能添加、移除、改地址，也不能在程序里打开它；预演里不写子模块会怎么变，推送时不提醒它还有没推送的提交。里面还有子模块时，那一层要用命令行。整理提交时不能拆分一个提交，也不能改动已经推送的提交。
 - 工作目录（worktree）不能在程序里移动，也不能给忽略的文件（例如 `.env`）自动做副本。
-- 不支持子模块管理：推送不带子模块，也不提醒还有没推送的子模块。整理提交时不能拆分一个提交，也不能改动已经推送的提交。
 - 就地编辑没有补全，适合改几行，不代替编辑器。
 - 自己的窗口在 Windows 和 macOS 上只由 CI 打包和安装，还没有人打开用过，也没有签名。没有签名时，macOS 不显示系统通知。
 - 自己的窗口要跟着 Electron 升级：每个大版本大约维护半年。

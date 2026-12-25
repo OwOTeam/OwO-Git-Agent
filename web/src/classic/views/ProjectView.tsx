@@ -27,6 +27,7 @@ import { FileView } from '../../features/files/FileView';
 import { GitHubView } from '../../features/github/GitHubView';
 import { MoreViews } from '../../features/MoreViews';
 import { LeakBar } from '../../features/leaks/LeakBar';
+import { SubmoduleBar, SubmoduleMark } from '../../features/submodules/SubmoduleBar';
 import { FirstCommitHint } from '../../features/takeover/Entries';
 import { TasksView } from '../../features/tasks/TasksView';
 import { TreeMark } from '../../features/trees/Trees';
@@ -94,6 +95,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           <ProjectLogo project={project} size={28} />
           <h1 title={project.path}>{project.name}</h1>
           <TreeMark project={project} />
+          <SubmoduleMark project={project} status={data} />
           {standing && <StandingTags standing={standing} />}
           {data && (
             <button type="button" className="branch-button" onClick={() => setTab('branches')}>
@@ -128,6 +130,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           </div>
         </header>
         <LeakBar project={project} summary={summary} />
+        <SubmoduleBar project={project} status={data} />
         {data?.operation && <OperationBar project={project} status={data} refresh={refresh} />}
         {/* Along the top on wide screens, along the bottom on phones. */}
         <div ref={row} className="tabs tabs--main">

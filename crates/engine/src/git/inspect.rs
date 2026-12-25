@@ -257,7 +257,7 @@ impl Git {
         Ok(parse_log(&self.run(&args).await?))
     }
 
-    pub(super) async fn head(&self) -> Option<String> {
+    pub async fn head(&self) -> Option<String> {
         self.resolve("HEAD").await.ok()
     }
 
@@ -393,6 +393,7 @@ pub(super) fn parse_name_status(output: &[u8]) -> Vec<FileChange> {
             path: path.to_owned(),
             old_path: old_path.map(str::to_owned),
             kind,
+            submodule: None,
         });
     }
     files

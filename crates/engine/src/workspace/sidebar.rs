@@ -32,6 +32,8 @@ pub struct RepoSummary {
     /// The branch exists only here, although there is a remote.
     pub unpublished: bool,
     pub operation: Option<OperationKind>,
+    /// The project names other repositories that belong into it.
+    pub submodules: bool,
     /// Time of the last successful fetch.
     pub fetched_at: Option<String>,
     pub fetch_error: Option<&'static str>,
@@ -72,6 +74,7 @@ impl Workspace {
             return summary;
         }
         let git = Git::new(&repo.path);
+        summary.submodules = git.declares_submodules();
         match tokio::try_join!(git.status(), git.operation(), git.remotes()) {
             Ok((status, operation, remotes)) => {
                 let new = |change: &&FileChange| change.kind == ChangeKind::Untracked;

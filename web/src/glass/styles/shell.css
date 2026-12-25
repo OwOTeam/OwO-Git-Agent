@@ -16,7 +16,7 @@
 .tab-row{display:flex;min-width:0;overflow:auto hidden;border-radius:inherit;scrollbar-width:none;overscroll-behavior-x:contain} .tab-row::-webkit-scrollbar{display:none} .tab-row[data-after]{mask-image:linear-gradient(to left,transparent,#000 var(--s8))} .tab-row[data-before]{mask-image:linear-gradient(to right,transparent,#000 var(--s8))} .tab-row[data-before][data-after]{mask-image:linear-gradient(to right,transparent,#000 var(--s8),#000 calc(100% - var(--s8)),transparent)}
 .views button{padding-inline:var(--s3)} .stage{container:stage/inline-size} @container stage (max-width:80rem){.views button{padding-inline:var(--s2)}}
 @media (min-width:650px){.top[data-lines=one]>div:not(.views){flex:1 1 0} .top[data-lines=two]>.views{order:3;max-width:100%} .top[data-lines=two]>div:first-child{flex:1 1 calc(100% - var(--ends) - var(--s4));min-width:10rem} .top[data-lines=two]>div:not(:first-child,.views){flex:0 0 auto;max-width:100%}}
-/* 字号放大后放不下时换行，高度由 Bar 重新测量 */ .top :is(button,.seg){pointer-events:auto} .top h1{font-size:var(--f3);line-height:1.35;overflow-wrap:anywhere} .top>.leak-bar{order:4;flex:1 0 100%;border-radius:var(--r2);pointer-events:auto}
+/* 字号放大后放不下时换行，高度由 Bar 重新测量 */ .top :is(button,.seg){pointer-events:auto} .top h1{font-size:var(--f3);line-height:1.35;overflow-wrap:anywhere} .top>:is(.leak-bar,.submodule-bar){order:4;flex:1 0 100%;border-radius:var(--r2);pointer-events:auto}
 .body{position:absolute;inset:0;display:grid;grid-template:minmax(0,1fr)/clamp(320px,34vw,520px) minmax(0,1fr);overflow:clip} [data-right=doc] .body{grid-template-columns:minmax(0,.9fr) minmax(420px,1fr)} [data-right=board] .body{grid-template-columns:clamp(320px,26vw,420px) minmax(0,1fr)} [data-right=aux] .body{grid-template-columns:minmax(0,1fr) clamp(340px,30vw,440px)} [data-split=off] .body{grid-template-columns:minmax(0,1fr)}
 .left{grid-area:1/1;position:relative;min-width:0;min-height:0;container:left/inline-size} .right{grid-area:1/-2/2/-1;position:relative;min-width:0;min-height:0;background:color-mix(in srgb,var(--group) var(--sheer),transparent);container:right/inline-size} .app:not([data-split=off]) .right{box-shadow:-1px 0 0 var(--line)}
 /* 每一栏自己滚动。内容从工具栏、输入框和标签栏后面滚过时淡出，不和按钮上的字重叠，也不从两者的缝里露出来 */
@@ -42,9 +42,9 @@
 .tabs{display:none}
 
 /* 边栏折叠和展开：浏览器给各部分拍照再移动，内容只重排一次。名字只在移动时有（motion.ts 的 fold），窄屏的边栏自己会滑 */
-[data-folding] :is(.side,.left,.right,.terminal,.top>div,.top>.leak-bar){view-transition-class:part}
+[data-folding] :is(.side,.left,.right,.terminal,.top>div,.top>:is(.leak-bar,.submodule-bar)){view-transition-class:part}
 [data-folding] .side{view-transition-name:side} [data-folding] .left{view-transition-name:left} [data-folding] .right{view-transition-name:right} [data-folding] .terminal{view-transition-name:terminal}
-[data-folding] .top>div:first-child{view-transition-name:top-start} [data-folding] .top>.views{view-transition-name:top-views} [data-folding] .top>div:last-of-type:not(:first-child,.views){view-transition-name:top-end} [data-folding] .top>.leak-bar{view-transition-name:top-leak}
+[data-folding] .top>div:first-child{view-transition-name:top-start} [data-folding] .top>.views{view-transition-name:top-views} [data-folding] .top>div:last-of-type:not(:first-child,.views){view-transition-name:top-end} [data-folding] .top>.leak-bar{view-transition-name:top-leak} [data-folding] .top>.submodule-bar{view-transition-name:top-submodules}
 ::view-transition{pointer-events:none} ::view-transition-group(*){animation-duration:var(--slow);animation-timing-function:var(--out)}
 /* 两张照片都保持原大小，只移动边缘，字不会被拉宽 */
 ::view-transition-old(.part),::view-transition-new(.part){width:100%;height:100%;object-fit:none;object-position:0 0} ::view-transition-old(top-views),::view-transition-new(top-views){object-position:50% 0} ::view-transition-old(top-end),::view-transition-new(top-end){object-position:100% 0}
@@ -65,7 +65,7 @@
 @media (max-width:649px){
   .sheet{width:100%;max-height:calc(100% - var(--s6))} .sheet-h,.sheet-b{padding-inline:var(--s5)} .sheet>.tabline{margin-inline:var(--s5)}
   .tabs[inert]{visibility:hidden} /* 面板打开时标签栏不能点，也不显示 */
-  .top{flex-wrap:nowrap;padding-inline:var(--s3)} .top:has(>.leak-bar){flex-wrap:wrap} .top>div{flex-basis:0} .top>div:first-child{flex-basis:7rem} .top>:is(.views,:empty){display:none}
+  .top{flex-wrap:nowrap;padding-inline:var(--s3)} .top:has(>:is(.leak-bar,.submodule-bar)){flex-wrap:wrap} .top>div{flex-basis:0} .top>div:first-child{flex-basis:7rem} .top>:is(.views,:empty){display:none}
   .tabs{position:absolute;z-index:30;inset:auto var(--s3) max(var(--s2),env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:2px;padding:var(--s1);border-radius:var(--r3)} .tab-set{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px} .more-views>button{min-width:64px}
   .tabs :is(.tab-set,.more-views)>button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:48px;border:0;border-radius:var(--r3);background:none;font-size:var(--f1);font-weight:500} .tabs :is([aria-selected=true],[data-current]){background:var(--pick);color:var(--act-ink);font-weight:600} .tabs :is(.tab-set,.more-views)>button:focus-visible{outline-offset:-3px}
 }

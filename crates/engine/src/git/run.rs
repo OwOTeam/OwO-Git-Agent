@@ -56,9 +56,8 @@ impl Git {
         input: Option<&[u8]>,
         target: &mut (impl Write + Send),
     ) -> Result<()> {
-        let mut command = base_command(Some(&self.path));
-        command.args(args).stderr(Stdio::null());
-        self.finish(&mut command, args);
+        let mut command = self.command(args);
+        command.stderr(Stdio::null());
         let mut child = start(&mut command, input)?;
         let work = async {
             if let Some(mut output) = child.stdout.take() {
@@ -83,9 +82,8 @@ impl Git {
         env: &[(&str, &str)],
         network: Network,
     ) -> Result<Output> {
-        let mut command = base_command(Some(&self.path));
-        command.args(args).envs(env.iter().copied());
-        self.finish(&mut command, args);
+        let mut command = self.command(args);
+        command.envs(env.iter().copied());
         if network != Network::None {
             self.prepare_network(&mut command, network).await;
         }
@@ -114,7 +112,16 @@ impl Git {
         }
     }
 
-    fn finish(&self, command: &mut Command, args: &[&str]) {
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = base_command(Some(&self.path));
+        // With this setting of the user, Git would also push submodules, move
+        // them to other commits and throw away changes in them, and no preview
+        // says so. The program asks about them by itself. Fetching only brings
+        // something, so it stays as the user wants it.
+        if name_of(args) != "fetch" {
+            command.args(["-c", "submodule.recurse=false"]);
+        }
+        command.args(args);
         // File names follow `--`. A file called `*.rs` or `:x` is that file and
         // not a pattern. This must not be set for every command: `git stash`
         // uses patterns itself and would leave untracked files behind.
@@ -135,6 +142,7 @@ impl Git {
                 .env("GIT_NO_LAZY_FETCH", "1")
                 .env("GIT_LFS_SKIP_SMUDGE", "1");
         }
+        command
     }
 
     /// SSH must not wait for a password on a terminal nobody looks at. A
@@ -156,6 +164,18 @@ impl Git {
             command.env("SSH_ASKPASS_REQUIRE", "never");
         }
     }
+}
+
+/// The command itself, behind the settings in front of it.
+fn name_of<'a>(args: &[&'a str]) -> &'a str {
+    let mut words = args.iter();
+    while let Some(&word) = words.next() {
+        if word != "-c" {
+            return word;
+        }
+        words.next();
+    }
+    ""
 }
 
 fn start(command: &mut Command, input: Option<&[u8]>) -> Result<Child> {
@@ -215,6 +235,9 @@ pub(super) fn base_command(path: Option<&Path>) -> Command {
         // Reading the status must not get in the way of a command elsewhere.
         .env("GIT_OPTIONAL_LOCKS", "0")
         .args(["-c", "core.quotepath=false", "-c", "color.ui=false"])
+        // Another setting would show the changes inside of submodules, too, in
+        // a form that nothing here can read.
+        .args(["-c", "diff.submodule=short"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

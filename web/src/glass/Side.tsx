@@ -68,7 +68,7 @@ export function Side({
   const tree = useTreeOpen();
   const hits = filterProjects(projects, query);
   const { pinned, groups } = groupProjects(hits, language);
-  const menus = useSidebarMenus({ folded, groups, onSelect, onEdit, onChanged });
+  const menus = useSidebarMenus({ folded, groups, onSelect, onEdit, onChanged, summaries });
   const { home } = useFamily();
   const homeId = project && home(project).id;
   const row = (project: Project) => (

@@ -29,6 +29,7 @@ import type { Branch, ChangeKind, Commit, FileChange, Project, Stash, Status, Ta
 import { useI18n } from '../i18n';
 import type { MenuEntry } from '../lib/menu';
 import type { TagRow } from '../lib/tagSync';
+import { canStage } from '../lib/submodules';
 import type { TreeRow } from '../lib/tree';
 import { canIntegrate, type useStashes } from './branches';
 import { useGit } from './git';
@@ -210,14 +211,14 @@ export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: 
     const known = file.kind !== 'untracked' && file.kind !== 'added';
     const show = (view: 'history' | 'lines') => tools.open({ kind: 'file', project, path: file.path, commit, view });
     return [
-      ...(onStage ? [{ label: t('changes.stage'), icon: Plus, run: () => onStage(file) }] : []),
+      ...(onStage ? [{ label: t('changes.stage'), icon: Plus, disabled: !canStage(file), run: () => onStage(file) }] : []),
       ...(onUnstage ? [{ label: t('changes.unstage'), icon: Minus, run: () => onUnstage(file) }] : []),
       null,
       { label: t('file.history'), icon: FileClock, disabled: !known && !commit, run: () => show('history') },
       {
         label: t('file.lines'),
         icon: ListTree,
-        disabled: file.kind === 'untracked' || file.kind === 'deleted',
+        disabled: file.kind === 'untracked' || file.kind === 'deleted' || Boolean(file.submodule),
         run: () => show('lines'),
       },
       null,

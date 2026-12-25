@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { join } from 'node:path';
 import {
   useBranchRules,
+  useFolders,
   useForecast,
   useHelpers,
   useIgnoreRules,
@@ -9,9 +10,7 @@ import {
   useQueue,
   useSecretCheck,
   useSkillPack,
-  useTakeover,
   useTasks,
-  useTrees,
   type On,
 } from './api-parts';
 import { Client, contract, type Method } from './client';
@@ -276,10 +275,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/revert', {}, { commit: 'HEAD' });
   await on('post', '/reset', {}, { commit: 'HEAD~2', mode: 'hard' });
   await on('post', '/pick', {}, { commit: 'lane@{1}~1' });
-  await useTrees(on, api, repo);
+  await useFolders(on, api, repo, join(world.projects, 'bare'));
   await useIgnoreRules(on, repo);
   await useSecretCheck(on, repo);
-  await useTakeover(api, join(world.projects, 'bare'));
   await useLeaks(on, api, repo);
   await on('post', '/remotes', {}, { name: 'spare', url: 'https://me:never-log-this-password@example.com/a.git' });
   const remotes = await on('get', '/remotes');

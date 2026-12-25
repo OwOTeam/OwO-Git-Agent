@@ -332,7 +332,8 @@ export const test = base.extend<Options & { world: World; model: Model }>({
 
 /** Shows a view. On phones some of them are behind "More". */
 export async function openView(page: Page, name: string) {
-  const tab = page.getByRole('tab', { name, exact: true });
+  // Some views say how much there is, such as "Changes 2".
+  const tab = page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) });
   await expect(page.getByRole('tab').first()).toBeVisible();
   if (await tab.isVisible()) return tab.click();
   await page.locator('.more-views > button').click();

@@ -19,6 +19,19 @@ pub struct FileChange {
     pub path: String,
     pub old_path: Option<String>,
     pub kind: ChangeKind,
+    /// Set if this is a submodule and not a file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub submodule: Option<Inside>,
+}
+
+/// What is different in a submodule.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Inside {
+    /// Another commit is open than the one that is noted.
+    pub commit: bool,
+    /// Its files have changes. Only the submodule itself can commit them.
+    pub changes: bool,
+    pub untracked: bool,
 }
 
 /// What each side did to a conflicted file.
@@ -100,20 +113,20 @@ pub fn parse_status(output: &[u8]) -> Status {
             "1" => {
                 // XY sub mH mI mW hH hI path
                 let fields: Vec<&str> = rest.splitn(8, ' ').collect();
-                if let [xy, .., path] = fields[..]
+                if let [xy, sub, .., path] = fields[..]
                     && fields.len() == 8
                 {
-                    push_change(&mut status, xy, path, None);
+                    push_change(&mut status, xy, sub, path, None);
                 }
             }
             "2" => {
                 // XY sub mH mI mW hH hI score path, then the old path
                 let old_path = records.next().unwrap_or_default();
                 let fields: Vec<&str> = rest.splitn(9, ' ').collect();
-                if let [xy, .., path] = fields[..]
+                if let [xy, sub, .., path] = fields[..]
                     && fields.len() == 9
                 {
-                    push_change(&mut status, xy, path, Some(old_path));
+                    push_change(&mut status, xy, sub, path, Some(old_path));
                 }
             }
             "u" => {
@@ -133,6 +146,7 @@ pub fn parse_status(output: &[u8]) -> Status {
                 path: rest.to_owned(),
                 old_path: None,
                 kind: ChangeKind::Untracked,
+                submodule: None,
             }),
             _ => {}
         }
@@ -166,7 +180,17 @@ fn parse_header(rest: &str, status: &mut Status) -> bool {
     false
 }
 
-fn push_change(status: &mut Status, xy: &str, path: &str, old_path: Option<&str>) {
+/// Reads `SCMU`, with a dot for what does not apply. Files have an `N`.
+fn inside(sub: &str) -> Option<Inside> {
+    let letters = sub.strip_prefix('S')?;
+    Some(Inside {
+        commit: letters.contains('C'),
+        changes: letters.contains('M'),
+        untracked: letters.contains('U'),
+    })
+}
+
+fn push_change(status: &mut Status, xy: &str, sub: &str, path: &str, old_path: Option<&str>) {
     let mut letters = xy.chars();
     let staged = letters.next().and_then(change_kind);
     let unstaged = letters.next().and_then(change_kind);
@@ -177,6 +201,7 @@ fn push_change(status: &mut Status, xy: &str, path: &str, old_path: Option<&str>
             _ => None,
         },
         kind,
+        submodule: inside(sub),
     };
     if let Some(kind) = staged {
         status.staged.push(change(kind));
@@ -234,6 +259,26 @@ mod tests {
         assert_eq!(status.unstaged.len(), 2);
         assert_eq!(status.conflicts[0].kind, ConflictKind::DeletedByThem);
         assert_eq!(status.changed_files(), 4);
+    }
+
+    #[test]
+    fn tells_submodules_from_files() {
+        let status = parse_status(
+            b"1 .M SC.. 160000 160000 160000 aaa aaa lib\0\
+            1 .M S.MU 160000 160000 160000 aaa aaa icons\0\
+            1 .M N... 100644 100644 100644 aaa aaa file\0",
+        );
+        let inside: Vec<_> = status.unstaged.iter().map(|one| one.submodule).collect();
+        let moved = Inside {
+            commit: true,
+            ..Inside::default()
+        };
+        let changed = Inside {
+            commit: false,
+            changes: true,
+            untracked: true,
+        };
+        assert_eq!(inside, [Some(moved), Some(changed), None]);
     }
 
     #[test]

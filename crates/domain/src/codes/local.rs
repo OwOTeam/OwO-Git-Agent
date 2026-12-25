@@ -138,6 +138,11 @@ pub(super) const CODES: &[Code] = &[
         "The branch or commit does not exist",
     ),
     code(20_406, "backup_missing", "The backup no longer exists"),
+    code(
+        840,
+        "submodule_old_git",
+        "This version of Git is not safe for submodules",
+    ),
     code(20_407, "unknown_logo", "The picture does not exist"),
     code(
         20_408,
@@ -156,6 +161,11 @@ pub(super) const CODES: &[Code] = &[
         20_455,
         "unknown_mcp_server",
         "The MCP server is not on the list",
+    ),
+    code(
+        20_840,
+        "submodule_refused",
+        "The submodule cannot be brought to the commit that is noted",
     ),
     code(
         20_841,

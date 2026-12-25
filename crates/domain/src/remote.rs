@@ -50,7 +50,7 @@ pub fn parse_remotes(output: &[u8]) -> Vec<Remote> {
 }
 
 /// `https://ann:secret@host/x` becomes `https://ann@host/x`.
-fn without_password(url: &str) -> (String, bool) {
+pub fn without_password(url: &str) -> (String, bool) {
     let Some((scheme, rest)) = url.split_once("://") else {
         return (url.to_owned(), false);
     };

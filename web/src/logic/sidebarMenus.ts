@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  Boxes,
   ChartPie,
   Copy,
   EyeOff,
@@ -20,7 +21,7 @@ import {
 import type { MouseEvent } from 'react';
 import { api } from '../api/client';
 import type { Tree } from '../api/trees';
-import type { Project, Status } from '../api/types';
+import type { Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import type { Group } from '../lib/filter';
@@ -59,10 +60,11 @@ interface ProjectMenuProps {
   onEdit: (project: Project) => void;
   onSelect: (id: string) => void;
   onChanged: () => Promise<void>;
+  summaries: Map<string, Summary>;
 }
 
 /** For a project in the list, whether or not it is the one that is open. */
-function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
+function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuProps) {
   const { t } = useI18n();
   const { notify, ask, changeProject } = useShell();
   const { run } = useAction();
@@ -146,6 +148,9 @@ function useProjectMenu({ onEdit, onSelect, onChanged }: ProjectMenuProps) {
     },
     { label: t('project.move'), icon: ListTree, run: () => void move(project) },
     manage(project),
+    ...(summaries.get(project.id)?.submodules
+      ? [{ label: t('submodules.title'), icon: Boxes, run: () => tools.open({ kind: 'submodules', project }) }]
+      : []),
     { label: t('storage.title'), icon: ChartPie, run: () => tools.open({ kind: 'storage', project }) },
     { label: t('leaks.title'), icon: KeyRound, run: () => tools.open({ kind: 'leaks', project }) },
     { label: t('ignore.title'), icon: EyeOff, run: () => tools.open({ kind: 'ignore', project }) },

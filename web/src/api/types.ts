@@ -2,6 +2,7 @@
 // against that file.
 
 import type { Leaked } from './leaks';
+import type { Inside } from './submodules';
 import type { Label, Updates } from './moreTypes';
 
 export type * from './taskTypes';
@@ -65,6 +66,8 @@ export interface Summary {
   /** The branch exists only here, although there is a remote. */
   unpublished: boolean;
   operation: OperationKind | null;
+  /** The project names other repositories that belong into it. */
+  submodules: boolean;
   fetched_at: string | null;
   fetch_error: string | null;
   leaks: Leaked;
@@ -83,6 +86,8 @@ export interface FileChange {
   path: string;
   old_path: string | null;
   kind: ChangeKind;
+  /** Set if this is a submodule and not a file. */
+  submodule?: Inside;
 }
 
 export type ConflictKind =
@@ -118,6 +123,8 @@ export interface Status {
   unstaged: FileChange[];
   conflicts: ConflictEntry[];
   operation: Operation | null;
+  /** The project names some. Whether they are there takes longer to find out. */
+  submodules: boolean;
 }
 
 export interface DiffLine {

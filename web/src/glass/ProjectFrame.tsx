@@ -23,6 +23,7 @@ import { useAssistant } from '../logic/assistant';
 import { FileView } from '../features/files/FileView';
 import { GitHubView } from '../features/github/GitHubView';
 import { LeakBar } from '../features/leaks/LeakBar';
+import { SubmoduleBar, SubmoduleMark } from '../features/submodules/SubmoduleBar';
 import { FirstCommitHint } from '../features/takeover/Entries';
 import { TasksView } from '../features/tasks/TasksView';
 import { TreeMark } from '../features/trees/Trees';
@@ -107,7 +108,12 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
       <div className="stage">
         <Toolbar
           inert={covered}
-          below={<LeakBar project={project} summary={summary} />}
+          below={
+            <>
+              <LeakBar project={project} summary={summary} />
+              <SubmoduleBar project={project} status={data} />
+            </>
+          }
           start={
             <>
               {sideToggle}
@@ -120,6 +126,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
                     {project.name}
                   </h1>
                   <TreeMark project={project} />
+                  <SubmoduleMark project={project} status={data} />
                   {standing && <StandingTags standing={standing} />}
                 </div>
                 <div className="title-line">

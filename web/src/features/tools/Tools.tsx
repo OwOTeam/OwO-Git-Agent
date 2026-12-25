@@ -12,6 +12,8 @@ import { PackWindow } from '../pack/PackWindow';
 import { QueueWindow } from '../queue/QueueWindow';
 import { Secrets } from '../secrets/Secrets';
 import { Storage } from '../storage/Storage';
+import { Submodules } from '../submodules/Submodules';
+import { UpdateSubmodules } from '../submodules/UpdateSubmodules';
 import { NewTree } from '../trees/NewTree';
 import { Trees } from '../trees/Trees';
 import { Compare } from './Compare';
@@ -77,6 +79,14 @@ export function Tools() {
       );
     case 'new_tree':
       return <NewTree project={project} first={tool.first} onClose={close} />;
+    case 'submodules':
+      return (
+        <Window title={`${t('submodules.title')} · ${project.name}`} wide onClose={close}>
+          <Submodules project={project} />
+        </Window>
+      );
+    case 'update_submodules':
+      return <UpdateSubmodules project={project} paths={tool.paths} back={tool.back ?? false} />;
     case 'ignore':
       return (
         <Window title={`${t('ignore.title')} · ${project.name}`} wide onClose={close}>

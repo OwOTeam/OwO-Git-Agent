@@ -1,5 +1,38 @@
-import type { Loss } from '../api/submodules';
+import type { Loss, Submodule } from '../api/submodules';
+import type { FileChange } from '../api/types';
 import type { Translate } from '../i18n';
+
+/** What keeps a submodule from going to the noted commit. */
+export type Hurdle = 'conflict' | 'problem' | 'operation' | 'changes';
+
+export function hurdleOf({ standing, problem, operation, changed }: Submodule): Hurdle | null {
+  if (standing.is === 'conflict') return 'conflict';
+  if (problem) return 'problem';
+  if (operation) return 'operation';
+  return changed ? 'changes' : null;
+}
+
+/**
+ * Whether it should follow the project. One that is newer and on a branch does
+ * not: somebody works there and will commit it.
+ */
+export function isBehind({ standing, branch }: Submodule) {
+  if (standing.is === 'newer') return branch === null;
+  return standing.is !== 'same' && standing.is !== 'conflict';
+}
+
+/** Something would be different afterwards. */
+export const hasWork = ({ standing, offered }: Submodule) => standing.is !== 'same' || offered !== null;
+
+/** What the service compares with what is there when it starts. */
+export const asSeen = ({ path, noted, contact, address, offered }: Submodule) => ({
+  path,
+  commit: noted,
+  url: offered?.url ?? (contact ? address?.url : undefined) ?? null,
+});
+
+/** The project can only note another commit. What is changed inside is committed there. */
+export const canStage = ({ submodule }: FileChange) => !submodule || submodule.commit;
 
 /** More of them would hide the rest of the line. */
 const MOST_IGNORED = 5;

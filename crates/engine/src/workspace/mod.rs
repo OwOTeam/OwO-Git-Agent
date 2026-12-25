@@ -32,6 +32,7 @@ mod signing;
 mod skill_pack;
 mod skills;
 mod storage;
+mod submodules;
 mod syncing;
 mod tags;
 mod takeover;
@@ -75,6 +76,7 @@ pub use sidebar::RepoSummary;
 pub use signing::{SigningChange, SigningState};
 pub use skill_pack::{PackCheck, PackDone};
 pub use storage::{StorageView, Worktree};
+pub use submodules::{SubmoduleView, Turn, Updated, Wanted};
 pub use tags::{ServerTag, ServerTags, Unanswered};
 pub use takeover::{Obstacle, Outlook, Preparation};
 pub use talk::TalkPage;
@@ -270,6 +272,7 @@ impl Workspace {
         accepted: &[String],
     ) -> Result<String> {
         let (git, _guard) = self.git_exclusive(id).await?;
+        self.stop_turns(id, accepted).await?;
         let before = if amend { Before::Amend } else { Before::Commit };
         self.stop_secrets(id, &before, accepted).await?;
         let commit = git.commit(message, amend).await?;

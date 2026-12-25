@@ -13,3 +13,76 @@ export interface Loss {
   /** What was seen. Sent back when somebody agrees to lose it. */
   state: string;
 }
+
+/** Where a submodule is, compared with the commit that the project notes. */
+export type Standing =
+  | { is: 'missing' | 'same' | 'unknown' | 'conflict' }
+  | { is: 'older' | 'newer'; by: number }
+  /** Both have commits that the other one lacks. */
+  | { is: 'apart'; missing: number; extra: number };
+
+export interface Address {
+  url: string;
+  host: string;
+  encrypted: boolean;
+}
+
+/** Why a submodule is not downloaded. */
+export type Problem = 'no_address' | 'no_remote' | 'program' | 'local' | 'kind' | 'incomplete' | 'odd' | 'taken';
+
+/** Another repository inside the project. */
+export interface Submodule {
+  path: string;
+  standing: Standing;
+  /** The commit the project notes. `null` in a conflict. */
+  noted: string | null;
+  open: string | null;
+  branch: string | null;
+  /** What is contacted in the end, after the settings of the user are applied. */
+  address: Address | null;
+  /** What the project says instead, if that is something else. */
+  written: string | null;
+  /** The project names a new address, and the user has not agreed to it. */
+  offered: Address | null;
+  /** Not on a server that the project itself comes from. */
+  elsewhere: boolean;
+  /** Going to the noted commit needs an answer of the server. */
+  contact: boolean;
+  problem: Problem | null;
+  /** Files with changes that Git knows, and the names of the first ones. */
+  changed: number;
+  changes: string[];
+  untracked: number;
+  operation: string | null;
+  /** Submodules of its own. */
+  inner: number;
+}
+
+/** What became of one after the user agreed. */
+export interface Updated {
+  path: string;
+  /** Name of the error. `null` if it is at the noted commit now. */
+  error: string | null;
+  detail: string;
+  /** Commits that were on no branch are in a backup of the submodule. */
+  kept: boolean;
+  inner: number;
+}
+
+/** A submodule that a commit would move away from commits that are noted now. */
+export interface Turn {
+  id: string;
+  path: string;
+  from: string;
+  to: string;
+  standing: Standing;
+}
+
+/** What is different in a submodule, as part of the changed files. */
+export interface Inside {
+  /** Another commit is open than the one that is noted. */
+  commit: boolean;
+  /** Its files have changes. Only the submodule itself can commit them. */
+  changes: boolean;
+  untracked: boolean;
+}

@@ -1,0 +1,218 @@
+//! Submodules: other repositories inside a project, each at one commit that the
+//! project notes. What `.gitmodules` says comes from whoever wrote the project,
+//! so no name, folder or address in it is trusted.
+
+mod address;
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+
+pub use address::{Address, PROTOCOLS, is_same, read_address, resolve};
+
+/// One entry of `.gitmodules`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Declared {
+    pub name: String,
+    pub path: String,
+    pub url: Option<String>,
+}
+
+/// One entry of the index. In a conflict there is no single commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Noted {
+    pub path: String,
+    pub commit: Option<String>,
+}
+
+/// Why a submodule is not downloaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Problem {
+    /// Git notes it, but `.gitmodules` does not say where it comes from.
+    NoAddress,
+    /// The address is relative to a remote, and there is none.
+    NoRemote,
+    /// It would start a program.
+    Program,
+    /// A folder of this computer.
+    Local,
+    /// Not one of the kinds of address that are allowed.
+    Kind,
+    /// No host or no path is left.
+    Incomplete,
+    /// Its name, its folder or the address could trick Git or the user.
+    Odd,
+    /// Something else is in its folder.
+    Taken,
+}
+
+/// Where a submodule is, compared with the commit that the project notes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum Standing {
+    /// Its folder is empty.
+    Missing,
+    Same,
+    Older {
+        by: u32,
+    },
+    Newer {
+        by: u32,
+    },
+    /// Both have commits that the other one lacks.
+    Apart {
+        missing: u32,
+        extra: u32,
+    },
+    /// The noted commit is not on this computer, so nobody can tell.
+    Unknown,
+    Conflict,
+}
+
+impl Standing {
+    /// `missing` are commits that only the noted one has, `extra` those that
+    /// only the open one has.
+    pub fn of(missing: u32, extra: u32) -> Self {
+        match (missing, extra) {
+            (0, 0) => Standing::Same,
+            (by, 0) => Standing::Older { by },
+            (0, by) => Standing::Newer { by },
+            (missing, extra) => Standing::Apart { missing, extra },
+        }
+    }
+
+    /// Going there would take back commits that are noted now.
+    pub fn loses_commits(self) -> bool {
+        !matches!(self, Standing::Same | Standing::Newer { .. })
+    }
+}
+
+/// Reads `git config -z --file .gitmodules --get-regexp ^submodule\.`.
+pub fn parse_declared(output: &[u8]) -> Vec<Declared> {
+    let text = String::from_utf8_lossy(output);
+    let mut all: Vec<Declared> = Vec::new();
+    for record in text.split('\0') {
+        let (key, value) = record.split_once('\n').unwrap_or((record, ""));
+        let Some((name, field)) = key
+            .strip_prefix("submodule.")
+            .and_then(|rest| rest.rsplit_once('.'))
+        else {
+            continue;
+        };
+        let at = all.iter().position(|one| one.name == name);
+        let at = at.unwrap_or_else(|| {
+            all.push(Declared {
+                name: name.to_owned(),
+                ..Declared::default()
+            });
+            all.len() - 1
+        });
+        // Git takes the last one, too.
+        match field {
+            "path" => all[at].path = value.to_owned(),
+            "url" => all[at].url = Some(value.to_owned()),
+            _ => {}
+        }
+    }
+    all
+}
+
+/// Reads `git ls-files --stage -z`: only the submodules.
+pub fn parse_noted(output: &[u8]) -> Vec<Noted> {
+    let text = String::from_utf8_lossy(output);
+    let mut all: Vec<Noted> = Vec::new();
+    for record in text.split('\0') {
+        let Some((facts, path)) = record.split_once('\t') else {
+            continue;
+        };
+        let mut facts = facts.split(' ');
+        let (Some("160000"), Some(commit), Some(stage)) =
+            (facts.next(), facts.next(), facts.next())
+        else {
+            continue;
+        };
+        // In a conflict, there is one entry for each side.
+        if all.last().is_some_and(|last| last.path == path) {
+            continue;
+        }
+        all.push(Noted {
+            path: path.to_owned(),
+            commit: (stage == "0").then(|| commit.to_owned()),
+        });
+    }
+    all
+}
+
+/// Reads `git config -z --get-regexp ^submodule\..*\.url$`: by name.
+pub fn parse_agreed(output: &[u8]) -> HashMap<String, String> {
+    let declared = parse_declared(output).into_iter();
+    declared
+        .filter_map(|one| Some((one.name, one.url?)))
+        .collect()
+}
+
+/// A submodule that is about to be committed at another commit than before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Moved {
+    pub path: String,
+    pub from: String,
+    pub to: String,
+}
+
+/// Reads `git diff --raw --no-abbrev -z` without renames. What comes or goes
+/// is left out.
+pub fn parse_moved(output: &[u8]) -> Vec<Moved> {
+    let text = String::from_utf8_lossy(output);
+    let mut records = text.split('\0');
+    let mut moved = Vec::new();
+    while let (Some(facts), Some(path)) = (records.next(), records.next()) {
+        let facts: Vec<&str> = facts.split(' ').collect();
+        if let [":160000", "160000", from, to, _] = facts[..] {
+            moved.push(Moved {
+                path: path.to_owned(),
+                from: from.to_owned(),
+                to: to.to_owned(),
+            });
+        }
+    }
+    moved
+}
+
+/// What goes away together with the folder of a submodule.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Loss {
+    /// Its folder in the project. Its name, if there is no folder any more.
+    pub path: String,
+    /// Commits that no server has, as far as this computer knows.
+    pub commits: u32,
+    /// Files with changes, and new ones.
+    pub files: usize,
+    /// Backups that this program made of it, with something no server has.
+    pub backups: usize,
+    /// What Git ignores there: the first names.
+    pub ignored: Vec<String>,
+    pub more_ignored: bool,
+    /// Identifies what was seen. The numbers can stay the same without it.
+    pub state: String,
+}
+
+impl Loss {
+    /// Only what Git ignores, such as packages that were installed. Nobody can
+    /// push it.
+    pub fn is_ignored_only(&self) -> bool {
+        self.commits == 0 && self.files == 0 && self.backups == 0
+    }
+}
+
+/// Whether this can be the name of a submodule, which becomes a folder inside
+/// `.git`, or its folder in the project. Git refuses the others as well, but
+/// older versions missed some.
+pub fn is_plain(text: &str) -> bool {
+    let climbs = text.split(['/', '\\']).any(|part| part == "..");
+    let odd = text.starts_with(['-', '/', '\\']) || text.contains(char::is_control);
+    !text.is_empty() && !climbs && !odd
+}

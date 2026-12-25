@@ -375,4 +375,19 @@ pub(super) const CODES: &[Code] = &[
         "task_holds_repositories",
         "The folder of the task holds other Git repositories",
     ),
+    code(
+        30_857,
+        "submodule_has_changes",
+        "Files in the submodule have changes that are not committed",
+    ),
+    code(
+        30_858,
+        "submodule_commit_missing",
+        "The server does not have the commit that the project notes",
+    ),
+    code(
+        30_859,
+        "submodule_goes_back",
+        "The commit would take a submodule away from newer commits",
+    ),
 ];

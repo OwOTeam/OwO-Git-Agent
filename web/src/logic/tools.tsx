@@ -16,6 +16,10 @@ export type Tool =
   | { kind: 'trees'; project: Project }
   /** Makes another one. `first` is what was chosen before. */
   | { kind: 'new_tree'; project: Project; first?: TreeStart }
+  /** The other repositories inside of this one. */
+  | { kind: 'submodules'; project: Project }
+  /** Brings them to the noted commits. `paths` is null for all that are elsewhere, `back` leads to the list afterwards. */
+  | { kind: 'update_submodules'; project: Project; paths: string[] | null; back?: boolean }
   /** The rules for ignored files. */
   | { kind: 'ignore'; project: Project }
   /** Adds a rule for a new file. */

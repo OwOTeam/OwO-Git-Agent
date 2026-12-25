@@ -3,12 +3,15 @@ import { api } from '../api/client';
 import type { FileChange, FileDiff, Hunk, Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { useChanged } from '../lib/changed';
+import { canStage } from '../lib/submodules';
 import { useResource } from '../lib/useResource';
 import { someOf, useAgree } from './agree';
 import { changedFile } from './content';
 import { useEditing } from './editing';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
+import { useTurnCheck } from './submodules';
+import { useTools } from './tools';
 
 interface Selection {
   path: string;
@@ -20,6 +23,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
   const { t } = useI18n();
   const { confirm, notify } = useShell();
   const agree = useAgree();
+  const { open } = useTools();
   const { busy, run } = useAction();
   const [chosen, setChosen] = useState<Selection | null>(null);
   const base = `/projects/${project.id}`;
@@ -49,7 +53,9 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
       await action();
       await refresh();
     });
-  const move = async (files: FileChange[], stage: boolean) => {
+  const move = async (all: FileChange[], stage: boolean) => {
+    const files = stage ? all.filter(canStage) : all;
+    if (!files.length) return notify({ tone: 'info', title: t('submodules.stage_inside') });
     const name = stage ? 'stage' : 'unstage';
     const agreed = await agree({
       title: t(`changes.${name}_title`, { count: files.length }),
@@ -64,7 +70,12 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
       return api.post(`${base}/${name}`, { paths });
     });
   };
-  const discard = async (files: FileChange[]) => {
+  const discard = async (all: FileChange[]) => {
+    // For a submodule, it means going back to the commit that is noted.
+    const submodules = all.filter((item) => item.submodule).map((item) => item.path);
+    if (submodules.length) open({ kind: 'update_submodules', project, paths: submodules });
+    const files = all.filter((item) => !item.submodule);
+    if (!files.length) return;
     const agreed = await confirm({
       title: t('changes.discard_title', { count: files.length }),
       lines: [t('changes.discard_text')],
@@ -109,7 +120,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     path: file?.path,
     staged: Boolean(selection?.staged),
     diff: diff.data,
-    allowed: Boolean(file) && !['deleted', 'type_changed'].includes(file!.kind) && !(selection!.staged && alsoUnstaged),
+    allowed: Boolean(file) && !file!.submodule && !['deleted', 'type_changed'].includes(file!.kind) && !(selection!.staged && alsoUnstaged),
     onSaved: refresh,
   });
   const head = status.head ? { place: 'commit' as const, commit: status.head } : null;
@@ -140,7 +151,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     discard,
     moveHunk,
     /** Parts of new, renamed and binary files cannot be staged on their own. */
-    canSplit: Boolean(selection) && !untracked && !diff.data?.binary && file?.kind !== 'renamed',
+    canSplit: Boolean(selection) && !untracked && !diff.data?.binary && file?.kind !== 'renamed' && !file?.submodule,
   };
 }
 
@@ -150,6 +161,7 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
   const { settings, assist, notify } = useShell();
   const agree = useAgree();
   const check = useSecretCheck();
+  const checkTurns = useTurnCheck();
   const { busy, run } = useAction();
   const draftKey = `owo-draft-${project.id}`;
   const [message, setMessage] = useState(() => localStorage.getItem(draftKey) ?? '');
@@ -212,9 +224,10 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
     });
     if (!agreed) return;
     await run('commit', async () => {
-      const accepted = await check(project, { before: amend ? 'amend' : 'commit' });
+      const turns = await checkTurns(project, status);
+      const accepted = turns && (await check(project, { before: amend ? 'amend' : 'commit' }));
       if (!accepted) return;
-      await api.post(`/projects/${project.id}/commits`, { message, amend, accepted });
+      await api.post(`/projects/${project.id}/commits`, { message, amend, accepted: [...turns, ...accepted] });
       setMessage('');
       setAmend(false);
       amending.current = false;

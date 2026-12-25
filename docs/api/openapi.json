@@ -1542,7 +1542,8 @@
          "type": "object",
          "additionalProperties": false,
          "required": [
-          "moved_to"
+          "moved_to",
+          "submodules"
          ],
          "properties": {
           "moved_to": {
@@ -1554,6 +1555,13 @@
              "type": "null"
             }
            ]
+          },
+          "submodules": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "They stay as they are. See `/submodules/update`"
           }
          }
         }
@@ -6764,6 +6772,220 @@
     "responses": {
      "204": {
       "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules": {
+   "get": {
+    "summary": "All submodules. Nobody is contacted",
+    "operationId": "getProjectsIdSubmodules",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Submodule"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/update": {
+   "post": {
+    "summary": "Bring submodules to the recorded commits, and download what is missing",
+    "operationId": "postProjectsIdSubmodulesUpdate",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "submodules"
+        ],
+        "properties": {
+         "submodules": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "path",
+            "commit"
+           ],
+           "properties": {
+            "path": {
+             "type": "string"
+            },
+            "commit": {
+             "type": "string",
+             "description": "As it was shown"
+            },
+            "url": {
+             "anyOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ],
+             "description": "As it was shown, if the server is asked or the address is new"
+            }
+           }
+          }
+         }
+        },
+        "description": "If anything is not as it was shown, nothing happens at all"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "path",
+           "error",
+           "detail",
+           "kept",
+           "inner"
+          ],
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "error": {
+            "anyOf": [
+             {
+              "type": "string"
+             },
+             {
+              "type": "null"
+             }
+            ],
+            "description": "Name of the error. `null` if it is at the recorded commit now"
+           },
+           "detail": {
+            "type": "string"
+           },
+           "kept": {
+            "type": "boolean",
+            "description": "Commits that were on no branch are in a backup of the submodule"
+           },
+           "inner": {
+            "type": "integer",
+            "minimum": 0
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/turns": {
+   "get": {
+    "summary": "Submodules that a commit would move away from the commits recorded now",
+    "operationId": "getProjectsIdSubmodulesTurns",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "id",
+           "path",
+           "from",
+           "to",
+           "standing"
+          ],
+          "properties": {
+           "id": {
+            "type": "string",
+            "description": "For `accepted` of the commit"
+           },
+           "path": {
+            "type": "string"
+           },
+           "from": {
+            "type": "string"
+           },
+           "to": {
+            "type": "string"
+           },
+           "standing": {
+            "$ref": "#/components/schemas/SubmoduleStanding"
+           }
+          }
+         }
+        }
+       }
+      }
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -12871,7 +13093,8 @@
      "modified",
      "untracked",
      "unpublished",
-     "leaks"
+     "leaks",
+     "submodules"
     ],
     "properties": {
      "id": {
@@ -12971,6 +13194,10 @@
      },
      "leaks": {
       "$ref": "#/components/schemas/Leaked"
+     },
+     "submodules": {
+      "type": "boolean",
+      "description": "The project names other repositories that belong into it"
      }
     }
    },
@@ -13069,6 +13296,29 @@
        "type_changed",
        "untracked"
       ]
+     },
+     "submodule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "commit",
+       "changes",
+       "untracked"
+      ],
+      "properties": {
+       "commit": {
+        "type": "boolean",
+        "description": "Another commit is open than the one that is recorded"
+       },
+       "changes": {
+        "type": "boolean",
+        "description": "Files in it have changes. Only the submodule itself can commit them"
+       },
+       "untracked": {
+        "type": "boolean"
+       }
+      },
+      "description": "Only for a submodule"
      }
     }
    },
@@ -13161,7 +13411,8 @@
      "staged",
      "unstaged",
      "conflicts",
-     "operation"
+     "operation",
+     "submodules"
     ],
     "properties": {
      "head": {
@@ -13236,6 +13487,10 @@
         "type": "null"
        }
       ]
+     },
+     "submodules": {
+      "type": "boolean",
+      "description": "The project names some. Whether they are there is in `/submodules`"
      }
     }
    },
@@ -21428,6 +21683,249 @@
       }
      }
     ]
+   },
+   "SubmoduleStanding": {
+    "description": "Where a submodule is, compared with the commit that the project records",
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "is"
+      ],
+      "properties": {
+       "is": {
+        "type": "string",
+        "enum": [
+         "missing",
+         "same",
+         "unknown",
+         "conflict"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "is",
+       "by"
+      ],
+      "properties": {
+       "is": {
+        "type": "string",
+        "enum": [
+         "older",
+         "newer"
+        ]
+       },
+       "by": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "is",
+       "missing",
+       "extra"
+      ],
+      "properties": {
+       "is": {
+        "type": "string",
+        "enum": [
+         "apart"
+        ]
+       },
+       "missing": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "extra": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     }
+    ]
+   },
+   "SubmoduleAddress": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "url",
+     "host",
+     "encrypted"
+    ],
+    "properties": {
+     "url": {
+      "type": "string"
+     },
+     "host": {
+      "type": "string"
+     },
+     "encrypted": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Submodule": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "standing",
+     "noted",
+     "open",
+     "branch",
+     "address",
+     "written",
+     "offered",
+     "elsewhere",
+     "contact",
+     "problem",
+     "changed",
+     "changes",
+     "untracked",
+     "operation",
+     "inner"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "standing": {
+      "$ref": "#/components/schemas/SubmoduleStanding"
+     },
+     "noted": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The commit the project records. `null` in a conflict"
+     },
+     "open": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SubmoduleAddress"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What is contacted in the end, after the settings of the user are applied"
+     },
+     "written": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What the project says instead, if that is something else"
+     },
+     "offered": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SubmoduleAddress"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The project names a new address, and the user has not agreed to it"
+     },
+     "elsewhere": {
+      "type": "boolean",
+      "description": "Not on a server that the project itself comes from"
+     },
+     "contact": {
+      "type": "boolean",
+      "description": "Going to the recorded commit needs an answer of the server"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "no_address",
+         "no_remote",
+         "program",
+         "local",
+         "kind",
+         "incomplete",
+         "odd",
+         "taken"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why it cannot go there"
+     },
+     "changed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Files with changes that Git knows"
+     },
+     "changes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The first 20 of them"
+     },
+     "untracked": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "operation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OperationKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "inner": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Submodules of its own"
+     }
+    }
    },
    "Farewell": {
     "type": "object",

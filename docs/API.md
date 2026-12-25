@@ -98,7 +98,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /status` | 分支、上游、改动、冲突、进行中的操作 |
+| `GET /status` | 分支、上游、改动、冲突、进行中的操作；`submodules` 说明项目里有没有子模块。改动里的子模块带 `submodule: { commit, changes, untracked }` |
 | `GET /files` | `{ files, truncated }`：Git 跟踪的和没被忽略的文件，最多 50,000 个 |
 | `GET /diff?path&staged&untracked` | 一个文件的差异 |
 | `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |
@@ -108,10 +108,10 @@
 | `POST /edit` | `{ path, first, old, new }`：把从第 `first` 行起的 `old` 换成 `new`，行内不含换行符。文件里不是 `old` 时返回 `file_changed` |
 | `POST /stage`、`POST /unstage` | `{ paths }` |
 | `POST /hunk` | `{ path, fingerprint, unstage }`；内容已变时返回 `git_outdated_view` |
-| `POST /discard` | `{ tracked, untracked }` → `{ moved_to }` |
+| `POST /discard` | `{ tracked, untracked }` → `{ moved_to, submodules }`。`submodules` 是其中的子模块，它们不会变，要用 `/submodules/update` |
 | `GET /commits?all&search&path&cursor&limit` | `{ commits, next_cursor }`，每页最多 200 |
 | `GET /commit-count?all` | `{ commits, shallow }`：上面的列表不搜索时一共有多少个提交。`shallow` 表示是浅克隆，实际至少这么多 |
-| `POST /commits` | `{ message, amend }` → `{ id }` |
+| `POST /commits` | `{ message, amend, accepted }` → `{ id }`。`accepted` 是用户看过并同意的：`/secrets/check` 的和 `/submodules/turns` 的编号 |
 | `GET /commits/{commit}` | 详情和文件列表 |
 | `GET /commits/{commit}/diff?path&old_path` | 与第一个父提交的差异 |
 | `GET`、`POST /branches` | 列表；新建并切换 `{ name, start? }` |
@@ -151,6 +151,9 @@
 | `POST /trees/{tree}/delete` | 删除这个文件夹，分支留着；改动和不在分支里的提交先存进备份。请求头 `X-Rehearsed` 带上 `farewell` 给的 `seen` |
 | `PUT /trees/{tree}/lock` | `{ reason }`：锁定，原因可以为空；`null` 解除锁定 |
 | `POST /trees/forget` | `{ trees }`：清理文件夹已经不在的记录。还在的和锁定的不动 |
+| `GET /submodules` | 每个子模块：该在哪个提交、现在在哪、`standing`（没下载、一致、更旧、更新、分叉、比不出来、有冲突）、真正会联系的地址、为什么不能更新。不联网 |
+| `POST /submodules/update` | `{ submodules: [{ path, commit, url }] }` → 每个的结果 `{ path, error, detail, kept, inner }`。`commit` 和 `url` 是用户看到的那个；有一个对不上就返回 `git_state_changed`，全部不动。之后一个失败不影响其他的 |
+| `GET /submodules/turns` | 现在提交的话，哪些子模块会离开记录的提交。`id` 放进提交的 `accepted`，没有就返回 `submodule_goes_back` |
 | `GET /compare?from&to` | `{ ahead, behind, commits, files }`，从 `from` 的角度看 `to` 多了什么 |
 | `GET /compare/diff?from&to&path&old_path` | 其中一个文件的差异 |
 | `POST /pick`、`POST /revert` | `{ commit }` → `{ result }` |

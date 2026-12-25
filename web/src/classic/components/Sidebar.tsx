@@ -71,7 +71,7 @@ export function Sidebar({
   const tree = useTreeOpen();
   const hits = folded ? projects : filterProjects(projects, query);
   const { pinned, groups } = groupProjects(hits, language);
-  const menus = useSidebarMenus({ folded: groupsClosed, groups, onSelect, onEdit, onChanged });
+  const menus = useSidebarMenus({ folded: groupsClosed, groups, onSelect, onEdit, onChanged, summaries });
   const { home } = useFamily();
   const homeId = project && home(project).id;
 

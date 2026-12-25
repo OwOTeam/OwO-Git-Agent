@@ -159,8 +159,15 @@ export async function useIgnoreRules(on: On, repo: Repo) {
   expect(untracked.data).toMatchObject({ code: '30117_git_outdated_view' });
 }
 
+/** Everything about folders: other ones of the repository, repositories inside, and one without Git. */
+export async function useFolders(on: On, api: Client, repo: Repo, bare: string) {
+  await useTrees(on, api, repo);
+  await useSubmodules(on, repo);
+  await useTakeover(api, bare);
+}
+
 /** A folder without Git, on the way to its first commit. */
-export async function useTakeover(api: Client, folder: string) {
+async function useTakeover(api: Client, folder: string) {
   mkdirSync(join(folder, 'node_modules/one'), { recursive: true });
   writeFileSync(join(folder, 'node_modules/one/index.js'), '1\n');
   writeFileSync(join(folder, 'package.json'), '{}\n');
@@ -176,7 +183,7 @@ export async function useTakeover(api: Client, folder: string) {
 }
 
 /** Another folder of the repository: made, looked at, locked, and deleted. */
-export async function useTrees(on: On, api: Client, repo: Repo) {
+async function useTrees(on: On, api: Client, repo: Repo) {
   repo.git('branch', 'apart');
   const { folder } = (await on('get', '/trees/suggestion', { branch: 'apart' })).data;
   const start = { of: 'branch', name: 'apart', remote: false };
@@ -196,6 +203,36 @@ export async function useTrees(on: On, api: Client, repo: Repo) {
   await on('post', '/trees/{tree}/delete', { tree }, {}, { 'x-rehearsed': seen });
   await on('post', '/trees/forget', {}, { trees: [] });
   repo.git('branch', '-D', 'apart');
+}
+
+/** A submodule that is only recorded: listed, refused, and kept from going back. */
+async function useSubmodules(on: On, repo: Repo) {
+  const [first, last] = [repo.git('rev-parse', 'HEAD~1'), repo.git('rev-parse', 'HEAD')];
+  const note = (commit: string) => repo.git('update-index', '--add', '--cacheinfo', `160000,${commit},icons`);
+  repo.write('.gitmodules', '[submodule "icons"]\n\tpath = icons\n\turl = /srv/icons.git\n');
+  mkdirSync(join(repo.path, 'icons'));
+  repo.git('add', '.gitmodules');
+  note(first);
+  repo.git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'feat: icons');
+  expect((await on('get', '/status')).data.submodules).toBe(true);
+  const [icons] = (await on('get', '/submodules')).data;
+  expect(icons).toMatchObject({ path: 'icons', standing: { is: 'missing' }, noted: first, problem: 'local' });
+  const wanted = { path: 'icons', commit: first, url: null };
+  const refused = await on('post', '/submodules/update', {}, { submodules: [wanted] });
+  expect(refused.data).toMatchObject([{ path: 'icons', error: 'submodule_refused', detail: 'local' }]);
+  const old = await on('post', '/submodules/update', {}, { submodules: [{ ...wanted, commit: last }] });
+  expect(old.data).toMatchObject({ code: '30147_git_state_changed' });
+
+  // Without the submodule, nobody can tell whether the other commit is newer.
+  note(last);
+  const [turn] = (await on('get', '/submodules/turns')).data;
+  expect(turn).toMatchObject({ path: 'icons', from: first, to: last, standing: { is: 'unknown' } });
+  expect((await on('post', '/commits', {}, { message: 'x' })).data).toMatchObject({ code: '30859_submodule_goes_back' });
+  await on('post', '/commits', {}, { message: 'chore: newer icons', accepted: [turn.id] });
+  repo.git('rm', '-q', '--cached', 'icons', '.gitmodules');
+  repo.git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'chore: no icons');
+  rmSync(join(repo.path, 'icons'), { recursive: true });
+  rmSync(join(repo.path, '.gitmodules'));
 }
 
 /** What looks like a password stops a commit, until somebody says it is none. */

@@ -7,6 +7,8 @@ pub mod hub;
 pub mod pack;
 pub mod server;
 #[cfg(unix)]
+pub mod submodules;
+#[cfg(unix)]
 pub mod task_folder;
 pub mod trees;
 

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
+import { canStage } from '../../lib/submodules';
 import { useChanges, useCommit } from '../../logic/changes';
 import { useFileMenu } from '../../logic/menus';
 import { TooLarge } from '../../features/files/TooLarge';
@@ -56,11 +57,13 @@ export function ChangesView({ project, status, refresh }: Props) {
                   label={t('changes.discard_file', { path: item.path })}
                   onClick={() => discard([item])}
                 />
-                <IconButton
-                  icon={Plus}
-                  label={t('changes.stage_file', { path: item.path })}
-                  onClick={() => stage([item])}
-                />
+                {canStage(item) && (
+                  <IconButton
+                    icon={Plus}
+                    label={t('changes.stage_file', { path: item.path })}
+                    onClick={() => stage([item])}
+                  />
+                )}
               </>
             )}
           />

@@ -51,9 +51,24 @@ impl Workspace {
         self.locks.remotes.wait(self.lock_name(key)).await
     }
 
+    /// The same for a repository inside of a project. It has a history of its
+    /// own. Whoever needs both locks for changes takes the project's first.
+    pub(super) async fn lock_changes_in(&self, folder: &Path) -> OwnedMutexGuard<()> {
+        self.locks.changes.wait(name_in(folder)).await
+    }
+
+    pub(super) async fn lock_remote_in(&self, folder: &Path) -> OwnedMutexGuard<()> {
+        self.locks.remotes.wait(name_in(folder)).await
+    }
+
     fn lock_name(&self, key: &str) -> String {
         let shared = self.repo(key).ok();
         let shared = shared.and_then(|repo| shared_storage(Path::new(&repo.path)));
         shared.map_or_else(|| key.to_owned(), |path| path.display().to_string())
     }
+}
+
+fn name_in(folder: &Path) -> String {
+    let place = shared_storage(folder).unwrap_or_else(|| folder.to_owned());
+    place.display().to_string()
 }
