@@ -6634,6 +6634,102 @@
     }
    }
   },
+  "/projects/{id}/board/desks": {
+   "get": {
+    "summary": "Who does what, from moment to moment, and what the user has to do",
+    "operationId": "getProjectsIdBoardDesks",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": true,
+      "description": "Whoever was at work after this moment, and whoever still is",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesksView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/desks/{agent}/{actor}": {
+   "get": {
+    "summary": "What was said at one desk",
+    "operationId": "getProjectsIdBoardDesksAgentActor",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "actor",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": true,
+      "description": "Whoever was at work after this moment, and whoever still is",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeskPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/cards": {
    "post": {
     "summary": "Write down a card",
@@ -25904,6 +26000,7 @@
        "to",
        "kind",
        "commit",
+       "branch",
        "end",
        "spent"
       ],
@@ -25930,6 +26027,13 @@
        },
        "commit": {
         "type": "string"
+       },
+       "branch": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if none was checked out"
        },
        "end": {
         "type": "string",
@@ -26220,6 +26324,7 @@
        "kind",
        "done",
        "all",
+       "step",
        "end",
        "spent"
       ],
@@ -26251,6 +26356,13 @@
        "all": {
         "type": "integer",
         "minimum": 0
+       },
+       "step": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "The one it is at"
        },
        "end": {
         "type": "string",
@@ -26332,6 +26444,62 @@
         ]
        }
       }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "actor",
+       "from",
+       "to",
+       "kind",
+       "end",
+       "spent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "actor": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if the record does not say when it ended"
+       },
+       "kind": {
+        "type": "string",
+        "const": "questioned"
+       },
+       "end": {
+        "type": "string",
+        "enum": [
+         "running",
+         "done",
+         "failed",
+         "stopped",
+         "unclear"
+        ]
+       },
+       "spent": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Spent"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "description": "It asks the user something, or shows a plan. The words are not in here"
      }
     ]
    },
@@ -29211,6 +29379,993 @@
      "overdue": {
       "type": "boolean",
       "description": "It has waited for two hours, so it goes before the others of the same importance"
+     }
+    }
+   },
+   "DeskDoing": {
+    "description": "What somebody does, for a sentence in the language of the user",
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "thinks",
+         "reads",
+         "looks_up",
+         "plans",
+         "shows_plan",
+         "wants_permission",
+         "cut_off",
+         "finished",
+         "stopped"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "path"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "edits"
+       },
+       "path": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "note",
+       "category"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "runs"
+       },
+       "note": {
+        "type": "string",
+        "description": "What the agent says about it. Empty if it says nothing"
+       },
+       "category": {
+        "type": "string",
+        "enum": [
+         "test",
+         "build",
+         "download",
+         "service",
+         "wait",
+         "other"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Its command waits in the line of this program",
+      "required": [
+       "kind",
+       "note",
+       "category"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "queues"
+       },
+       "note": {
+        "type": "string",
+        "description": "What the agent says about it. Empty if it says nothing"
+       },
+       "category": {
+        "type": "string",
+        "enum": [
+         "test",
+         "build",
+         "download",
+         "service",
+         "wait",
+         "other"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "server",
+       "tool"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "calls"
+       },
+       "server": {
+        "type": "string"
+       },
+       "tool": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "skill"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "loads"
+       },
+       "skill": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "title"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "hands_out"
+       },
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "whom"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "tells"
+       },
+       "whom": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "`null` if nobody can say who it is"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "tool"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "uses"
+       },
+       "tool": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Has said its words, and waits for something in the background",
+      "required": [
+       "kind",
+       "note",
+       "category",
+       "count"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "waits_for"
+       },
+       "note": {
+        "type": "string",
+        "description": "What the agent says about it. Empty if it says nothing"
+       },
+       "category": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "test",
+         "build",
+         "download",
+         "service",
+         "wait",
+         "other",
+         null
+        ],
+        "description": "`null` for a helper"
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Has said its words, and so many of its own are at work",
+      "required": [
+       "kind",
+       "count"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "watches"
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "text"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "asks"
+       },
+       "text": {
+        "type": "string",
+        "description": "The question, at most 300 characters and without secrets"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Its last words were a question",
+      "required": [
+       "kind",
+       "text"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "asked"
+       },
+       "text": {
+        "type": "string",
+        "description": "At most 160 characters and without secrets"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Nothing has happened since then, in the middle of a step",
+      "required": [
+       "kind",
+       "since"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "silent"
+       },
+       "since": {
+        "type": "integer",
+        "description": "Seconds since 1970"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "It rests, and so many steps are not done",
+      "required": [
+       "kind",
+       "steps"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "left"
+       },
+       "steps": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "why",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "broke"
+       },
+       "why": {
+        "type": "string",
+        "enum": [
+         "limit",
+         "login",
+         "space",
+         "service",
+         "unknown"
+        ],
+        "description": "As far as the records say so"
+       },
+       "what": {
+        "type": "string",
+        "description": "What failed. Empty if it has no name"
+       }
+      }
+     }
+    ]
+   },
+   "DeskSpell": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A stretch of time in which nothing changes",
+    "required": [
+     "from",
+     "to",
+     "state",
+     "doing",
+     "step",
+     "steps"
+    ],
+    "properties": {
+     "from": {
+      "type": "integer",
+      "description": "Seconds since 1970"
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "`null` if it goes on"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "working",
+       "in_line",
+       "your_turn",
+       "done",
+       "halted",
+       "failed",
+       "unclear"
+      ]
+     },
+     "doing": {
+      "$ref": "#/components/schemas/DeskDoing"
+     },
+     "step": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The step of its own task list"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "minItems": 2,
+        "maxItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Steps that are done, and all of them. `null` without a list"
+     }
+    }
+   },
+   "DeskItem": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Something that goes on beside a desk",
+    "required": [
+     "id",
+     "name",
+     "category",
+     "from",
+     "to",
+     "end",
+     "line",
+     "usual",
+     "helper"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string",
+      "description": "What the agent says about it. Empty if it says nothing"
+     },
+     "category": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "test",
+       "build",
+       "download",
+       "service",
+       "wait",
+       "other",
+       null
+      ],
+      "description": "`null` for a helper"
+     },
+     "from": {
+      "type": "integer",
+      "description": "Seconds since 1970"
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "`null` as long as it runs, and if nothing says when it ended"
+     },
+     "end": {
+      "type": "string",
+      "enum": [
+       "running",
+       "done",
+       "failed",
+       "stopped",
+       "unclear"
+      ]
+     },
+     "line": {
+      "anyOf": [
+       {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "When it waited in the line of this program, from and until"
+     },
+     "usual": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Seconds that the same command usually takes. `null` if it has not passed twice within a week"
+     },
+     "helper": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The id of the helper that does it"
+     }
+    }
+   },
+   "Desk": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A conversation, or a helper that a conversation sent out",
+    "required": [
+     "agent",
+     "id",
+     "title",
+     "role",
+     "is_helper",
+     "chief",
+     "leads",
+     "below",
+     "model",
+     "folder",
+     "branch",
+     "asked",
+     "spells",
+     "items"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "id": {
+      "type": "string",
+      "description": "Of a helper: the conversation, `:`, and its own id"
+     },
+     "title": {
+      "type": "string"
+     },
+     "role": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "From the marks of the title, as in `[WIP-Test]`"
+     },
+     "is_helper": {
+      "type": "boolean"
+     },
+     "chief": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Whom it works for"
+     },
+     "leads": {
+      "type": "boolean",
+      "description": "It says so in its title, or has started conversations"
+     },
+     "below": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "So many helpers of its own that have no desk"
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Of a conversation. `null` for a helper, or if nobody can say"
+     },
+     "folder": {
+      "type": "string"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "asked": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "When it was asked for something, in seconds since 1970"
+     },
+     "spells": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DeskSpell"
+      },
+      "description": "In the order of time and without gaps"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DeskItem"
+      }
+     }
+    }
+   },
+   "DeskEvent": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Something passed from one desk to another",
+    "required": [
+     "id",
+     "at",
+     "kind",
+     "from",
+     "to",
+     "title"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The act in the record"
+     },
+     "at": {
+      "type": "integer",
+      "description": "Seconds since 1970"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "handed_out",
+       "told",
+       "returned",
+       "asked",
+       "broke",
+       "merged",
+       "cut_off"
+      ]
+     },
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "`null` if it is for the user, or for nobody"
+     },
+     "title": {
+      "type": "string",
+      "description": "What was handed out. Empty for the others"
+     }
+    }
+   },
+   "DeskNeed": {
+    "description": "What only the user can do",
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "who",
+       "from",
+       "to",
+       "why",
+       "text"
+      ],
+      "properties": {
+       "who": {
+        "type": "string"
+       },
+       "from": {
+        "type": "integer",
+        "description": "Seconds since 1970"
+       },
+       "to": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "`null` if it still has to be done"
+       },
+       "why": {
+        "type": "string",
+        "const": "question"
+       },
+       "text": {
+        "type": "string",
+        "description": "At most 300 characters and without secrets"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "who",
+       "from",
+       "to",
+       "why"
+      ],
+      "properties": {
+       "who": {
+        "type": "string"
+       },
+       "from": {
+        "type": "integer",
+        "description": "Seconds since 1970"
+       },
+       "to": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "`null` if it still has to be done"
+       },
+       "why": {
+        "type": "string",
+        "const": "plan"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "who",
+       "from",
+       "to",
+       "why"
+      ],
+      "properties": {
+       "who": {
+        "type": "string"
+       },
+       "from": {
+        "type": "integer",
+        "description": "Seconds since 1970"
+       },
+       "to": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "`null` if it still has to be done"
+       },
+       "why": {
+        "type": "string",
+        "const": "permission"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "who",
+       "from",
+       "to",
+       "why",
+       "cause",
+       "what"
+      ],
+      "properties": {
+       "who": {
+        "type": "string"
+       },
+       "from": {
+        "type": "integer",
+        "description": "Seconds since 1970"
+       },
+       "to": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "`null` if it still has to be done"
+       },
+       "why": {
+        "type": "string",
+        "const": "failed"
+       },
+       "cause": {
+        "type": "string",
+        "enum": [
+         "limit",
+         "login",
+         "space",
+         "service",
+         "unknown"
+        ],
+        "description": "As far as the records say so"
+       },
+       "what": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "who",
+       "from",
+       "to",
+       "why",
+       "what"
+      ],
+      "properties": {
+       "who": {
+        "type": "string"
+       },
+       "from": {
+        "type": "integer",
+        "description": "Seconds since 1970"
+       },
+       "to": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "`null` if it still has to be done"
+       },
+       "why": {
+        "type": "string",
+        "const": "long"
+       },
+       "what": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "who",
+       "from",
+       "to",
+       "why",
+       "with"
+      ],
+      "properties": {
+       "who": {
+        "type": "string"
+       },
+       "from": {
+        "type": "integer",
+        "description": "Seconds since 1970"
+       },
+       "to": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "`null` if it still has to be done"
+       },
+       "why": {
+        "type": "string",
+        "const": "clash"
+       },
+       "with": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   },
+   "DesksView": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "desks",
+     "events",
+     "needs"
+    ],
+    "properties": {
+     "desks": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Desk"
+      },
+      "description": "Whoever began first comes first"
+     },
+     "events": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DeskEvent"
+      },
+      "description": "In the order of time"
+     },
+     "needs": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DeskNeed"
+      },
+      "description": "Whoever waits longest comes first"
+     }
+    }
+   },
+   "DeskPage": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "What was said at one desk. Every text has at most 300 characters and no secrets",
+    "required": [
+     "task",
+     "said",
+     "letters",
+     "commits"
+    ],
+    "properties": {
+     "task": {
+      "type": "string",
+      "description": "What it was given to do. Empty if nobody but the user asked for it"
+     },
+     "said": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "at",
+        "text"
+       ],
+       "properties": {
+        "at": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "By the agent, the latest last"
+     },
+     "letters": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "The words of the events, by their ids"
+     },
+     "commits": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "subject"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "subject": {
+         "type": "string"
+        }
+       }
+      }
      }
     }
    }

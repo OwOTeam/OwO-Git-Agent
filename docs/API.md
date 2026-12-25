@@ -333,7 +333,7 @@
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup`、`/mentions`、`/talks`、`/work`、名为 `preview` 的、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, kept_in }`，卡片按 `order.rule` 排好。
+除 `/lookup`、`/mentions`、`/talks`、`/work`、`/timeline`、`/desks`、名为 `preview` 的、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, kept_in }`，卡片按 `order.rule` 排好。
 
 `labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
 
@@ -343,7 +343,7 @@
 
 `/work` 里的 `actors` 是对话和它们的子代理：`{ agent, id, title, model, folder, branch, parent, presence, began_at, active_at, going, doing, end, beside, totals }`。子代理的 `id` 是 `对话编号:自己的编号`。`presence` 是 `busy`、`idle`、`recent`（一小时内有动静，别的不知道）或 `quiet`。`parent` 是 `{ actor, how }`，`how` 是 `helper`（记录里写着）、`instructions`（两边有同一段说明）或 `copy`。`totals` 是 `{ files, commits, steps, spent, cost, unpriced }`，`steps` 是 `[做完的, 全部]`，`cost` 的单位是十亿分之一美元；读不到的是 `null`，不是 0。`end` 是子代理的结果，对话是 `null`。`beside` 是后台命令和子代理的个数：`{ running, done, failed, stopped, unclear }`，`unclear` 是有开始、不知道怎么结束的。
 
-`acts` 里每条是一件事：`{ id, actor, from, to, kind, …, end, spent }`。`kind` 和它带的内容：`asked { by }`、`answered { model }`、`edited { folder, path }`、`ran { note, background }`、`committed { commit }`、`started { title, whom }`、`told { whom }`、`called { server, tool }`、`loaded { skill }`、`planned { done, all }`、`other { name }`。`end` 是 `running`、`done`、`failed`、`stopped` 或 `unclear`（有开始，不知道怎么结束的）。命令只有智能体自己写的说明，没有原文。`spent` 只有回答才有：`{ input, output, cache_read, cache_short, cache_long, estimated }`，`cache_short` 和 `cache_long` 是存 5 分钟和 1 小时的缓存写入。
+`acts` 里每条是一件事：`{ id, actor, from, to, kind, …, end, spent }`。`kind` 和它带的内容：`asked { by }`、`answered { model }`、`edited { folder, path }`、`ran { note, background }`、`committed { commit, branch }`、`started { title, whom }`、`told { whom }`、`called { server, tool }`、`loaded { skill }`、`planned { done, all }`、`other { name }`。`end` 是 `running`、`done`、`failed`、`stopped` 或 `unclear`（有开始，不知道怎么结束的）。命令只有智能体自己写的说明，没有原文。`spent` 只有回答才有：`{ input, output, cache_read, cache_short, cache_long, estimated }`，`cache_short` 和 `cache_long` 是存 5 分钟和 1 小时的缓存写入。
 
 `away` 是写在别的分支上的任务：`[{ branch, path, count }]`，它们现在不在 `cards` 里。`kept_in` 是本程序保存看板的文件。
 
@@ -379,6 +379,8 @@
 | `GET /work?lately` | 谁在这个项目里做过事，最近的在前：`{ actors, bonds, week, older, trashed }`。`week` 是最近 7 天开始的后台命令每一类用了多久，格式和下面的 `took` 相同，几个对话同时跑的也只算一次。`bonds` 是两个对话之间推出来的关系，撞车的在前：`[{ between, clash, files, apart, branch, cards }]`，`files` 是在同一个文件夹里都改过的，`apart` 是各在自己的工作树里改的，`cards` 是卡片编号。`lately` 是 `now`（一小时内有动静的）、`week`（默认，最近 7 天）或 `all`；`older` 是没列出来的更早的个数；`trashed` 是垃圾桶里的个数。只读允许读取的对话 |
 | `GET /work/{agent}/{actor}?since&limit` | 其中一个做了什么：`{ actor, goal, steps, files, commits, jobs, took, acts, total }`。`files` 是 `[{ path, elsewhere }]`，在别的工作树里改的，`elsewhere` 写着那个文件夹，否则是 `null`；`commits` 是 `[{ id, subject }]`，`subject` 是提交说明的第一行。`jobs` 是后台命令，在跑的在前，其余最近的在前，最多 200 条：`[{ id, note, category, waits, command, from, to, end, seconds }]`，`command` 已经遮住密钥；`took` 是每一类有几条、用了多少秒：`[{ category, count, running, seconds, added, waits, unclear }]`，`seconds` 把同时跑的只算一次，`added` 是各条相加。`acts` 按时间排，只给最近的 `limit` 条（默认 500，最多 5000），`total` 是全部条数。带 `since` 时只要那之后发生或结束的，以及还在跑的 |
 | `GET /timeline?lately` | 每个对话什么时候在工作，最近的在前：`{ rows: [{ agent, id, title, going, busy, clashes }] }`。`busy` 是 `[{ from, to }]`，停 10 分钟以内的算连着；`clashes` 是其中和别的对话撞车的部分：`[{ agent, id, times }]`。`lately` 同上 |
+| `GET /desks?since` | 从 `since` 起谁在做什么：`{ desks, events, needs }`，时间都是 1970 年以来的秒数。每个工位有 `spells`（`[{ from, to, state, doing, step, steps }]`，首尾相接，`to` 为 `null` 表示还在继续）和 `items`（后台每一项）。`events` 是往来：`handed_out`、`told`、`returned`、`asked`、`broke`、`merged`、`cut_off`。`needs` 是要用户处理的，等得最久的在前。除了等回答的问题和最后一句问话，没有原文 |
+| `GET /desks/{agent}/{actor}?since` | 其中一个的原文：`{ task, said, letters, commits }`。`letters` 按 `events` 的编号放着往来的话。每段最多 300 个字，密钥已遮住。没有允许读取时返回 `unknown_talk` |
 
 ## 模型
 
