@@ -143,6 +143,7 @@ impl Card {
         self.merged_into.clone_from(&old.merged_into);
         self.more.weight = old.more.weight;
         self.more.labels.clone_from(&old.more.labels);
+        self.more.branch.clone_from(&old.more.branch);
         let labels = std::mem::take(&mut self.labels);
         self.follow_labels(labels);
         let ticked = |reason| reason == Some(Reason::Ticked);

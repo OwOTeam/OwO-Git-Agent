@@ -115,13 +115,18 @@ mod tests {
 
     /// One task, written on the branch `work` and put into a column.
     fn board() -> Board {
+        let mut board = written_to(Stage::Doing);
+        board.cards[0].more.weight = Some(2);
+        board.cards[0].set_labels(&["api".to_owned()]);
+        board
+    }
+
+    fn written_to(stage: Stage) -> Board {
         let file = candidates(&["TODO.md".to_owned()]).remove(0);
         let mut board = Board::default();
         let finding = written(&file, TEXT, &[1]).unwrap().remove(0);
-        let task = Task::typed("Export", Stage::Doing);
+        let task = Task::typed("Export", stage);
         board.settle(&task, finding, Some("work"), "2026-12-25");
-        board.cards[0].more.weight = Some(2);
-        board.cards[0].set_labels(&["api".to_owned()]);
         board
     }
 
@@ -139,6 +144,16 @@ mod tests {
         let card = &board.cards[0];
         assert_eq!((card.stage, card.weight()), (Stage::Doing, 2));
         assert_eq!((&card.labels, &card.more), (&before.labels, &before.more));
+    }
+
+    #[test]
+    fn reading_again_does_not_forget_the_branch() {
+        // Nobody moved it, so every scan makes the card anew.
+        let mut board = written_to(Stage::Planned);
+        assert!(!board.cards[0].edited);
+        scan(&mut board, TEXT, "work", &["main", "work"]);
+        scan(&mut board, "", "main", &["main", "work"]);
+        assert_eq!(board.more.away.len(), 1);
     }
 
     #[test]
