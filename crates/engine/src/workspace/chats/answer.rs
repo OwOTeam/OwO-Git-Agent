@@ -4,25 +4,24 @@
 use std::sync::Arc;
 
 use owo_git_domain::chat::{Consent, Question, Used};
-use owo_git_domain::git_command::{Operation, written};
+use owo_git_domain::git_command::written;
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::prompt::limit;
-use owo_git_domain::proposal::{self, IN_GIT_FOLDER};
 use owo_git_domain::redact::Masked;
-use owo_git_domain::rehearsal::{Rehearsal, Traces};
 use owo_git_domain::task::Outcome as Ending;
 use owo_git_domain::usage::Feature;
 use serde_json::{Value, json};
 
 use super::super::Workspace;
 use super::super::lookups::MOST_CHARS;
+use super::super::proposals::{Carried, Proposal};
 use super::super::servers::Offer;
 use super::super::tools::{TOOLS, explain};
 use super::super::usage::Source;
 use super::looks::{LOOKS, about};
 use crate::ai::{Call, Connected, Outcome, Progress, ProgressSender, Request, Round, ToolSpec};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, Reach, Wish};
+use crate::git::Git;
 
 /// Enough for a thorough search. More is usually going round in circles.
 const MOST_ROUNDS: usize = 16;
@@ -221,107 +220,41 @@ impl Turn<'_> {
 
     /// Shows what a command will do, asks, and carries it out.
     async fn propose(&self, args: Vec<String>) -> Result<(Ending, String)> {
-        let remotes = self.git.remotes().await?;
-        let remotes: Vec<String> = remotes.into_iter().map(|remote| remote.name).collect();
-        let operation = match proposal::check(&args, &remotes) {
-            Ok(operation) => operation,
+        let proposal = match Proposal::read(self.git.clone(), args).await? {
+            Ok(proposal) => proposal,
             Err(why) => return Ok((Ending::Refused, why)),
         };
-        let why = match self.git.reach(self.git.path(), &args).await? {
-            Reach::Project => None,
-            Reach::GitFolder => Some(IN_GIT_FOLDER),
-            Reach::Elsewhere => {
-                Some("`mv` only works inside of the project, and not through links.")
-            }
-        };
-        if let Some(why) = why {
-            return Ok((Ending::Refused, why.to_owned()));
-        }
-        let operation = self.git.operation_of(&args, operation).await;
-        // First, so that a change in the meantime counts as one.
-        let basis = self.git.basis(operation, &args).await?;
-        let wish = Wish {
-            args: args.clone(),
-            folder: self.git.path().to_owned(),
-            input: Vec::new(),
-            editor: false,
-        };
-        let secrets = self.workspace.traces(&self.repo.id, &self.git, &wish).await;
-        let rehearse = self.workspace.settings().rehearse.wants(operation);
-        let rehearsal = if rehearse || secrets.is_some() {
-            let rehearsal = self.git.rehearse_wish(&wish).await?.unwrap_or_default();
-            Some(Box::new(Rehearsal {
-                secrets: secrets.clone(),
-                ..rehearsal
-            }))
-        } else {
-            None
-        };
+        let project = self.repo.id.clone();
+        let seen = self.workspace.show_proposal(&project, &proposal).await?;
         let question = Question::Git {
-            operation,
-            command: written(&args),
-            rehearsal,
+            operation: proposal.operation,
+            command: proposal.written(),
+            rehearsal: seen.rehearsal.clone(),
         };
         if self.workspace.ask_user(self.progress, question).await? == Consent::No {
             let text = "The user looked at it and said no. Do not try another way.";
             return Ok((Ending::Refused, text.to_owned()));
         }
-        let (workspace, project) = (Arc::clone(self.workspace), self.repo.id.clone());
+        let workspace = Arc::clone(self.workspace);
         // On its own: neither closing the window nor the end of the service may
         // stop Git in the middle.
         let work = self.workspace.changes.spawn(async move {
             workspace
-                .carry_out_proposal(&project, operation, &wish, (basis, secrets))
+                .carry_out_proposal(&project, &proposal, &seen)
                 .await
         });
         let result = work.await;
         tell(self.progress, Progress::Changed).await?;
-        result.map_err(|error| EngineError::new("git_failed", error.to_string()))?
-    }
-}
-
-impl Workspace {
-    async fn carry_out_proposal(
-        &self,
-        project: &str,
-        operation: Operation,
-        wish: &Wish,
-        seen: (String, Option<Traces>),
-    ) -> Result<(Ending, String)> {
-        let contact = matches!(
-            operation,
-            Operation::Fetch | Operation::Pull | Operation::Push
-        );
-        let _remote = if contact {
-            Some(self.lock_remote(project).await)
-        } else {
-            None
-        };
-        let _own = if matches!(operation, Operation::Fetch | Operation::Push) {
-            None
-        } else {
-            Some(self.lock_changes(project).await)
-        };
-        let git = self.git(project)?;
-        let args = &wish.args;
-        // The user has agreed to this command, and to what it does.
-        let now = git.basis(operation, args).await?;
-        if (now, self.traces(project, &git, wish).await) != seen {
-            let text = "The project changed while the user was deciding. Look again.";
-            return Ok((Ending::Failed, text.to_owned()));
-        }
-        git.keep_before(operation, args).await?;
-        let (fine, said) = git.carry_out(args).await?;
-        let after = git.status().await?;
-        let answer = json!({
-            "git_said": said, "branch": after.branch, "head": after.head,
-            "ahead": after.ahead, "behind": after.behind,
-            "running_operation": git.operation().await?,
-            "files_in_conflict": after.conflicts.len(),
-        });
-        let text = serde_json::to_string_pretty(&answer).unwrap_or_default();
-        let ending = if fine { Ending::Done } else { Ending::Failed };
-        Ok((ending, limit(&Masked::default().mask(&text), MOST_CHARS).0))
+        let carried =
+            result.map_err(|error| EngineError::new("git_failed", error.to_string()))??;
+        Ok(match carried {
+            Carried::Changed => {
+                let text = "The project changed while the user was deciding. Look again.";
+                (Ending::Failed, text.to_owned())
+            }
+            Carried::Ended { fine: true, said } => (Ending::Done, said),
+            Carried::Ended { fine: false, said } => (Ending::Failed, said),
+        })
     }
 }
 

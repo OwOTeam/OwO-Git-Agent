@@ -25,6 +25,7 @@ mod papers;
 mod people;
 mod pictures;
 mod plans;
+mod proposals;
 mod providers;
 mod quota;
 mod rewrite;
