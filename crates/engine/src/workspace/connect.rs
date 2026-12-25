@@ -18,6 +18,8 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 #[derive(Debug, Clone, Serialize)]
 pub struct ToolsView {
     pub agent: Agent,
+    /// Whether the agent is on this computer.
+    pub installed: bool,
     pub connected: bool,
 }
 
@@ -25,8 +27,12 @@ impl Workspace {
     pub async fn connected_tools(&self) -> Vec<ToolsView> {
         let ask = async |agent| {
             let known = self.tell(agent, &["mcp", "get", NAME]).await;
-            let connected = known.is_ok();
-            ToolsView { agent, connected }
+            let missing = |error: &EngineError| error.code == "agent_not_found";
+            ToolsView {
+                agent,
+                installed: !known.as_ref().is_err_and(missing),
+                connected: known.is_ok(),
+            }
         };
         let (codex, claude) = tokio::join!(ask(Agent::Codex), ask(Agent::Claude));
         vec![codex, claude]

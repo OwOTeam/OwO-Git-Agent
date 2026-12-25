@@ -14037,6 +14037,7 @@
           "additionalProperties": false,
           "required": [
            "agent",
+           "installed",
            "connected"
           ],
           "properties": {
@@ -14046,6 +14047,10 @@
              "claude",
              "codex"
             ]
+           },
+           "installed": {
+            "type": "boolean",
+            "description": "Whether the agent is on this computer"
            },
            "connected": {
             "type": "boolean"

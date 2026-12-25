@@ -2,32 +2,14 @@ import type { Page } from '@playwright/test';
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, colourOf, settled } from './checks';
+import { NAME, prepare, project, question, settings, shop, user } from './pack';
 import { call, expect, open, test, type Repo, type World } from './world';
 
-const NAME = 'work-with-owo-git-agent';
 const CLAUDE = join('.claude/skills', NAME, 'SKILL.md');
 const COMMON = join('.agents/skills', NAME, 'SKILL.md');
 
-const user = (world: World) => join(world.folder, 'home/user');
 /** The one real copy, which all links lead to. */
 const source = (world: World) => join(world.folder, 'home/skills', NAME);
-
-/** Agents that are on this computer, and a program that may ask. */
-function prepare(world: World, agents = ['.claude', '.codex', '.gemini'], more: object = {}) {
-  for (const agent of agents) mkdirSync(join(user(world), agent), { recursive: true });
-  const file = join(world.folder, 'home/settings.json');
-  const saved = JSON.parse(readFileSync(file, 'utf8'));
-  writeFileSync(file, JSON.stringify({ ...saved, content: { ...saved.content, offer_skill_pack: true, ...more } }));
-}
-
-function shop(world: World, name = 'shop') {
-  const repo = world.repo(name);
-  repo.write('a.txt', 'a\n');
-  repo.commit('feat: start');
-  return repo;
-}
-
-const question = (page: Page) => page.getByRole('dialog', { name: 'Give your agents the skill pack?' });
 
 /** As if an older version of the program had written it. */
 function age(file: string) {
@@ -48,13 +30,6 @@ function checksum(text: string) {
   }
   return sum.toString(16).padStart(16, '0');
 }
-
-async function settings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('tab', { name: 'Skills' }).click();
-}
-
-const project = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name: new RegExp(`^${name}`) });
 
 async function answers(page: Page) {
   const { projects } = await call(page, 'GET', '/projects');

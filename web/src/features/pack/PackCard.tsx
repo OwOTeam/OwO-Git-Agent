@@ -1,10 +1,11 @@
 import { Check, Download, Pencil, RefreshCw } from 'lucide-react';
-import type { Pack, PackPlace, PackState } from '../../api/types';
+import type { AiPolicy, Pack, PackPlace, PackState } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { usePack } from '../../logic/skillPack';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import type { Look } from '../../parts/results';
+import { ToolsList } from './PackTools';
 import { PackFiles, Where } from './PackWindow';
 import './pack.css';
 
@@ -19,12 +20,14 @@ const LOOKS: Record<PackState, Partial<Look>> = {
 interface Props {
   /** Empty for all projects. */
   project: string;
+  /** What the project allows. */
+  policy: AiPolicy | undefined;
   /** The list of all skills shows it, too. */
   onChanged: () => void;
 }
 
 /** In the settings: the skill that comes with the program, and where it is. */
-export function PackCard({ project, onChanged }: Props) {
+export function PackCard({ project, policy, onChanged }: Props) {
   const { t } = useI18n();
   const { settings, saveSettings } = useShell();
   const { Card, Loading, Problem, names } = useKit();
@@ -82,6 +85,7 @@ export function PackCard({ project, onChanged }: Props) {
           {t('pack.offer')}
         </label>
       )}
+      <ToolsList policy={policy} />
       {data && <PackFiles pack={data} />}
     </Card>
   );

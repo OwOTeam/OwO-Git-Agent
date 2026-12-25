@@ -2,7 +2,8 @@ import { Copy, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Plan } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { useAgentTools, useKindName, usePlanForm, usePlans, useRefreshPlans, useWindowName } from '../../logic/plans';
+import { useKindName, usePlanForm, usePlans, useRefreshPlans, useWindowName } from '../../logic/plans';
+import { useAgentTools } from '../../logic/agentTools';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { ChatGptAccount } from './ChatGptAccount';
@@ -67,7 +68,7 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
   const { Button, Choice, Field, Window, names } = useKit();
   const { notify } = useShell();
   const form = usePlanForm(plan, onClose);
-  const tools = useAgentTools(plan.agent);
+  const tools = useAgentTools();
   const steps = [...new Set([0, 10, 20, 30, 50, form.threshold])].sort((a, b) => a - b);
   return (
     <Window
@@ -111,9 +112,9 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
           role="switch"
           className="switch"
           aria-label={t('plan.tools', { name: plan.name })}
-          checked={tools.connected ?? false}
-          disabled={tools.busy}
-          onChange={(event) => void tools.set(event.target.checked)}
+          checked={tools.agents?.find((item) => item.agent === plan.agent)?.connected ?? false}
+          disabled={!tools.agents || tools.busy !== null}
+          onChange={(event) => void tools.set(plan.agent, event.target.checked)}
         />
       </Choice>
     </Window>

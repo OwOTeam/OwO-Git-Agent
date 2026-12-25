@@ -167,5 +167,7 @@ export interface PlanWindow {
 
 export interface ConnectedTools {
   agent: Agent;
+  /** Whether the agent is on this computer. */
+  installed: boolean;
   connected: boolean;
 }

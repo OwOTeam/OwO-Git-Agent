@@ -310,7 +310,7 @@
 | `GET …/{task}/submodules` | 任务自己的文件夹里，子模块有哪些内容别处没有：`[{ path, commits, files, backups, ignored, more_ignored, state }]`，也就是没推送的提交、没提交的文件、备份和忽略的文件。`state` 是看到的状态，同意丢掉时原样带回。没有就是空的 |
 | `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些 |
 | `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份 |
-| `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体有没有接上本程序的工具；接上；断开 |
+| `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体装了没有（`installed`）、有没有接上本程序的工具；接上；断开 |
 | `GET`、`PUT /agents/visits` | 用户自己开的智能体用过哪些工具，最近的在前，只在内存里；`PUT` 用 `{ paused?, shown? }` 暂停它们、关掉提示，重启后仍然有效。`name` 是智能体自己报的，没有核实过；`refused` 是拒绝它的错误名 |
 | `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。暂停时用工具一律得到 `isError` 和原因 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { Agent, ConnectedTools, Plan, PlanWindow } from '../api/types';
+import type { Plan, PlanWindow } from '../api/types';
 import { useI18n } from '../i18n';
 import { useUsageChanged } from '../lib/changed';
 import { planKind } from '../lib/plans';
@@ -100,7 +100,7 @@ export function useRefreshPlans() {
   return { refresh, busy: busy !== null };
 }
 
-/** When to warn, and whether the agent has the tools of this program. */
+/** When to warn. */
 export function usePlanForm(plan: Plan, onDone: () => void) {
   const { t } = useI18n();
   const { notify } = useShell();
@@ -118,24 +118,6 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
         await reload();
         notify({ tone: 'ok', title: t('quota.saved', { name: plan.name }) });
         onDone();
-      }),
-  };
-}
-
-export function useAgentTools(agent: Agent) {
-  const { t } = useI18n();
-  const { notify } = useShell();
-  const { busy, run } = useAction();
-  const tools = useResource('agent-tools', () => api.get<ConnectedTools[]>('/agents/tools'));
-  const connected = tools.data?.find((item) => item.agent === agent)?.connected;
-  return {
-    connected,
-    busy: busy !== null || tools.loading,
-    set: (on: boolean) =>
-      run('tools', async () => {
-        await (on ? api.put(`/agents/${agent}/tools`, {}) : api.remove(`/agents/${agent}/tools`));
-        await tools.reload();
-        notify({ tone: 'ok', title: t(on ? 'plan.tools_on' : 'plan.tools_off') });
       }),
   };
 }

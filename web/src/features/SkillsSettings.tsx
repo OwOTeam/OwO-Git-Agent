@@ -39,7 +39,12 @@ export function SkillsSettings() {
       </Card>
       {view === 'installed' ? (
         <>
-          <PackCard key={state.place} project={state.place} onChanged={() => void state.list.reload()} />
+          <PackCard
+            key={state.place}
+            project={state.place}
+            policy={state.projects.find((project) => project.id === state.place)?.ai_policy}
+            onChanged={() => void state.list.reload()}
+          />
           <Installed state={state} />
         </>
       ) : (

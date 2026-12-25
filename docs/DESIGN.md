@@ -146,6 +146,7 @@
 | FR-128 | md 文件、GitHub 首页的 README 和 Wiki 直接显示 Mermaid 图和公式，写错的显示源码并说明错在哪里 | `lib/formulas.ts`、`lib/figures/`、`features/preview/figures.tsx`、`features/preview/Drawing.tsx`、`parts/useNear.ts` | `figures.test`、`figures.spec` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
+| FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1496,6 +1497,15 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **哪些能重新生成**（`Folder::made_again`）：Git 忽略的，并且名字是常见的编译结果或依赖，例如 `target`、`node_modules`。只是被忽略还不够，忽略的也可能是私人文件。它只说“通常能”，删不删由用户决定。
 - 其他 worktree 只写文件夹的名字，不写完整路径。
 - 看整个项目时重新统计，看里面的文件夹时用刚才的结果（5.38）。
+
+### 5.76 技能包和工具一起装（FR-112）
+
+- 询问装技能包的弹窗（5.49）里多一组勾选，每个智能体一项，**默认不勾**：它会改动另一个程序的设置。
+- 只列出装在这台电脑上、支持接入、还没接上的，现在是 Claude Code 和 Codex。找不到程序就算没装（`installed`）。全部接上后不再出现。
+- 范围写在旁边：技能包可以只用于一个项目，工具接上后对所有项目有效。项目只允许本地模型，或者还没决定时，说明在这个项目里用不了（5.41）。
+- **两件事互不影响**：先装技能包，再逐个接上，哪个失败都接着做下一个。技能包装好而有智能体没接上时，弹窗留着，只剩没做完的，可以重试。
+- **不直接改它们的设置文件**：由智能体自己的命令 `mcp add`、`mcp remove` 改动名为 `owo-git-agent` 的那一个条目，别的条目不碰。它读不懂自己的设置时命令会失败，什么也不写，原因显示给用户。
+- 有没有接上每次都用 `mcp get` 问智能体，不另外保存。“设置 → Skills”的卡片和“设置 → AI 服务”用同一个 `useAgentTools`。
 
 ## 6. 数据
 

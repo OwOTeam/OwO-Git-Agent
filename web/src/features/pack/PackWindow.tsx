@@ -1,9 +1,10 @@
-import { Download } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import type { Pack, PackPlace, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { usePackQuestion } from '../../logic/skillPack';
 import { useKit } from '../../parts/kit';
 import { Code } from '../code';
+import { ToolsQuestion } from './PackTools';
 import './pack.css';
 
 interface Props {
@@ -14,34 +15,57 @@ interface Props {
 /** Asks whether the agents should get the skill of the program. */
 export function PackWindow({ project, onClose }: Props) {
   const { t } = useI18n();
-  const { Button, Loading, Problem, Window, names } = useKit();
+  const { Button, Window, names } = useKit();
   const state = usePackQuestion(project, onClose);
-  const { pack, places, everywhere } = state;
+  const { pack } = state;
   return (
     <Window
-      title={t('pack.ask')}
+      title={t(state.installed ? 'pack.title' : 'pack.ask')}
       stays
       onClose={onClose}
       footer={
         <>
-          <Button kind="quiet" disabled={state.busy} onClick={() => void state.refuse(true)}>
-            {t('pack.never')}
-          </Button>
-          <Button disabled={state.busy} onClick={() => void state.refuse(false)}>
-            {t('pack.not_here')}
-          </Button>
+          {state.installed ? (
+            <Button onClick={onClose}>{t('common.close')}</Button>
+          ) : (
+            <>
+              <Button kind="quiet" disabled={state.busy} onClick={() => void state.refuse(true)}>
+                {t('pack.never')}
+              </Button>
+              <Button disabled={state.busy} onClick={() => void state.refuse(false)}>
+                {t('pack.not_here')}
+              </Button>
+            </>
+          )}
           <Button
             kind="primary"
-            icon={Download}
+            icon={state.installed ? RefreshCw : Download}
             busy={state.installing}
             disabled={state.none}
             onClick={() => void state.install()}
           >
-            {t('skills.install')}
+            {t(state.installed ? 'common.retry' : 'skills.install')}
           </Button>
         </>
       }
     >
+      {state.installed ? <p>{t('pack.tools_left')}</p> : <PackQuestion project={project} state={state} />}
+      <ToolsQuestion tools={state.tools} policy={project.ai_policy} />
+      {!state.installed && pack.data && <PackFiles pack={pack.data} />}
+      {!state.installed && <p className={names.muted}>{t('pack.later')}</p>}
+    </Window>
+  );
+}
+
+type State = ReturnType<typeof usePackQuestion>;
+
+/** Where the skill goes, and for whom. */
+function PackQuestion({ project, state }: { project: Project; state: State }) {
+  const { t } = useI18n();
+  const { Loading, Problem, names } = useKit();
+  const { pack, places, everywhere } = state;
+  return (
+    <>
       <p>{t('pack.ask_text')}</p>
       <p className={names.muted}>{t('pack.built_in')}</p>
       <fieldset className="ways">
@@ -64,21 +88,17 @@ export function PackWindow({ project, onClose }: Props) {
       {pack.error && <Problem error={pack.error} onRetry={pack.reload} />}
       {pack.loading && <Loading />}
       {pack.data && (
-        <>
-          <fieldset className="ways">
-            <legend className={names.muted}>{t('pack.for')}</legend>
-            {places.map((place) => (
-              <label key={place.folder} className={names.check}>
-                <input type="checkbox" checked={state.isChosen(place)} onChange={() => state.toggle(place)} />
-                <Where place={place} pack={pack.data!} everywhere={everywhere} />
-              </label>
-            ))}
-          </fieldset>
-          <PackFiles pack={pack.data} />
-        </>
+        <fieldset className="ways">
+          <legend className={names.muted}>{t('pack.for')}</legend>
+          {places.map((place) => (
+            <label key={place.folder} className={names.check}>
+              <input type="checkbox" checked={state.isChosen(place)} onChange={() => state.toggle(place)} />
+              <Where place={place} pack={pack.data!} everywhere={everywhere} />
+            </label>
+          ))}
+        </fieldset>
       )}
-      <p className={names.muted}>{t('pack.later')}</p>
-    </Window>
+    </>
   );
 }
 

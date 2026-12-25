@@ -4,6 +4,7 @@ import type { Pack, PackCheck, PackPlace, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import { useResource } from '../lib/useResource';
+import { useToolsQuestion } from './agentTools';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
@@ -119,6 +120,9 @@ export function usePackQuestion(project: Project, close: () => void) {
   const [left, setLeft] = useState<string[]>([]);
   const here = usePack(project.id);
   const all = usePack('');
+  const tools = useToolsQuestion();
+  /** The skill is there, but an agent could not be connected. */
+  const [installed, setInstalled] = useState(false);
   const { pack } = here;
   const places = (everywhere ? pack.data?.user : pack.data?.project) ?? [];
   const chosen = places.filter((place) => !left.includes(place.folder)).map((place) => place.folder);
@@ -130,11 +134,17 @@ export function usePackQuestion(project: Project, close: () => void) {
     isChosen: (place: PackPlace) => !left.includes(place.folder),
     toggle: ({ folder }: PackPlace) =>
       setLeft(left.includes(folder) ? left.filter((other) => other !== folder) : [...left, folder]),
-    none: chosen.length === 0,
-    installing: (here.busy ?? all.busy) !== null,
+    tools,
+    installed,
+    none: installed ? tools.missing.length === 0 : chosen.length === 0,
+    installing: (here.busy ?? all.busy ?? tools.busy) !== null,
     busy: busy !== null,
+    /** Two things that do not depend on each other. What failed can be tried again. */
     install: async () => {
-      if (await (everywhere ? all : here).install(chosen)) close();
+      const skill = installed || (await (everywhere ? all : here).install(chosen));
+      setInstalled(skill);
+      const connected = await tools.connect();
+      if (skill && connected) close();
     },
     /** Not in this project, or nowhere. */
     refuse: (nowhere: boolean) =>

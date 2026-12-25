@@ -1,0 +1,88 @@
+import { Check, Plug } from 'lucide-react';
+import type { AiPolicy } from '../../api/types';
+import { useI18n } from '../../i18n';
+import { AGENT_NAMES } from '../../logic/agents';
+import { useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
+import { useKit } from '../../parts/kit';
+import './pack.css';
+
+/** Whether a project lets agents in at all. Most of them send what they read to a cloud. */
+function Closed({ policy }: { policy: AiPolicy | undefined }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  if (!policy || policy === 'allow') return null;
+  return <p className={names.muted}>{t(policy === 'local_only' ? 'pack.tools_local' : 'pack.tools_ask')}</p>;
+}
+
+/** In the question about the skill: the tools as well, for the agents that do not have them. */
+export function ToolsQuestion({ tools, policy }: { tools: ReturnType<typeof useToolsQuestion>; policy: AiPolicy }) {
+  const { t } = useI18n();
+  const { Loading, Tag, names } = useKit();
+  if (tools.loading) return <Loading />;
+  if (!tools.rows.length) return null;
+  return (
+    <fieldset className="ways">
+      <legend className={names.muted}>{t('pack.tools_too')}</legend>
+      {tools.rows.map(({ agent, connected }) => (
+        <label key={agent} className={names.check}>
+          <input
+            type="checkbox"
+            checked={tools.isWanted(agent)}
+            disabled={connected || tools.busy !== null}
+            onChange={() => tools.toggle(agent)}
+          />
+          <span className="ways__text">
+            <strong>{AGENT_NAMES[agent]}</strong>
+            {connected && <Tag tone="good" icon={Check}>{t('pack.tools_connected')}</Tag>}
+            {tools.hasFailed(agent) && <Tag tone="problem">{t('pack.tools_failed')}</Tag>}
+          </span>
+        </label>
+      ))}
+      <p className={names.muted}>{t('pack.tools_scope')}</p>
+      <Closed policy={policy} />
+    </fieldset>
+  );
+}
+
+/** In the settings, next to the skill: the same for every project. */
+export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
+  const { t } = useI18n();
+  const { Button, Problem, Tag, names } = useKit();
+  const { agents, busy, error, reload, set } = useAgentTools();
+  if (error && !agents) return <Problem error={error} onRetry={reload} />;
+  if (!agents?.length) return null;
+  return (
+    <section aria-label={t('pack.tools')}>
+      <h3 className="pack-title">{t('pack.tools')}</h3>
+      <ul className="pack-places">
+        {agents.map(({ agent, connected }) => {
+          const name = AGENT_NAMES[agent];
+          return (
+            <li key={agent}>
+              <div className="pack-place">
+                <strong>{name}</strong>
+                <div className="pack-place__side">
+                  <Tag tone={connected ? 'good' : 'plain'} icon={connected ? Check : undefined}>
+                    {t(connected ? 'pack.tools_connected' : 'pack.tools_missing')}
+                  </Tag>
+                  <Button
+                    kind={connected ? 'remove' : undefined}
+                    icon={connected ? undefined : Plug}
+                    busy={busy === agent}
+                    disabled={busy !== null}
+                    label={t(connected ? 'pack.disconnect_label' : 'pack.connect_label', { name })}
+                    onClick={() => void set(agent, !connected)}
+                  >
+                    {t(connected ? 'pack.disconnect' : 'pack.connect')}
+                  </Button>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className={names.muted}>{t('pack.tools_scope')}</p>
+      <Closed policy={policy} />
+    </section>
+  );
+}

@@ -2,7 +2,7 @@
 """Pretends to be `claude`. The words of the user decide what happens. It asks
 for permission through the tools of the program, as the real one does. Under a
 name that ends in `-key`, it works with an API key instead of a subscription."""
-import json, os, subprocess, sys, urllib.request
+import json, os, pathlib, subprocess, sys, urllib.request
 
 # The file beside it stands for somebody who signs in with a key later on.
 KEY = sys.argv[0].endswith("-key") or os.path.exists(sys.argv[0] + ".signed-in-with-a-key")
@@ -24,7 +24,17 @@ if "/usage" in args:
     send(type="assistant", message={"content": []}, usage_report={"rate_limits": {"limits": limits}})
     sys.exit()
 if args[:1] == ["mcp"]:
-    sys.exit(1 if args[1] == "get" else 0)
+    # Its settings: one file, in the folder it is started in.
+    entry = pathlib.Path("tools-claude")
+    if args[1] != "get" and pathlib.Path("unreadable-claude").exists():
+        sys.exit("the settings cannot be read")
+    if args[1] == "add":
+        entry.write_text(" ".join(args))
+    elif not entry.exists():
+        sys.exit(1)
+    elif args[1] == "remove":
+        entry.unlink()
+    sys.exit()
 
 server = json.load(open(value("--mcp-config")))["mcpServers"]["owo"]
 
