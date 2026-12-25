@@ -51,6 +51,7 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
         <strong>{request.project_name}</strong>
         {request.branch && <span className={names.mono}>{request.branch}</span>}
         {request.tree && <span className={names.muted}>{t('request.tree', { tree: request.tree })}</span>}
+        {request.folder && <span className={names.muted}>{t('request.folder', { folder: request.folder })}</span>}
       </p>
       {request.changed && !working && <Note>{t('request.changed')}</Note>}
       {working ? (

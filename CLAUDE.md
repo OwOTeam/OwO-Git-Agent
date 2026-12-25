@@ -103,7 +103,7 @@ Git 和服务：
 - 终端的输入输出、和模型的对话都不写日志。
 - “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。
 - 外部智能体的暂停存在 `outside-agents.json`，不要并进设置：设置是整份保存的，旧窗口会把它改回去。它们报的名字先过 `domain/visits.rs` 的 `Visitor`，不要直接显示；清单只记做了什么，不记参数和回答。
-- 外部智能体的 `request_git` 只提出申请，同意只能来自 `POST /agents/requests/{id}`，不要给工具加同意的入口。“问 AI”的提议和它共用 `workspace/proposals.rs`，改一处就两边都测。执行前的核对看结果是否一样（`Rehearsal::does_the_same`），给 `Rehearsal` 加字段时也要加进去。
+- 外部智能体的 `request_git` 只提出申请，同意只能来自 `POST /agents/requests/{id}`，不要给工具加同意的入口。“问 AI”的提议和它共用 `workspace/proposals.rs`，改一处就两边都测。给人看的命令和预演先过 `domain/hidden.rs` 的 `revealed`，给 `Rehearsal` 加文字字段时也要加进去。
 - 外部智能体的 `/mcp` 请求断开就停（`finish_changes` 不管它），所以那里的工具不能自己改东西；要改的另起 `changes` 任务。
 - `codex mcp add` 会重写我们的那一段，所以每次接上后都要重新写 `tool_timeout_sec`。值的类型写错会让 Codex 整个打不开，写完必须读一遍。
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。

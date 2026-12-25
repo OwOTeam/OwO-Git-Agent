@@ -127,6 +127,23 @@ test('asks again if the project changed, and goes when the agent goes', async ({
   expect(log(repo)).toBe('fix: price\nfeat: start');
 });
 
+test('only the first of two windows decides, and the other one says so', async ({ page, world, context }) => {
+  const repo = await begin(page, world);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  const agent = await claude(page, world, repo);
+  const told = agent.asks(COMMIT);
+  await expect(agree(page)).toBeEnabled();
+  await expect(agree(other)).toBeEnabled();
+  // It has not heard of the answer yet.
+  await other.route('**/agents/requests', () => undefined);
+  await agree(page).click();
+  expect((await told).text).toMatch(/^Done\./);
+  await agree(other).click();
+  await expect(other.getByText('agreed to and carried out in another window')).toBeVisible();
+  expect(log(repo)).toBe('fix: price\nfeat: start');
+});
+
 test('Codex gets the time the user needs', async ({ page, world }) => {
   world.env.OWO_GIT_AGENT_CODEX = join(import.meta.dirname, '../../crates/engine/tests/agents/codex');
   const file = join(world.folder, 'home/agents/codex/config.toml');

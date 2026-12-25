@@ -4,10 +4,13 @@
 mod queue;
 mod words;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use owo_git_domain::git_command::Operation;
+use owo_git_domain::git_folder::leads_there;
+use owo_git_domain::hidden::revealed;
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::rehearsal::Rehearsal;
 use owo_git_domain::requests::{Ending, Notice, Warning, notice, warnings};
@@ -18,12 +21,11 @@ use serde_json::Value;
 use tokio::time::{Instant, timeout};
 
 pub(super) use self::queue::Requests;
-use self::queue::{AROUND, Decision, Waiting};
+use self::queue::{AROUND, Deadline, Decision, Waiting};
 use self::words::{DONE, FAILED, NOBODY, refusal};
-use super::board::now_seconds;
 use super::proposals::{Carried, Proposal};
 use super::terminals::random_id;
-use super::tools::{Tool, list};
+use super::tools::{Tool, list, text};
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
@@ -33,10 +35,18 @@ pub const REQUEST: Tool = Tool {
     about: "Asks the user to let this program carry out one Git command, such as a commit, a merge or a push. \
             They see beforehand what it will do. Waits for their answer, up to ten minutes. \
             Every command is asked about.",
-    arguments: &[list(
-        "args",
-        "The words after `git`, one entry each, such as [\"commit\", \"-m\", \"fix: typo\"]",
-    )],
+    arguments: &[
+        list(
+            "args",
+            "The words after `git`, one entry each, such as [\"commit\", \"-m\", \"fix: typo\"]",
+        ),
+        text(
+            "inside",
+            "Folder of the project in which it runs, such as `web` or `.` for the top. Paths begin there, and `.` \
+             means all of it. Without this, it is the folder you were started in.",
+            false,
+        ),
+    ],
 };
 
 const LONGEST_REASON: usize = 500;
@@ -64,6 +74,8 @@ pub struct RequestView {
     pub branch: Option<String>,
     /// Name of the work tree, if it is not the main folder.
     pub tree: Option<String>,
+    /// Where in it the command runs, if not at the top.
+    pub folder: Option<String>,
     pub operation: Operation,
     pub command: String,
     pub warnings: Vec<Warning>,
@@ -114,13 +126,13 @@ impl Workspace {
     }
 
     pub fn answer_request(&self, id: &str, answer: &RequestAnswer) -> Result<()> {
-        let over = || EngineError::code("request_over");
+        let over = || self.requests.over(id);
         let agreed = answer.decision == Decided::Agree;
         let (project, name) = {
             let open = lock(&self.requests.open);
             let request = open.iter().find(|request| request.view.id == id);
             let request = request.ok_or_else(over)?;
-            if request.answer.is_none() || request.ends <= Instant::now() {
+            if request.answer.is_none() || request.ends.is_over() {
                 return Err(over());
             }
             if agreed && request.view.round != answer.round {
@@ -145,7 +157,23 @@ impl Workspace {
             let request = request.ok_or_else(over)?;
             let sender = request.answer.take().ok_or_else(over)?;
             request.view.working = agreed;
-            sender.send(decision).map_err(|_| over())
+            sender.send(decision).map_err(|_| over())?;
+            if agreed {
+                self.requests.note_agreed(id);
+            }
+            if never {
+                // The same agent may wait with something else as well.
+                let same = open
+                    .iter_mut()
+                    .filter(|other| other.view.project == project && other.view.name == name);
+                for other in same.filter_map(|other| other.answer.take()) {
+                    let _ = other.send(Decision::No {
+                        reason: String::new(),
+                        never,
+                    });
+                }
+            }
+            Ok(())
         })
     }
 
@@ -160,7 +188,7 @@ impl Workspace {
         self: &Arc<Self>,
         visitor: &Visitor,
         repo: &RepoEntry,
-        git: Git,
+        (git, folder): (Git, &Path),
         input: &Value,
     ) -> Result<String> {
         let words = serde_json::from_value(input["args"].clone());
@@ -169,14 +197,15 @@ impl Workspace {
         if args.first().is_some_and(|word| word == "git") {
             args.remove(0);
         }
-        let tree = (git.path() != std::path::Path::new(&repo.path))
+        let tree = (git.path() != Path::new(&repo.path))
             .then(|| {
                 git.path()
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
             })
             .flatten();
-        let proposal = match Proposal::read(git, args).await? {
+        let folder = place(&git, folder, input["inside"].as_str())?;
+        let proposal = match Proposal::read(git, folder, args).await? {
             Ok(proposal) => proposal,
             Err(why) => {
                 self.note_request(visitor, repo, None);
@@ -288,7 +317,7 @@ impl Workspace {
         tree: Option<String>,
         limit: u64,
     ) -> Result<Waiting<'_>> {
-        let ends = Instant::now() + Duration::from_secs(limit);
+        let ends = Deadline::after(limit);
         let id = random_id()?;
         let view = RequestView {
             id: id.clone(),
@@ -297,7 +326,8 @@ impl Workspace {
             project: repo.id.clone(),
             project_name: repo.name.clone(),
             branch: None,
-            tree,
+            tree: tree.map(|tree| revealed(&tree)),
+            folder: Some(revealed(&proposal.place())).filter(|folder| !folder.is_empty()),
             operation: proposal.operation,
             command: proposal.written(),
             warnings: warnings(proposal.operation, proposal.args()),
@@ -305,9 +335,27 @@ impl Workspace {
             round: 0,
             changed: false,
             working: false,
-            ends: rfc3339(now_seconds() + limit as i64),
+            ends: rfc3339(ends.wall),
         };
         self.requests.insert(view, &visitor.connection, ends)
+    }
+}
+
+/// The folder in which a command runs: what the agent says, or else where it was
+/// started. Never outside of its work tree.
+fn place(git: &Git, started: &Path, inside: Option<&str>) -> Result<PathBuf> {
+    let bad = || EngineError::new("bad_request", "inside");
+    let top = git.path().canonicalize()?;
+    let folder = inside.map_or_else(|| started.to_owned(), |inside| git.path().join(inside));
+    let real = folder.canonicalize().ok().filter(|real| real.is_dir());
+    let within = real
+        .as_deref()
+        .and_then(|real| real.strip_prefix(&top).ok());
+    match within {
+        Some(within) if !leads_there(&within.to_string_lossy()) => Ok(git.path().join(within)),
+        // It was started in a folder that is gone by now.
+        _ if inside.is_none() => Ok(git.path().to_owned()),
+        _ => Err(bad()),
     }
 }
 

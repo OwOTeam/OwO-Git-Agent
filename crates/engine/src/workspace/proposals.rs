@@ -1,7 +1,10 @@
 //! One Git command that a model or an agent wants. It is checked, the user
 //! sees what it will do, and then this program carries it out.
 
+use std::path::PathBuf;
+
 use owo_git_domain::git_command::{Operation, written};
+use owo_git_domain::hidden::revealed;
 use owo_git_domain::prompt::limit;
 use owo_git_domain::proposal::{self, IN_GIT_FOLDER};
 use owo_git_domain::redact::Masked;
@@ -26,7 +29,7 @@ pub(super) struct Seen {
     /// Stands for everything the command depends on.
     basis: String,
     secrets: Option<Traces>,
-    branch: Option<String>,
+    pub branch: Option<String>,
     /// `None` if the user does not want to see it.
     pub rehearsal: Option<Box<Rehearsal>>,
 }
@@ -42,9 +45,11 @@ pub(super) enum Carried {
 }
 
 impl Proposal {
-    /// If the command is not possible, the reason is for whoever asks.
+    /// `git` is the project or one of its work trees, and `folder` a folder in
+    /// it. If the command is not possible, the reason is for whoever asks.
     pub async fn read(
         git: Git,
+        folder: PathBuf,
         args: Vec<String>,
     ) -> Result<std::result::Result<Proposal, String>> {
         let remotes = git.remotes().await?;
@@ -53,7 +58,7 @@ impl Proposal {
             Ok(operation) => operation,
             Err(why) => return Ok(Err(why)),
         };
-        let why = match git.reach(git.path(), &args).await? {
+        let why = match git.reach(&folder, &args).await? {
             Reach::Project => None,
             Reach::GitFolder => Some(IN_GIT_FOLDER),
             Reach::Elsewhere => {
@@ -67,7 +72,7 @@ impl Proposal {
             operation: git.operation_of(&args, operation).await,
             wish: Wish {
                 args,
-                folder: git.path().to_owned(),
+                folder,
                 input: Vec::new(),
                 editor: false,
             },
@@ -82,11 +87,13 @@ impl Proposal {
     pub fn written(&self) -> String {
         written(&self.wish.args)
     }
-}
 
-impl Seen {
-    pub fn branch(&self) -> Option<&str> {
-        self.branch.as_deref()
+    /// The folder it runs in, from the top. Empty for the top itself.
+    pub fn place(&self) -> String {
+        let inside = self.wish.folder.strip_prefix(self.git.path());
+        inside
+            .map(|inside| inside.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default()
     }
 }
 
@@ -103,17 +110,18 @@ impl Workspace {
         let secrets = self.traces(project, git, wish).await;
         let rehearsal = if self.settings().rehearse.wants(*operation) || secrets.is_some() {
             let rehearsal = git.rehearse_wish(wish).await?;
-            Some(Box::new(Rehearsal {
+            let rehearsal = Rehearsal {
                 secrets: secrets.clone(),
                 ..rehearsal.unwrap_or_default()
-            }))
+            };
+            Some(Box::new(rehearsal.revealed()))
         } else {
             None
         };
         Ok(Seen {
             basis,
             secrets,
-            branch: git.status().await?.branch,
+            branch: git.status().await?.branch.map(|branch| revealed(&branch)),
             rehearsal,
         })
     }
@@ -154,7 +162,7 @@ impl Workspace {
             return Ok(Carried::Changed);
         }
         git.keep_before(*operation, &wish.args).await?;
-        let (fine, said) = git.carry_out(&wish.args).await?;
+        let (fine, said) = git.carry_out(&wish.folder, &wish.args).await?;
         let after = git.status().await?;
         let answer = json!({
             "git_said": said, "branch": after.branch, "head": after.head,

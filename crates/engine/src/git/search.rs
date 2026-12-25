@@ -1,6 +1,8 @@
 //! Looks into the files for the model behind "Ask AI", and carries out what the
 //! user agreed to.
 
+use std::path::Path;
+
 use std::time::Duration;
 
 use owo_git_domain::diff::{FileDiff, parse_diff};
@@ -137,7 +139,8 @@ impl Git {
 
     /// Carries out a command that `proposal::check` allows. Returns whether Git
     /// was content, and what it said.
-    pub async fn carry_out(&self, args: &[String]) -> Result<(bool, String)> {
+    /// `folder` is where it runs, and where paths begin.
+    pub async fn carry_out(&self, folder: &Path, args: &[String]) -> Result<(bool, String)> {
         let mut words: Vec<&str> = args.iter().map(String::as_str).collect();
         let contact = matches!(words.first(), Some(&("fetch" | "pull" | "push")));
         let alone;
@@ -151,7 +154,8 @@ impl Git {
         } else {
             Network::None
         };
-        let output = self.execute(&words, None, &[], network).await?;
+        let place = self.below(folder);
+        let output = place.execute(&words, None, &[], network).await?;
         let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
         text.push_str(&String::from_utf8_lossy(&output.stderr));
         Ok((output.status.success(), text.trim().to_owned()))

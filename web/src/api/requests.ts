@@ -25,6 +25,8 @@ export interface GitRequest {
   branch: string | null;
   /** Name of the work tree, if it is not the main folder. */
   tree: string | null;
+  /** Where in it the command runs, if not at the top. */
+  folder: string | null;
   operation: GitOperation;
   command: string;
   warnings: RequestWarning[];

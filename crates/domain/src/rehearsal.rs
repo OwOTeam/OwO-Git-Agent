@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::hidden::revealed;
 use crate::history::Commit;
 use crate::secrets::Kind;
 use crate::submodule::{Step, Unpushed};
@@ -119,6 +120,40 @@ pub struct Rehearsal {
     /// After a push, others would look for commits that are only here.
     #[serde(default)]
     pub unpushed: Vec<Unpushed>,
+}
+
+impl Rehearsal {
+    /// For showing it: names and words come from the project, or from an agent.
+    #[must_use]
+    pub fn revealed(mut self) -> Self {
+        for picture in [&mut self.before, &mut self.after] {
+            for dot in &mut picture.dots {
+                dot.subject = revealed(&dot.subject);
+            }
+            for pointer in &mut picture.pointers {
+                pointer.name = revealed(&pointer.name);
+            }
+            picture.branch = picture.branch.take().map(|branch| revealed(&branch));
+            for file in picture.unstaged.iter_mut().chain(&mut picture.staged) {
+                file.path = revealed(&file.path);
+            }
+        }
+        for file in self.files.iter_mut().chain(&mut self.tags) {
+            file.path = revealed(&file.path);
+        }
+        for path in &mut self.conflicts {
+            *path = revealed(path);
+        }
+        for trace in self
+            .secrets
+            .iter_mut()
+            .flat_map(|secrets| &mut secrets.places)
+        {
+            trace.path = revealed(&trace.path);
+        }
+        self.fails = self.fails.take().map(|why| revealed(&why));
+        self
+    }
 }
 
 /// What looks like a secret in what a command commits or pushes. Says where it

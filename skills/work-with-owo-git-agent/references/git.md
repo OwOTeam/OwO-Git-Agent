@@ -41,6 +41,8 @@ plain Git.
 
 - One command per request, as a list of words without `git`: `["merge", "--no-ff", "topic"]`. No shell, and only common
   commands and options. The answer says why something is not possible.
+- Paths begin in the folder you were started in, and `.` means all of that folder. Say `inside` to run it elsewhere:
+  `.` for the top of the project, or a folder such as `web`. The user sees which one it is.
 - Do not change the project while you wait. If the result would be different, the user has to look again.
 
 | The answer begins with | It means | Do |

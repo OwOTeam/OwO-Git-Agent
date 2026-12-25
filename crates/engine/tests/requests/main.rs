@@ -128,7 +128,7 @@ async fn the_program_carries_out_what_the_user_agrees_to() {
     assert_eq!(world.commits(), "fix: x\nbase");
     assert_eq!(world.ended(), Some(Ending::Done));
     assert!(world.workspace.requests(None).await.requests.is_empty());
-    assert_eq!(world.decide(&request, Decided::Agree, ""), "request_over");
+    assert_eq!(world.decide(&request, Decided::Agree, ""), "request_agreed");
 
     // Agreed to as well, but Git cannot do it.
     let told = world.asks("codex-mcp-client", COMMIT);

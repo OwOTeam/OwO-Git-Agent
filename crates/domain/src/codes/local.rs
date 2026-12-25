@@ -232,4 +232,9 @@ pub(super) const CODES: &[Code] = &[
         "request_over",
         "The agent does not wait for an answer any more",
     ),
+    code(
+        20_881,
+        "request_agreed",
+        "It was agreed to in another window already",
+    ),
 ];

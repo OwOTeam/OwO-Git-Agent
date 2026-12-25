@@ -8,6 +8,7 @@ mod shell;
 
 use serde::{Deserialize, Serialize};
 
+use crate::hidden::revealed;
 use crate::trial;
 
 use lists::{ALONE, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, TAG_LISTS, WITH_VALUE};
@@ -131,7 +132,7 @@ pub fn written(args: &[String]) -> String {
     if shown.len() < line.len() {
         shown.push_str(" … [cut off]");
     }
-    shown
+    revealed(&shown)
 }
 
 pub fn effect(args: &[String]) -> Effect {

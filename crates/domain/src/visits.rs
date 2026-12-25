@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 
 use crate::git_command::Operation;
+use crate::hidden::is_hidden;
 use crate::requests::Ending;
 
 /// More lines would only make the list longer, not clearer.
@@ -57,15 +58,6 @@ fn tidy(name: &str) -> Option<String> {
     }
     let start: String = name.chars().take(MOST_LETTERS - 1).collect();
     Some(format!("{}…", start.trim_end()))
-}
-
-/// Letters without a shape. Some of them turn the direction of the text.
-fn is_hidden(letter: char) -> bool {
-    matches!(
-        letter,
-        '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
-            | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}'
-    )
 }
 
 /// What somebody does.

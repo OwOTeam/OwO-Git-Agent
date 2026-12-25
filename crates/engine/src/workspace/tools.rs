@@ -232,7 +232,7 @@ impl Workspace {
                     && let (Some(repo), Some(place)) = (&repo, &place)
                 {
                     let git = Git::new(&place.path);
-                    return self.request_git(visitor, repo, git, input).await;
+                    return self.request_git(visitor, repo, (git, folder), input).await;
                 }
                 let call = self.note_visit(visitor, repo.as_ref(), name, refused);
                 let (repo, place) = match (repo.zip(place), refused) {

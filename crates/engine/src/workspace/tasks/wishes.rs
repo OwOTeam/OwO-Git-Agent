@@ -129,7 +129,12 @@ impl Workspace {
                             });
                             rehearsal.secrets = secrets;
                             lock(&live.shown).insert(id.clone(), basis);
-                            live.ask_git(&id, operation, &written(&wish.args), rehearsal)?
+                            live.ask_git(
+                                &id,
+                                operation,
+                                &written(&wish.args),
+                                rehearsal.revealed(),
+                            )?
                         }
                     };
                     match tokio::time::timeout_at(until, answer).await {

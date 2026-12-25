@@ -220,10 +220,11 @@ impl Turn<'_> {
 
     /// Shows what a command will do, asks, and carries it out.
     async fn propose(&self, args: Vec<String>) -> Result<(Ending, String)> {
-        let proposal = match Proposal::read(self.git.clone(), args).await? {
-            Ok(proposal) => proposal,
-            Err(why) => return Ok((Ending::Refused, why)),
-        };
+        let proposal =
+            match Proposal::read(self.git.clone(), self.git.path().to_owned(), args).await? {
+                Ok(proposal) => proposal,
+                Err(why) => return Ok((Ending::Refused, why)),
+            };
         let project = self.repo.id.clone();
         let seen = self.workspace.show_proposal(&project, &proposal).await?;
         let question = Question::Git {

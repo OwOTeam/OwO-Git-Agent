@@ -2,6 +2,7 @@
 //! answer, the end of the time or the end of the agent, counts, and that is
 //! decided under one lock.
 
+use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -9,6 +10,7 @@ use std::time::Duration;
 use tokio::sync::{oneshot, watch};
 use tokio::time::{Instant, timeout_at};
 
+use super::super::board::now_seconds;
 use super::super::lock;
 use super::super::proposals::Seen;
 use super::RequestView;
@@ -16,6 +18,8 @@ use crate::error::{EngineError, Result};
 
 /// More questions than this at once are no help to anybody.
 const MOST_OPEN: usize = 5;
+const MOST_AGREED: usize = 50;
+const LOOK_AT_THE_CLOCK: Duration = Duration::from_secs(2);
 /// A window that can be seen asks every few seconds.
 pub(super) const AROUND: Duration = Duration::from_secs(8);
 pub(in crate::workspace) struct Requests {
@@ -24,6 +28,8 @@ pub(in crate::workspace) struct Requests {
     pub(super) news: watch::Sender<u64>,
     /// When a window last asked.
     pub(super) looked: Mutex<Option<Instant>>,
+    /// The last ones that were agreed to, for a window that was too late.
+    agreed: Mutex<VecDeque<String>>,
     /// The service ends.
     is_closed: AtomicBool,
 }
@@ -34,15 +40,44 @@ impl Default for Requests {
             open: Mutex::default(),
             news: watch::Sender::new(1),
             looked: Mutex::default(),
+            agreed: Mutex::default(),
             is_closed: AtomicBool::new(false),
         }
+    }
+}
+
+/// The clock of the program stands still while the computer sleeps, but the
+/// agent and the user do not count like that. So the one on the wall counts,
+/// too, and whichever is there first.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Deadline {
+    running: Instant,
+    /// Seconds since 1970.
+    pub wall: i64,
+}
+
+impl Deadline {
+    pub fn after(seconds: u64) -> Self {
+        Deadline {
+            running: Instant::now() + Duration::from_secs(seconds),
+            wall: now_seconds() + seconds as i64,
+        }
+    }
+
+    pub fn is_over(&self) -> bool {
+        self.running <= Instant::now() || self.wall <= now_seconds()
+    }
+
+    /// When to look again whether it is over.
+    fn next(&self) -> Instant {
+        self.running.min(Instant::now() + LOOK_AT_THE_CLOCK)
     }
 }
 
 pub(super) struct Open {
     pub view: RequestView,
     connection: String,
-    pub ends: Instant,
+    pub ends: Deadline,
     /// `None` while it is prepared, and after an answer.
     pub answer: Option<oneshot::Sender<Decision>>,
 }
@@ -65,7 +100,7 @@ impl Requests {
         &self,
         view: RequestView,
         connection: &str,
-        ends: Instant,
+        ends: Deadline,
     ) -> Result<Waiting<'_>> {
         let id = view.id.clone();
         self.change(|open| {
@@ -97,6 +132,22 @@ impl Requests {
         self.withdraw_all();
     }
 
+    pub(super) fn note_agreed(&self, id: &str) {
+        let mut agreed = lock(&self.agreed);
+        agreed.truncate(MOST_AGREED - 1);
+        agreed.push_front(id.to_owned());
+    }
+
+    /// Why nobody can decide about this one any more.
+    pub(super) fn over(&self, id: &str) -> EngineError {
+        let agreed = lock(&self.agreed).iter().any(|known| known == id);
+        EngineError::code(if agreed {
+            "request_agreed"
+        } else {
+            "request_over"
+        })
+    }
+
     /// Whether a window will show a new request.
     pub(super) fn is_watched(&self) -> bool {
         let looked = lock(&self.looked).is_some_and(|at| at.elapsed() < AROUND);
@@ -119,7 +170,7 @@ impl Requests {
 pub(super) struct Waiting<'a> {
     requests: &'a Requests,
     pub id: String,
-    ends: Instant,
+    pub ends: Deadline,
 }
 
 impl Drop for Waiting<'_> {
@@ -138,13 +189,15 @@ impl Waiting<'_> {
             request.answer = Some(sender);
             request.view.rehearsal.clone_from(&seen.rehearsal);
             request.view.round += 1;
-            request.view.branch = seen.branch().map(str::to_owned);
+            request.view.branch.clone_from(&seen.branch);
             request.view.changed = changed;
             request.view.working = false;
             Some(())
         });
-        if let Ok(decision) = timeout_at(self.ends, &mut answer).await {
-            return decision.ok();
+        while !self.ends.is_over() {
+            if let Ok(decision) = timeout_at(self.ends.next(), &mut answer).await {
+                return decision.ok();
+            }
         }
         // The answer may have come at the last moment.
         let late = self.requests.change(|open| {
@@ -152,5 +205,23 @@ impl Waiting<'_> {
             request.and_then(|request| request.answer.take()).is_some()
         });
         if late { None } else { answer.await.ok() }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn time_goes_on_while_the_computer_sleeps() {
+        assert!(!Deadline::after(60).is_over());
+        assert!(Deadline::after(0).is_over());
+        // The clock of the program has not moved, but the one on the wall has.
+        let slept = Deadline {
+            wall: now_seconds() - 1,
+            ..Deadline::after(600)
+        };
+        assert!(slept.is_over());
+        assert!(slept.next() <= Instant::now() + LOOK_AT_THE_CLOCK);
     }
 }

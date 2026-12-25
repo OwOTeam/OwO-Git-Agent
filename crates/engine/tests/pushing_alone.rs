@@ -110,7 +110,10 @@ async fn so_does_a_command_that_a_model_proposed() {
     for setting in SETTINGS {
         let both = Both::new(setting);
         let git = both.project.engine();
-        let (worked, said) = git.carry_out(&["push".to_owned()]).await.unwrap();
+        let (worked, said) = git
+            .carry_out(git.path(), &["push".to_owned()])
+            .await
+            .unwrap();
         assert!(worked, "{said}");
         both.only_the_project_has("refs/heads/main");
     }
@@ -145,7 +148,10 @@ async fn the_check_of_the_user_still_counts() {
     let both = Both::new(("push.recurseSubmodules", "check"));
     let git = both.project.engine();
     assert!(git.push(PushMode::Normal).await.is_err());
-    let (worked, _) = git.carry_out(&["push".to_owned()]).await.unwrap();
+    let (worked, _) = git
+        .carry_out(git.path(), &["push".to_owned()])
+        .await
+        .unwrap();
     assert!(!worked);
     let pushing = Pushing::Alone(git.submodules_on_push().await.unwrap());
     let mut push = command(Path::new("git"), &both.project.path, &pushing);
@@ -197,7 +203,11 @@ async fn no_tag_goes_along_that_nobody_mentioned() {
     assert_eq!(names_in(&repo, &remote), both);
 
     let (repo, remote) = with_tags();
-    let push = repo.engine().carry_out(&["push".to_owned()]).await.unwrap();
+    let push = repo
+        .engine()
+        .carry_out(&repo.path, &["push".to_owned()])
+        .await
+        .unwrap();
     assert!(push.0, "{}", push.1);
     assert_eq!(names_in(&repo, &remote), ["refs/heads/main"]);
 }
