@@ -9,6 +9,7 @@ import {
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useI18n } from '../i18n';
 import type { ProjectState } from '../logic/project';
+import { Lifted } from '../parts/Lifted';
 import { useTabRow } from '../parts/useTabRow';
 import { Bar } from './Bar';
 import { Btn, Icon, IconBtn, Seg, type SegProps } from './kit';
@@ -160,7 +161,7 @@ export function SyncButton({ state }: { state: ProjectState }) {
         />
       </div>
       {open && (
-        <div className="menu" id={menu} role="menu" aria-label={t('sync.more')}>
+        <Lifted at={box} id={menu} role="menu" aria-label={t('sync.more')}>
           {Object.values(actions).map((action) => (
             <button
               key={action.id}
@@ -176,7 +177,7 @@ export function SyncButton({ state }: { state: ProjectState }) {
               {action.label}
             </button>
           ))}
-        </div>
+        </Lifted>
       )}
     </div>
   );

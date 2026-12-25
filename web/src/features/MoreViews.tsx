@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useI18n } from '../i18n';
 import type { Tab } from '../logic/project';
+import { Lifted } from '../parts/Lifted';
 
 interface Props {
   tabs: Tab[];
@@ -63,7 +64,7 @@ export function MoreViews({ tabs, current, icons, other, onChoose }: Props) {
         <span>{current ? t(`tab.${current}`) : t('common.more')}</span>
       </button>
       {open && (
-        <div className="menu more-views__menu" id={menu} role="menu" aria-label={t('common.more')}>
+        <Lifted at={box} above className="more-views__menu" id={menu} role="menu" aria-label={t('common.more')}>
           {tabs.map((tab) => {
             const Icon = icons[tab];
             return (
@@ -82,7 +83,7 @@ export function MoreViews({ tabs, current, icons, other, onChoose }: Props) {
               </button>
             );
           })}
-        </div>
+        </Lifted>
       )}
     </div>
   );

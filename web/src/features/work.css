@@ -149,7 +149,7 @@
 
 /* Phones: views that do not fit along the bottom */
 .more-views { position: relative; display: grid; min-width: 0; }
-.more-views__menu { display: grid; inset: auto 0 calc(100% + 12px) auto; width: max-content; min-width: 12rem; }
+.more-views__menu { display: grid; width: max-content; min-width: 12rem; }
 .more-views__menu button { display: flex; gap: var(--v-gap-small); align-items: center; }
 .more-views__menu [aria-checked='true'] { font-weight: 600; }
 

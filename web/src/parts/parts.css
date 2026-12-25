@@ -100,6 +100,10 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 /* A text that was cut runs through while the mouse is on it (lib/marquee.ts) */
 [data-marquee] { text-overflow: clip !important; }
 
+/* At a button, in the top layer. The look of `.menu` comes from each interface. */
+.lifted.lifted { position: fixed; }
+:where(.lifted) { margin: 0; border: 0; color: var(--p-ink); }
+
 /* Right click. The look of `.menu` comes from each interface. */
 .context-menu.context-menu { position: fixed; inset: auto; display: grid; width: max-content; min-width: 200px; max-width: min(380px, calc(100vw - 16px)); max-height: calc(var(--page-height) - 16px); margin: 0; border: 0; color: var(--p-ink); overflow: auto; }
 .context-menu:not(:popover-open) { display: none !important; }

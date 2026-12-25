@@ -98,3 +98,30 @@ test('thousands of new files do not stop the window', async ({ page, world }) =>
   await page.getByRole('searchbox', { name: 'Find a file' }).fill('');
   await expect(tree.getByRole('treeitem', { name: '2999.txt', selected: true })).toBeVisible();
 });
+
+test('a message does not cover the menu that was opened', async ({ page, world, ui }) => {
+  const repo = world.repo('code');
+  repo.write('a.txt', '1\n');
+  repo.commit('init');
+  repo.write('.git/index.lock', '');
+  repo.write('a.txt', '2\n');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Stage all' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  if (ui === 'glass') await page.getByRole('button', { name: 'More ways to sync' }).click();
+  else {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.locator('.more-views > button').click();
+  }
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const covered = await menu.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const onTop = (x: number, y: number) => element.contains(document.elementFromPoint(x, y));
+    const [left, right, top, bottom] = [box.left + 12, box.right - 12, box.top + 12, box.bottom - 12];
+    return ![onTop(left, top), onTop(right, top), onTop(left, bottom), onTop(right, bottom)].every(Boolean);
+  });
+  expect(covered).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});
