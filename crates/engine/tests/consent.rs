@@ -4,152 +4,13 @@
 
 mod common;
 
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use common::TestRepo;
-use owo_git_domain::board::Agent;
-use owo_git_domain::model::AgentPolicy;
-use owo_git_domain::task::{Outcome, Permission, State, Step};
-use owo_git_engine::git::Wish;
-use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Agreed, Before, NewTask, Task, Verdict, Workspace};
-
-struct Fixture {
-    workspace: Arc<Workspace>,
-    project: String,
-    task: String,
-    _kept: (TestRepo, tempfile::TempDir),
-}
-
-/// Starts a task whose agent wants to run `line`.
-async fn begin(line: &str) -> Fixture {
-    begin_in(line, false).await
-}
-
-/// With `tree`, the task gets a folder of its own.
-async fn begin_in(line: &str, tree: bool) -> Fixture {
-    let home = tempfile::tempdir().unwrap();
-    let codex = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents/codex");
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
-    let workspace = Arc::new(workspace.with_agents(Path::new("/no/claude"), &codex));
-    let repo = TestRepo::new();
-    let mut entry = workspace.add(&repo.path).await.unwrap();
-    entry.agent_policy = AgentPolicy::Allow;
-    let project = workspace.update(entry).unwrap().id;
-    let new = NewTask {
-        card: None,
-        agent: Agent::Codex,
-        permission: Permission::Manual,
-        tree,
-        push: false,
-        model: None,
-        seen_model: None,
-        text: format!("run {line}"),
-        check: None,
-    };
-    let task = workspace.begin_task(&project, new).await.unwrap().id;
-    Fixture {
-        workspace,
-        project,
-        task,
-        _kept: (repo, home),
-    }
-}
-
-impl Fixture {
-    fn now(&self) -> Task {
-        self.workspace.task(&self.project, &self.task).unwrap()
-    }
-
-    async fn until(&self, state: State) -> Task {
-        for _ in 0..1500 {
-            if self.now().state == state {
-                return self.now();
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-        panic!("{:?}", self.now());
-    }
-
-    async fn says(&self, line: &str) {
-        let text = format!("run {line}");
-        let said = self
-            .workspace
-            .say_to_task(&self.project, &self.task, &text)
-            .await;
-        said.unwrap();
-    }
-
-    /// Runs a line, and then the agent goes on working.
-    async fn holds(&self, line: &str) {
-        let (project, task) = (&self.project, &self.task);
-        let said = self.workspace.say_to_task(project, task, line).await;
-        said.unwrap();
-        for _ in 0..1500 {
-            let steps = self.now().steps;
-            if matches!(steps.last(), Some(Step::Tool { outcome, .. }) if *outcome == Outcome::Done)
-            {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    }
-
-    async fn answers(&self, id: &str) {
-        let (project, task) = (&self.project, &self.task);
-        let answered = self.workspace.answer_task(project, task, id, true).await;
-        answered.unwrap();
-    }
-}
-
-/// The questions so far: how they are called, and what they are about.
-fn questions(task: &Task) -> Vec<(&str, &str)> {
-    let steps = task.steps.iter();
-    steps
-        .filter_map(|step| match step {
-            Step::Request { id, about, .. } => Some((id.as_str(), about.as_str())),
-            _ => None,
-        })
-        .collect()
-}
-
-/// What the stand-in for `git` reports, with the folder it was called in.
-fn wish(folder: &Path, args: &[&str]) -> Wish {
-    Wish {
-        args: args.iter().map(|&word| word.to_owned()).collect(),
-        folder: folder.to_owned(),
-        input: Vec::new(),
-        editor: false,
-    }
-}
-
-impl Fixture {
-    /// The agent of the stand-in says it at the beginning of each turn.
-    fn token(&self) -> String {
-        let task = self.now();
-        let said = task.steps.iter().rev().find_map(|step| match step {
-            Step::Agent { text } => Some(text.clone()),
-            _ => None,
-        });
-        said.unwrap()
-    }
-
-    /// Has the stand-in for `git` heard of, and is ready for the next line.
-    async fn guarded() -> Self {
-        let all = begin("git add file.txt").await;
-        let asking = all.until(State::Asking).await;
-        // A shell can find the real `git` first. Then nobody would ask later.
-        assert_eq!(questions(&asking), [("99", "git add file.txt")]);
-        let looks = wish(&all._kept.0.path, &["status"]);
-        let verdict = all.workspace.git_wish(&all.token(), looks).await;
-        assert!(matches!(verdict.unwrap(), Verdict::Go { .. }));
-        all.answers("99").await;
-        all.until(State::Ready).await;
-        all
-    }
-}
+use common::guarded::{Fixture, begin, begin_in, questions, wish};
+use owo_git_domain::task::{State, Step};
+use owo_git_engine::workspace::{Agreed, Before, Verdict};
 
 #[tokio::test]
 async fn a_command_is_only_let_through_when_all_of_it_is_asked_about_later() {
@@ -189,7 +50,7 @@ async fn what_was_let_through_is_asked_about_also_elsewhere() {
     // It was not asked about, because the stand-in is going to do that.
     all.holds(&line).await;
     assert_eq!(questions(&all.now()).len(), 1);
-    let own = all._kept.0.path.clone();
+    let own = all.kept.0.path.clone();
 
     // Another repository is none of our business, if nothing was promised.
     let free = wish(&own, &["-C", &folder, "commit", "-m", "x"]);
@@ -215,7 +76,7 @@ async fn what_was_let_through_is_asked_about_also_elsewhere() {
 async fn a_push_that_is_not_allowed_is_refused_however_it_is_written() {
     let all = begin("git add file.txt").await;
     all.until(State::Asking).await;
-    let folder = all._kept.0.path.clone();
+    let folder = all.kept.0.path.clone();
     // This task may not push. The words that make it look harmless are values.
     for args in [
         &["push", "--dry-run", "--no-dry-run", "origin", "main"] as &[&str],
@@ -236,7 +97,7 @@ async fn secrets_are_asked_about_also_without_previews() {
     let mut settings = all.workspace.settings();
     settings.rehearse.on = false;
     all.workspace.save_settings(settings).unwrap();
-    let repo = &all._kept.0;
+    let repo = &all.kept.0;
     let commit = wish(&repo.path, &["commit", "-m", "x"]);
     let free = all.workspace.git_wish(&all.token(), commit.clone()).await;
     assert_eq!(free.unwrap(), Verdict::Go { checked: true });
@@ -264,7 +125,7 @@ async fn secrets_are_asked_about_also_without_previews() {
 async fn files_that_only_the_user_has_are_kept_also_without_previews() {
     let all = Fixture::guarded().await;
     all.holds("hold git add file.txt").await;
-    let repo = &all._kept.0;
+    let repo = &all.kept.0;
     repo.write(".gitignore", ".env\n");
     repo.commit("rules");
     repo.git(&["switch", "-q", "-c", "other"]);
@@ -321,7 +182,7 @@ async fn a_result_with_secrets_is_not_taken_over_unseen() {
 async fn what_changed_after_the_question_is_asked_about_again() {
     let all = Fixture::guarded().await;
     all.holds("hold git add file.txt").await;
-    let repo = &all._kept.0;
+    let repo = &all.kept.0;
     repo.git(&["reset", "-q", "--hard"]);
     for text in ["first\n", "second\n"] {
         repo.write("file.txt", text);

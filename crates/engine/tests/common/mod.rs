@@ -3,6 +3,8 @@
 
 pub mod asking;
 pub mod follow;
+#[cfg(unix)]
+pub mod guarded;
 pub mod hosted;
 pub mod hub;
 pub mod ignored;
