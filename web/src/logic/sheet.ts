@@ -42,7 +42,11 @@ export function useSheet() {
     larger: step(1),
     /** As large as possible without scrolling sideways, and never larger than it is. */
     fit: () => {
-      const whole = sheet.current!.getBoundingClientRect().width / scale;
+      const element = sheet.current!;
+      // It always fills the area, so what is on it has to be measured without that.
+      element.style.minWidth = '0';
+      const whole = element.getBoundingClientRect().width / scale;
+      element.style.minWidth = '';
       setScale(Math.max(SCALES[0]!, Math.min(1, area.current!.clientWidth / whole)));
       area.current!.scrollTo({ left: 0, top: 0 });
     },

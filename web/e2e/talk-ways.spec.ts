@@ -32,7 +32,9 @@ test('the map shows who sent out whom', async ({ page, world }) => {
   // Smaller, and moved with the mouse.
   await page.getByRole('button', { name: 'Zoom out' }).click();
   await expect(page.getByText('80%')).toBeVisible();
-  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.setViewportSize({ width: 1900, height: 700 });
+  await page.getByRole('button', { name: 'Fit the width' }).click();
+  await expect(page.getByText('100%')).toBeVisible();
   await page.setViewportSize({ width: 900, height: 700 });
   const box = (await map.boundingBox())!;
   await page.mouse.move(box.x + box.width - 12, box.y + 12);

@@ -65,8 +65,10 @@ export function useTalkMap(state: BoardState, talks: Conversations) {
   );
   const lines = { tree: ties, shared: uses, free: [...origins, ...ties] }[arrangement];
 
-  // The same conversations and lines give the same picture, whatever they did since.
-  const picture = JSON.stringify([conversations.map(keyOf).sort(), [...origins, ...ties].map(({ between }) => between)]);
+  // The same conversations and lines give the same picture, whoever was active last.
+  const isFree = arrangement === 'free';
+  const pairs = [...origins, ...ties].map(({ between }) => [...between].sort().join('\n')).sort();
+  const picture = JSON.stringify(isFree ? [conversations.map(keyOf).sort(), pairs.map((pair) => pair.split('\n'))] : [[], []]);
   const places = useMemo(() => {
     const [keys, links] = JSON.parse(picture) as [string[], [string, string][]];
     const found = spread(keys.length, links.map(([a, b]) => [keys.indexOf(a), keys.indexOf(b)]));
@@ -85,7 +87,7 @@ export function useTalkMap(state: BoardState, talks: Conversations) {
     fold: (id: string) => setUnfolded((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id])),
     lines,
     ...things,
-    places: conversations.map((actor): { actor: WorkActor; place: Place } => ({ actor, place: places.get(keyOf(actor))! })),
+    places: (isFree ? conversations : []).map((actor): { actor: WorkActor; place: Place } => ({ actor, place: places.get(keyOf(actor))! })),
     /** The line that somebody wants to know more about. */
     bond,
     close: () => setBond(null),
