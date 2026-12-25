@@ -15,7 +15,7 @@ use owo_git_domain::board::{Board, Card, Listed, Origin, Overview, Stage};
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
 use owo_git_domain::redact::Masked;
-use owo_git_domain::time::rfc3339;
+use owo_git_domain::time::{rfc3339, rfc3339_exact};
 use owo_git_domain::usage::Feature;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -315,6 +315,11 @@ fn now_nanos() -> u128 {
 
 pub(super) fn now() -> String {
     rfc3339(now_seconds())
+}
+
+/// Now, for lists in which two things can happen within one second.
+pub(super) fn now_exactly() -> String {
+    rfc3339_exact(since_1970().as_millis() as i64)
 }
 
 /// An id for something that begins now.

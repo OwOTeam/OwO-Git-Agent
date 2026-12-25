@@ -15,7 +15,7 @@ use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Notify, mpsc, oneshot};
 
-use super::super::board::now;
+use super::super::board::now_exactly;
 use super::super::lock;
 use crate::agents::{End, Event, Order};
 use crate::error::{EngineError, Result};
@@ -141,7 +141,7 @@ impl Live {
     pub fn change<T>(&self, change: impl FnOnce(&mut Task) -> T) -> Result<T> {
         let mut task = lock(&self.task);
         let result = change(&mut task);
-        task.updated_at = now();
+        task.updated_at = now_exactly();
         self.save(&task)?;
         Ok(result)
     }
@@ -340,7 +340,7 @@ impl Live {
             // Handled elsewhere.
             Event::Asks { .. } | Event::Limits(_) => {}
         }
-        task.updated_at = now();
+        task.updated_at = now_exactly();
         if urgent || lock(&self.saved).elapsed() > PAUSE {
             self.save(&task)?;
         }
