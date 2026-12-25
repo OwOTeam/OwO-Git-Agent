@@ -143,7 +143,7 @@ export function Sidebar({
           )}
         </div>
       )}
-      <div className="sidebar__list" data-tour="projects">
+      <div className="sidebar__list" data-tour="projects" data-quiet-bars>
         {pinned.length > 0 && (
           <section>
             <h2 className="group group--static">

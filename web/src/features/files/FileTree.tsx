@@ -93,6 +93,7 @@ export function FileTree({ project, opened, onOpen }: Props) {
       )}
       <div
         className="files-tree__rows"
+        data-quiet-bars
         role="tree"
         aria-label={t('tree.label', { project: project.name })}
         ref={box}

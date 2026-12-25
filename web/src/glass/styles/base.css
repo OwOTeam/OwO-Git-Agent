@@ -12,17 +12,7 @@ button:not(:disabled),select,summary,label.pick{cursor:pointer}
 .muted{color:var(--muted)} .small{font-size:var(--f2)}
 svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-/* 滚动条。标准属性会让 ::-webkit-scrollbar 失效，所以两种写法不同时生效。.scroll 是主要的滚动区域 */
-@media (pointer:fine){
-  ::-webkit-scrollbar{width:var(--bar-s);height:var(--bar-s)}
-  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:none}
-  ::-webkit-scrollbar-button{display:none}
-  ::-webkit-scrollbar-thumb{min-width:40px;min-height:40px;border:2px solid transparent;border-radius:var(--pill);background:var(--thumb) padding-box}
-  ::-webkit-scrollbar-thumb:hover{border-width:1px;background-color:var(--thumb-on)} ::-webkit-scrollbar-thumb:active{border-width:1px;background-color:var(--ink)}
-  .scroll::-webkit-scrollbar{width:var(--bar)} .scroll::-webkit-scrollbar-thumb{border-width:3px} .scroll::-webkit-scrollbar-thumb:is(:hover,:active){border-width:2px}
-}
-@media (pointer:coarse){*{scrollbar-width:thin;scrollbar-color:var(--thumb) transparent}}
-@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--thumb) transparent}}
+/* .scroll 是主要的滚动区域。滚动条的样子在 parts/scrollbars.css */
 .scroll{overflow-y:auto;scrollbar-gutter:stable}
 
 /* 玻璃：只给浮在内容上的控件和导航。画在 ::before 上，这样里面弹出的菜单仍能模糊背后的内容 */
@@ -95,4 +85,4 @@ input:is([type=checkbox],[type=radio]):not(.switch){appearance:none;display:grid
 [data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
 [data-glass=off] *,[data-glass=off] *::before,[data-glass=off] *::after{backdrop-filter:none!important}
 /* 高对比度主题会去掉底色，要有边框才看得出按钮和面板的边界 */
-@media (forced-colors:active){:root{--thumb:CanvasText;--thumb-on:Highlight} .btn,.icon-btn,.seg,.tag,.card,.menu,.glass{border:1px solid ButtonBorder} .btn.primary{border-width:2px} /* 底色和渐变会被去掉：圆点和横线改用系统颜色，下拉框换回系统的箭头，只靠底色的状态加外框 */ input:is([type=radio]:checked,[type=checkbox]:not(.switch):indeterminate)::before{background:CanvasText} select{appearance:auto;padding-right:var(--s2)!important;background-image:none!important} :is(.btn,.icon-btn)[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px} [aria-invalid=true]{border-width:3px} .menu button:is(:hover,:focus-visible){outline:2px solid Highlight;outline-offset:-3px} .seg :is([aria-pressed=true],[aria-selected=true]),[aria-current]{outline:2px solid;outline-offset:-3px} [data-kind]:not([data-kind=miss]),.km{border:1px solid} [data-kind=miss]>.km{border-style:dashed}}
+@media (forced-colors:active){.btn,.icon-btn,.seg,.tag,.card,.menu,.glass{border:1px solid ButtonBorder} .btn.primary{border-width:2px} /* 底色和渐变会被去掉：圆点和横线改用系统颜色，下拉框换回系统的箭头，只靠底色的状态加外框 */ input:is([type=radio]:checked,[type=checkbox]:not(.switch):indeterminate)::before{background:CanvasText} select{appearance:auto;padding-right:var(--s2)!important;background-image:none!important} :is(.btn,.icon-btn)[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px} [aria-invalid=true]{border-width:3px} .menu button:is(:hover,:focus-visible){outline:2px solid Highlight;outline-offset:-3px} .seg :is([aria-pressed=true],[aria-selected=true]),[aria-current]{outline:2px solid;outline-offset:-3px} [data-kind]:not([data-kind=miss]),.km{border:1px solid} [data-kind=miss]>.km{border-style:dashed}}

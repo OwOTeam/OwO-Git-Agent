@@ -57,6 +57,17 @@ const LOOK = EditorView.theme({
   // The frame around the editor shows the focus: this one would be covered.
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'var(--code-font)', lineHeight: '1.6' },
+  // `parts/scrollbars.css` does not reach in here.
+  '.cm-scroller::-webkit-scrollbar': { width: 'var(--bar)', height: 'var(--bar)' },
+  '.cm-scroller::-webkit-scrollbar-corner': { background: 'none' },
+  '.cm-scroller::-webkit-scrollbar-thumb': {
+    minWidth: '40px',
+    minHeight: '40px',
+    border: '3px solid transparent',
+    borderRadius: '999px',
+    background: 'var(--thumb) padding-box',
+  },
+  '.cm-scroller::-webkit-scrollbar-thumb:hover': { borderWidth: '2px', backgroundColor: 'var(--thumb-on)' },
   '.cm-gutters': { backgroundColor: 'var(--code-ground)', color: 'var(--code-quiet)', border: '0' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--code-line)' },
   '.cm-cursor': { borderLeftColor: 'var(--code-ink)' },

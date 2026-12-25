@@ -17,4 +17,5 @@
 @media (pointer: coarse) { .terminal__tabs button, .terminal__end { min-height: var(--p-control-height); } }
 @media (forced-colors: active) { .terminal__tabs button[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* The library would write this into a style element, which is not allowed here */
-.terminal__screen .scrollbar > .slider { border-radius: 4px; background: var(--p-control); }
+.terminal__screen .scrollbar > .slider { border: solid transparent; border-width: 0 5px 0 4px; border-radius: 999px; background: var(--thumb) padding-box; }
+.terminal__screen .scrollbar > .slider:is(:hover, .active) { border-inline-width: 4px 3px; background-color: var(--thumb-on); }

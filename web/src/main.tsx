@@ -4,6 +4,7 @@ import { api, signInFromAddress, toApiError } from './api/client';
 import type { Settings } from './api/types';
 import { INTERFACES, lastInterface, rememberInterface } from './interfaces';
 import { later } from './lib/later';
+import { showBarsWhileScrolling } from './lib/scrolling';
 import { Root } from './logic/Root';
 
 async function start() {
@@ -13,6 +14,7 @@ async function start() {
   const id = start instanceof Error ? lastInterface() : start.interface;
   rememberInterface(id);
   document.documentElement.dataset.interface = id;
+  showBarsWhileScrolling();
   const { default: parts } = await later(INTERFACES[id]);
 
   createRoot(document.getElementById('root')!).render(

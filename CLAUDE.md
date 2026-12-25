@@ -137,6 +137,7 @@ Git 和服务：
 - 弹窗一律用各界面的 `Window`、`Dialog` 或 `Alert`，它们用 `parts/useModal.ts` 处理焦点、Esc 和点空白处。会丢东西的确认、自己弹出来的询问和进行中的操作要加 `stays`；自己会保存的输入框加 `data-kept`。
 - Chromium 会自己联网（下载词典等）。`desktop/src/main.ts` 的 `host-resolver-rules` 只放行 `127.0.0.1`，不要去掉；升级 Electron 后用 `--log-net-log` 查一次它还想连哪里。
 - 用户同意之前会执行的东西只能用允许清单（`domain/trial.rs`、`domain/proposal.rs`），不要改成禁止清单：Git 的长选项能缩写，`--no-dry-run` 能推翻 `--dry-run`。判断一行命令时用 `git_command/shell.rs` 的 `only_git`，不要按空格拆；改了它就跑 `tests/shell_words.rs`，它和真的 bash 对照。改了命令的分类或清单就用 `ROUNDS=3000 SEED=<任意数>` 多跑几次 `tests/harmless.rs`。
+- 滚动条的样子只在 `parts/scrollbars.css`，不要写 `scrollbar-width` 或 `scrollbar-color`（整条不要的用 `scrollbar-width: none`）：标准属性会让那里的规则失效。测试用的浏览器默认没有滚动条，要看它就像 `e2e/bars.spec.ts` 那样启动。
 - 会删掉东西的按钮用 `kind="remove"`（经典界面自己的 `Button` 是 `tone="remove"`），停止或重跑一次运行用 `kind="caution"`（橙色），不要用 `quiet` 或自己加颜色。
 - 表示结果的标签（通过、失败、取消……）用 `parts/results.ts` 的 `RESULTS`，不要自己配颜色；测试用 `e2e/checks.ts` 的 `colourOf`。
 - 操作之后的提示用 `notify` 的 `tone` 表示含义：做成了 `ok`，什么都没做或刚开始 `info`，要接着决定 `attention`，失败 `problem`。颜色在 `parts/results.ts` 的 `MESSAGES`。

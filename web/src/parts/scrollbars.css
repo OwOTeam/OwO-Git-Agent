@@ -1,0 +1,26 @@
+/* The scroll bars of both interfaces: a thin pill that grows under the pointer. The lane keeps its width, so
+   nothing moves. A standard property switches `::-webkit-scrollbar` off, so only one of the two is used. */
+:root { --bar: 10px; --thumb: var(--p-control); --thumb-on: var(--p-muted); }
+@media (pointer: fine) {
+  ::-webkit-scrollbar { width: var(--bar); height: var(--bar); }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-button { display: none; }
+  /* The border is clear and can be gripped as well, so a thin bar is not hard to hit. */
+  ::-webkit-scrollbar-thumb { min-width: 40px; min-height: 40px; border: 3px solid transparent; border-radius: 999px; background: var(--thumb) padding-box; }
+  ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--thumb-on); }
+  ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--p-ink); }
+}
+@media (pointer: coarse) { * { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; } }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; } }
+
+/* The bars of a sidebar are only there while somebody uses it: with the pointer, with the keyboard, or while it
+   scrolls (`lib/scrolling.ts`). They stay for those who asked for more contrast. */
+@property --thumb-now { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@media (prefers-contrast: no-preference) and (forced-colors: none) {
+  [data-quiet-bars] { --thumb-now: transparent; transition: --thumb-now 300ms 500ms; }
+  nav:is(:hover, :has(:focus-visible)) [data-quiet-bars], [data-quiet-bars][data-scrolling] { --thumb-now: var(--thumb); transition: --thumb-now var(--p-time); }
+  [data-quiet-bars]::-webkit-scrollbar-thumb:not(:hover, :active) { background-color: var(--thumb-now); }
+  @media (pointer: coarse) { [data-quiet-bars] { scrollbar-color: var(--thumb-now) transparent; } }
+  @supports not selector(::-webkit-scrollbar) { [data-quiet-bars] { scrollbar-color: var(--thumb-now) transparent; } }
+}
+@media (forced-colors: active) { :root { --thumb: CanvasText; --thumb-on: Highlight; } }

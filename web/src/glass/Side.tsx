@@ -116,7 +116,7 @@ export function Side({
           </span>
         )}
       </div>
-      <div className="grow scroll" data-tour="projects">
+      <div className="grow scroll" data-tour="projects" data-quiet-bars>
         {pinned.length > 0 && (
           <section>
             <h2 className="group">
