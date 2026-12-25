@@ -15,7 +15,7 @@ export function Notices() {
   const { notices, dismiss, question, consent } = useShell();
   return (
     <>
-      <OnTop className="toasts">
+      <OnTop>
         {notices.map((toast) => (
           <div key={toast.id} className={`toast toast--${toast.tone}`} role={toast.tone === 'problem' ? 'alert' : 'status'}>
             <Picture tone={toast.tone} />

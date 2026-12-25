@@ -331,7 +331,6 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
 .dialog__footer { display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; padding: var(--space-sm) var(--space-lg) var(--space-lg); }
 
 /* Messages */
-.toasts { position: fixed; z-index: 10; inset-inline-end: var(--space-md); bottom: var(--space-md); display: grid; gap: var(--space-sm); width: min(420px, calc(100vw - 32px)); }
 .toast { display: flex; gap: var(--space-sm); align-items: flex-start; padding: var(--space-sm); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-lg); }
 .toast > svg { flex: none; margin-top: 6px; color: var(--color-text-secondary); }
 /* A result the user just caused may be tinted. The text keeps its own colour. */

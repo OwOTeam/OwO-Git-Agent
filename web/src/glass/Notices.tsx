@@ -11,7 +11,7 @@ export function Notices() {
   const { t } = useI18n();
   const { notices, dismiss } = useShell();
   return (
-    <OnTop className="notices">
+    <OnTop>
       {notices.map((notice) => {
         const { icon, tone } = MESSAGES[notice.tone];
         return (

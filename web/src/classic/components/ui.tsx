@@ -52,7 +52,7 @@ export function Dialog({ title, onClose, size = 'medium', stays, mark, footer, c
       <header className="dialog__header">
         <h2 id={heading}>{title}</h2>
         {mark}
-        <IconButton icon={X} label={t('common.close')} onClick={onClose} />
+        <IconButton icon={X} data-close label={t('common.close')} onClick={onClose} />
       </header>
       <div className="dialog__body">{children}</div>
       {footer && <footer className="dialog__footer">{footer}</footer>}

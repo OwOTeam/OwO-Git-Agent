@@ -94,7 +94,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
             covered={covered}
           />
         ) : (
-          <main className="center" id="main-content" tabIndex={-1} inert={covered}>
+          <main className="center" id="main-content" data-content tabIndex={-1} inert={covered}>
             <SidebarButton onOpen={() => setDrawer(true)} />
             {workspace.error && <Problem error={workspace.error} onRetry={workspace.reload} />}
             {!workspace.loaded && !workspace.error && <Loading />}

@@ -34,7 +34,7 @@ export function Window({ title, wide, middle, stays, mark, onClose, footer, chil
           {title}
         </h2>
         {mark}
-        <IconBtn icon={X} label={t('common.close')} onClick={onClose} />
+        <IconBtn icon={X} data-close label={t('common.close')} onClick={onClose} />
       </header>
       <div className="window-b scroll stack">{children}</div>
       {footer && <footer className="window-f">{footer}</footer>}

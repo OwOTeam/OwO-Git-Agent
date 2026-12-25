@@ -11,6 +11,20 @@ const change = (next: HTMLDialogElement[]) => {
 /** Where the page begins: below the strip of a window of its own, or at the top. */
 export const pageTop = () => document.getElementById('root')!.getBoundingClientRect().top;
 
+/** Lower than any single bar of the two interfaces. */
+const BAR = 60;
+
+/**
+ * Where the content can be seen: below the strip of the window and all bars.
+ * In one interface they float over the content (`data-bars`), in the other one
+ * the content comes after them (`data-content`).
+ */
+export function contentTop(): number {
+  const bars = document.querySelector('[data-bars]')?.getBoundingClientRect().bottom ?? 0;
+  const content = document.querySelector('[data-content]')?.getBoundingClientRect().top ?? 0;
+  return Math.round(Math.max(pageTop() + BAR, bars, content));
+}
+
 /** A menu or the list of a select field is open. The next click or Escape only closes that. */
 export const listIsOpen = () =>
   document.querySelector('.context-menu:popover-open') !== null ||

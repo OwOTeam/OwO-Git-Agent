@@ -227,8 +227,9 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 }
 @media (prefers-reduced-motion: reduce) { input.switch.switch, input.switch.switch::before { transition: none; } }
 
-/* Above every window. The browser gives such boxes a look of their own. */
-:where(.on-top) { inset: auto; margin: 0; padding: 0; overflow: visible; border: 0; background: none; color: inherit; }
+/* Messages, above every window, at the same place in both interfaces: at the top on the right.
+   `parts/OnTop.tsx` puts them below the bars. The browser gives such boxes a look of their own. */
+.on-top.on-top { position: fixed; inset: auto 16px auto auto; display: grid; gap: 8px; width: min(400px, calc(100vw - 32px)); margin: 0; padding: 0; overflow: visible; border: 0; background: none; color: inherit; }
 
 /* The field for a folder, with the button of the window next to it. Only the button gives way to a line of its own. */
 .folder-field { display: flex; flex: 1 1 16rem; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }

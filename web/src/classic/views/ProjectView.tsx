@@ -163,7 +163,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
             <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={setTab} />
           )}
         </div>
-        <main id="main-content" role="tabpanel" aria-label={t(`tab.${tab}`)} className="content" tabIndex={-1}>
+        <main id="main-content" data-content role="tabpanel" aria-label={t(`tab.${tab}`)} className="content" tabIndex={-1}>
           {status.error && !data && <Problem error={status.error} onRetry={status.reload} />}
           {status.loading && <Loading />}
           {data && tab === 'conflicts' && <ConflictsView project={project} status={data} refresh={refresh} />}

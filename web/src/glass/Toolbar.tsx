@@ -31,7 +31,7 @@ interface Props {
 /** At most three groups that float over the content. */
 export function Toolbar({ inert, start, center, end, below }: Props) {
   return (
-    <Bar as="header" height="--top" className="top" inert={inert}>
+    <Bar as="header" height="--top" className="top" data-bars inert={inert}>
       <div>{start}</div>
       {center}
       <div>{end}</div>

@@ -162,8 +162,8 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
     (notice: Omit<Notice, 'id'>) => {
       const id = ++counter.current;
       if (settings.notify_done) tellOutside(notice.title);
-      // The same message twice says nothing new.
-      setNotices((all) => [...all.filter((old) => old.title !== notice.title).slice(-2), { ...notice, id }]);
+      // The newest is on top. The same message twice says nothing new.
+      setNotices((all) => [{ ...notice, id }, ...all.filter((old) => old.title !== notice.title).slice(0, 2)]);
       // Problems stay until they are dismissed: they may need to be read twice.
       if (notice.tone !== 'problem' && !notice.stays) setTimeout(() => dismiss(id), notice.action ? 12_000 : 4_000);
       return id;
