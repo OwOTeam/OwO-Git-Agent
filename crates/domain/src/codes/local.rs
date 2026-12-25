@@ -71,6 +71,11 @@ pub(super) const CODES: &[Code] = &[
         "git_no_permission",
         "This user may not read or write the folder of the project",
     ),
+    code(
+        950,
+        "queue_busy",
+        "The queue is held by another program that does not answer",
+    ),
     // 1: access
     code(10_001, "signed_out", "The request carries no valid token"),
     code(
@@ -156,5 +161,15 @@ pub(super) const CODES: &[Code] = &[
         20_841,
         "task_holds_submodules",
         "Submodules in the folder of the task have commits or files that are nowhere else",
+    ),
+    code(
+        20_950,
+        "queue_gone",
+        "The command is not in the queue any more",
+    ),
+    code(
+        20_951,
+        "queue_not_yours",
+        "The command belongs to another folder",
     ),
 ];

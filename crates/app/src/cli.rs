@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::queue;
 use crate::replace::Order;
 
 const DEFAULT_PORT: u16 = 7421;
@@ -39,6 +40,9 @@ pub enum Command {
     },
     /// Remove the program from the menu. Settings and projects stay.
     Uninstall,
+    /// Let heavy work such as builds and tests wait for its turn, so that only
+    /// one runs at a time: `queue -- cargo test`. Works without the service.
+    Queue(queue::Options),
     /// Look for secrets in what is staged. The Git hook calls this before a
     /// commit, if it is switched on for a project.
     CheckSecrets,

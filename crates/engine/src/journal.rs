@@ -68,6 +68,24 @@ impl Journal {
         }
         Ok(entries)
     }
+
+    /// Deletes the months that lie completely before a moment.
+    pub fn forget_before(&self, at: i64) {
+        let first = format!("{}.jsonl", month(at));
+        for entry in std::fs::read_dir(&self.folder).into_iter().flatten() {
+            let Ok(entry) = entry else { continue };
+            let name = entry.file_name();
+            let old = *name.to_string_lossy() < *first;
+            if old
+                && entry
+                    .path()
+                    .extension()
+                    .is_some_and(|ending| ending == "jsonl")
+            {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
 }
 
 /// `2026-12`, in UTC.

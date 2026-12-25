@@ -123,6 +123,7 @@
 | FR-91 | 待办文件里早就做完的合成一张卡片，点开看每一条 | `domain/board/finished.rs`、`features/board/Finished` | `finished.rs`、`board_files.rs`、`columns.spec` |
 | FR-105 | 每个标签写明是不是和服务器一致，列出服务器独有的，勾选后一起推送和取回；两边不一样的只说明，不移动 | `domain/remote_tag.rs`、`git/tag.rs`、`workspace/tags.rs`、`api/tags.rs`、`lib/tagSync.ts`、`logic/tags.ts`、`features/TagSync` | `domain/remote_tag.rs`、`tests/tags.rs`、`forecast.rs`、`tagSync.test`、`tag-sync.spec` |
 | FR-106 | “这个提交包含的文件”和比较两个提交的结果可以按文件夹显示，每个文件夹写明里面改了几个文件，能逐个或全部收起，记住选过的视图 | `lib/tree.ts`、`logic/changedTree.ts`、`features/files/ChangedFiles`、`features/files/TreeLine` | `work.test`、`commit-folders.spec` |
+| FR-124 | 重的命令排队，一次跑一个：按重要程度和最高响应比决定先后，不依赖服务 | `domain/queue`、`engine/queue`、`app/queue.rs` | `domain/queue`、`app/tests/queue.rs` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -152,7 +153,7 @@
  crates/app      接口、访问控制、日志、安装、内嵌界面、启动窗口 ─► desktop/（独立的程序，只有窗口）
       │
       ▼
- crates/engine   workspace（用例） → git、store、ai；gpg、github、skills、talks、archive、terminal、ledger、journal、measure、space、update
+ crates/engine   workspace（用例） → git、store、ai；gpg、github、skills、talks、archive、terminal、ledger、journal、measure、space、queue、update
       │                               │     │     └─ 模型提供商
       ▼                               │     └─ 配置文件、系统密钥环
  crates/domain   纯规则               └─ git 进程
@@ -967,6 +968,30 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **选过的视图**存在浏览器的 `owo-files-view`，对所有项目生效；同时显示的几处一起变。
 - 文件的右键菜单两种视图相同。文件夹没有右键菜单。
 
+### 5.88 重的活排队做（FR-124）
+
+取舍见 [ADR-0051](adr/0051-line-without-the-service.md)。
+
+```
+ owo-git-agent queue -- cargo test
+   │ 1. 排进去：queue.json 里加一条，锁住 <编号>.lock
+   │ 2. 每半秒看一次：轮到了吗？被取消了吗？
+   │ 3. 轮到了：就在这里运行，输入输出直接交给命令
+   └ 4. 结束：去掉自己的一条，记下用时
+```
+
+- **先后**（`domain/queue/order.rs`）：插队的 → 重要程度 → （已等时间 + 预计用时）÷ 预计用时，大的先 → 先来的。用整数交叉相乘比较，不会有舍入。
+- **预计用时**：同一个仓库、同一个子文件夹、同一条命令最近五次通过的中间值；从没通过时取失败里最长的；没有记录按 10 分钟。
+- **改队伍**都经过 `Line::change`：锁住 `lock`，读文件，清掉已经不在的，改，有变化才写。文件整个替换，所以只读的人不用锁。
+- **还在不在**只看锁，不看心跳。轮到了 15 秒还没来的（例如被 Ctrl+Z 停住）先跳过，回来时位置还在。
+- **排队的程序被强行结束，命令还活着**：Linux 和 macOS 上按进程号加启动时间确认，仍占着位置，最多一小时。Linux 读 `/proc`，因为 `ps` 显示的启动时间会差一秒；macOS 用 `ps`。Windows 上直接让出。
+- **信号**：终端里的 Ctrl+C 命令自己会收到，排队程序只等它结束。其他信号转给命令和它启动的全部程序，8 秒后强行结束。`nohup` 和后台运行时已经关掉的信号不监听，否则等于替命令重新打开。
+- **结束全部子程序**按父子关系找，不新建进程组：新的组拿不到终端的输入和 Ctrl+C。
+- **套在里面的不排队**：命令的环境里有 `OWO_GIT_AGENT_QUEUED=<编号>`，而且那个编号确实在运行时，里面的 `queue` 直接运行，否则会等自己。
+- **同一个工作树、同一条命令、提交变了**：还没开始的旧的取消，新的接着用它已经等的时间。
+- **不留什么**：命令只存遮过密钥、最多 200 个字符的一行（`domain/queue/shown.rs`）；记录里只有摘要，用 `queue/key` 计算。输出和环境变量不记，日志里也没有命令。
+- **退出码**照 `timeout` 的惯例：124 超时，125 没有运行或被取消，126 不能运行，127 找不到。被信号结束的是 128 加编号。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -994,6 +1019,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过。没有版本号，读取时忽略不认识的字段 |
 | `credit/<年-月>.jsonl` | 每次查到的余额：时间、服务商、密钥的编号、币种、金额。权限和读法同上 |
+| `queue/queue.json` | 正在跑和等着的命令：遮过密钥的一行、项目、分支、提交、时间、进程号，只有本人可读。同一个文件夹里的 `lock` 和 `<编号>.lock` 只用来加锁 |
+| `queue/runs/<年-月>.jsonl`、`queue/key` | 每条跑过的命令：摘要、重要程度、等了和跑了多久、结果，保留 90 天；算摘要用的密钥。权限和读法同 `usage/` |
 | `desktop/`、`window/` | 自己的窗口、浏览器窗口的配置和缓存；大小在 `desktop/shell.json` |
 | `update.json` | 上次检查更新的时间和结果，是否提醒过，上次安装是否成功 |
 | `updates/` | 只在更新时存在：下载的新版本、旧版本的副本、设置和数据的备份 |

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 pub use files::{Care, care_for, is_private};
 pub use known::services;
 pub use patch::{Found, PatchReader, Report};
+pub use value::is_secret_name;
 
 /// Which service a key opens, if that is known.
 pub type Service = Option<&'static str>;

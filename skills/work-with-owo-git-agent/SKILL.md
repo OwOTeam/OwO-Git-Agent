@@ -93,6 +93,11 @@ Never edit the files in which the program keeps the board. Tick a box only when 
 - First see who else is there: `git worktree list`, `git status`, and the cards in progress.
 - Changes you did not make belong to somebody. Do not edit, commit, stash, format or delete them.
 - For work at the same time, use a work tree and branch of your own. Say in the plan which files you will touch.
-- Everybody shares one computer. Do not run full builds side by side, and remove your work tree and its build
-  results after the branch is merged, once the user agrees.
+- Everybody shares one computer. Builds and tests wait in one line: `owo-git-agent queue -- cargo test`. Output and
+  exit code are those of the command. Run it in the background, because waiting can take longer than your tool allows,
+  and do something else meanwhile. Exit code 125 means that it was cancelled, 124 that it took too long: neither says
+  anything about the code. Type checks and other quick commands need no line.
+- `--importance asked` is only for what the user named, `blocking` for what others are waiting for. Never take a
+  command of somebody else out of the line.
+- Remove your work tree and its build results after the branch is merged, once the user agrees.
 - When you hand over, write down the branch, the last commit, what was checked with which result, and what is open.

@@ -4,17 +4,17 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use hmac::{Hmac, KeyInit, Mac};
 use owo_git_domain::rehearsal::{Trace, Traces};
 use owo_git_domain::secrets::{Found, Kind, Level, Report, Service, hint};
 use serde::{Deserialize, Serialize};
-use sha2::Sha256;
 
 use super::Workspace;
 use super::board::now;
 use super::wiki::WikiPlace;
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Wish};
+pub(super) use crate::keyed::digest;
+use crate::keyed::new_key;
 use crate::store::{read_json, write_json};
 
 const MARKS: &str = "not-secret.json";
@@ -263,9 +263,7 @@ impl Workspace {
         if let Some((key, _)) = self.secrets.get(KEY, None).await {
             return Ok(key.into_bytes());
         }
-        let mut random = [0; 32];
-        getrandom::fill(&mut random).map_err(|_| EngineError::code("no_random"))?;
-        let key: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
+        let key = new_key()?;
         self.secrets.set(KEY, &key).await?;
         Ok(key.into_bytes())
     }
@@ -289,20 +287,4 @@ pub(super) fn hint_of(found: &Found) -> String {
         Kind::File | Kind::PrivateKey => String::new(),
         _ => hint(&found.secret),
     }
-}
-
-pub(super) fn digest(key: &[u8], parts: &[&str]) -> String {
-    // Any length is a valid key.
-    let Ok(mut code) = Hmac::<Sha256>::new_from_slice(key) else {
-        return String::new();
-    };
-    for part in parts {
-        code.update(part.as_bytes());
-        code.update(&[0]);
-    }
-    let bytes = code.finalize().into_bytes();
-    bytes[..16]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }

@@ -19,6 +19,7 @@ mod integrate;
 mod keep;
 mod leaks;
 mod past;
+mod place;
 mod rehearse;
 mod remote;
 mod rewrite;
@@ -48,6 +49,7 @@ pub use inspect::{CommitDetail, CommitRef, LogPage, LogQuery, Operation, Operati
 pub use integrate::{Integration, IntegrationPreview, OperationStep, RebaseStop};
 pub use leaks::Reachable;
 pub use past::Comparison;
+pub use place::WorkPlace;
 pub use rehearse::{Reach, Wish};
 pub use rewrite::{ResetMode, Unpublished};
 pub use rules::{Affected, NewRule, RuleChoice, RuleTrial};

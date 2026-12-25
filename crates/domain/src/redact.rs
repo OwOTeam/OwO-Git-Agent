@@ -94,6 +94,19 @@ impl Masked {
     }
 }
 
+/// Stands for a secret where people read, whatever its length.
+pub const DOTS: &str = "•••";
+
+/// For showing something: nobody can bring the secrets back.
+pub fn hidden(text: &str) -> String {
+    let mut masked = Masked::default();
+    let mut text = masked.mask(text);
+    for index in 0..masked.secrets.len() {
+        text = text.replace(&name(index), DOTS);
+    }
+    text
+}
+
 fn name(index: usize) -> String {
     format!("[[SECRET_{}]]", index + 1)
 }
@@ -162,6 +175,13 @@ mod tests {
         assert!(!Masked::default().mask(marked).contains("hunter2"));
         let code = "secret: value,\n";
         assert_eq!(Masked::default().mask_file("a.rs", code), code);
+    }
+
+    #[test]
+    fn hides_for_good() {
+        let text = "password: hunter2\npassword: hunter2\nname: shop\n";
+        let shown = "password: •••\npassword: •••\nname: shop\n";
+        assert_eq!(hidden(text), shown);
     }
 
     #[test]

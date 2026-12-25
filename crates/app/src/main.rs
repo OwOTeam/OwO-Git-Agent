@@ -12,6 +12,7 @@ mod guard;
 mod install;
 mod launch;
 mod logging;
+mod queue;
 mod replace;
 mod replay;
 mod server;
@@ -40,6 +41,15 @@ async fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
         Some(Command::CheckSecrets) => return check::run().await,
+        // The command may have changed the terminal or left something behind,
+        // and its number can be larger than an `ExitCode` holds on Windows.
+        Some(Command::Queue(options)) => {
+            logging::to_console();
+            match queue::run(options).await {
+                Ok(code) => std::process::exit(code),
+                Err(error) => Err(error),
+            }
+        }
         Some(Command::Serve) => serve(cli.port).await,
         Some(Command::Replace(order)) => replace::run(cli.port, &order).await,
         // Its output belongs to the agent, so nothing else may be printed.
@@ -68,7 +78,13 @@ async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> 
         Some(Command::Install { shell }) => return install::install(shell.as_deref()),
         Some(Command::Uninstall) => return install::uninstall(),
         Some(Command::Open(options)) => options,
-        Some(Command::Serve | Command::Replace(_) | Command::Mcp | Command::CheckSecrets)
+        Some(
+            Command::Serve
+            | Command::Replace(_)
+            | Command::Mcp
+            | Command::CheckSecrets
+            | Command::Queue(_),
+        )
         | None => default,
     };
     launch::open(port, &options).await

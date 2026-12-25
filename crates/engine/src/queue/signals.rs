@@ -1,0 +1,131 @@
+//! What the terminal and other programs say to this one while it waits or
+//! while its command runs.
+
+use super::tree::Signal;
+use crate::error::Result;
+
+/// A signal, and whether the command has received it, too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Heard {
+    pub signal: Signal,
+    /// Ctrl+C reaches everybody at the terminal by itself.
+    pub by_all: bool,
+}
+
+impl Heard {
+    /// What a shell reports for a program that ended because of it.
+    pub(super) fn code(self) -> i32 {
+        if cfg!(windows) {
+            // "Ended by Ctrl+C", as Windows has it.
+            return 0xC000_013A_u32 as i32;
+        }
+        128 + match self.signal {
+            Signal::HangUp => 1,
+            Signal::Interrupt => 2,
+            Signal::End => 15,
+        }
+    }
+}
+
+#[cfg(unix)]
+pub(super) struct Signals {
+    streams: Vec<(Signal, tokio::signal::unix::Signal)>,
+    terminal: bool,
+}
+
+#[cfg(unix)]
+impl Signals {
+    pub(super) fn listen() -> Result<Self> {
+        use std::io::IsTerminal;
+        use tokio::signal::unix::{SignalKind, signal};
+
+        // `nohup` and a shell that starts something in the background switch
+        // signals off. Whoever listens would switch them on again, also for
+        // the command.
+        let off = switched_off();
+        let mut streams = Vec::new();
+        for (name, kind) in [
+            (Signal::HangUp, SignalKind::hangup()),
+            (Signal::Interrupt, SignalKind::interrupt()),
+            (Signal::End, SignalKind::terminate()),
+        ] {
+            if off & (1 << (kind.as_raw_value() - 1)) == 0 {
+                streams.push((name, signal(kind)?));
+            }
+        }
+        Ok(Signals {
+            streams,
+            terminal: std::io::stdin().is_terminal()
+                || std::io::stdout().is_terminal()
+                || std::io::stderr().is_terminal(),
+        })
+    }
+
+    pub(super) async fn next(&mut self) -> Heard {
+        let signal = std::future::poll_fn(|context| {
+            for (name, stream) in &mut self.streams {
+                if stream.poll_recv(context).is_ready() {
+                    return std::task::Poll::Ready(*name);
+                }
+            }
+            std::task::Poll::Pending
+        })
+        .await;
+        Heard {
+            signal,
+            by_all: signal == Signal::Interrupt && self.terminal,
+        }
+    }
+}
+
+/// One bit for each signal that this program was told to ignore.
+#[cfg(target_os = "linux")]
+fn switched_off() -> u64 {
+    let text = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let line = text.lines().find_map(|line| line.strip_prefix("SigIgn:"));
+    line.map_or(0, bits)
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn switched_off() -> u64 {
+    let own = std::process::id().to_string();
+    let mut command = std::process::Command::new("ps");
+    command.args(["-o", "sigignore=", "-p", &own]);
+    let output = command.output().map(|output| output.stdout);
+    bits(&String::from_utf8_lossy(&output.unwrap_or_default()))
+}
+
+#[cfg(unix)]
+fn bits(text: &str) -> u64 {
+    u64::from_str_radix(text.trim().trim_start_matches("0x"), 16).unwrap_or(0)
+}
+
+#[cfg(windows)]
+pub(super) struct Signals {
+    interrupt: tokio::signal::windows::CtrlC,
+    stop: tokio::signal::windows::CtrlBreak,
+    close: tokio::signal::windows::CtrlClose,
+}
+
+/// All of them go to every program of the console.
+#[cfg(windows)]
+impl Signals {
+    pub(super) fn listen() -> Result<Self> {
+        use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close};
+        Ok(Signals {
+            interrupt: ctrl_c()?,
+            stop: ctrl_break()?,
+            close: ctrl_close()?,
+        })
+    }
+
+    pub(super) async fn next(&mut self) -> Heard {
+        let signal = tokio::select! {
+            _ = self.interrupt.recv() => Signal::Interrupt,
+            _ = self.stop.recv() => Signal::End,
+            _ = self.close.recv() => Signal::HangUp,
+        };
+        let by_all = true;
+        Heard { signal, by_all }
+    }
+}
