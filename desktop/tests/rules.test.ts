@@ -53,15 +53,17 @@ test('takes only what it expects from the page', () => {
   assert.equal(oneLine('x'.repeat(500)).length, 200);
 });
 
-test('picking a folder begins near the one in the field', () => {
-  const start = (typed: unknown) => startFolder(typed, '/home/me', (path) => ['/home/me', '/home/me/code'].includes(path));
-  assert.equal(start('/home/me/code/'), '/home/me/code');
-  assert.equal(start(' ~/code/new/one '), '/home/me/code');
-  assert.equal(start('~'), '/home/me');
+test('picking a folder begins near the one in the field', async () => {
+  const start = (typed: unknown) => startFolder(typed, '/home/me', async (path) => ['/home/me', '/home/me/code'].includes(path));
+  assert.equal(await start('/home/me/code/'), '/home/me/code');
+  assert.equal(await start(' ~/code/new/one '), '/home/me/code');
+  assert.equal(await start('~'), '/home/me');
   // Nothing that is there, no whole path, or on another computer.
   for (const other of ['', '/srv/x', '/', 'code', '~you/code', '//host/share', '\\\\host\\share', 7, null]) {
-    assert.equal(start(other), undefined, String(other));
+    assert.equal(await start(other), undefined, String(other));
   }
+  // A drive that never answers does not keep the window from opening.
+  assert.equal(await startFolder('/net/gone', '/home/me', () => new Promise(() => {}), 10), undefined);
 });
 
 test('a window never opens where nobody can reach it', () => {

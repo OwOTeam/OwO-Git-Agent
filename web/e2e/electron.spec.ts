@@ -98,6 +98,7 @@ test('the user picks a folder in the window of the system, and the page learns o
     const answers = [
       { canceled: true, filePaths: [] },
       { canceled: false, filePaths: [picked, '/etc'] },
+      { canceled: false, filePaths: [`${picked}/shop`] },
     ];
     dialog.showOpenDialog = async (parent: unknown, options: object) => {
       asked.push({ ...options, inside: parent === BrowserWindow.getAllWindows()[0] });
@@ -121,9 +122,10 @@ test('the user picks a folder in the window of the system, and the page learns o
   const options = { defaultPath: shop.path, properties: ['openDirectory', 'createDirectory'], inside: true };
   expect(await asked()).toEqual([options, options]);
 
-  // A second request while one is open does not open another.
+  // A second request while one is open does not open another, and both get its
+  // answer: the page may have been loaded again in between.
   const both = page.evaluate(() => Promise.all([window.owoDesktop!.chooseFolder!(''), window.owoDesktop!.chooseFolder!('')]));
-  await both.catch(() => undefined);
+  expect(await both).toEqual([shop.path, shop.path]);
   expect(await asked()).toHaveLength(3);
   // Nor does anything that is only embedded in the page, or another page.
   await app.evaluate(({ ipcMain, BrowserWindow }) => {

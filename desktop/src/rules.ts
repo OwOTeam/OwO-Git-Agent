@@ -52,15 +52,29 @@ export const oneLine = (value: unknown): string =>
  * Where to begin when the user picks a folder: at the one in the field, or the
  * nearest one above it that exists. `undefined` leaves it to the system.
  */
-export function startFolder(typed: unknown, home: string, isFolder: (path: string) => boolean): string | undefined {
+export async function startFolder(
+  typed: unknown,
+  home: string,
+  isFolder: (path: string) => Promise<boolean>,
+  patience = 1000,
+): Promise<string | undefined> {
   if (typeof typed !== 'string') return undefined;
   const path = typed.trim().replace(/^~(?=$|[\\/])/, () => home);
   // Only looking at a folder of another computer would sign the user in there.
   if (!isAbsolute(path) || /^[\\/]{2}/.test(path)) return undefined;
-  for (let folder = resolve(path); dirname(folder) !== folder; folder = dirname(folder)) {
-    if (isFolder(folder)) return folder;
-  }
-  return undefined;
+  const nearest = async () => {
+    for (let folder = resolve(path); dirname(folder) !== folder; folder = dirname(folder)) {
+      if (await isFolder(folder)) return folder;
+    }
+    return undefined;
+  };
+  // A network drive that is gone can take very long to say so.
+  let stop = () => {};
+  const late = new Promise<undefined>((done) => {
+    const clock = setTimeout(() => done(undefined), patience);
+    stop = () => clearTimeout(clock);
+  });
+  return Promise.race([nearest(), late]).finally(() => stop());
 }
 
 export interface Box {

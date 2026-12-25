@@ -5,7 +5,7 @@
  */
 import { app, dialog, ipcMain, type BrowserWindow, type WebFrameMain } from 'electron';
 import { spawn } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import type { Asked, Closing, TrayWords } from './bridge';
 import { CHANNELS } from './bridge';
 import { load, wordsFor } from './load';
@@ -39,8 +39,8 @@ let closing: Closing | null = null;
 let quitting = false;
 /** The page does not answer any more, or is not there. */
 let hung = false;
-/** One window to pick a folder is enough. */
-let choosing = false;
+/** One window to pick a folder is enough. This is its answer. */
+let choosing: Promise<string | null> | null = null;
 
 if (!app.requestSingleInstanceLock({ link, inTray, leave })) {
   app.exit(leave ? TOLD : 0);
@@ -165,29 +165,26 @@ function listen(origin: string) {
 }
 
 /** The user picks a folder in the window of the system. The page learns its path, and nothing about any other. */
-async function chooseFolder(typed: unknown): Promise<string | null> {
-  if (!window || choosing) return null;
-  choosing = true;
-  try {
-    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-      defaultPath: startFolder(typed, app.getPath('home'), isFolder),
-      // The second one is for macOS, where a new folder cannot be made there otherwise.
-      properties: ['openDirectory', 'createDirectory'],
-    });
-    return canceled ? null : (filePaths[0] ?? null);
-  } finally {
-    choosing = false;
-  }
+function chooseFolder(typed: unknown): Promise<string | null> {
+  // The page may have been loaded again since it was opened. It gets the answer, too.
+  choosing ??= askForFolder(typed).finally(() => (choosing = null));
+  return choosing;
 }
 
-function isFolder(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    // Gone, or not for this user: then it is no place to begin.
-    return false;
-  }
+async function askForFolder(typed: unknown): Promise<string | null> {
+  const defaultPath = await startFolder(typed, app.getPath('home'), isFolder);
+  if (!window) return null;
+  // The second one is for macOS, where a new folder cannot be made there otherwise.
+  const { canceled, filePaths } = await dialog.showOpenDialog(window, { defaultPath, properties: ['openDirectory', 'createDirectory'] });
+  return canceled ? null : (filePaths[0] ?? null);
 }
+
+/** What is gone, or not for this user, is no place to begin. */
+const isFolder = (path: string) =>
+  stat(path).then(
+    (found) => found.isDirectory(),
+    () => false,
+  );
 
 const ask = (asked: Asked) => window?.webContents.send(CHANNELS.asked, asked);
 
