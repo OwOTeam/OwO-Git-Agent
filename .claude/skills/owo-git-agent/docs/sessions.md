@@ -69,6 +69,13 @@ git branch -d feature/<主题>
 ## 省硬盘
 
 - 编译的中间结果放在内存里。`/tmp` 是 `tmpfs` 的电脑，在 `~/.cargo/config.toml` 的 `[build]` 里设 `build-dir = "/tmp/cargo-build/{workspace-path-hash}"`：每个工作树各用一份，成品仍在 `target/`，脚本不用改。重启后第一次构建从头开始。`caches.py` 会一起列出和清理。
+- **临时构建的产物也放内存。** 验收、复现、试跑不写进工作树，只有要安装、要发布、要留着回滚的成品才放硬盘。先看 `df -h /tmp` 和 `free -h`，做完删掉 `/tmp/owo-build`（`caches.py` 不列它）：
+
+  ```bash
+  export CARGO_TARGET_DIR=/tmp/owo-build/target OWO_GIT_AGENT_BIN=/tmp/owo-build/target/debug/owo-git-agent
+  ```
+
+  浏览器测试再加 `--output /tmp/owo-build/results`。`node_modules` 留在硬盘，也不要反复删：重装一次要写约 400 MB。
 - **不按名字停进程**：`pkill -f turn.py`、`pkill -f vite`、`killall node` 会连别的对话、别的项目一起停掉（2026-12-25 一次停掉了所有人的测试）。只停自己启动的，用编号停，停之前用 `readlink /proc/<编号>/cwd` 看它在哪个文件夹。
 - `/tmp` 对每个用户有限额，通常是总容量的 80%，所以 `df` 还显示有空间时就可能写不进去。表现是“Disk quota exceeded”、命令没有输出、测试很快就失败：先清缓存再重跑，不要当成代码的问题。几个对话同时做时，排队跑的编译加 `CARGO_INCREMENTAL=0`，每份缓存少 2 到 3 GB；另建的临时工作树做完就删掉它的缓存。
 - 内存里的也有限，几个工作树共用。剩不到 10 GB 时先 `--trim`。
