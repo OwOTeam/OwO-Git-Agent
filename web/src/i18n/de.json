@@ -2478,6 +2478,7 @@
   "update.stale_button": "Neu laden",
   "error.update_not_possible": "Auf diesem Computer geht das nicht von selbst. Bitte lade die Version herunter.",
   "error.service_busy": "Das Programm läuft und ist gerade mit etwas beschäftigt",
+  "error.git_too_old": "Git 2.45 oder neuer wird benötigt",
   "error.no_update": "Es gibt keine neue Version",
   "error.update_unreachable": "GitHub ist nicht erreichbar, um eine neue Version zu suchen oder zu laden.",
   "error.update_failed": "GitHub hat keine brauchbare neue Version geliefert",

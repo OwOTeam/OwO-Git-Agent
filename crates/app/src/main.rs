@@ -45,36 +45,33 @@ async fn main() -> ExitCode {
         Some(Command::Replace(order)) => replace::run(cli.port, &order).await,
         // Its output belongs to the agent, so nothing else may be printed.
         Some(Command::Mcp) => bridge::carry(cli.port).await,
-        other => {
+        Some(Command::Open(options)) => launch::open(cli.port, &options).await,
+        None => launch::open(cli.port, &cli.open).await,
+        Some(Command::Link) => link(cli.port).await,
+        Some(Command::Install { shell, force }) => {
             logging::to_console();
-            run(other, cli.open, cli.port).await
+            renew::install(cli.port, shell.as_deref(), force).await
+        }
+        Some(Command::Uninstall { force }) => {
+            logging::to_console();
+            renew::uninstall(cli.port, force).await
         }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let code = owo_git_domain::codes::find(error.code);
-            eprintln!("error: {} ({})", code.message, code.full());
-            if !error.detail.is_empty() {
-                eprintln!("{}", error.detail);
-            }
+            // The starter for Windows looks for the first word.
+            eprintln!("error: {}", in_words(&error));
             ExitCode::FAILURE
         }
     }
 }
 
-async fn run(command: Option<Command>, default: cli::OpenOptions, port: u16) -> Result<()> {
-    let options = match command {
-        Some(Command::Link) => return link(port).await,
-        Some(Command::Install { shell, force }) => {
-            return renew::install(port, shell.as_deref(), force).await;
-        }
-        Some(Command::Uninstall { force }) => return renew::uninstall(port, force).await,
-        Some(Command::Open(options)) => options,
-        Some(Command::Serve | Command::Replace(_) | Command::Mcp | Command::CheckSecrets)
-        | None => default,
-    };
-    launch::open(port, &options).await
+/// For people who do not use the interface, or do not see it.
+fn in_words(error: &EngineError) -> String {
+    let code = owo_git_domain::codes::find(error.code);
+    let text = format!("{} ({})\n{}", code.message, code.full(), error.detail);
+    text.trim_end().to_owned()
 }
 
 /// Starts up in stages. A stage that fails ends the program before the next
@@ -125,6 +122,7 @@ async fn serve(port: u16) -> Result<()> {
 }
 
 async fn link(port: u16) -> Result<()> {
+    logging::to_console();
     match client::find(port).await? {
         Running::Yes => {
             println!("{}", client::link(port, &Home::locate()?, None).await?);

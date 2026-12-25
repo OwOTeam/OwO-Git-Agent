@@ -1,5 +1,6 @@
 # Installs a package, starts it as a person does, removes it, and looks for
-# windows of a console: nobody should see one. It changes what is installed for this user, so it is for CI. Windows PowerShell, because only that can build the stand-in.
+# windows of a console: nobody should see one. Without Git, a message has to say
+# so. It changes what is installed for this user, so it is for CI. Windows PowerShell, because only that can build the stand-in.
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\no-consoles.ps1 -Package out\owo-git-agent
 # -OnlyShow never fails, to see what an older package does.
 param([Parameter(Mandatory = $true)][string]$Package, [switch]$OnlyShow)
@@ -110,6 +111,21 @@ try {
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
     Write-Host "The shortcut starts '$($link.TargetPath)' $($link.Arguments)"
     $folder = Split-Path $link.TargetPath
+
+    $paths = $env:PATH
+    Watch-Step 'Without Git' {
+        $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+        if (Get-Command git -ErrorAction SilentlyContinue) { throw 'There is still a Git' }
+        Start-Process $shortcut
+        $script:said = $null
+        try { Wait-Until 'the message' 60 { $script:said = [Watch]::CloseBox('OwO! Git Agent'); $null -ne $script:said } }
+        catch { [void]$wrong.Add('No message although there is no Git') }
+        $env:PATH = $paths
+        Start-Sleep -Seconds 3
+    }
+    Write-Host "The message: $script:said"
+    if ($script:said -notlike '*https://git-scm.com/downloads*') { [void]$wrong.Add('The message does not say where to get Git') }
+    if (Get-Process 'owo-git-agent*' -ErrorAction SilentlyContinue) { [void]$wrong.Add('Something still runs after the message was closed') }
 
     Watch-Step 'First start' {
         Start-Process $shortcut

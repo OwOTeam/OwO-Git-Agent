@@ -93,7 +93,7 @@
 | FR-60 | 文件太大时写出大小、字节数和 MD5 | `engine/measure.rs`、`git/content.rs`、`features/files/TooLarge` | `files.rs`、`archives.rs`、`files.spec` |
 | FR-61 | 额度监控：按密钥和币种显示每个云端服务商还剩多少，低于临界值时提醒 | `domain/quota.rs`、`ai/balance.rs`、`workspace/quota.rs`、`logic/quota.tsx`、`features/usage/Quotas` | `quota.rs`、`quota.test`、`usage.spec` |
 | FR-62 | GitHub 页面的首页显示 README | `github/readme.rs`、`features/github/Home` | `hosting.rs`、`hub.spec` |
-| FR-63 | 自己的桌面窗口：标题栏、任务栏图标、单实例、记住大小；打不开时退回浏览器窗口 | `desktop/`、`app/desktop.rs`、`parts/WindowBar`、`lib/desktop.ts` | `rules.test`、`bridge.test`、`shell.spec`、`electron.spec`、`desktop.rs` |
+| FR-63 | 自己的桌面窗口：标题栏、任务栏图标、单实例、记住大小；打不开时退回浏览器窗口 | `desktop/`、`app/desktop.rs`、`parts/WindowBar`、`lib/desktop.ts` | `rules.test`、`bridge.test`、`shell.spec`、`electron.spec`、`desktop.rs`、`opening.rs` |
 | FR-64 | 托盘和系统通知，关闭窗口时询问一次 | `desktop/src/tray.ts`、`logic/desktop.tsx`、`lib/news.ts` | `news.test`、`shell.spec` |
 | FR-66 | 看板读取项目里的 TODO、PLAN 等文件，可以选择文件、拖动归类、把方框勾回文件 | `domain/board/shelf.rs`、`domain/board/paper.rs`、`workspace/papers.rs`、`features/board/Papers` | `papers.rs`、`papers.spec` |
 | FR-65 | 一个服务商可以存多个密钥，起别名，切换使用哪个 | `workspace/keys.rs`、`logic/keys.ts`、`features/ProviderKeys` | `models.rs`、`quota.rs`、`usage.spec` |
@@ -507,6 +507,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - **谁启动谁**：`owo-git-agent open` 找到或启动服务，取得登录链接，再启动 `desktop/` 里的外壳。外壳 2.5 秒内以非零状态退出，就说明这台电脑上用不了，改开浏览器窗口（`app/window.rs`）。外壳被系统直接启动时没有链接，它反过来调用 `owo-git-agent open`。
 - **Windows 的黑窗口**：主程序要在终端里用，所以是命令行程序，从快捷方式启动它，Windows 就会给它开一个命令行窗口；快捷方式里的“最小化”只能让它缩到任务栏，Windows 11 默认的 Windows Terminal 还不一定照做。所以旁边另放一个很小的 `owo-git-agent-start.exe`（`app/src/bin`），它不是命令行程序，只负责不带窗口地启动主程序；开始菜单和开机启动的快捷方式都指向它。没有它时快捷方式仍然指向主程序。不用 `conhost --headless`，杀毒软件会盯着它。`scripts/windows/no-consoles.ps1` 在 CI 里从快捷方式启动装好的程序，记下出现过的每个窗口。
+- **打不开时要说出来**：从菜单打开，没有人看得到命令行里印的字。Windows 上由小启动器弹出系统的消息框，经过 PowerShell，因为直接调用系统函数要写 `unsafe` 代码；Linux 和 macOS 上由主程序发系统通知（`engine/speak.rs`）。开机启动时不打扰，只写日志。启动服务之前先查 Git，否则服务自己退出，只剩一句“没有及时启动”。Git 低于 2.45 只在 Windows 上拦下：macOS 从菜单启动时找到的是苹果自带的旧版，不一定是用户装的那个。
 - **外壳里没有业务**：看到的一切都是服务的网页。页面能用的只有 `desktop/src/bridge.ts` 里的几个操作：标题栏颜色、托盘文字、关闭的方式。文件、程序和别的窗口都碰不到。加操作时两边和 `bridge.test` 一起改。
 - **安全**：沙盒和上下文隔离都打开，页面没有 Node。只显示本机服务的地址，其他链接交给系统，并且只限 `https`、`http` 和 `mailto`。发送登录链接之前先确认端口上是本程序。权限只给通知、剪贴板和全屏。窗口只能连接 `127.0.0.1`（`host-resolver-rules`），拼写检查也关掉，否则 Chromium 第一次启动会自己从 Google 下载词典。打包时关掉“当作 Node 运行”等开关。
 - **标题栏**：高 36px，由页面画（`parts/WindowBar`，两套界面各有样式）；上面的按钮由系统画，所以弹窗盖住页面时照样能用，样式和左右位置也跟随系统。页面的内容都在 `#root` 里，从标题栏下面开始；弹窗、菜单和悬浮卡片在最上层，自己避开标题栏：页面的高度一律用 `--page-height`（已经减去标题栏），不用 `100dvh`；用脚本算位置时从 `lib/windows.ts` 的 `pageTop` 开始。

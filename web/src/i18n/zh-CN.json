@@ -2478,6 +2478,7 @@
   "update.stale_button": "刷新",
   "error.update_not_possible": "这台电脑上不能自动安装，请到下载页下载。",
   "error.service_busy": "程序正在运行，而且还有事没做完",
+  "error.git_too_old": "需要 Git 2.45 或更新的版本",
   "error.no_update": "没有新版本",
   "error.update_unreachable": "连不上 GitHub，没能检查或下载新版本。",
   "error.update_failed": "GitHub 没有给出可用的新版本",

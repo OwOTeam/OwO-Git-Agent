@@ -57,6 +57,10 @@ public static class Watch
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint id);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int most);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int most);
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string kind, string title);
+    [DllImport("user32")] static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr window, uint what, IntPtr size, StringBuilder text);
+    [DllImport("user32")] static extern bool PostMessage(IntPtr window, uint what, IntPtr one, IntPtr two);
     [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr window, int which, out int value, int size);
     [DllImport("kernel32")] static extern IntPtr CreateToolhelp32Snapshot(uint what, uint id);
     [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr list, ref Entry entry);
@@ -95,6 +99,18 @@ public static class Watch
     public static void Stop() { running = false; if (thread != null) thread.Join(); }
 
     public static Shown[] Seen() { lock (Lock) return Windows.ToArray(); }
+
+    /// The text in a message box of the system, and closes it. Null if there is none.
+    public static string CloseBox(string title)
+    {
+        IntPtr box = FindWindow("#32770", title);
+        if (box == IntPtr.Zero || !IsWindowVisible(box)) return null;
+        // 65535 is the text, 13 asks for it and 16 closes.
+        var text = new StringBuilder(4000);
+        SendMessageW(GetDlgItem(box, 65535), 13, new IntPtr(text.Capacity), text);
+        PostMessage(box, 16, IntPtr.Zero, IntPtr.Zero);
+        return text.ToString();
+    }
 
     /// Also what ended meanwhile.
     public static Started[] Programs() { lock (Lock) return New.ToArray(); }

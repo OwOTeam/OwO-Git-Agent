@@ -30,7 +30,7 @@ pub async fn version(port: u16) -> Result<Option<String>> {
     let response = match request.send().await {
         Ok(response) => response,
         Err(error) if error.is_connect() => return Ok(None),
-        Err(error) => return Err(EngineError::new("port_in_use", error.to_string())),
+        Err(error) => return Err(port_in_use(port, &error.to_string())),
     };
     let body: Value = response.json().await.unwrap_or_default();
     if body["app"] == APP_NAME {
@@ -38,8 +38,17 @@ pub async fn version(port: u16) -> Result<Option<String>> {
             body["version"].as_str().unwrap_or_default().to_owned(),
         ))
     } else {
-        Err(EngineError::new("port_in_use", port.to_string()))
+        Err(port_in_use(port, "It does not answer like this program."))
     }
+}
+
+fn port_in_use(port: u16, why: &str) -> EngineError {
+    let text = format!(
+        "Port {port}: {why}\nEnd the program that uses it, or set the variable \
+         OWO_GIT_AGENT_PORT to another number, for example {}.",
+        if port == u16::MAX { port - 1 } else { port + 1 }
+    );
+    EngineError::new("port_in_use", text)
 }
 
 /// Asks the service to end. It finishes what it is doing first.
