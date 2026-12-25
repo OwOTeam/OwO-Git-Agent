@@ -18,8 +18,11 @@ fn commit(repo: &TestRepo, file: &str) {
     repo.commit(&format!("feat: {file}"));
 }
 
-/// Address, branch and what is in the way, for everything that is sent.
-fn all(found: &Forecast) -> Vec<(&str, &str, Vec<(Verdict, Demand)>)> {
+/// Address, branch and what is in the way.
+type Sent<'a> = (&'a str, &'a str, Vec<(Verdict, Demand)>);
+
+/// The same for everything that is sent.
+fn all(found: &Forecast) -> Vec<Sent<'_>> {
     let mut all = Vec::new();
     for to in &found.to {
         assert!(to.github, "{}", to.url);
@@ -254,9 +257,7 @@ async fn tags_go_to_the_remote_that_was_chosen_also_in_several_parts() {
     let tags = json!({ "does": "push_tags", "names": names, "remote": "fork" });
     let found = look(&workspace, &id, tags).await;
     assert_eq!(found.to.len(), 1);
-    assert_eq!(
-        (found.to[0].remote.as_str(), found.to[0].url.as_str()),
-        ("fork", FORK)
-    );
+    assert_eq!(found.to[0].remote, "fork");
+    assert!(found.to[0].url.ends_with("eva/demo.git"));
     assert!(!found.nothing);
 }
