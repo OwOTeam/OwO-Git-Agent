@@ -74,6 +74,8 @@ mod tests {
 
     use super::*;
 
+    type Change = fn(&Path);
+
     async fn copy() -> (tempfile::TempDir, Git) {
         let folder = tempfile::tempdir().unwrap();
         let git = Git::cut_off(folder.path());
@@ -83,7 +85,7 @@ mod tests {
 
     #[tokio::test]
     async fn notices_everything_that_could_start_a_program() {
-        let changes: [(&str, fn(&Path)); 6] = [
+        let changes: [(&str, Change); 6] = [
             ("settings", |git| {
                 let old = std::fs::read_to_string(git.join("config")).unwrap();
                 std::fs::write(git.join("config"), old + "[core]\n\tpager = x\n").unwrap();
