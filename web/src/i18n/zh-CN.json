@@ -1228,6 +1228,7 @@
   "backup.before_push": "远程上被覆盖的：",
   "backup.before_task": "智能体操作之前：",
   "backup.restore_push": "被替换的提交会放进新分支“{{branch}}-from-remote”，重名时加数字。{{branch}} 保持不变。",
+  "backup.restore_delete": "这些提交会回到分支“{{branch}}”，重名时加数字。其他都不变。",
   "backup.restore_switch": "这些提交会放进新分支“recovered”，重名时加数字。其他都不变。",
   "file.views": "显示方式",
   "file.history": "这个文件的历史",

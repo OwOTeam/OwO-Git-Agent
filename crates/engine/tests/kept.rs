@@ -7,8 +7,9 @@ mod common;
 use std::collections::HashSet;
 
 use common::TestRepo;
+use owo_git_domain::git_command::{Effect, effect};
 use owo_git_domain::rehearsal::Rehearsal;
-use owo_git_engine::git::{Git, NewTag, OperationStep};
+use owo_git_engine::git::{Git, NewTag, OperationStep, Wish};
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{Plan, Workspace};
 use serde_json::{Value, json};
@@ -253,4 +254,109 @@ async fn a_backup_without_a_branch_becomes_a_new_one() {
     // The name was in use, and nothing else moves.
     assert_eq!(repo.git(&["rev-parse", "recovered-2"]), old);
     assert_eq!(repo.git(&["branch", "--show-current"]), "main");
+}
+
+/// What an agent has proposed: the preview is seen, the user agrees, and the
+/// agent runs it. `branch` was the only one that led to `old`.
+async fn agreed(repo: &TestRepo, line: &str, branch: &str, old: &str) {
+    let git = repo.engine();
+    let args: Vec<String> = line.split(' ').map(str::to_owned).collect();
+    let wish = Wish {
+        args: args.clone(),
+        folder: repo.path.clone(),
+        input: Vec::new(),
+        editor: false,
+    };
+    let lost = gone(&git.rehearse_wish(&wish).await.unwrap().unwrap());
+    assert!(lost.iter().any(|commit| commit == old), "{line}: {lost:?}");
+    let Effect::Does(operation) = effect(&args) else {
+        panic!("{line}");
+    };
+    git.keep_before(operation, &args).await.unwrap();
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (done, said) = repo.try_git(&words);
+    assert!(done, "{line}: {said}");
+    let backups = git.backups().await.unwrap();
+    let kept = backups
+        .iter()
+        .find(|b| (b.branch.as_str(), b.commit.as_str()) == (branch, old));
+    let kept = kept.unwrap_or_else(|| panic!("{line}: {backups:?}"));
+    for commit in &lost {
+        let args = ["merge-base", "--is-ancestor", commit, old];
+        assert!(repo.try_git(&args).0, "{line}: {commit} is not in it");
+    }
+    if git.restore_backup(&kept.id).await.is_err() {
+        // It asks to go to that branch first.
+        repo.git(&["switch", "-q", branch]);
+        git.restore_backup(&kept.id).await.unwrap();
+    }
+    let named = repo.git(&["for-each-ref", "--contains", old, "refs/heads"]);
+    assert!(!named.is_empty(), "{line}: did not come back");
+}
+
+#[tokio::test]
+async fn other_branches_that_an_agent_moves() {
+    for line in [
+        "checkout -B topic main",
+        "checkout -qBtopic",
+        "switch -C topic main",
+        "switch --force-create=topic main",
+        "fetch origin +main:topic",
+        "fetch -f origin main:topic",
+        "branch -f topic main",
+        "branch -M main topic",
+        "branch -D topic",
+    ] {
+        let repo = TestRepo::diverged();
+        let old = repo.head();
+        repo.git(&["switch", "-q", "main"]);
+        repo.with_remote();
+        repo.git(&["update-ref", "-d", "refs/remotes/origin/topic"]);
+        agreed(&repo, line, "topic", &old).await;
+    }
+}
+
+#[tokio::test]
+async fn the_branch_that_a_push_replaces_and_not_its_upstream() {
+    for (line, upstream, settings, named) in [
+        ("push --force-with-lease origin HEAD", true, "simple", 1),
+        ("push --force-with-lease origin HEAD", false, "simple", 1),
+        ("push origin +HEAD", true, "simple", 1),
+        ("push -f origin main topic", true, "simple", 2),
+        ("push -f origin", true, "current", 1),
+        ("push -f --all origin", false, "simple", 1),
+    ] {
+        let repo = TestRepo::diverged();
+        repo.with_remote();
+        let old = repo.head();
+        repo.git(&["config", "push.default", settings]);
+        if upstream {
+            repo.git(&["branch", "-q", "--set-upstream-to=origin/main"]);
+        }
+        repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
+        repo.write("mine.txt", "x\n");
+        repo.commit("instead");
+        agreed(&repo, line, "topic", &old).await;
+        // Nothing of what stays there takes a place in the list.
+        let backups = repo.engine().backups().await.unwrap();
+        assert_eq!(backups.len(), named, "{line}");
+    }
+}
+
+/// The list is short, so only what is taken away gets a place in it.
+#[tokio::test]
+async fn going_to_a_branch_saves_no_other_one() {
+    let repo = TestRepo::diverged();
+    repo.with_remote();
+    for line in ["switch main", "checkout -b new main", "fetch origin topic"] {
+        let args: Vec<String> = line.split(' ').map(str::to_owned).collect();
+        let Effect::Does(operation) = effect(&args) else {
+            panic!("{line}");
+        };
+        repo.engine().keep_before(operation, &args).await.unwrap();
+    }
+    let backups = repo.engine().backups().await.unwrap();
+    // Uncommitted changes are saved without a branch.
+    let mut saved = backups.iter().filter(|b| b.action == "task");
+    assert!(saved.all(|b| b.branch == "topic"), "{backups:?}");
 }

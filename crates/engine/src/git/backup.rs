@@ -5,7 +5,6 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use owo_git_domain::git_command::Operation;
 use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 
@@ -15,15 +14,6 @@ use crate::error::{EngineError, Result};
 
 const PREFIX: &str = "refs/owo-backup/";
 const KEEP: usize = 100;
-/// Options of a push that take nothing away.
-const ADDING: [&str; 6] = [
-    "-u",
-    "--set-upstream",
-    "--tags",
-    "--follow-tags",
-    "-q",
-    "-v",
-];
 /// The branch for commits that had none. The interface names it too.
 const LOOSE: &str = "recovered";
 
@@ -56,90 +46,6 @@ impl Git {
             .await
             .unwrap_or_default();
         self.store_backup(action, &branch, &head).await
-    }
-
-    /// Before an agent does something the user has agreed to, or did not want
-    /// to be asked about. What only adds something needs no way back.
-    pub async fn keep_before(&self, operation: Operation, args: &[String]) -> Result<()> {
-        use Operation::{Branch, Commit, Fetch, Push, Stage, Tag};
-        match operation {
-            // What others have replaced on the server is not known before.
-            Stage | Fetch => return Ok(()),
-            Push => return self.keep_replaced(args).await,
-            Tag => return self.keep_tagged(args).await,
-            _ => {}
-        }
-        if operation == Branch {
-            let named = |name: &String| args.contains(name);
-            for branch in self.branches().await? {
-                if !branch.remote && named(&branch.name) {
-                    self.backup_branch(&branch.name).await?;
-                }
-            }
-            return Ok(());
-        }
-        self.backup("task").await?;
-        self.backup_unmoved().await?;
-        if operation != Commit && self.head().await.is_some() {
-            self.keep_for_later().await?;
-        }
-        Ok(())
-    }
-
-    /// Remote branches that a push replaces or deletes. An ordinary one only adds.
-    async fn keep_replaced(&self, args: &[String]) -> Result<()> {
-        // Git takes `--del` for `--delete`, so what is harmless is listed.
-        let adds =
-            |word: &String| ADDING.contains(&word.as_str()) || !word.starts_with(['-', '+', ':']);
-        if args.iter().all(adds) {
-            return Ok(());
-        }
-        let target = |word: &str| -> String {
-            let word = word.rsplit(':').next().unwrap_or_default();
-            let word = word.trim_start_matches('+');
-            word.trim_start_matches("refs/heads/").to_owned()
-        };
-        let targets: Vec<String> = args.iter().map(|word| target(word)).collect();
-        let mut found = false;
-        for branch in self.branches().await? {
-            let Some((_, name)) = branch.name.split_once('/').filter(|_| branch.remote) else {
-                continue;
-            };
-            if targets.iter().any(|target| target == name) {
-                self.store_backup("push", name, &branch.head).await?;
-                found = true;
-            }
-        }
-        if found {
-            Ok(())
-        } else {
-            self.backup_upstream().await
-        }
-    }
-
-    /// Commits that only a tag leads to, before it is deleted or moved.
-    async fn keep_tagged(&self, args: &[String]) -> Result<()> {
-        for tag in self.tags().await? {
-            if !args.contains(&tag.name) {
-                continue;
-            }
-            // A tag can also mark a file, which is no commit to go back to.
-            let Ok(commit) = self.resolve(&format!("refs/tags/{}", tag.name)).await else {
-                continue;
-            };
-            let only_here = [
-                "rev-list",
-                "-1",
-                &commit,
-                "--not",
-                "--branches",
-                "--remotes",
-            ];
-            if !self.line(&only_here).await?.is_empty() {
-                self.store_backup("switch", "", &commit).await?;
-            }
-        }
-        Ok(())
     }
 
     pub(super) async fn backup_branch(&self, branch: &str) -> Result<()> {
@@ -201,7 +107,12 @@ impl Git {
 
     /// Remembers the commits on the remote that are about to be replaced.
     pub(super) async fn backup_upstream(&self) -> Result<()> {
-        let Ok(id) = self.resolve("@{upstream}").await else {
+        // Settings can send a branch to another place than where it gets news.
+        let id = match self.resolve("@{push}").await {
+            Err(_) => self.resolve("@{upstream}").await,
+            id => id,
+        };
+        let Ok(id) = id else {
             return Ok(());
         };
         let branch = self.status().await?.branch.unwrap_or_default();
@@ -253,13 +164,6 @@ impl Git {
         Ok(text.lines().filter_map(parse_backup).collect())
     }
 
-    async fn forget_newest_backup(&self) -> Result<()> {
-        if let Some(newest) = self.backups().await?.first() {
-            self.run(&["update-ref", "-d", &newest.reference()]).await?;
-        }
-        Ok(())
-    }
-
     async fn remove_old_backups(&self) -> Result<()> {
         for backup in self.backups().await?.iter().skip(KEEP) {
             let name = backup.reference();
@@ -283,10 +187,7 @@ impl Git {
             "discard" | "stash" => {
                 self.run(&["stash", "apply", &backup.commit]).await?;
             }
-            "delete" => {
-                self.run(&["branch", "--", &backup.branch, &backup.commit])
-                    .await?;
-            }
+            "delete" => self.branch_for(backup.branch, &backup.commit).await?,
             // The branch here has its own commits, which must not move.
             "push" => {
                 let name = format!("{}-from-remote", backup.branch);
@@ -300,14 +201,20 @@ impl Git {
                     if backup.branch.is_empty() {
                         return self.branch_for(LOOSE.to_owned(), &backup.commit).await;
                     }
+                    let known = format!("refs/heads/{}", backup.branch);
+                    if self.resolve(&known).await.is_err() {
+                        return self.branch_for(backup.branch, &backup.commit).await;
+                    }
                     return Err(EngineError::new("backup_other_branch", backup.branch));
                 }
-                self.backup("restore").await?;
+                let before = self.head().await;
                 // `--keep` stops instead of overwriting uncommitted work.
-                if let Err(error) = self.run(&["reset", "--keep", &backup.commit]).await {
-                    // Nothing moved. The wanted backup stays on top of the list.
-                    self.forget_newest_backup().await?;
-                    return Err(EngineError::new("git_would_overwrite", error.detail));
+                self.run(&["reset", "--keep", &backup.commit])
+                    .await
+                    .map_err(|error| EngineError::new("git_would_overwrite", error.detail))?;
+                // Only now: what has not worked must leave nothing in the list.
+                if let Some(before) = before {
+                    self.store_backup("restore", &current, &before).await?;
                 }
             }
         }

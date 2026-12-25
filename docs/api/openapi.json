@@ -17917,7 +17917,9 @@
      "head",
      "branch",
      "unstaged",
-     "staged"
+     "staged",
+     "unstaged_total",
+     "staged_total"
     ],
     "properties": {
      "dots": {
@@ -18025,6 +18027,14 @@
         }
        }
       }
+     },
+     "unstaged_total": {
+      "type": "integer",
+      "description": "All of them; the list has the first 200"
+     },
+     "staged_total": {
+      "type": "integer",
+      "description": "All of them; the list has the first 200"
      }
     }
    },
@@ -18035,6 +18045,8 @@
      "before",
      "after",
      "files",
+     "files_total",
+     "deleted_total",
      "conflicts",
      "fails",
      "unknown",
@@ -18067,6 +18079,14 @@
        }
       },
       "description": "Files in the folder that will be different"
+     },
+     "files_total": {
+      "type": "integer",
+      "description": "All of them; the list has the first 200"
+     },
+     "deleted_total": {
+      "type": "integer",
+      "description": "How many of all are deleted"
      },
      "conflicts": {
       "type": "array",

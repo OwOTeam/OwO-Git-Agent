@@ -1228,6 +1228,7 @@
   "backup.before_push": "Replaced on the remote:",
   "backup.before_task": "Before an agent changed",
   "backup.restore_push": "The replaced commits come back as a new branch called “{{branch}}-from-remote”, with a number if that name is taken. {{branch}} stays as it is.",
+  "backup.restore_delete": "These commits come back as the branch “{{branch}}”, with a number if that name is taken. Nothing else changes.",
   "backup.restore_switch": "These commits come back as a new branch called “recovered”, with a number if that name is taken. Nothing else changes.",
   "file.views": "View",
   "file.history": "History of this file",

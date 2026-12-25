@@ -16,6 +16,7 @@ mod ignore;
 mod inner;
 mod inspect;
 mod integrate;
+mod keep;
 mod leaks;
 mod past;
 mod rehearse;

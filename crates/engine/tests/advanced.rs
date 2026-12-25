@@ -382,3 +382,17 @@ async fn a_backup_that_cannot_be_restored_yet_stays_on_top() {
     git.restore_backup(&backup.id).await.unwrap();
     assert_eq!(repo.head(), old);
 }
+
+/// Without a commit there is nothing to save first, so nothing may be removed
+/// from the list either when it does not work.
+#[tokio::test]
+async fn a_failed_restore_never_removes_a_backup_of_the_user() {
+    let repo = TestRepo::diverged();
+    let git = repo.engine();
+    git.reset("HEAD~1", ResetMode::Hard).await.unwrap();
+    let before = git.backups().await.unwrap();
+    repo.git(&["update-ref", "-d", "refs/heads/topic"]);
+    repo.write("other.txt", "in the way\n");
+    let done = git.restore_backup(&before[0].id).await;
+    assert_eq!(git.backups().await.unwrap(), before, "{done:?}");
+}

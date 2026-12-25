@@ -60,15 +60,22 @@ export interface HistoryPicture {
   pointers: { name: string; commit: string }[];
   head: string | null;
   branch: string | null;
+  /** The first 200 at most. */
   unstaged: TouchedFile[];
   staged: TouchedFile[];
+  /** All of them. 0 in previews that an older version has kept. */
+  unstaged_total: number;
+  staged_total: number;
 }
 
 /** What a Git command will do, seen before it happens. */
 export interface Rehearsal {
   before: HistoryPicture;
   after: HistoryPicture;
+  /** The first 200 at most. */
   files: TouchedFile[];
+  files_total: number;
+  deleted_total: number;
   conflicts: string[];
   fails: string | null;
   unknown: 'starts_programs' | 'too_large' | 'unfamiliar' | 'elsewhere' | null;

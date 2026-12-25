@@ -2,6 +2,7 @@
 //! Only the words of the command are read.
 
 mod lists;
+mod moves;
 mod options;
 mod shell;
 
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::trial;
 
 use lists::{ALONE, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, TAG_LISTS, WITH_VALUE};
+pub use moves::{moves, pushes_all, pushes_to, replaces};
 use options::{
     changes_branches, changes_settings, changes_tags, does_more, only_reads_patch, shows_one_name,
     takes_back,

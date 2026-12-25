@@ -1228,6 +1228,7 @@
   "backup.before_push": "Auf dem Remote ersetzt:",
   "backup.before_task": "Vor der Änderung eines Agenten an",
   "backup.restore_push": "Die ersetzten Commits kommen als neuer Branch „{{branch}}-from-remote“ zurück, mit einer Zahl, falls der Name vergeben ist. {{branch}} bleibt, wie er ist.",
+  "backup.restore_delete": "Diese Commits kommen als Branch „{{branch}}“ zurück, mit einer Zahl, falls der Name vergeben ist. Sonst ändert sich nichts.",
   "backup.restore_switch": "Diese Commits kommen als neuer Branch „recovered“ zurück, mit einer Zahl, falls der Name vergeben ist. Sonst ändert sich nichts.",
   "file.views": "Ansicht",
   "file.history": "Verlauf dieser Datei",

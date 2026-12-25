@@ -3,7 +3,7 @@ import { forwardRef } from 'react';
 import type { HistoryPicture, TouchedFile } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { layoutGraph } from '../../lib/graph';
-import { dotKeys, readNames, type Name } from '../../lib/rehearsal';
+import { dotKeys, readNames, total, type Name } from '../../lib/rehearsal';
 import { useKit } from '../../parts/kit';
 
 const ROW = 32;
@@ -37,8 +37,8 @@ export const Stage = forwardRef<HTMLDivElement, Props>(function Stage({ picture,
     <div className="stage-frame" ref={ref} role="group" aria-label={label} data-files={files || undefined}>
       {files && (
         <>
-          <Files title={t('rehearse.unstaged')} files={picture.unstaged} />
-          <Files title={t('rehearse.staged')} files={picture.staged} goes="commit" />
+          <Files title={t('rehearse.unstaged')} files={picture.unstaged} count={total(picture.unstaged_total, picture.unstaged)} />
+          <Files title={t('rehearse.staged')} files={picture.staged} count={total(picture.staged_total, picture.staged)} goes="commit" />
         </>
       )}
       <div className="stage-history">
@@ -101,10 +101,10 @@ export const Stage = forwardRef<HTMLDivElement, Props>(function Stage({ picture,
   );
 });
 
-function Files({ title, files, goes }: { title: string; files: TouchedFile[]; goes?: string }) {
+function Files({ title, files, count, goes }: { title: string; files: TouchedFile[]; count: number; goes?: string }) {
   const { t } = useI18n();
   const { names } = useKit();
-  const rest = files.length - MOST_FILES;
+  const rest = count - Math.min(files.length, MOST_FILES);
   return (
     <div className="stage-files">
       <h4>{title}</h4>

@@ -135,9 +135,12 @@ async fn counts_all_files_that_get_lost() {
         repo.write(&format!("bulk/{at}.txt"), "x\n");
     }
     let shown = rehearse(&repo, &["add", "."]).await;
-    assert_eq!(shown.after.staged.len(), 300);
+    assert_eq!(shown.after.staged_total, 300);
     let shown = rehearse(&repo, &["clean", "-fd"]).await;
-    assert_eq!(shown.files.len(), 300);
+    assert_eq!((shown.files_total, shown.deleted_total), (300, 300));
+    // It is kept with the task and read every second, so the lists stay short.
+    let lists = [&shown.files, &shown.before.unstaged, &shown.after.unstaged];
+    assert!(lists.iter().all(|list| list.len() <= 200));
 }
 
 #[tokio::test]

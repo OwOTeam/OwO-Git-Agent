@@ -4,7 +4,7 @@ import type { Rehearsal } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isMoving } from '../../lib/appearance';
 import { places, play, type Places } from '../../lib/flip';
-import { isStill, outcome } from '../../lib/rehearsal';
+import { isStill, onlyRemote, outcome, total } from '../../lib/rehearsal';
 import { useKit } from '../../parts/kit';
 import { Stage } from './Stage';
 import './rehearsal.css';
@@ -20,7 +20,7 @@ interface FactsProps {
   rehearsal: Rehearsal;
   /** Leaves out that nothing changes, because not everything can be drawn. */
   quiet?: boolean;
-  /** A fetch only sees what others have replaced, and keeps nothing. */
+  /** A fetch sees what others have replaced on the remote, and keeps nothing of that. */
   fetches?: boolean;
 }
 
@@ -30,11 +30,15 @@ export function Facts({ rehearsal, quiet = false, fetches = false }: FactsProps)
   const { Note, names } = useKit();
   const { conflicts, fails, unknown, files, after } = rehearsal;
   const { gone, unstashed } = useMemo(() => outcome(rehearsal), [rehearsal]);
-  const deleted = files.filter((file) => file.kind === 'D').length;
+  const count = total(rehearsal.files_total, files);
+  const deleted = total(rehearsal.deleted_total, files.filter((file) => file.kind === 'D'));
+  const there = fetches ? onlyRemote(rehearsal, gone).length : 0;
+  const here = gone.length - there;
   const facts = [
-    files.length > 0 && t('rehearse.files', { count: files.length }),
+    count > 0 && t('rehearse.files', { count }),
     deleted > 0 && t('rehearse.deleted', { count: deleted }),
-    gone.length > 0 && t(fetches ? 'rehearse.gone_there' : 'rehearse.gone', { count: gone.length }),
+    here > 0 && t('rehearse.gone', { count: here }),
+    there > 0 && t('rehearse.gone_there', { count: there }),
     unstashed && t('rehearse.stash_gone'),
     !quiet && !unknown && !fails && !files.length && !gone.length && isStill(rehearsal) && t('rehearse.nothing'),
   ].filter(Boolean);

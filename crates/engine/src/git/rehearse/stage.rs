@@ -51,10 +51,10 @@ impl Git {
         Ok(Rehearsal {
             before,
             after,
-            files,
             conflicts: conflicts.into_iter().map(|one| one.path).collect(),
             ..Rehearsal::default()
-        })
+        }
+        .with_files(&files))
     }
 
     /// Nothing changes, or nobody can say what does.

@@ -29,6 +29,23 @@ export function outcome({ before, after }: Rehearsal): Outcome {
   };
 }
 
+/** Commits out of `gone` that no branch here has led to. For those, nothing is kept. */
+export function onlyRemote({ before }: Rehearsal, gone: string[]): string[] {
+  const parents = new Map(before.dots.map((dot) => [dot.id, dot.parents]));
+  const next = before.pointers.filter(({ name }) => name.startsWith('refs/heads/')).map(({ commit }) => commit);
+  const here = new Set<string>();
+  while (next.length) {
+    const id = next.pop()!;
+    if (here.has(id)) continue;
+    here.add(id);
+    next.push(...(parents.get(id) ?? []));
+  }
+  return gone.filter((id) => !here.has(id));
+}
+
+/** How many files there are. Previews of older versions have only the list. */
+export const total = (count: number, files: unknown[]) => Math.max(count, files.length);
+
 /**
  * The name under which a commit is followed from one picture to the other. A
  * new version takes the name of the old one, unless both are there.

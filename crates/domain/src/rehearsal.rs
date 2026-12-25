@@ -71,17 +71,33 @@ pub struct Picture {
     pub pointers: Vec<Pointer>,
     pub head: Option<String>,
     pub branch: Option<String>,
+    /// The first ones, see `LISTED_FILES`.
     pub unstaged: Vec<Touched>,
     pub staged: Vec<Touched>,
+    /// All of them. Older previews were kept without a number.
+    #[serde(default)]
+    pub unstaged_total: usize,
+    #[serde(default)]
+    pub staged_total: usize,
 }
+
+/// A preview is kept with the task and read again every second, so it lists no
+/// more files than anybody looks at.
+pub const LISTED_FILES: usize = 200;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rehearsal {
     pub before: Picture,
     pub after: Picture,
-    /// Files in the folder that will be different: a letter and the path.
+    /// Files in the folder that will be different: a letter and the path. The
+    /// first ones, see `LISTED_FILES`.
     pub files: Vec<Touched>,
+    /// All of them, and how many of those are deleted.
+    #[serde(default)]
+    pub files_total: usize,
+    #[serde(default)]
+    pub deleted_total: usize,
     /// Files that will be in conflict. Git then stops halfway.
     pub conflicts: Vec<String>,
     /// Why the command will fail, in the words of Git.
@@ -182,11 +198,28 @@ pub fn draw(before: &Moment, after: &Moment, commits: &[Commit]) -> (Picture, Pi
                 .collect(),
             head: moment.head.clone(),
             branch: moment.branch.clone(),
-            unstaged: moment.unstaged.clone(),
-            staged: moment.staged.clone(),
+            unstaged: first(&moment.unstaged),
+            staged: first(&moment.staged),
+            unstaged_total: moment.unstaged.len(),
+            staged_total: moment.staged.len(),
         }
     };
     (picture(before, &old, false), picture(after, &new, true))
+}
+
+fn first(files: &[Touched]) -> Vec<Touched> {
+    files.iter().take(LISTED_FILES).cloned().collect()
+}
+
+impl Rehearsal {
+    pub fn with_files(self, files: &[Touched]) -> Rehearsal {
+        Rehearsal {
+            files: first(files),
+            files_total: files.len(),
+            deleted_total: files.iter().filter(|file| file.kind == 'D').count(),
+            ..self
+        }
+    }
 }
 
 /// A new version keeps its author and the time it was written.

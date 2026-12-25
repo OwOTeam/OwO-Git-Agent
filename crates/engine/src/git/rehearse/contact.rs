@@ -1,6 +1,7 @@
 //! Commands that talk to a remote. Git can tell what they would do.
 
 use owo_git_domain::failure::classify;
+use owo_git_domain::git_command::pushes_to;
 use owo_git_domain::rehearsal::{Moment, Pointer, Rehearsal};
 
 use crate::error::{EngineError, Result};
@@ -37,7 +38,7 @@ impl Git {
         let output = self.execute(&args, None, &[], Network::Foreground).await?;
         let told = String::from_utf8_lossy(&output.stdout);
         let fails = (!output.status.success()).then(|| refusal(&failure(&output), &told));
-        let after = self.pushed(before, &told);
+        let after = self.pushed(before, &told, pushes_to(rest)).await;
         Ok((after, told.into_owned(), fails))
     }
 
@@ -124,7 +125,7 @@ impl Git {
     }
 
     /// Reads lines such as `*\trefs/heads/a:refs/heads/a\t[new branch]`.
-    fn pushed(&self, before: &Moment, told: &str) -> Moment {
+    async fn pushed(&self, before: &Moment, told: &str, remote: Option<&str>) -> Moment {
         let mut after = before.clone();
         let find = |name: &str| {
             let mut pointers = before.pointers.iter();
@@ -141,16 +142,27 @@ impl Git {
             let Some(branch) = to.strip_prefix("refs/heads/") else {
                 continue;
             };
-            let ending = format!("/{branch}");
-            let known = after
-                .pointers
-                .iter()
-                .find(|p| p.name.starts_with("refs/remotes/") && p.name.ends_with(&ending))
-                .map(|p| p.name.clone());
-            let name = known.unwrap_or_else(|| format!("refs/remotes/origin/{branch}"));
+            let commit = match find(from) {
+                // Such as `HEAD` or the number of a commit.
+                None if flag != "-" => match self.resolve(from).await {
+                    Ok(commit) => Some(commit),
+                    Err(_) => continue,
+                },
+                commit => commit,
+            };
+            let is_it = |name: &str| {
+                let place = name.strip_prefix("refs/remotes/");
+                let place = place.and_then(|place| place.split_once('/'));
+                place.is_some_and(|(_, name)| name == branch)
+            };
+            let known = after.pointers.iter().find(|p| is_it(&p.name));
+            let name = match (remote, known) {
+                (None, Some(known)) => known.name.clone(),
+                (remote, _) => format!("refs/remotes/{}/{branch}", remote.unwrap_or("origin")),
+            };
             after.pointers.retain(|p| p.name != name);
             if flag != "-"
-                && let Some(commit) = find(from)
+                && let Some(commit) = commit
             {
                 after.pointers.push(Pointer { name, commit });
             }
