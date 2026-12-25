@@ -88,7 +88,7 @@ impl Workspace {
                 other => return other,
             }
         } else if let Err(error) = git.spares_ignored(&wish).await {
-            let why = error.what_is_kept().unwrap_or_default();
+            let why = error.what_is_kept().unwrap_or_else(|| error.to_string());
             return Ok(Verdict::No(why.into()));
         }
         if here {
