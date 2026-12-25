@@ -208,3 +208,51 @@ fn refuses_names_and_folders_that_lead_elsewhere() {
         assert!(!is_plain(odd), "{odd:?}");
     }
 }
+
+#[test]
+fn a_new_submodule_stays_inside_the_project() {
+    let folder = |typed: &str| folder_for(typed);
+    for (typed, wanted) in [
+        ("libs/icons", "libs/icons"),
+        (" ./libs//图 标/ ", "libs/图 标"),
+        ("a.b", "a.b"),
+        ("gitlab", "gitlab"),
+    ] {
+        assert_eq!(folder(typed).as_deref(), Some(wanted), "{typed}");
+    }
+    for typed in [
+        "",
+        " ",
+        ".",
+        "./",
+        "..",
+        "../x",
+        "a/../b",
+        "/x",
+        "-x",
+        "C:/x",
+        "a\\b",
+        ".git",
+        ".GIT/x",
+        "a/.git",
+        ".git. /x",
+        "git~1/x",
+        ".g\u{200c}it/x",
+        "a\nb",
+    ] {
+        assert_eq!(folder(typed), None, "{typed:?}");
+        // The same goes for what is written in the project.
+        assert!(
+            !is_place(typed) || matches!(typed, " " | "." | "./" | "C:/x" | "a\\b"),
+            "{typed:?}"
+        );
+    }
+}
+
+#[test]
+fn reads_the_branch_to_follow() {
+    let output = b"submodule.a.path\na\0submodule.a.branch\n.\0submodule.b.path\nb\0";
+    let all = parse_declared(output);
+    assert_eq!(all[0].branch.as_deref(), Some("."));
+    assert_eq!(all[1].branch, None);
+}

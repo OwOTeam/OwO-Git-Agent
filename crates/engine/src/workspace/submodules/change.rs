@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use owo_git_domain::submodule::Standing;
+use owo_git_domain::submodule::{Problem, Standing};
 use serde::{Deserialize, Serialize};
 
 use super::view::{Look, look_at};
@@ -111,7 +111,7 @@ impl Workspace {
         let _own_guard = self.lock_changes_in(&folder).await;
         is_free(&look)?;
         let kept = match own_of(&look, &folder) {
-            Some(own) => keep_lonely(&own, wanted).await?,
+            Some(own) => keep_lonely(&own, &wanted.path, &wanted.commit).await?,
             None => false,
         };
         git.open_noted(&wanted.path).await?;
@@ -140,7 +140,7 @@ impl Workspace {
 }
 
 /// The submodule itself, if it is on this computer.
-fn own_of(look: &Look, folder: &Path) -> Option<Git> {
+pub(super) fn own_of(look: &Look, folder: &Path) -> Option<Git> {
     match &look.home {
         Home::Open => Some(Git::new(folder)),
         Home::Stored(place) => Some(Git::new(place)),
@@ -171,12 +171,15 @@ fn agreed(look: &Look, wanted: &Wanted) -> Result<Option<String>> {
     Ok(look.used.clone())
 }
 
-fn is_free(look: &Look) -> Result<()> {
+pub(super) fn refused(problem: Problem) -> EngineError {
+    let name = serde_json::to_value(problem).unwrap_or_default();
+    EngineError::new("submodule_refused", name.as_str().unwrap_or_default())
+}
+
+pub(super) fn is_free(look: &Look) -> Result<()> {
     let view = &look.view;
     if let Some(problem) = view.problem {
-        let name = serde_json::to_value(problem).unwrap_or_default();
-        let name = name.as_str().unwrap_or_default();
-        return Err(EngineError::new("submodule_refused", name));
+        return Err(refused(problem));
     }
     if view.standing == Standing::Conflict {
         return Err(EngineError::code("conflicts_left"));
@@ -191,20 +194,20 @@ fn is_free(look: &Look) -> Result<()> {
     Ok(())
 }
 
-/// The noted commit opens without a branch. Whatever is open now and on no
+/// `commit` opens without a branch. Whatever is open now and on no
 /// branch would only be in the log of Git afterwards.
-async fn keep_lonely(own: &Git, wanted: &Wanted) -> Result<bool> {
+pub(super) async fn keep_lonely(own: &Git, path: &str, commit: &str) -> Result<bool> {
     let Some(open) = own.head().await else {
         return Ok(false);
     };
     let covered = matches!(
-        own.standing(&wanted.commit, &open).await?,
+        own.standing(commit, &open).await?,
         Standing::Same | Standing::Older { .. }
     );
     if covered || own.only_at(&open, 1).await?.is_empty() {
         return Ok(false);
     }
-    let name = wanted.path.rsplit('/').next().unwrap_or(&wanted.path);
+    let name = path.rsplit('/').next().unwrap_or(path);
     own.keep_commits(name, &open).await?;
     Ok(true)
 }

@@ -43,9 +43,20 @@ export function StepView({ project, step, task }: Props) {
       {walk.error && <Problem error={walk.error} onRetry={walk.reload} />}
       {walk.loading && !walk.data && <Loading />}
       {walk.data?.standing.is === 'unknown' && <Note>{t('submodules.step_unknown')}</Note>}
-      {walk.data && <Commits title={t('submodules.step_more')} commits={walk.data.more} all={count(walk.data).more} />}
-      {walk.data && <Commits title={t('submodules.step_less')} commits={walk.data.gone} all={count(walk.data).gone} />}
+      {walk.data && <Between walk={walk.data} />}
     </div>
+  );
+}
+
+/** The commits that come along, and the ones that are left behind. */
+export function Between({ walk }: { walk: Walk }) {
+  const { t } = useI18n();
+  const all = count(walk);
+  return (
+    <>
+      <Commits title={t('submodules.step_more')} commits={walk.more} all={all.more} />
+      <Commits title={t('submodules.step_less')} commits={walk.gone} all={all.gone} />
+    </>
   );
 }
 
@@ -55,7 +66,7 @@ function count({ standing }: Walk) {
   return standing.is === 'apart' ? { more: standing.extra, gone: standing.missing } : { more: 0, gone: 0 };
 }
 
-function title(walk: Walk, t: ReturnType<typeof useI18n>['t']) {
+export function title(walk: Walk, t: ReturnType<typeof useI18n>['t']) {
   const { more, gone } = count(walk);
   if (more && gone) return t('submodules.step_apart', { more, gone });
   if (more) return t('submodules.step_forward', { count: more });

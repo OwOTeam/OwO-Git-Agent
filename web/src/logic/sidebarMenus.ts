@@ -148,9 +148,9 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
     },
     { label: t('project.move'), icon: ListTree, run: () => void move(project) },
     manage(project),
-    ...(summaries.get(project.id)?.submodules
-      ? [{ label: t('submodules.title'), icon: Boxes, run: () => tools.open({ kind: 'submodules', project }) }]
-      : []),
+    summaries.get(project.id)?.submodules
+      ? { label: t('submodules.title'), icon: Boxes, run: () => tools.open({ kind: 'submodules', project }) }
+      : { label: t('submodules.add'), icon: Boxes, run: () => tools.open({ kind: 'new_submodule', project }) },
     { label: t('storage.title'), icon: ChartPie, run: () => tools.open({ kind: 'storage', project }) },
     { label: t('leaks.title'), icon: KeyRound, run: () => tools.open({ kind: 'leaks', project }) },
     { label: t('ignore.title'), icon: EyeOff, run: () => tools.open({ kind: 'ignore', project }) },

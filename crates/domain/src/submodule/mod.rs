@@ -10,6 +10,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::git_folder::leads_there;
+
 pub use address::{Address, PROTOCOLS, is_same, read_address, resolve};
 
 /// One entry of `.gitmodules`.
@@ -18,6 +20,8 @@ pub struct Declared {
     pub name: String,
     pub path: String,
     pub url: Option<String>,
+    /// What to follow on the server. A dot stands for the branch of the project.
+    pub branch: Option<String>,
 }
 
 /// One entry of the index. In a conflict there is no single commit.
@@ -47,6 +51,8 @@ pub enum Problem {
     Odd,
     /// Something else is in its folder.
     Taken,
+    /// Everybody who gets the project could read it.
+    Password,
 }
 
 /// Where a submodule is, compared with the commit that the project notes.
@@ -114,6 +120,7 @@ pub fn parse_declared(output: &[u8]) -> Vec<Declared> {
         match field {
             "path" => all[at].path = value.to_owned(),
             "url" => all[at].url = Some(value.to_owned()),
+            "branch" => all[at].branch = Some(value.to_owned()),
             _ => {}
         }
     }
@@ -264,4 +271,23 @@ pub fn is_plain(text: &str) -> bool {
     let climbs = text.split(['/', '\\']).any(|part| part == "..");
     let odd = text.starts_with(['-', '/', '\\']) || text.contains(char::is_control);
     !text.is_empty() && !climbs && !odd
+}
+
+/// Whether a submodule can be there. Nothing belongs into the folder in which
+/// Git keeps its own files, whatever a system calls it.
+pub fn is_place(path: &str) -> bool {
+    is_plain(path) && !leads_there(path)
+}
+
+/// The folder that a user means for a new submodule, the way Git writes it.
+/// `None` if it cannot be one inside the project.
+pub fn folder_for(typed: &str) -> Option<String> {
+    let typed = typed.trim();
+    if !is_plain(typed) {
+        return None;
+    }
+    let parts = typed.split('/').filter(|part| !matches!(*part, "" | "."));
+    let parts: Vec<&str> = parts.collect();
+    let odd = |part: &&str| part.contains([':', '\\']) || leads_there(part);
+    (!parts.is_empty() && !parts.iter().any(odd)).then(|| parts.join("/"))
 }

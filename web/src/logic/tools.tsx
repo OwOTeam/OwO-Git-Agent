@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { Before, Screening } from '../api/secrets';
+import type { Submodule } from '../api/submodules';
 import type { TreeStart } from '../api/trees';
 import type { CardSource, Project } from '../api/types';
 
@@ -20,6 +21,10 @@ export type Tool =
   | { kind: 'submodules'; project: Project }
   /** Brings them to the noted commits. `paths` is null for all that are elsewhere, `back` leads to the list afterwards. */
   | { kind: 'update_submodules'; project: Project; paths: string[] | null; back?: boolean }
+  /** Downloads another repository into this one. `back` leads to the list afterwards. */
+  | { kind: 'new_submodule'; project: Project; back?: boolean }
+  /** Another address for one of them, or the newest commits on its server. */
+  | { kind: 'submodule_address' | 'newest_submodule'; project: Project; one: Submodule }
   /** The rules for ignored files. */
   | { kind: 'ignore'; project: Project }
   /** Adds a rule for a new file. */

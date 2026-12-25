@@ -173,6 +173,36 @@ pub(super) const CODES: &[Code] = &[
         "Submodules in the folder of the task have commits or files that are nowhere else",
     ),
     code(
+        20_842,
+        "submodule_place_taken",
+        "Something else is in the place of the new submodule",
+    ),
+    code(
+        20_843,
+        "submodule_place_ignored",
+        "Git ignores the place of the new submodule",
+    ),
+    code(
+        20_844,
+        "submodule_branch_missing",
+        "The server of the submodule does not have this branch",
+    ),
+    code(
+        20_845,
+        "submodule_empty",
+        "The repository has no commits yet",
+    ),
+    code(
+        20_846,
+        "submodule_file_changed",
+        ".gitmodules has changes that are not staged",
+    ),
+    code(
+        20_847,
+        "submodule_holds_repositories",
+        "There is other work in the folder of the submodule",
+    ),
+    code(
         20_950,
         "queue_gone",
         "The command is not in the queue any more",

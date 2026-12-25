@@ -131,6 +131,7 @@
 | FR-101 | 管理同一个仓库的其他工作目录（worktree）：列出、新建、切换过去、锁定、删除、清理不在了的 | `domain/worktree.rs`、`git/worktree.rs`、`workspace/trees`、`workspace/locks.rs`、`api/trees.rs`、`logic/trees.tsx`、`features/trees` | `domain/worktree.rs`、`tests/trees.rs`、`tests/trees_ending.rs`、`trees.spec` |
 | FR-102 | 看见子模块在哪个提交、该在哪个提交，下载和更新到项目记录的提交；提交时不会误退 | `domain/submodule`、`git/submodule.rs`、`workspace/submodules`、`api/submodules.rs`、`logic/submodules.ts`、`features/submodules` | `domain/submodule`、`tests/submodules.rs`、`tests/submodule_addresses.rs`、`tests/submodule_commits.rs`、`submodules.test`、`submodules.spec` |
 | FR-103 | 看清子模块变了什么：历史、改动和预演里写明从哪个提交到哪个提交；推送前和任务结束前，说明子模块里有哪些内容还没推送 | `domain/submodule`、`git/submodule_commits.rs`、`git/rehearse/stage.rs`、`workspace/submodules/walk.rs`、`workspace/tasks/result.rs`、`features/submodules/StepView.tsx`、`features/rehearsal/SubmoduleFacts.tsx` | `domain/submodule`、`domain/diff`、`tests/submodule_steps.rs`、`tests/inner_repositories.rs`、`tests/trees_ending.rs`、`submodule-steps.spec` |
+| FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交。都停在“已暂存”，由用户提交 | `domain/submodule`、`git/submodule_edit.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`logic/submoduleEdits.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`submodules.test`、`submodule-edits.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1152,6 +1153,23 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **随文件夹一起丢掉的内容**（`submodule_losses`）：worktree 里子模块的历史存在它自己的 `modules/` 里，删除文件夹时一起删掉。算进去的有没推送的提交（所有分支、储藏和现在停着的）和没提交的文件。子模块的文件夹已经删了、历史还在的，也查。
   - 任务的采用：停下，请用户先在里面推送，不能跳过，否则分支会指着一个谁也没有的提交。撤回和删除工作目录：列出来，同意后才删。同意的是看过的数量，后来变多了就重新问。
 
+### 5.68 增减子模块（FR-104）
+
+四件事都会改 `.gitmodules` 或记录的提交，做完停在“已暂存”，由用户提交。`.gitmodules` 里有没暂存的改动时先停下（`submodule_file_changed`）：Git 只能整个文件一起暂存，会把用户的改动悄悄带上。
+
+- **先看地址，再联网**：输入时就换算出最后会联系的地址（`offer_address`），规则和 5.66 一样，不联网。开始时把看到的地址发回来，对不上就返回 `git_state_changed`。带密码或令牌的地址不收，因为它会写进项目，谁都看得到；也因此这个接口用 `POST`，地址不进请求的网址。
+- **添加**分成两段，不直接用 `git submodule add <地址>`：它联网的时候一直占着暂存区，失败以后还会留下一半。
+  - 先 `git clone` 到那个文件夹，只占联网的锁；再拿改动的锁，用 `submodule add --name` 登记这个现成的仓库，并用 `absorbgitdirs` 把历史移到 `.git/modules`。
+  - 文件夹必须是空的或者不存在，Git 不认识它，也不忽略它，中间不能经过符号链接。失败就把刚下载的删掉，什么都不留。
+  - 名称和文件夹一样。`.git/modules` 里已经有同名的历史时加上 `-2`：那是移除过的，可能是另一个仓库。
+  - 空仓库没有提交可以记录，所以不能加。`--branch` 也接受标签名，所以下载后再核对一次停在哪个分支。
+- **移除**：先列出会失去什么（`Parting`），默认停在“取消”。没提交的改动和不在分支里的提交先进子模块自己的备份；忽略的文件找不回来，列出名字。历史留在 `.git/modules`，撤销移除以后不联网就能恢复。文件夹里还有别的仓库，或者里层的子模块有没提交的内容时不给移除，因为哪个备份都没有它们。
+  - `git rm` 会漏掉名称里带 `[1]` 这类符号的条目，所以 `.gitmodules` 和 `.git/config` 里的那一段由程序自己再删一次。最后一个也移除了，就连空的 `.gitmodules` 一起删。
+- **改地址**：新旧并排显示，写进 `.gitmodules`。不联网，停在哪个提交也不变。已经下载过的，自己这边马上换用新地址，因为用户刚刚同意过；别人会按 5.66 重新问。
+- **换到最新的**：先写明会联系谁，用户点了才获取，然后列出多了和少了哪些提交，再同意一次才切过去。看哪个分支由 `.gitmodules` 的 `branch` 决定，`.` 表示和主项目同名，没写就问服务器的默认分支。
+  - 切过去以后马上把新提交暂存（`update-index --cacheinfo`，`ignore = all` 也挡不住）。不暂存的话，提醒条会说它和记录的不一致，劝用户退回去。
+  - 里面有没提交的改动、或者地址有变化还没同意时，不显示这个按钮。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -1296,7 +1314,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 费用只是估算：价格写在程序里，服务商改价后要更新程序或自己填写；不知道中国节假日，所以 DeepSeek 在节假日会算贵；中途停止的请求通常没有用量。安装这个版本之前的请求没有记录。
 - 单个文件的差异最多显示 6000 行，没有行内差异。
 - 差异只含改动附近的几行，从多行注释或多行文字中间开始时，前几行的颜色可能不对。没写语言、也没有明显特征的代码块按原样显示。
-- 子模块只能查看、下载和更新到记录的提交：不能添加、移除、改地址，也不能在程序里打开它。推送前会提醒子模块里没推送的提交，但只按本机记得的远程分支判断，而且要用户自己去推送。里面还有子模块时，那一层要用命令行。整理提交时不能拆分一个提交，也不能改动已经推送的提交。
+- 子模块还不能在程序里当成项目打开，要在里面提交和推送得用别的窗口或命令行。推送前会提醒子模块里没推送的提交，但只按本机记得的远程分支判断，而且要用户自己去推送。里面还有子模块时，那一层要用命令行。整理提交时不能拆分一个提交，也不能改动已经推送的提交。
 - 工作目录（worktree）不能在程序里移动，也不能给忽略的文件（例如 `.env`）自动做副本。
 - 就地编辑没有补全，适合改几行，不代替编辑器。
 - 自己的窗口在 Windows 和 macOS 上只由 CI 打包和安装，还没有人打开用过，也没有签名。没有签名时，macOS 不显示系统通知。

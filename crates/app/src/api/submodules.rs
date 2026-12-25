@@ -2,11 +2,16 @@
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::routing::{get, post};
-use owo_git_engine::workspace::{SubmoduleView, Turn, Updated, Walk, Wanted, Way};
+use axum::routing::{get, post, put};
+use owo_git_engine::workspace::{
+    Advance, NewAddress, NewSubmodule, Newest, Offer, Parting, SubmoduleView, Turn, Updated, Walk,
+    Wanted, Way,
+};
 use serde::Deserialize;
+use serde_json::{Value, json};
 
-use super::{App, Json, Reply, reply};
+use super::forecast::Seen;
+use super::{App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -14,6 +19,13 @@ pub fn routes() -> Router<App> {
         .route("/projects/{id}/submodules/update", post(update))
         .route("/projects/{id}/submodules/turns", get(turns))
         .route("/projects/{id}/submodules/commits", get(commits))
+        .route("/projects/{id}/submodules/add", post(add))
+        .route("/projects/{id}/submodules/address", put(redirect))
+        .route("/projects/{id}/submodules/address/look", post(offer))
+        .route("/projects/{id}/submodules/newest", post(newest))
+        .route("/projects/{id}/submodules/advance", post(advance))
+        .route("/projects/{id}/submodules/farewell", get(farewell))
+        .route("/projects/{id}/submodules/remove", post(remove))
 }
 
 async fn list(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<SubmoduleView>> {
@@ -50,4 +62,95 @@ async fn commits(
     Query(way): Query<Way>,
 ) -> Reply<Walk> {
     reply(app.workspace.submodule_walk(&id, &way).await?)
+}
+
+async fn add(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(new): Json<NewSubmodule>,
+) -> Reply<Value> {
+    let path = app.workspace.add_submodule(&id, &new).await?;
+    reply(json!({ "path": path }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Typed {
+    url: String,
+    /// For a submodule that is there already.
+    #[serde(default)]
+    path: Option<String>,
+}
+
+/// Where an address leads. Contacts nobody. It can hold a password by mistake,
+/// so it does not belong into the address of a request.
+async fn offer(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(typed): Json<Typed>,
+) -> Reply<Offer> {
+    let path = typed.path.as_deref();
+    reply(app.workspace.offer_address(&id, &typed.url, path).await?)
+}
+
+async fn redirect(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(new): Json<NewAddress>,
+) -> Done {
+    app.workspace.change_address(&id, &new).await?;
+    DONE
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Asked {
+    path: String,
+    /// The server that the user has seen.
+    url: String,
+}
+
+async fn newest(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(asked): Json<Asked>,
+) -> Reply<Newest> {
+    let newest = app.workspace.newest_of(&id, &asked.path, &asked.url);
+    reply(newest.await?)
+}
+
+async fn advance(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(wanted): Json<Advance>,
+) -> Reply<Value> {
+    let kept = app.workspace.advance_submodule(&id, &wanted).await?;
+    reply(json!({ "kept": kept }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct One {
+    path: String,
+}
+
+/// What would be gone. Changes nothing.
+async fn farewell(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(one): Query<One>,
+) -> Reply<Parting> {
+    reply(app.workspace.before_dropping(&id, &one.path).await?)
+}
+
+async fn remove(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    seen: Seen,
+    Json(one): Json<One>,
+) -> Done {
+    app.workspace
+        .drop_submodule(&id, &one.path, seen.state())
+        .await?;
+    DONE
 }

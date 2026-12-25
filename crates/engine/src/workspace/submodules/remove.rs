@@ -1,0 +1,115 @@
+//! Takes a submodule out of a project. Its history stays in `.git/modules`, so
+//! only what is not committed has to go into a backup.
+
+use std::collections::BTreeSet;
+
+use owo_git_domain::submodule::{Problem, Standing};
+use serde::Serialize;
+
+use super::change::refused;
+use super::view::{Look, look_at};
+use crate::error::{EngineError, Result};
+use crate::git::{Git, Home};
+use crate::workspace::Workspace;
+
+/// Names of ignored files that are shown before a folder is deleted.
+const MOST_NAMES: usize = 200;
+
+/// What goes away together with a submodule.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Parting {
+    /// The state it was made from.
+    pub seen: String,
+    /// Files with changes. Kept in a backup, in the history of the submodule.
+    pub changes: Vec<String>,
+    /// Not kept: Git does not know them.
+    pub ignored: Vec<String>,
+    pub more_ignored: bool,
+    /// Commits that no server has. They stay on this computer.
+    pub unpushed: u32,
+}
+
+impl Workspace {
+    /// What would be gone. Changes nothing.
+    pub async fn before_dropping(&self, id: &str, path: &str) -> Result<Parting> {
+        let git = self.git(id)?;
+        let look = look_at(&git, path).await?;
+        part(&git, &look).await
+    }
+
+    /// Deletes the folder and stages that. The user commits it.
+    pub async fn drop_submodule(&self, id: &str, path: &str, seen: Option<&str>) -> Result<()> {
+        let (git, _guard) = self.git_exclusive(id).await?;
+        git.submodule_file_is_free().await?;
+        let look = look_at(&git, path).await?;
+        let folder = git.path().join(path);
+        let _own_guard = self.lock_changes_in(&folder).await;
+        let parting = part(&git, &look).await?;
+        if seen.is_some_and(|seen| seen != parting.seen) {
+            return Err(EngineError::code("git_state_changed"));
+        }
+        if look.home == Home::Open {
+            let own = Git::new(&folder);
+            if let Some(open) = own.head().await {
+                if !own.only_at(&open, 1).await?.is_empty() {
+                    let name = path.rsplit('/').next().unwrap_or(path);
+                    own.keep_commits(name, &open).await?;
+                }
+                if !parting.changes.is_empty() {
+                    own.keep_for_later().await?;
+                }
+            }
+        }
+        git.drop_submodule(&look.name, path).await
+    }
+}
+
+async fn part(git: &Git, look: &Look) -> Result<Parting> {
+    let view = &look.view;
+    if view.standing == Standing::Conflict {
+        return Err(EngineError::code("conflicts_left"));
+    }
+    if view.operation.is_some() {
+        return Err(EngineError::code("operation_running"));
+    }
+    // Git would delete files that do not belong to it.
+    if look.home == Home::Taken {
+        return Err(EngineError::new("submodule_place_taken", &view.path));
+    }
+    // Its history has no place to stay.
+    if look.name.is_empty() && look.home != Home::Nowhere {
+        return Err(refused(view.problem.unwrap_or(Problem::NoAddress)));
+    }
+    let seen = git.state().await?;
+    if look.home != Home::Open {
+        return Ok(Parting {
+            seen,
+            changes: Vec::new(),
+            ignored: Vec::new(),
+            more_ignored: false,
+            unpushed: 0,
+        });
+    }
+    let own = Git::new(git.path().join(&view.path));
+    // No backup of the submodule has what is in these.
+    let mut others = own.repositories_inside().await?;
+    let inner = own.submodule_losses(None).await?.into_iter();
+    others.extend(inner.filter(|loss| loss.files > 0).map(|loss| loss.path));
+    if !others.is_empty() {
+        let names = others.join("\n");
+        return Err(EngineError::new("submodule_holds_repositories", names));
+    }
+    let status = own.status().await?;
+    let changes = status.staged.iter().chain(&status.unstaged);
+    let changes = changes.map(|change| change.path.clone());
+    let conflicts = status.conflicts.iter().map(|entry| entry.path.clone());
+    let changes: BTreeSet<String> = changes.chain(conflicts).collect();
+    let ignored = own.ignored(MOST_NAMES).await?;
+    Ok(Parting {
+        seen: format!("{seen}-{}", own.state().await?),
+        changes: changes.into_iter().collect(),
+        ignored: ignored.paths,
+        more_ignored: ignored.more,
+        unpushed: own.unpushed_commits().await?,
+    })
+}

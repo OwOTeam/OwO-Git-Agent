@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use owo_git_domain::status::{ChangeKind, Status};
 use owo_git_domain::submodule::{
-    Address, Declared, Noted, Problem, Standing, is_plain, is_same, read_address, resolve,
+    Address, Declared, Noted, Problem, Standing, is_place, is_plain, is_same, read_address, resolve,
 };
 use serde::Serialize;
 use tokio::sync::Semaphore;
@@ -18,7 +18,7 @@ use crate::workspace::{PARALLEL_CHECKS, Workspace};
 const MOST_NAMES: usize = 20;
 
 /// Fails with a reason that the user is told.
-type Checked<T> = std::result::Result<T, Problem>;
+pub(super) type Checked<T> = std::result::Result<T, Problem>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SubmoduleView {
@@ -33,6 +33,8 @@ pub struct SubmoduleView {
     pub address: Option<Address>,
     /// What the project says instead, if that is something else.
     pub written: Option<String>,
+    /// The same as it stands in `.gitmodules`, where it can be a relative one.
+    pub declared: Option<String>,
     /// The project names a new address, and the user has not agreed to it.
     pub offered: Option<Address>,
     /// On none of the servers that the project itself comes from.
@@ -62,7 +64,7 @@ pub(super) struct Look {
 }
 
 /// What Git knows about all of them.
-struct Facts {
+pub(super) struct Facts {
     git: Git,
     declared: Vec<Declared>,
     agreed: HashMap<String, String>,
@@ -108,7 +110,7 @@ pub(super) async fn look_at(git: &Git, path: &str) -> Result<Look> {
 }
 
 impl Facts {
-    async fn read(git: Git) -> Result<Self> {
+    pub async fn read(git: Git) -> Result<Self> {
         let remotes = git.remote_addresses().await?;
         let main = git.main_remote().await?;
         let base = remotes.iter().find(|(name, _)| *name == main);
@@ -136,7 +138,7 @@ impl Facts {
         let path = noted.path;
         let declared = self.declared(&path);
         let name = declared.map_or("", |one| one.name.as_str());
-        let home = if is_plain(&path) {
+        let home = if is_place(&path) {
             self.git.submodule_home(name, &path).await?
         } else {
             Home::Taken
@@ -183,16 +185,13 @@ impl Facts {
             None => None,
         };
         let problem = match (&declared, &home) {
-            _ if !is_plain(&path) => Some(Problem::Odd),
+            _ if !is_place(&path) => Some(Problem::Odd),
             (_, Home::Taken) => Some(Problem::Taken),
             (Err(problem), _) => Some(*problem),
             _ if contact => address.as_ref().err().copied(),
             _ => None,
         };
         let address = address.ok();
-        let hosts = self.remotes.iter().flat_map(|url| read_address(url));
-        let hosts: Vec<String> = hosts.map(|address| address.host).collect();
-        let away = |address: &Address| !hosts.is_empty() && !hosts.contains(&address.host);
         let shown = offered_address.as_ref().or(address.as_ref());
         let view = SubmoduleView {
             standing,
@@ -200,7 +199,11 @@ impl Facts {
             open: inside.open,
             branch: inside.branch,
             written: self.written(declared.ok(), shown),
-            elsewhere: shown.is_some_and(away),
+            declared: declared
+                .ok()
+                .and_then(|one| one.url.as_deref())
+                .map(shortened),
+            elsewhere: shown.is_some_and(|address| self.is_elsewhere(address)),
             offered: offered_address,
             address,
             contact,
@@ -219,6 +222,33 @@ impl Facts {
             offered: offered.filter(|_| view.offered.is_some()),
             view,
         })
+    }
+
+    /// On none of the servers that the project itself comes from.
+    pub fn is_elsewhere(&self, address: &Address) -> bool {
+        let known = self.remotes.iter().flat_map(|url| read_address(url));
+        let mut hosts = known.map(|address| address.host).peekable();
+        hosts.peek().is_some() && hosts.all(|host| host != address.host)
+    }
+
+    /// What an address of the user leads to: the complete one, and the one that
+    /// is contacted. `own` is the submodule, if it is here already.
+    pub async fn offer(&self, url: &str, own: Option<&Git>) -> Result<Checked<(String, Address)>> {
+        if owo_git_domain::remote::without_password(url).1 {
+            return Ok(Err(Problem::Password));
+        }
+        let whole = match resolve(url, self.base.as_deref()) {
+            Ok(whole) => whole,
+            Err(problem) => return Ok(Err(problem)),
+        };
+        let place = own.unwrap_or(&self.git);
+        let address = read(place, &whole, own.is_none()).await?;
+        Ok(address.map(|address| (whole, address)))
+    }
+
+    /// The branch to follow, as the project says.
+    pub fn followed(&self, path: &str) -> Option<&str> {
+        self.declared(path).ok()?.branch.as_deref()
     }
 
     fn complete(&self, one: &Declared, base: Option<&str>) -> Checked<String> {
@@ -241,10 +271,15 @@ impl Facts {
     /// The address in the project, unless it says the same as the one shown.
     fn written(&self, one: Option<&Declared>, shown: Option<&Address>) -> Option<String> {
         let whole = self.complete(one?, self.base.as_deref()).ok()?;
-        let whole = owo_git_domain::remote::without_password(&whole).0;
+        let whole = shortened(&whole);
         let same = shown.is_some_and(|address| is_same(&address.url, &whole));
         (!same).then_some(whole)
     }
+}
+
+/// Without a password.
+fn shortened(url: &str) -> String {
+    owo_git_domain::remote::without_password(url).0
 }
 
 /// The address that is contacted in the end. The settings of the user can turn

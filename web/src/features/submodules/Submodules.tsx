@@ -1,8 +1,9 @@
-import { Check, Download, RefreshCw } from 'lucide-react';
+import { Boxes, Check, CloudDownload, Download, Link2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { Submodule } from '../../api/submodules';
 import type { Project } from '../../api/types';
 import { useI18n, type Translate } from '../../i18n';
-import { hasWork, hurdleOf, isBehind } from '../../lib/submodules';
+import { canAdvance, canRedirect, canRemove, hasWork, hurdleOf, isBehind } from '../../lib/submodules';
+import { useRemoveSubmodule } from '../../logic/submoduleEdits';
 import { shortened, useSubmodules } from '../../logic/submodules';
 import { useTools } from '../../logic/tools';
 import { useKit, type Tone } from '../../parts/kit';
@@ -17,14 +18,26 @@ export function Submodules({ project }: { project: Project }) {
   const tools = useTools();
   const { data, error, reload } = useSubmodules(project);
   if (!data) return error ? <Problem error={error} onRetry={reload} /> : <Loading />;
+  const add = (
+    <Button icon={Plus} onClick={() => tools.open({ kind: 'new_submodule', project, back: true })}>
+      {t('submodules.add')}
+    </Button>
+  );
   // The file can be there without any that Git knows.
-  if (!data.length) return <Empty icon={Check} title={t('submodules.none')} />;
+  if (!data.length) {
+    return (
+      <Empty icon={Boxes} title={t('submodules.none')}>
+        {add}
+      </Empty>
+    );
+  }
   const behind = data.filter((one) => isBehind(one) && !hurdleOf(one)).length;
   const update = (paths: string[] | null) => tools.open({ kind: 'update_submodules', project, paths, back: true });
   return (
     <>
       <div className="submodules-head">
         <p className={names.muted}>{t('submodules.text')}</p>
+        {add}
         {behind > 0 && (
           <Button icon={Download} kind="primary" onClick={() => update(null)}>
             {t('submodules.update_all', { count: behind })}
@@ -32,7 +45,7 @@ export function Submodules({ project }: { project: Project }) {
         )}
       </div>
       {data.map((one) => (
-        <SubmoduleCard key={one.path} one={one} onUpdate={() => update([one.path])} />
+        <SubmoduleCard key={one.path} project={project} one={one} onUpdate={() => update([one.path])} />
       ))}
     </>
   );
@@ -53,12 +66,15 @@ function standingText({ standing }: Submodule, t: Translate) {
   return t(`submodules.is_${standing.is}`);
 }
 
-function SubmoduleCard({ one, onUpdate }: { one: Submodule; onUpdate: () => void }) {
+function SubmoduleCard({ project, one, onUpdate }: { project: Project; one: Submodule; onUpdate: () => void }) {
   const { t } = useI18n();
+  const tools = useTools();
+  const { busy, remove } = useRemoveSubmodule(project);
   const { Button, Card, Note, Tag, names } = useKit();
   const { standing } = one;
   const reason = reasonOf(one, t);
   const missing = standing.is === 'missing';
+  const work = !reason && hasWork(one);
   const action = missing ? 'download' : standing.is === 'same' ? 'use_address' : standing.is === 'newer' ? 'go_back' : 'update';
   return (
     <Card title={one.path}>
@@ -85,12 +101,43 @@ function SubmoduleCard({ one, onUpdate }: { one: Submodule; onUpdate: () => void
           <p>{reason}</p>
         </Note>
       )}
-      {!reason && hasWork(one) && (
-        <div className={names.row}>
+      {(work || canAdvance(one) || canRedirect(one) || canRemove(one)) && (
+      <div className={names.row}>
+        {work && (
           <Button icon={missing ? Download : RefreshCw} label={t(`submodules.${action}_name`, { path: one.path })} onClick={onUpdate}>
             {t(`submodules.${action}`)}
           </Button>
-        </div>
+        )}
+        {canAdvance(one) && (
+          <Button
+            icon={CloudDownload}
+            label={t('submodules.newest_name', { path: one.path })}
+            onClick={() => tools.open({ kind: 'newest_submodule', project, one })}
+          >
+            {t('submodules.newest')}
+          </Button>
+        )}
+        {canRedirect(one) && (
+          <Button
+            icon={Link2}
+            label={t('submodules.address_name', { path: one.path })}
+            onClick={() => tools.open({ kind: 'submodule_address', project, one })}
+          >
+            {t('submodules.address_change')}
+          </Button>
+        )}
+        {canRemove(one) && (
+          <Button
+            kind="remove"
+            icon={Trash2}
+            busy={busy !== null}
+            label={t('submodules.remove_name', { path: one.path })}
+            onClick={() => void remove(one.path)}
+          >
+            {t('submodules.remove')}
+          </Button>
+        )}
+      </div>
       )}
     </Card>
   );

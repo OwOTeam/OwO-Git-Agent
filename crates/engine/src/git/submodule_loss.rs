@@ -20,8 +20,12 @@ const BACKUPS: &str = "refs/owo-backup";
 const MOST_NAMES: usize = 20;
 
 impl Git {
-    /// Commits of this repository that no server has, as far as is known here,
-    /// without those that are known to come from one.
+    /// Commits of this repository that no server has, as far as is known here.
+    pub async fn unpushed_commits(&self) -> Result<u32> {
+        self.own_commits(&[]).await
+    }
+
+    /// The same without those that are known to come from a server.
     async fn own_commits(&self, known: &[&str]) -> Result<u32> {
         let mut wanted = OWN_WORK.to_vec();
         if self.head().await.is_some() {

@@ -34,6 +34,23 @@ export const asSeen = ({ path, noted, contact, address, offered }: Submodule) =>
 /** The project can only note another commit. What is changed inside is committed there. */
 export const canStage = ({ submodule }: FileChange) => !submodule || submodule.commit;
 
+/** The folder that Git would take for an address: its last part. */
+export function folderFrom(url: string): string {
+  const last = url.trim().replace(/[/\\]+$/, '').split(/[/\\:]/).pop() ?? '';
+  const name = last.replace(/\.git$/i, '');
+  return /^\.*$/.test(name) ? '' : name;
+}
+
+/** Whether its server can be asked for something newer, and the user can go there. */
+export const canAdvance = (one: Submodule) => one.open !== null && one.address !== null && !one.offered && !hurdleOf(one);
+
+/** Without an entry of its own in the project, there is nothing to change. */
+export const canRedirect = ({ declared, standing }: Submodule) => declared !== null && standing.is !== 'conflict';
+
+/** One in a conflict or in the middle of something can still be needed. */
+export const canRemove = ({ standing, operation, problem }: Submodule) =>
+  standing.is !== 'conflict' && !operation && problem !== 'taken' && problem !== 'odd';
+
 /** More of them would hide the rest of the line. */
 const MOST_IGNORED = 5;
 

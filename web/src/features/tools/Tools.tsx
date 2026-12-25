@@ -12,6 +12,9 @@ import { PackWindow } from '../pack/PackWindow';
 import { QueueWindow } from '../queue/QueueWindow';
 import { Secrets } from '../secrets/Secrets';
 import { Storage } from '../storage/Storage';
+import { NewestSubmodule } from '../submodules/NewestSubmodule';
+import { NewSubmodule } from '../submodules/NewSubmodule';
+import { SubmoduleAddress } from '../submodules/SubmoduleAddress';
 import { Submodules } from '../submodules/Submodules';
 import { UpdateSubmodules } from '../submodules/UpdateSubmodules';
 import { NewTree } from '../trees/NewTree';
@@ -85,6 +88,12 @@ export function Tools() {
           <Submodules project={project} />
         </Window>
       );
+    case 'new_submodule':
+      return <NewSubmodule project={project} back={tool.back ?? false} />;
+    case 'submodule_address':
+      return <SubmoduleAddress project={project} one={tool.one} />;
+    case 'newest_submodule':
+      return <NewestSubmodule project={project} one={tool.one} />;
     case 'update_submodules':
       return <UpdateSubmodules project={project} paths={tool.paths} back={tool.back ?? false} />;
     case 'ignore':

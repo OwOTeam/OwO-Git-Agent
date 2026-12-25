@@ -16,7 +16,7 @@ use super::worktree::branch_in;
 use crate::error::{EngineError, Result};
 
 /// Only what `.gitmodules` may name. Settings that allow more do not count.
-const ALLOWED: (&str, &str) = ("GIT_ALLOW_PROTOCOL", PROTOCOLS);
+pub(super) const ALLOWED: (&str, &str) = ("GIT_ALLOW_PROTOCOL", PROTOCOLS);
 const REMOTES: &str = r"^remote\..*\.url$";
 
 /// What there is of a submodule on this computer.
@@ -84,6 +84,21 @@ impl Git {
             Some(0 | 1) => Ok(output.stdout),
             _ => Err(failure(&output)),
         }
+    }
+
+    /// Every setting of one submodule. A name can have dots, a field has none.
+    pub(super) async fn keys_of(&self, place: &[&str], name: &str) -> Result<Vec<String>> {
+        let found = self.settings_like(place, r"^submodule\.").await?;
+        let found = String::from_utf8_lossy(&found);
+        let keys = found
+            .split('\0')
+            .filter_map(|entry| entry.split('\n').next());
+        let start = format!("submodule.{name}.");
+        let own = keys.filter(|key| key.strip_prefix(&start).is_some_and(|it| !it.contains('.')));
+        let mut own: Vec<String> = own.map(str::to_owned).collect();
+        own.sort_unstable();
+        own.dedup();
+        Ok(own)
     }
 
     /// All submodules in the index, at the commits they should have.

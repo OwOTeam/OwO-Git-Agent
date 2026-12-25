@@ -3,7 +3,7 @@ import { api, toApiError } from '../api/client';
 import { rehearsed } from '../api/forecast';
 import type { Farewell, Tree, TreeSize, TreeStart, TreeView } from '../api/trees';
 import type { Branch, Elsewhere, Project } from '../api/types';
-import { useI18n } from '../i18n';
+import { useI18n, type Translate } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAction, useShell, type Question } from './shell';
@@ -70,6 +70,13 @@ export function FamilyProvider({ projects, trees, open, select, children }: Prop
 /** Names that a question can show without becoming endless. */
 const MOST_NAMES = 100;
 
+/** `more`: there are further ones that nobody has counted. */
+export function listed(t: Translate, all: string[], more = false): string[] {
+  const rest = all.length - MOST_NAMES;
+  if (rest <= 0) return more ? [...all, '…'] : all;
+  return [...all.slice(0, MOST_NAMES), t('trees.more_names', { count: rest })];
+}
+
 /** Somebody else changes the folder all the time. Then it is better to stop and say so. */
 const TRIES = 4;
 
@@ -82,11 +89,7 @@ export function useTreeActions() {
   const base = (home: Project) => `/projects/${home.id}/trees`;
 
   const changed = (home: Project) => Promise.all([reloadProjects(), announce(home.id)]);
-  const names = (all: string[], more = false) => {
-    const rest = all.length - MOST_NAMES;
-    if (rest <= 0) return more ? [...all, '…'] : all;
-    return [...all.slice(0, MOST_NAMES), t('trees.more_names', { count: rest })];
-  };
+  const names = (all: string[], more = false) => listed(t, all, more);
   const question = (tree: TreePlace, look: Farewell): Question => {
     const groups = [
       { title: t('trees.lose_changes'), items: names(look.changes) },

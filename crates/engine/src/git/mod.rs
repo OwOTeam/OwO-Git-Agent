@@ -34,6 +34,7 @@ mod snapshot;
 mod submodule;
 mod submodule_commits;
 mod submodule_conflict;
+mod submodule_edit;
 mod submodule_loss;
 mod sync;
 mod tag;

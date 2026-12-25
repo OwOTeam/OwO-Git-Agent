@@ -156,6 +156,13 @@
 | `POST /submodules/update` | `{ submodules: [{ path, commit, url }] }` → 每个的结果 `{ path, error, detail, kept, inner }`。`commit` 和 `url` 是用户看到的那个；有一个对不上就返回 `git_state_changed`，全部不动。之后一个失败不影响其他的 |
 | `GET /submodules/turns` | 现在提交的话，哪些子模块会离开记录的提交。`id` 放进提交的 `accepted`，没有就返回 `submodule_goes_back` |
 | `GET /submodules/commits?path&from&to&task` | 子模块两个提交之间有什么：`{ standing, more, gone }`，两边各最多 50 个提交。本机比不出来时 `standing` 是 `unknown`。带 `task` 时先看任务的文件夹。不联网 |
+| `POST /submodules/address/look` | `{ url, path? }` → `{ address, written, elsewhere, problem }`：输入的地址最后会联系哪里，或者为什么不能用。不联网。`path` 是已有的子模块 |
+| `POST /submodules/add` | `{ url, seen, path, branch? }` → `{ path }`：下载并暂存。`seen` 是上一条给用户看过的 `address.url`，对不上就返回 `git_state_changed`。失败时什么都不留下 |
+| `PUT /submodules/address` | `{ path, url, seen }`：把新地址写进 `.gitmodules` 并暂存。不联网 |
+| `POST /submodules/newest` | `{ path, url }` → `{ branch, commit, open, standing, more, gone }`：问服务器最新的提交在哪，文件不变。`url` 是用户看过的地址 |
+| `POST /submodules/advance` | `{ path, from, to }` → `{ kept }`：换到 `to` 并暂存。`from` 是用户看到的现在的提交 |
+| `GET /submodules/farewell?path` | 移除以后会失去什么：`{ seen, changes, ignored, more_ignored, unpushed }`。文件夹里还有备份不了的内容时返回 `submodule_holds_repositories` |
+| `POST /submodules/remove` | `{ path }`，带 `X-Rehearsed`：删除文件夹并暂存。改动先进子模块自己的备份，历史留在 `.git/modules` |
 | `GET /compare?from&to` | `{ ahead, behind, commits, files }`，从 `from` 的角度看 `to` 多了什么 |
 | `GET /compare/diff?from&to&path&old_path` | 其中一个文件的差异 |
 | `POST /pick`、`POST /revert` | `{ commit }` → `{ result }` |

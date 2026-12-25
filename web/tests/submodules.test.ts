@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Loss, Standing, Submodule } from '../src/api/submodules';
-import { asSeen, canStage, describeLoss, hasWork, hurdleOf, isBehind } from '../src/lib/submodules';
+import {
+  asSeen,
+  canAdvance,
+  canRedirect,
+  canRemove,
+  canStage,
+  describeLoss,
+  folderFrom,
+  hasWork,
+  hurdleOf,
+  isBehind,
+} from '../src/lib/submodules';
 
 const address = (host: string) => ({ url: `https://${host}/icons.git`, host, encrypted: true });
 const one = (standing: Standing, more: Partial<Submodule> = {}): Submodule => ({
@@ -11,6 +22,7 @@ const one = (standing: Standing, more: Partial<Submodule> = {}): Submodule => ({
   branch: null,
   address: address('example.com'),
   written: null,
+  declared: '../icons.git',
   offered: null,
   elsewhere: false,
   contact: false,
@@ -48,6 +60,28 @@ describe('submodules', () => {
     expect(asSeen(moved).url).toBe('https://example.org/icons.git');
     expect(hasWork(moved)).toBe(true);
     expect(hasWork(one({ is: 'same' }))).toBe(false);
+  });
+
+  it('suggest the folder that Git would take', () => {
+    const cases = {
+      'https://example.com/ann/icons.git': 'icons',
+      'git@example.com:ann/图标.git/': '图标',
+      'git@example.com:icons': 'icons',
+      ' ../icons ': 'icons',
+      '../..': '',
+      '': '',
+    };
+    for (const [url, folder] of Object.entries(cases)) expect(folderFrom(url), url).toBe(folder);
+  });
+
+  it('offer only what can be done with them', () => {
+    const can = (it: Submodule) => [canAdvance(it), canRedirect(it), canRemove(it)];
+    expect(can(one({ is: 'same' }))).toEqual([true, true, true]);
+    expect(can(one({ is: 'missing' }, { open: null }))).toEqual([false, true, true]);
+    expect(can(one({ is: 'conflict' }))).toEqual([false, false, false]);
+    expect(can(one({ is: 'same' }, { operation: 'merge' }))).toEqual([false, true, false]);
+    expect(can(one({ is: 'same' }, { offered: address('example.org') }))).toEqual([false, true, true]);
+    expect(can(one({ is: 'missing' }, { open: null, problem: 'no_address', declared: null }))).toEqual([false, false, true]);
   });
 
   it('can only be staged with another commit', () => {

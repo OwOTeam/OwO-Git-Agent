@@ -166,6 +166,7 @@ test('is in the menu of a project that has some', async ({ page, world }) => {
   await page.getByRole('button', { name: /^plain/ }).first().click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Worktrees' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Submodules' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Add a submodule' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^shop/ }).first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Submodules' }).click();

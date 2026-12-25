@@ -159,7 +159,7 @@ Git 和服务：
 - 操作之后的提示用 `notify` 的 `tone` 表示含义：做成了 `ok`，什么都没做或刚开始 `info`，要接着决定 `attention`，失败 `problem`。颜色在 `parts/results.ts` 的 `MESSAGES`。
 - 界面文字默认不能选中（`parts/selection.css`）。显示用户的内容时用已有的 `prose`、`mono`、`raw`，或者写上 `data-copyable`，否则没法复制。
 - 指向外部网站的链接用 `parts/OutLink.tsx` 的 `GitHubLink` 或 `OutLink`，不要直接写 `<a>`。只有外观特殊的三处例外：登录按钮、仓库卡片、星标数；它们也要带 `target="_blank"` 和 `rel="noreferrer"`。
-- 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、解决冲突、加入 `.gitignore`、接管文件夹（`git init` 和建议的忽略规则）、skill 的项目开关和安装、任务的撤回。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
+- 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、解决冲突、加入 `.gitignore`、接管文件夹（`git init` 和建议的忽略规则）、子模块的条目和地址（`.gitmodules`，只经过 `git/submodule_edit.rs`，有没暂存的改动就停下）、skill 的项目开关和安装、任务的撤回。看板勾选前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。
 - 项目里的文件只能经过 `Git::media_file` 交给系统的程序打开，并且只限声音和影片，因为打开文件也可能是运行它。见 `docs/DESIGN.md` 5.13。
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
 - 看板的新内容只加在 `CardMore` 和 `BoardMore`，它们存在第二个文件里。给 `Card`、`Board` 或 `Stage` 直接加字段或取值，0.1.0 就打不开看板（ADR-0033）；`tests/board_files.rs` 用抄下来的旧类型检查。

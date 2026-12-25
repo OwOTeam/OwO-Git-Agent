@@ -205,6 +205,32 @@ async function useTrees(on: On, api: Client, repo: Repo) {
   repo.git('branch', '-D', 'apart');
 }
 
+/** Without a server, so only what needs none, and how the rest is refused. */
+async function editSubmodules(on: On, commit: string) {
+  const path = 'icons';
+  const url = 'https://example.com/ann/icons.git';
+  const program = await on('post', '/submodules/address/look', {}, { url: 'ext::touch x' });
+  expect(program.data).toEqual({ address: null, written: null, elsewhere: false, problem: 'program' });
+  const look = await on('post', '/submodules/address/look', {}, { url, path });
+  expect(look.data).toMatchObject({ address: { url, host: 'example.com', encrypted: true }, problem: null });
+  await on('put', '/submodules/address', {}, { path, url, seen: url });
+  expect((await on('get', '/submodules')).data).toMatchObject([{ path, declared: url }]);
+
+  const other = await on('post', '/submodules/add', {}, { url, seen: 'https://example.org/x.git', path: 'more', branch: null });
+  expect(other.data).toMatchObject({ code: '30147_git_state_changed' });
+  // It is not downloaded, so nothing can be newer.
+  expect((await on('post', '/submodules/newest', {}, { path, url })).data).toMatchObject({ code: '30147_git_state_changed' });
+  const advance = await on('post', '/submodules/advance', {}, { path, from: commit, to: commit });
+  expect(advance.data).toMatchObject({ code: '30147_git_state_changed' });
+
+  const { seen, ...rest } = (await on('get', '/submodules/farewell', { path })).data;
+  expect(rest).toEqual({ changes: [], ignored: [], more_ignored: false, unpushed: 0 });
+  const late = await on('post', '/submodules/remove', {}, { path }, { 'x-rehearsed': 'another' });
+  expect(late.data).toMatchObject({ code: '30147_git_state_changed' });
+  await on('post', '/submodules/remove', {}, { path }, { 'x-rehearsed': seen });
+  expect((await on('get', '/submodules')).data).toEqual([]);
+}
+
 /** A submodule that is only recorded: listed, refused, and kept from going back. */
 async function useSubmodules(on: On, repo: Repo) {
   const [first, last] = [repo.git('rev-parse', 'HEAD~1'), repo.git('rev-parse', 'HEAD')];
@@ -233,10 +259,8 @@ async function useSubmodules(on: On, repo: Repo) {
   const walk = await on('get', '/submodules/commits', { path: 'icons', from: first, to: last });
   expect(walk.data).toEqual({ standing: { is: 'unknown' }, more: [], gone: [] });
   await on('post', '/commits', {}, { message: 'chore: newer icons', accepted: [turn.id] });
-  repo.git('rm', '-q', '--cached', 'icons', '.gitmodules');
+  await editSubmodules(on, first);
   repo.git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'chore: no icons');
-  rmSync(join(repo.path, 'icons'), { recursive: true });
-  rmSync(join(repo.path, '.gitmodules'));
 }
 
 /** What looks like a password stops a commit, until somebody says it is none. */

@@ -12,7 +12,7 @@ import { useTools } from './tools';
 /** While something has to be done. It can also be done in a terminal. */
 const EVERY = 15_000;
 
-const at = (project: Project) => `/projects/${project.id}/submodules`;
+export const at = (project: Project) => `/projects/${project.id}/submodules`;
 const load = (project: Project) => () => api.get<Submodule[]>(at(project));
 
 /** Enough of the number of a commit to recognise it. */

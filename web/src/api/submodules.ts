@@ -30,7 +30,16 @@ export interface Address {
 }
 
 /** Why a submodule is not downloaded. */
-export type Problem = 'no_address' | 'no_remote' | 'program' | 'local' | 'kind' | 'incomplete' | 'odd' | 'taken';
+export type Problem =
+  | 'no_address'
+  | 'no_remote'
+  | 'program'
+  | 'local'
+  | 'kind'
+  | 'incomplete'
+  | 'odd'
+  | 'taken'
+  | 'password';
 
 /** Another repository inside the project. */
 export interface Submodule {
@@ -44,6 +53,8 @@ export interface Submodule {
   address: Address | null;
   /** What the project says instead, if that is something else. */
   written: string | null;
+  /** As it stands in the project, where it can build on the address of the project. */
+  declared: string | null;
   /** The project names a new address, and the user has not agreed to it. */
   offered: Address | null;
   /** Not on a server that the project itself comes from. */
@@ -119,4 +130,27 @@ export interface Loss {
   commits: number;
   /** With changes, and new ones. */
   files: number;
+}
+
+/** Where an address leads that somebody types. Nobody was contacted. */
+export type Offer = Pick<Submodule, 'address' | 'written' | 'elsewhere' | 'problem'>;
+
+/** What the server of a submodule has, compared with the commit that is open. */
+export interface Newest extends Walk {
+  branch: string;
+  commit: string;
+  open: string;
+}
+
+/** What goes away together with a submodule. Its history stays on this computer. */
+export interface Parting {
+  /** The state it was made from. */
+  seen: string;
+  /** With changes. They go into a backup of the submodule. */
+  changes: string[];
+  /** Not in a backup. */
+  ignored: string[];
+  more_ignored: boolean;
+  /** Commits that no server has, as far as this computer knows. */
+  unpushed: number;
 }

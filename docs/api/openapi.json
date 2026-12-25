@@ -7082,6 +7082,472 @@
     }
    }
   },
+  "/projects/{id}/submodules/add": {
+   "post": {
+    "summary": "Download another repository into the project and stage it as a submodule",
+    "description": "If it fails, nothing of it is left",
+    "operationId": "postProjectsIdSubmodulesAdd",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "url",
+         "seen",
+         "path"
+        ],
+        "properties": {
+         "url": {
+          "type": "string",
+          "description": "As it is written into the project. It can be a relative one"
+         },
+         "seen": {
+          "type": "string",
+          "description": "The `address.url` that was shown for it. If it leads somewhere else now, nothing happens"
+         },
+         "path": {
+          "type": "string",
+          "description": "A folder that does not exist yet, or an empty one"
+         },
+         "branch": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "What to follow. Without it, the branch that the server shows first"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "path"
+         ],
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "The folder, as Git writes it"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/address/look": {
+   "post": {
+    "summary": "Where a typed address leads. Nobody is contacted",
+    "description": "A `POST`, because an address can hold a password by mistake",
+    "operationId": "postProjectsIdSubmodulesAddressLook",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "url"
+        ],
+        "properties": {
+         "url": {
+          "type": "string"
+         },
+         "path": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The submodule, if it is for one that is there"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SubmoduleOffer"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/address": {
+   "put": {
+    "summary": "Write another address of a submodule into the project and stage it. Nobody is contacted",
+    "operationId": "putProjectsIdSubmodulesAddress",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "url",
+         "seen"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "url": {
+          "type": "string",
+          "description": "As it is written into the project"
+         },
+         "seen": {
+          "type": "string",
+          "description": "The `address.url` that was shown for it. If it leads somewhere else now, nothing happens"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/newest": {
+   "post": {
+    "summary": "Ask the server of a submodule for its newest commit. Files stay as they are",
+    "operationId": "postProjectsIdSubmodulesNewest",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "url"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "url": {
+          "type": "string",
+          "description": "The address that is contacted, as it was shown"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "branch",
+          "commit",
+          "open",
+          "standing",
+          "more",
+          "gone"
+         ],
+         "properties": {
+          "branch": {
+           "type": "string",
+           "description": "From `.gitmodules`, or the one that the server shows first"
+          },
+          "commit": {
+           "type": "string",
+           "description": "The newest one on it"
+          },
+          "open": {
+           "type": "string",
+           "description": "Open now"
+          },
+          "standing": {
+           "$ref": "#/components/schemas/SubmoduleStanding"
+          },
+          "more": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Commit"
+           },
+           "description": "Only in the newest one, at most 50"
+          },
+          "gone": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Commit"
+           },
+           "description": "Only in the open one, at most 50"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/advance": {
+   "post": {
+    "summary": "Open a commit in a submodule that is downloaded, and stage that the project records it",
+    "operationId": "postProjectsIdSubmodulesAdvance",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "from",
+         "to"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "from": {
+          "type": "string",
+          "description": "The open commit, as it was shown"
+         },
+         "to": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "kept"
+         ],
+         "properties": {
+          "kept": {
+           "type": "boolean",
+           "description": "Commits that were on no branch are in a backup of the submodule"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/farewell": {
+   "get": {
+    "summary": "What would go away together with a submodule. Changes nothing",
+    "description": "Refused with `submodule_holds_repositories` while there is other work in its folder that no backup has",
+    "operationId": "getProjectsIdSubmodulesFarewell",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SubmoduleParting"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/submodules/remove": {
+   "post": {
+    "summary": "Take a submodule out of the project and stage that. Its history stays in `.git/modules`",
+    "operationId": "postProjectsIdSubmodulesRemove",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/compare": {
    "get": {
     "summary": "What one branch has that another does not",
@@ -21923,6 +22389,7 @@
      "branch",
      "address",
      "written",
+     "declared",
      "offered",
      "elsewhere",
      "contact",
@@ -21992,6 +22459,17 @@
        }
       ],
       "description": "What the project says instead, if that is something else"
+     },
+     "declared": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The address as it stands in `.gitmodules`, where it can be a relative one"
      },
      "offered": {
       "anyOf": [
@@ -22065,6 +22543,107 @@
       "description": "Submodules of its own"
      }
     }
+   },
+   "SubmoduleOffer": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "address",
+     "written",
+     "elsewhere",
+     "problem"
+    ],
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SubmoduleAddress"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What would be contacted, after the settings of the user are applied"
+     },
+     "written": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The complete address, if the settings of the user turn it into another one"
+     },
+     "elsewhere": {
+      "type": "boolean",
+      "description": "Not on a server that the project itself comes from"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "no_address",
+         "no_remote",
+         "program",
+         "local",
+         "kind",
+         "incomplete",
+         "odd",
+         "taken",
+         "password"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why it cannot be used"
+     }
+    },
+    "description": "Where a typed address leads"
+   },
+   "SubmoduleParting": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "seen",
+     "changes",
+     "ignored",
+     "more_ignored",
+     "unpushed"
+    ],
+    "properties": {
+     "seen": {
+      "type": "string",
+      "description": "For the header `X-Rehearsed`"
+     },
+     "changes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Files with changes. They go into a backup of the submodule"
+     },
+     "ignored": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "In no backup"
+     },
+     "more_ignored": {
+      "type": "boolean"
+     },
+     "unpushed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Commits that no server has, as far as this computer knows. They stay in the history that is kept"
+     }
+    },
+    "description": "What goes away together with a submodule"
    },
    "Farewell": {
     "type": "object",
