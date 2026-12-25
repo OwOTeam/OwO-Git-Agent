@@ -21,6 +21,12 @@ function schemaFor(method: Method, path: string, status: number, kind: string): 
     : ajv.getSchema(pointer('components', 'schemas', 'Error'));
 }
 
+/** What is wrong with an answer, compared with a schema of the contract. */
+export function mistakes(schema: string, answer: unknown) {
+  const fits = ajv.getSchema(pointer('components', 'schemas', schema))!;
+  return fits(answer) ? [] : fits.errors;
+}
+
 /** Calls the service directly and checks every answer against the contract. */
 export class Client {
   readonly used = new Set<string>();

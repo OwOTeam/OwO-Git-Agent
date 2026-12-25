@@ -1,5 +1,6 @@
 import { LOOKS } from './atWork';
 import { check, colourOf, movedMeanwhile } from './checks';
+import { mistakes } from './client';
 import { call, expect, open, openView, speak, test } from './world';
 import { back, desk, desks, needs, NEWS, QUESTION, times, workshop } from './workshop';
 
@@ -108,6 +109,18 @@ test('looking back shows how it was, and it plays by itself', async ({ page, wor
   await times(page).getByRole('button', { name: 'Pause' }).click();
   await times(page).getByRole('button', { name: 'Back to now' }).click();
   await expect(needs(page)).toContainText(QUESTION);
+});
+
+test('the answers are as the contract says, and words are only in the second one', async ({ page, world }) => {
+  await desks(page, world);
+  const { projects } = await call(page, 'GET', '/projects');
+  const since = new Date(back(300) * 1000).toISOString();
+  const all = await call(page, 'GET', `/projects/${projects[0].id}/board/desks?since=${since}`);
+  expect(mistakes('DesksView', all)).toEqual([]);
+  expect(JSON.stringify(all)).not.toContain('ends after a week');
+  const one = await call(page, 'GET', `/projects/${projects[0].id}/board/desks/claude/share?since=${since}`);
+  expect(mistakes('DeskPage', one)).toEqual([]);
+  expect(Object.values(one.letters)).toContain(NEWS);
 });
 
 test('nothing flickers as long as nothing happens', async ({ page, world }) => {
