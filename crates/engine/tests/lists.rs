@@ -128,7 +128,7 @@ async fn a_new_task_is_only_in_the_file() {
     let after = LIST.replace("- [x] Sort", "- [ ] [!api] Import\r\n- [x] Sort");
     assert_eq!(it.read("docs/TODO.md"), after);
     let id = id_of(&done.board, "Import");
-    assert_eq!(done.cards, [id.clone()]);
+    assert_eq!(done.cards, std::slice::from_ref(&id));
     for board in [done.board, it.scan().await] {
         let import: Vec<_> = cards(&board)
             .into_iter()

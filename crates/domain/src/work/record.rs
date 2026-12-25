@@ -4,10 +4,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::Act;
 use super::links::{Dispatch, Parent};
 use super::names::Letter;
 use super::presence::Open;
+use super::{Act, What};
 use crate::board::Agent;
 
 /// One file, read to its end.
@@ -50,4 +50,22 @@ pub struct Record {
     /// As in [`crate::board::trash::Course`].
     pub answers: BTreeSet<String>,
     pub log: Log,
+}
+
+/// The helpers whose ids stand in the answers to the calls that sent them, and
+/// who called.
+pub(super) fn named_helpers(records: &[Record]) -> BTreeMap<String, &String> {
+    let mut found = BTreeMap::new();
+    for record in records {
+        let talk = record.helps.as_ref().unwrap_or(&record.id);
+        for act in &record.log.acts {
+            if let What::Started {
+                whom: Some(name), ..
+            } = &act.what
+            {
+                found.insert(format!("{talk}:{name}"), &record.id);
+            }
+        }
+    }
+    found
 }

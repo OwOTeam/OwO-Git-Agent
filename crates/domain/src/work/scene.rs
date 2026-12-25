@@ -8,7 +8,7 @@ use super::links::{Dispatch, How, Opening, Parent, Said, Start, copied, dispatch
 use super::names::names;
 use super::places::placed;
 use super::presence::{Presence, presence};
-use super::record::Record;
+use super::record::{Record, named_helpers};
 use super::{Act, Actor, End, What, settle};
 
 /// An actor with everything it did.
@@ -120,15 +120,17 @@ impl<'a> Ties<'a> {
         let starts = dispatched(&calls(|one| &one.log.dispatches), &openings(false));
         let helped = dispatched(&calls(|one| &one.log.helpers), &openings(true));
 
+        let named = named_helpers(records);
+
         // Whatever is written down counts more than what was compared.
         let mut parents = copied(&said);
         for (child, Start { actor, .. }) in &starts {
-            let how = How::Instructions;
-            let actor = actor.clone();
+            let (actor, how) = (actor.clone(), How::Instructions);
             parents.insert(child.clone(), Parent { actor, how });
         }
         for record in records {
-            let caller = helped.get(&record.id).map(|start| &start.actor);
+            let compared = helped.get(&record.id).map(|start| &start.actor);
+            let caller = named.get(&record.id).copied().or(compared);
             let helps = record.helps.as_ref().map(|talk| Parent {
                 actor: caller.unwrap_or(talk).clone(),
                 how: How::Helper,

@@ -8,7 +8,9 @@ use owo_git_domain::work::bonds::Bond;
 use owo_git_engine::workspace::Lately;
 use serde_json::{Value, json};
 
-/// A conversation that changed one file, given by its whole path.
+/// A conversation that changed one file, given by its whole path. The ids in
+/// here are no single letters: any word in the small files about open
+/// conversations has those.
 fn edits(at: i64, file: &str, branch: &str) -> Vec<Value> {
     let id = format!("t{at}");
     let mut events = vec![
@@ -53,16 +55,16 @@ async fn tells_a_clash_from_work_that_only_meets_later() {
     let here = it.file("src/a.rs");
     let here = here.to_str().unwrap();
     let there = tree.join("src/a.rs");
-    it.claude("a", "Sorting", &edits(20, here, "main"));
-    it.claude("b", "Paging", &edits(18, here, "main"));
-    it.claude("c", "Login", &edits(16, there.to_str().unwrap(), "login"));
-    for id in ["a", "b", "c"] {
+    it.claude("aa1", "Sorting", &edits(20, here, "main"));
+    it.claude("bb2", "Paging", &edits(18, here, "main"));
+    it.claude("cc3", "Login", &edits(16, there.to_str().unwrap(), "login"));
+    for id in ["aa1", "bb2", "cc3"] {
         it.open(id, "busy");
     }
 
     let bonds = found(&it).await;
     let names: Vec<_> = bonds.iter().map(|(name, _)| &name[..]).collect();
-    assert_eq!(names, ["ab", "ac", "bc"]);
+    assert_eq!(names, ["aa1bb2", "aa1cc3", "bb2cc3"]);
     let (ab, ac) = (&bonds[0].1, &bonds[1].1);
     assert_eq!((ab.clash, ab.branch.as_deref()), (true, Some("main")));
     assert_eq!(
@@ -77,8 +79,7 @@ async fn tells_a_clash_from_work_that_only_meets_later() {
     assert!(it.work().await.bonds[0].clash);
 
     // One of them is over, so nobody is disturbed any more.
-    it.open("b", "idle");
-    std::fs::remove_file(it.home.path().join("agents/claude/sessions/b.json")).unwrap();
+    std::fs::remove_file(it.home.path().join("agents/claude/sessions/bb2.json")).unwrap();
     let bonds = found(&it).await;
     assert_eq!((bonds.len(), bonds[0].1.clash), (3, false));
 }
@@ -88,19 +89,19 @@ async fn a_helper_works_for_its_conversation() {
     let it = fixture().await;
     let file = it.file("src/a.rs");
     let file = file.to_str().unwrap();
-    it.claude("a", "Sorting", &[user(20, json!("Sort the list"))]);
-    it.claude("b", "Paging", &edits(18, file, "main"));
+    it.claude("aa1", "Sorting", &[user(20, json!("Sort the list"))]);
+    it.claude("bb2", "Paging", &edits(18, file, "main"));
     let mut helper = edits(15, file, "main");
     for event in &mut helper {
         event["isSidechain"] = json!(true);
         event["cwd"] = json!(it.repo.path);
     }
-    it.write(&it.place().join("a/subagents/agent-h7.jsonl"), &helper);
+    it.write(&it.place().join("aa1/subagents/agent-h7.jsonl"), &helper);
     let bonds = found(&it).await;
     assert_eq!(bonds.len(), 1);
     assert_eq!(
         (&bonds[0].0[..], &bonds[0].1.files[..]),
-        ("ab", &["src/a.rs".to_owned()][..])
+        ("aa1bb2", &["src/a.rs".to_owned()][..])
     );
 }
 
@@ -111,20 +112,20 @@ async fn the_timeline_shows_breaks_and_the_part_that_clashes() {
     let file = file.to_str().unwrap();
     let mut events = edits(200, file, "main");
     events.extend(edits(18, file, "main"));
-    it.claude("a", "Sorting", &events);
-    it.claude("b", "Paging", &edits(20, file, "x"));
-    it.open("a", "busy");
+    it.claude("aa1", "Sorting", &events);
+    it.claude("bb2", "Paging", &edits(20, file, "x"));
+    it.open("aa1", "busy");
 
     let found = it.workspace.timeline(&it.id, Lately::Week).await.unwrap();
     let row = |id: &str| found.rows.iter().find(|one| one.row.who.id == id).unwrap();
-    let (a, b) = (row("a"), row("b"));
+    let (a, b) = (row("aa1"), row("bb2"));
     assert_eq!((&a.title[..], a.going, b.going), ("Sorting", true, false));
     // It rested for three hours.
     assert_eq!((a.row.busy.len(), b.row.busy.len()), (2, 1));
     // They met only after the break, although one had known the file for long.
     assert_eq!(a.row.clashes.len(), 1);
     let meeting = &a.row.clashes[0];
-    assert_eq!((&meeting.with.id[..], meeting.times.len()), ("b", 1));
+    assert_eq!((&meeting.with.id[..], meeting.times.len()), ("bb2", 1));
     assert!(meeting.times[0].from >= a.row.busy[1].from);
-    assert_eq!(b.row.clashes[0].with.id, "a");
+    assert_eq!(b.row.clashes[0].with.id, "aa1");
 }
