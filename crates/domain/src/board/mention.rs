@@ -75,7 +75,7 @@ mod tests {
             find(&texts, &["invoice", "wrong"]).as_deref(),
             Some("The Invoice has a wrong total")
         );
-        assert_eq!(find(&texts, &["invoice", "fine"]).is_some(), true);
+        assert!(find(&texts, &["invoice", "fine"]).is_some());
         assert_eq!(find(&texts, &["invoice", "right"]), None);
         assert_eq!(find(&texts, &[]), None);
     }

@@ -102,7 +102,11 @@ mod tests {
 
     const TEXT: &str = "- [ ] Export";
 
+    /// Without a text, the branch does not have the file.
     fn read(text: &str) -> Vec<Finding> {
+        if text.is_empty() {
+            return Vec::new();
+        }
         let file = candidates(&["TODO.md".to_owned()]).remove(0);
         paper::read(&file, text, |_| "2026-12-25".to_owned())
     }

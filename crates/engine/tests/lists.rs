@@ -25,7 +25,9 @@ async fn fixture(files: &[(&str, &str)]) -> Fixture {
     for (path, text) in files {
         repo.write(path, text);
     }
-    repo.commit("docs: plans");
+    if !files.is_empty() {
+        repo.commit("docs: plans");
+    }
     let home = tempfile::tempdir().unwrap();
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
     let settings = Settings {

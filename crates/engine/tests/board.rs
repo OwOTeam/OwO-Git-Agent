@@ -287,7 +287,10 @@ async fn a_damaged_conversation_does_not_stop_the_others() {
     it.claude(
         &path,
         "good",
-        &[asked(&path, "2026-12-01T10:00:00.000Z", "Fix the login")],
+        &[
+            asked(&path, "2026-12-01T10:00:00.000Z", "Fix the login"),
+            answered("2026-12-01T11:00:00.000Z", "Fixed."),
+        ],
     );
     let place = it.home.path().join("agents/codex/sessions/2026/12/02");
     write(place.join("bad.jsonl.zst"), b"not packed at all");
@@ -337,7 +340,10 @@ async fn a_model_tidies_the_board_and_can_be_undone() {
     fixture.claude(
         &path,
         "a",
-        &[asked(&path, "2026-12-01T10:00:00.000Z", request)],
+        &[
+            asked(&path, "2026-12-01T10:00:00.000Z", request),
+            answered("2026-12-01T11:00:00.000Z", "Which limit?"),
+        ],
     );
     let board = summarize().await.unwrap();
     let titles: Vec<&str> = board
