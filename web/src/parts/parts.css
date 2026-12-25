@@ -6,6 +6,7 @@
 :root[data-theme='dark'] { --p-tag: #ffe08a; --p-tag-soft: #5a4a16; --p-tag-line: #a8871f; }
 .file-icon { flex: none; }
 .logo { display: inline-grid; flex: none; place-items: center; object-fit: contain; border-radius: var(--p-radius-small); }
+.logo--letters::before { content: attr(data-letters); }
 .logo--letters { background: var(--p-fill); font-size: 0.625rem; font-weight: 600; line-height: 1; text-transform: uppercase; white-space: nowrap; }
 .logo-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; border: 0; }
 .logo-choice { display: grid; gap: var(--p-gap); justify-items: center; padding: var(--p-gap); border: 1px solid var(--p-line); border-radius: var(--p-radius); font-size: var(--p-small); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
@@ -30,7 +31,7 @@ input.switch.switch:checked { border-color: var(--p-accent); background: var(--p
 input.switch.switch:checked::before { background: var(--p-on-accent); transform: translateX(16px); }
 input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.keys, .skills, .skill-agents, .audits { display: grid; gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.keys, .skills, .audits { display: grid; gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; list-style: none; }
 .keys li, .audits li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
 .audits li { flex-wrap: nowrap; align-items: start; }
 .keys label { flex: 1 1 240px; min-width: 0; }
@@ -38,7 +39,27 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .skill-head { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
 .skill-head h3 { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; overflow-wrap: anywhere; }
 .skill-text { overflow-wrap: anywhere; }
-.skill-agents li { display: flex; flex-wrap: wrap; gap: 0 var(--p-gap); align-items: center; }
+/* 开关并排，放不下才换行 */
+.skill-agents { display: flex; flex-wrap: wrap; gap: 0 calc(var(--p-gap) * 3); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.skill-agents > * { min-width: 0; }
+
+/* 选择项目的下拉框，每项带标志。列表由页面画；做不到的浏览器只显示名称 */
+@supports (appearance: base-select) {
+  .project-select.project-select, .project-select::picker(select) { appearance: base-select; }
+  .project-select.project-select { display: flex; align-items: center; }
+  .project-select::picker-icon { display: none; }
+  .project-select > button, .project-select option { display: flex; gap: var(--p-gap); align-items: center; min-width: 0; }
+  .project-select > button { flex: 1; min-height: 1.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+  .project-select > button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .project-select svg { flex: none; color: var(--p-muted); }
+  /* 上下总有一边超过半个页面，所以不会伸进标题栏 */
+  .project-select::picker(select) { box-sizing: border-box; max-height: min(24rem, calc(var(--page-height) / 2 - 3rem)); margin-block: 4px; padding: 4px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); color: var(--p-ink); box-shadow: var(--p-shadow); }
+  .project-select option { min-height: var(--p-control-height); padding: 4px 8px; border-radius: var(--p-radius-small); background: none; color: inherit; overflow-wrap: anywhere; }
+  .project-select option:is(:hover, :focus-visible) { background: var(--p-hover); }
+  .project-select option:checked { background: var(--p-pick); font-weight: 600; }
+  .project-select option::checkmark { order: 1; margin-inline-start: auto; color: var(--p-accent-ink); }
+  @media (forced-colors: active) { .project-select::picker-icon { display: block; } }
+}
 .facts { display: grid; gap: 4px; margin: 0; }
 .facts > div { display: grid; grid-template-columns: minmax(80px, 130px) minmax(0, 1fr); gap: var(--p-gap); }
 .facts dt { color: var(--p-muted); }

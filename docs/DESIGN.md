@@ -53,7 +53,7 @@
 | FR-20 | 提交和标签显示签名状态，有效的为绿色 Verified | `domain/signature.rs`、`git/signature.rs`、`lib/signature.ts` | `signing.rs`、`marks.test`、`trust.spec` |
 | FR-21 | 标签的列出、创建、签名、删除、推送；未签名时先提醒 | `git/tag.rs`、`logic/tags.ts` | `signing.rs`、`trust.spec` |
 | FR-22 | 管理 GPG 密钥，设为默认签名，登录 GitHub 后上传公钥 | `gpg.rs`、`github/`、`workspace/signing.rs`、`workspace/github.rs` | `signing.rs`（模拟 GitHub）、`trust.spec` |
-| FR-23 | 发现各 agent 的 skills，按全局或项目开关，显示开发者、用途、用法、触发方式 | `domain/skill.rs`、`engine/skills/` | `skills.rs`、`trust.spec` |
+| FR-23 | 发现各 agent 的 skills，按全局或项目开关，显示开发者、用途、用法、触发方式 | `domain/skill.rs`、`engine/skills/` | `skills.rs`、`trust.spec`、`skills.spec` |
 | FR-24 | 搜索 skills.sh，看过内容后安装 | `skills/market.rs` | `skills.rs`（模拟目录）、`trust.spec` |
 | FR-25 | 在差异里直接修改未提交的内容，可撤销 | `domain/edit.rs`、`Git::edit_lines`、`logic/editing.ts`、`features/LineEditor` | `edit.rs`、`files.rs`、`files.spec` |
 | FR-26 | Markdown 预览，标出改动，可切换原始代码 | `lib/markdown.ts`、`lib/align.ts`、`lib/words.ts` | `files.test`、`files.spec` |
@@ -254,6 +254,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - 这些文件属于用户：只改一个条目，其余内容、顺序和权限不变；读不懂的文件不写。
 - 安装前显示全部文件、指令和各家扫描结论。内容在查看后有变化就拒绝安装（`skill_changed`）；不覆盖同名文件夹，不运行任何脚本，也不设可执行权限。
+- 一个 skill 的各个 agent 开关并排，放不下才换行。不能开关的原因写在这一排下面，几个 agent 原因相同时只写一次，读屏软件在开关上就能读到。
+- 选择项目用 `features/ProjectSelect.tsx`：每项带项目的标志。它仍是普通的 `<select>`，列表由样式画（`appearance: base-select`）；不支持的浏览器只显示名称。
 - skills.sh 的搜索和下载接口没有列入它的公开文档，可能变化（ADR-0009）。
 
 ### 5.12 就地编辑（FR-25）

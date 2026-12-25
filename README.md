@@ -385,7 +385,7 @@ AI 能做五件事：写提交说明、解释 merge 与 rebase 的取舍、为�
 
 ## Skills
 
-“设置 → Skills”列出本机 Claude Code、Codex、GitHub Copilot CLI、Gemini CLI、Grok、Cursor、OpenCode 的 skills，说明开发者、用途、用法和触发方式。可以对所有项目或单个项目开关；agent 没有提供对应开关时会写明原因。
+“设置 → Skills”列出本机 Claude Code、Codex、GitHub Copilot CLI、Gemini CLI、Grok、Cursor、OpenCode 的 skills，说明开发者、用途、用法和触发方式。在最上面选“所有项目”或某一个项目，再逐个 agent 开关；agent 没有提供对应开关时会写明原因。
 
 “搜索市场”使用公开目录 [skills.sh](https://skills.sh)，搜索词会发送给它。skill 会指挥 agent 做事，安装前请先看内容和扫描结论。
 

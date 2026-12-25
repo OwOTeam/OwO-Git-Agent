@@ -48,6 +48,9 @@
 | 代码 | `features/code.tsx` |
 | 显示不了的文件 | `features/files/TooLarge.tsx` |
 | 高低不一的卡片 | `parts/Packed.tsx` |
+| 选择项目 | `features/ProjectSelect.tsx`，带项目的标志 |
+| 一排可能放不下的标签页 | `parts/useTabRow.ts`：能拖动，选中的始终看得见 |
+| 弹窗 | 各界面的 `Window`、`Dialog`、`Alert`；点空白处会关，要用户回答的加 `stays` |
 | 确认、要用户填写或选择 | `useShell()` 的 `confirm`、`ask`（`logic/shell.tsx`）；“改动”里的操作用 `logic/agree.ts` |
 | 右键菜单 | `logic/menus.ts`、`sidebarMenus.ts`、`cardMenu.ts` |
 | 会定时刷新的数据 | `lib/useResource.ts`，内容可能很长时加 `same` |
@@ -64,6 +67,7 @@
 | 一直闪烁 | 每次刷新都重画 | 内容没变就不更新 |
 | 状态紧挨着文字 | 标签跟在长短不一的标题后面 | 标签靠右对齐，标题完整显示 |
 | 有这个功能，但不好直观地看清楚 | 状态要点开才有，或者不同的状态都是灰色 | 在列表里直接标出，图标加文字，含义不同颜色就不同；上面写一句总的；查不到也要写明 |
+| 全是纵向布局，浪费空间 | 几个很短的开关或选项各占一行 | 并排，放不下才换行；说明合并成一句放在下面 |
 | 当前的看不出来 | 只有很弱的底色 | 底色、边框、图标和文字一起用 |
 | 参考 GitHub、Sublime Merge | 已经习惯那里的样子 | 含义和位置照它，颜色用本项目的变量 |
 

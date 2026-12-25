@@ -1,5 +1,5 @@
 import { ArrowLeft, Download, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ApiError } from '../api/client';
 import type { MarketSkillDetail, Skill, SkillInfo } from '../api/types';
 import { useI18n } from '../i18n';
@@ -8,25 +8,24 @@ import { useSkillMarket, useSkills, type SkillsState } from '../logic/skills';
 import { useKit } from '../parts/kit';
 import { Code, CodeLimit } from './code';
 import { PackCard } from './pack/PackCard';
+import { ProjectSelect } from './ProjectSelect';
 
 /** Installed skills with their switches, and the registry to find more. */
 export function SkillsSettings() {
   const { t } = useI18n();
-  const { Card, Field, Views, names } = useKit();
+  const { Card, Field, Views } = useKit();
   const state = useSkills();
   const [view, setView] = useState('installed');
   return (
     <>
       <Card>
         <Field label={t('skills.place')} hint={t(state.place ? 'skills.place_project_hint' : 'skills.place_all_hint')}>
-          <select className={names.input} value={state.place} onChange={(event) => state.setPlace(event.target.value)}>
-            <option value="">{t('skills.all_projects')}</option>
-            {state.projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
+          <ProjectSelect
+            projects={state.projects}
+            all={t('skills.all_projects')}
+            value={state.place}
+            onChange={state.setPlace}
+          />
         </Field>
         <Views
           label={t('skills.view')}
@@ -95,6 +94,9 @@ function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
   const { t } = useI18n();
   const { Disclose, Tag, names } = useKit();
   const { main } = group;
+  const id = useId();
+  // Why a switch is missing is often the same for several agents, so it is said once below them.
+  const reasons = [...new Set(group.members.filter((skill) => !state.canSwitch(skill)).map(state.reason))];
   return (
     <>
       <div className="skill-head">
@@ -109,10 +111,19 @@ function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
       <ul className="skill-agents" aria-label={t('skills.agents_of', { skill: group.name })}>
         {group.members.map((skill) => (
           <li key={skill.id}>
-            <Switch skill={skill} state={state} />
+            <Switch
+              skill={skill}
+              state={state}
+              reason={state.canSwitch(skill) ? undefined : `${id}-${reasons.indexOf(state.reason(skill))}`}
+            />
           </li>
         ))}
       </ul>
+      {reasons.map((reason, at) => (
+        <p key={reason} id={`${id}-${at}`} className={names.muted}>
+          {reason}
+        </p>
+      ))}
       <Details skill={main} state={state} />
       {main.source && main.author && (
         <Disclose summary={t('skills.source')}>
@@ -123,32 +134,30 @@ function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
   );
 }
 
-function Switch({ skill, state }: { skill: Skill; state: SkillsState }) {
+/** `reason` is the id of the text that says why the switch cannot be used. */
+function Switch({ skill, state, reason }: { skill: Skill; state: SkillsState; reason: string | undefined }) {
   const { t } = useI18n();
   const { names } = useKit();
-  const possible = state.canSwitch(skill);
   const agent = state.agentName(skill.agent);
   const mode = skill.state.mode;
   const special = mode && mode !== 'on' && mode !== 'off' ? mode : null;
   return (
-    <>
-      <label className={names.check}>
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          aria-label={t('skills.switch_label', { skill: skill.folder, agent })}
-          checked={skill.state.enabled}
-          disabled={!possible || state.busy !== null}
-          onChange={() => state.toggle(skill)}
-        />
-        <span>
-          {agent}
-          {special && <span className={names.muted}> · {t('skills.mode', { mode: special })}</span>}
-        </span>
-      </label>
-      {!possible && <span className={names.muted}>{state.reason(skill)}</span>}
-    </>
+    <label className={names.check}>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        aria-label={t('skills.switch_label', { skill: skill.folder, agent })}
+        aria-describedby={reason}
+        checked={skill.state.enabled}
+        disabled={reason !== undefined || state.busy !== null}
+        onChange={() => state.toggle(skill)}
+      />
+      <span>
+        {agent}
+        {special && <span className={names.muted}> · {t('skills.mode', { mode: special })}</span>}
+      </span>
+    </label>
   );
 }
 
@@ -317,12 +326,14 @@ function MarketDetail({ skill, state }: { skill: MarketSkillDetail; state: Skill
         <Note>{t('skills.install_warning')}</Note>
         <fieldset className={names.stack}>
           <legend>{t('skills.install_for')}</legend>
-          {state.agents.map((agent) => (
-            <label key={agent.id} className={names.check}>
-              <input type="checkbox" checked={agents.includes(agent.id)} onChange={() => toggle(agent.id)} />
-              {agent.name}
-            </label>
-          ))}
+          <div className="skill-agents">
+            {state.agents.map((agent) => (
+              <label key={agent.id} className={names.check}>
+                <input type="checkbox" checked={agents.includes(agent.id)} onChange={() => toggle(agent.id)} />
+                {agent.name}
+              </label>
+            ))}
+          </div>
           {state.agents.length === 0 && <p className={names.muted}>{t('skills.no_agents')}</p>}
         </fieldset>
         <div className={names.row}>

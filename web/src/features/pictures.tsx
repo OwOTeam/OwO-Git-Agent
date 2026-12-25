@@ -25,9 +25,13 @@ function LanguageLogo({ project, size }: { project: Project; size: number }) {
     return <img className="logo" src={iconAddress(icon)} alt="" width={size} height={size} />;
   }
   return (
-    <span className="logo logo--letters" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} aria-hidden>
-      {data && [...project.name].slice(0, 2).join('')}
-    </span>
+    // The letters are drawn by the style sheet: they are a picture, not a part of the name.
+    <span
+      className="logo logo--letters"
+      style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}
+      data-letters={data && [...project.name].slice(0, 2).join('')}
+      aria-hidden
+    />
   );
 }
 
