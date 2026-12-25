@@ -148,6 +148,17 @@ impl World {
         if folder.join("window").exists() {
             command.arg("--shell").arg(folder.join("window"));
         }
+        self.listen(command, home)
+    }
+
+    /// With the installed program, as the README says.
+    pub fn try_uninstall(&self, options: &[&str]) -> (bool, String) {
+        let mut command = self.command(&self.installed());
+        command.arg("uninstall").args(options);
+        self.listen(command, "agent")
+    }
+
+    fn listen(&self, mut command: Command, home: &str) -> (bool, String) {
         // Not a pipe: on Windows, the service that is started again would keep
         // it open, and reading it would never end.
         let words = self.at("words");

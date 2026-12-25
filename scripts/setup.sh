@@ -11,28 +11,30 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # rustup does not always add this folder to PATH.
 if ! command -v cargo > /dev/null && [[ -f "$HOME/.cargo/env" ]]; then . "$HOME/.cargo/env"; fi
 
-own_window=1
+own_window=1 remove=0
 options=()
 for word in "$@"; do case "$word" in
   --no-window) own_window=0 ;;
   --force) options+=(--force) ;;
-  --remove)
-    if [[ "$(uname)" == Darwin ]]; then
-      program="$HOME/Applications/OwO! Git Agent.app/Contents/MacOS/owo-git-agent"
-    else
-      program="$HOME/.local/bin/owo-git-agent"
-    fi
-    if [[ ! -x "$program" ]]; then
-      echo "Not installed: $program"
-      exit 0
-    fi
-    exec "$program" uninstall
-    ;;
+  --remove) remove=1 ;;
   *)
     sed -n '2,9s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
     exit 2
     ;;
 esac; done
+# Bash 3.2 of macOS calls an empty list unset, hence the long way to write it.
+if [[ $remove == 1 ]]; then
+  if [[ "$(uname)" == Darwin ]]; then
+    program="$HOME/Applications/OwO! Git Agent.app/Contents/MacOS/owo-git-agent"
+  else
+    program="$HOME/.local/bin/owo-git-agent"
+  fi
+  if [[ ! -x "$program" ]]; then
+    echo "Not installed: $program"
+    exit 0
+  fi
+  exec "$program" uninstall ${options[@]+"${options[@]}"}
+fi
 
 missing=0
 # Usage: need <program> <lowest version> <where to get it> <version found>
@@ -66,5 +68,4 @@ if [[ $own_window == 1 ]]; then
   fi
 fi
 echo "4/4 Installing"
-# Bash 3.2 of macOS calls an empty list unset.
 ./target/release/owo-git-agent install ${options[@]+"${options[@]}"}

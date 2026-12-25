@@ -1,6 +1,5 @@
-# Installs a package, starts it as a person does, and looks for windows of a
-# console: nobody should see one. It changes what is installed for this user, so
-# it is for CI. Windows PowerShell, because only that can build the stand-in.
+# Installs a package, starts it as a person does, removes it, and looks for
+# windows of a console: nobody should see one. It changes what is installed for this user, so it is for CI. Windows PowerShell, because only that can build the stand-in.
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\no-consoles.ps1 -Package out\owo-git-agent
 # -OnlyShow never fails, to see what an older package does.
 param([Parameter(Mandatory = $true)][string]$Package, [switch]$OnlyShow)
@@ -98,9 +97,9 @@ if ((Show-Windows 'One that is opened on purpose') -lt 1) { throw 'This computer
 Remove-Item $env:OWO_TEST_CALLED
 
 foreach ($name in 'one', 'two') {
-    $folder = Join-Path $world $name
-    git init --quiet $folder
-    git -C $folder -c user.name=Test -c user.email=test@example.com commit --quiet --allow-empty -m first
+    $repository = Join-Path $world $name
+    git init --quiet $repository
+    git -C $repository -c user.name=Test -c user.email=test@example.com commit --quiet --allow-empty -m first
     if ($LASTEXITCODE -ne 0) { throw 'No repository' }
 }
 
@@ -110,6 +109,7 @@ try {
     $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'OwO! Git Agent.lnk'
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
     Write-Host "The shortcut starts '$($link.TargetPath)' $($link.Arguments)"
+    $folder = Split-Path $link.TargetPath
 
     Watch-Step 'First start' {
         Start-Process $shortcut
@@ -118,7 +118,8 @@ try {
         [void](Invoke-Service 'Get' '/projects/summaries')
         # The stand-in says nothing, so this may be an error.
         try { [void](Invoke-Service 'Get' '/plans?refresh=true') } catch { Write-Host "Plans: $_" }
-        [void](Invoke-Service 'Get' '/autostart')
+        # The entry has to be gone at the end.
+        if (-not (Invoke-Service 'Put' '/autostart' @{ on = $true }).on) { throw 'It does not start with the system' }
         Wait-Window
         Start-Sleep -Seconds 8
     }
@@ -144,12 +145,26 @@ try {
     $after = Get-ServiceProcess
     Write-Host "The service was process $before and is process $after"
     if ($before -eq $after) { [void]$wrong.Add('The old service still runs after an installation') }
+
+    # While it runs, and by the program that is removed, as the README says.
+    Watch-Step 'Removed' {
+        $done = Start-Process (Join-Path $folder 'owo-git-agent.exe') 'uninstall' -PassThru -WindowStyle Hidden
+        [void]$done.Handle
+        if (-not $done.WaitForExit(120000)) { throw 'Removing it does not end' }
+        if ($done.ExitCode -ne 0) { [void]$wrong.Add("Not removed: $($done.ExitCode)") }
+        Start-Sleep -Seconds 3
+    }
+    $left = @($folder, $shortcut, (Join-Path ([Environment]::GetFolderPath('Startup')) 'OwO! Git Agent.lnk')) | Where-Object { Test-Path -LiteralPath $_ }
+    foreach ($place in $left) { [void]$wrong.Add("Still there: $place"); Get-ChildItem -Recurse -LiteralPath $place | Select-Object -First 20 | Out-Host }
+    foreach ($process in Get-Process 'owo-git-agent*' -ErrorAction SilentlyContinue) { [void]$wrong.Add("Still runs: $($process.Name)") }
 }
 finally {
     if (Test-Service) { [void](Invoke-Service 'Post' '/quit' @{}) }
     Get-Process 'owo-git-agent-window' -ErrorAction SilentlyContinue | Stop-Process -Force
     Wait-Until 'the end' 90 { -not (Get-Process 'owo-git-agent' -ErrorAction SilentlyContinue) }
-    & $program uninstall
+    # Only if something went wrong before.
+    if (Test-Path -LiteralPath "$env:LOCALAPPDATA\Programs\OwO! Git Agent") { & $program uninstall }
+    Remove-Item "$env:LOCALAPPDATA\Temp\owo-git-agent-*.old" -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force $world -ErrorAction SilentlyContinue
 }
 

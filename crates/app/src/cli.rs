@@ -44,8 +44,12 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// Remove the program from the menu. Settings and projects stay.
-    Uninstall,
+    /// Remove the program. If it runs, it ends first. Settings and projects stay.
+    Uninstall {
+        /// End it even though something is unfinished.
+        #[arg(long)]
+        force: bool,
+    },
     /// Let heavy work such as builds and tests wait for its turn, so that only
     /// one runs at a time: `queue -- cargo test`. Works without the service.
     Queue(queue::Options),

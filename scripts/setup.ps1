@@ -8,15 +8,12 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
 if ($Remove) {
-    # Windows does not delete a running program, so a copy does it.
     $program = Join-Path $env:LOCALAPPDATA 'Programs\OwO! Git Agent\owo-git-agent.exe'
     if (-not (Test-Path $program)) { Write-Output "Not installed: $program"; exit 0 }
-    $helper = Join-Path $env:TEMP 'owo-git-agent-uninstall.exe'
-    Copy-Item $program $helper -Force
-    & $helper uninstall
-    $code = $LASTEXITCODE
-    Remove-Item $helper -Force
-    exit $code
+    $options = @()
+    if ($Force) { $options += '--force' }
+    & $program uninstall @options
+    exit $LASTEXITCODE
 }
 
 function Test-Tool($name, $lowest, $source) {

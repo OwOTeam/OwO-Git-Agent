@@ -130,6 +130,26 @@ async fn installing_by_hand_ends_the_old_version_and_starts_the_new_one() {
     let (done, said) = world.try_install(&first, &["--force"], "agent");
     assert!(done, "{said}");
     assert_eq!(world.version().await, old);
+
+    // The same when it is removed, and by the program that is removed.
+    world.say_unsaved("yes").await;
+    let (done, said) = world.try_uninstall(&[]);
+    assert!(!done && said.contains("text that is not saved"), "{said}");
+    assert!(world.installed().exists());
+    world.say_unsaved("no").await;
+    let (done, said) = world.try_uninstall(&[]);
+    assert!(done, "{said}");
+    assert_eq!(world.version().await, None);
+    assert!(!world.installed().exists());
+    let window = if cfg!(windows) {
+        world.installed().with_file_name("window")
+    } else {
+        world.at("home/.local/lib/owo-git-agent")
+    };
+    assert!(!window.exists());
+    if cfg!(windows) {
+        assert!(!world.installed().parent().unwrap().exists());
+    }
 }
 
 /// The settings cannot be copied to a safe place, for example because the disk

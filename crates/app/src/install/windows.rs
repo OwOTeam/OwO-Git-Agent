@@ -7,7 +7,7 @@ use owo_git_engine::hidden::hide;
 use owo_git_engine::{EngineError, Result};
 
 use super::autostart::COMMAND;
-use super::{Folders, NAME, icon, remove_file, replace_program, write};
+use super::{Folders, NAME, failed_at, gone, icon, patiently, remove_file, replace_program, write};
 
 /// Windows offers shortcuts only through COM, and PowerShell reaches it
 /// without another library. The paths arrive as variables: as part of the
@@ -70,10 +70,26 @@ pub fn install(from: &Path, folders: &Folders) -> Result<PathBuf> {
 pub fn uninstall(folders: &Folders) -> Result<()> {
     let program = program(folders);
     powershell(REMOVE_SHORTCUT, MENU, &program, "")?;
-    remove_file(&program)?;
+    if super::is_installed() {
+        // This very program. Windows does not delete one that runs, but lets it
+        // be moved on the same disk. In its folder for such things, it cleans up
+        // by itself some day.
+        let name = format!("owo-git-agent-{}.old", std::process::id());
+        let away = folders.data.join("Temp").join(name);
+        std::fs::rename(&program, &away).map_err(failed_at(&program))?;
+        println!("Windows deletes the rest later: {}", away.display());
+    } else {
+        patiently(|| gone(std::fs::remove_file(&program))).map_err(failed_at(&program))?;
+    }
     remove_file(&program.with_file_name(STARTER))?;
     super::tidy();
-    remove_file(&picture(&program))
+    remove_file(&picture(&program))?;
+    // Only if nothing of somebody else is in it. A terminal that is in this
+    // folder keeps it, and then it stays empty.
+    if let Some(folder) = program.parent() {
+        let _ = std::fs::remove_dir(folder);
+    }
+    Ok(())
 }
 
 /// What a shortcut starts, and how. The program itself is one of the console,
