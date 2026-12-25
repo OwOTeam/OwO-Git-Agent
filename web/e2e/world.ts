@@ -241,16 +241,6 @@ export class World {
     return Promise.race([ended, new Promise<boolean>((resolve) => setTimeout(resolve, milliseconds, false))]);
   }
 
-  /** Ends the program and starts it again with the same data. Returns the new link. */
-  async restart() {
-    const service = this.service!;
-    service.removeAllListeners('exit');
-    const ended = new Promise((resolve) => service.once('exit', resolve));
-    service.kill();
-    await ended;
-    return this.start();
-  }
-
   stop() {
     for (const command of this.typed) command.kill();
     this.service?.removeAllListeners('exit');

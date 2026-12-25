@@ -92,7 +92,7 @@ test('a pause counts at once and after a restart', async ({ page, world }) => {
   // Another window, which saves all settings at once, does not let them in again.
   await call(page, 'PUT', '/settings', await call(page, 'GET', '/settings'));
 
-  await page.goto(await world.restart());
+  await page.goto(await world.startAgain());
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const later = await claude(page, world, repo);
   expect(await later.use('board')).toEqual(refused);

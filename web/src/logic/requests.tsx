@@ -8,6 +8,7 @@ import { desktop, tellOutside } from '../lib/desktop';
 import { sameContent } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
+import { useFamily } from './trees';
 
 /** Short, because some agents wait less than a minute. */
 const EVERY = 3_000;
@@ -107,6 +108,7 @@ export function RequestOffer() {
   const { notify } = useShell();
   const { tool, open, close } = useTools();
   const { title } = useRequestWords();
+  const family = useFamily();
   const requests = useRequests();
   const told = useRef(new Set<string>());
   const shown = useRef(new Set<string>());
@@ -128,7 +130,11 @@ export function RequestOffer() {
     const { visits } = await api.get<Visits>('/agents/visits').catch((): Pick<Visits, 'visits'> => ({ visits: [] }));
     for (const request of gone) {
       const ended = visits.find((visit) => visit.id === request.visit)?.ended;
-      if (ended === 'done' || ended === 'failed') announce(request.project);
+      if (ended === 'done' || ended === 'failed') {
+        announce(request.project);
+        // A further folder of the project shows the same history.
+        if (family.open && family.home(family.open).id === request.project) announce(family.open.id);
+      }
       const tone = ended && TONES[ended];
       const what = { operation: t(`operation_kind.${request.operation}`), project: request.project_name };
       if (tone) notify({ tone, title: t(`request.ended_${ended}`, what), stays: ended === 'expired' });

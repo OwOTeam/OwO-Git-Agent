@@ -501,8 +501,7 @@ owo-git-agent queue -- cargo test
 
 安装前可以看全部内容。它内置在程序里，不联网。真正的内容只有一份，在本程序的数据文件夹里，各处都是指向它的软链接，所以程序更新后全部项目一起更新；你改过的不会被覆盖。不能建立链接时放的是副本，例如 Windows 没有打开开发者模式，打开项目时再更新。
 
-“设置 → Skills”里有一个“用于这台电脑上的所有项目”的开关，也可以给单个项目安装和移除。用命令行自己建的 worktree 里没有项目的链接，想在里面也能用，就打开这个开关；在程序里新建的会带上。源文件在 [skills/work-with-owo-git-agent](skills/work-with-owo-git-agent/SKILL.md)。
-“设置 → Skills”里有一个“用于这台电脑上的所有项目”的开关，也可以给单个项目安装和移除，让 Claude Code 和 Codex 接上或断开本程序也在这里。你自己建的 worktree 里没有项目的链接，想在里面也能用，就打开这个开关。源文件在 [skills/work-with-owo-git-agent](skills/work-with-owo-git-agent/SKILL.md)。
+“设置 → Skills”里有一个“用于这台电脑上的所有项目”的开关，也可以给单个项目安装和移除，让 Claude Code 和 Codex 接上或断开本程序也在这里。用命令行自己建的 worktree 里没有项目的链接，想在里面也能用，就打开这个开关；在程序里新建的会带上。源文件在 [skills/work-with-owo-git-agent](skills/work-with-owo-git-agent/SKILL.md)。
 
 ## 看板
 
