@@ -92,6 +92,7 @@ struct Item {
     kind: String,
     id: String,
     status: Option<String>,
+    source: Option<String>,
     #[serde(default)]
     command: Vec<String>,
     process_id: Option<String>,
@@ -171,6 +172,8 @@ pub fn read(line: &str) -> Option<Finished> {
 
 fn thing(item: Item) -> Option<Thing> {
     match &item.kind[..] {
+        // The user has typed it, and it is nothing that the agent does.
+        "CommandExecution" if item.source.as_deref() == Some("user_shell") => None,
         "CommandExecution" => Some(Thing::Ran {
             command: line_of(
                 &item

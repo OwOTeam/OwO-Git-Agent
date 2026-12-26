@@ -41,6 +41,8 @@ impl Sessions {
     pub fn begin(&mut self, number: String, call: &str) {
         let act = call.to_owned();
         let listed = false;
+        // After a new start, Codex can give a number once more.
+        self.over.remove(&number);
         self.running.insert(number, Session { act, listed });
     }
 

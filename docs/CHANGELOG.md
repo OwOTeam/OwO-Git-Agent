@@ -160,12 +160,14 @@
 
 - **看得到 Codex 做了什么。** 新版 Codex 把要做的事写成一小段脚本，以前“对话”和“工位”里只看得到“exec”。现在它运行的命令、改的文件和用的 MCP 工具都照样列出来，撞车提醒、用时和提交也跟着对了，每件事只算一次。
 - **Codex 在后台的命令也列出来**，和 Claude Code 的一样有类别、用时和结果。0.176 起在跑时就看得到，0.162 到 0.175 要等它结束。更早的版本没有全部记下来，那里会写明可能不全。
+- Codex 说完了话、命令还在后台跑时，对话写“正在工作”，不再写“做完了”。没写下什么时候结束的，一小时没有动静就不再这样算。
 - 重新看一个 Codex 的对话时，用过的工具写真正的名字，不再都是“exec”。
 
 ### English summary
 
 - Fixed: what Codex does is visible again. Its newer versions put their work into short scripts, and conversations and desks only said “exec”. Commands, changed files and MCP tools are listed as before, each of them once.
 - Commands that Codex leaves running in the background are listed like those of Claude Code: while they run from Codex 0.176 on, and once they are over from 0.162 on. Older versions did not write all of them down, and the page says so.
+- A conversation of Codex counts as working while such a command runs, even if Codex has said its last words. Without news for an hour, it no longer does.
 
 ## [1.0.0] - 2026-12-27
 

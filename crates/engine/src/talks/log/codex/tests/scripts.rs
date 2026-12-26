@@ -70,6 +70,13 @@ fn everything_in_a_script_is_told_by_what_is_over() {
 }
 
 #[test]
+fn a_command_that_the_user_typed_is_not_from_the_agent() {
+    let mut own = ran(1200, 5000, "exec-1", "cargo test", "7", 0);
+    own["payload"]["item"]["source"] = json!("user_shell");
+    assert_eq!(acts(&[begins(NEW), own]), Vec::<String>::new());
+}
+
+#[test]
 fn a_command_goes_on_in_the_background() {
     let lines = [
         begins(NEW),

@@ -149,8 +149,9 @@ async fn lists_what_codex_left_running() {
         &[
             meta("y", "0.155.0"),
             ask,
-            runs(30, "c1", "cargo test"),
-            answers(29, "c1"),
+            // With the same id, one of them would be a copy.
+            runs(30, "y1", "cargo test"),
+            answers(29, "y1"),
         ],
     );
 
