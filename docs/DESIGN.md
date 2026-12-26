@@ -167,7 +167,7 @@
 | FR-139 | 派任务和接着说时选模型和思考档位；列表从智能体那里读，也能自己填；任务页写明实际用的模型 | `domain/agent_model.rs`、`engine/agents/*/models.rs`、`workspace/agent_models.rs`、`features/tasks/ModelFields.tsx` | `agent_model.rs`、`tests/agent_models.rs`、`agentModels.test`、`agent-models.spec` |
 | FR-140 | 模型和档位分三层：这一次、项目、全局，近的优先，并写明用的是哪一层；用不了时停下来说明，不换成别的 | `domain/agent_model.rs` 的 `decide` 和 `was_replaced`、`agents/claude/turn.rs`、`agents/codex/reading.rs`、`lib/agentModels.ts`、`lib/newest.ts`、`store/more.rs` | `tests/agent_models.rs`、`tests/older_files.rs`、`agentModels.test`、`agent-models.spec` |
 | FR-141 | 写明 Claude Code 的套餐；套餐以外的 credits 写还剩多少或已用多少，用完会怎样；用 credits 付的按 API 价格计费 | `domain/plan.rs`、`agents/codex/limits.rs`、`agents/*/count.rs`、`logic/plans.tsx`、`features/usage/Plans.tsx` | `plan.rs`、`limits.rs`、`count.rs`、`tests/usage_agents.rs`、`agent-models.spec` |
-| FR-148 | 别人只改了文件里那一行的标记，还是原来那张卡片：标签、重要程度、指定的对话、AI 建议和手动排的位置都在；Codex 的对话改了名，下次读取就看得到。把状态写进标题和文件还没做 | `domain/board/same.rs`、`domain/board/away.rs`、`domain/board/title.rs`、`talks/codex.rs` | `same.rs`、`away.rs`、`finished.rs`、`tests/same_cards.rs`、`tests/board_files.rs` |
+| FR-148 | 别人只改了文件里那一行的标记，还是原来那张卡片：标签、重要程度、指定的对话、AI 建议和手动排的位置都在；Codex 的对话改了名，下次读取就看得到。只写进用户看到的那一行，说不准就不写。把状态写进标题和文件还没做 | `domain/board/same.rs`、`domain/board/lines.rs`、`domain/board/numbering.rs`、`domain/board/away.rs`、`domain/board/title.rs`、`talks/codex.rs` | `same.rs`、`away.rs`、`finished.rs`、`lines/tests.rs`、`tests/same_cards.rs`、`tests/two_windows.rs`、`tests/board_files.rs` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2036,7 +2036,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 1. 按“同一个文件、去掉标记以后文字相同”分组。文字用规则读出的标题和说明，不用用户改过的；用户改过标题的卡片，原来的文字记在 `CardMore.given`，和对话的卡片一样（5.57）。
 2. 卡片和行一样多，按先后配对。两行都是 `测试`，第一行改成 `[WIP] 测试` 后，第二行会得到第一行原来的编号，所以整组一起换，不能只换“不见了”的那张。
 3. 先后和标记说的不一样时（少改几行、换个先后也说得通），仍按先后配对，但这一组的旧编号记为“说不准”。
-4. 数目对不上时，只配原文没变、两边又都只有一行的；别的从头开始，旧编号也记为“说不准”。
+4. 数目对不上时，只配原文没变、两边又都只有一行的；别的卡片，编号还在就留着，不在就去掉。旧编号也记为“说不准”。
 5. 早就勾上、合成一张的旧事（5.54）上面没有用户的东西。勾上的行没有变多时，它们不是没做完的卡片的位置；变多了，多出来的那几行才是，取离卡片原来位置最近的。
 
 - **跟着走的**：标签、重要程度、指定的对话、改过的标题和说明、AI 建议的理由。以后凡是按编号记东西，都要加进 `Board::renumber`，移动卡片（`Board::settle`）也用它。
@@ -2048,7 +2048,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
   - 其他情况返回 `file_changed`，不写，看板重新读取。卡片编号、`numbering` 和 `recognise` 都不参与。
   - “撤销”用写完那一刻的一行。移到待办文件带的是预览时文件的指纹（`TaskPlan.seen`），变了就不写。
   - 有一种分不出来：那一行删掉了，别处又写了一模一样的一行。在文件里，这和挪了位置没有区别。
-- **写进新的一行**：下面有同样文字的行时，新的一行会拿走它的编号，所以先用 `writing::moved` 换编号，再放新卡片。
+- **写进新的一行**：下面有同样文字的行时，新的一行会拿走它的编号，所以先用 `writing::moved` 换编号，再放新卡片，最后用 `Board::follow_lines` 记下每张卡片现在的行号，否则下次读取按先后配对时会配错。
 - **换分支**：两个分支上同一行的标记不同，来回切换仍是同一张。那一行在另一个分支上没有时，见 5.59。
 - **旧窗口**（`numbering.rs`）：改看板上的东西仍用卡片编号。看板已经被另一次读取更新过，而窗口拿的还是更早的编号，所以看板记着换过几次编号（`BoardMore.numbering`）和最近一次的对照，请求都带上自己看到的数（请求头 `X-Board-Numbering`）。差一次，按对照换成现在的编号；差得更多，或对照里写着说不准，就返回 `file_changed`，什么也不改。没带数时，同样文字的行不止一行也不改。
   - 只在有卡片换了编号或说不准时加一，重新读取不加。
