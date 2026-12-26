@@ -60,7 +60,7 @@ async fn what_cannot_be_rehearsed_is_asked_about() {
     // What can be tried out, and loses nothing, still runs at once.
     let before = all.git_questions();
     for args in [
-        &["add", "file.txt"][..],
+        &["add", "."][..],
         &["worktree", "add", "-q", "-b", "more", "../more"],
         &["switch", "-c", "new"],
         &["reset", "--hard"],
@@ -213,7 +213,7 @@ async fn an_editor_counts_only_where_it_opens() {
         ..wish(&repo.path, args)
     };
     for args in [
-        &["add", "file.txt"][..],
+        &["add", "."][..],
         &["commit", "--allow-empty", "-m", "x"],
         &["switch", "-c", "new"],
     ] {

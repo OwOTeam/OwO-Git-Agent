@@ -152,7 +152,7 @@ async fn what_was_not_complete_is_not_there() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_line_that_breaks_is_told_as_such() {
-    let test = Fixture::new("--rate 2000000 --drop 1500000").await;
+    let test = Fixture::new("--rate 500000 --drop 1500000").await;
     let before = has(&test.remote);
     commit_large(&test.repo, "video.bin", 4 * MEGABYTE);
     let error = test.push().await.unwrap().unwrap_err();

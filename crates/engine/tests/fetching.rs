@@ -48,9 +48,10 @@ async fn leaves_out_what_the_user_has_left_out() {
 async fn a_tag_that_differs_is_no_refused_push() {
     let repo = TestRepo::new();
     let remote = repo.with_remote();
-    repo.git(&["tag", "v1"]);
+    let tag = ["-c", "tag.gpgSign=false", "tag", "v1"];
+    repo.git(&tag);
     repo.colleague_pushes(&remote, "new.txt", "new\n", "add new");
-    TestRepo::at(&remote).git(&["tag", "v1", "main"]);
+    TestRepo::at(&remote).git(&[&tag[..], &["main"]].concat());
     repo.git(&["config", "remote.origin.tagOpt", "--tags"]);
     let error = repo.engine().fetch(false).await.unwrap_err();
     assert_eq!(error.code, "git_failed");

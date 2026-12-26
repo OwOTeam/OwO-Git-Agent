@@ -8,14 +8,12 @@ mod common;
 use std::path::Path;
 
 use common::follow::{last, now};
-use common::talks::{Fixture, ago, find, fixture};
+use common::talks::{Fixture, fixture};
 use owo_git_domain::board::Agent;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::desks::lamp::Light;
 use owo_git_domain::work::desks::{Doing, State, Why};
-use owo_git_engine::follow::{Ear, step};
-use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Followed, Heard};
+use owo_git_engine::workspace::Followed;
 use serde_json::{Value, json};
 
 /// A conversation of Codex. Times are seconds since 1970.
@@ -46,18 +44,23 @@ impl<'a> Codex<'a> {
 
     fn call(&mut self, at: i64, id: &str) {
         let arguments = json!({ "command": ["bash", "-lc", "cargo test"] }).to_string();
-        let call = json!({ "type": "function_call", "name": "shell", "call_id": id, "arguments": arguments });
+        let call = json!({ "type": "function_call", "name": "shell", "call_id": call_of(self.talk, id), "arguments": arguments });
         self.note(at, "response_item", call);
     }
 
     fn result(&mut self, at: i64, id: &str, output: &str) {
-        let result = json!({ "type": "function_call_output", "call_id": id, "output": output });
+        let result = json!({ "type": "function_call_output", "call_id": call_of(self.talk, id), "output": output });
         self.note(at, "response_item", result);
     }
 }
 
-fn step_of(id: &str) -> Value {
-    json!({ "tool_name": "Bash", "tool_use_id": id, "tool_input": { "command": "cargo test" } })
+/// Two conversations with the same calls would be copies of each other.
+fn call_of(talk: &str, id: &str) -> String {
+    format!("{talk}-{id}")
+}
+
+fn step_of(talk: &str, id: &str) -> Value {
+    json!({ "tool_name": "Bash", "tool_use_id": call_of(talk, id), "tool_input": { "command": "cargo test" } })
 }
 
 #[tokio::test]
@@ -66,7 +69,8 @@ async fn a_step_that_codex_does_not_end_is_over_when_the_records_say_so() {
     let start = now() / 1000 - 55;
     let hook = async |after: i64, event: &str, id: &str| {
         let at = (start + after) * 1000;
-        it.hook_of(Agent::Codex, "x", at, event, step_of(id)).await;
+        it.hook_of(Agent::Codex, "x", at, event, step_of("x", id))
+            .await;
     };
     // Two that do the same. Only one of them has a hook.
     let mut both = ["x", "y"].map(|talk| Codex::begin(&it, talk, None, start));
@@ -109,7 +113,7 @@ async fn a_turn_of_codex_that_breaks_off_is_over_everywhere() {
     it.follow().await;
     for (at, event) in [(5, "PreToolUse"), (25, "PostToolUse")] {
         let at = (start + at) * 1000;
-        it.hook_of(Agent::Codex, "x", at, event, step_of("c1"))
+        it.hook_of(Agent::Codex, "x", at, event, step_of("x", "c1"))
             .await;
     }
     assert_eq!(it.listed("x").await, Some(Followed::Goes));
@@ -128,12 +132,15 @@ async fn a_turn_of_codex_that_breaks_off_is_over_everywhere() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_task_that_wants_a_permission_waits_in_this_program() {
+    use common::talks::{ago, find};
+    use owo_git_engine::follow::{Ear, step};
+    use owo_git_engine::store::Home;
     use std::sync::Arc;
     use std::time::Duration;
 
     use owo_git_domain::model::AgentPolicy;
     use owo_git_domain::task::{self, Permission};
-    use owo_git_engine::workspace::{NewTask, Workspace};
+    use owo_git_engine::workspace::{Heard, NewTask, Workspace};
 
     let it = fixture().await;
     let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents/codex");
@@ -169,7 +176,7 @@ async fn a_task_that_wants_a_permission_waits_in_this_program() {
     Codex::begin(&it, "helper", Some(&talk), start).call(start + 5, "c1");
     let key = Ear::find(&Home::isolated_in(it.home.path())).unwrap().key;
     let look = async |helper: Option<&str>, event: &str, after: i64| {
-        let mut message = step_of("c1");
+        let mut message = step_of(helper.unwrap_or(&talk), "c1");
         message["hook_event_name"] = json!(event);
         message["session_id"] = json!(talk);
         if let Some(helper) = helper {
