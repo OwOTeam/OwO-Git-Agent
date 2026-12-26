@@ -2,6 +2,7 @@
 // `types.ts`, which mirrors the contract.
 
 import type { AnswerSource, FileDiff } from './types';
+import type { McpOrigin } from './mcp';
 import type { GitOperation, Rehearsal } from './taskTypes';
 
 export type UseOutcome = 'running' | 'done' | 'failed' | 'refused';
@@ -52,6 +53,8 @@ export interface ToolServer {
   /** Tools that are used without asking. */
   allowed: string[];
   has_secret: boolean;
+  /** Only for a server from the directory. */
+  origin: McpOrigin | null;
 }
 
 export interface RemoteTool {

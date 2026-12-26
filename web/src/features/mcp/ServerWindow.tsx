@@ -1,15 +1,14 @@
-import { Trash2, X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import type { Reach, ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useServerForm, type ToolServersState } from '../../logic/servers';
 import { useKit } from '../../parts/kit';
-import '../chats/chats.css';
-import '../usage/usage.css';
+import { AllowedTools, Tools } from './Tools';
 
 /** Adds a server by hand, or changes one. */
 export function ServerWindow({ server, state, onClose }: { server: ToolServer | null; state: ToolServersState; onClose: () => void }) {
   const { t } = useI18n();
-  const { Button, Choice, Field, IconButton, Problem, Views, Window, names } = useKit();
+  const { Button, Choice, Field, Problem, Views, Window, names } = useKit();
   const form = useServerForm(server, state.list.reload);
   const program = form.kind === 'program';
   const kept = form.hasSecret && form.secret === null;
@@ -19,16 +18,7 @@ export function ServerWindow({ server, state, onClose }: { server: ToolServer | 
       onClose={onClose}
       footer={
         <>
-          {server && (
-            <Button
-              kind="remove"
-              icon={Trash2}
-              busy={state.busy === 'remove'}
-              onClick={() => void state.remove(server).then((gone) => gone && onClose())}
-            >
-              {t('servers.remove')}
-            </Button>
-          )}
+          {server && <RemoveButton server={server} state={state} onGone={onClose} />}
           {form.tools && <Button onClick={onClose}>{t('common.close')}</Button>}
           <Button kind="primary" busy={form.busy} disabled={!form.valid} onClick={() => void form.save()}>
             {t('servers.save')}
@@ -77,33 +67,25 @@ export function ServerWindow({ server, state, onClose }: { server: ToolServer | 
           />
         )}
       </Field>
-      {form.allowed.length > 0 && (
-        <section className={names.stack}>
-          <h3>{t('servers.allowed')}</h3>
-          <ul className="usage-list">
-            {form.allowed.map((tool) => (
-              <li key={tool}>
-                <code className="usage-list__text">{tool}</code>
-                <IconButton icon={X} label={t('servers.forbid', { tool })} onClick={() => form.forbid(tool)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <AllowedTools tools={form.allowed} onForbid={form.forbid} />
       {form.error && <Problem error={form.error} />}
-      {form.tools && (
-        <section className={names.stack} role="status">
-          <h3>{t('servers.works', { count: form.tools.length })}</h3>
-          <ul className="looked">
-            {form.tools.map((tool) => (
-              <li key={tool.name}>
-                <code>{tool.name}</code>
-                <span className={names.muted}>{tool.about.split('\n')[0]}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Tools tools={form.tools} />
     </Window>
+  );
+}
+
+/** Asks first, and closes the window once the server is gone. */
+export function RemoveButton({ server, state, onGone }: { server: ToolServer; state: ToolServersState; onGone: () => void }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  return (
+    <Button
+      kind="remove"
+      icon={Trash2}
+      busy={state.busy === 'remove'}
+      onClick={() => void state.remove(server).then((gone) => gone && onGone())}
+    >
+      {t('servers.remove')}
+    </Button>
   );
 }

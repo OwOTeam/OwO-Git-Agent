@@ -1,53 +1,107 @@
-import { Plus } from 'lucide-react';
+import { Play, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { useToolServers } from '../../logic/servers';
+import { useNewVersions, type McpMarketState } from '../../logic/mcpMarket';
+import type { ToolServersState } from '../../logic/servers';
 import { useKit } from '../../parts/kit';
+import { MarketServerWindow } from './MarketServerWindow';
+import { RunWindow } from './RunWindow';
 import { ServerWindow } from './ServerWindow';
+import { UpdateWindow } from './UpdateWindow';
 import '../usage/usage.css';
 
+type Open = { what: 'new' } | { what: 'settings' | 'run' | 'update'; server: ToolServer };
+
 /** MCP servers, whose tools the model may use for an answer. */
-export function ToolServers() {
+export function ToolServers({ state, market }: { state: ToolServersState; market: McpMarketState }) {
   const { t } = useI18n();
   const { Button, Card, Problem, names } = useKit();
-  const state = useToolServers();
   const { list } = state;
-  const [open, setOpen] = useState<ToolServer | 'new' | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
+  const versions = useNewVersions(state);
+  const close = () => setOpen(null);
+  const fromMarket = list.data?.some((server) => server.origin);
   return (
     <Card title={t('servers.title')}>
-      <p className={names.muted}>{t('servers.text')}</p>
       {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
+      {list.data?.length === 0 && <p className={names.muted}>{t('mcp.none')}</p>}
       {list.data && list.data.length > 0 && (
         <ul className="usage-list" aria-label={t('servers.title')}>
           {list.data.map((server) => (
-            <li key={server.id}>
-              <span className="usage-list__text">
-                <strong>{server.name}</strong>
-                <span className={names.muted}>{server.reach.kind === 'program' ? server.reach.line : server.reach.url}</span>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                className="switch"
-                aria-label={t('servers.use', { name: server.name })}
-                checked={server.on}
-                disabled={state.busy === 'turn'}
-                onChange={(event) => void state.turn(server, event.target.checked)}
-              />
-              <Button label={t('services.set_up_one', { name: server.name })} onClick={() => setOpen(server)}>
-                {t('services.set_up')}
-              </Button>
-            </li>
+            <Row key={server.id} server={server} state={state} onOpen={(what) => setOpen({ what, server })} />
           ))}
         </ul>
       )}
       <div className={names.row}>
-        <Button icon={Plus} onClick={() => setOpen('new')}>
+        <Button icon={Plus} onClick={() => setOpen({ what: 'new' })}>
           {t('servers.add')}
         </Button>
+        {fromMarket && market.host && (
+          <Button icon={RefreshCw} busy={versions.busy} disabled={!market.agreed} onClick={() => void versions.check()}>
+            {t('mcp.check')}
+          </Button>
+        )}
       </div>
-      {open && <ServerWindow server={open === 'new' ? null : open} state={state} onClose={() => setOpen(null)} />}
+      {fromMarket && market.host && <p className={names.muted}>{t(market.agreed ? 'mcp.check_text' : 'mcp.check_off')}</p>}
+      {open?.what === 'new' && <ServerWindow server={null} state={state} onClose={close} />}
+      {open?.what === 'settings' &&
+        (open.server.origin ? (
+          <MarketServerWindow server={open.server} state={state} onClose={close} />
+        ) : (
+          <ServerWindow server={open.server} state={state} onClose={close} />
+        ))}
+      {open?.what === 'run' && <RunWindow server={open.server} state={state} onClose={close} />}
+      {open?.what === 'update' && <UpdateWindow server={open.server} state={state} onClose={close} />}
     </Card>
+  );
+}
+
+function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServersState; onOpen: (what: 'settings' | 'run' | 'update') => void }) {
+  const { t } = useI18n();
+  const { Button, Tag, names } = useKit();
+  const { name, reach, on, origin } = server;
+  const { news } = origin ?? {};
+  const program = reach.kind === 'program';
+  // Switched on by the first run, once the user has seen the tools.
+  const fresh = origin !== null && !origin.ran && !on;
+  return (
+    <li className="mcp-mine">
+      <span className="usage-list__text">
+        <span className="usage-list__name">
+          <strong>{name}</strong>
+          {news?.kind === 'newer' && <Tag tone="decide">{t('mcp.newer', { version: news.version })}</Tag>}
+          {news && news.kind !== 'newer' && <Tag tone="warning">{t(`mcp.${news.kind}`)}</Tag>}
+          {fresh && <Tag tone="over">{t('mcp.never_ran')}</Tag>}
+        </span>
+        <span className={names.muted}>{program ? reach.line : reach.url}</span>
+        <span className={names.muted}>{origin ? t('mcp.from_market', { version: origin.version }) : t('mcp.from_hand')}</span>
+      </span>
+      <span className="mcp-end">
+        {news?.kind === 'newer' && (
+          <Button label={t('mcp.see_update_one', { name })} onClick={() => onOpen('update')}>
+            {t('mcp.see_update')}
+          </Button>
+        )}
+        {fresh ? (
+          <Button icon={Play} label={t(program ? 'mcp.run_one' : 'mcp.connect_one', { name })} onClick={() => onOpen('run')}>
+            {t(program ? 'mcp.run' : 'mcp.connect')}
+          </Button>
+        ) : (
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            aria-label={t('servers.use', { name })}
+            checked={on}
+            disabled={state.busy === 'turn'}
+            onChange={(event) => void state.turn(server, event.target.checked)}
+          />
+        )}
+        <Button label={t('services.set_up_one', { name })} onClick={() => onOpen('settings')}>
+          {t('services.set_up')}
+        </Button>
+      </span>
+    </li>
   );
 }

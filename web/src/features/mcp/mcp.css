@@ -1,2 +1,27 @@
+/* The page for MCP servers: the ones that are there, and the directory */
 .mcp-link { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; }
 .mcp-link p { flex: 1 1 14rem; margin: 0; }
+.mcp-search { display: grid; gap: 6px; min-width: 0; }
+.mcp-search p { margin: 0; }
+.mcp-filter { display: flex; min-width: 0; }
+.mcp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: center; }
+.mcp-row h3 { margin: 0; padding: 0; color: var(--p-ink); font-size: var(--p-title); overflow-wrap: anywhere; }
+.mcp-tags { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); }
+.mcp-why { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; align-items: start; margin: 0; color: var(--p-alarm); font-size: var(--p-small); }
+.mcp-why > svg { margin-top: 2px; }
+.mcp-points { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.2em; list-style: disc; }
+.mcp-points li::marker { color: var(--p-muted); }
+.mcp-part { display: grid; gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; border: 0; }
+.mcp-part > :is(h3, legend) { margin: 0; padding: 0; color: var(--p-ink); font-size: var(--p-title); font-weight: 600; }
+.mcp-part > p { margin: 0; }
+/* Twice, because both interfaces give a `pre` a look of its own */
+.mcp-command.mcp-command { margin: 0; padding: 10px 12px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); font-family: var(--p-mono); font-size: var(--p-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mcp-aside { flex: 1 1 8rem; margin: 0; }
+/* A server in the list: its buttons go below the text where both do not fit */
+.usage-list > li.mcp-mine { flex-wrap: wrap; }
+.mcp-mine > .usage-list__text { flex-basis: 15rem; }
+.mcp-end { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: flex-end; margin-inline-start: auto; }
+@media (max-width: 480px) {
+  .mcp-aside, .mcp-end { flex-basis: 100%; }
+  .mcp-end > .switch { order: -1; }
+}
