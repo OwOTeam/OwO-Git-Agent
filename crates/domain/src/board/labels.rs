@@ -146,24 +146,14 @@ impl Card {
 impl Board {
     /// The labels of a card now stand in its file, which gave it a new id, and
     /// others with the same words, too. `moved` leads from the old ids to the
-    /// new ones. One card can get the old id of another one, so all of them
-    /// change at once.
+    /// new ones.
     pub fn rename(&mut self, moved: &BTreeMap<String, String>, card: &str, labels: &[String]) {
-        for known in &mut self.cards {
-            if known.id == card {
-                known.set_labels(labels);
-                // From now on, the file says so.
-                known.more.labels = None;
-            }
-            if let Some(id) = moved.get(&known.id) {
-                known.id.clone_from(id);
-            }
+        if let Some(known) = self.cards.iter_mut().find(|known| known.id == card) {
+            known.set_labels(labels);
+            // From now on, the file says so.
+            known.more.labels = None;
         }
-        for place in &mut self.more.mine {
-            if let Some(id) = moved.get(place) {
-                place.clone_from(id);
-            }
-        }
+        self.renumber(moved);
     }
 }
 

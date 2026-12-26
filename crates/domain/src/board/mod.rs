@@ -8,7 +8,7 @@
 //! are what the user decides about the cards. [`trash`] keeps conversations
 //! away that came to nothing. [`writing`] puts tasks into a file of the project,
 //! and [`away`] remembers those on other branches. [`claim`] says who works on
-//! what.
+//! what, and [`same`] recognises the card of a line whose marks changed.
 
 mod advice;
 pub mod away;
@@ -34,6 +34,7 @@ pub mod question;
 mod relabel;
 mod reply;
 pub mod rest;
+mod same;
 pub mod shelf;
 pub mod summary;
 pub mod title;

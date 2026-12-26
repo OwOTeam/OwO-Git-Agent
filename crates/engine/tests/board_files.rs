@@ -130,7 +130,7 @@ const LIST: &str = "- [ ] Export\n- [ ] [review] Paging\n- [ ] [archived] Import
     - [x] **Search**: in all lists\n";
 
 struct Fixture {
-    _repo: TestRepo,
+    repo: TestRepo,
     home: TempDir,
     workspace: Workspace,
     id: String,
@@ -150,7 +150,7 @@ async fn fixture() -> Fixture {
     workspace.save_settings(settings).unwrap();
     let id = workspace.add(&repo.path).await.unwrap().id;
     Fixture {
-        _repo: repo,
+        repo,
         home,
         workspace,
         id,
@@ -240,6 +240,48 @@ async fn going_back_to_the_old_version_and_forward_again_loses_nothing() {
     assert_eq!(labels.collect::<Vec<_>>(), ["!mine"]);
     let finished = again.cards.iter().find(|card| !card.finished.is_empty());
     assert_eq!(finished.unwrap().finished[1].note, "in all lists");
+}
+
+#[tokio::test]
+async fn a_line_with_another_mark_is_the_same_card_in_both_versions() {
+    let it = fixture().await;
+    let board = it.scan().await;
+    let export = board.cards.iter().find(|one| one.card.title == "Export");
+    let export = &export.unwrap().card.id;
+    // What version 0.1.0 works out for `Export` in `TODO.md`.
+    assert_eq!(export, "844e6649806411fa");
+    let workspace = &it.workspace;
+    let labels = ["mine".to_owned()];
+    workspace.label_card(&it.id, export, &labels).unwrap();
+    workspace.weigh_card(&it.id, export, Some(3)).unwrap();
+    let moved = workspace.change_card(&it.id, export, "Mine", "", Stage::Doing, false);
+    moved.unwrap();
+
+    let mark = |mark: &str| {
+        let list = LIST.replacen("Export", &format!("[{mark}] Export"), 1);
+        it.repo.write("TODO.md", &list);
+    };
+    mark("WIP");
+    it.scan().await;
+    // It finds the card under the id that it works out itself, and moves it.
+    it.in_the_old_version(|board| {
+        let mut cards = board.cards.iter_mut();
+        let card = cards.find(|card| card.id == "9cdf01d16bc2489b").unwrap();
+        assert_eq!((&card.title[..], card.stage), ("Mine", old::Stage::Doing));
+        assert_eq!(card.labels, ["mine"]);
+        card.stage = old::Stage::Planned;
+    });
+    mark("WIP-api");
+    let board = it.scan().await;
+    let mine = board.cards.iter().find(|one| one.card.title == "Mine");
+    let mine = mine.unwrap();
+    assert_eq!(mine.card.id, "318da5d91236cc16");
+    assert_eq!(
+        (mine.card.stage, mine.own_weight),
+        (Stage::Planned, Some(3))
+    );
+    assert_eq!(mine.card.labels, ["api", "mine"]);
+    assert!(mine.renamed && cards(&board).len() == 4);
 }
 
 #[tokio::test]

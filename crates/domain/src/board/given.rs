@@ -7,10 +7,19 @@ use std::collections::BTreeMap;
 use super::naming::Named;
 use super::{Board, Card, Entry, Finding, Origin, title};
 
+impl Entry {
+    fn of(finding: &Finding) -> Self {
+        Entry {
+            title: finding.title.clone(),
+            note: finding.note.clone(),
+        }
+    }
+}
+
 impl Card {
     /// Before the first change, all words are those of the rules.
     pub(super) fn remember_words(&mut self) {
-        if self.is_named_by_rules() && self.more.given.is_none() {
+        if self.is_read() && self.more.given.is_none() {
             self.more.given = Some(Entry {
                 title: self.title.clone(),
                 note: self.note.clone(),
@@ -23,7 +32,7 @@ impl Card {
     /// it was, but the rules of that time are in `former`.
     pub(super) fn follow_words(&mut self, finding: &Finding, former: &BTreeMap<String, String>) {
         let is_changed = self.edited || self.more.given.is_some();
-        if !is_changed || !self.is_named_by_rules() {
+        if !is_changed || !self.is_read() {
             return;
         }
         let given = self.more.given.take().or_else(|| {
@@ -31,6 +40,8 @@ impl Card {
             let note = String::new();
             Some(Entry { title, note })
         });
+        // The line of a card is known by its id, whoever changed the card.
+        let given = given.or_else(|| self.is_line().then(|| Entry::of(finding)));
         let Some(given) = given else { return };
         if self.title == given.title {
             self.title.clone_from(&finding.title);
@@ -38,10 +49,7 @@ impl Card {
         if self.note == given.note {
             self.note.clone_from(&finding.note);
         }
-        self.more.given = Some(Entry {
-            title: finding.title.clone(),
-            note: finding.note.clone(),
-        });
+        self.more.given = Some(Entry::of(finding));
     }
 
     /// For a card that is otherwise what the scan says.
@@ -59,6 +67,12 @@ impl Card {
         given.is_some_and(|given| given.title != self.title || given.note != self.note)
     }
 
+    /// Whether each scan finds words for it.
+    fn is_read(&self) -> bool {
+        self.is_named_by_rules() || self.is_line()
+    }
+
+    /// Whether the rules had to find a title in a conversation.
     fn is_named_by_rules(&self) -> bool {
         matches!(self.origin, Origin::Talk | Origin::Leftover)
     }

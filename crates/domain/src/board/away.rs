@@ -18,6 +18,9 @@ pub struct Away {
     pub stage: Stage,
     /// Where its line puts it. If that is different later, the line counts.
     pub found: Stage,
+    /// A fingerprint of the words, in case its line gets another mark there.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub words: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weight: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -42,6 +45,7 @@ impl Away {
             branch: card.more.branch.clone()?,
             stage: card.stage,
             found: card.found_stage.unwrap_or(card.stage),
+            words: card.line_words().unwrap_or_default(),
             weight: card.more.weight,
             labels: card.more.labels.clone(),
             claims: card.more.claims.clone(),
@@ -117,6 +121,7 @@ mod tests {
             all: all.iter().map(|name| (*name).to_owned()).collect(),
         };
         let findings = read(text);
+        board.recognise(&findings);
         board.leave(&findings, &branches);
         board.merge(Findings::of(findings, Vec::new()), None, "2026-12-26");
         board.come_back("2026-12-26");
@@ -171,6 +176,31 @@ mod tests {
         scan(&mut board, "", "main", &["main", "work"]);
         scan(&mut board, "- [x] Export", "work", &["main", "work"]);
         assert_eq!(board.cards[0].stage, Stage::Done);
+    }
+
+    #[test]
+    fn a_task_is_recognised_if_its_line_got_another_mark_meanwhile() {
+        let mut board = board();
+        let before = board.cards[0].clone();
+        scan(&mut board, "", "main", &["main", "work"]);
+        assert!(!board.more.away[0].words.contains("Export"));
+        // Somebody else worked on that branch.
+        let text = "- [ ] [next-docs] Export";
+        scan(&mut board, text, "work", &["main", "work"]);
+        assert!(board.more.away.is_empty());
+        let card = &board.cards[0];
+        assert_eq!(card.id, read(text)[0].id);
+        // The mark names the column where the line was anyway.
+        assert_eq!((card.stage, card.weight()), (Stage::Doing, 2));
+        assert_eq!(card.labels, ["docs", "api"]);
+        assert_eq!(card.more.branch, before.more.branch);
+        // Merged with yet another mark, and back again.
+        for (text, current) in [("- [ ] [api] Export", "main"), (text, "work")] {
+            scan(&mut board, text, current, &["main", "work"]);
+            assert_eq!((board.cards.len(), board.more.away.len()), (1, 0));
+            let card = &board.cards[0];
+            assert_eq!((card.stage, card.weight()), (Stage::Doing, 2));
+        }
     }
 
     #[test]

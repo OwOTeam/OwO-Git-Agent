@@ -236,6 +236,7 @@ impl Workspace {
             if decided {
                 board.know(&talks);
             }
+            board.recognise(&findings.open);
             board.leave(&findings.open, &branches);
             board.merge(findings, decided.then_some(talks.len()), &rfc3339(seconds));
             board.come_back(&rfc3339(seconds));
