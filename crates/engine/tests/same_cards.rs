@@ -239,3 +239,27 @@ async fn an_old_tick_that_gets_a_mark_leaves_the_other_line_alone() {
         assert_eq!(board, workspace.board(id).unwrap());
     }
 }
+
+#[tokio::test]
+async fn an_old_tick_on_another_branch_does_not_get_the_settings() {
+    let it = fixture().await;
+    it.repo.write("TODO.md", "- [x] Tests\n");
+    it.repo.commit("docs: list");
+    it.repo.git(&["branch", "other"]);
+    it.repo.write("TODO.md", "- [ ] Tests\n- [x] Tests\n");
+    it.repo.commit("docs: again");
+    let (workspace, id) = (&it.workspace, &it.id);
+    let board = scan(&it).await;
+    let open = board.cards.iter().find(|one| one.card.stage.is_open());
+    workspace.weigh_card(id, open.unwrap(), Some(3)).unwrap();
+    for _ in 0..2 {
+        it.repo.git(&["checkout", "-q", "other"]);
+        let board = scan(&it).await;
+        assert_eq!(lines(&board, "Tests"), [(1, None)]);
+        assert_eq!(board.away[0].count, 1);
+        it.repo.git(&["checkout", "-q", "main"]);
+        let board = scan(&it).await;
+        assert_eq!(lines(&board, "Tests"), [(1, Some(3)), (2, None)]);
+        assert!(board.away.is_empty());
+    }
+}

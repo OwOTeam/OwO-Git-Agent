@@ -257,3 +257,23 @@ async fn who_can_read_it_depends_on_the_remote() {
     it.repo.with_remote();
     assert_eq!(readers().await.unwrap(), Reach::Private);
 }
+
+#[tokio::test]
+async fn a_line_is_only_written_into_the_file_that_was_checked() {
+    let it = fixture(&[("TODO.md", "- [ ] Tests\n- [ ] Tests\n")]).await;
+    let git = it.repo.engine();
+    let (old, new) = (["- [ ] Tests".to_owned()], ["- [x] Tests".to_owned()]);
+    // The first one is gone since then, and the second line says the same.
+    let seen = it.repo.read("TODO.md");
+    let now = "- [ ] Sort\n- [ ] Tests\n- [ ] Tests\n";
+    it.repo.write("TODO.md", now);
+    let refused = git.edit_unchanged("TODO.md", &seen, 2, &old, &new).await;
+    assert_eq!(refused.unwrap_err().code, "file_changed");
+    assert_eq!(it.repo.read("TODO.md"), now);
+    let done = git.edit_unchanged("TODO.md", now, 2, &old, &new).await;
+    assert!(done.is_ok());
+    assert_eq!(
+        it.repo.read("TODO.md"),
+        now.replacen("[ ] Tests", "[x] Tests", 1)
+    );
+}

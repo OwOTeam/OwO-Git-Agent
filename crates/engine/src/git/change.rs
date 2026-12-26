@@ -48,6 +48,31 @@ impl Git {
         old: &[String],
         new: &[String],
     ) -> Result<()> {
+        self.edit_if(path, |_| true, first, old, new).await
+    }
+
+    /// The same, but only if the whole file still says `text`: another line
+    /// like this one can have come in its place.
+    pub async fn edit_unchanged(
+        &self,
+        path: &str,
+        text: &str,
+        first: usize,
+        old: &[String],
+        new: &[String],
+    ) -> Result<()> {
+        let is_same = |content: &[u8]| content == text.as_bytes();
+        self.edit_if(path, is_same, first, old, new).await
+    }
+
+    async fn edit_if(
+        &self,
+        path: &str,
+        fits: impl Fn(&[u8]) -> bool,
+        first: usize,
+        old: &[String],
+        new: &[String],
+    ) -> Result<()> {
         let file = self.inside(path)?;
         self.real_folder(path).await?;
         let info = tokio::fs::symlink_metadata(&file).await;
@@ -56,6 +81,9 @@ impl Git {
             return Err(EngineError::new("file_changed", path));
         }
         let content = tokio::fs::read(&file).await?;
+        if !fits(&content) {
+            return Err(EngineError::new("file_changed", path));
+        }
         let edited = replace_lines(&content, first, old, new).map_err(|error| match error {
             EditError::NotText => EngineError::new("not_text", path),
             EditError::Outdated => EngineError::new("file_changed", path),

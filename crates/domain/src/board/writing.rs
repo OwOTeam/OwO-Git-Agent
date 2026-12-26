@@ -159,7 +159,8 @@ impl Board {
         let old = self.cards.iter().position(own);
         let old = old.map(|index| self.cards.remove(index));
         // The user decides about it here and now, and not on another branch.
-        self.more.away.retain(|other| other.id != id);
+        let away = &mut self.more.away;
+        away.retain(|other| !other.is_same(&id, &finding.seen));
         if self.card(&id).is_none() {
             let at = now.to_owned();
             self.cards.push(Card::found(Finding { at, ..finding }));

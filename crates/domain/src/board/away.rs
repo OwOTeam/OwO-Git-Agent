@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::claim::Claim;
 use super::labels::LabelEdit;
+use super::lines::{SeenLine, stamp};
 use super::more::is_default;
 use super::{Board, Card, Entry, Finding, Origin, Reason, Stage};
 
@@ -33,6 +34,12 @@ pub struct Away {
     /// A fingerprint of the words, in case its line gets another mark there.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub words: String,
+    /// A fingerprint of the whole line with its box and its marks.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub raw: String,
+    /// Its line was found in the scan that goes on. `id` is the new one then.
+    #[serde(skip)]
+    pub is_back: bool,
     /// The title and the description, if the user wrote others.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own: Option<Entry>,
@@ -59,6 +66,27 @@ impl Branches {
     }
 }
 
+/// Stands for a line as it is in its file. Its words are nobody's business here.
+fn raw(seen: &Option<SeenLine>) -> String {
+    let text = seen.as_ref().map(|seen| stamp(&seen.text));
+    text.unwrap_or_default()
+}
+
+impl Away {
+    pub(super) fn is_line(&self, line: &Finding) -> bool {
+        self.raw == raw(&line.seen)
+    }
+
+    pub(super) fn is_line_of(&self, card: &Card) -> bool {
+        self.raw == raw(&card.more.seen)
+    }
+
+    /// Two branches can have different lines with the same id.
+    pub(super) fn is_same(&self, id: &str, seen: &Option<SeenLine>) -> bool {
+        self.id == id && self.raw == raw(seen)
+    }
+}
+
 impl Card {
     fn away_on(&self, branch: Option<String>) -> Option<Away> {
         let own = Entry {
@@ -74,6 +102,8 @@ impl Card {
             found: self.stage_of_line(),
             unsorted: self.unsorted,
             words: self.line_words().unwrap_or_default(),
+            raw: raw(&self.more.seen),
+            is_back: false,
             own: self.is_renamed().then_some(own),
             weight: self.more.weight,
             labels: self.more.labels.clone(),
@@ -120,34 +150,47 @@ impl Board {
     /// `merge`, which forgets every card that is not in the files.
     pub fn leave(&mut self, findings: &[Finding], branches: &Branches) {
         let found = |id: &str| findings.iter().any(|finding| finding.id == id);
-        let last = std::mem::replace(&mut self.more.branch, branches.current.clone());
-        for card in &self.cards {
-            let is_worth_it = card.more.branch.is_some() || card.is_kept();
-            if card.origin != Origin::File || !is_worth_it || found(&card.id) {
-                continue;
-            }
-            // Without any branch, nobody can say that the line was taken out.
-            let known = [&last, &card.more.branch];
-            let known: Vec<&String> = known.into_iter().flatten().collect();
-            let at = known.iter().find(|branch| branches.is_elsewhere(branch));
-            if at.is_none() && !known.is_empty() {
-                continue;
-            }
-            if let Some(task) = card.away_on(at.map(|branch| (*branch).clone())) {
-                self.more.away.retain(|other| other.id != task.id);
-                self.more.away.push(task);
+        let cards = std::mem::take(&mut self.cards);
+        for card in &cards {
+            if card.origin == Origin::File && !found(&card.id) {
+                self.put_away(card, branches);
             }
         }
+        self.cards = cards;
+        self.more.branch.clone_from(&branches.current);
         let old = self.more.away.len().saturating_sub(MOST);
         self.more.away.drain(..old);
+    }
+
+    /// Remembers one card, if there is anything to remember. `false` if its line
+    /// was on this branch, so that somebody has taken it out.
+    pub(super) fn put_away(&mut self, card: &Card, branches: &Branches) -> bool {
+        let known = [&self.more.branch, &card.more.branch];
+        let known: Vec<&String> = known.into_iter().flatten().collect();
+        let at = known.iter().find(|branch| branches.is_elsewhere(branch));
+        // Without any branch, nobody can say that the line was taken out.
+        if at.is_none() && !known.is_empty() {
+            return false;
+        }
+        let at = at.map(|branch| (*branch).clone());
+        let is_worth_it = card.more.branch.is_some() || card.is_kept();
+        if let Some(task) = card.away_on(at).filter(|_| is_worth_it) {
+            let more = &mut self.more;
+            more.away
+                .retain(|other| !other.is_same(&card.id, &card.more.seen));
+            more.away.push(task);
+        }
+        true
     }
 
     /// Puts cards back to where they were, now that their lines are there again.
     /// Call it after `merge`.
     pub fn come_back(&mut self, branches: &Branches, now: &str) {
-        for task in std::mem::take(&mut self.more.away) {
+        for mut task in std::mem::take(&mut self.more.away) {
+            let is_back = std::mem::take(&mut task.is_back);
             let at = task.branch.as_ref();
-            match self.cards.iter_mut().find(|card| card.id == task.id) {
+            let mut cards = self.cards.iter_mut();
+            match cards.find(|card| is_back && card.id == task.id) {
                 Some(card) => card.come_back(task, now),
                 None if at.is_none_or(|at| branches.is_elsewhere(at)) => self.more.away.push(task),
                 None => {}

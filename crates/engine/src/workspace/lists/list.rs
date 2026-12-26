@@ -105,7 +105,8 @@ impl List {
             old,
         };
         if self.place.exists {
-            git.edit_lines(&undo.path, undo.first, &undo.old, &undo.new)
+            let (old, new) = (&undo.old, &undo.new);
+            git.edit_unchanged(&undo.path, &self.text, undo.first, old, new)
                 .await?;
         } else {
             let text = format!("{}{}\n", self.text, new.lines.join("\n"));

@@ -169,10 +169,10 @@ async fn what_stays_on_the_board_goes_to_the_same_line_too() {
     is_refused(arrange());
     assert_eq!(workspace.board(id).unwrap(), board);
 
-    // The order says something else than the marks. What the user kept stays
-    // with the order, and no older window can change it.
+    // One of them says the same as before, so what the user kept stays with it.
+    // Nobody can be certain, so no older window can change it.
     let board = becomes(&it, "- [x] Tests\n- [ ] [WIP-api] Tests\n").await;
-    assert_eq!((board.numbering, weights(&board)), (3, [Some(3), Some(1)]));
+    assert_eq!((board.numbering, weights(&board)), (3, [Some(1), Some(3)]));
 }
 
 #[tokio::test]

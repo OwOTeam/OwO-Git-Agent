@@ -75,6 +75,18 @@ fn in_another_file_only_a_line_with_words_of_its_own_is_found() {
     }
 }
 
+#[test]
+fn a_mark_for_the_encoding_in_front_does_not_hide_a_line() {
+    let text = "\u{feff}- [ ] Tests\n- [ ] Tests\n- [ ] Sort\n";
+    let alone = |text: &str| -> Vec<(usize, bool)> {
+        let lines = seen_lines("TODO.md", text, &[2, 3]);
+        lines.iter().map(|line| (line.line, line.alone)).collect()
+    };
+    assert_eq!(alone(text), [(2, false), (3, true)]);
+    let line = seen("- [ ] Tests\n").remove(0);
+    assert_eq!(line.find_in(text), None);
+}
+
 struct Dice(u64);
 
 impl Dice {

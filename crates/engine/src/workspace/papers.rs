@@ -133,10 +133,10 @@ impl Workspace {
         let line = {
             let (git, _guard) = self.git_exclusive(id).await?;
             let _papers = self.boards.papers.wait(id).await;
-            let (_, now) = self.find_line(&git, id, seen).await?;
+            let (text, now) = self.find_line(&git, id, seen).await?;
             let new = tick(&now.text, ticked);
             let new = new.ok_or_else(|| EngineError::new("file_changed", &now.path))?;
-            write_line(&git, &now, &new).await?
+            write_line(&git, &text, &now, &new).await?
         };
         let board = self.scan_board(id, None, None).await?;
         Ok(WrittenLine { board, line })
@@ -170,11 +170,12 @@ impl Workspace {
             let _papers = self.boards.papers.wait(id).await;
             let (text, now) = self.find_line(&git, id, seen).await?;
             let change = label(&text, &now, labels)?;
-            let line = write_line(&git, &now, &change.new).await?;
+            let here = branches(&git).await?;
+            let line = write_line(&git, &text, &now, &change.new).await?;
             // The words of the line are the name of the card. With other words
             // it would be a new one, and what the user did to it would be gone.
             self.change_board(id, |board| {
-                board.recognise(&change.before);
+                board.recognise(&change.before, &here);
                 board.rename(&change.moved, &change.id, labels);
                 Ok(())
             })?;
@@ -201,9 +202,11 @@ impl Workspace {
     }
 }
 
-async fn write_line(git: &Git, line: &SeenLine, new: &str) -> Result<SeenLine> {
+/// `text` is what the file said when the line was found there.
+async fn write_line(git: &Git, text: &str, line: &SeenLine, new: &str) -> Result<SeenLine> {
     let (old, lines) = ([line.text.clone()], [new.to_owned()]);
-    git.edit_lines(&line.path, line.line, &old, &lines).await?;
+    let edit = git.edit_unchanged(&line.path, text, line.line, &old, &lines);
+    edit.await?;
     // It is written now, whatever happens to the file at once.
     let text = read_text(&git.path().join(&line.path)).await;
     let text = text.map(|(text, _)| text).unwrap_or_default();

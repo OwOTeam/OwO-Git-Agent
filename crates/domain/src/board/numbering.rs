@@ -112,6 +112,7 @@ impl Board {
 
 #[cfg(test)]
 mod tests {
+    use super::super::away::Branches;
     use super::super::shelf::candidates;
     use super::super::{Findings, Stage, paper};
     use super::*;
@@ -122,7 +123,7 @@ mod tests {
         let mut board = first.join(rest);
         let file = candidates(&["TODO.md".to_owned()]).remove(0);
         let findings = paper::read(&file, text, |_| String::new());
-        board.recognise(&findings);
+        board.recognise(&findings, &Branches::default());
         board.merge(Findings::of(findings, Vec::new()), None, "2026-12-26");
         board
     }

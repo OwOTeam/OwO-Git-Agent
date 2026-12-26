@@ -12,9 +12,19 @@ fn read(path: &str, text: &str) -> Vec<Finding> {
     paper::read(&file, text, |_| NOW.to_owned())
 }
 
+/// Everything here happens on one branch.
+fn here() -> Branches {
+    let main = "main".to_owned();
+    Branches {
+        current: Some(main.clone()),
+        all: vec![main],
+    }
+}
+
 fn scan(board: &mut Board, text: &str) {
     let findings = read("TODO.md", text);
-    board.recognise(&findings);
+    board.recognise(&findings, &here());
+    board.more.branch = here().current;
     board.merge(Findings::of(findings, Vec::new()), None, NOW);
 }
 
@@ -140,12 +150,13 @@ fn lines_with_the_same_words_keep_their_own_cards_or_get_new_ones() {
             "- [ ] [WIP] Test\n- [ ] [WIP] Test\n",
             vec![1, 2],
         ),
-        // Their marks say something else than their order, so the order counts.
-        (marked, "- [ ] [web] Test\n- [ ] [db] Test\n", vec![1, 2]),
+        // A line that says the same as before is the same one, wherever it is.
+        (marked, "- [ ] [web] Test\n- [ ] [api] Test\n", vec![2, 1]),
+        (marked, "- [ ] [web] Test\n- [ ] [db] Test\n", vec![2, 1]),
         (
             "- [ ] [WIP] Test\n- [ ] Test\n",
             "- [x] Test\n- [ ] [WIP] Test\n",
-            vec![1, 2],
+            vec![2, 1],
         ),
         // The first one is gone, and the other one says the same as before.
         (
@@ -194,7 +205,7 @@ fn an_old_tick_or_another_file_is_not_the_same_line() {
 
     let mut board = self::board();
     let there = read("docs/TODO.md", "- [ ] [WIP] Export\n");
-    board.recognise(&there);
+    board.recognise(&there, &here());
     assert_eq!(board, self::board());
 }
 

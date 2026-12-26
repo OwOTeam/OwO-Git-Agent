@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::board::{BoardView, now};
 use super::cards::check_words;
-use super::papers::shelf_of;
+use super::papers::{branches, shelf_of};
 use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
@@ -181,6 +181,7 @@ impl Workspace {
             return Err(EngineError::code("bad_request"));
         }
         let branch = git.status().await?.branch;
+        let here = branches(&git).await?;
         let (undo, written) = match fresh.is_empty() {
             true => (None, Written::default()),
             false => {
@@ -201,7 +202,7 @@ impl Workspace {
                 board.files.insert(path.clone(), true);
             }
             // Its cards get the ids of their lines, before the new ones come.
-            board.recognise(&list.findings);
+            board.recognise(&list.findings, &here);
             board.renumber(&moved);
             for (task, finding) in settled {
                 board.settle(&task, finding, branch.as_deref(), &now());

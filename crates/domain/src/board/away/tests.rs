@@ -20,7 +20,7 @@ fn scan(board: &mut Board, text: &str, current: &str, all: &[&str]) {
         all: all.iter().map(|name| (*name).to_owned()).collect(),
     };
     let findings = read(text);
-    board.recognise(&findings);
+    board.recognise(&findings, &branches);
     board.leave(&findings, &branches);
     board.merge(Findings::of(findings, Vec::new()), None, "2026-12-26");
     board.come_back(&branches, "2026-12-26");

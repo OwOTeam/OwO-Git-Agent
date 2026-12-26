@@ -33,7 +33,7 @@ pub fn stamp(text: &str) -> String {
 
 /// What a line says without its box and its marks.
 fn words(line: &str) -> String {
-    let start = line.trim_start();
+    let start = line.trim_start_matches('\u{feff}').trim_start();
     let words = tick_box(start).map_or(start.trim_start_matches('#'), |(_, words)| words);
     unbracketed(title::read(words.trim()).name)
 }
