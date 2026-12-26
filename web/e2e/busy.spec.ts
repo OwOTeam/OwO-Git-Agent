@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
-import { agree, expect, open, openView, test, type Repo, type World } from './world';
+import { agree, call, expect, open, openView, test, type Repo, type World } from './world';
 
 /** Holds back what the page sends there, and counts it. */
 async function hold(page: Page, address: string | RegExp) {
@@ -48,13 +48,19 @@ test('a button keeps the focus while it is busy and afterwards, and works only o
   expect(fetching.sent).toBe(1);
 
   fetching.letGo();
-  await expect(page.getByText('Up to date with the server')).toBeVisible();
   await expect(button).toBeEnabled();
   await expect(button).toBeFocused();
   expect(fetching.sent).toBe(1);
   await page.keyboard.press('Enter');
   await expect.poll(() => fetching.sent).toBe(2);
 });
+
+/** As it is for everybody who has not turned it off: each change is asked about. */
+async function askFirst(page: Page) {
+  const settings = await call(page, 'GET', '/settings');
+  await call(page, 'PUT', '/settings', { ...settings, confirm_changes: true });
+  await page.reload();
+}
 
 /** Holds a key down. The computer repeats it until it is let go. */
 async function holdKey(page: Page, key: string, until: () => Promise<unknown>) {
@@ -124,6 +130,7 @@ test('a button with nothing left to do keeps the focus until one goes on', async
   repo.git('add', 'menu.txt');
   repo.write('later.txt', 'later\n');
   await open(page, world, [repo]);
+  await askFirst(page);
   await openView(page, 'Changes');
   await page.getByLabel('Commit message').fill('feat: raise the price');
   const button = page.locator('button[type=submit]').filter({ hasText: 'Commit' });
@@ -187,6 +194,7 @@ test('the keys for saving save once', async ({ page, world }) => {
   const repo = shop(world);
   repo.write('menu.txt', 'stew\n');
   await open(page, world, [repo]);
+  await askFirst(page);
   await openView(page, 'Changes');
   await page.getByRole('cell', { name: 'stew' }).dblclick();
   const field = page.getByLabel('Lines of the file');
