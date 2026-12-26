@@ -15,7 +15,7 @@ use toml_edit::{DocumentMut, value};
 use super::Workspace;
 use crate::agents::{Pushing, command};
 use crate::error::{EngineError, Result};
-use crate::skills::replace;
+use crate::skills::{replace, replace_if, unreadable};
 use crate::talks::{claude_settings, folder_of};
 
 const NAME: &str = "owo-git-agent";
@@ -166,10 +166,12 @@ impl Workspace {
         let folder = folder_of(&self.home, Agent::Codex);
         let file = folder.ok_or_else(|| EngineError::new("bad_request", "agent"))?;
         let file = file.join("config.toml");
-        let unreadable =
-            || EngineError::new("skill_settings_unreadable", file.display().to_string());
-        let before = std::fs::read_to_string(&file).map_err(|_| unreadable())?;
-        replace(&file, &with_limit(&before).ok_or_else(unreadable)?)?;
+        let before = std::fs::read_to_string(&file).map_err(|_| unreadable(&file))?;
+        let after = with_limit(&before).ok_or_else(|| unreadable(&file))?;
+        if !replace_if(&file, &before, &after)? {
+            let file = file.display().to_string();
+            return Err(EngineError::new("file_changed", file));
+        }
         if self.limit_of(Agent::Codex).await == Some(WANTED_LIMIT) {
             return Ok(());
         }

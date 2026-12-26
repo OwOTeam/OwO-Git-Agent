@@ -1,17 +1,19 @@
 //! The entry of this program among the hooks of an agent: one short command,
 //! the same for each event. The file belongs to the user. Whatever else is in
-//! it stays as it is, and a file that is not understood is not written.
+//! it stays letter by letter, and a file that is not understood is not written.
+
+mod text;
 
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::Agent;
 use serde::Serialize;
-use serde_json::ser::{PrettyFormatter, Serializer};
 use serde_json::{Map, Value, json};
 use toml_edit::DocumentMut;
 
 use crate::error::{EngineError, Result};
-use crate::skills::replace;
+use crate::skills::{read, rewrite, unreadable};
+use text::patched;
 
 /// `owo-git-agent agent-step claude`. It is in the settings of users, and Codex
 /// asks again when a single letter is different. So this never changes, nor
@@ -23,8 +25,6 @@ const WRAPPER: &str = "/bin/sh -c '{ test -x \"$0\" && \"$0\" agent-step ";
 const LIMIT: u64 = 5;
 /// The most Codex allows where it is about to end is 3 (2026-12-25).
 const SHORT_LIMIT: u64 = 1;
-/// Somebody else can write the file at the same moment.
-const ATTEMPTS: usize = 3;
 
 /// What begins or ends something. `SessionStart` is not among them: what a hook
 /// writes there gets into the conversation, and nothing has begun yet.
@@ -75,7 +75,7 @@ pub struct HookView {
 /// `folder` is where the agent keeps its settings, `program` is this program.
 pub(crate) fn look(agent: Agent, folder: &Path, program: &Path) -> Result<HookView> {
     let file = file_of(agent, folder);
-    let content = parse(&file, &read(&file)?)?;
+    let content = parse(&file, &read(&file)?.unwrap_or_default())?;
     let hooks = content.get("hooks").unwrap_or(&Value::Null);
     let has = |event: &&&str| {
         let wanted = handler(agent, event, program);
@@ -110,7 +110,7 @@ pub(crate) fn refuse(agent: Agent, folder: &Path) -> Result<()> {
 /// What `set` adds to the file, for the user to read before.
 pub(crate) fn entries(agent: Agent, program: &Path) -> String {
     let mut content = Map::new();
-    let text = edit(&mut content, agent, Some(program)).and_then(|()| written(&content, ""));
+    let text = edit(&mut content, agent, Some(program)).and_then(|()| patched("", &content));
     text.unwrap_or_default().trim_end().to_owned()
 }
 
@@ -120,24 +120,23 @@ pub(crate) fn set(agent: Agent, folder: &Path, program: Option<&Path>) -> Result
         refuse(agent, folder)?;
     }
     let file = file_of(agent, folder);
-    for _ in 0..ATTEMPTS {
-        let before = read(&file)?;
-        let mut content = parse(&file, &before)?;
+    rewrite(&file, |before| {
+        // There is nothing to take out, even if the rest cannot be read.
+        if program.is_none() && !before.contains(VERB) {
+            return Ok(None);
+        }
+        let mut content = parse(&file, before)?;
         let old = content.clone();
         edit(&mut content, agent, program).ok_or_else(|| unreadable(&file))?;
         if content == old {
-            return Ok(());
+            return Ok(None);
         }
-        let after = written(&content, &before).ok_or_else(|| unreadable(&file))?;
-        // The agent writes this file, too.
-        if read(&file)? == before {
-            return replace(&file, &after);
-        }
-    }
-    Err(unreadable(&file))
+        let after = patched(before, &content).ok_or_else(|| unreadable(&file))?;
+        Ok(Some(after))
+    })
 }
 
-fn file_of(agent: Agent, folder: &Path) -> PathBuf {
+pub(crate) fn file_of(agent: Agent, folder: &Path) -> PathBuf {
     folder.join(match agent {
         Agent::Claude => "settings.json",
         Agent::Codex => "hooks.json",
@@ -154,7 +153,8 @@ fn events(agent: Agent) -> &'static [&'static str] {
 /// Codex warns at each start if there are hooks in both of its files.
 fn refuse_two_places(folder: &Path) -> Result<()> {
     let file = folder.join("config.toml");
-    let content: DocumentMut = read(&file)?.parse().map_err(|_| unreadable(&file))?;
+    let content = read(&file)?.unwrap_or_default();
+    let content: DocumentMut = content.parse().map_err(|_| unreadable(&file))?;
     let hooks = content.get("hooks").and_then(|hooks| hooks.as_table_like());
     // `state` is where Codex notes which hooks the user has agreed to.
     let is_there = hooks.is_some_and(|hooks| hooks.iter().any(|(name, _)| name != "state"));
@@ -312,43 +312,11 @@ fn settle(groups: &mut Vec<Value>, agent: Agent, mut wanted: Option<Value>) -> b
     has_removed
 }
 
-fn unreadable(path: &Path) -> EngineError {
-    EngineError::new("skill_settings_unreadable", path.display().to_string())
-}
-
-/// Empty if there is no such file.
-fn read(path: &Path) -> Result<String> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(text),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(_) => Err(unreadable(path)),
-    }
-}
-
 fn parse(path: &Path, text: &str) -> Result<Map<String, Value>> {
     if text.trim().is_empty() {
         return Ok(Map::new());
     }
     serde_json::from_str(text).map_err(|_| unreadable(path))
-}
-
-/// Set in by as much as before, and with the same ends of lines.
-fn written(content: &Map<String, Value>, before: &str) -> Option<String> {
-    let first = before.lines().find(|line| line.starts_with([' ', '\t']));
-    let depth = |line: &str| line.len() - line.trim_start().len();
-    let indent = first.map_or("  ", |line| &line[..depth(line)]);
-    let mut bytes = Vec::new();
-    let format = PrettyFormatter::with_indent(indent.as_bytes());
-    let mut writer = Serializer::with_formatter(&mut bytes, format);
-    content.serialize(&mut writer).ok()?;
-    let mut text = String::from_utf8(bytes).ok()?;
-    if before.is_empty() || before.ends_with('\n') {
-        text.push('\n');
-    }
-    match before.contains("\r\n") {
-        true => Some(text.replace('\n', "\r\n")),
-        false => Some(text),
-    }
 }
 
 #[cfg(test)]

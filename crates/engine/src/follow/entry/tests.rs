@@ -121,6 +121,9 @@ fn everything_else_in_the_file_stays_letter_by_letter() {
         "{\n\t\"model\": \"ü\",\n\t\"hooks\": {\n\t\t\"Notification\": []\n\t},\n\t\"list\": [\n\t\t1\n\t]\n}",
         "{\r\n    \"b\": 1,\r\n    \"a\": {}\r\n}\r\n",
         "{\n  \"b\": 1\n}\n",
+        // Lists in one line, two keys with the same name, all in one line.
+        "{\n  \"allow\": [\"Bash(ls)\", \"Read\"],\n  \"a\": 1, \"a\": 2\n}\n",
+        "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"a\"}]}]},\"b\":[1,2.50]}",
     ] {
         for (agent, name) in [
             (Agent::Claude, "settings.json"),
@@ -135,10 +138,28 @@ fn everything_else_in_the_file_stays_letter_by_letter() {
             );
             let changed = std::fs::read_to_string(&file).unwrap();
             assert!(changed.contains("agent-step"));
+            let others = text.lines().filter(|line| !line.contains("hooks"));
+            for line in others.map(|line| line.trim_end_matches(['}', ']'])) {
+                assert!(changed.contains(line), "{line} is not in {changed}");
+            }
             set(agent, folder.path(), None).unwrap();
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
     }
+}
+
+#[test]
+fn a_file_without_a_hook_of_ours_need_not_be_understood() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    let text = "{ // a remark\n}";
+    std::fs::write(&file, text).unwrap();
+    set(Agent::Claude, folder.path(), None).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    // But then somebody has to look at it.
+    std::fs::write(&file, "{ // agent-step\n}").unwrap();
+    let error = set(Agent::Claude, folder.path(), None).unwrap_err();
+    assert_eq!(error.code, "skill_settings_unreadable");
 }
 
 #[cfg(unix)]

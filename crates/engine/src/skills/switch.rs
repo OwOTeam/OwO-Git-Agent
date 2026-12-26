@@ -3,7 +3,6 @@
 //! These files belong to the user. Only the one entry is changed, everything
 //! else keeps its order, and a file that cannot be read is left alone.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -12,6 +11,7 @@ use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
 
 use super::SkillPlace;
 use super::agents::{Agent, Switch};
+use super::settings_file::{read, rewrite, unreadable};
 use crate::error::{EngineError, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -321,25 +321,15 @@ fn set_grok(content: &mut DocumentMut, name: &str, enabled: bool) -> Option<()> 
     Some(())
 }
 
-fn unreadable(path: &Path) -> EngineError {
-    EngineError::new("skill_settings_unreadable", path.display().to_string())
-}
-
-/// `None` if there is no such file.
-fn read(path: &Path) -> Result<Option<String>> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(_) => Err(unreadable(path)),
-    }
-}
-
 fn read_json(path: &Path) -> Result<Map<String, Value>> {
-    let text = read(path)?.unwrap_or_default();
+    json_in(path, &read(path)?.unwrap_or_default())
+}
+
+fn json_in(path: &Path, text: &str) -> Result<Map<String, Value>> {
     if text.trim().is_empty() {
         return Ok(Map::new());
     }
-    serde_json::from_str(&text).map_err(|_| unreadable(path))
+    serde_json::from_str(text).map_err(|_| unreadable(path))
 }
 
 fn read_toml(path: &Path) -> Result<DocumentMut> {
@@ -347,42 +337,24 @@ fn read_toml(path: &Path) -> Result<DocumentMut> {
     text.parse().map_err(|_| unreadable(path))
 }
 
-fn edit_json(path: &Path, edit: impl FnOnce(&mut Map<String, Value>) -> Option<()>) -> Result<()> {
-    let mut content = read_json(path)?;
-    let before = content.clone();
-    edit(&mut content).ok_or_else(|| unreadable(path))?;
-    if content == before {
-        return Ok(());
-    }
-    let text = serde_json::to_string_pretty(&content).map_err(|_| unreadable(path))?;
-    replace(path, &(text + "\n"))
+fn edit_json(path: &Path, edit: impl Fn(&mut Map<String, Value>) -> Option<()>) -> Result<()> {
+    rewrite(path, |text| {
+        let mut content = json_in(path, text)?;
+        let before = content.clone();
+        edit(&mut content).ok_or_else(|| unreadable(path))?;
+        if content == before {
+            return Ok(None);
+        }
+        let text = serde_json::to_string_pretty(&content).map_err(|_| unreadable(path))?;
+        Ok(Some(text + "\n"))
+    })
 }
 
-fn edit_toml(path: &Path, edit: impl FnOnce(&mut DocumentMut) -> Option<()>) -> Result<()> {
-    let mut content = read_toml(path)?;
-    let before = content.to_string();
-    edit(&mut content).ok_or_else(|| unreadable(path))?;
-    let text = content.to_string();
-    if text == before {
-        return Ok(());
-    }
-    replace(path, &text)
-}
-
-/// Writes next to the file and renames, so that a crash leaves either version.
-/// A link stays a link, and the permissions stay as they were.
-pub(crate) fn replace(path: &Path, text: &str) -> Result<()> {
-    let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let folder = target
-        .parent()
-        .ok_or_else(|| EngineError::code("bad_path"))?;
-    std::fs::create_dir_all(folder)?;
-    let mut file = tempfile::NamedTempFile::new_in(folder)?;
-    file.write_all(text.as_bytes())?;
-    file.as_file().sync_all()?;
-    if let Ok(info) = std::fs::metadata(&target) {
-        file.as_file().set_permissions(info.permissions())?;
-    }
-    file.persist(&target).map_err(|error| error.error)?;
-    Ok(())
+fn edit_toml(path: &Path, edit: impl Fn(&mut DocumentMut) -> Option<()>) -> Result<()> {
+    rewrite(path, |before| {
+        let mut content: DocumentMut = before.parse().map_err(|_| unreadable(path))?;
+        edit(&mut content).ok_or_else(|| unreadable(path))?;
+        let text = content.to_string();
+        Ok((text != before).then_some(text))
+    })
 }

@@ -8,6 +8,7 @@ mod agents;
 mod market;
 mod pack;
 mod pack_files;
+mod settings_file;
 mod switch;
 
 use std::path::{Path, PathBuf};
@@ -21,8 +22,8 @@ pub use agents::AgentView;
 use agents::{AGENTS, Agent, find_agent};
 pub use market::{Audit, MARKET, Market, MarketSkill, MarketSkillDetail};
 pub use pack::{Pack, PackOrder, PackPlace, write_source};
+pub(crate) use settings_file::{read, replace, replace_if, rewrite, unreadable};
 pub use switch::SkillState;
-pub(crate) use switch::replace;
 
 use crate::error::{EngineError, Result};
 
