@@ -67,6 +67,8 @@ test('a task gets the chosen model, and the project can keep it', async ({ page,
     await page.setViewportSize({ width, height: 800 });
     await speak(page, language);
     await openView(page, view);
+    // Codex can say meanwhile that little is left. A message stays as long as the mouse is over it.
+    await page.mouse.move(0, 0);
     await page.getByRole('button', { name: another }).first().click();
     await page.locator('.model-fields').scrollIntoViewIfNeeded();
     // The switches beside them must not leave a label one letter wide.
