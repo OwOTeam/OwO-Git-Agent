@@ -42,7 +42,8 @@ input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .keys label { flex: 1 1 240px; min-width: 0; }
 .keys__text { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .skill-head { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
-.skill-head h3 { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; overflow-wrap: anywhere; }
+/* Twice, because the classic interface makes the headings in a card small and pale. This one is what people look for. */
+.skill-head.skill-head > h3 { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; color: var(--p-ink); font-size: var(--p-title); font-weight: 600; overflow-wrap: anywhere; }
 .skill-text { overflow-wrap: anywhere; }
 /* 开关并排，放不下才换行 */
 .skill-agents { display: flex; flex-wrap: wrap; gap: 0 calc(var(--p-gap) * 3); min-width: 0; margin: 0; padding: 0; list-style: none; }

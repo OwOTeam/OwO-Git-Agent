@@ -11,7 +11,7 @@ import { useKit } from '../../parts/kit';
 import { Calendar } from './Calendar';
 import { DayCard } from './Day';
 import { Periods } from './Periods';
-import { Facts, List } from './Sums';
+import { Facts, List, Rough } from './Sums';
 
 /** Conversations in a terminal, the desktop program or an editor. Nobody has paid what they would have cost here. */
 export function Talks({ state }: { state: UsageState }) {
@@ -98,8 +98,8 @@ function Would({ sum }: { sum: UsageSum }) {
 function Totals({ usage: { total } }: { usage: TalkUsage }) {
   const { t, money, number, compact } = useI18n();
   const kind = costKind(total);
-  const cost = money(total.cost);
-  const would = kind === 'unknown' ? t('talks.unknown') : t(kind === 'part' ? 'usage.at_least' : 'usage.about', { cost });
+  const text = kind === 'part' ? 'usage.at_least' : 'usage.about';
+  const would = kind === 'unknown' ? t('talks.unknown') : <Rough key="would" text={text} cost={money(total.cost)} />;
   return (
     <Facts
       facts={[

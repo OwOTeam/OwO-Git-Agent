@@ -13,7 +13,21 @@ function Cost({ sum }: { sum: UsageSum }) {
   const { t, money } = useI18n();
   const kind = costKind(sum);
   if (kind === 'unknown') return <>{t('usage.unknown')}</>;
-  return <>{kind === 'part' ? t('usage.at_least', { cost: money(sum.cost) }) : money(sum.cost)}</>;
+  const cost = money(sum.cost);
+  return kind === 'part' ? <Rough text="usage.at_least" cost={cost} /> : <>{cost}</>;
+}
+
+/** The words around an amount are small in the totals, so that both fit on one line. */
+export function Rough({ text, cost }: { text: 'usage.about' | 'usage.at_least'; cost: string }) {
+  const { t } = useI18n();
+  const [before, after] = t(text, { cost: '\n' }).split('\n');
+  return (
+    <>
+      {before && <small>{before}</small>}
+      {cost}
+      {after && <small>{after}</small>}
+    </>
+  );
 }
 
 /** `cached` also tells how much of the input was cheaper. */
