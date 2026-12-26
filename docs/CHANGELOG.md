@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-26
+## [1.0.0] - 2026-12-27
 
 代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。
 
