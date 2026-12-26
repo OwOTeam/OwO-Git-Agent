@@ -18,6 +18,18 @@ async function endsTheLine(name: Locator, label: Locator) {
   expect(await label.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 }
 
+/** The label stands between the name and the button, on the same height as the button. */
+async function besideTheButton(row: Locator, label: string) {
+  await settled(row.page());
+  const [name, tag, button] = await Promise.all(
+    [row.locator('strong'), row.getByText(label, { exact: true }), row.getByRole('button')].map(async (one) => (await one.boundingBox())!),
+  );
+  const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+  expect(Math.abs(middle(tag!) - middle(button!))).toBeLessThanOrEqual(1);
+  expect(tag!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
+  expect(button!.x).toBeGreaterThanOrEqual(tag!.x + tag!.width);
+}
+
 test('says beside the name whether a provider is local or in the cloud', async ({ page, world, model, ui }) => {
   const repo = world.repo('shop');
   repo.write('a.txt', '1\n');
@@ -32,7 +44,7 @@ test('says beside the name whether a provider is local or in the cloud', async (
   await page.route('**/api/v1/providers', async (route) => {
     const response = await route.fetch();
     const providers = await response.json();
-    for (const provider of providers) if (provider.id === 'custom') Object.assign(provider, { name: LONG, local: false });
+    for (const provider of providers) if (provider.id === 'custom') Object.assign(provider, { name: LONG, named: true, local: false });
     await route.fulfill({ response, json: providers });
   });
 
@@ -76,9 +88,10 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     await page.getByRole('button', { name: 'Settings' }).first().click();
     await page.getByRole('tab', { name: 'AI services' }).click();
     const row = (name: string) => page.getByRole('list', { name: 'API keys' }).getByRole('listitem').filter({ hasText: name });
-    await endsTheLine(row('DeepSeek').locator('strong'), row('DeepSeek').getByText('Cloud', { exact: true }));
-    await expect(row('Custom gateway').getByText('Local', { exact: true })).toBeVisible();
-    await endsTheLine(row('Ollama').locator('strong'), row('Ollama').getByText('LAN', { exact: true }));
+    await besideTheButton(row('DeepSeek'), 'Cloud');
+    // The longest name, and the mark that it is in use.
+    await besideTheButton(row('Custom gateway'), 'Local');
+    await besideTheButton(row('Ollama'), 'LAN');
     await row('DeepSeek').scrollIntoViewIfNeeded();
     await check(page, `${ui}-services-kind-${width}`);
 

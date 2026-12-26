@@ -129,15 +129,15 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
                 <span className="usage-list__name">
                   <strong>{item.name}</strong>
                   {state.isUsed(item) && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
-                  <span className="usage-list__end">
-                    <Where provider={item} />
-                  </span>
                 </span>
                 <span className={names.muted}>
                   {[item.current_model, alias(item), credit && t('services.left', { left: credit })]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
+              </span>
+              <span className="usage-list__end">
+                <Where provider={item} />
               </span>
               <Button label={t('services.set_up_one', { name: item.name })} onClick={() => setOpen(item.id)}>
                 {t('services.set_up')}
