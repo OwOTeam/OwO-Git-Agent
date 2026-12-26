@@ -53,6 +53,7 @@ mod syncing;
 mod tags;
 mod takeover;
 mod talk;
+mod talk_usage;
 mod tasks;
 mod terminals;
 mod tools;
@@ -116,6 +117,7 @@ pub use submodules::{
 pub use tags::{ServerTag, ServerTags, Unanswered};
 pub use takeover::{Obstacle, Outlook, Preparation};
 pub use talk::{Mention, TalkPage};
+pub use talk_usage::{Progress as TalkProgress, Span, TalkUsageView};
 pub use tasks::{Agreed, IgnoredFiles, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;
 pub use tools::{Caller, TOOLS, Tool, explain};
@@ -166,6 +168,7 @@ pub struct Workspace {
     claude: std::path::PathBuf,
     terminals: terminals::Terminals,
     ledger: Ledger,
+    talk_usage: talk_usage::TalkUsage,
     quotas: quota::Quotas,
     updates: updates::Updates,
     plans: plans::Plans,
@@ -212,6 +215,7 @@ impl Workspace {
             claude: talk::locate_claude(),
             terminals: terminals::Terminals::default(),
             ledger: Ledger::open(&home)?,
+            talk_usage: talk_usage::TalkUsage::new(&home),
             quotas: quota::Quotas::open(&home)?,
             updates: updates::Updates::open(&home),
             plans: plans::Plans::open(&home)?,
@@ -313,6 +317,8 @@ impl Workspace {
             self.pictures.forget();
         }
         *current = settings.clone();
+        drop(current);
+        self.forget_refused_talks();
         Ok(settings)
     }
 }

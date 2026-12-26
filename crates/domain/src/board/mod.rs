@@ -54,7 +54,7 @@ pub use more::{BoardMore, CardMore};
 use trash::Course;
 
 /// The program a conversation was held with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Agent {
     Claude,

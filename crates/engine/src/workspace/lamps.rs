@@ -76,16 +76,7 @@ impl Workspace {
             return Ok(BTreeSet::new());
         }
         let folders = self.folders_of_projects().await;
-        let project = |folder: &Path| {
-            let around = folders.iter().filter(|(root, _)| folder.starts_with(root));
-            let innermost = around.max_by_key(|(root, _)| root.components().count());
-            innermost.map(|(_, project)| project.clone())
-        };
-        let talks = talks.iter().filter_map(|folder| {
-            let folder = real(folder);
-            // A work tree can lie anywhere, and only leads to its project.
-            project(&folder).or_else(|| project(&real(&main_folder(&folder)?)))
-        });
+        let talks = talks.iter().filter_map(|folder| owner(&folders, folder));
         Ok(talks.collect())
     }
 
@@ -99,6 +90,18 @@ impl Workspace {
         // It was asked for later, and there was something left.
         end.or((plan.checked_at > since).then_some(plan.checked_at))
     }
+}
+
+/// The project that a folder lies in, given the folders of all projects.
+pub(super) fn owner(folders: &[(PathBuf, String)], folder: &Path) -> Option<String> {
+    let project = |folder: &Path| {
+        let around = folders.iter().filter(|(root, _)| folder.starts_with(root));
+        let innermost = around.max_by_key(|(root, _)| root.components().count());
+        innermost.map(|(_, project)| project.clone())
+    };
+    let folder = real(folder);
+    // A work tree can lie anywhere, and only leads to its project.
+    project(&folder).or_else(|| project(&real(&main_folder(&folder)?)))
 }
 
 /// The folder of the repository that a further work tree belongs to.

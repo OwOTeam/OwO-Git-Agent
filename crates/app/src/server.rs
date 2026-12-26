@@ -78,6 +78,7 @@ impl Server {
             workspace.drop_questions();
             workspace.close_requests();
             workspace.stop_looking_back();
+            workspace.stop_counting_talks();
             told.notify_one();
         });
         tokio::select! {

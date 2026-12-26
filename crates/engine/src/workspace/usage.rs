@@ -11,7 +11,7 @@ use crate::error::{EngineError, Result};
 use crate::ledger::now;
 
 pub(super) const DAY: i64 = 24 * 3600;
-const MOST_DAYS: i64 = 400;
+pub(super) const MOST_DAYS: i64 = 400;
 /// $1000 for a thousand tokens. More is a slip of the finger.
 const HIGHEST_PRICE: u64 = 1_000_000_000;
 
@@ -261,7 +261,7 @@ pub(super) fn check_offset(minutes: i64) -> Result<()> {
         .ok_or_else(|| EngineError::new("bad_request", "offset"))
 }
 
-fn day(at: i64) -> String {
+pub(super) fn day(at: i64) -> String {
     rfc3339(at)[..10].to_owned()
 }
 

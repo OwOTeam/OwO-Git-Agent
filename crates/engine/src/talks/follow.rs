@@ -8,6 +8,8 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use owo_git_domain::diff::fingerprint;
+
 use super::{Entry, each_line_of, open};
 
 /// So many bytes in front of the place have to be the same as before.
@@ -15,19 +17,21 @@ use super::{Entry, each_line_of, open};
 const COMPARED: u64 = 256;
 
 /// How far a file was read, and what was understood until then.
-struct Mark<R> {
-    at: u64,
-    before: Vec<u8>,
-    reader: R,
+pub(super) struct Mark<R> {
+    pub at: u64,
+    /// Check sum of what stands in front of it. It may be kept on the disk, and
+    /// words may not.
+    pub before: String,
+    pub reader: R,
 }
 
 /// What came of reading a file.
-struct Way<R> {
-    reader: R,
+pub(super) struct Way<R> {
+    pub reader: R,
     /// Whether it was read to its end.
-    whole: bool,
+    pub whole: bool,
     /// `None` if it is packed, and so does not grow.
-    mark: Option<Mark<R>>,
+    pub mark: Option<Mark<R>>,
 }
 
 /// Everything known about one file.
@@ -103,7 +107,7 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn read_on<R: Clone>(
+pub(super) fn read_on<R: Clone>(
     path: &Path,
     start: R,
     mark: Option<Mark<R>>,
@@ -170,11 +174,11 @@ impl<R> Mark<R> {
     }
 }
 
-/// The last bytes in front of a place.
-fn before(file: &mut File, at: u64) -> io::Result<Vec<u8>> {
+/// Check sum of the last bytes in front of a place.
+fn before(file: &mut File, at: u64) -> io::Result<String> {
     let start = at.saturating_sub(COMPARED);
     file.seek(SeekFrom::Start(start))?;
     let mut bytes = Vec::new();
     file.take(at - start).read_to_end(&mut bytes)?;
-    Ok(bytes)
+    Ok(fingerprint(&bytes))
 }

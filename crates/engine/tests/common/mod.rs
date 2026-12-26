@@ -24,6 +24,7 @@ pub mod task_folder;
 pub mod trees;
 #[cfg(unix)]
 pub mod underway;
+pub mod used;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

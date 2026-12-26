@@ -148,20 +148,12 @@ impl Reader {
             return;
         }
         self.total = total.clone();
-        let count = |name: &str| last[name].as_u64().unwrap_or(0);
         let sum = |name: &str| total[name].as_u64().unwrap_or(0);
         let model = self.log.model.clone();
         let id = format!("tokens:{}:{}", sum("input_tokens"), sum("output_tokens"));
         self.acts.note(id, at, What::Answered { model });
         if let Some(act) = self.acts.all.last_mut() {
-            // The input includes what came from the cache.
-            let cached = count("cached_input_tokens");
-            act.spent = Some(Spent {
-                input: count("input_tokens").saturating_sub(cached),
-                cache_read: cached,
-                output: count("output_tokens"),
-                ..Spent::default()
-            });
+            act.spent = Some(spent(last));
         }
     }
 
@@ -259,6 +251,19 @@ impl Reader {
         self.log.acts = self.acts.all;
         self.course.write(&mut self.log);
         self.log
+    }
+}
+
+/// What one answer used.
+pub(in crate::talks) fn spent(last: &Value) -> Spent {
+    let count = |name: &str| last[name].as_u64().unwrap_or(0);
+    // The input includes what came from the cache.
+    let cached = count("cached_input_tokens");
+    Spent {
+        input: count("input_tokens").saturating_sub(cached),
+        cache_read: cached,
+        output: count("output_tokens"),
+        ..Spent::default()
     }
 }
 

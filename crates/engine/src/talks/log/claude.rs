@@ -324,7 +324,7 @@ fn local_name(output: &str) -> Option<&str> {
     Some(&rest[..end.unwrap_or(rest.len())])
 }
 
-fn spent(usage: &Value) -> Option<Spent> {
+pub(in crate::talks) fn spent(usage: &Value) -> Option<Spent> {
     let count = |name: &str| usage[name].as_u64();
     let input = count("input_tokens")?;
     let written = count("cache_creation_input_tokens").unwrap_or(0);

@@ -4,7 +4,8 @@ use axum::Router;
 use axum::extract::{Query, State};
 use axum::routing::{get, put};
 use owo_git_domain::prices::Price;
-use owo_git_engine::workspace::{DayView, UsageView};
+use owo_git_engine::error::EngineError;
+use owo_git_engine::workspace::{DayView, Span, TalkUsageView, UsageView};
 use serde::Deserialize;
 
 use super::{App, DONE, Done, Json, Reply, reply};
@@ -14,6 +15,7 @@ pub fn routes() -> Router<App> {
         .route("/usage", get(usage))
         .route("/usage/day", get(usage_day))
         .route("/usage/price", put(set_price))
+        .route("/usage/talks", get(talk_usage))
 }
 
 #[derive(Deserialize)]
@@ -67,4 +69,25 @@ async fn set_price(State(app): State<App>, Json(body): Json<PriceRequest>) -> Do
     app.workspace
         .set_price(&body.provider, &body.model, body.price)?;
     DONE
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TalkQuery {
+    /// Either so many days up to today, or one day.
+    days: Option<i64>,
+    day: Option<String>,
+    offset: i64,
+}
+
+async fn talk_usage(
+    State(app): State<App>,
+    Query(query): Query<TalkQuery>,
+) -> Reply<TalkUsageView> {
+    let span = match (query.days, query.day) {
+        (Some(days), None) => Span::Days(days),
+        (None, Some(day)) => Span::Day(day),
+        _ => return Err(EngineError::new("bad_request", "days or day").into()),
+    };
+    reply(app.workspace.talk_usage(span, query.offset).await?)
 }

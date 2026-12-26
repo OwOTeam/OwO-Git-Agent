@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，286 个路径、328 个操作），本文只写契约里看不出来的约定。接口只给同一个版本的界面用，不是公开的接口，下个版本可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，287 个路径、329 个操作），本文只写契约里看不出来的约定。接口只给同一个版本的界面用，不是公开的接口，下个版本可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -337,7 +337,7 @@
 | `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。暂停时用工具一律得到 `isError` 和原因。`request_git` 会等用户决定，最多 10 分钟；断开连接就收回申请 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
 
-`GET /usage` 加上 `agents=true` 时统计任务，否则统计模型。
+`GET /usage` 加上 `agents=true` 时统计任务，否则统计模型。在别处进行的对话两边都不算，见 `GET /usage/talks`。
 
 ## 看板（前缀 `/projects/{id}/board`）
 
@@ -427,6 +427,7 @@
 | `PUT /providers/{id}/quota` | `{ key, currency, watched, start, threshold, restart }`；`key` 和 `currency` 指明是哪一份，`start`、`threshold` 为 `null` 时用默认值，`restart` 表示从现在重新计算 |
 | `GET /usage?days&offset` | 最近 `days` 天（含今天，1 到 400）的用量，按天、模型、项目和功能汇总。`offset` 是用户的时钟比 UTC 快多少分钟。金额是十亿分之一美元；`unpriced` 是没算进金额的请求数。每个模型还有 `time`（总用时，毫秒）、`timed`（其中几次记了用时）和 `speed`（每秒写多少 token），没有记录时 `time` 和 `speed` 为 `null`；智能体的还有 `paid`：`plan`（订阅）、`key`（API 密钥），分不清时为 `null`。`failures` 是失败的请求：提供商、模型、错误码、次数；连不上或被拒绝的不在任何合计里 |
 | `GET /usage/day?day&offset` | 某一天（如 `2026-12-24`）的用量，结构同上，外加 `credit`：那天每个密钥、每个币种的额度开始和结束时各是多少，用掉和充值多少。`reported` 为假时是按本机用量估算的。没有记录就没有这一项 |
+| `GET /usage/talks?offset` 加 `days` 或 `day` | 本程序以外的对话用了多少，见设计文档 5.118。`days` 和 `day` 只能带一个，意思同上。`agents` 是允许读取谁的对话，没有许可的不在里面。`reading` 不为 `null` 时后台还在读，数字会增加，过一会儿再问；`all` 是有新内容的记录数，还不知道时是 0。按天、模型、项目和程序（`terminal`、`desktop`、`editor`、`script`、`unknown`）汇总，token 多的在前；项目编号为空的是其他文件夹。`cost` 是按 API 价格折算的，没有人付过，不要和上面两个接口的相加 |
 | `PUT /usage/price` | `{ provider, model, price }`：自己的价格，每个 token 十亿分之一美元；`price` 为 `null` 时恢复官方价格 |
 
 ## 重的活排队

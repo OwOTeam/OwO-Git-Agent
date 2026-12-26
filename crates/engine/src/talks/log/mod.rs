@@ -6,7 +6,7 @@
 //! The formats are internal to the agents. Whatever is not understood is left
 //! out, and nothing that was said gets into the log of this program.
 
-mod claude;
+pub(super) mod claude;
 pub(super) mod codex;
 pub(super) mod tools;
 
@@ -91,7 +91,7 @@ impl Logs {
 }
 
 /// Folders in folders are followed so far below a conversation.
-const DEPTH: usize = 4;
+pub(super) const DEPTH: usize = 4;
 
 /// The file of a conversation or of one of its helpers.
 #[derive(Debug, Clone)]
@@ -230,7 +230,7 @@ fn helpers(talk: &Path, of: &Found, logs: &Logs) -> Vec<(Entry, Found)> {
     files.into_iter().filter_map(helper).collect()
 }
 
-fn collect(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) {
+pub(super) fn collect(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) {
     let items = std::fs::read_dir(folder).into_iter().flatten().flatten();
     for item in items {
         // Links are not followed.

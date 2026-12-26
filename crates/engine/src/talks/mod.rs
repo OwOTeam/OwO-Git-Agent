@@ -16,6 +16,7 @@ mod places;
 mod removal;
 mod tasks;
 mod transcript;
+mod used;
 mod words;
 
 use std::collections::HashMap;
@@ -41,6 +42,7 @@ pub(crate) use log::codex::changed;
 pub(crate) use log::tools::{server_tool, what};
 pub(crate) use places::{claude_settings, folder_of};
 pub use removal::{Refusal, Removal, STILL_GOING};
+pub(crate) use used::{Counted, File as Record};
 
 /// Files that are read at the same time.
 const PARALLEL_FILES: usize = 6;

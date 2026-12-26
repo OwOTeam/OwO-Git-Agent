@@ -3592,6 +3592,57 @@
     }
    }
   },
+  "/usage/talks": {
+   "get": {
+    "summary": "What conversations outside of this program used",
+    "operationId": "getUsageTalks",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Up to and including today, 1 to 400. Either this or `day`"
+     },
+     {
+      "name": "day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "description": "One day, such as 2026-12-24"
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Minutes the clock of the user is ahead of UTC"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TalkUsage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/assist/commit-message": {
    "post": {
     "summary": "Write a commit message",
@@ -23088,6 +23139,340 @@
         }
        }
       }
+     }
+    }
+   },
+   "TalkUsage": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to",
+     "agents",
+     "reading",
+     "total",
+     "days",
+     "models",
+     "projects",
+     "programs",
+     "prices_checked"
+    ],
+    "description": "What was used in conversations that agents have written down on this computer, without the tasks of this program. None of it is in the ledger",
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "agents": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      },
+      "description": "Whose conversations the user lets this program read. Nothing of others is in here"
+     },
+     "reading": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "done",
+         "all"
+        ],
+        "properties": {
+         "done": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "all": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Records with something new. 0 until that is known"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null once everything is read. Until then, the numbers grow"
+     },
+     "total": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "requests",
+       "input",
+       "cached",
+       "output",
+       "cost",
+       "unpriced"
+      ],
+      "properties": {
+       "requests": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "input": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Includes `cached`"
+       },
+       "cached": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "output": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "cost": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Billionths of a dollar the same would have cost through the API. Nobody has paid it"
+       },
+       "unpriced": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Requests that are missing in `cost`"
+       }
+      }
+     },
+     "days": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "day",
+        "requests",
+        "input",
+        "cached",
+        "output",
+        "cost",
+        "unpriced"
+       ],
+       "properties": {
+        "day": {
+         "type": "string"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "input": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Includes `cached`"
+        },
+        "cached": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cost": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar the same would have cost through the API. Nobody has paid it"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `cost`"
+        }
+       }
+      },
+      "description": "Only days with an answer"
+     },
+     "models": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "agent",
+        "model",
+        "requests",
+        "input",
+        "cached",
+        "output",
+        "cost",
+        "unpriced"
+       ],
+       "properties": {
+        "agent": {
+         "type": "string",
+         "enum": [
+          "claude",
+          "codex"
+         ]
+        },
+        "model": {
+         "type": "string"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "input": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Includes `cached`"
+        },
+        "cached": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cost": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar the same would have cost through the API. Nobody has paid it"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `cost`"
+        }
+       }
+      },
+      "description": "Most tokens first, like the lists below"
+     },
+     "projects": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "name",
+        "requests",
+        "input",
+        "cached",
+        "output",
+        "cost",
+        "unpriced"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "Empty for folders outside of all projects"
+        },
+        "name": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Null if the project is no longer in the list"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "input": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Includes `cached`"
+        },
+        "cached": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cost": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar the same would have cost through the API. Nobody has paid it"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `cost`"
+        }
+       }
+      }
+     },
+     "programs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "agent",
+        "program",
+        "requests",
+        "input",
+        "cached",
+        "output",
+        "cost",
+        "unpriced"
+       ],
+       "properties": {
+        "agent": {
+         "type": "string",
+         "enum": [
+          "claude",
+          "codex"
+         ]
+        },
+        "program": {
+         "type": "string",
+         "enum": [
+          "terminal",
+          "desktop",
+          "editor",
+          "script",
+          "unknown"
+         ],
+         "description": "What the conversation was held with, as far as its record says so"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "input": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Includes `cached`"
+        },
+        "cached": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cost": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar the same would have cost through the API. Nobody has paid it"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `cost`"
+        }
+       }
+      }
+     },
+     "prices_checked": {
+      "type": "string"
      }
     }
    },
