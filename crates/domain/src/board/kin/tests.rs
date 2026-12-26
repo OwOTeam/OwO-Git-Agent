@@ -92,7 +92,7 @@ const OLD: &str = "u0 m1 u2 m3! u4 m5";
 fn a_conversation_with_several_files_is_one() {
     // Summed up in the same file, there is nothing to put together.
     let one = talk("a", "Export", OLD);
-    assert_eq!(whole(vec![one.clone()]), [one.clone()]);
+    assert_eq!(whole(vec![one.clone()]), std::slice::from_ref(&one));
 
     // The last wish in the old file got no answer there.
     let a = talk("a", "Export", "u0 m1 u2 m3! u4 m5 u6");
