@@ -37,6 +37,7 @@
 .pace__top > h3 { font-size: .9375rem; line-height: 1.4; }
 .pace__top > small { color: var(--p-muted); font-size: var(--p-small); }
 .pace__top > :last-child { margin-inline-start: auto; }
+@media (max-width: 480px) { .pace__top > .seg { flex: 1 1 auto; } }
 .pace[data-loud] .pace__top > small { color: var(--p-ink); }
 .pace__hero { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
 .pace__hero > strong { font-size: 2.125rem; font-weight: 650; line-height: 1.1; white-space: nowrap; }

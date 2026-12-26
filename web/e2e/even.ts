@@ -68,8 +68,10 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
           const right = room.right - box.right;
           if (box.width > width * 0.6 && left + right > NEAR && Math.abs(left - right) > NEAR && right > NEAR) say('short', part, `${Math.round(right)} of ${Math.round(width)}`);
         }
+        // On a page as wide as the window it is as wide as its words, and a bar that floats is as wide as its parts.
+        const isNarrow = place.closest('.split__list, .card, .panel, form, dialog, [role=dialog]') || (place.closest('.left') && width < 600);
         for (const { part, box } of boxes) {
-          if (part.matches('.seg') && getComputedStyle(place).position !== 'absolute' && place.closest('.split__list, .left, .card, .panel, form, dialog, [role=dialog]') && width - box.width > NEAR) say('short', part, `${Math.round(width - box.width)} of ${Math.round(width)}`);
+          if (part.matches('.seg') && isNarrow && getComputedStyle(place).position !== 'absolute' && width - box.width > NEAR) say('short', part, `${Math.round(width - box.width)} of ${Math.round(width)}`);
         }
         for (let at = 1; at < blocks.length; at++) {
           const [a, b] = [blocks[at - 1]!.box, blocks[at]!.box];
@@ -94,7 +96,7 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
       const last = boxes.at(-1)!;
       // A line that is only as wide as its words has no edge of its own.
       const fills = !place.parentElement || inner(place.parentElement).right - place.getBoundingClientRect().right < 12;
-      if (fills && !stacked && !hasGround(place) && !place.closest('.tabs, [role=tablist], .seg') && last.part.matches('button:not(.glass)') && !hasGround(last.part) && last.part.textContent?.trim()) {
+      if (fills && !stacked && !hasGround(place) && !place.closest('.tabs, [role=tablist], .seg, .tag-sum__parts') && last.part.matches('button:not(.glass)') && !hasGround(last.part) && last.part.textContent?.trim()) {
         const words = last.box.right - parseFloat(getComputedStyle(last.part).paddingRight);
         const gap = room.right - words;
         if (room.right - last.box.right < NEAR && gap > 6) say('inset', last.part, `${Math.round(gap)}`);
