@@ -17,6 +17,11 @@ const prices = [
   turn('p3', '10', 'Leave them alone', 'Then they do not fit the rows.'),
   turn('p4', '14', 'Round the sums, and not the prices', 'The sums are rounded.'),
 ];
+const offers = [
+  turn('o1', '08', 'Write an offer', 'For whom?'),
+  turn('o2', '09', 'For the school', ''),
+  turn('o3', '11', 'For the school, with a discount', 'The offer is written.'),
+];
 const labels = [
   turn('l1', '08', 'Print labels for the parcels', 'On which paper?'),
   turn('l2', '09', 'On the small rolls', 'A sample is ready.'),
@@ -24,7 +29,10 @@ const labels = [
   turn('l4', '15', 'Make the letters larger', 'They are larger now.'),
 ];
 
-/** One that went on in a second file, one that was sent again in other words, and one that parted. */
+/**
+ * One that went on in a second file, one that was sent again in other words before anybody answered, and two that
+ * parted. The first of these has the beginning of the other one, which only copied its last messages.
+ */
 function shop(world: World) {
   const repo = world.repo('shop');
   talkFile(world, repo, 'customers-1', 'Import customers', customers.slice(0, 2));
@@ -33,10 +41,12 @@ function shop(world: World) {
     talkFile(world, repo, 'prices-1', 'Prices', prices.slice(0, 2)),
     talkFile(world, repo, 'prices-2', 'Prices', prices.slice(1, 3)),
   ];
+  const asked = talkFile(world, repo, 'offer-1', 'Offer', offers.slice(0, 2));
+  talkFile(world, repo, 'offer-2', 'Offer with a discount', [offers[0]!, offers[2]!]);
   talkFile(world, repo, 'sums', 'Round the sums', [prices[1]!, prices[3]!]);
   talkFile(world, repo, 'rolls', 'Labels', [labels[0]!, labels[1]!, labels[3]!]);
   talkFile(world, repo, 'sheets', 'Labels on sheets', [labels[0]!, labels[2]!]);
-  return { repo, old };
+  return { repo, old, asked };
 }
 
 const titles = (page: Page) => page.locator('.card-open');
@@ -73,14 +83,39 @@ test('one that parted stays, and leads to the other one', async ({ page, world }
   await expect(opener(page, 'Labels')).toBeVisible();
   await expect(opener(page, 'Labels on sheets')).toBeVisible();
   const fork = page.locator('.card-fork').getByRole('button');
-  await expect(fork).toHaveText('“Labels on sheets” branched off from here');
-  await fork.click();
+  await expect(fork).toHaveCount(2);
+  await expect(fork.filter({ hasText: '“Round the sums” branched off from here' })).toBeVisible();
+  await fork.filter({ hasText: '“Labels on sheets” branched off from here' }).click();
   await expect(words(page, labels[2]!.request)).toBeVisible();
   await expect(words(page, labels[1]!.request)).toHaveCount(0);
 });
 
-test('the board says once what is new in the trash, and all files of one go together', async ({ page, world }) => {
+test('whoever deletes one hears first which other one loses its beginning, and all files go together', async ({ page, world }) => {
   const { repo, old } = shop(world);
+  await open(page, world, [repo]);
+  await openView(page, 'Board');
+  await news(page).getByRole('button', { name: 'Keep for now' }).click();
+  await opener(page, 'Prices').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to the trash' }).click();
+  await expect(opener(page, 'Prices')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Trash 2' }).click();
+  const mine = dialog(page, 'Trash').getByRole('region', { name: 'Moved here by you' });
+  await expect(mine.getByRole('listitem')).toContainText('2 files, ');
+  await mine.getByRole('checkbox', { name: 'Select all (1)' }).check();
+  await dialog(page, 'Trash').getByRole('button', { name: 'Delete for good…' }).click();
+  const question = dialog(page, 'Delete this conversation for good?');
+  await expect(question).toContainText(/Prices · .* · 2 files \(.+ \+ .+\)/);
+  await expect(question).toContainText('These lose their beginning');
+  await expect(question).toContainText('Round the sums');
+  expect(old.map((file) => existsSync(file))).toEqual([true, true]);
+  await question.getByRole('button', { name: 'Delete for good' }).click();
+  await expect(question).toBeHidden();
+  await expect.poll(() => old.map((file) => existsSync(file))).toEqual([false, false]);
+  await expect(mine).toHaveCount(0);
+});
+
+test('the board says once what is new in the trash, and it leads to the newer one', async ({ page, world }) => {
+  const { repo, asked } = shop(world);
   await open(page, world, [repo]);
   await openView(page, 'Board');
   await expect(news(page)).toContainText(/^1 conversation is no longer needed and takes up /);
@@ -89,19 +124,19 @@ test('the board says once what is new in the trash, and all files of one go toge
   const row = trash.getByRole('listitem');
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Reworded and sent again');
-  await expect(row).toContainText('2 files, ');
-  await row.getByRole('button', { name: 'Open the newer conversation that replaced “Prices”' }).click();
-  await expect(words(page, prices[3]!.request)).toBeVisible();
+  await row.getByRole('button', { name: 'Open the newer conversation that replaced “Offer”' }).click();
+  await expect(words(page, offers[2]!.request)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(trash).toBeVisible();
 
   await trash.getByRole('checkbox', { name: 'Select all (1)' }).check();
   await trash.getByRole('button', { name: 'Delete for good…' }).click();
   const question = dialog(page, 'Delete this conversation for good?');
-  await expect(question).toContainText(/Prices · .* · 2 files \(.+ \+ .+\)/);
+  await expect(question).toContainText('Offer · ');
+  await expect(question).not.toContainText('These lose their beginning');
   await question.getByRole('button', { name: 'Delete for good' }).click();
   await expect(question).toBeHidden();
-  await expect.poll(() => old.map((file) => existsSync(file))).toEqual([false, false]);
+  await expect.poll(() => existsSync(asked)).toBe(false);
   await page.keyboard.press('Escape');
   await expect(news(page)).toHaveCount(0);
 
@@ -132,7 +167,7 @@ for (const look of LOOKS) {
     await page.setViewportSize({ width, height: 900 });
     await openView(page, look.tab);
     await expect(news(page)).toBeVisible();
-    await expect(page.locator('.card-fork')).toBeVisible();
+    await expect(page.locator('.card-fork').first()).toBeVisible();
     const shot = `${ui}-whole-talks-${language}-${scheme}-${width}`;
     await check(page, `${shot}-1-board`);
     await news(page).getByRole('button').first().click();

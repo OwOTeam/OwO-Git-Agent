@@ -201,6 +201,8 @@ export interface Trashed {
   bytes: number;
   /** The oldest first. `talk` is the id of the newest. */
   files: { talk: string; bytes: number }[];
+  /** The one that took its place was deleted, so this is the last one with these words. */
+  alone: boolean;
 }
 
 /** A conversation that is put away for good: in the desktop app of Claude, or by the user here. */
@@ -221,9 +223,11 @@ export interface Removal {
   /** How many files the conversation has. All of them go, or none. */
   pieces: number;
   /** Why it stays. */
-  refused: 'running' | 'wanted' | 'changed' | 'elsewhere' | 'failed' | null;
+  refused: 'running' | 'wanted' | 'changed' | 'elsewhere' | 'failed' | 'partly' | 'gone' | null;
   /** Attached files stay, because another conversation uses them. */
   files_stay: boolean;
+  /** These branched off from it, and what came before that is nowhere else. */
+  beginning_of: CardSource[];
 }
 
 /** Other words for a card, proposed by a model or agreed to by the user. */

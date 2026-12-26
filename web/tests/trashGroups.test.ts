@@ -11,6 +11,7 @@ const item = (talk: string, cause: Trashed['cause']): Trashed => ({
   at: '2026-12-25T10:00:00Z',
   bytes: 1,
   files: [{ talk, bytes: 1 }],
+  alone: false,
 });
 
 test('what the user put into the trash stands apart from what the rules did', () => {

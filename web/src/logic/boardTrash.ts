@@ -72,7 +72,8 @@ export function useBoardTrash(
     if (!(await change('trash', () => put(talks, true)))) return;
     notify({
       tone: 'ok',
-      title: t('board.trash_put', { count: talks.length }),
+      // Only what the rules had taken away could be taken away again.
+      title: t(moved.length === talks.length ? 'board.trash_put_moved' : 'board.trash_put', { count: talks.length }),
       action: undo(() => again(talks, moved)),
     });
   };
@@ -91,9 +92,9 @@ export function useBoardTrash(
     const files = all.find((one) => one.talk === talk)?.files ?? [];
     return pieces > 1 ? ` · ${t('board.trash_pieces', { count: pieces, sizes: files.map((file) => size(file.bytes)).join(' + ') })}` : '';
   };
-  /** One list for every reason why something stays. */
+  /** One list for every reason why something stays, or a part of it. */
   const staying = (plan: Removal[]) =>
-    (['running', 'wanted', 'changed', 'elsewhere', 'failed'] as const)
+    (['running', 'wanted', 'changed', 'elsewhere', 'failed', 'partly'] as const)
       .map((why) => ({
         title: t(`board.trash_stays_${why}`),
         items: plan.filter((one) => one.refused === why).map((one) => nameOf(one.talk)),
@@ -114,6 +115,7 @@ export function useBoardTrash(
     }
     const bytes = goes.reduce((sum, one) => sum + one.bytes, 0);
     const files = goes.filter((one) => one.files_stay).map((one) => nameOf(one.talk));
+    const losing = new Map(goes.flatMap((one) => one.beginning_of).map(({ talk, title }) => [talk, title]));
     const agreed = await confirm({
       title: t('board.trash_ask', { count: goes.length }),
       lines: [t('board.trash_forever')],
@@ -122,6 +124,7 @@ export function useBoardTrash(
           title: t('board.trash_goes', { size: size(bytes) }),
           items: goes.map((one) => `${nameOf(one.talk)} · ${size(one.bytes)}${filesOf(one)}`),
         },
+        ...(losing.size ? [{ title: t('board.trash_beginning_of'), items: [...losing.values()] }] : []),
         ...stays,
         ...(files.length ? [{ title: t('board.trash_files_stay'), items: files }] : []),
       ],
@@ -130,7 +133,7 @@ export function useBoardTrash(
     });
     if (!agreed) return false;
     let done: Removal[] = [];
-    const seen = goes.map((one) => ({ talk: one.talk, bytes: one.bytes }));
+    const seen = goes.map((one) => ({ talk: one.talk, bytes: one.bytes, beginning_of: one.beginning_of.map(({ talk }) => talk) }));
     const sent = await change('trash', async () => {
       const result = await api.post<{ board: Board; talks: Removal[] }>(`${base}/trash/delete`, { talks: seen });
       done = result.talks;
@@ -147,6 +150,8 @@ export function useBoardTrash(
       const detail = left.map(({ title, items }) => `${title}: ${items.join(', ')}`).join('\n');
       notify({ tone: 'attention', title: t('board.trash_left'), detail });
     }
+    const before = done.filter((one) => one.refused === 'gone').map((one) => nameOf(one.talk));
+    if (before.length) notify({ tone: 'info', title: t('board.trash_gone'), detail: before.join(', ') });
     return true;
   };
 
@@ -178,6 +183,7 @@ export function useBoardTrash(
     remove,
     /** Why it is here. */
     cause: (item: Trashed) => {
+      if (item.alone) return t('board.trash_cause_alone');
       const title = newerOf(item)?.title;
       return title && item.cause === 'copy' ? t('board.trash_cause_copy_of', { title }) : t(`board.trash_cause_${item.cause}`);
     },

@@ -45,12 +45,12 @@ async function useNames(on: On, model: Model) {
 async function useTrash(on: On) {
   const silent = { talks: ['b'] };
   expect((await on('put', '/board/trash', {}, { ...silent, back: true })).data.trash).toEqual([]);
-  expect((await on('put', '/board/trash', {}, { ...silent, back: false })).data.trash).toMatchObject([{ talk: 'b', cause: 'unanswered' }]);
+  expect((await on('put', '/board/trash', {}, { ...silent, back: false })).data.trash).toMatchObject([{ talk: 'b', cause: 'unanswered', alone: false }]);
   // It is news until the user has heard of it. Whoever put it back has heard of it already.
   expect((await on('put', '/board/trash/told', {}, silent)).data).toMatchObject({ trash_news: { talks: [], bytes: 0 } });
   const plan = (await on('post', '/board/trash/preview', {}, silent)).data;
-  expect(plan).toMatchObject([{ talk: 'b', pieces: 1, refused: null, files_stay: false }]);
-  const emptied = await on('post', '/board/trash/delete', {}, { talks: [{ talk: 'b', bytes: plan[0].bytes }] });
+  expect(plan).toMatchObject([{ talk: 'b', pieces: 1, refused: null, files_stay: false, beginning_of: [] }]);
+  const emptied = await on('post', '/board/trash/delete', {}, { talks: [{ talk: 'b', bytes: plan[0].bytes, beginning_of: [] }] });
   expect(emptied.data).toMatchObject({ board: { trash: [] }, talks: [{ talk: 'b', refused: null }] });
 }
 

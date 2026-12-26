@@ -17,7 +17,7 @@ function shop(world: World) {
     old: talk(world, repo, 'old', { title: 'User list', request: 'Sort the user list', reply, day, rested: true }),
     fresh: talk(world, repo, 'fresh', { request: 'Print labels for the parcels', day }),
   };
-  talk(world, repo, 'new', { title: 'User list by login', request: 'Sort the user list by the last login', reply });
+  talk(world, repo, 'new', { title: 'User list by login', request: 'Sort the user list', reply });
   talk(world, repo, 'sign-in', { title: '[WIP] Single sign-on', request: 'Let customers sign in with their own accounts' });
   // What Claude Code keeps next to a conversation.
   const result = join(dirname(files.limit), 'limit/tool-results/1.txt');

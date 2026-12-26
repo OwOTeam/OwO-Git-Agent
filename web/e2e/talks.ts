@@ -58,6 +58,7 @@ export interface Turn {
   /** Such as `2026-12-02T10`. */
   hour: string;
   request: string;
+  /** Empty if nobody answered. */
   reply: string;
 }
 
@@ -68,7 +69,7 @@ export function talkFile(world: World, repo: Repo, id: string, title: string, tu
     const answer = { id: `msg_${id}`, model: 'claude-opus-5-6', content: [{ type: 'text', text: reply }], stop_reason: 'end_turn' };
     return [
       { parentUuid: null, type: 'user', uuid: id, timestamp: `${hour}:00:00.000Z`, cwd, message: { content: request } },
-      { parentUuid: id, type: 'assistant', timestamp: `${hour}:05:00.000Z`, cwd, message: answer },
+      ...(reply ? [{ parentUuid: id, type: 'assistant', timestamp: `${hour}:05:00.000Z`, cwd, message: answer }] : []),
     ];
   });
   const folder = join(world.folder, 'home/agents/claude/projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
