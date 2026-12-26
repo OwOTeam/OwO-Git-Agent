@@ -29,7 +29,8 @@ fn messages_are_the_real_ones() {
     let wishes = include_str!("../../engine/src/workspace/tasks/wishes.rs");
     for message in [
         "This would replace files that Git ignores, ",
-        "This would delete files that Git ignores, ",
+        "This would delete files that are in no commit and no backup: ",
+        "This reaches the project without being in one of its folders, ",
     ] {
         assert!(
             wishes.contains(message) && GIT.contains(message),
