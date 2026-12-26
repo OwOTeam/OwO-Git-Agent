@@ -7,6 +7,12 @@ import { isUnfolded } from './fold';
 const nameOf = (element: HTMLElement) => element.dataset.desk ?? element.dataset.sign ?? '';
 const EDGE = 6;
 
+export interface Pace {
+  rate: number;
+  canFold: boolean;
+  isTurning: boolean;
+}
+
 /**
  * Puts the names, which are ordinary buttons of the page, to where their desks
  * are in the picture. One without room is only a mark (`data-small`) until
@@ -111,10 +117,12 @@ export function makeNames(layer: HTMLElement, onChange: () => void) {
      * While sizes are being measured, none can become a mark or a name: that
      * would be another size, and the browser would report a loop.
      */
-    place: (plates: Plate[], seen: Seen[], room: Size, rate: number, canFold: boolean): boolean => {
-      const placed = placePlates(plates, { seen, room, taken, mark }, choices);
-      choices = new Map([...placed].map(([id, { choice }]) => [id, choice]));
-      let isBusy = false;
+    place: (plates: Plate[], seen: Seen[], room: Size, { rate, canFold, isTurning }: Pace): boolean => {
+      const placed = placePlates(plates, { seen, room, taken, mark, isTurning }, choices);
+      const hasToWait = !canFold && [...placed].some(([id, { isSmall }]) => elements.get(id)?.hasAttribute('data-small') !== isSmall);
+      // What nobody has seen yet is not what the next picture goes on from.
+      if (!hasToWait) choices = new Map([...placed].map(([id, { choice }]) => [id, choice]));
+      let isBusy = hasToWait;
       for (const [id, element] of elements) {
         const plate = plates.find((one) => one.id === id);
         const spot = placed.get(id);
@@ -124,10 +132,7 @@ export function makeNames(layer: HTMLElement, onChange: () => void) {
           shapes.delete(id);
           continue;
         }
-        if (!canFold && element.hasAttribute('data-small') !== spot.isSmall) {
-          isBusy = true;
-          continue;
-        }
+        if (!canFold && element.hasAttribute('data-small') !== spot.isSmall) continue;
         const full = unfolded.get(id);
         let { left, top } = spot;
         if (full) {

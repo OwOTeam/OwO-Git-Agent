@@ -14,7 +14,7 @@ import { onlyShows, unfold } from './fold';
 import { makeHall } from './hall';
 import { makeLens } from './lens';
 import { finenessFor, makeLight, makeRenderer } from './light';
-import { makeNames } from './names';
+import { makeNames, type Pace } from './names';
 import { makePaint, type FindMark } from './paint';
 import { clock, makeRoster, type Present } from './roster';
 import { makeStock } from './stock';
@@ -154,7 +154,7 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
     if (hasMoved) renderer.shadowMap.needsUpdate = true;
     stock.gather(world);
     renderer.render(scene, lens.camera);
-    if (place(rate)) isBusy = true;
+    if (place({ rate, canFold: true, isTurning })) isBusy = true;
     isFirst = false;
     now = { isBusy: isBusy || (replay?.isPlaying ?? false), isTurning, hasLoops: replay === null && present.some(({ one }) => isGoingOn(one.look.state)) };
   }
@@ -181,11 +181,11 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
   }
 
   /** Where the names stand. Says whether one is still on its way. */
-  function place(rate: number, canFold = true): boolean {
+  function place(pace: Pace): boolean {
     if (!office) return false;
     const { sight, area: only } = lens;
     // Somebody who types moves no name.
-    const from = JSON.stringify([sight, only, names.measured, roster.people.map((one) => [one.id, one.look.need, roster.placeOf(one)])]);
+    const from = JSON.stringify([sight, only, pace.isTurning, names.measured, roster.people.map((one) => [one.id, one.look.need, roster.placeOf(one)])]);
     if (from === placed) return false;
     const plates: Plate[] = [];
     const seen: Seen[] = [];
@@ -210,7 +210,7 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
       const name = label(`room ${room.id}`, 2);
       if (name) plates.push(roomPlate(sight, room, name));
     }
-    const isBusy = names.place(plates, seen, sight.size, rate, canFold);
+    const isBusy = names.place(plates, seen, sight.size, pace);
     placed = isBusy ? '' : from;
     return isBusy;
   }
@@ -246,7 +246,7 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
   };
   const refit = () => {
     arrange();
-    place(1, false);
+    place({ rate: 1, canFold: false, isTurning: now.isTurning });
     clockwork.wake();
   };
 

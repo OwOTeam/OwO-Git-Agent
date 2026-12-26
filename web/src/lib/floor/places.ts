@@ -18,6 +18,8 @@ export interface Placed {
 const LATER = 1.5;
 /** Nobody moves for a small advantage, or the names would jump while the office is turned. */
 const STAY = 5;
+/** Together, the names must look so much better elsewhere before they move there. */
+const CALM = 30;
 /** A mark needs this much more room to become a name again, or it would flicker. */
 const SPARE = 5;
 /** A name that had to be moved further into the picture than this stands beside nothing. */
@@ -48,13 +50,18 @@ interface Scene {
   /** Other things on top of the picture. */
   taken: Box[];
   mark: Size;
+  /** The office is being turned, or comes nearer. */
+  isTurning: boolean;
 }
 
-function spotsOf(plate: Plate, { seen, room, taken, mark }: Scene, before: number | undefined): Spot[] {
+/** The cheapest first, so that the search can end early. */
+function spotsOf(plate: Plate, { seen, room, taken, mark, isTurning }: Scene, before: number | undefined): Spot[] {
   const count = plate.wishes.length;
   const wasSmall = before !== undefined && before >= count;
-  return [...plate.wishes, ...plate.marks].flatMap(([x, y], choice) => {
+  const spots = [...plate.wishes, ...plate.marks].flatMap(([x, y], choice) => {
     const isSmall = choice >= count;
+    // Meanwhile, a name can become a mark, but the other way round only when all stands still. Else it would flicker.
+    if (isTurning && wasSmall && !isSmall) return [];
     const { width, height } = isSmall ? mark : plate;
     const left = Math.max(GAP, Math.min(x, room.width - width - GAP));
     const top = Math.max(GAP, Math.min(y, room.height - height - GAP));
@@ -75,57 +82,71 @@ function spotsOf(plate: Plate, { seen, room, taken, mark }: Scene, before: numbe
     const cost = (isSmall ? FOLDED[plate.rank]! : 0) + (hidden > 0 ? COVERS * (1 + hidden) : 0) + signs * 14 + moved * 0.12 + later - (before === choice ? STAY : 0);
     return [{ left, top, choice, isSmall, box, cost }];
   });
+  return spots.sort((a, b) => a.cost - b.cost || a.choice - b.choice);
 }
+
+type Chosen = Map<string, Spot>;
+type One = Plate & { spots: Spot[] };
+
+/** What this place costs with all other names where they are. */
+function priceOf(spot: Spot, id: string, chosen: Chosen, limit = Infinity): number {
+  let price = spot.cost;
+  for (const [other, { box }] of chosen) {
+    if (price >= limit) break;
+    if (other === id || covered(spot.box, box, GAP / 2) === 0) continue;
+    const names = covered(spot.box, box);
+    // Side by side is only less pretty.
+    price += names > 0 ? COVERS * (1 + names) : 12;
+  }
+  return price;
+}
+
+const costOf = (chosen: Chosen) => [...chosen].reduce((all, [id, spot]) => all + priceOf(spot, id, chosen), 0);
 
 /**
  * Finds a place for every name. `before` are the choices of the last picture.
+ * They are kept unless others are clearly better. So the names come to rest:
+ * with the same desks, the answer to its own answer is the same again.
  */
 export function placePlates(plates: Plate[], scene: Scene, before: ReadonlyMap<string, number>): Map<string, Placed> {
-  const all = plates.map((plate) => ({ ...plate, spots: spotsOf(plate, scene, before.get(plate.id)) }));
-  type One = (typeof all)[number];
+  const all: One[] = plates.map((plate) => ({ ...plate, spots: spotsOf(plate, scene, before.get(plate.id)) }));
+  const kept: Chosen = new Map(all.flatMap(({ id, spots }) => spots.filter(({ choice }) => choice === before.get(id)).map((spot) => [id, spot] as const)));
   const byRank = (then: (a: One, b: One) => number) => all.toSorted((a, b) => a.rank - b.rank || then(a, b) || a.id.localeCompare(b.id));
   // Whoever comes first gets the best place. Where it is crowded, another order can leave more names.
   const orders = [(a: One, b: One) => b.near - a.near, (a: One, b: One) => a.near - b.near, (a: One, b: One) => a.wishes[0]![0] - b.wishes[0]![0], (a: One, b: One) => b.wishes[0]![0] - a.wishes[0]![0]];
-  let best: Attempt | null = null;
+  // Whoever has lost the place looks for another one among those who stay.
+  let best = inOrder(byRank(orders[0]!), kept);
+  let least = costOf(best) - (kept.size > 0 ? CALM : 0);
+  if (scene.isTurning) return placesOf(best);
   for (const order of orders) {
-    const one = inOrder(byRank(order));
-    if (!best || one.cost < best.cost) best = one;
-    if (![...best.chosen.values()].some(({ isSmall }) => isSmall)) break;
+    // Names above every head: there is nothing better to look for.
+    if (least < 0 && ![...best.values()].some(({ isSmall }) => isSmall)) break;
+    const one = inOrder(byRank(order), new Map());
+    const cost = costOf(one);
+    if (cost < least) [best, least] = [one, cost];
   }
-  return new Map([...best!.chosen].map(([id, { left, top, choice, isSmall }]) => [id, { left, top, choice, isSmall }]));
+  return placesOf(best);
 }
 
-interface Attempt {
-  chosen: Map<string, Spot>;
-  cost: number;
-}
+const placesOf = (chosen: Chosen) => new Map([...chosen].map(([id, { left, top, choice, isSmall }]): [string, Placed] => [id, { left, top, choice, isSmall }]));
 
 /** One after the other, and then again, now that the others stand somewhere. */
-function inOrder(plates: { id: string; spots: Spot[] }[]): Attempt {
-  const chosen = new Map<string, Spot>();
-  let cost = 0;
+function inOrder(plates: One[], start: Chosen): Chosen {
+  const chosen = new Map(start);
   for (let round = 0; round < ROUNDS; round++) {
     let hasChanged = false;
-    cost = 0;
     for (const { id, spots } of plates) {
       let best = spots[0]!;
       let least = Infinity;
       for (const spot of spots) {
-        let price = spot.cost;
-        for (const [other, { box }] of chosen) {
-          if (price >= least) break;
-          if (other === id || covered(spot.box, box, GAP / 2) === 0) continue;
-          const names = covered(spot.box, box);
-          // Side by side is only less pretty.
-          price += names > 0 ? COVERS * (1 + names) : 12;
-        }
+        if (spot.cost >= least) break;
+        const price = priceOf(spot, id, chosen, least);
         if (price < least) [best, least] = [spot, price];
       }
       if (chosen.get(id) !== best) hasChanged = true;
       chosen.set(id, best);
-      cost += least;
     }
     if (!hasChanged) break;
   }
-  return { chosen, cost };
+  return chosen;
 }

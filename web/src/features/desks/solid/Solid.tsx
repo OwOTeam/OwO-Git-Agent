@@ -84,8 +84,8 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
     const team = closed.find(({ lead }) => lead.id === id);
     if (team) wake(team.lead);
   };
-  const latest = useRef<{ onFocusLost: () => void; wishes: Wishes }>(null!);
-  latest.current = { onFocusLost, wishes: { onOpen: open, onWake: openRoom, onArea: setArea, onGiveUp } };
+  const latest = useRef<{ cast: Cast; onFocusLost: () => void; wishes: Wishes }>(null!);
+  latest.current = { cast, onFocusLost, wishes: { onOpen: open, onWake: openRoom, onArea: setArea, onGiveUp } };
 
   useLayoutEffect(() => {
     const wishes: Wishes = {
@@ -94,14 +94,22 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
       onArea: (id) => latest.current.wishes.onArea(id),
       onGiveUp: (why) => latest.current.wishes.onGiveUp(why),
     };
-    try {
-      stage.current = makeStage(box.current!, layer.current!, (name) => marks.current!.querySelector<SVGElement>(`[data-mark="${name}"] svg`), wishes);
-    } catch {
-      // The browser had promised graphics, but there are none after all.
-      wishes.onGiveUp('graphics');
-      return;
-    }
+    const begin = () => {
+      try {
+        stage.current = makeStage(box.current!, layer.current!, (name) => marks.current!.querySelector<SVGElement>(`[data-mark="${name}"] svg`), wishes);
+      } catch {
+        // The browser had promised graphics, but there are none after all.
+        wishes.onGiveUp('graphics');
+        return;
+      }
+      stage.current.show(latest.current.cast);
+    };
+    // Preparing the office takes a moment. The page around it answers the click first.
+    let timer = 0;
+    const frame = requestAnimationFrame(() => (timer = window.setTimeout(begin)));
     return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
       stage.current?.release();
       stage.current = null;
     };

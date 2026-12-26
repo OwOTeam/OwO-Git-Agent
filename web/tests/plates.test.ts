@@ -26,7 +26,7 @@ describe('a name', () => {
   type Spot = [id: string, x: number, y: number, rank?: number];
   const place = (spots: Spot[], taken: Box[] = [], before = new Map<string, number>()) => {
     const plates = spots.map((spot) => plate(...spot));
-    const placed = placePlates(plates, { seen: spots.map(([id, x, y]) => seenAt(id, x, y)), room, taken, mark: MARK }, before);
+    const placed = placePlates(plates, { seen: spots.map(([id, x, y]) => seenAt(id, x, y)), room, taken, mark: MARK, isTurning: false }, before);
     return { placed, boxes: plates.map((one) => boxOf(placed.get(one.id)!, one)) };
   };
 
@@ -84,7 +84,7 @@ describe('names in the whole office', () => {
   ];
   const DIRECTIONS = [[0, 0], [-0.8, 0], [-0.4, 0.2], [0.4, 0], [0.9, -0.2]] as const;
 
-  function look(one: Omit<Wish, 'shape'>, width: number, [around, above]: readonly [number, number], seed: number) {
+  function look(one: Omit<Wish, 'shape'>, width: number, [around, above]: readonly [number, number], seed: number, before = new Map<string, number>(), isTurning = false) {
     const size = { width, height: one.teams.length < 3 ? 440 : Math.max(480, width * 0.41) };
     const office = officeOf({ ...one, shape: size.width / size.height });
     const lens = makeLens();
@@ -103,9 +103,10 @@ describe('names in the whole office', () => {
     ];
     const seen = chairs.map((chair) => seenOf(sight, chair.key, chair, 'claude'));
     const corners: Box[] = [{ left: 4, top: size.height - 80, right: 130, bottom: size.height - 8 }, { left: width - 190, top: size.height - 44, right: width - 4, bottom: size.height - 8 }];
-    const placed = placePlates(plates, { seen, room: size, taken: corners, mark: MARK }, new Map());
+    const placed = placePlates(plates, { seen, room: size, taken: corners, mark: MARK, isTurning }, before);
+    const choices = new Map([...placed].map(([id, { choice }]) => [id, choice]));
     const names = plates.map((plate) => ({ id: plate.id, isSmall: placed.get(plate.id)!.isSmall, box: boxOf(placed.get(plate.id)!, plate) }));
-    return { names, seen, corners };
+    return { names, seen, corners, choices };
   }
 
   it.each(offices)('cover nothing that has to be seen: %s', (_, one) => {
@@ -126,6 +127,27 @@ describe('names in the whole office', () => {
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it.each(offices)('come to rest, and do not flicker while the office is turned: %s', (_, one) => {
+    for (const width of [812, 860, 1052, 1240, 1592]) {
+      for (const direction of DIRECTIONS) {
+        const first = look(one, width, direction, 1).choices;
+        const second = look(one, width, direction, 1, first).choices;
+        // Whatever was found once more is the end of it. A picture for every change would go on for ever.
+        expect(Object.fromEntries(look(one, width, direction, 1, second).choices), `${width}, ${direction.join('/')}`).toEqual(Object.fromEntries(second));
+      }
+    }
+    // Slowly to one side: a name becomes a mark once at most, and none comes back before the office stands still.
+    let last = look(one, 1052, [0, 0], 1);
+    for (let step = 1; step <= 60; step++) {
+      const next = look(one, 1052, [step * 0.01, 0], 1, last.choices, true);
+      const back = next.names.filter(({ id, isSmall }) => !isSmall && last.names.some((old) => old.id === id && old.isSmall));
+      expect(back).toEqual([]);
+      last = next;
+    }
+    const small = (names: { isSmall: boolean }[]) => names.filter(({ isSmall }) => isSmall).length;
+    expect(small(look(one, 1052, [0.6, 0], 1, last.choices).names)).toBeLessThanOrEqual(small(last.names));
   });
 
   it('are nearly all there in a usual window', () => {

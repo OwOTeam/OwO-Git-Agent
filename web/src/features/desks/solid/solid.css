@@ -11,6 +11,8 @@
 
 /* Names stand where their desks are in the picture. Until that is known they cannot be seen */
 .plate { --plate-edge: var(--p-line); position: absolute; top: 0; left: 0; z-index: 1; display: grid; gap: 1px; box-sizing: border-box; width: max-content; max-width: min(240px, 21cqi); padding: 2px 8px; border-radius: var(--p-radius-small); background: var(--p-ground); box-shadow: 0 0 0 1px var(--plate-edge), 0 1px 3px rgb(0 0 0 / .16); color: var(--p-ink); font-size: var(--p-small); line-height: 1.35; pointer-events: auto; }
+/* Sizes are read at once after a change. With a transition, however short, that would be the old size */
+.solid .plate, .solid .plate * { transition-property: none; }
 .plate:not([data-placed]) { opacity: 0; }
 .plate[data-away] { opacity: 0; pointer-events: none; }
 .plate:is(:hover, [data-open]) { --plate-edge: var(--p-control); z-index: 2; }
@@ -50,7 +52,8 @@
 .plate[data-small]:not(:hover, :focus-within, [data-open]) > .desk-number { width: max-content; box-shadow: none; }
 .plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__top, h3, button) { position: absolute; inset: 0; min-width: 0; max-width: none; min-height: 0; }
 .plate[data-small]:not(:hover, :focus-within, [data-open]) .plate__top::before { display: none; }
-.plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__name, .plate__state, .plate__doing, small) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__state, .plate__doing) { display: none; }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__name, small) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .solid__line { position: absolute; bottom: 8px; left: 4px; z-index: 1; max-width: min(260px, 26cqi); pointer-events: auto; }
 .solid__line .desk-line { flex-direction: column; gap: 4px; align-items: start; padding: 6px 8px; background: none; }
