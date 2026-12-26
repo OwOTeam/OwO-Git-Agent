@@ -98,6 +98,12 @@ export function lookAt(desk: Desk, needs: DeskNeed[], at: number): DeskLook {
   };
 }
 
+/** Whose heavy work runs or waits for its turn. What runs comes first, and then whoever waits longest. */
+export function inLine<Of>(desks: Of[], look: (desk: Of) => DeskLook) {
+  const all = desks.flatMap((desk) => look(desk).lined.map(({ item, state }) => ({ desk, item, its: state, since: item.line![0] })));
+  return all.sort((a, b) => a.its.localeCompare(b.its) || a.since - b.since);
+}
+
 /** How far something is on its way from one desk to the other, from 0 to 1, that takes `long` seconds. */
 export const underWay = (events: DeskEvent[], at: number, long: number) =>
   events.filter((event) => event.to !== null && event.at <= at && at < event.at + long).map((event) => ({ event, way: (at - event.at) / long }));

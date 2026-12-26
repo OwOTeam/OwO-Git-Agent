@@ -60,3 +60,10 @@ const listen = (listener: () => void) => {
 
 /** The same for what is drawn anew when motion is switched on or off meanwhile. */
 export const useMotionIsOn = () => useSyncExternalStore(listen, isMoving);
+
+/** Tells when movement is turned on or off, by the program or by the system. */
+export function onMotion(run: () => void) {
+  const watch = new MutationObserver(run);
+  watch.observe(root, { attributeFilter: ['data-motion'] });
+  return () => watch.disconnect();
+}
