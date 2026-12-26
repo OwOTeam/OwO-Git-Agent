@@ -5,6 +5,7 @@
 //!
 //! All times in here are seconds since 1970.
 
+mod beside;
 mod doing;
 pub mod events;
 pub mod items;

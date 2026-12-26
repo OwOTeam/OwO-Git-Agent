@@ -1,6 +1,7 @@
 //! Which state follows from the records. The table is in the design (5.93), and
 //! the first line that fits counts.
 
+use super::beside::{Beside, beside, changes};
 use super::doing::doing;
 use super::items::is_service;
 use super::turns::{Turn, turns};
@@ -21,8 +22,12 @@ type Plan = Option<(usize, usize, Option<String>)>;
 /// Everything one actor did, without a gap from its first sign of life on.
 pub fn spells(seat: &Seat) -> Vec<Spell> {
     let turns = turns(seat);
+    let beside = beside(seat);
+    let changes = changes(seat, &beside);
     let mut made = Making {
         seat,
+        beside: &beside,
+        changes: &changes,
         plan: None,
         spells: Vec::new(),
         signs: Signs::default(),
@@ -43,6 +48,9 @@ pub fn spells(seat: &Seat) -> Vec<Spell> {
 
 struct Making<'a> {
     seat: &'a Seat<'a>,
+    beside: &'a [Beside<'a>],
+    /// When something beside it ended or had its turn in the line, in order.
+    changes: &'a [i64],
     plan: Plan,
     spells: Vec<Spell>,
     signs: Signs,
@@ -199,18 +207,11 @@ impl Making<'_> {
     /// From its last words until it goes on.
     fn rest(&mut self, turn: &Turn, from: i64, how: &Closing, next: Option<i64>) {
         let over = next.unwrap_or(self.seat.now);
-        let beside: Vec<&Act> = beside(self.seat).collect();
         // Something ends, and from then on it is another picture.
-        let ends = beside.iter().filter_map(|act| act.to.as_deref());
-        let ends = ends.filter_map(seconds);
-        let turns = self.seat.stays.values().filter_map(|stay| stay.to);
-        let mut cuts: Vec<i64> = ends
-            .chain(turns)
-            .filter(|at| (from..over).contains(at))
-            .collect();
-        cuts.push(from);
-        cuts.sort_unstable();
-        cuts.dedup();
+        let first = self.changes.partition_point(|at| *at <= from);
+        let later = self.changes[first..].iter().copied();
+        let mut cuts = vec![from];
+        cuts.extend(later.take_while(|at| *at < over));
         for (at, start) in cuts.iter().enumerate() {
             let end = cuts.get(at + 1).copied().or(next);
             // One of its helpers can ask, after it has said its own words.
@@ -218,7 +219,7 @@ impl Making<'_> {
                 self.add(*start, None, State::YourTurn, Doing::WantsPermission);
                 continue;
             }
-            let (state, doing) = match self.waits(&beside, *start) {
+            let (state, doing) = match self.waits(*start) {
                 Some(waits) => waits,
                 None => self.verdict(turn, from, how, *start, end.is_none()),
             };
@@ -227,15 +228,15 @@ impl Making<'_> {
     }
 
     /// What it waits for at this moment, if there is something.
-    fn waits(&self, beside: &[&Act], at: i64) -> Option<(State, Doing)> {
-        let goes_on = |act: &&&Act| {
-            let to = act.to.as_deref().and_then(seconds);
-            let begun = seconds(&act.from).is_some_and(|from| from <= at);
-            begun && (act.end == End::Running || to.is_some_and(|to| to > at))
+    fn waits(&self, at: i64) -> Option<(State, Doing)> {
+        let goes_on = |one: &&Beside| {
+            let begun = one.from.is_some_and(|from| from <= at);
+            begun && (one.act.end == End::Running || one.to.is_some_and(|to| to > at))
         };
-        let going: Vec<&&Act> = beside.iter().filter(goes_on).collect();
+        let going = self.beside.iter().filter(goes_on).map(|one| one.act);
+        let going: Vec<&Act> = going.collect();
         let last = going.last()?;
-        let is_in_line = |act: &&&Act| {
+        let is_in_line = |act: &&Act| {
             let stay = self.seat.stays.get(&act.id);
             stay.is_some_and(|stay| stay.to.is_none_or(|to| to > at))
         };
@@ -309,30 +310,34 @@ impl Making<'_> {
     /// What ended last beside it since the turn began, if it failed and the same
     /// command did not pass later, beside it or not.
     fn failed(&self, turn: &Turn, at: i64) -> Option<&Act> {
-        let end = |act: &Act| act.to.as_deref().and_then(seconds);
-        let over = beside(self.seat).filter(|act| {
-            let ended = end(act);
-            ended.is_some_and(|ended| (turn.from..=at).contains(&ended))
+        let over = self.beside.iter().filter(|one| {
+            one.to
+                .is_some_and(|ended| (turn.from..=at).contains(&ended))
         });
-        let last = over.max_by_key(|act| end(act))?;
-        let command = |act: &Act| match &act.what {
-            What::Ran { command, .. } if !command.is_empty() => Some(command.clone()),
-            _ => None,
+        let last = over.max_by_key(|one| one.to)?;
+        if last.act.end != End::Failed {
+            return None;
+        }
+        let Some(failed) = command_of(last.act) else {
+            return Some(last.act);
         };
-        let failed = command(last);
-        let mut later = self.seat.played.acts.iter().filter(|act| {
-            let passed = act.end == End::Done && end(act) <= Some(at);
-            passed && end(act) >= end(last)
+        let mut same = self.seat.played.acts.iter().filter(|act| {
+            // The times are read last, because that takes longest.
+            act.end == End::Done && command_of(act) == Some(failed)
         });
-        let is_repaired = failed.is_some() && later.any(|act| command(act) == failed);
-        (last.end == End::Failed && !is_repaired).then_some(last)
+        let is_repaired = same.any(|act| {
+            let ended = act.to.as_deref().and_then(seconds);
+            ended <= Some(at) && ended >= last.to
+        });
+        (!is_repaired).then_some(last.act)
     }
 }
 
-/// Everything that goes on beside it and will end.
-fn beside<'a>(seat: &Seat<'a>) -> impl Iterator<Item = &'a Act> {
-    let acts = seat.played.acts.iter();
-    acts.filter(|act| act.what.is_beside() && !is_service(&act.what))
+fn command_of(act: &Act) -> Option<&str> {
+    match &act.what {
+        What::Ran { command, .. } if !command.is_empty() => Some(command),
+        _ => None,
+    }
 }
 
 /// When the act after this one begins, or the turn ends.

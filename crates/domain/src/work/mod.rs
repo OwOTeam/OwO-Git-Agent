@@ -22,7 +22,7 @@ pub mod times;
 pub mod totals;
 pub mod whole;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
@@ -176,19 +176,29 @@ impl What {
     }
 }
 
+/// Those with the same id as one. Hardly any is there twice, so the ids are only
+/// looked at and not copied: a week has tens of thousands of acts.
+fn once(acts: Vec<Act>) -> Vec<Act> {
+    let mut places: HashMap<&str, usize> = HashMap::with_capacity(acts.len());
+    let place_of = |act| {
+        let next = places.len();
+        *places.entry(act).or_insert(next)
+    };
+    let wanted: Vec<usize> = acts.iter().map(|act| &act.id[..]).map(place_of).collect();
+    let mut once: Vec<Act> = Vec::with_capacity(acts.len());
+    for (act, place) in acts.into_iter().zip(wanted) {
+        match once.get_mut(place) {
+            Some(known) => known.join(act),
+            None => once.push(act),
+        }
+    }
+    once
+}
+
 /// Every act of an actor once, in the order of time. Nothing is said to run on
 /// if the conversation it belongs to is over.
 pub fn settle(acts: Vec<Act>, presence: Presence) -> Vec<Act> {
-    let mut once: BTreeMap<String, Act> = BTreeMap::new();
-    for act in acts {
-        match once.get_mut(&act.id) {
-            Some(known) => known.join(act),
-            None => {
-                once.insert(act.id.clone(), act);
-            }
-        }
-    }
-    let mut acts: Vec<Act> = once.into_values().collect();
+    let mut acts = once(acts);
     for act in &mut acts {
         // Nothing runs while it waits for an answer, but it still waits.
         let goes_on = act.what.is_apart() || matches!(act.what, What::Questioned { .. });

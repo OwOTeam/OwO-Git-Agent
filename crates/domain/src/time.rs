@@ -33,10 +33,10 @@ pub fn day_start(text: &str) -> Option<i64> {
 /// Fractions of a second are left out.
 pub fn seconds(text: &str) -> Option<i64> {
     let number = |from: usize, to: usize| text.get(from..to)?.parse::<i64>().ok();
-    let marks = [(4, '-'), (7, '-'), (10, 'T'), (13, ':'), (16, ':')];
+    let marks = [(4, b'-'), (7, b'-'), (10, b'T'), (13, b':'), (16, b':')];
     if !marks
         .iter()
-        .all(|(at, mark)| text[..].chars().nth(*at) == Some(*mark))
+        .all(|(at, mark)| text.as_bytes().get(*at) == Some(mark))
     {
         return None;
     }
