@@ -23,7 +23,7 @@ impl Workspace {
         // Reading many folders would hold up other requests.
         let found = tokio::task::spawn_blocking(move || locate(&dropped, &roots))
             .await
-            .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+            .map_err(|error| EngineError::broken("io_failed", &error))?;
         let mut places = Vec::new();
         for path in found {
             let folder = if path.is_dir() {

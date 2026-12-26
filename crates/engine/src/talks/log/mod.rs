@@ -168,7 +168,7 @@ impl Library {
             for (entry, found, task) in tasks {
                 let log = task
                     .await
-                    .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+                    .map_err(|error| EngineError::broken("io_failed", &error))?;
                 match log {
                     Ok(log) => found.log = log,
                     // One damaged or vanished file does not stop the others.

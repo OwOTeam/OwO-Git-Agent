@@ -15,7 +15,7 @@ impl Git {
         let submodules = self.git_dir().await?.join("modules");
         let submodules = true_path(&submodules).unwrap_or(submodules);
         let found = tokio::task::spawn_blocking(move || others_in(&root, &submodules)).await;
-        found.map_err(|error| EngineError::new("io_failed", error.to_string()))
+        found.map_err(|error| EngineError::broken("io_failed", &error))
     }
 
     /// Those that Git would note in a commit. It passes over the ignored ones,

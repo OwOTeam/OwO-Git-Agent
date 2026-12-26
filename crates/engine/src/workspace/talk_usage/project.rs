@@ -186,7 +186,7 @@ impl Workspace {
         };
         let workspace = Arc::clone(self);
         let told = tokio::task::spawn_blocking(move || workspace.tokens_of(asked)).await;
-        told.map_err(|error| EngineError::new("io_failed", error.to_string()))?
+        told.map_err(|error| EngineError::broken("io_failed", &error))?
     }
 
     fn tokens_of(&self, asked: Asked) -> Result<ProjectTokens> {

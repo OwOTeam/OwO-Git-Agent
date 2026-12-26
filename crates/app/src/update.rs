@@ -254,7 +254,7 @@ impl Updater {
         let copy = previous.clone();
         spawn_blocking(move || install::keep(&copy))
             .await
-            .map_err(|error| EngineError::new("install_failed", error.to_string()))??;
+            .map_err(|error| EngineError::broken("install_failed", &error))??;
         let quiet = loop {
             match self.may_restart() {
                 Some(quiet) => break quiet,

@@ -66,8 +66,7 @@ impl Git {
             tasks.spawn(async move { git.check_tags(&part).await });
         }
         while let Some(result) = tasks.join_next().await {
-            let part =
-                result.map_err(|error| EngineError::new("io_failed", error.to_string()))??;
+            let part = result.map_err(|error| EngineError::broken("io_failed", &error))??;
             checked.extend(part.into_iter().map(|item| (item.id.clone(), item)));
         }
         let answer = objects.into_iter().map(|object| {

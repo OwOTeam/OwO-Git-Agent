@@ -171,7 +171,7 @@ async fn obstacle(path: &Path) -> Result<Option<Obstacle>> {
     let folder = path.to_owned();
     let inside = tokio::task::spawn_blocking(move || scan_for_repositories(&folder, DEPTH))
         .await
-        .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+        .map_err(|error| EngineError::broken("io_failed", &error))?;
     if !inside.is_empty() {
         return because("takeover_contains", inside);
     }

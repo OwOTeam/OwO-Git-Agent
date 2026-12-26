@@ -100,6 +100,6 @@ async fn with_entry<T: Send + 'static>(
         keyring::Entry::new(SERVICE, &id).and_then(|entry| action(&entry))
     })
     .await
-    .map_err(|error| EngineError::new("keyring_failed", error.to_string()))?
+    .map_err(|error| EngineError::broken("keyring_failed", &error))?
     .map_err(|error| EngineError::new("keyring_failed", error.to_string()))
 }

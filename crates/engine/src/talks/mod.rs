@@ -202,7 +202,7 @@ impl Library {
             for task in tasks {
                 let known = task
                     .await
-                    .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+                    .map_err(|error| EngineError::broken("io_failed", &error))?;
                 // One damaged or vanished file does not stop the others.
                 let Some(known) = known else { continue };
                 self.lock().insert(known.entry.path.clone(), known.clone());
@@ -298,7 +298,7 @@ fn count_sessions(projects: &Path) -> usize {
 
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {
     let result = tokio::task::spawn_blocking(work).await;
-    result.map_err(|error| EngineError::new("io_failed", error.to_string()))
+    result.map_err(|error| EngineError::broken("io_failed", &error))
 }
 
 impl Read {
