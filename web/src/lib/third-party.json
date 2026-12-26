@@ -372,6 +372,13 @@
    "part": "service"
   },
   {
+   "name": "three",
+   "version": "0.188.0",
+   "license": "MIT",
+   "url": "https://github.com/mrdoob/three.js",
+   "part": "interface"
+  },
+  {
    "name": "tokio",
    "version": "1.55.0",
    "license": "MIT",
