@@ -166,7 +166,8 @@ test('a switch in an old window changes nothing else', async ({ page, world, out
   await expect(page.getByRole('switch', { name: 'Use Renamed elsewhere' })).not.toBeChecked();
 });
 
-test('one that runs here and online lets the user choose', async ({ page, world, programs, ui }) => {
+test('one that runs here and online lets the user choose', async ({ page, world, outside, programs, ui }) => {
+  void outside;
   await start(page, world);
   await call(page, 'PUT', '/mcp-market', { agreed: true });
   await openMcp(page);
