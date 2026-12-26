@@ -150,7 +150,8 @@ export const settled = (page: Page) =>
     }
   });
 
-export async function check(page: Page, name: string) {
+/** Everything is in its place, and nothing makes the page larger than the window. */
+async function inPlace(page: Page, name: string) {
   // An animation can begin right after everything stood still, when data
   // arrives late. It passes; a real defect stays, however often one looks.
   await expect(async () => {
@@ -163,6 +164,25 @@ export async function check(page: Page, name: string) {
   expect(tooTall, name).toBeLessThanOrEqual(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow, name).toBeLessThanOrEqual(0);
+}
+
+async function shoot(page: Page, name: string) {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+}
+
+/**
+ * Only the places and a picture, for many steps with the same controls around
+ * them. At least one of them needs `check`.
+ */
+export async function checkPlaces(page: Page, name: string) {
+  await inPlace(page, name);
+  await shoot(page, name);
+}
+
+export async function check(page: Page, name: string) {
+  await inPlace(page, name);
   // Something that is fading in or out is hard to read for a moment, too.
   await expect(async () => {
     await settled(page);
@@ -173,10 +193,14 @@ export async function check(page: Page, name: string) {
   if (process.env.EVEN_LOG) for (const one of apart) appendFileSync(process.env.EVEN_LOG, `${JSON.stringify({ name, ...one })}\n`);
   // Where a line breaks depends on the letters of the system, so that is only told.
   else expect(apart.filter(({ rule }) => rule !== 'broken'), name).toEqual([]);
-  if (SHOTS) {
-    mkdirSync(SHOTS, { recursive: true });
-    await page.screenshot({ path: `${SHOTS}/${name}.png` });
-  }
+  await shoot(page, name);
+}
+
+/** Text in this area that is too pale. Areas that are `inert` are left out by axe, so whoever asks makes them readable first. */
+export async function tooPale(page: Page, area: string): Promise<string[]> {
+  await settled(page);
+  const { violations } = await new AxeBuilder({ page }).include(area).withRules(['color-contrast']).analyze();
+  return violations.flatMap(({ nodes }) => nodes.map(({ target, failureSummary }) => `${String(target)}: ${failureSummary}`));
 }
 
 /** What keeps people from reading or using the page. */

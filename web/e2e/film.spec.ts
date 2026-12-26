@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 import { stepCount } from '../src/lib/film';
 import { BASIC, EXTRA } from '../src/logic/chapters';
-import { check } from './checks';
-import { call, expect, open, test, type World } from './world';
+import { check, checkPlaces, tooPale } from './checks';
+import { call, expect, open, openView, test, type World } from './world';
 
 const film = (page: Page) => page.getByRole('dialog', { name: 'Introduction', exact: true });
 const scene = (page: Page) => page.locator('.film-scene');
-const main = (page: Page) => page.locator('.film-buttons [data-main] button');
+const main = (page: Page) => page.locator('.film-buttons [data-focus] button');
 
 function small(world: World) {
   const repo = world.repo('shop');
@@ -22,6 +22,14 @@ async function firstStart(page: Page, world: World, setting: object = {}) {
   await page.reload();
   await expect(page.locator('.film-hello')).toBeVisible();
 }
+
+/** Parts of the picture whose lower end is cut off. */
+const cutOff = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.film-scene, .film-window, .film-window__body')]
+      .filter((element) => element.scrollHeight > element.clientHeight + 1)
+      .map((element) => `${element.className} ${element.clientHeight}/${element.scrollHeight}`),
+  );
 
 const LOOKS = [
   { language: 'zh-CN', scheme: 'light', width: 1360 },
@@ -42,29 +50,59 @@ for (const { language, scheme, width } of LOOKS) {
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await check(page, `${name}-hello`);
     await page.locator('.film-choose button').first().click();
+    // The controls are the same at every step.
+    await expect(scene(page)).toBeVisible();
+    await check(page, `${name}-controls`);
 
     const through = async (chapters: typeof BASIC | typeof EXTRA) => {
       for (const { id, steps } of chapters) {
         for (const [at, step] of steps.entries()) {
           await expect(scene(page)).toHaveAttribute('data-scene', id);
           await expect(scene(page)).toHaveAttribute('data-beat', `${at} ${step.length - 1}`);
-          await check(page, `${name}-${id}-${at + 1}`);
+          await checkPlaces(page, `${name}-${id}-${at + 1}`);
+          expect(await cutOff(page), `${id} ${at + 1}`).toEqual([]);
+          // The picture is `inert`, and axe would not look at it. Once in light and once in dark is enough.
+          if (width === 1360) {
+            await scene(page).evaluate((picture) => {
+              picture.removeAttribute('inert');
+              picture.removeAttribute('aria-hidden');
+            });
+            expect(await tooPale(page, '.film-scene'), `${id} ${at + 1}`).toEqual([]);
+          }
           await main(page).click();
         }
       }
       await expect(page.locator('.film-more')).toBeVisible();
     };
     await through(BASIC);
-    await check(page, `${name}-more`);
+    await checkPlaces(page, `${name}-more`);
     const choices = page.locator('.film-more li input');
     for (const choice of await choices.all()) await choice.check();
     await check(page, `${name}-more-all`);
     await page.locator('.film-more footer button').last().click();
     await through(EXTRA);
     // Now they are marked as seen.
-    await check(page, `${name}-more-seen`);
+    await checkPlaces(page, `${name}-more-seen`);
   });
 }
+
+test('with text twice as large nothing is cut off', async ({ page, world, ui }) => {
+  await firstStart(page, world, { language: 'de', motion: 'off' });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await check(page, `${ui}-film-large-hello`);
+  await page.locator('.film-choose button').first().click();
+  await expect(scene(page)).toBeVisible();
+  await page.locator('.film-bar button').nth(1).click();
+  await expect(scene(page)).toHaveAttribute('data-scene', 'commit');
+  await check(page, `${ui}-film-large-commit-1`);
+  expect(await cutOff(page)).toEqual([]);
+  await main(page).click();
+  await expect(scene(page)).toHaveAttribute('data-beat', '1 8');
+  await checkPlaces(page, `${ui}-film-large-commit-2`);
+  expect(await cutOff(page)).toEqual([]);
+});
 
 /** Where the pointer goes, by chapter, step and moment. */
 const POINTS = Object.fromEntries(
@@ -162,6 +200,40 @@ test('it can be stopped, gone through by hand, and continued later', async ({ pa
   await expect(scene(page)).toHaveAttribute('data-scene', 'merge');
 });
 
+test('a click on the picture stops it, but not the click that brings the window back', async ({ page, world }) => {
+  await page.clock.install();
+  await firstStart(page, world);
+  await page.getByRole('button', { name: 'Watch it, about' }).click();
+  const [pause, play] = ['Pause', 'Play'].map((name) => page.getByRole('button', { name, exact: true }));
+  await expect(pause!).toBeVisible();
+  await page.evaluate(() => dispatchEvent(new Event('blur')));
+  await expect(play!).toBeVisible();
+  await page.evaluate(async () => {
+    const picture = document.querySelector<HTMLElement>('.film-stage')!;
+    dispatchEvent(new Event('focus'));
+    await new Promise(requestAnimationFrame);
+    picture.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    picture.click();
+  });
+  await page.clock.runFor(500);
+  await expect(pause!).toBeVisible();
+  // The next one is meant.
+  await page.locator('.film-stage').click();
+  await expect(play!).toBeVisible();
+});
+
+test('the pointer of a step does not stay over the next one', async ({ page, world }) => {
+  await page.clock.install();
+  await firstStart(page, world);
+  await page.getByRole('button', { name: 'Watch it, about' }).click();
+  const pointer = page.locator('.film-pointer');
+  await page.clock.runFor(1_300);
+  await expect(pointer).toHaveCSS('opacity', '1');
+  await film(page).getByRole('button', { name: 'Commit', exact: true }).click();
+  await expect(scene(page)).toHaveAttribute('data-scene', 'commit');
+  await expect(pointer).toHaveCSS('opacity', '0', { timeout: 500 });
+});
+
 test('another interface opens the first page again, with the focus on its main button', async ({ page, world, ui }) => {
   await firstStart(page, world);
   const watch = page.getByRole('button', { name: 'Watch it, about' });
@@ -197,7 +269,12 @@ test('the settings have every chapter, and one goes back there', async ({ page, 
   await expect(film(page)).toHaveCount(0);
   await expect(group.getByRole('button', { name: 'Watch only “Undo”, Seen' })).toBeVisible();
 
+  // Opened a second time, everything is loaded already. The space bar still means the film.
   await group.getByRole('button', { name: 'Start the introduction' }).click();
+  await expect(main(page)).toBeFocused();
+  await expect(main(page)).toHaveText('Pause');
+  await page.keyboard.press('Space');
+  await expect(main(page)).toHaveText('Play');
   await film(page).getByRole('button', { name: 'Merge', exact: true }).click();
   await film(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(group.getByRole('button', { name: 'Go on: Merge' })).toBeVisible();
@@ -208,6 +285,38 @@ test('the settings have every chapter, and one goes back there', async ({ page, 
   await expect(group).toBeVisible();
 });
 
+test('without motion, nothing in a finished picture keeps turning', async ({ page, world }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, world, [small(world)]);
+  await page.keyboard.press('Control+,');
+  await page.getByRole('button', { name: 'Watch only “Tasks for agents”' }).click();
+  // The agent is at work in this picture.
+  await expect(scene(page)).toHaveAttribute('data-beat', '0 3');
+  const turning = () =>
+    scene(page).evaluate(
+      (picture) =>
+        picture
+          .getAnimations({ subtree: true })
+          .filter((one) => one.playState === 'running' && one.effect?.getTiming().iterations === Infinity).length,
+    );
+  await expect.poll(turning).toBe(0);
+});
+
+test('on a phone the tour goes back to a view behind "More"', async ({ page, world }) => {
+  await page.setViewportSize({ width: 390, height: 860 });
+  await open(page, world, [small(world)]);
+  await openView(page, 'Board');
+  const current = page.locator('.more-views > button');
+  await expect(current).toHaveAttribute('data-current', 'board');
+  await page.keyboard.press('Control+,');
+  await page.locator('.guide-again').getByRole('button', { name: 'Show me around' }).click();
+  const tour = page.getByRole('dialog', { name: 'Tour' });
+  // It opens other views on its way.
+  while ((await current.getAttribute('data-current')) !== null) await tour.getByRole('button', { name: 'Next' }).click();
+  await tour.getByRole('button', { name: 'Skip the tour' }).click();
+  await expect(current).toHaveAttribute('data-current', 'board');
+});
+
 test.describe('for those who know the program', () => {
   test.use({ tellsGuide: true });
 
@@ -215,7 +324,13 @@ test.describe('for those who know the program', () => {
     await open(page, world, [small(world)]);
     const news = page.locator('.toast, .notice').filter({ hasText: 'The introduction now plays by itself.' });
     const forget = () => page.evaluate(() => localStorage.removeItem('owo-guide'));
-    // It was said while the project was added. Whoever has forgotten it hears it again.
+    // This window has never seen the program, so nothing is new in it, not even the next time.
+    const version = () => page.evaluate(() => localStorage.getItem('owo-last-version'));
+    await expect.poll(version).not.toBeNull();
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('shop');
+    await expect(news).toHaveCount(0);
+    // Now it was open here before, and nobody has said anything about the guide.
     await forget();
     await page.reload();
     await expect(news).toBeVisible();

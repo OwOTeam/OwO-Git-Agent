@@ -6,7 +6,7 @@ import { expect } from './world';
 export async function throughFilm(page: Page, look: (part: 'film' | 'more') => Promise<void> = async () => {}) {
   await page.locator('.film-choose button').first().click();
   // Paused, so that a picture of it is always the same one.
-  const pause = page.locator('.film-buttons [data-main] button');
+  const pause = page.locator('.film-buttons [data-focus] button');
   await expect(pause).toBeFocused();
   await pause.click();
   await look('film');
