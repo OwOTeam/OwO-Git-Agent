@@ -18,7 +18,7 @@ interface Props {
 export function RunWindow({ server, state, fresh, onClose }: Props) {
   const { t } = useI18n();
   const { Button, Loading, Problem, Window, names } = useKit();
-  const { tools, error, busy, test } = useServerTest(state.list.reload);
+  const { tools, error, busy, test } = useServerTest(state);
   const program = server.reach.kind === 'program';
   // The user did that. It is no problem.
   const stopped = error?.code === 'mcp_stopped';
@@ -51,8 +51,10 @@ export function RunWindow({ server, state, fresh, onClose }: Props) {
         )
       }
     >
-      <p>{t(program ? 'mcp.run_text' : 'mcp.connect_text')}</p>
-      <Whole label={t(program ? 'servers.line' : 'servers.url')} shown={shownOf(server)} />
+      {!tools && <p>{t(program ? 'mcp.run_text' : 'mcp.connect_text')}</p>}
+      <div className="mcp-part">
+        <Whole label={t(program ? 'servers.line' : 'servers.url')} shown={shownOf(server)} />
+      </div>
       {busy && <Loading label={t(program ? 'mcp.running' : 'mcp.connecting')} />}
       {error && !stopped && <Problem error={error} />}
       {error && <p className={names.muted}>{t(stopped ? 'mcp.stopped' : 'mcp.stays_off')}</p>}

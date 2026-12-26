@@ -5,7 +5,8 @@
 .mcp-search p { margin: 0; }
 .mcp-filter { display: flex; min-width: 0; }
 .mcp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: center; }
-.mcp-row h3 { margin: 0; padding: 0; color: var(--p-ink); font-size: var(--p-title); overflow-wrap: anywhere; }
+/* Twice, because the classic interface makes the headings in a card small and pale. This one is what people look for */
+.mcp-row.mcp-row > h3 { margin: 0; padding: 0; color: var(--p-ink); font-size: var(--p-title); font-weight: 600; overflow-wrap: anywhere; }
 .mcp-tags { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); }
 .mcp-why { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; align-items: start; margin: 0; color: var(--p-alarm); font-size: var(--p-small); }
 .mcp-why > svg { margin-top: 2px; }

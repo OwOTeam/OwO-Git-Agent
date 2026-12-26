@@ -23,27 +23,30 @@ export function ToolServers({ state, market }: { state: ToolServersState; market
   const close = () => setOpen(null);
   const fromMarket = list.data?.some((server) => server.origin);
   return (
-    <Card title={t('servers.title')}>
-      {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
-      {list.data?.length === 0 && <p className={names.muted}>{t('mcp.none')}</p>}
-      {list.data && list.data.length > 0 && (
-        <ul className="usage-list" aria-label={t('servers.title')}>
-          {list.data.map((server) => (
-            <Row key={server.id} server={server} state={state} onOpen={(what) => setOpen({ what, server })} />
-          ))}
-        </ul>
-      )}
-      <div className={names.row}>
-        <Button icon={Plus} onClick={() => setOpen({ what: 'new' })}>
-          {t('servers.add')}
-        </Button>
-        {fromMarket && market.host && (
-          <Button icon={RefreshCw} busy={versions.busy} disabled={!market.agreed} onClick={() => void versions.check()}>
-            {t('mcp.check')}
-          </Button>
+    <>
+      <Card title={t('servers.title')}>
+        {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
+        {list.data?.length === 0 && <p className={names.muted}>{t('mcp.none')}</p>}
+        {list.data && list.data.length > 0 && (
+          <ul className="usage-list" aria-label={t('servers.title')}>
+            {list.data.map((server) => (
+              <Row key={server.id} server={server} state={state} onOpen={(what) => setOpen({ what, server })} />
+            ))}
+          </ul>
         )}
-      </div>
-      {fromMarket && market.host && <p className={names.muted}>{t(market.agreed ? 'mcp.check_text' : 'mcp.check_off')}</p>}
+        <div className={names.row}>
+          <Button icon={Plus} onClick={() => setOpen({ what: 'new' })}>
+            {t('servers.add')}
+          </Button>
+          {fromMarket && market.host && (
+            <Button icon={RefreshCw} busy={versions.busy} disabled={!market.agreed} onClick={() => void versions.check()}>
+              {t('mcp.check')}
+            </Button>
+          )}
+        </div>
+        {fromMarket && market.host && <p className={names.muted}>{t(market.agreed ? 'mcp.check_text' : 'mcp.check_off')}</p>}
+      </Card>
+      {/* Not inside the card: its headings are small and pale in the classic interface. */}
       {open?.what === 'new' && <ServerWindow server={null} state={state} onClose={close} />}
       {open?.what === 'settings' &&
         (open.server.origin ? (
@@ -53,18 +56,19 @@ export function ToolServers({ state, market }: { state: ToolServersState; market
         ))}
       {open?.what === 'run' && <RunWindow server={open.server} state={state} onClose={close} />}
       {open?.what === 'update' && <UpdateWindow server={open.server} state={state} onClose={close} />}
-    </Card>
+    </>
   );
 }
 
 function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServersState; onOpen: (what: 'settings' | 'run' | 'update') => void }) {
   const { t } = useI18n();
   const { Button, Tag, names } = useKit();
-  const { name, reach, on, origin, starting } = server;
+  const { name, reach, on, origin } = server;
   const { news } = origin ?? {};
   const program = reach.kind === 'program';
   // Switched on by the first run, once the user has seen the tools.
   const fresh = origin !== null && !origin.ran && !on;
+  const starting = state.isStarting(server);
   return (
     <li className="mcp-mine">
       <span className="usage-list__text">

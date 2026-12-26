@@ -26,7 +26,21 @@ export function useToolServers() {
     },
     waits ? LOOK : 0,
   );
+  /** Those that this page connects right now. The list would only hear of them with its next look. */
+  const [begun, setBegun] = useState<string[]>([]);
   return {
+    isStarting: (server: ToolServer) => server.starting || begun.includes(server.id),
+    /** Goes on when the window that asked for it is closed. */
+    connect: async (id: string) => {
+      setBegun((old) => [...old, id]);
+      try {
+        return await api.post<RemoteTool[]>(`${BASE}/${id}/test`);
+      } finally {
+        // First the list, or else it would say for a moment that nothing has happened.
+        await list.reload();
+        setBegun((old) => old.filter((_, at) => at !== old.indexOf(id)));
+      }
+    },
     list,
     busy,
     run,
@@ -52,7 +66,7 @@ export function useToolServers() {
 export type ToolServersState = ReturnType<typeof useToolServers>;
 
 /** Connects and lists the tools. Only a server that answers is of use. */
-export function useServerTest(onDone: () => Promise<unknown>) {
+export function useServerTest({ connect, list }: ToolServersState) {
   const [tools, setTools] = useState<RemoteTool[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,14 +77,13 @@ export function useServerTest(onDone: () => Promise<unknown>) {
     setTools(null);
     try {
       const id = await first();
-      if (run) setTools(await api.post<RemoteTool[]>(`${BASE}/${id}/test`));
+      if (run) setTools(await connect(id));
+      else await list.reload();
       return true;
     } catch (reason) {
       setError(toApiError(reason));
       return false;
     } finally {
-      // Even if it did not answer, it is saved now, and may be switched on.
-      await onDone();
       setBusy(false);
     }
   };
@@ -88,7 +101,7 @@ function useForbidden(allowed: string[]) {
 }
 
 /** A new server, or one that was added by hand and is changed. */
-export function useServerForm(server: ToolServer | null, onSaved: () => Promise<unknown>) {
+export function useServerForm(server: ToolServer | null, servers: ToolServersState) {
   /** As it is stored, as far as this window knows. */
   const [stored, setStored] = useState(server);
   const [name, setName] = useState(server?.name ?? '');
@@ -97,7 +110,7 @@ export function useServerForm(server: ToolServer | null, onSaved: () => Promise<
   /** Null keeps what is stored. */
   const [secret, setSecret] = useState<string | null>(null);
   const { allowed, forbid, forbidden } = useForbidden(server?.allowed ?? []);
-  const { tools, error, busy, test } = useServerTest(onSaved);
+  const { tools, error, busy, test } = useServerTest(servers);
   const save = () =>
     test(async () => {
       const reach: Reach = kind === 'program' ? { kind, line: place } : { kind, url: place.trim() };
@@ -135,7 +148,7 @@ export function useServerForm(server: ToolServer | null, onSaved: () => Promise<
 }
 
 /** A server from the directory. Its command is not changed here. */
-export function useMarketServerForm(server: ToolServer, onSaved: () => Promise<unknown>) {
+export function useMarketServerForm(server: ToolServer, servers: ToolServersState) {
   const [stored, setStored] = useState(server);
   const [name, setName] = useState(server.name);
   /** New values by the names of the fields. */
@@ -143,7 +156,7 @@ export function useMarketServerForm(server: ToolServer, onSaved: () => Promise<u
   /** Only the projects that were clicked. */
   const [projects, setProjects] = useState<Record<string, boolean>>({});
   const { allowed, forbid, forbidden } = useForbidden(server.allowed);
-  const { tools, error, busy, test } = useServerTest(onSaved);
+  const { tools, error, busy, test } = useServerTest(servers);
   const ran = stored.origin?.ran ?? false;
   return {
     name,

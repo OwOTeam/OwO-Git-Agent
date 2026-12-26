@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { check } from './checks';
 import { DEMO, demo, runners } from './directory';
 import { test as base } from './outside';
@@ -47,6 +47,8 @@ async function add(page: Page, run: boolean) {
 }
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
+/** The page behind the settings has fields to search in, too. */
+const searchField = (page: Page) => page.getByRole('search').getByRole('searchbox');
 const found = (page: Page) => page.getByRole('list', { name: 'Servers that were found' }).locator(':scope > li');
 
 test('a server is found, looked at, added, and run once', async ({ page, world, outside, programs, ui }) => {
@@ -75,6 +77,10 @@ test('a server is found, looked at, added, and run once', async ({ page, world, 
   await expect(found(page).filter({ hasText: 'Dotnet Database' }).getByRole('button')).toHaveCount(0);
   await expect(found(page).filter({ hasText: 'Charts' })).toContainText('Sign-in: unknown');
   await expect(found(page).filter({ hasText: 'Demo SQL' })).toContainText('Needs 1 key');
+  // The name is what one looks for, so it is stronger than what stands below it.
+  const card = found(page).first();
+  const size = (part: Locator) => part.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  expect(await size(card.getByRole('heading'))).toBeGreaterThan(await size(card.getByText('Runs queries in a database')));
   await checkAll(page, `${ui}-mcp-found`);
   await page.getByRole('button', { name: 'Online 2' }).click();
   await expect(found(page)).toHaveCount(2);
@@ -113,6 +119,7 @@ test('a server is found, looked at, added, and run once', async ({ page, world, 
   await page.getByRole('button', { name: 'Run once: Demo SQL' }).click();
   await dialog(page).getByRole('button', { name: 'Run once' }).click();
   await expect(dialog(page).getByText('Connected, 2 tools')).toBeVisible();
+  await expect(dialog(page)).not.toContainText('It has not run yet');
   await checkAll(page, `${ui}-mcp-ran`);
   expect(programs.calls().map(({ words }) => words)).toEqual([['npx', '-y', '@example/demo-sql@2.4.1', '--read-only']]);
   await dialog(page).getByRole('button', { name: 'Close' }).last().click();
@@ -164,7 +171,7 @@ test('one that runs here and online lets the user choose', async ({ page, world,
   await call(page, 'PUT', '/mcp-market', { agreed: true });
   await openMcp(page);
   await page.getByRole('button', { name: 'Find more' }).click();
-  await page.getByRole('searchbox').fill('copies');
+  await searchField(page).fill('copies');
   await page.getByRole('button', { name: /^Add A Server With a Very Long Name/ }).click();
   const optional = dialog(page).getByText('5 more optional settings');
   await optional.click();
@@ -195,7 +202,7 @@ test('a missing program is named, with the place to get it', async ({ page, worl
   });
   await openMcp(page);
   await page.getByRole('button', { name: 'Find more' }).click();
-  await page.getByRole('searchbox').fill('queries');
+  await searchField(page).fill('queries');
   await expect(found(page)).toContainText('It needs Node.js (npx), which is not on this computer.');
   await expect(found(page).getByRole('link', { name: 'Website of Node.js' })).toHaveAttribute('href', 'https://nodejs.org/en/download');
   await expect(found(page).getByRole('button')).toHaveCount(0);
@@ -274,7 +281,7 @@ test('without the directory, everything that was added goes on', async ({ page, 
   await openMcp(page);
   await expect(page.getByRole('switch', { name: 'Use Demo SQL' })).toBeChecked();
   await page.getByRole('button', { name: 'Find more' }).click();
-  await page.getByRole('searchbox').fill('database');
+  await searchField(page).fill('database');
   await expect(page.getByRole('heading', { name: 'The market cannot be reached' })).toBeVisible();
   await checkAll(page, `${ui}-mcp-gone`);
   outside.directory.broken = false;
@@ -303,7 +310,7 @@ for (const language of ['de', 'zh-CN'] as const) {
     await page.getByRole('button', { name: words.find, exact: true }).click();
     await checkAll(page, `${ui}-mcp-asks-${language}`);
     await page.getByRole('button', { name: words.open }).click();
-    await page.getByRole('searchbox').fill(words.typed);
+    await searchField(page).fill(words.typed);
     await expect(page.getByText(words.says)).toBeVisible();
     expect(outside.directory.asked).toEqual(['?search=database&version=latest&limit=20']);
     await checkAll(page, `${ui}-mcp-found-${language}`);

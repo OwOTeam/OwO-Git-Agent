@@ -9,7 +9,7 @@ import { AllowedTools, Tools } from './Tools';
 export function ServerWindow({ server, state, onClose }: { server: ToolServer | null; state: ToolServersState; onClose: () => void }) {
   const { t } = useI18n();
   const { Button, Choice, Field, Problem, Views, Window, names } = useKit();
-  const form = useServerForm(server, state.list.reload);
+  const form = useServerForm(server, state);
   const program = form.kind === 'program';
   const kept = form.hasSecret && form.secret === null;
   return (

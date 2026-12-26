@@ -116,16 +116,18 @@ function Results({ market, servers }: { market: McpMarketState; servers: ToolSer
   if (!asks) return market.tooShort ? <p className={names.muted}>{t('mcp.too_short')}</p> : null;
   if (found.error) {
     return (
-      <Card title={t('mcp.gone_title')}>
-        <Problem error={found.error} onRetry={found.reload} />
-        <p>{t('mcp.gone_text')}</p>
-        <div className={names.row}>
-          <Button icon={Plus} onClick={() => setByHand(true)}>
-            {t('servers.add')}
-          </Button>
-        </div>
+      <>
+        <Card title={t('mcp.gone_title')}>
+          <Problem error={found.error} onRetry={found.reload} />
+          <p>{t('mcp.gone_text')}</p>
+          <div className={names.row}>
+            <Button icon={Plus} onClick={() => setByHand(true)}>
+              {t('servers.add')}
+            </Button>
+          </div>
+        </Card>
         {byHand && <ServerWindow server={null} state={servers} onClose={() => setByHand(false)} />}
-      </Card>
+      </>
     );
   }
   if (!found.data) return <Loading label={t('mcp.searching')} />;

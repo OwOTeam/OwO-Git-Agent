@@ -11,7 +11,7 @@ import { Part, shownOf, Whole } from './words';
 export function MarketServerWindow({ server, state, onClose }: { server: ToolServer; state: ToolServersState; onClose: () => void }) {
   const { t } = useI18n();
   const { Button, Field, Problem, Window, names } = useKit();
-  const form = useMarketServerForm(server, state.list.reload);
+  const form = useMarketServerForm(server, state);
   const program = server.reach.kind === 'program';
   const title = t(program ? 'servers.line' : 'servers.url');
   return (
