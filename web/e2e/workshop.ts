@@ -10,27 +10,40 @@ export const says = (at: number, id: string, text: string) => {
   return { ...answer, message: { ...answer.message, content: [{ type: 'text', text }], stop_reason: 'end_turn' } };
 };
 
-const told = (text: string) => `From another session:\n\n${text}`;
+export const told = (text: string) => `From another session:\n\n${text}`;
 
 export const QUESTION = 'The old notes have no date. Shall they stand at the top or at the end?';
 const TASK = 'Let people share a note by a link that ends after a week. Try it with a note of ten pages.';
 export const NEWS = 'The link works, and it ends after a week. Not tried: a note with pictures.';
 
-const steps = (done: number, ...names: string[]) => ({
+export const steps = (done: number, ...names: string[]) => ({
   todos: names.map((content, at) => ({ content, status: at < done ? 'completed' : at === done ? 'in_progress' : 'pending' })),
 });
 
 /** Looks at files, every few minutes between two moments. */
-const reads = (from: number, to: number, id: string) =>
+export const reads = (from: number, to: number, id: string) =>
   Array.from({ length: Math.ceil((from - to) / 7) }, (_, at) => from - at * 7).flatMap((at) => [uses(at, `${id}${at}`, 'Read', { file_path: '/x' }), result(at, `${id}${at}`, 'ok')]);
 
-interface Talk {
+export interface Talk {
   title: string;
   lines: object[];
   /** What the program says about it while it is open. */
   is?: 'busy' | 'idle';
   folder?: string;
 }
+
+/** Writes conversations of Claude Code that happened in a folder. */
+export const teller = (world: World, cwd: string) => (id: string, { title, lines, is, folder = cwd }: Talk) => {
+  const [first, ...rest] = lines;
+  write(join(placeOf(world, folder), `${id}.jsonl`), [{ type: 'custom-title', customTitle: title }, { ...first, cwd: folder }, ...rest]);
+  if (is) write(join(agentsOf(world), `sessions/${id}.json`), [{ sessionId: id, status: is }]);
+};
+
+/** One conversation starts another one. Its id is that of the act without `s-`. */
+export const starts = (at: number, id: string, title: string, prompt: string) => [
+  uses(at, id, 'mcp__ccd_session__start_session', { title, prompt }),
+  result(at, id, `Started local_${id.slice(2)}.`),
+];
 
 /**
  * A team at work on a notepad: one that leads, conversations and helpers
@@ -52,15 +65,7 @@ export function workshop(world: World) {
   const tree = join(realpathSync(world.folder), 'title');
   repo.git('worktree', 'add', '-q', '-b', 'fix/title', tree);
   const place = placeOf(world, cwd);
-  const talk = (id: string, { title, lines, is, folder = cwd }: Talk) => {
-    const [first, ...rest] = lines;
-    write(join(placeOf(world, folder), `${id}.jsonl`), [{ type: 'custom-title', customTitle: title }, { ...first, cwd: folder }, ...rest]);
-    if (is) write(join(agentsOf(world), `sessions/${id}.json`), [{ sessionId: id, status: is }]);
-  };
-  const starts = (at: number, id: string, title: string, prompt: string) => [
-    uses(at, id, 'mcp__ccd_session__start_session', { title, prompt }),
-    result(at, id, `Started local_${id.slice(2)}.`),
-  ];
+  const talk = teller(world, cwd);
   const works = {
     share: TASK,
     sort: 'Sort the notes by date, by name and by colour, and remember what was chosen last.',
@@ -195,18 +200,22 @@ export function workshop(world: World) {
 }
 
 /** The board with its desks. */
-export async function desks(page: Page, world: World, language: 'de' | 'en' | 'zh-CN' = 'en') {
+export async function desks(page: Page, world: World, language: 'de' | 'en' | 'zh-CN' = 'en', view: 'flat' | 'solid' | null = 'flat') {
   const repo = workshop(world);
   await open(page, world, [repo]);
-  await showDesks(page, language);
+  await showDesks(page, language, view);
   return repo;
 }
 
-/** The program can have a new address after a restart, where the page remembers nothing. */
-export async function showDesks(page: Page, language: 'de' | 'en' | 'zh-CN') {
+/**
+ * The program can have a new address after a restart, where the page remembers
+ * nothing. `null` is what somebody gets who has never chosen a view.
+ */
+export async function showDesks(page: Page, language: 'de' | 'en' | 'zh-CN', view: 'flat' | 'solid' | null = 'flat') {
   await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
   const { projects } = await call(page, 'GET', '/projects');
   await page.evaluate((project) => localStorage.setItem(`owo-board-part:${project}`, 'desks'), projects[0].id);
+  if (view) await page.evaluate((one) => localStorage.setItem('owo-desks-view', one), view);
   await speak(page, language);
   await openView(page, language === 'zh-CN' ? '看板' : 'Board');
   await expect(desk(page, 'Notepad 2.0')).toBeVisible();

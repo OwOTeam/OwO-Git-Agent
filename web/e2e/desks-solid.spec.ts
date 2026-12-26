@@ -1,0 +1,244 @@
+import type { Page } from '@playwright/test';
+import { check } from './checks';
+import { contexts, drawn, lendGraphics, makeSlower, SOFTWARE, still } from './graphics';
+import { showOffices } from './offices';
+import { back, desk, desks, needs, showDesks, workshop } from './workshop';
+import { expect, open, test } from './world';
+
+test.use({ launchOptions: SOFTWARE });
+
+const canvas = (page: Page) => page.locator('.solid canvas');
+const office = (page: Page) => page.getByRole('application', { name: 'Office in 3D' });
+const choose = (page: Page, name: '3D' | 'Flat') => page.getByRole('button', { name, exact: true }).click();
+const plates = (page: Page) => page.locator('.plate[data-placed]:not([data-away])');
+const goTo = (page: Page, seconds: number) =>
+  page.getByRole('slider', { name: 'Which moment to show' }).evaluate((element: HTMLInputElement, at) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(element, `${at}`);
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  }, seconds);
+
+/** Name, state and number of every desk that is shown. */
+const said = (page: Page) =>
+  page.getByRole('article').evaluateAll((all) =>
+    Object.fromEntries(all.map((one) => [one.querySelector('h3 button')!.textContent, [one.querySelector('.tag, .badge')!.textContent, one.querySelector('.desk-number')?.textContent ?? null]])),
+  );
+
+/** Pairs of names that cover each other. */
+const covering = (page: Page) =>
+  plates(page).evaluateAll((all) => {
+    const boxes = all.map((one) => [one.textContent!.slice(0, 30), one.getBoundingClientRect()] as const);
+    return boxes.flatMap(([name, a], at) =>
+      boxes.slice(at + 1).flatMap(([other, b]) => (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1 ? [`${name} on ${other}`] : [])),
+    );
+  });
+
+test.describe('with graphics', () => {
+  test.beforeEach(({ page }) => lendGraphics(page));
+
+  test('both views say the same, and the choice is remembered', async ({ page, world }) => {
+    await desks(page, world, 'en', null);
+    // Whoever has never chosen sees the office first.
+    await expect(canvas(page)).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(8);
+    const solid = await said(page);
+    await choose(page, 'Flat');
+    await expect(canvas(page)).toHaveCount(0);
+    await expect(page.getByRole('article')).toHaveCount(7);
+    const flat = await said(page);
+    expect(solid).toMatchObject(flat);
+    expect(flat['Icons for the places']).toEqual(['Your turn', '1']);
+
+    await page.reload();
+    await expect(desk(page, 'Notepad 2.0')).toBeVisible();
+    await expect(canvas(page)).toHaveCount(0);
+    await choose(page, '3D');
+    await expect(canvas(page)).toBeVisible();
+    // The same moment of the past, too.
+    await goTo(page, back(100));
+    await expect(desk(page, 'Repair a typing error')).toContainText('Not here yet');
+    const past = await said(page);
+    await choose(page, 'Flat');
+    expect(past).toMatchObject(await said(page));
+  });
+
+  test('the names are buttons, for the keyboard as well', async ({ page, world }) => {
+    await desks(page, world, 'en', 'solid');
+    const button = desk(page, 'Print a note').getByRole('button');
+    await expect(button).toHaveAccessibleDescription(/Failed.*“Test the printing” failed.*2 of 4 steps done.*1 failed/);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const card = page.getByRole('dialog', { name: 'Print a note' });
+    await expect(card).toBeFocused();
+    // Turning the office does not close the card.
+    await office(page).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(card).toBeVisible();
+    await card.focus();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await needs(page).getByRole('button').click();
+    await expect(page.getByRole('dialog', { name: 'Icons for the places' })).toBeVisible();
+  });
+
+  test('a click on somebody opens the desk, and one on the floor closes it', async ({ page, world }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await desks(page, world, 'en', 'solid');
+    await still(page);
+    const name = (await desk(page, 'Notepad 2.0').boundingBox())!;
+    await page.mouse.click(name.x + name.width / 2, name.y + name.height + 40);
+    await expect(page.getByRole('dialog', { name: 'Notepad 2.0' })).toBeVisible();
+    const box = (await office(page).boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.72, box.y + 12);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('all teams share one office, and a sign leads to its area', async ({ page, world }) => {
+    await showOffices(page, world);
+    await expect(page.getByRole('article')).toHaveCount(14);
+    const sign = page.locator('[data-sign="area phones"]').getByRole('button', { name: 'Notepad for phones' });
+    await sign.click();
+    await expect(sign).toHaveAttribute('aria-pressed', 'true');
+    // Near enough for the second line.
+    await expect(desk(page, 'Small screens').getByText('Editing')).toBeVisible();
+    await sign.click();
+    await expect(sign).toHaveAttribute('aria-pressed', 'false');
+
+    // A team that rests has a room, with all that the flat view says about it.
+    const room = page.locator('[data-sign="room archive"]');
+    await expect(room).toContainText('2 desks');
+    await expect(room).toContainText('Done');
+    await room.getByRole('button').click();
+    await expect(desk(page, 'Old formats')).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(16);
+    const { calls, triangles } = await drawn(page);
+    expect(calls).toBeLessThanOrEqual(150);
+    expect(triangles).toBeLessThanOrEqual(150_000);
+  });
+
+  test('nothing is drawn as long as nothing moves', async ({ page, world }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await desks(page, world, 'en', 'solid');
+    await still(page);
+    const before = await drawn(page);
+    await page.waitForTimeout(3_000);
+    expect(await drawn(page)).toEqual(before);
+    await office(page).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await drawn(page)).pictures).toBeGreaterThan(before.pictures);
+    await still(page);
+
+    // Also with movement, in a moment of the past that stands still.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await goTo(page, back(100));
+    await still(page);
+    const past = await drawn(page);
+    await page.waitForTimeout(1_500);
+    expect(await drawn(page)).toEqual(past);
+  });
+
+  test('leaving it gives everything back', async ({ page, world }) => {
+    await desks(page, world, 'en', 'solid');
+    await expect(canvas(page)).toBeVisible();
+    for (let time = 0; time < 20; time++) {
+      await choose(page, 'Flat');
+      await expect(canvas(page)).toHaveCount(0);
+      expect(await contexts(page)).toBe(0);
+      await choose(page, '3D');
+      await expect(canvas(page)).toHaveCount(1);
+    }
+    expect(await contexts(page)).toBe(1);
+  });
+
+  test('it changes to flat by itself, and says why', async ({ page, world }) => {
+    await desks(page, world, 'en', null);
+    await expect(canvas(page)).toBeVisible();
+    // Too narrow: nobody can choose it then.
+    await page.setViewportSize({ width: 700, height: 860 });
+    await expect(page.getByText('3D needs a wider window')).toBeVisible();
+    await expect(page.getByRole('button', { name: '3D', exact: true })).toHaveCount(0);
+    await page.setViewportSize({ width: 1360, height: 860 });
+    await expect(canvas(page)).toBeVisible();
+
+    // The graphics card stops.
+    await canvas(page).evaluate((one: HTMLCanvasElement) => one.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+    await expect(page.getByText('the graphics card stopped')).toBeVisible();
+    await choose(page, '3D');
+    await expect(canvas(page)).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem('owo-desks-view'));
+
+    // Movement is off. Whoever wants it can have it, without the movement.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    await expect(page.getByText('because movement is off')).toBeVisible();
+    await choose(page, '3D');
+    await expect(canvas(page)).toBeVisible();
+  });
+
+  test('it gives way when it is too slow', async ({ page, world }) => {
+    await desks(page, world, 'en', null);
+    await expect(canvas(page)).toBeVisible();
+    await makeSlower(page, 90);
+    await office(page).focus();
+    for (let time = 0; time < 40 && (await canvas(page).count()); time++) {
+      await page.keyboard.press(time % 12 < 6 ? 'ArrowLeft' : 'ArrowRight');
+      await page.waitForTimeout(80);
+    }
+    await expect(page.getByText('3D was not smooth here')).toBeVisible();
+    await expect(desk(page, 'Notepad 2.0')).toBeVisible();
+  });
+
+  test('it gives way when it cannot be loaded', async ({ page, world }) => {
+    await page.route(/\/assets\/Solid-[^/]*\.js/, (route) => route.abort());
+    await desks(page, world, 'en', null);
+    await expect(page.getByText('3D could not be loaded')).toBeVisible({ timeout: 20_000 });
+    await expect(desk(page, 'Notepad 2.0')).toBeVisible();
+    await page.unroute(/\/assets\/Solid-[^/]*\.js/);
+    await choose(page, '3D');
+    await expect(canvas(page)).toBeVisible();
+  });
+
+  test('somebody new comes in through the door', async ({ page, world, ui }) => {
+    await desks(page, world, 'en', 'solid');
+    const range = await page.getByRole('slider', { name: 'Which moment to show' }).evaluate(({ min, max }: HTMLInputElement) => Number(max) - Number(min));
+    // A moment of the past stands still, so every picture is one of the way in.
+    for (const seconds of [0.3, 0.9, 1.5, 2.0]) {
+      await goTo(page, back(60) + Math.round((seconds * range) / 35));
+      await still(page);
+      await expect(desk(page, 'Find what still has the old name')).toBeVisible();
+      if (process.env.SCREENSHOTS) await page.locator('.solid').screenshot({ path: `${process.env.SCREENSHOTS}/desks-solid-arrival-${ui}-${seconds.toFixed(1)}.png` });
+    }
+    await goTo(page, back(61));
+    await expect(desk(page, 'Find what still has the old name')).toContainText('Not here yet');
+  });
+
+  const teams = { one: desks, three: showOffices };
+  for (const name of ['one', 'three'] as const) {
+    for (const width of [860, 1360, 1920]) {
+      for (const scheme of ['light', 'dark'] as const) {
+        test(`the office fits, ${name}, ${scheme}, ${width}`, async ({ page, world, ui }) => {
+          // Without movement, a picture is always the same.
+          await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+          await page.setViewportSize({ width, height: width > 1400 ? 1080 : 860 });
+          await teams[name](page, world, 'zh-CN', 'solid');
+          if (await page.locator('.desks').evaluate((one) => one.clientWidth >= 800)) {
+            await expect(canvas(page)).toBeVisible();
+            await expect(plates(page).first()).toBeVisible();
+            await still(page);
+            expect(await covering(page)).toEqual([]);
+          }
+          await check(page, `desks-solid-${name}-${ui}-${scheme}-${width}`);
+        });
+      }
+    }
+  }
+});
+
+test('without graphics it is flat, and says why', async ({ page, world }) => {
+  const repo = workshop(world);
+  await open(page, world, [repo]);
+  await showDesks(page, 'en', 'solid');
+  await expect(page.getByText('3D needs a graphics card')).toBeVisible();
+  await expect(page.getByRole('button', { name: '3D', exact: true })).toHaveCount(0);
+  await expect(canvas(page)).toHaveCount(0);
+});
