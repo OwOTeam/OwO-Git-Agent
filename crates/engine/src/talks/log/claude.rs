@@ -10,7 +10,7 @@ use owo_git_domain::work::spent::Spent;
 use owo_git_domain::work::{Act, End, What};
 use serde_json::Value;
 
-use super::super::lines::trouble;
+use super::super::lines::{id_of_error, trouble};
 use super::super::tasks::TaskList;
 use super::super::words::{self, Words, letter, notice};
 use super::{Acts, Course, is_full, texts, tools};
@@ -134,9 +134,11 @@ impl Reader {
     fn answer(&mut self, event: &Value, at: &str) {
         let message = &event["message"];
         let model = message["model"].as_str().unwrap_or_default();
-        let id = message["id"].as_str().or(event["uuid"].as_str());
-        let id = id.unwrap_or(at).to_owned();
         let failed = event["isApiErrorMessage"].as_bool() == Some(true);
+        let id = match message["id"].as_str().or(event["uuid"].as_str()) {
+            Some(id) if failed => id_of_error(id, at),
+            id => id.unwrap_or(at).to_owned(),
+        };
         // Words that the program put in place of an answer have no model.
         let is_real = model != "<synthetic>" && !failed;
         if is_real {

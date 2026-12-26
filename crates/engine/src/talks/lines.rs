@@ -110,6 +110,12 @@ impl Line {
     }
 }
 
+/// The id of an error in place of an answer. Nobody says that its own is there
+/// only once, but together with its time, only a copy has the same.
+pub(super) fn id_of_error(id: &str, at: &str) -> String {
+    format!("{id} {at}")
+}
+
 /// The names of errors as the Agent SDK documents them.
 pub(super) fn trouble(error: &Value) -> Cause {
     match error.as_str() {

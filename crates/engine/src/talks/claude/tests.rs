@@ -144,7 +144,11 @@ fn notes_what_can_be_found_again_in_a_copy() {
     let letter = "<cross-session-message from=\"local_x\">Go on</cross-session-message>";
     let mut failed = assistant("6", "stop_sequence", json!([]));
     failed["isApiErrorMessage"] = json!(true);
-    let start = [asked, words, looks, user("5", letter), failed];
+    // The id of an error can be there twice, but not at the same time.
+    let mut again = failed.clone();
+    again["message"]["id"] = json!("e");
+    again["timestamp"] = json!("7");
+    let start = [asked, words, looks, user("5", letter), failed, again];
     let marks = |talk: &Talk| -> Vec<(String, String, String, bool)> {
         let trail = talk.course.trail.iter();
         trail
@@ -169,7 +173,8 @@ fn notes_what_can_be_found_again_in_a_copy() {
             is("u1", "1", "1", false),
             is("m1", "2", "3", false),
             is("5", "5", "5", false),
-            is("6", "6", "6", false)
+            is("6", "6", "6", false),
+            is("e 7", "7", "7", false)
         ]
     );
     assert_eq!(trail[3].kind, Kind::Answered { done: false });

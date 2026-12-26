@@ -9,7 +9,7 @@ use owo_git_domain::board::{Agent, Ask, Offer, Talk};
 use owo_git_domain::work::goes_on::Kind;
 use serde_json::Value;
 
-use super::lines::{Content, Line, Message, is_useful};
+use super::lines::{Content, Line, Message, id_of_error, is_useful};
 use super::removal::restored;
 use super::tasks::TaskList;
 use super::words::{self, Words};
@@ -135,8 +135,12 @@ impl Reader {
             }
             "assistant" => {
                 if line.failed || !message.is_synthetic() {
-                    let id = message.id.clone().or(line.uuid);
                     let done = !line.failed;
+                    let id = message.id.clone().or(line.uuid);
+                    let id = match done {
+                        true => id,
+                        false => id.map(|id| id_of_error(&id, &line.timestamp)),
+                    };
                     let changes = message.may_change();
                     self.mark(id, line.timestamp.clone(), Kind::Answered { done }, changes);
                 }

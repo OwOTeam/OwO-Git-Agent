@@ -121,6 +121,11 @@ pub(super) fn newer_copies(talks: &[Talk]) -> Vec<Option<NewerCopy>> {
 /// beginning. Once it is deleted, nobody can read what came before the copy.
 pub fn losing_their_beginning<'a>(going: &Talk, staying: &[&'a Talk]) -> Vec<&'a Talk> {
     let ids = |talk: &'a Talk| answers(talk).map(|mark| &mark.id[..]);
+    // The last things that were copied can be a request and an error.
+    let said = |talk: &'a Talk| {
+        let own = talk.course.trail.iter();
+        own.filter(|mark| mark.id != mark.at && mark.kind != Kind::Other)
+    };
     // Codex copies everything, and has no trail.
     let staying = staying.iter().copied();
     let staying: Vec<&Talk> = staying.filter(|talk| talk.agent == Agent::Claude).collect();
@@ -130,9 +135,10 @@ pub fn losing_their_beginning<'a>(going: &Talk, staying: &[&'a Talk]) -> Vec<&'a
         return Vec::new();
     };
     let loses = |talk: &&'a Talk| {
-        let own: HashSet<&str> = ids(talk).collect();
+        let own: HashSet<&str> = said(talk).map(|mark| &mark.id[..]).collect();
         // What came after the last thing they share is not its beginning.
-        answers(going).any(|mark| mark.at > *lost && own.contains(&mark.id[..]))
+        let mut later = going.course.trail.iter().filter(|mark| mark.at > *lost);
+        later.any(|mark| own.contains(&mark.id[..]))
     };
     staying.into_iter().filter(loses).collect()
 }

@@ -84,6 +84,10 @@ fn a_fork_without_the_beginning_would_lose_it() {
     assert_eq!(of(&old, &[&short, &other]), ["short"]);
     // Somebody else still has all that came before.
     assert!(of(&old, &[&short, &full, &talk("more", "", "m3 m5")]).is_empty());
+    // All that was copied is a question and an error.
+    let old = talk("old", "", "u0 m1 u2 e3 u4 m5");
+    assert_eq!(of(&old, &[&talk("new", "", "u2 e3 u20 m21")]), ["new"]);
+    let old = talk("old", "", "u0 m1 u2 m3 u4 m5 u6 m7");
     // What came later is not the beginning of another one.
     assert!(of(&old, &[&full]).is_empty());
     assert!(of(&short, &[&old]).is_empty());

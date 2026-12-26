@@ -309,6 +309,21 @@ fn a_copy_that_was_put_back_is_there_for_itself() {
 }
 
 #[test]
+fn an_error_in_place_of_an_answer_joins_nothing_by_itself() {
+    // The limit was used up before the first answer, twice at the same time.
+    let mut limits = [talk("a", "", "u0 e1"), talk("b", "", "u2 e1 u4 m5")];
+    limits[0].course.trouble = Some(Cause::Limit);
+    let (kept, trash) = sorted(&limits, &Spared::default());
+    assert_eq!(told(&kept), [(vec!["b"], vec!["02", "04"])]);
+    assert_eq!(causes(&trash), [("a", Cause::Limit, None)]);
+    // With the request before it, it is a copy.
+    let copy = [talk("a", "", "u0 e1"), talk("b", "", "u0 e1 u2 m3")];
+    let (kept, trash) = sorted(&copy, &Spared::default());
+    assert_eq!(told(&kept), [(vec!["a", "b"], vec!["00", "02"])]);
+    assert!(trash.is_empty());
+}
+
+#[test]
 fn a_moved_conversation_has_one_id_and_one_card() {
     let a = talk("a", "Export", "u0 m1");
     let more = talk("a", "Export", "u0 m1 u2 m3");

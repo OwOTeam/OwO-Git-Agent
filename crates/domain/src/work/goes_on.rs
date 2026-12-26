@@ -6,7 +6,9 @@
 //! and a copy of the last messages in front, and never writes to the old one
 //! again. A summary alone says nothing: most of them stay in the same file. The
 //! sign is an answer that is in both, and that only one of them goes on from it.
-//! If both do, they are two conversations.
+//! If both do, they are two conversations. An error in place of an answer is no
+//! such sign: two that nobody answered have nothing else in common. It only
+//! counts together with the request before it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -53,6 +55,15 @@ pub struct Pair {
     newer: Option<usize>,
 }
 
+/// What two files have in common.
+#[derive(Default)]
+struct Shared<'a> {
+    last: &'a str,
+    request: bool,
+    answer: bool,
+    error: bool,
+}
+
 /// Which files belong together. Files are named by their places in the list.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Family {
@@ -86,24 +97,25 @@ fn pairs(trails: &[Trail]) -> Vec<Pair> {
             holders.entry(step.id).or_default().push((at, *step));
         }
     }
-    let mut shared: BTreeMap<(usize, usize), (&str, bool)> = BTreeMap::new();
+    let mut shared: BTreeMap<(usize, usize), Shared> = BTreeMap::new();
     for held in holders.values() {
         let who: BTreeSet<usize> = held.iter().map(|(at, _)| *at).collect();
         let latest = held.iter().map(|(_, step)| step.at).max();
-        let is_answer = held
-            .iter()
-            .any(|(_, step)| matches!(step.kind, Kind::Answered { .. }));
+        let is = |kind: Kind| held.iter().any(|(_, step)| step.kind == kind);
         for one in &who {
             for other in who.range(one + 1..) {
                 let known = shared.entry((*one, *other)).or_default();
-                known.0 = known.0.max(latest.unwrap_or_default());
-                known.1 |= is_answer;
+                known.last = known.last.max(latest.unwrap_or_default());
+                known.request |= is(Kind::Asked);
+                known.answer |= is(Kind::Answered { done: true });
+                known.error |= is(Kind::Answered { done: false });
             }
         }
     }
-    let shared = shared.into_iter().filter(|(_, (_, is_sure))| *is_sure);
+    let is_sure = |both: &Shared| both.answer || (both.error && both.request);
+    let shared = shared.into_iter().filter(|(_, both)| is_sure(both));
     shared
-        .map(|((one, other), (last, _))| {
+        .map(|((one, other), Shared { last, .. })| {
             let rank = |at: usize| (trails[at].began, trails[at].after(last), trails[at].id);
             let (source, copy) = match rank(one) <= rank(other) {
                 true => (one, other),
