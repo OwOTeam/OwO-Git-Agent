@@ -7,6 +7,7 @@ import type { SkillGroup } from '../lib/skills';
 import { useSkillMarket, useSkills, type SkillsState } from '../logic/skills';
 import { Gliding } from '../parts/Gliding';
 import { useKit } from '../parts/kit';
+import { Tick } from '../parts/Tick';
 import { Code, CodeLimit } from './code';
 import { PackCard } from './pack/PackCard';
 import { ProjectSelect } from './ProjectSelect';
@@ -149,14 +150,15 @@ function Switch({ skill, state, reason }: { skill: Skill; state: SkillsState; re
   const special = mode && mode !== 'on' && mode !== 'off' ? mode : null;
   return (
     <label className={names.check}>
-      <input
+      <Tick
         type="checkbox"
         role="switch"
         className="switch"
         aria-label={t('skills.switch_label', { skill: skill.folder, agent })}
         aria-describedby={reason}
         checked={skill.state.enabled}
-        disabled={reason !== undefined || state.busy !== null}
+        busy={state.busy !== null}
+        disabled={reason !== undefined}
         onChange={() => state.toggle(skill)}
       />
       <span>

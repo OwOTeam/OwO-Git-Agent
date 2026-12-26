@@ -172,6 +172,11 @@ fn headline(text: &str) -> (String, String) {
     (name.trim_end_matches([':', '：']).to_owned(), plain(rest))
 }
 
+/// Of the card that stands for the whole file.
+pub(super) fn id_of_file(path: &str) -> String {
+    fingerprint(format!("file {path}").as_bytes())
+}
+
 fn planned(file: &Candidate, text: &str, items: &[Item], at: String) -> Finding {
     let file_name = file.path.rsplit('/').next().unwrap_or(&file.path);
     let words = title::read(heading(text).map_or(file_name, |(_, words)| words));
@@ -185,7 +190,7 @@ fn planned(file: &Candidate, text: &str, items: &[Item], at: String) -> Finding 
     };
     let open = items.iter().filter(|item| !item.ticked);
     Finding {
-        id: fingerprint(format!("file {}", file.path).as_bytes()),
+        id: id_of_file(&file.path),
         title: shorten(&plain(words.name), TITLE_CHARS),
         note: String::new(),
         stage,

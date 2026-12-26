@@ -6,6 +6,7 @@ import { useShell } from '../logic/shell';
 import { useProjectSigning } from '../logic/signing';
 import type { Tags } from '../logic/tags';
 import { useKit } from '../parts/kit';
+import { Tick } from '../parts/Tick';
 import { Unfold } from '../parts/Unfold';
 
 /** Creates a tag and says before that, not after, if it will be unsigned. */
@@ -40,7 +41,7 @@ export function TagForm({ state }: { state: Tags }) {
         />
       </Field>
       <label className={names.check}>
-        <input
+        <Tick
           type="checkbox"
           checked={state.sign}
           disabled={!state.ready}

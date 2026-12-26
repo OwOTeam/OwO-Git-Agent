@@ -6,6 +6,7 @@ import { PAGES, useGuide, useReadiness, type CheckState } from '../../logic/guid
 import { useAddProjects } from '../../logic/projects';
 import { useShell, type SettingsSection } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 import { FolderField } from '../FolderField';
 import { Found } from '../Found';
 import { Film } from './film/Film';
@@ -114,7 +115,7 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
             {add.found?.map((item) => (
               <li key={item.path}>
                 <label className={names.check}>
-                  <input
+                  <Tick
                     type="checkbox"
                     checked={item.added || add.chosen.has(item.path)}
                     disabled={item.added}

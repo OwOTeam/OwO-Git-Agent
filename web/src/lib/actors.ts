@@ -42,6 +42,25 @@ export function byAgent(actors: WorkActor[]): AgentGroup[] {
 export const helpersOf = (actors: WorkActor[], talk: WorkActor) =>
   actors.filter((actor) => isHelper(actor) && goesBy(talk, { agent: actor.agent, id: actor.id.split(':')[0]! }));
 
+/**
+ * Whom a map shows first, the best one in front: whoever is at work, or else
+ * whoever has sent out others. Of several, the one that leads most. Nobody if
+ * all of them rest and none leads.
+ */
+export function toSeeFirst(actors: WorkActor[]): WorkActor[] {
+  const talks = actors.filter((actor) => !isHelper(actor));
+  const ranks = talks.map((actor) => {
+    // Nobody has sent out a copy.
+    const sent = childrenOf(talks, actor).filter(({ parent }) => parent?.how === 'instructions').length;
+    // The same as its label says. It can be open and have come to rest a minute ago.
+    return { actor, works: !actor.outcome, sent, helpers: helpersOf(actors, actor).length };
+  });
+  return ranks
+    .filter(({ works, sent, helpers }) => works || sent + helpers > 0)
+    .sort((a, b) => Number(b.works) - Number(a.works) || b.sent - a.sent || b.helpers - a.helpers)
+    .map(({ actor }) => actor);
+}
+
 export interface Branch {
   actor: WorkActor;
   /** The helpers it sent out itself. */

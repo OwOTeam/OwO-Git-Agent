@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import type { BoardState } from '../../logic/board';
 import { useOpenFile } from '../../logic/openFile';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 import './board.css';
 
 /** Which plans and lists of the project are on the board. */
@@ -33,10 +34,10 @@ export function PaperChoice({ state }: { state: BoardState }) {
               {files.map((file) => (
                 <li key={file.path}>
                   <label className={names.check}>
-                    <input
+                    <Tick
                       type="checkbox"
                       checked={chosen?.path === file.path ? chosen.used : file.used}
-                      disabled={state.busy !== null}
+                      busy={state.busy !== null}
                       onChange={(event) => void use(file.path, event.target.checked)}
                     />
                     <span className="break-anywhere">{file.path}</span>

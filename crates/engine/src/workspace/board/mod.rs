@@ -23,7 +23,7 @@ use owo_git_domain::usage::Feature;
 use serde::Serialize;
 
 use super::locks::Named;
-use super::papers::{branches, read_papers};
+use super::papers::{Papers, branches};
 use super::trees::Look;
 use super::{Workspace, lock};
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
@@ -37,6 +37,7 @@ mod away;
 mod claims;
 mod files;
 mod names;
+mod renamed;
 mod schema;
 mod trash;
 
@@ -46,6 +47,7 @@ use away::away_view;
 pub use claims::ClaimWish;
 use files::{read_board, write_board};
 pub use names::NamingCost;
+use renamed::read_renamed;
 use schema::schema;
 pub use trash::{RemovedTalks, SeenTalk, TrashNews, TrashedView};
 
@@ -225,14 +227,17 @@ impl Workspace {
         // The conversations took a while. Nobody writes a task from here on
         // until it is on the board, but other work with Git goes on.
         let _papers = self.boards.papers.wait(id).await;
-        let known = self.load_board(id)?.files;
-        let mut wanted = files.unwrap_or_default();
-        let mut choices = known.clone();
-        choices.extend(wanted.clone());
-        let (shelf, papers) = read_papers(&git, &choices).await?;
+        let last = self.load_board(id)?;
+        let mut choices = last.files.clone();
+        choices.extend(files.unwrap_or_default());
+        let (papers, names) = read_renamed(&git, &last, &mut choices).await?;
+        let Papers {
+            shelf,
+            findings: papers,
+        } = papers;
         // Another branch can have other files, and the choice about them stays.
-        wanted.retain(|path, _| {
-            known.contains_key(path) || shelf.iter().any(|file| file.path == *path)
+        choices.retain(|path, _| {
+            last.files.contains_key(path) || shelf.iter().any(|file| file.path == *path)
         });
         tracing::info!(
             talks = talks.len(),
@@ -240,12 +245,14 @@ impl Workspace {
             open = findings.open.len(),
             settled = findings.settled.len(),
             files = papers.len(),
+            renamed = names.len(),
             "board"
         );
         findings.open.extend(papers);
         self.change_board(id, |board| {
             board.above = folder;
-            board.files.extend(wanted);
+            board.files.extend(choices);
+            board.follow_files(&names);
             board.shelf = shelf;
             board.throw_away(trash);
             if decided {

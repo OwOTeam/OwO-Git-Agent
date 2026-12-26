@@ -10,7 +10,7 @@ use owo_git_domain::opening::{GET_GIT, old_git, see_logs, told};
 use owo_git_domain::release::is_too_old;
 use owo_git_engine::git::git_version;
 use owo_git_engine::language::of_system;
-use owo_git_engine::speak::Speaker;
+use owo_git_engine::speak::{Message, Speaker, Words};
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
 
@@ -38,8 +38,12 @@ pub async fn open(port: u16, options: &OpenOptions) -> Result<()> {
         if options.in_tray {
             tracing::error!(code = error.code, detail = error.detail, "not opened");
         } else if cfg!(unix) && !std::io::stderr().is_terminal() {
-            let text = told(&crate::in_words(error), of_system());
-            Speaker::of(&home).say(install::SHOWN, &text).await;
+            let said = crate::in_words(error);
+            let words = Words::new(of_system(), |language| Message {
+                title: install::SHOWN.to_owned(),
+                text: told(&said, language),
+            });
+            Speaker::of(&home).say(&words).await;
         }
     }
     drop(log);

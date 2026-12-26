@@ -12,6 +12,7 @@ import { useMenu } from '../../logic/menu';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { Packed } from '../../parts/Packed';
+import { Tick } from '../../parts/Tick';
 import { Archive } from '../../features/board/Archive';
 import { BoardLine, BoardTools } from '../../features/board/BoardTools';
 import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
@@ -78,10 +79,10 @@ function Stages({ project, board, state, onMenu }: StagesProps) {
       <div className="board__notes">
         {board.above && (
           <label className="check">
-            <input
+            <Tick
               type="checkbox"
               checked={board.above.used}
-              disabled={reading}
+              busy={reading}
               onChange={(event) => state.scan(event.target.checked)}
             />
             {t('board.above', { folder: board.above.folder, count: board.above.talks })}

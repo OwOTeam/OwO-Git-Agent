@@ -9,6 +9,7 @@ import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { DiffView } from '../components/DiffView';
 import { Button, Empty, Loading, Problem } from '../components/ui';
+import { Tick } from '../../parts/Tick';
 import { Unfold } from '../../parts/Unfold';
 
 interface Props {
@@ -100,7 +101,7 @@ function CommitBox({ project, status, refresh }: Props) {
         }}
       />
       <label className="check">
-        <input
+        <Tick
           type="checkbox"
           checked={form.amend}
           disabled={!form.canAmend}

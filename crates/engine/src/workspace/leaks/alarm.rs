@@ -6,12 +6,14 @@ use std::time::{Duration, Instant};
 
 use owo_git_domain::leaks::{Notice, notice};
 use owo_git_domain::model::Language;
+use owo_git_domain::secrets::Kind;
 use serde::Serialize;
 
 use super::super::fetching::now;
 use super::super::{Workspace, lock};
 use crate::error::Result;
 use crate::language::of_system;
+use crate::speak::{Message, Words};
 
 const LATER: Duration = Duration::from_secs(600);
 
@@ -23,30 +25,54 @@ pub struct Alarm {
     pub text: String,
 }
 
+/// Secrets of one project that the user has to hear about.
+struct Pressing {
+    project: String,
+    name: String,
+    /// The kind of each one and the service it opens.
+    found: Vec<(Kind, Option<String>)>,
+}
+
+impl Pressing {
+    fn told(&self, language: Language) -> Message {
+        let Notice { title, text } = notice(&self.name, &self.found, language);
+        Message { title, text }
+    }
+}
+
 impl Workspace {
     /// What the user has to hear now. Whoever takes it, tells the user: it does
     /// not come again before tomorrow.
     pub fn take_alarms(&self, language: Language) -> Result<Vec<Alarm>> {
         *lock(&self.leaks.language) = Some(language);
-        self.alarms(true)
+        let language = self.language().unwrap_or(language);
+        let alarms = self.pressing(true)?.into_iter().map(|pressing| {
+            let Message { title, text } = pressing.told(language);
+            Alarm {
+                project: pressing.project,
+                title,
+                text,
+            }
+        });
+        Ok(alarms.collect())
     }
 
     /// For words outside of the window. Without a choice and without a window
-    /// that has said its language, that of the computer.
-    pub(in super::super) fn language(&self) -> Language {
+    /// that has said its language, that of the computer. `None` if only the
+    /// program that shows them can know it.
+    pub(in super::super) fn language(&self) -> Option<Language> {
         let set = self.settings().language;
         let set = set.or(*lock(&self.leaks.language));
-        set.unwrap_or_else(of_system)
+        set.or_else(of_system)
     }
 
-    fn alarms(&self, take: bool) -> Result<Vec<Alarm>> {
+    fn pressing(&self, take: bool) -> Result<Vec<Pressing>> {
         let settings = self.settings();
         if !settings.notify_leaks {
             return Ok(Vec::new());
         }
-        let language = self.language();
         let now = now();
-        let mut alarms = Vec::new();
+        let mut all = Vec::new();
         for repo in self.repos() {
             let marks = self.not_secret(&repo.id)?;
             let is_marked = |id: &str| marks.iter().any(|mark| mark.id == id);
@@ -72,15 +98,14 @@ impl Workspace {
                     .collect()
             })?;
             if !found.is_empty() {
-                let Notice { title, text } = notice(&repo.name, &found, language);
-                alarms.push(Alarm {
+                all.push(Pressing {
                     project: repo.id,
-                    title,
-                    text,
+                    name: repo.name,
+                    found,
                 });
             }
         }
-        Ok(alarms)
+        Ok(all)
     }
 
     /// Asks the system to tell the user, if no window has done it by now.
@@ -89,7 +114,7 @@ impl Workspace {
         let Some(patience) = self.leaks.speaker.patience() else {
             return LATER;
         };
-        let waiting = self.alarms(false).is_ok_and(|alarms| !alarms.is_empty());
+        let waiting = self.pressing(false).is_ok_and(|all| !all.is_empty());
         {
             let mut since = lock(&self.leaks.waiting_since);
             if !waiting {
@@ -103,8 +128,9 @@ impl Workspace {
             }
         }
         *lock(&self.leaks.waiting_since) = None;
-        for alarm in self.alarms(true).unwrap_or_default() {
-            if !self.leaks.speaker.say(&alarm.title, &alarm.text).await {
+        for pressing in self.pressing(true).unwrap_or_default() {
+            let words = Words::new(self.language(), |language| pressing.told(language));
+            if !self.leaks.speaker.say(&words).await {
                 tracing::warn!("no program here can show a message");
             }
         }

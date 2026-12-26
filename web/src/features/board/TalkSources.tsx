@@ -5,6 +5,7 @@ import type { BoardState } from '../../logic/board';
 import { useShell } from '../../logic/shell';
 import { useTalkQuestion, useTalkSources, type TalkSources as State } from '../../logic/talkSources';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 import './board.css';
 
 /** In the settings: whose conversations are read, and where they are. */
@@ -22,7 +23,7 @@ export function TalkSourceSettings() {
         {sources.data.map((source) => (
           <li key={source.agent}>
             <label className={names.check}>
-              <input
+              <Tick
                 type="checkbox"
                 role="switch"
                 className="switch"

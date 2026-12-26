@@ -10,6 +10,7 @@ import { useShell } from '../../logic/shell';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
+import { Tick } from '../../parts/Tick';
 
 /** Says who will answer, and lets the user choose somebody else. */
 export function ModelButton({ project, disabled }: { project: Project; disabled: boolean }) {
@@ -58,7 +59,7 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
   const { offers, shown } = picker;
   const option = (choice: ModelChoice | null, name: string, hint?: string | null, disabled = false) => (
     <label key={name} className={names.check}>
-      <input
+      <Tick
         type="radio"
         name="chat-model"
         checked={picker.isChosen(choice)}

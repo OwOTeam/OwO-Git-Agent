@@ -8,6 +8,7 @@ import { canClaim, useKnownTalks } from '../../logic/cardClaims';
 import { cardTitle, cardWho, groupName, sourceOf, talkName, workerName } from '../../logic/cardWords';
 import { useOpenTalk } from '../../logic/talk';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 import { Marked } from './CardFrame';
 import { SeeWork } from './SeeWork';
 import './board.css';
@@ -168,7 +169,7 @@ function PickTalk({ project, card, state }: { project: Project; card: Card; stat
               {shown.map((one) => (
                 <li key={keyOf(one)}>
                   <label className={names.check}>
-                    <input
+                    <Tick
                       type="radio"
                       name="claim"
                       disabled={has(one)}

@@ -55,6 +55,10 @@ pub struct Beyond {
     /// all others, the desktop app decides.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub archive: BTreeMap<String, bool>,
+    /// The new names of files that were renamed, by the old ones, as long as a
+    /// task waits on another branch.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub renamed: BTreeMap<String, String>,
     /// More about those in the trash. Only filled in the file.
     #[serde(
         skip_serializing_if = "BTreeMap::is_empty",
