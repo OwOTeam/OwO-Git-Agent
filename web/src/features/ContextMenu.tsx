@@ -1,12 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { pageTop, showOnTop } from '../lib/windows';
+import { createPortal } from 'react-dom';
+import { pageTop, showOnTop, useTopWindow } from '../lib/windows';
 import { useMenu, type OpenMenu } from '../logic/menu';
 import { useKit } from '../parts/kit';
 
-/** The menu that is open, if there is one. */
+/**
+ * The menu that is open, if there is one. While a window is open, the browser
+ * blocks everything outside of it, also what lies above it. So the menu is in
+ * that window then, as the messages are.
+ */
 export function ContextMenu() {
   const { menu, close } = useMenu();
-  return menu && <Opened key={`${menu.x}:${menu.y}:${menu.title}`} menu={menu} onClose={close} />;
+  const top = useTopWindow();
+  if (!menu) return null;
+  const opened = <Opened key={`${menu.x}:${menu.y}:${menu.title}`} menu={menu} onClose={close} />;
+  return top ? createPortal(opened, top) : opened;
 }
 
 const MARGIN = 8;

@@ -290,6 +290,18 @@ test('projects and groups have a menu, and say in words what waits', async ({ pa
   // Elsewhere there is no menu of the browser either, except in fields.
   await page.mouse.click(700, 500, { button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Reload the window' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // In a window, its items react, too. Escape only closes the menu.
+  await choose(page, list.getByRole('heading', { name: 'Clients' }), 'Rename the group');
+  const title = dialog(page).getByRole('heading').first();
+  await title.click({ button: 'right' });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(dialog(page)).toBeVisible();
+  await choose(page, title, 'Reload the window');
+  await expect(dialog(page)).toHaveCount(0);
 });
 
 test('shows the history of a file and who wrote its lines', async ({ page, world }) => {

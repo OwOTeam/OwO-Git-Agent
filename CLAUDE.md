@@ -184,7 +184,7 @@ Git 和服务：
 - 看板的新内容只加在 `CardMore` 和 `BoardMore`，它们存在第二个文件里。给 `Card`、`Board` 或 `Stage` 直接加字段或取值，0.1.0 就打不开看板（ADR-0033）；`tests/board_files.rs` 用抄下来的旧类型检查。
 - 文件里一行的卡片，编号的算法不能改，标记一变编号就变。`Board::recognise` 先认出原来的卡片，要在 `leave` 和 `merge` 之前调用；它配对靠推测，所以**写文件的请求不带卡片编号，带用户看到的那一行**：只用 `SeenLine::find_in`（`lines.rs`）决定是哪一行，界面用 `logic/cardLines.ts`，说不准就不写；只改看板的请求经过 `cards.rs` 的 `find_card` 或 `id_now`，界面用 `logic/cardRequests.ts` 发送并带上看板的 `numbering`；新的内容如果按卡片编号来记，就加进 `Board::renumber`，否则换了标记会丢（设计文档 5.107）。
 - 打开模态弹窗用 `lib/windows.ts` 的 `showWindow`，不要直接调用 `showModal`，否则提示会被挡在后面。
-- 显示浮在最上面的东西用 `lib/windows.ts` 的 `showOnTop`，不要直接调用 `showPopover`：它所在的弹窗可能正好关掉，浏览器会报错，整个窗口跟着出错。
+- 显示浮在最上面的东西用 `lib/windows.ts` 的 `showOnTop`，不要直接调用 `showPopover`：它所在的弹窗可能正好关掉，浏览器会报错，整个窗口跟着出错。弹窗开着时，弹窗以外的都点不到，在最上面也一样：提示和右键菜单用 `useTopWindow` 放进那个弹窗里。
 - 设置改了，页面马上就变，服务要过一会儿才知道。一改设置就向服务要东西的（例如网络图片），先等 `lib/inTurn.ts` 的 `allSaved`。
 - 被忽略的文件只由 `ignore` 开头的接口列出，不要并进 `Git::files`：看板、Wiki 和 AI 都用它。唯一的例外是用户自己选的待办文件，由 `papers.rs` 的 `shelf_of` 单独加进去。
 - 经典界面里盖住页面的部分用 `classic/cover.ts` 的 `useCover`，它负责焦点和 Esc；弹窗用各界面的 `Window` 或 `Dialog`，按钮放在 `footer`，不要放进会滚动的内容里。
