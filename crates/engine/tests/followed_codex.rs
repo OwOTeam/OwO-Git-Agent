@@ -150,6 +150,7 @@ async fn a_task_that_wants_a_permission_waits_in_this_program() {
         tree: false,
         push: false,
         model: None,
+        seen_model: None,
         text: "write a file".to_owned(),
         check: None,
         card: None,
