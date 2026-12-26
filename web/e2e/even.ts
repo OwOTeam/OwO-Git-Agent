@@ -51,7 +51,8 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
     // The window on top is what one looks at.
     const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body;
     for (const place of [top, ...top.querySelectorAll('*')]) {
-      if (place.closest('svg, table, .prose, .md-text, .cm-editor, .xterm, canvas')) continue;
+      // In a conversation each side has its own edge, and what is written follows its own rules.
+      if (place.closest('svg, table, .prose, .md-text, .cm-editor, .xterm, canvas') || place.matches('.assistant__messages, .talk')) continue;
       const parts = [...place.children].filter(isSeen);
       if (parts.length < 1 || !place.getBoundingClientRect().width) continue;
       const room = inner(place);
