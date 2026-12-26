@@ -15,9 +15,11 @@ import { useI18n } from '../i18n';
 import { filterProjects, groupProjects } from '../lib/filter';
 import { shortcut } from '../lib/platform';
 import { FileTree } from '../features/files/FileTree';
+import { GroupLamp, Lamp, LampLine } from '../features/lamps/Lamp';
 import { QueueMark } from '../features/queue/QueueMark';
 import { TreeRows } from '../features/trees/TreeRows';
 import { VisitNotice } from '../features/visits/VisitNotice';
+import { useToDesks } from '../logic/openDesks';
 import { describeRow, useClosedGroups, useTreeOpen } from '../logic/projects';
 import { useShell } from '../logic/shell';
 import { useSidebarMenus } from '../logic/sidebarMenus';
@@ -73,6 +75,7 @@ export function Side({
   const { pinned, groups, depth } = groupProjects(hits, language, (project) => around(project)?.id);
   const menus = useSidebarMenus({ folded, groups, onSelect, onEdit, onChanged, summaries });
   const homeId = project && home(project).id;
+  const toDesks = useToDesks(onSelect);
   const row = (project: Project) => (
     <Fragment key={project.id}>
       <Row
@@ -84,6 +87,7 @@ export function Side({
         current={project.id === selected}
         inUse={project.id === homeId}
         onSelect={() => onSelect(project.id)}
+        onDesks={toDesks}
         onEdit={() => onEdit(project)}
         onMenu={(event) => menus.project(event, project)}
       />
@@ -146,6 +150,7 @@ export function Side({
                 <button type="button" className="group" aria-expanded={open} onClick={() => folded.toggle(group.name)}>
                   <Icon of={open ? ChevronDown : ChevronRight} />
                   <span>{group.name || t('sidebar.no_group')}</span>
+                  {!open && <GroupLamp projects={group.projects} />}
                 </button>
               </h2>
               {open && <ul>{group.projects.map(row)}</ul>}
@@ -182,11 +187,12 @@ interface RowProps {
   /** It, or one of its further folders, is open. */
   inUse: boolean;
   onSelect: () => void;
+  onDesks: (project: Project) => void;
   onEdit: () => void;
   onMenu: (event: MouseEvent) => void;
 }
 
-function Row({ project, summary, around, depth, standing, current, inUse, onSelect, onEdit, onMenu }: RowProps) {
+function Row({ project, summary, around, depth, standing, current, inUse, onSelect, onDesks, onEdit, onMenu }: RowProps) {
   const { t } = useI18n();
   return (
     <li
@@ -208,7 +214,9 @@ function Row({ project, summary, around, depth, standing, current, inUse, onSele
             <span>{project.name}</span>
             {standing && <StandingMark standing={standing} />}
           </span>
-          <small className={summary?.error ? '' : 'cut'}>{describeRow(summary, around, t)}</small>
+          <LampLine project={project}>
+            <small className={summary?.error ? '' : 'cut'}>{describeRow(summary, around, t)}</small>
+          </LampLine>
           {summary && <ProjectStates summary={summary} />}
         </span>
         {summary?.error && (
@@ -219,6 +227,7 @@ function Row({ project, summary, around, depth, standing, current, inUse, onSele
           </span>
         )}
       </button>
+      <Lamp project={project} onOpen={onDesks} />
       <IconBtn
         icon={SlidersHorizontal}
         className="more"

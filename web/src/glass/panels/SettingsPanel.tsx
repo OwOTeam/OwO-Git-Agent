@@ -9,6 +9,7 @@ import { useTabRow } from '../../parts/useTabRow';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
+import { LampSetting } from '../../features/lamps/LampSetting';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { McpSettings } from '../../features/mcp/McpSettings';
 import { Folders } from '../../features/Folders';
@@ -121,6 +122,7 @@ function General() {
             onChange={(motion) => saveSettings({ motion })}
           />
         </Row>
+        <LampSetting />
       </div>
       <div className="card">
         <Row label={t('settings.language')}>

@@ -1,0 +1,41 @@
+/* Where agents work, in the list of projects. Both interfaces have a picture of 24 px in the middle of
+   the height of each row, 12 px from its left. The lamp lies below it, and nothing else moves for it.
+   All sizes here belong to that picture. The beat comes from lib/beat.ts; without it, everything is on. */
+.lamp { --lamp-centre: 24px; position: absolute; inset-block: 50% 0; inset-inline-start: calc(var(--lamp-centre) - 16px); width: 34px; min-height: 24px; padding: 0; border: 0; border-radius: var(--p-radius-small); background: none; color: inherit; cursor: pointer; }
+.lamp[data-rail] { --lamp-centre: 50%; }
+.lamp:focus-visible { outline-offset: -2px; }
+.lamp > .lamp-dots { position: absolute; top: 14px; left: 16px; translate: -50%; }
+.lamp:hover > .lamp-dots { box-shadow: 0 0 0 3px var(--p-hover); background: var(--p-hover); }
+/* On the lower right corner of the picture */
+.lamp > .lamp-mark { position: absolute; top: 0; left: 17px; }
+
+.lamp-dots { display: flex; gap: 4px; border-radius: 3px; }
+.lamp-dots > i { width: 6px; height: 6px; border-radius: 50%; background: var(--p-accent); transition: opacity .3s; }
+:is([data-beat='a'] .lamp-dots > i + i, [data-beat='b'] .lamp-dots:not([data-one]) > i:first-child) { opacity: .25; }
+/* It breathes in for one beat and out for the next: 3 seconds. */
+.lamp-dots[data-one] > i { transition: opacity 1.5s ease-in-out; }
+[data-beat='b'] .lamp-dots[data-one] > i { opacity: .3; }
+
+/* The circle is filled, so that the picture below does not shine through. */
+.lamp-mark { flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--p-ground); }
+.lamp-mark[data-light='waits'] { color: var(--p-on-alarm); }
+.lamp-mark[data-light='waits'] > circle { fill: var(--p-alarm-strong); stroke: var(--p-alarm-strong); }
+.lamp-mark[data-light='limit'] { color: var(--p-muted); }
+.lamp-mark[data-light='limit'] > circle { fill: var(--p-ground); }
+
+.lamp-line { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.lamp-line > :first-child { min-width: 0; }
+.lamp-line > b { flex: none; color: var(--p-accent-ink); font-size: var(--p-small); font-weight: 600; }
+
+.lamp-group { display: inline-flex; flex: none; gap: 4px; align-items: center; color: var(--p-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* The blue dot for news has the upper corner. */
+button:has(> .lamp-corner) { position: relative; }
+.lamp-corner { position: absolute; inset: auto 0 3px; display: grid; justify-items: center; pointer-events: none; }
+.lamp-corner > .lamp-mark { margin-block-end: -2px; margin-inline-end: 1px; justify-self: end; }
+
+@media (forced-colors: active) {
+  .lamp-dots > i { background: Highlight; }
+  .lamp-mark[data-light] { color: CanvasText; }
+  .lamp-mark[data-light] > circle { fill: Canvas; stroke: CanvasText; }
+}

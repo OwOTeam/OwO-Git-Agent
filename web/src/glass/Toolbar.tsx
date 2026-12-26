@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useI18n } from '../i18n';
+import { CornerLamp } from '../features/lamps/Lamp';
+import { useLampSign } from '../logic/lamps';
 import type { ProjectState } from '../logic/project';
 import { Lifted } from '../parts/Lifted';
 import { useVisitNotice } from '../logic/visits';
@@ -56,22 +58,25 @@ export function Views<T extends string>({ value, options, onChange }: Pick<SegPr
 
 export function SideToggle({ open, onToggle, ref }: { open: boolean; onToggle: () => void; ref: Ref<HTMLButtonElement> }) {
   const { t } = useI18n();
-  // The notice is at the foot of the list, where nobody sees it now.
+  // The notice is at the foot of the list, where nobody sees it now. Neither are the lamps.
   const visit = useVisitNotice();
+  const sign = useLampSign();
   const hidden = open ? undefined : visit?.words;
-  const label = [t(open ? 'sidebar.close' : 'sidebar.open'), hidden].filter(Boolean).join(' · ');
+  const lamps = open ? null : sign;
+  const words = [t(open ? 'sidebar.close' : 'sidebar.open'), hidden, ...(lamps?.lines ?? [])].filter(Boolean);
   return (
     <button
       ref={ref}
       type="button"
       className="icon-btn glass side-toggle"
       aria-expanded={open}
-      aria-label={label}
-      title={label}
+      aria-label={words.join(' · ')}
+      title={words.join('\n')}
       data-news={hidden}
       onClick={onToggle}
     >
       <Icon of={PanelLeft} />
+      {lamps && <CornerLamp light={lamps.light} />}
     </button>
   );
 }

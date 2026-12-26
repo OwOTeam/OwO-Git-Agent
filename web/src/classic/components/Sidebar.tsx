@@ -18,9 +18,12 @@ import { useI18n } from '../../i18n';
 import { filterProjects, groupProjects } from '../../lib/filter';
 import { shortcut } from '../../lib/platform';
 import { FileTree } from '../../features/files/FileTree';
+import { CornerLamp, GroupLamp, Lamp, LampLine } from '../../features/lamps/Lamp';
 import { QueueMark } from '../../features/queue/QueueMark';
 import { TreeRows } from '../../features/trees/TreeRows';
 import { VisitNotice } from '../../features/visits/VisitNotice';
+import { useLampSign } from '../../logic/lamps';
+import { useToDesks } from '../../logic/openDesks';
 import { describeRow, useClosedGroups, useTreeOpen } from '../../logic/projects';
 import { useShell } from '../../logic/shell';
 import { useSidebarMenus } from '../../logic/sidebarMenus';
@@ -78,6 +81,7 @@ export function Sidebar({
   const { pinned, groups, depth } = groupProjects(hits, language, (project) => around(project)?.id);
   const menus = useSidebarMenus({ folded: groupsClosed, groups, onSelect, onEdit, onChanged, summaries });
   const homeId = project && home(project).id;
+  const toDesks = useToDesks(onSelect);
 
   const row = (project: Project) => (
     <Fragment key={project.id}>
@@ -92,6 +96,7 @@ export function Sidebar({
         inUse={project.id === homeId}
         folded={folded}
         onSelect={() => onSelect(project.id)}
+        onDesks={toDesks}
         onEdit={() => onEdit(project)}
         onMenu={(event) => menus.project(event, project)}
       />
@@ -184,6 +189,7 @@ export function Sidebar({
                   >
                     {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
                     <span>{group.name || t('sidebar.no_group')}</span>
+                    {!open && <GroupLamp projects={group.projects} />}
                     <span className="group__count">{group.projects.length}</span>
                   </button>
                 </h2>
@@ -211,12 +217,23 @@ export function Sidebar({
   );
 }
 
-/** Opens the list where there is no room for it. The notice at its foot is out of sight then. */
+/** Opens the list where there is no room for it. The lamps and the notice at its foot are out of sight then. */
 export function SidebarButton({ onOpen }: { onOpen: () => void }) {
   const { t } = useI18n();
-  const words = useVisitNotice()?.words;
-  const label = [t('sidebar.open'), words].filter(Boolean).join(' · ');
-  return <IconButton icon={Menu} className="only-narrow" label={label} data-news={words} onClick={onOpen} />;
+  const visit = useVisitNotice()?.words;
+  const sign = useLampSign();
+  const words = [t('sidebar.open'), visit, ...(sign?.lines ?? [])].filter(Boolean);
+  return (
+    <IconButton
+      icon={Menu}
+      className="only-narrow"
+      label={words.join(' · ')}
+      title={words.join('\n')}
+      data-news={visit}
+      mark={sign && <CornerLamp light={sign.light} />}
+      onClick={onOpen}
+    />
+  );
 }
 
 interface RowProps {
@@ -231,6 +248,7 @@ interface RowProps {
   inUse: boolean;
   folded: boolean;
   onSelect: () => void;
+  onDesks: (project: Project) => void;
   onEdit: () => void;
   onMenu: (event: MouseEvent) => void;
 }
@@ -245,6 +263,7 @@ function Row({
   inUse,
   folded,
   onSelect,
+  onDesks,
   onEdit,
   onMenu,
 }: RowProps) {
@@ -267,6 +286,7 @@ function Row({
           <ProjectLogo project={project} />
           {attention && <TriangleAlert size={12} aria-hidden />}
         </button>
+        <Lamp project={project} isRail onOpen={onDesks} />
       </li>
     );
   }
@@ -283,9 +303,12 @@ function Row({
           <span className="row__name">{project.name}</span>
           {standing && <StandingMark standing={standing} />}
         </span>
-        <span className="row__branch">{state}</span>
+        <LampLine project={project}>
+          <span className="row__branch">{state}</span>
+        </LampLine>
         {summary && <ProjectStates summary={summary} />}
       </button>
+      <Lamp project={project} onOpen={onDesks} />
       <IconButton
         icon={SlidersHorizontal}
         className="row__edit"

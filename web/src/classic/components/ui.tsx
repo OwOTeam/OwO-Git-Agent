@@ -14,9 +14,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** `remove` is quiet with red words. It asks first, and there the button is `danger`. */
   tone?: 'primary' | 'plain' | 'quiet' | 'remove' | 'caution' | 'danger';
   busy?: boolean;
+  /** Lies at its edge, and takes no room. */
+  mark?: ReactNode;
 }
 
-export function Button({ icon: Icon, ring, tone = 'plain', busy, children, className = '', ...rest }: ButtonProps) {
+export function Button({ icon: Icon, ring, tone = 'plain', busy, mark, children, className = '', ...rest }: ButtonProps) {
   const press = usePress({ busy, ...rest });
   return (
     <button
@@ -32,6 +34,7 @@ export function Button({ icon: Icon, ring, tone = 'plain', busy, children, class
         Icon && <Icon size={16} aria-hidden />
       )}
       {children && <span>{children}</span>}
+      {mark}
     </button>
   );
 }
