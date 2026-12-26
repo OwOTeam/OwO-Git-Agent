@@ -332,6 +332,33 @@ fn the_user_can_say_that_a_question_was_answered() {
 }
 
 #[test]
+fn only_a_turn_that_is_not_over_is_worth_a_look() {
+    let is_going = |steps: &[(i64, Happened)], at| !live(steps).unfinished(T + at).is_empty();
+    let goes_on_after = |end| is_going(&[(0, Happened::Asked), (1000, end)], 2000);
+    let login = Reason::Login;
+    let ends = [
+        rested(),
+        Happened::Stopped,
+        Happened::Left,
+        Happened::Broke { why: login },
+    ];
+    for end in ends {
+        assert!(!goes_on_after(end.clone()), "{end:?}");
+    }
+    // Something in the background is not over, and a used up plan is still shown.
+    assert!(goes_on_after(Happened::Rested { background: 1 }));
+    let limit = Reason::Limit;
+    assert!(goes_on_after(Happened::Broke { why: limit }));
+    // A long test gives no sign. A model that is silent for so long is gone.
+    let tests = [(0, Happened::Asked), (1000, began("1", runs()))];
+    assert!(is_going(&tests, 3 * LOST_AFTER));
+    assert!(is_going(&tests[..1], 1000));
+    assert!(!is_going(&tests[..1], 3 * LOST_AFTER));
+    let day = 24 * 3_600_000;
+    assert!(!is_going(&tests, day + 1000));
+}
+
+#[test]
 fn an_agent_without_a_hook_is_forgotten() {
     let mut live = live(&[(0, Happened::Asked)]);
     assert_eq!(live.projects(), BTreeSet::from(["shop"]));

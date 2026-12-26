@@ -10,6 +10,7 @@ use super::{BoardView, now_seconds};
 use crate::error::Result;
 use crate::talks::{Refusal, Removal, STILL_GOING};
 use crate::workspace::Workspace;
+use crate::workspace::trees::Look;
 
 /// A conversation the user wants to delete, with the size they were shown.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -31,9 +32,10 @@ impl Workspace {
     pub(in crate::workspace) async fn sorted_talks(
         &self,
         id: &str,
+        look: Look,
         board: &mut Board,
     ) -> Result<(Vec<Talk>, Vec<Trashed>)> {
-        let talks = self.talks(id, &mut board.above).await?;
+        let talks = self.talks(id, look, &mut board.above).await?;
         let mut talks_spared = board.more.put_back.clone();
         talks_spared.extend(self.task_conversations(id)?);
         let spared = Spared {
@@ -67,7 +69,7 @@ impl Workspace {
     pub async fn plan_removal(&self, id: &str, talks: &[String]) -> Result<Vec<Removal>> {
         // The trash as it is now, not as it was shown.
         let mut board = self.load_board(id)?;
-        let trash = self.sorted_talks(id, &mut board).await?.1;
+        let trash = self.sorted_talks(id, Look::Whole, &mut board).await?.1;
         let trash = trash.into_iter().filter(|item| talks.contains(&item.talk));
         let known = trash.map(|item| (item.agent, item.talk)).collect();
         let (places, others) = self.all_places_of(id, &board.above).await?;

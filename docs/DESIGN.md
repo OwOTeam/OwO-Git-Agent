@@ -160,6 +160,7 @@
 | FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。侧边栏的灯还没画 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
 | FR-161 | 工位的立体版：一间能转动的办公室，一队一个办公区，新来的从门口走进来；条件不够时自动换平面版并说明原因 | `lib/floor`、`lib/solid.ts`、`logic/deskView.ts`、`logic/crews.ts`、`features/desks/solid`、`features/desks/DeskViews.tsx` | `floor.test`、`plates.test`、`solid.test`、`desks-solid.spec` |
 | FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。画出来的部分见 FR-163 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
+| FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。画出来的部分见 FR-163 | `domain/work/desks/lamp.rs`、`domain/follow/live.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`domain/follow/tests.rs`、`followed_desks.rs` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
 | FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
@@ -1816,7 +1817,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - **不闪**：`since` 是不间断地做了多久，不随每一步变。一轮结束后等一会儿再灭，由画灯的一方决定（5.117）。
 - **额度**：恢复时间取自已有的额度查询（`plans.json`），到点就灭。不知道时，下一次有动静或过一天才灭。
-- **没打开跟随、但允许读取对话的项目**也有灯，慢几秒。只看对话文件的修改时间，10 分钟内变过的才读；每个文件的文件夹只读一次。上次亮着的接着看，因为跑一小时的测试不写记录。
+- **只看可能亮的项目**：钩子说有一轮还没结束的（包括额度用完的），10 分钟内有对话文件变过的，和上次亮着的，因为跑一小时的测试不写记录。一轮都结束了的不再读，直到又有动静（`Live::unfinished`）。
+- **不启动任何程序**：侧边栏整天每 5 秒问一次。工作树从 Git 留下的小文件里读，不运行 `git worktree list`，所以也不会用到过时的清单；说到的提交在不在，灯用不着，不查（`Look::Brief`）。看板和工位仍然问 Git，因为它们还要认出已经删掉的工作树。
+- **没打开跟随、但允许读取对话的项目**也有灯，慢几秒。每个对话文件的文件夹只读一次。
 - 在别处的工作树里干活时，从它的 `.git` 文件找到所属的项目。
 - 从本程序派出的任务也会触发钩子，按对话编号合并，不算两次；它在等许可时，灯是 `waits`。
 

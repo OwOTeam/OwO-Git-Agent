@@ -15,8 +15,9 @@ pub use view::{BranchView, Elsewhere, TreeSize, TreeView};
 
 use super::{Workspace, lock};
 use crate::error::Result;
-use crate::git::{branch_in, further_folders, shared_storage};
+use crate::git::{Git, branch_in, further_folders, shared_storage};
 use crate::store::new_entry;
+use crate::true_path::real;
 
 /// A folder that exists, for the list of projects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -29,6 +30,17 @@ pub struct OpenTree {
     pub branch: Option<String>,
     /// A task of an agent works there.
     pub task: bool,
+}
+
+/// How much it may cost to look at a project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Look {
+    /// Git is asked. It also knows further folders that are gone, and which
+    /// commits there are.
+    Whole,
+    /// For what is asked every few seconds, all day long: reads files and starts
+    /// no program.
+    Brief,
 }
 
 /// Why a folder is left to a task.
@@ -92,13 +104,28 @@ impl Workspace {
     pub(super) fn further_trees(&self) -> Vec<(PathBuf, String)> {
         let parents = self.parents().into_iter();
         let trees = parents.flat_map(|repo| {
-            let shared = shared_storage(Path::new(&repo.path));
-            let main = shared.filter(|shared| shared.ends_with(".git"));
-            let main = main.and_then(|shared| shared.parent().map(Path::to_path_buf));
-            let folders = folders_beside(&repo).into_iter().chain(main);
+            let folders = folders_beside(&repo).into_iter().chain(main_folder(&repo));
             folders.map(move |folder| (folder, repo.id.clone()))
         });
         trees.collect()
+    }
+
+    /// All folders of a project, its own among them.
+    pub(super) async fn folders_of(&self, id: &str, look: Look) -> Result<Vec<PathBuf>> {
+        let repo = self.project(id)?;
+        let own = PathBuf::from(&repo.path);
+        let mut folders = match look {
+            Look::Whole => Git::new(&own).worktrees().await?,
+            Look::Brief => {
+                let mut folders = folders_beside(&repo);
+                folders.extend(main_folder(&repo));
+                // As Git would name it, if the project is named by a link.
+                folders.push(real(&own));
+                folders
+            }
+        };
+        folders.push(own);
+        Ok(folders)
     }
 
     /// Settings of a further folder are those of its project.
@@ -123,6 +150,15 @@ impl Workspace {
         repos.sort_by_key(|repo| !Path::new(&repo.path).join(".git").is_dir());
         repos
     }
+}
+
+/// Where the repository of a project was made, unless it is only a part of
+/// another one.
+fn main_folder(repo: &RepoEntry) -> Option<PathBuf> {
+    let shared = shared_storage(Path::new(&repo.path))?;
+    let is_usual = shared.ends_with(".git");
+    let folder = shared.parent().filter(|_| is_usual)?;
+    Some(folder.to_path_buf())
 }
 
 fn folders_beside(repo: &RepoEntry) -> Vec<PathBuf> {

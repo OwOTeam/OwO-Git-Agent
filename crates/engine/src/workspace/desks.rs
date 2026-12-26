@@ -31,6 +31,7 @@ pub(super) use seen::LastSeen;
 
 use super::Workspace;
 use super::board::now_seconds;
+use super::trees::Look;
 use super::work::NamedCommit;
 use crate::error::{EngineError, Result};
 
@@ -101,7 +102,7 @@ impl Workspace {
     pub async fn desks(&self, id: &str, since: &str) -> Result<DesksView> {
         let since = seconds(since).ok_or_else(|| EngineError::new("bad_request", "since"))?;
         // The commands of a week say how long one usually takes.
-        let played = Arc::new(self.at_desks(id).await?);
+        let played = Arc::new(self.at_desks(id, Look::Whole).await?);
         self.seen.keep(id, self.allowed_agents(), &played);
         let now = now_seconds();
         let seated = chosen(self.seat(id, &played)?, since);
@@ -155,7 +156,7 @@ impl Workspace {
         // The page has just asked for all desks. The card shows the same.
         let played = match self.seen.get(id, &self.allowed_agents()) {
             Some(played) => played,
-            None => Arc::new(self.at_desks(id).await?),
+            None => Arc::new(self.at_desks(id, Look::Whole).await?),
         };
         // The page can still know it by the id of an older record.
         let is_it = |one: &&Played| one.actor.agent == agent && one.is(actor);

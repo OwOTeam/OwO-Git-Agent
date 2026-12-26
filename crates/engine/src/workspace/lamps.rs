@@ -2,8 +2,9 @@
 //! follows from the same states as the desks. Where the user does not follow
 //! agents, it comes from the records alone, and some seconds later.
 //!
-//! Most projects are quiet. So only the times of the files are looked at, and
-//! only a project in which one has just changed is read.
+//! It is asked for every few seconds, all day long. Most projects are quiet, so
+//! only the times of the files are looked at, and only a project in which one
+//! has just changed or a turn goes on is read. No program is started for it.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use owo_git_domain::work::desks::lamp::{Lamp, Place, lamp};
 use serde::Serialize;
 
 use super::board::now_seconds;
+use super::trees::Look;
 use super::{Workspace, lock};
 use crate::error::Result;
 use crate::true_path::real;
@@ -29,7 +31,7 @@ pub struct ProjectLamp {
 impl Workspace {
     /// Projects without a lamp are not in here.
     pub async fn lamps(&self) -> Result<Vec<ProjectLamp>> {
-        let mut wanted = self.heard_projects();
+        let mut wanted = self.unfinished_projects();
         // A test of an hour writes nothing, and its project stays lit.
         wanted.extend(lock(&self.following.lit).iter().cloned());
         wanted.extend(self.lately_changed().await?);
@@ -51,7 +53,7 @@ impl Workspace {
     }
 
     async fn lamp_of(&self, project: &str) -> Result<Option<Lamp>> {
-        let played = self.at_desks(project).await?;
+        let played = self.at_desks(project, Look::Brief).await?;
         let seated = self.seat(project, &played)?;
         let places = seated.iter().map(|one| {
             let agent = one.played.actor.agent;

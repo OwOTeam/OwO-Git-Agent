@@ -25,20 +25,15 @@ pub(super) async fn around(ground: &Path, place: &Path) -> Result<Around> {
     Ok(Around::Repository(root))
 }
 
-/// The work trees, also those that are gone.
-pub(super) async fn work_trees(
-    git: &Git,
-    project: PathBuf,
-    records: &[Record],
-) -> Result<Vec<PathBuf>> {
-    let mut roots = git.worktrees().await?;
-    roots.push(project);
+/// The folders of a project, and besides them work trees that are gone and
+/// other names of the same places.
+pub(super) fn work_trees(mut roots: Vec<PathBuf>, records: &[Record]) -> Vec<PathBuf> {
     let folders: BTreeSet<PathBuf> = records.iter().map(|one| (&one.folder).into()).collect();
     // A folder that still exists can be a part of a work tree.
     roots.extend(folders.into_iter().filter(|folder| !folder.exists()));
     let others = other_names(&roots, records);
     roots.extend(others);
-    Ok(roots)
+    roots
 }
 
 /// What agents call these folders if a link leads there. On macOS, `/tmp` is

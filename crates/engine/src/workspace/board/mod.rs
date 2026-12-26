@@ -25,6 +25,7 @@ use serde_json::{Value, json};
 
 use super::locks::Named;
 use super::papers::{branches, read_papers};
+use super::trees::Look;
 use super::{Workspace, lock};
 use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
 use crate::error::{EngineError, Result};
@@ -177,7 +178,7 @@ impl Workspace {
         let settings = self.settings();
         let decided = settings.read_claude.is_some() || settings.read_codex.is_some();
         let (talks, trash) = match decided {
-            true => self.sorted_talks(id, &mut board).await?,
+            true => self.sorted_talks(id, Look::Whole, &mut board).await?,
             false => (Vec::new(), board.more.trash.clone()),
         };
         let folder = board.above;
@@ -237,7 +238,7 @@ impl Workspace {
     /// Earlier cards and requests that resemble `text`.
     pub async fn look_up(&self, id: &str, text: &str) -> Result<Vec<Hit>> {
         let mut board = self.load_board(id)?;
-        let talks = self.sorted_talks(id, &mut board).await?.0;
+        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.0;
         Ok(lookup(text, &board, &talks))
     }
 
@@ -253,7 +254,7 @@ impl Workspace {
         let model = self.model_for(&repo).await?;
         self.scan_board(id, None, None).await?;
         let mut board = self.load_board(id)?;
-        let talks = self.sorted_talks(id, &mut board).await?.0;
+        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.0;
         let mut asked = question(language, &repo.name, &talks, &board, SUMMARY_CHARS);
         if asked.talks.is_empty() {
             return Err(EngineError::code("no_conversations"));

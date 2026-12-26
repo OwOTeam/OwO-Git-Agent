@@ -281,6 +281,13 @@ impl Workspace {
         live.projects().into_iter().map(str::to_owned).collect()
     }
 
+    /// Projects in which somebody may still be at work, by the hooks.
+    pub(super) fn unfinished_projects(&self) -> BTreeSet<String> {
+        let live = lock(&self.following.live);
+        let projects = live.unfinished(now()).into_iter();
+        projects.map(str::to_owned).collect()
+    }
+
     /// The hook of an agent was taken out.
     pub(super) fn stop_hearing(&self, agent: Agent) {
         let projects = self.heard_projects();

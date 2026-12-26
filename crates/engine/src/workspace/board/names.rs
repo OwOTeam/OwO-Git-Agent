@@ -14,6 +14,7 @@ use crate::error::{EngineError, Result};
 use crate::ledger::now;
 use crate::workspace::Workspace;
 use crate::workspace::cards::check_words;
+use crate::workspace::trees::Look;
 
 /// What a request would send, to whom, and about what it costs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -109,7 +110,7 @@ impl Workspace {
             return Err(EngineError::new("bad_request", "cards"));
         }
         let mut board = self.load_board(id)?;
-        let talks = self.sorted_talks(id, &mut board).await?.0;
+        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.0;
         let mut asked = naming(language, project, &talks, &board, cards);
         if asked.cards.is_empty() {
             return Err(EngineError::new("bad_request", "cards"));

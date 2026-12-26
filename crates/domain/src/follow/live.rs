@@ -220,11 +220,24 @@ impl Live {
             .collect()
     }
 
+    /// Where a turn goes on, or cannot go on until a plan is there again.
+    /// Everywhere else nothing changes until somebody is heard of again.
+    pub fn unfinished(&self, now: i64) -> BTreeSet<&str> {
+        let is_over = |actor: &Actor| match actor.state(now).0 {
+            Now::Thinks | Now::Does { .. } | Now::Asks { .. } => false,
+            Now::Rests { background } => background == 0,
+            Now::Broke { why } => why != Reason::Limit,
+            Now::Stopped | Now::Unclear => true,
+        };
+        let going = self.actors.values();
+        let going = going.filter(|actor| actor.is_recent(now) && !is_over(actor));
+        going.map(|actor| &actor.project[..]).collect()
+    }
+
     /// Everybody in a project. `now` is in milliseconds.
     pub fn seen(&self, project: &str, now: i64) -> Vec<Seen> {
         let here = self.actors.iter().filter(|(_, actor)| {
-            let is_recent = now - actor.heard < KEPT && actor.heard - now <= CLOCK;
-            actor.project == project && actor.turn != Turn::Left && is_recent
+            actor.project == project && actor.turn != Turn::Left && actor.is_recent(now)
         });
         let mut seen: Vec<Seen> = here
             .map(|(who, actor)| {
@@ -244,6 +257,10 @@ impl Live {
 }
 
 impl Actor {
+    fn is_recent(&self, now: i64) -> bool {
+        now - self.heard < KEPT && self.heard - now <= CLOCK
+    }
+
     fn take(&mut self, what: Happened, at: i64) {
         match what {
             Happened::Asked | Happened::HelperBegan => {

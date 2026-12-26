@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::board::now_seconds;
 use super::places::work_trees;
+use super::trees::Look;
 use super::{Followed, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
@@ -134,7 +135,7 @@ pub(super) struct AtWork {
 impl Workspace {
     pub(super) async fn lately_at_work(&self, id: &str, lately: Lately) -> Result<AtWork> {
         let since = lately.since();
-        let (talks, trashed) = self.talks_at_work(id).await?;
+        let (talks, trashed) = self.talks_at_work(id, Look::Whole).await?;
         let known = talks.len();
         let talks: Vec<Talk> = talks
             .into_iter()
@@ -143,7 +144,7 @@ impl Workspace {
         let older = known - talks.len();
         Ok(AtWork {
             played: self
-                .play(id, self.whole_talks(&talks, &trashed).await?)
+                .play(id, Look::Whole, self.whole_talks(&talks, &trashed).await?)
                 .await?,
             older,
             trashed: trashed.len(),
@@ -189,7 +190,7 @@ impl Workspace {
         // Helpers are named after their conversation.
         let wanted = actor.split(':').next().unwrap_or(actor);
         let recent = Lately::Week.since().unwrap_or_default();
-        let (talks, trash) = self.talks_at_work(id).await?;
+        let (talks, trash) = self.talks_at_work(id, Look::Whole).await?;
         let is_wanted = |talk: &Talk| talk.agent == agent && talk.id == wanted;
         let talks: Vec<Talk> = talks
             .into_iter()
@@ -198,7 +199,7 @@ impl Workspace {
         let unknown = || EngineError::new("unknown_talk", actor);
         // The others say who started it, and who is meant by a message.
         let records = self.whole_talks(&talks, &trash).await?;
-        let played = self.play(id, records).await?;
+        let played = self.play(id, Look::Whole, records).await?;
         let followed = self.followed_in(id, &played)?;
         let mut played = played
             .into_iter()
@@ -243,9 +244,13 @@ impl Workspace {
     }
 
     /// The conversations that came to something, and the others.
-    pub(super) async fn talks_at_work(&self, id: &str) -> Result<(Vec<Talk>, Vec<Trashed>)> {
+    pub(super) async fn talks_at_work(
+        &self,
+        id: &str,
+        look: Look,
+    ) -> Result<(Vec<Talk>, Vec<Trashed>)> {
         let mut board = self.load_board(id)?;
-        let (mut talks, trash) = self.sorted_talks(id, &mut board).await?;
+        let (mut talks, trash) = self.sorted_talks(id, look, &mut board).await?;
         // A conversation that was moved has two files. The newer one counts.
         talks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         let mut known = BTreeSet::new();
@@ -281,12 +286,19 @@ impl Workspace {
         Ok(records)
     }
 
-    pub(super) async fn play(&self, id: &str, records: Vec<Record>) -> Result<Vec<Played>> {
+    /// After a brief look, there can be commits of other projects among them.
+    pub(super) async fn play(
+        &self,
+        id: &str,
+        look: Look,
+        records: Vec<Record>,
+    ) -> Result<Vec<Played>> {
         let id = &self.project_id(id);
-        let git = self.git(id)?;
-        let roots = work_trees(&git, self.project(id)?.path.into(), &records).await?;
+        let roots = work_trees(self.folders_of(id, look).await?, &records);
         let mut played = scene(&records, &roots, now_seconds());
-        check_commits(&git, &mut played).await?;
+        if look == Look::Whole {
+            check_commits(&self.git(id)?, &mut played).await?;
+        }
         Ok(played)
     }
 }

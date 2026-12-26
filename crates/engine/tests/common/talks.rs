@@ -85,6 +85,13 @@ pub fn notice(at: i64, id: &str, status: &str) -> Value {
     json!({ "type": "queue-operation", "timestamp": ago(at), "content": text })
 }
 
+/// Where Claude Code keeps the conversations of a folder.
+pub fn place_of(folder: &Path) -> PathBuf {
+    let special = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
+    let name: String = folder.to_string_lossy().chars().map(special).collect();
+    Path::new("claude").join("projects").join(name)
+}
+
 impl Fixture {
     pub fn write(&self, file: &Path, events: &[Value]) {
         let file = self.home.path().join("agents").join(file);
@@ -94,10 +101,7 @@ impl Fixture {
     }
 
     pub fn place(&self) -> PathBuf {
-        let special = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
-        let path = self.repo.path.to_string_lossy();
-        let name: String = path.chars().map(special).collect();
-        Path::new("claude/projects").join(name)
+        place_of(&self.repo.path)
     }
 
     pub fn claude(&self, talk: &str, title: &str, events: &[Value]) {

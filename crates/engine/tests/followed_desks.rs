@@ -4,11 +4,11 @@
 
 mod common;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use common::TestRepo;
 use common::follow::{last, now};
-use common::talks::{Fixture, answer, fixture, result, user};
+use common::talks::{Fixture, ago, answer, fixture, place_of, result, user};
 use owo_git_domain::board::Agent;
 use owo_git_domain::work::category::Category;
 use owo_git_domain::work::desks::lamp::Light;
@@ -134,13 +134,7 @@ async fn each_conversation_lights_only_its_own_project() {
     other.git(&["worktree", "add", "-q", tree.to_str().unwrap()]);
     let mut ask = user(1, json!("Look at it"));
     ask["cwd"] = json!(tree);
-    let name: String = tree
-        .to_string_lossy()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    let file = Path::new("claude/projects").join(name).join("b.jsonl");
-    it.write(&file, &[ask]);
+    it.write(&place_of(&tree).join("b.jsonl"), &[ask]);
     it.open("b", "busy");
     let lamps = it.lamps().await;
     let lit: Vec<(&str, &str)> = lamps
@@ -157,4 +151,56 @@ async fn each_conversation_lights_only_its_own_project() {
     settings.read_claude = Some(false);
     it.workspace.save_settings(settings).unwrap();
     assert_eq!(it.lamps().await, []);
+}
+
+/// Somebody works in a further work tree, and no command of Git can answer any
+/// more. A lamp is asked for every few seconds, all day long.
+async fn is_lit_without_git(named: impl Fn(&Path) -> PathBuf) {
+    let it = fixture().await;
+    it.repo.write("src/a.rs", "x");
+    it.repo.commit("feat: a");
+    let trees = tempfile::tempdir().unwrap();
+    let tree = true_path(trees.path()).unwrap().join("tree");
+    it.repo
+        .git(&["worktree", "add", "-q", tree.to_str().unwrap()]);
+    let mut ask = user(6, json!("Do it"));
+    ask["cwd"] = json!(tree);
+    // The desks ask Git whether there is such a commit.
+    let commit = json!({ "command": "git commit -m 'feat: sort'" });
+    let file = named(&tree).join("src").join("a.rs");
+    let events = [
+        ask,
+        answer(5, "c", "Bash", commit),
+        result(5, "c", "[tree 1234567] feat: sort\n 1 file changed"),
+        answer(4, "e", "Edit", json!({ "file_path": file })),
+    ];
+    it.write(&place_of(&tree).join("b.jsonl"), &events);
+    it.open("b", "busy");
+    std::fs::write(it.repo.path.join(".git").join("config"), "[").unwrap();
+    assert!(it.workspace.desks(&it.id, &ago(300)).await.is_err());
+    let lamps = it.lamps().await;
+    let lamp = &lamps[0];
+    assert_eq!((&lamp.project, &lamp.lamp.id[..]), (&it.id, "b"));
+    let path = "src/a.rs".to_owned();
+    assert_eq!(
+        (lamp.lamp.light, &lamp.lamp.doing),
+        (Light::Works, &Doing::Edits { path })
+    );
+}
+
+#[tokio::test]
+async fn a_lamp_does_not_need_git() {
+    is_lit_without_git(Path::to_path_buf).await;
+}
+
+/// On macOS, `/tmp` is such a link.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_lamp_knows_a_folder_that_a_link_leads_to() {
+    is_lit_without_git(|tree| {
+        let link = tree.with_file_name("link");
+        std::os::unix::fs::symlink(tree, &link).unwrap();
+        link
+    })
+    .await;
 }

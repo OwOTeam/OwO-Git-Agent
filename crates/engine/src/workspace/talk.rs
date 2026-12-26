@@ -11,8 +11,8 @@ use serde::Serialize;
 use tokio::process::Command;
 
 use super::Workspace;
+use super::trees::Look;
 use crate::error::{EngineError, Result};
-use crate::git::Git;
 use crate::hidden::hide;
 use crate::talks::{self, Place};
 
@@ -63,11 +63,10 @@ impl Workspace {
 
     /// The folders of a project in which its conversations are held, and the
     /// other projects.
-    async fn places_of(&self, id: &str) -> Result<(Vec<Place>, Vec<PathBuf>)> {
+    async fn places_of(&self, id: &str, look: Look) -> Result<(Vec<Place>, Vec<PathBuf>)> {
         let repo = self.project(id)?;
         // Agents often work in further checkouts of the same repository.
-        let mut folders = Git::new(&repo.path).worktrees().await?;
-        folders.push(PathBuf::from(&repo.path));
+        let folders = self.folders_of(id, look).await?;
         let places = folders.into_iter().map(|folder| Place {
             folder,
             below: true,
@@ -83,7 +82,7 @@ impl Workspace {
         id: &str,
         above: &Above,
     ) -> Result<(Vec<Place>, Vec<PathBuf>)> {
-        let (mut places, others) = self.places_of(id).await?;
+        let (mut places, others) = self.places_of(id, Look::Whole).await?;
         let project = PathBuf::from(self.project(id)?.path);
         if let Some(folder) = project.parent().filter(|_| above.used) {
             places.push(Place {
@@ -94,8 +93,8 @@ impl Workspace {
         Ok((places, others))
     }
 
-    pub(super) async fn talks(&self, id: &str, above: &mut Above) -> Result<Vec<Talk>> {
-        let (places, others) = self.places_of(id).await?;
+    pub(super) async fn talks(&self, id: &str, look: Look, above: &mut Above) -> Result<Vec<Talk>> {
+        let (places, others) = self.places_of(id, look).await?;
         let project = PathBuf::from(self.project(id)?.path);
         let library = &self.boards.library;
         let allowed = self.allowed_agents();
@@ -174,7 +173,7 @@ impl Workspace {
         let wanted: Vec<String> = words.iter().map(|word| word.to_lowercase()).collect();
         let mut board = self.load_board(id)?;
         // Only what the user lets this program read.
-        let known = self.talks(id, &mut board.above).await?;
+        let known = self.talks(id, Look::Whole, &mut board.above).await?;
         let shown = board.cards.iter().filter(|card| !board.is_covered(card));
         let shown: Vec<&Card> = shown
             .filter(|card| matches!(card.origin, Origin::Talk | Origin::Model))
@@ -211,7 +210,7 @@ impl Workspace {
             wanted: Some(true),
             ..Above::default()
         };
-        let talks = self.talks(id, &mut above).await?;
+        let talks = self.talks(id, Look::Whole, &mut above).await?;
         talks
             .into_iter()
             .find(|known| known.agent == agent && known.id == talk)
