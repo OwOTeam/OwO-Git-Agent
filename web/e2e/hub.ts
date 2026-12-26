@@ -35,6 +35,8 @@ export class Hub {
   /** For this program. A token without the right hears that there is nothing. */
   starred = false;
   mayStar = true;
+  /** Stars from others. Without a number, GitHub does not say. */
+  stars: number | null = 127;
 
   answer(call: string, body: string, url: string): Reply | undefined {
     this.calls.push(`${call} ${body.length < 2000 ? body : ''}`);
@@ -47,6 +49,9 @@ export class Hub {
     if (address === '/user/starred/OwOTeam/OwO-Git-Agent') {
       if (method !== 'GET' && this.mayStar) this.starred = method === 'PUT';
       return { status: method === 'GET' ? (this.starred ? 204 : 404) : this.mayStar ? 204 : 404 };
+    }
+    if (call === 'GET /repos/OwOTeam/OwO-Git-Agent' && this.stars !== null) {
+      return { body: { private: false, stargazers_count: this.stars + (this.starred ? 1 : 0) } };
     }
     if (address.startsWith('/user/orgs')) return { body: [{ login: 'club' }] };
     if (call === 'POST /user/repos') {

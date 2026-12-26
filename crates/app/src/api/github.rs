@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::State;
 use axum::routing::{get, post, put};
 use owo_git_engine::github::{AccountKey, LoginCode};
-use owo_git_engine::workspace::GitHubState;
+use owo_git_engine::workspace::{GitHubState, Thanks};
 use serde::{Deserialize, Serialize};
 
 use super::{App, DONE, Done, Json, Reply, reply};
@@ -75,12 +75,11 @@ async fn star(State(app): State<App>) -> Reply<Star> {
     reply(Star { starred })
 }
 
-async fn give_star(State(app): State<App>) -> Done {
-    app.workspace.set_star(true).await?;
-    DONE
+async fn give_star(State(app): State<App>) -> Reply<Thanks> {
+    reply(app.workspace.give_star().await?)
 }
 
 async fn take_star(State(app): State<App>) -> Done {
-    app.workspace.set_star(false).await?;
+    app.workspace.take_star().await?;
     DONE
 }

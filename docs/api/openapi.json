@@ -5380,8 +5380,15 @@
     "summary": "Give this program a star",
     "operationId": "putGithubStar",
     "responses": {
-     "204": {
-      "description": "Done"
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Thanks"
+        }
+       }
+      }
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -5394,6 +5401,77 @@
     "responses": {
      "204": {
       "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/keepsake": {
+   "get": {
+    "summary": "What stays in the window of a star for this program",
+    "operationId": "getKeepsake",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Keepsake"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Put it away, or take it out again",
+    "operationId": "putKeepsake",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "put_away"
+        ],
+        "properties": {
+         "put_away": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Say that a star was given on the page of GitHub",
+    "operationId": "postKeepsake",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Thanks"
+        }
+       }
+      }
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -34222,6 +34300,46 @@
      "file": {
       "type": "string",
       "description": "The one file that is changed"
+     }
+    }
+   },
+   "Thanks": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "first",
+     "number"
+    ],
+    "properties": {
+     "first": {
+      "type": "boolean",
+      "description": "The first star from here. Taking it back and giving it again is none."
+     },
+     "number": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "description": "Which star it is. `null` if GitHub did not say, or had it already."
+     }
+    }
+   },
+   "Keepsake": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "has_star",
+     "put_away"
+    ],
+    "properties": {
+     "has_star": {
+      "type": "boolean",
+      "description": "As far as this program knows. It does not ask GitHub for that."
+     },
+     "put_away": {
+      "type": "boolean",
+      "description": "The user does not want to see it."
      }
     }
    }

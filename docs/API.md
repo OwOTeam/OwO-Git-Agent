@@ -286,7 +286,11 @@
 | `PUT`、`DELETE /github/token` | 检查并保存令牌；删除 |
 | `POST /github/keys` | `{ fingerprint }`，把公钥添加到账号 |
 | `GET /github/star` | 当前账号有没有给本程序加星 → `{ starred }`；没有登录时为 `null`，也不联网 |
-| `PUT`、`DELETE /github/star` | 给本程序加星；取消。重复执行没有影响。只能是本程序自己的仓库；令牌没有这个权限时返回 `github_refused` |
+| `PUT /github/star` | 给本程序加星 → `{ first, number }`：`first` 表示第一次从这里加（取消再加不算），`number` 是第几颗，查不到时为 `null`。重复执行没有影响。只能是本程序自己的仓库；令牌没有这个权限时返回 `github_refused` |
+| `DELETE /github/star` | 取消加星。重复执行没有影响 |
+| `GET /keepsake` | 加星以后留在办公室里的星星和猫头鹰 → `{ has_star, put_away }`，不联网 |
+| `PUT /keepsake` | `{ put_away }`，收起来或重新摆出来 |
+| `POST /keepsake` | 用户说已经在 GitHub 网页上加过了 → 同 `PUT /github/star`，`number` 总是 `null` |
 
 ## Skills
 

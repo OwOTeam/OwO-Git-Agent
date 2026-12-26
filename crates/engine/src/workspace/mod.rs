@@ -21,6 +21,7 @@ mod forecast;
 mod github;
 mod hooks;
 mod hosting;
+mod keepsake;
 mod kept_rules;
 mod keys;
 mod lamps;
@@ -88,6 +89,7 @@ pub use forecast::{Forecast, Plan, RulesAfter, RulesAhead, Target, Told};
 pub use github::{AccountSource, GitHubState, ProjectStanding};
 pub use hooks::{AgentHook, FollowedProject, HooksView, remove_hooks};
 pub use hosting::{NewRemote, Published};
+pub use keepsake::{KeepsakeView, Thanks};
 pub use kept_rules::KeptRules;
 pub use keys::{KeyChange, KeyView, NewKey};
 pub use lamps::ProjectLamp;
@@ -191,6 +193,7 @@ pub struct Workspace {
     following: following::Following,
     requests: requests::Requests,
     pictures: crate::pictures::OnlinePictures,
+    keepsake: keepsake::Keepsake,
 }
 
 impl Workspace {
@@ -233,6 +236,7 @@ impl Workspace {
             following: following::Following::open(&home)?,
             requests: requests::Requests::default(),
             pictures: crate::pictures::OnlinePictures::new(None),
+            keepsake: keepsake::Keepsake::new(&home),
             home,
         })
     }

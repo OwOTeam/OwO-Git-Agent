@@ -16,6 +16,7 @@ mod history;
 mod hosting;
 mod ignore;
 mod integration;
+mod keepsake;
 mod leaks;
 mod lines;
 mod lists;
@@ -157,6 +158,7 @@ pub fn router(app: App) -> Router {
         .merge(signing::routes())
         .merge(tags::routes())
         .merge(github::routes())
+        .merge(keepsake::routes())
         .merge(hosting::routes())
         .merge(ignore::routes())
         .merge(takeover::routes())
