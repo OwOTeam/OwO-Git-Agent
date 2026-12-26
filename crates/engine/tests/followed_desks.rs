@@ -172,7 +172,8 @@ async fn is_lit_without_git(named: impl Fn(&Path) -> PathBuf) {
         ask,
         answer(5, "c", "Bash", commit),
         result(5, "c", "[tree 1234567] feat: sort\n 1 file changed"),
-        answer(4, "e", "Edit", json!({ "file_path": file })),
+        // After three minutes without an end, it would count as silent.
+        answer(1, "e", "Edit", json!({ "file_path": file })),
     ];
     it.write(&place_of(&tree).join("b.jsonl"), &events);
     it.open("b", "busy");
