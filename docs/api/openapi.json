@@ -3393,7 +3393,7 @@
   },
   "/transfers": {
    "get": {
-    "summary": "What is being fetched, pulled and pushed right now, and what ended within the last minute",
+    "summary": "Transfers in progress and transfers that ended within the last minute",
     "operationId": "getTransfers",
     "responses": {
      "200": {
@@ -3417,7 +3417,7 @@
   },
   "/transfers/{number}/stop": {
    "post": {
-    "summary": "End Git and everything it has started. The operation itself answers what has become of it",
+    "summary": "Request that Git and its child processes stop when can_stop is true. The operation reports the outcome",
     "operationId": "postTransfersNumberStop",
     "parameters": [
      {
@@ -33125,7 +33125,11 @@
       "enum": [
        "fetch",
        "pull",
-       "push"
+       "push",
+       "publish",
+       "tag",
+       "wiki",
+       "submodule"
       ]
      },
      "rehearsal": {
@@ -33201,6 +33205,16 @@
         "type": "null"
        }
       ]
+     },
+     "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One-based position in a submodule update",
+      "required": ["number", "count"],
+      "properties": {
+       "number": { "type": "integer", "minimum": 1 },
+       "count": { "type": "integer", "minimum": 1 }
+      }
      },
      "running": {
       "type": "integer",
@@ -33353,12 +33367,12 @@
        "null"
       ],
       "minimum": 1,
-      "description": "Only from or to the remote at which it ended early. Null if nothing had come from there"
+      "description": "Bytes transferred for the remote, tag batch or submodule that ended early. Null if none"
      },
      "updated": {
       "type": "integer",
       "minimum": 0,
-      "description": "Remotes from which everything has come. That stays"
+      "description": "Fetch remotes, tag batches, or submodules that finished successfully"
      }
     }
    },

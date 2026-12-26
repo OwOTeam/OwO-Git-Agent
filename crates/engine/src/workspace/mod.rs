@@ -138,7 +138,7 @@ pub use visits::{Stopped, VisitsChange, VisitsView};
 pub use wiki::{WikiPlace, WikiView};
 pub use work::{ActorView, ChangedPath, Lately, NamedCommit, WorkPage, WorkView};
 
-pub use crate::transfer::{Large, Load, Outcome as TransferOutcome, Peer};
+pub use crate::transfer::{Item as TransferItem, Large, Load, Outcome as TransferOutcome, Peer};
 
 use crate::error::{EngineError, Result};
 use crate::git::Git;

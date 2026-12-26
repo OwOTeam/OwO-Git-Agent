@@ -9,6 +9,8 @@ use std::os::unix::fs::PermissionsExt;
 use common::TestRepo;
 use common::submodules::{PLACE, World, as_shown, declare, note, world};
 use owo_git_domain::submodule::{Standing, read_address, resolve};
+use owo_git_domain::transfer::Kind;
+use owo_git_engine::workspace::TransferOutcome;
 
 #[tokio::test]
 async fn an_empty_folder_is_downloaded_after_the_address_was_seen() {
@@ -238,6 +240,15 @@ async fn one_that_fails_does_not_stop_the_others() {
         .map(|one| (one.path.as_str(), one.error.is_none()))
         .collect();
     assert_eq!(ok, [("gone", false), (PLACE, true), ("shut/lib", false)]);
+    let transfer = world.workspace.transfers().pop().unwrap();
+    assert_eq!(transfer.kind, Kind::Submodule);
+    let item = transfer.item.unwrap();
+    assert_eq!((item.number, item.count), (3, 3));
+    assert!(!transfer.can_stop);
+    let end = transfer.end.unwrap();
+    assert_eq!(end.outcome, TransferOutcome::Failed);
+    assert_eq!(end.error, done[0].error);
+    assert_eq!(end.updated, 1);
     assert_eq!(world.inside().read("icon.txt"), "version 2\n");
 }
 

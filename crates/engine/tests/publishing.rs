@@ -5,9 +5,10 @@ mod common;
 
 use common::TestRepo;
 use common::hub::{FakeHub, answer, not_found, open};
+use owo_git_domain::transfer::Kind;
 use owo_git_engine::git::PushMode;
 use owo_git_engine::github::NewRepository;
-use owo_git_engine::workspace::NewRemote;
+use owo_git_engine::workspace::{NewRemote, TransferOutcome};
 use serde_json::json;
 
 fn new_remote(owner: &str, name: &str) -> NewRemote {
@@ -65,6 +66,9 @@ async fn a_new_repository_gets_the_commits() {
     assert!(done.pushed && done.error.is_none(), "{done:?}");
     assert_eq!(done.url, "https://github.com/club/demo");
     assert_eq!(repo.git(&["rev-parse", "origin/main"]), repo.head());
+    let transfer = workspace.transfers().pop().unwrap();
+    assert_eq!(transfer.kind, Kind::Publish);
+    assert_eq!(transfer.end.unwrap().outcome, TransferOutcome::Done);
     let sent = &hub.asked("POST /orgs/club/repos")[1];
     assert!(sent.contains("\"private\":true"), "{sent}");
 
@@ -97,6 +101,9 @@ async fn a_failed_push_does_not_hide_the_new_repository() {
     let done = done.unwrap();
     assert!(!done.pushed);
     assert_eq!(done.error, Some("git_remote_missing"));
+    let transfer = workspace.transfers().pop().unwrap();
+    assert_eq!(transfer.kind, Kind::Publish);
+    assert_eq!(transfer.end.unwrap().error, done.error);
 }
 
 #[tokio::test]
@@ -127,4 +134,10 @@ async fn a_new_repository_can_stay_empty() {
         .await
         .unwrap();
     assert!(on_github().contains(&repo.head()));
+    assert!(
+        workspace
+            .transfers()
+            .iter()
+            .all(|transfer| transfer.kind != Kind::Publish)
+    );
 }

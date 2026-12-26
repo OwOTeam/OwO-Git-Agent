@@ -72,6 +72,7 @@ impl Workspace {
         let kind = match plan {
             Plan::Pull => Kind::Pull,
             Plan::Push { .. } => Kind::Push,
+            Plan::PushTags { .. } => Kind::Tag,
             _ => return self.look_ahead(id, plan, None).await,
         };
         let underway = self.transfers.begin(id, kind, true);

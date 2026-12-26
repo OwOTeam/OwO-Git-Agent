@@ -97,6 +97,45 @@ fn either_stops_or_settles() {
 }
 
 #[test]
+fn submodule_updates_keep_their_position_and_cannot_be_stopped() {
+    let transfer = Transfer::new(Kind::Submodule);
+    assert!(!transfer.stop());
+    transfer.updating(Item {
+        number: 1,
+        count: 5,
+    });
+    transfer.hear(receiving(300));
+    transfer.is_updated();
+    let second = Item {
+        number: 2,
+        count: 5,
+    };
+    transfer.updating(second);
+    let state = transfer.state();
+    assert_eq!(state.item, Some(second));
+    assert_eq!(state.step, Step::Files);
+    assert_eq!(state.progress, None);
+    assert_eq!(state.bytes(), Some(300));
+    transfer.hear(receiving(100));
+    assert_eq!(transfer.state().bytes(), Some(400));
+    assert!(!transfer.can_stop());
+    assert!(!transfer.stop());
+    transfer.finish(&Err(EngineError::code("git_network")));
+    assert_eq!(transfer.state().end.unwrap().updated, 1);
+}
+
+#[test]
+fn a_second_tag_batch_starts_without_delivery_information_from_the_first() {
+    let transfer = Transfer::new(Kind::Tag);
+    transfer.meets(peer(1));
+    transfer.all_sent();
+    assert_eq!(transfer.state().step, Step::Server);
+    assert_eq!(transfer.handed(), Handed::All);
+    transfer.meets(peer(2));
+    assert_eq!(transfer.handed(), Handed::Nothing);
+}
+
+#[test]
 fn says_how_it_ended() {
     let failed = |code| Err(EngineError::code(code));
     for (result, arrived, outcome) in [

@@ -140,6 +140,24 @@ fn knows_the_step() {
     assert_eq!(large.step(Kind::Push), Some(Step::Hook));
 }
 
+#[test]
+fn assigns_new_entry_points_to_the_existing_transfer_steps() {
+    let remote = progress("remote: Counting objects:   3% (2/65)", true);
+    let lfs = progress("Uploading LFS objects:   0% (0/1), 5.0 MB | 1.0 MB/s", true);
+    let received = progress(
+        "Receiving objects:  12% (3/25), 2.00 MiB | 1.00 MiB/s",
+        true,
+    );
+    for kind in [Kind::Publish, Kind::Tag] {
+        assert_eq!(remote.step(kind), Some(Step::Server));
+        assert_eq!(lfs.step(kind), Some(Step::Hook));
+    }
+    for kind in [Kind::Wiki, Kind::Submodule] {
+        assert_eq!(remote.step(kind), Some(Step::Packing));
+        assert_eq!(received.step(kind), Some(Step::Downloading));
+    }
+}
+
 /// What explains a failure must stay.
 #[test]
 fn leaves_everything_else_alone() {

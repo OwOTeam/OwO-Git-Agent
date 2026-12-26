@@ -1,6 +1,7 @@
 /* How far fetching, pulling and pushing is: the card among the messages, and the ring on the button.
    The box itself is that of a message in each interface. */
 .transfer.transfer { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 16px 16px; font-variant-numeric: tabular-nums; }
+.transfer--in-window { border: 1px solid var(--p-line); border-radius: var(--p-radius); }
 .transfer.transfer > * { margin: 0; padding: 0; }
 .transfer p { margin: 0; overflow-wrap: anywhere; }
 .transfer small { font-size: var(--p-small); }

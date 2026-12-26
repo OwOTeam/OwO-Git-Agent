@@ -10,6 +10,8 @@ import { useProjectSigning } from './signing';
 import { useRehearsed } from './rehearsed';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell, type Question } from './shell';
+import { useWatched, type Carried } from './transfers';
+import { useTransferWords } from './transferWords';
 import { useFamily } from './trees';
 
 /** Which remote the tags of a project are compared with, if somebody chose one. */
@@ -22,8 +24,9 @@ export function usePushTags(project: Project, remote?: string) {
   const signing = useProjectSigning(project);
   const check = useSecretCheck();
   const rehearse = useRehearsed(project);
+  const watched = useWatched();
   const one = useOneOrMany();
-  return async (names: string[], about?: Partial<Question>): Promise<boolean> => {
+  return async (names: string[], about?: Partial<Question>): Promise<Carried | false> => {
     const accepted = await check(project, { before: 'push_tags', names, remote });
     if (!accepted) return false;
     const act = async (headers: Record<string, string>): Promise<boolean> => {
@@ -48,7 +51,7 @@ export function usePushTags(project: Project, remote?: string) {
       if (agreed) await send(true);
       return agreed;
     };
-    const done = await rehearse({
+    const { result: done, last } = await watched(project, 'tag', () => rehearse({
       plan: { does: 'push_tags', names, remote },
       question: {
         title: one(names, 'tag.push_title', 'tag.push_many'),
@@ -59,8 +62,8 @@ export function usePushTags(project: Project, remote?: string) {
       },
       nothing: one(names, 'tag.push_nothing', 'tag.push_nothing_many'),
       act,
-    });
-    return done?.result ?? false;
+    }));
+    return done?.result ? { last } : false;
   };
 }
 
@@ -151,10 +154,13 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     });
   const remote = server.data?.remote ?? undefined;
   const send = usePushTags(project, remote);
+  const transferWords = useTransferWords();
   const push = async (names: string[]) => {
-    if (!(await send(names))) return false;
+    const done = await send(names);
+    if (!done) return false;
     await server.reload();
-    notify({ tone: 'ok', title: one(names, 'tag.pushed', 'tag.pushed_many') });
+    const arrived = done.last?.end?.outcome === 'arrived' && transferWords.success(done.last, project.name);
+    notify(arrived || { tone: 'ok', title: one(names, 'tag.pushed', 'tag.pushed_many') });
     return true;
   };
   const bring = async (names: string[]) => {

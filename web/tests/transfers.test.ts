@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Transfer } from '../src/api/transfers';
-import { atMost, isLate, isWorthShowing, reached, segmentAt, sortOf, takesLong, timeLeft, wasCut } from '../src/lib/transfers';
+import { translate } from '../src/i18n';
+import { atMost, hasSyncButton, isLate, isWorthShowing, reached, segmentAt, segmentsOf, sortOf, takesLong, timeLeft, wasCut } from '../src/lib/transfers';
 
 const push: Transfer = {
   id: 1,
@@ -74,4 +75,22 @@ test('two operations of one project are told apart', () => {
   const trial: Transfer = { ...push, id: 2, rehearsal: true };
   expect(sortOf(push)).toBe(sortOf(trial));
   expect(sortOf(push)).not.toBe(sortOf({ ...push, kind: 'fetch' }));
+});
+
+test('new entries reuse the upload and download segments with distinct results', () => {
+  const kinds = ['publish', 'tag', 'wiki', 'submodule'] as const;
+  expect(kinds.map(segmentsOf)).toEqual([
+    segmentsOf('push'), segmentsOf('push'), segmentsOf('fetch'), segmentsOf('fetch'),
+  ]);
+  expect(kinds.map(hasSyncButton)).toEqual([false, false, false, false]);
+  expect(new Set(['push' as const, ...kinds].map((kind) => sortOf({ ...push, kind }))).size).toBe(5);
+  expect(segmentAt({ ...push, kind: 'tag', step: 'checking' })).toBe(0);
+  expect(segmentAt({ ...push, kind: 'submodule', step: 'files', item: { number: 2, count: 5 } })).toBe(3);
+});
+
+test('the submodule position is one-based in each language', () => {
+  const place = { number: 2, all: 5 };
+  expect(translate('zh-CN', 'transfer.submodule_number', place)).toBe('第 2 个，共 5 个');
+  expect(translate('en', 'transfer.submodule_number', place)).toBe('Submodule 2 of 5');
+  expect(translate('de', 'transfer.submodule_number', place)).toBe('Submodul 2 von 5');
 });

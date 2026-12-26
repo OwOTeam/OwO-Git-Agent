@@ -8,6 +8,8 @@ import { sameContent, useResource } from '../lib/useResource';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 import { useSigning } from './signing';
+import { useTransfers } from './transfers';
+import { useTransferWords } from './transferWords';
 
 export const HUB_SECTIONS = ['home', 'runs', 'pulls', 'issues', 'releases', 'rules'] as const;
 export type HubSection = (typeof HUB_SECTIONS)[number];
@@ -101,6 +103,8 @@ export function usePublish(project: Project, onDone: () => Promise<void>) {
   const { t, explain } = useI18n();
   const { confirm, notify } = useShell();
   const check = useSecretCheck();
+  const { watch } = useTransfers();
+  const words = useTransferWords();
   const { busy, run } = useAction();
   const owners = useResource(project.id, () => api.get<Owner[]>('/github/owners'));
   const [draft, setDraft] = useState({
@@ -134,15 +138,22 @@ export function usePublish(project: Project, onDone: () => Promise<void>) {
         const accepted = push ? await check(project, { before: 'push' }) : [];
         if (!accepted) return;
         const body = { ...draft, owner, name, push, accepted };
-        const done = await api.post<Published>(`/projects/${project.id}/github`, body);
+        const create = () => api.post<Published>(`/projects/${project.id}/github`, body);
+        const { result: done, last, error } = push
+          ? await watch(project.id, 'publish', create)
+          : { result: await create(), last: undefined, error: undefined };
+        if (!done) throw error;
         await onDone();
         announce(project.id);
         announceHosting();
-        const outcome = done.error ? 'created_not_pushed' : push ? 'created' : 'created_only';
+        const trouble = done.error && last ? words.trouble(last, project.name, {}) : null;
+        const outcome = done.error ? 'created_not_pushed' : done.pushed ? 'created' : 'created_only';
         notify({
-          tone: done.error ? 'attention' : 'ok',
-          title: t(`hub.${outcome}`, { name: `${owner}/${name}` }),
-          detail: done.error ? [explain({ code: done.error, detail: done.detail } as never), done.detail].join('\n') : undefined,
+          ...trouble,
+          tone: trouble?.tone ?? (done.error ? 'attention' : 'ok'),
+          title: t(done.error === 'push_unconfirmed' ? 'transfer.publish_unknown' : `hub.${outcome}`, { name: `${owner}/${name}` }),
+          text: trouble?.text ?? (last?.end?.outcome === 'arrived' ? words.success(last, project.name)?.text : undefined),
+          detail: done.error && !trouble ? [explain({ code: done.error, detail: done.detail } as never), done.detail].join('\n') : trouble?.detail,
         });
       });
     },

@@ -13,15 +13,24 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Transfer } from '../../api/transfers';
 import { useI18n } from '../../i18n';
 import { useTopWindow } from '../../lib/windows';
-import { isLate, partOf, reached, segmentAt } from '../../lib/transfers';
+import { hasSyncButton, isLate, partOf, reached, segmentAt } from '../../lib/transfers';
 import type { Notice } from '../../logic/shell';
 import { useTransfers } from '../../logic/transfers';
 import { useTransferWords } from '../../logic/transferWords';
 import { useKit } from '../../parts/kit';
 import { Ring } from '../../parts/Ring';
+import { Unfold } from '../../parts/Unfold';
 import './transfer.css';
 
-const ICONS = { push: ArrowUpFromLine, pull: ArrowDownToLine, fetch: RefreshCw } as const;
+const ICONS: Record<Transfer['kind'], LucideIcon> = {
+  push: ArrowUpFromLine,
+  publish: ArrowUpFromLine,
+  tag: ArrowUpFromLine,
+  pull: ArrowDownToLine,
+  wiki: ArrowDownToLine,
+  fetch: RefreshCw,
+  submodule: RefreshCw,
+};
 
 interface Looks {
   /** The box, as for messages. */
@@ -51,7 +60,25 @@ export function useWithCard(notices: Notice[], draw: (notice: Notice) => ReactNo
   ];
 }
 
-function TransferCard({ shown, className, picture }: Looks & { shown: Transfer[] }) {
+/** Shows the card inside a window that stays open while the operation runs. */
+export function WindowTransfer({ project, kind, busy }: { project: string; kind: Transfer['kind']; busy: boolean }) {
+  const { current } = useTransfers();
+  const one = busy && current.findLast((entry) => entry.project === project && entry.kind === kind);
+  return (
+    <Unfold>
+      {one && (
+        <TransferCard
+          shown={[one]}
+          className="transfer--in-window"
+          picture={(Icon) => <span className="transfer__picture"><Icon size={18} aria-hidden /></span>}
+          inWindow
+        />
+      )}
+    </Unfold>
+  );
+}
+
+function TransferCard({ shown, className, picture, inWindow = false }: Looks & { shown: Transfer[]; inWindow?: boolean }) {
   const { t } = useI18n();
   const { IconButton } = useKit();
   const { chosen, choose, called, takeCall, setLook, nameOf } = useTransfers();
@@ -59,8 +86,8 @@ function TransferCard({ shown, className, picture }: Looks & { shown: Transfer[]
   const box = useRef<HTMLElement>(null);
   // Only if somebody has opened it with a button: it must not take the focus by itself.
   useEffect(() => {
-    if (takeCall()) box.current?.querySelector<HTMLElement>('button')?.focus();
-  }, [called, takeCall]);
+    if (!inWindow && takeCall()) box.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [called, inWindow, takeCall]);
 
   const several = shown.length > 1;
   const one = several ? shown.find(({ id }) => id === chosen) : shown[0];
@@ -79,11 +106,14 @@ function TransferCard({ shown, className, picture }: Looks & { shown: Transfer[]
           <p>{one ? words.title(one) : t('transfer.many', { count: shown.length })}</p>
           <p>{one ? words.about(one, nameOf(one.project)) : t('transfer.many_text')}</p>
         </div>
-        <div className="transfer__tools">
-          {several && one && <IconButton icon={ChevronLeft} label={t('transfer.back')} onClick={() => choose(null)} />}
-          <IconButton icon={Minus} label={t('transfer.small')} onClick={() => put('small')} />
-          <IconButton icon={X} label={t('transfer.hide')} onClick={() => put('closed')} />
-        </div>
+        {!inWindow && (
+          <div className="transfer__tools">
+            {several && one && <IconButton icon={ChevronLeft} label={t('transfer.back')} onClick={() => choose(null)} />}
+            {(one ? hasSyncButton(one.kind) : shown.every(({ kind }) => hasSyncButton(kind))) &&
+              <IconButton icon={Minus} label={t('transfer.small')} onClick={() => put('small')} />}
+            <IconButton icon={X} label={t('transfer.hide')} onClick={() => put('closed')} />
+          </div>
+        )}
       </div>
       {/* Read aloud when it changes. The numbers would never stop. */}
       <p className="visually-hidden sr" role="status">
@@ -105,6 +135,7 @@ function Details({ one }: { one: Transfer }) {
   const largest = words.largest(one);
   const load = words.load(one);
   const hint = words.hint(one);
+  const showStop = one.can_stop || one.stopping || hasSyncButton(one.kind);
   return (
     <>
       <ol className="transfer__steps">
@@ -137,24 +168,25 @@ function Details({ one }: { one: Transfer }) {
       )}
       <div className="transfer__foot">
         <small>{hint}</small>
-        <Button
-          kind={late ? 'caution' : undefined}
-          busy={busy || one.stopping}
-          disabled={!one.can_stop}
-          onClick={() => {
-            setBusy(true);
-            void stop(one).finally(() => setBusy(false));
-          }}
-        >
-          {words.stop(one)}
-        </Button>
+        {showStop && (
+          <Button
+            kind={late || !hasSyncButton(one.kind) ? 'caution' : undefined}
+            busy={busy || one.stopping}
+            disabled={!one.can_stop}
+            onClick={() => {
+              setBusy(true);
+              void stop(one).finally(() => setBusy(false));
+            }}
+          >
+            {words.stop(one)}
+          </Button>
+        )}
       </div>
     </>
   );
 }
 
 function Several({ shown, onChoose }: { shown: Transfer[]; onChoose: (id: number) => void }) {
-  const { t } = useI18n();
   const { nameOf } = useTransfers();
   const words = useTransferWords();
   /** Two of one project look the same without that. */
@@ -167,7 +199,7 @@ function Several({ shown, onChoose }: { shown: Transfer[]; onChoose: (id: number
             <Ring {...reached(one)} />
             <span>
               <b>{nameOf(one.project)}</b>
-              <small>{twice(one) ? `${t(`sync.${one.kind}`)} · ${words.title(one)}` : words.title(one)}</small>
+              <small>{twice(one) ? `${words.operation(one)} · ${words.title(one)}` : words.title(one)}</small>
             </span>
             <small className="transfer__amount">
               {words.figures(one).map((line) => (

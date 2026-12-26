@@ -1,4 +1,4 @@
-import type { TransferKind } from '../api/transfers';
+import type { SyncKind } from '../api/transfers';
 import type { Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { reached, type Reached } from '../lib/transfers';
@@ -8,7 +8,7 @@ import { useTransferWords } from './transferWords';
 interface Actions {
   data: Status | undefined;
   busy: string | null;
-  run: Record<TransferKind, () => void>;
+  run: Record<SyncKind, () => void>;
 }
 
 export interface SyncButton {
@@ -23,11 +23,11 @@ export interface SyncButton {
 }
 
 /** The buttons for fetching, pulling and pushing, in both interfaces. */
-export function useSyncButtons(project: Project, { data, busy, run }: Actions): Record<TransferKind, SyncButton> {
+export function useSyncButtons(project: Project, { data, busy, run }: Actions): Record<SyncKind, SyncButton> {
   const { t } = useI18n();
   const words = useTransferWords();
   const { current, look, open } = useTransfers();
-  const button = (kind: TransferKind, count = 0): SyncButton => {
+  const button = (kind: SyncKind, count = 0): SyncButton => {
     const name = t(`sync.${kind}`);
     // Two of them can go on at once, for example if all projects are being fetched.
     const going = current.findLast((one) => one.project === project.id && one.kind === kind);

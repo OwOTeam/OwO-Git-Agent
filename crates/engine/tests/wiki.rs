@@ -5,8 +5,9 @@
 mod common;
 
 use common::TestRepo;
+use owo_git_domain::transfer::Kind;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{WikiPlace, WikiView, Workspace};
+use owo_git_engine::workspace::{TransferOutcome, WikiPlace, WikiView, Workspace};
 use tempfile::TempDir;
 
 struct World {
@@ -181,6 +182,9 @@ async fn the_wiki_of_github_goes_back_and_forth() {
     web.git(&["clone", "-q", "--bare", ".", bare.to_str().unwrap()]);
     web.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
     workspace.sync_wiki(id, &[], None).await.unwrap();
+    let transfer = workspace.transfers().pop().unwrap();
+    assert_eq!(transfer.kind, Kind::Wiki);
+    assert_eq!(transfer.end.unwrap().outcome, TransferOutcome::Done);
     let view = world.view(THERE).await;
     assert!(view.here && view.on_github);
     assert_eq!(paths(&view), ["Home.md"]);

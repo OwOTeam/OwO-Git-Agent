@@ -114,7 +114,7 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
       const first = !known.current.has(one.id);
       known.current.add(one.id);
       // A new operation is shown again, but not the second half of one that was just made small.
-      if (first && isRunning(one) && (one.rehearsal || one.kind === 'fetch')) {
+      if (first && isRunning(one) && (one.rehearsal || !['pull', 'push', 'tag'].includes(one.kind))) {
         setLooks((old) => without(old, [sortOf(one)]));
       }
       if (!one.end || one.rehearsal || told.includes(one.id)) continue;

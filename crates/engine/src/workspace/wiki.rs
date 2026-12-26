@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use owo_git_domain::advice::Strategy;
+use owo_git_domain::transfer::Kind;
 use owo_git_domain::wiki::{PageKind, WikiPage, page, page_path, wiki_folders};
 use serde::{Deserialize, Serialize};
 use tokio::sync::OwnedMutexGuard;
@@ -11,6 +12,7 @@ use tokio::sync::OwnedMutexGuard;
 use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::{ConfigScope, Git, Integration, OperationStep, Place, PushMode};
+use crate::transfer::Peer;
 
 /// GitHub itself shows no more than 5000 files.
 const MOST_FILES: usize = 5000;
@@ -191,14 +193,27 @@ impl Workspace {
         let _guard = self.lock_changes(&shelf.key).await;
         let git = &shelf.git;
         if !git.path().join(".git").exists() {
-            let url = self.wiki_url(id).await?;
-            git.clone_from(&url)
-                .await
-                .map_err(|error| match error.code {
-                    "git_remote_missing" => EngineError::new("wiki_missing", error.detail),
-                    _ => error,
-                })?;
-            return same_author(&self.git(id)?, git).await;
+            let underway = self.transfers.begin(id, Kind::Wiki, false);
+            let transfer = underway.handle();
+            transfer.meets(Peer {
+                name: "origin".to_owned(),
+                github: true,
+                number: 1,
+                count: 1,
+            });
+            let result = async {
+                let url = self.wiki_url(id).await?;
+                let git = git.clone().reporting_to(transfer);
+                git.clone_from(&url)
+                    .await
+                    .map_err(|error| match error.code {
+                        "git_remote_missing" => EngineError::new("wiki_missing", error.detail),
+                        _ => error,
+                    })?;
+                same_author(&self.git(id)?, &git).await
+            }
+            .await;
+            return underway.finish(result);
         }
         git.is_still(seen).await?;
         if seen.is_none() {

@@ -1,4 +1,4 @@
-import type { Transfer, TransferKind } from '../api/transfers';
+import type { SyncKind, Transfer, TransferKind } from '../api/transfers';
 
 /** Shorter ones come and go before anybody can read them. */
 export const WORTH_SHOWING = 1;
@@ -15,7 +15,12 @@ const FETCH: Segment[] = ['connect', 'pack', 'download', 'finish'];
 /** The same for the trial and for what follows it. A project can also fetch while it pushes. */
 export const sortOf = ({ kind, project }: Pick<Transfer, 'kind' | 'project'>) => `${kind} ${project}`;
 
-export const segmentsOf = (kind: TransferKind) => (kind === 'push' ? PUSH : FETCH);
+export const uploads = (kind: TransferKind) => kind === 'push' || kind === 'publish' || kind === 'tag';
+
+export const hasSyncButton = (kind: TransferKind): kind is SyncKind =>
+  kind === 'fetch' || kind === 'pull' || kind === 'push';
+
+export const segmentsOf = (kind: TransferKind) => (uploads(kind) ? PUSH : FETCH);
 
 /** Which of the four is under way. */
 export function segmentAt({ kind, step }: Transfer): number {
@@ -24,7 +29,7 @@ export function segmentAt({ kind, step }: Transfer): number {
   if (step === 'server' || step === 'asking' || step === 'finishing' || step === 'files') return 3;
   // What comes before a push comes after the download of a pull.
   const local = step === 'rehearsing' || step === 'checking' || step === 'saving';
-  return kind !== 'push' && local ? 3 : 0;
+  return !uploads(kind) && local ? 3 : 0;
 }
 
 /** How much of it is done, from 0 to 1. Git does not always say how much there is. */

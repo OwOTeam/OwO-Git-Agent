@@ -14,6 +14,7 @@ import { usePush } from './push';
 import { useRehearsed } from './rehearsed';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
+import { useWatched } from './transfers';
 
 const PLACE_KEY = 'owo-wiki-place:';
 
@@ -26,6 +27,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
   const check = useSecretCheck();
   const rehearse = useRehearsed(project);
   const push = usePush(project);
+  const watched = useWatched();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/wiki`;
   const [place, setPlace] = useState<WikiPlace>(() =>
@@ -92,7 +94,11 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     const send = (headers?: Record<string, string>) => api.post(`${base}/sync`, { accepted }, headers);
     try {
       // Getting it for the first time changes nothing the user has.
-      if (committed || !data?.here) {
+      if (!data?.here && !committed) {
+        await watched(project, 'wiki', () => send());
+        return true;
+      }
+      if (committed) {
         await send();
         return true;
       }

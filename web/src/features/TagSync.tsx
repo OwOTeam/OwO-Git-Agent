@@ -9,6 +9,7 @@ import { useTools } from '../logic/tools';
 import { useKit } from '../parts/kit';
 import { Labels } from '../parts/Labels';
 import { SignatureMark } from './SignatureMark';
+import { WindowTransfer } from './transfer/TransferCard';
 import './tagSync.css';
 
 const LOOKS = {
@@ -188,6 +189,7 @@ function SyncWindow({ state, onClose }: { state: Tags; onClose: () => void }) {
         </>
       }
     >
+      <WindowTransfer project={state.project.id} kind="tag" busy={state.busy === 'sync'} />
       {list(t('tag.to_push'), t('tag.to_push_text'), here)}
       {list(t('tag.to_fetch'), t('tag.to_fetch_text'), there)}
       {different.length > 0 && (

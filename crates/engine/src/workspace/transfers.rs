@@ -1,4 +1,4 @@
-//! What is being fetched, pulled and pushed right now. It is only kept in
+//! Transfers the user has asked for. They are only kept in
 //! memory, so that a window opened later sees it, too, and can stop it.
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
-use crate::transfer::{Load, Outcome, Peer, Transfer};
+use crate::transfer::{Item, Load, Outcome, Peer, Transfer};
 
 /// Long enough for a window that was closed and is opened again.
 const KEPT: Duration = Duration::from_secs(60);
@@ -62,6 +62,8 @@ pub struct TransferView {
     /// long to find out.
     pub load: Option<Load>,
     pub remote: Option<Peer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<Item>,
     pub running: u64,
     /// Since the last sign of life.
     pub silent: u64,
@@ -80,7 +82,7 @@ pub struct EndView {
     pub detail: String,
     /// Only from or to the remote at which it ended early.
     pub bytes: Option<u64>,
-    /// Remotes from which everything has come. That stays.
+    /// Fetch remotes, tag batches, or submodules that finished successfully.
     pub updated: usize,
 }
 
@@ -187,6 +189,7 @@ fn view(entry: &Entry) -> TransferView {
         stopping: transfer.is_stopping() && state.end.is_none(),
         load: state.load,
         remote: state.peer,
+        item: state.item,
         end: state.end.map(|end| EndView {
             outcome: end.outcome,
             ago: end.at.elapsed().as_secs(),
