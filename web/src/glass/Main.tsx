@@ -1,5 +1,5 @@
 import { FolderGit2, FolderPlus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { Workspace } from '../logic/Root';
 import { useGuide } from '../logic/guide';
@@ -59,8 +59,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
   /** What is known about a project is known about its further folders. */
   const home = project && family.home(project);
 
-  // The sidebar makes room by itself when the window gets narrow.
-  useEffect(() => {
+  // The sidebar makes room by itself when the window gets narrow. Before the
+  // next picture: it would cover the page for a moment, and the focus be lost.
+  useLayoutEffect(() => {
     if (narrow) setSide(false);
   }, [narrow]);
   const covers = side && narrow;
