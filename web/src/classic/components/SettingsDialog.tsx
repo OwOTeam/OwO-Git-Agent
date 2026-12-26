@@ -10,6 +10,7 @@ import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
+import { McpSettings } from '../../features/mcp/McpSettings';
 import { Folders } from '../../features/Folders';
 import { GuideSettings } from '../../features/guide/GuideSettings';
 import { QueueSettings } from '../../features/queue/QueueSettings';
@@ -51,6 +52,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
         {section === 'usage' && <UsageSettings />}
         {section === 'signing' && <SigningSettings />}
         {section === 'skills' && <SkillsSettings />}
+        {section === 'mcp' && <McpSettings />}
         {section === 'board' && <TalkSourceSettings />}
         {section === 'about' && <About />}
       </div>

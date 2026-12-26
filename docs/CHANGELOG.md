@@ -33,6 +33,10 @@
 - Settings → General lets you go on where you stopped, start again, or watch a single part. The tour of the window is optional.
 - Fixed: projects that were just added in the introduction are no longer offered again, and Enter no longer closes it after a change of the interface.
 
+### 变化
+
+- MCP 服务器有了自己的一页：“设置 → MCP”。原来的清单、开关、密钥和许可都不变；“AI 服务”里留了一行，点“打开”就到。
+
 ## [1.0.0] - 2026-12-27
 
 代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。

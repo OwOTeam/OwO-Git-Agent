@@ -10,10 +10,10 @@ import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { PickField } from '../../parts/PickField';
 import { HookCard } from '../follow/HookCard';
+import { ServersLine } from '../mcp/ServersLine';
 import { ProviderKeys } from '../ProviderKeys';
 import { VisitsCard } from '../visits/VisitsCard';
 import { Subscriptions } from './Subscriptions';
-import { ToolServers } from './ToolServers';
 import '../usage/usage.css';
 
 /** In the settings: who does the work, and with which account. */
@@ -60,7 +60,7 @@ export function AiServices() {
       <Rehearsing />
       <Subscriptions onAccount={providers.reload} />
       <Keys all={keyed} shown={ready.filter((item) => !item.plan && (item.key_place || !item.needs_key || isUsed(item)))} state={state} />
-      <ToolServers />
+      <ServersLine />
       <VisitsCard />
       <HookCard />
     </>

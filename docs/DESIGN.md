@@ -106,7 +106,7 @@
 | FR-74 | 订阅账号的额度、提醒和用量；设置里把订阅和 API 密钥分开 | `domain/plan.rs`、`workspace/plans.rs`、`logic/plans.tsx`、`features/services`、`features/usage/Plans` | `plan.rs`、`tasks.rs`、`tasks.spec` |
 | FR-75 | 智能体的 Git 操作先预演：动画对比执行前后，由用户决定；每种操作一个开关，另有总开关 | `domain/git_command.rs`、`domain/rehearsal.rs`、`git/rehearse`、`tasks/wishes.rs`、`app/guard.rs`、`features/rehearsal`、`lib/flip.ts` | `git_command`、`rehearsal`、`rehearse.rs`、`rehearsal.spec` |
 | FR-76 | “问 AI”自己查文件、代码、历史和 CI；提议的 Git 操作先预演，同意后才执行；回答附上查过什么 | `ai/tools.rs`、`workspace/chats`、`domain/proposal.rs`、`features/chats/Looked`、`features/chats/Progress` | `asking.rs`、`proposal.rs`、`helpers.spec` |
-| FR-77 | “问 AI”使用用户添加的 MCP 服务器，每个工具第一次用时询问 | `engine/mcp`、`workspace/servers.rs`、`features/services/ToolServers` | `asking.rs`、`helpers.spec` |
+| FR-77 | “问 AI”使用用户添加的 MCP 服务器，每个工具第一次用时询问 | `engine/mcp`、`workspace/servers.rs`、`features/mcp/ToolServers` | `asking_servers.rs`、`helpers.spec` |
 | FR-78 | 选中几行让 AI 改，对比之后再用 | `domain/rewriting.rs`、`workspace/rewrite.rs`、`features/Rewrite` | `rewriting.rs`、`models.rs`、`helpers.spec` |
 | FR-79 | 用 ChatGPT 账号登录，使用订阅额度；Codex 登录同一个账号时显示还剩多少 | `engine/chatgpt`、`workspace/chatgpt.rs`、`features/services/ChatGptAccount` | `chatgpt.rs`、`helpers.spec` |
 | FR-80 | 从失败的 CI、Issue 和看板卡片直接交给智能体；做完后运行检查，没通过就退回再改 | `logic/handover.ts`、`workspace/tasks/check.rs` | `tasks.rs`、`helpers.spec` |
@@ -171,6 +171,7 @@
 | FR-162 | 给本程序加星：“关于”页一个按钮，登录后点一下就行；没登录时请用户去 GitHub 加星，并给出捐赠链接；用过一阵后自己问一次 | `github/star.rs`、`workspace/github.rs`、`logic/star.ts`、`lib/deeds.ts`、`features/about/Star.tsx` | `star.rs`（模拟 GitHub）、`deeds.test`、`star.spec` |
 | FR-165 | 社区版：每次打开时提示只能用于个人学习和研究、不可商用；名称处处带 (Community) | `logic/opening.ts`、`features/guide/Opening.tsx`、`lib/version.ts`、`install/mod.rs`、`desktop/src/name.ts` | `looking.test`、`opening.spec`、`no-consoles.ps1` |
 | FR-168 | 自动播放的引导：基础 7 章不超过 90 秒，进阶的自己挑；能暂停、手动、跳过、接着看，设置里能单看一章 | `lib/film.ts`、`lib/watched.ts`、`logic/film.ts`、`logic/chapters.ts`、`features/guide/film` | `film.test`、`film.spec` |
+| FR-166 | MCP 服务器单独一页，“AI 服务”里留一行 | `features/mcp`、`logic/servers.ts` | `helpers.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2086,6 +2087,12 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **存到一半停下**（`rest.rs`、`workspace/board/files.rs`）：第二个文件先写，里面记着它属于哪一份第一个文件（指纹 `first`），并把自己上一次的内容整个留着，只留一次（`before`）。读取时指纹对得上就用新的；对不上、却和 `before` 的对得上，说明第一个文件没写成，用上一次的，等于这次没有保存过。两个都对不上是旧版本写过第一个文件，按卡片编号合起来。
 - **会丢或跟错，并且不提示的**：在当前分支上读到那一行不见了，就当作删掉了，用户加的东西跟着去掉，所以储藏改动、读取一次、再取回来，东西不会回来；同一组里几行同时改了标记又换了先后，按先后猜，可能跟到另一行。
 - 文字也改了的，算另一件事。
+
+### 5.119 MCP 单独一页（FR-166）
+
+- “设置 → MCP”是“问 AI”使用**别人的**工具；反过来，让 Claude Code 和 Codex 使用本程序，仍在“AI 服务”里。两页各有一行指向对方，不放在一起，因为方向相反，容易看错。
+- “AI 服务”里只留个数（`features/mcp/ServersLine.tsx`），清单只有一处。
+- 数据没有搬：仍是 `mcp.json` 和密钥环里的 `mcp:<编号>`。
 
 ### 5.121 自动播放的引导（FR-168）
 

@@ -35,6 +35,8 @@ export function useToolServers() {
   };
 }
 
+export type ToolServersState = ReturnType<typeof useToolServers>;
+
 /** A new server, or one that is changed. */
 export function useServerForm(server: ToolServer | null, onSaved: () => Promise<unknown>) {
   const [id, setId] = useState(server?.id ?? null);

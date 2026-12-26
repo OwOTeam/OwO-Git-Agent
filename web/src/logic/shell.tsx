@@ -44,7 +44,7 @@ export interface Answer {
   option: string;
 }
 
-export const SECTIONS = ['general', 'models', 'usage', 'signing', 'skills', 'board', 'about'] as const;
+export const SECTIONS = ['general', 'models', 'usage', 'signing', 'skills', 'mcp', 'board', 'about'] as const;
 export type SettingsSection = (typeof SECTIONS)[number];
 
 export interface Shell {

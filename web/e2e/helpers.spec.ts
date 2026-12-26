@@ -49,6 +49,11 @@ async function openServices(page: Page) {
   await page.getByRole('tab', { name: 'AI services' }).click();
 }
 
+async function openServers(page: Page) {
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'MCP' }).click();
+}
+
 test('the model looks things up and proposes a command, which is shown first', async ({ page, world, model, ui }) => {
   const repo = await start(page, world);
   await useModel(page, model);
@@ -118,7 +123,11 @@ test('a push says which tags it sends and which it deletes', async ({ page, worl
 test('a server of the user is added, tested, asked about once, and taken back', async ({ page, world, model, ui }) => {
   await start(page, world);
   await useModel(page, model);
+  // Among the AI services there is one line that leads to the page.
   await openServices(page);
+  await expect(page.getByText('None yet. Add them under “MCP”.')).toBeVisible();
+  await page.getByRole('button', { name: 'Open “MCP”' }).click();
+  await expect(page.getByRole('tab', { name: 'MCP' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Add a server' }).click();
   const dialog = page.getByRole('dialog').last();
   await dialog.getByLabel('Name').fill('Weather');
@@ -136,7 +145,10 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   // The knob is round. The sign of a ticked box must not get into it.
   const knob = await page.getByRole('switch', { name: 'Use Weather' }).evaluate((element) => getComputedStyle(element, '::before').height);
   expect(knob).toBe('16px');
-  await check(page, `${ui}-servers`);
+  await checkBoth(page, `${ui}-servers`);
+  await page.getByRole('button', { name: 'Open “AI services”' }).click();
+  await expect(page.getByText('1 server, 1 on. The list is under “MCP”.')).toBeVisible();
+  await checkBoth(page, `${ui}-servers-line`);
   await page.keyboard.press('Escape');
   await page.reload();
 
@@ -153,7 +165,7 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   expect(model.requests.at(-1)).toContain('Berlin: sunny please');
 
   await page.reload();
-  await openServices(page);
+  await openServers(page);
   await page.getByRole('button', { name: 'Set up Weather' }).click();
   await page.getByRole('button', { name: 'Ask about weather.now again' }).click();
   await page.getByRole('dialog').last().getByRole('button', { name: 'Save and test' }).click();
