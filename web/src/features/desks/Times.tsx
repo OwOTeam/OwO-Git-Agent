@@ -42,7 +42,7 @@ export function Times({ rows, state, words }: { rows: TimeDesk[]; state: DesksSt
         ))}
       </ol>
       <div ref={track} className="desk-times__track" style={{ height: HEAD + rows.length * PITCH }}>
-        {width > 0 && <Lanes rows={rows} events={state.view?.events ?? []} range={range} width={width} time={words.time} />}
+        {width > 0 && <Lanes rows={rows} events={state.view?.events ?? []} range={range} width={width} time={words.time} clock={words.clock} />}
         <span className="desk-times__later" style={{ left: `${place * 100}%` }} />
         <span className="desk-times__head" style={{ '--desk-place': place, left: `${place * 100}%` } as CSSProperties}>
           <output>{words.time(at)}</output>
@@ -58,22 +58,26 @@ interface LanesProps {
   range: Span;
   width: number;
   time: (seconds: number) => string;
+  clock: (seconds: number) => string;
 }
 
 /** The picture does not depend on the moment that is shown, so it is not drawn again while times are played. */
 const Lanes = memo(
-  function Lanes({ rows, events, range, width, time }: LanesProps) {
+  function Lanes({ rows, events, range, width, time, clock }: LanesProps) {
     const x = (at: number) => Math.round(placeIn(range, at) * width * 10) / 10;
     const y = (row: number) => HEAD + row * PITCH + PITCH / 2;
     const height = HEAD + rows.length * PITCH;
     const ticks = ticksIn(range, width);
     return (
       <>
-        {ticks.map(({ at, place }) => (
-          <small key={at} style={{ left: `${place * 100}%` }} data-edge={place < 0.04 ? 'start' : place > 0.96 ? 'end' : undefined}>
-            {time(at)}
-          </small>
-        ))}
+        {ticks.map(
+          ({ at, place, says }) =>
+            says && (
+              <small key={at} style={{ left: `${place * 100}%` }} data-edge={place < 0.04 ? 'start' : place > 0.96 ? 'end' : undefined}>
+                {says === 'day' ? time(at) : clock(at)}
+              </small>
+            ),
+        )}
         <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
           {ticks.map(({ at }) => (
             <path key={at} data-of="hour" d={`M${x(at)} ${HEAD - 4}V${height}`} />

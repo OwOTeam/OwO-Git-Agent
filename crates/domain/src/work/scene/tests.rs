@@ -16,6 +16,7 @@ fn record(id: &str, active_at: &str, acts: Vec<Act>) -> Record {
         folder: "/p".to_owned(),
         helps: None,
         open: Some(Open::Busy),
+        since: None,
         answers: BTreeSet::new(),
         log: Arc::new(Log {
             began_at: "2026-12-25T10:00:00Z".to_owned(),
@@ -155,6 +156,31 @@ fn a_helper_runs_as_long_as_its_call() {
     let parent = first.actor.parent.as_ref().unwrap();
     assert_eq!((&parent.actor[..], parent.how), ("talk", How::Helper));
     assert_eq!(target(&of(&scene, "talk").acts[0]), Some("talk:h1"));
+}
+
+#[test]
+fn a_helper_that_was_called_again_ends_with_its_program() {
+    let at = |minute: u8| format!("2026-12-25T10:{minute:02}:00Z");
+    let mut call = started("c1", Some("h1"));
+    (call.end, call.to) = (End::Done, Some(at(5)));
+    let watch = What::ran("Wait", "sleep 900", true);
+    let watch = act("w", &at(8), watch);
+    // Somebody wrote to it, so it worked on after its call.
+    let edit = act("e", &at(9), What::Asked { by: None });
+    let mut helper = record("talk:h1", &at(9), vec![edit, watch]);
+    (helper.helps, helper.open) = (Some("talk".to_owned()), None);
+    let now = seconds(&at(20)).unwrap();
+    let state = |since: Option<String>| {
+        let mut talk = record("talk", &at(19), vec![call.clone()]);
+        talk.since = since.and_then(|since| seconds(&since));
+        let scene = scene(&[helper.clone(), talk], &[], now);
+        let helper = of(&scene, "talk:h1");
+        let watch = helper.acts.iter().find(|act| act.id == "w").unwrap();
+        (helper.actor.presence, watch.end)
+    };
+    assert_eq!(state(None), (Presence::Recent, End::Running));
+    assert_eq!(state(Some(at(1))), (Presence::Recent, End::Running));
+    assert_eq!(state(Some(at(15))), (Presence::Quiet, End::Unclear));
 }
 
 #[test]

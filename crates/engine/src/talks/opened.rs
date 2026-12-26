@@ -45,6 +45,16 @@ impl Opened {
         });
         Some(said.unwrap_or(Open::Unsaid))
     }
+
+    /// When the program began that has it open now, in seconds.
+    pub fn since(&self, talk: &str) -> Option<i64> {
+        let files = self.0.iter().filter(|text| text.contains(talk));
+        let files = files.filter_map(|text| serde_json::from_str::<Value>(text).ok());
+        let own = files.filter(|file| file["sessionId"].as_str() == Some(talk));
+        // Two programs can have the same one open. The older one may still run something.
+        let began = own.filter_map(|file| file["startedAt"].as_i64());
+        began.min().map(|at| at / 1000)
+    }
 }
 
 #[cfg(test)]
@@ -57,7 +67,10 @@ mod tests {
         let sessions = folder.path().join("sessions");
         std::fs::create_dir_all(&sessions).unwrap();
         for (name, text) in [
-            ("1.json", r#"{"sessionId":"a","status":"busy"}"#),
+            (
+                "1.json",
+                r#"{"sessionId":"a","status":"busy","startedAt":1766000000500}"#,
+            ),
             ("2.json", r#"{"sessionId":"b","status":"idle","from":"c"}"#),
             ("3.json", r#"{"sessionId":"d","status":"dreaming"}"#),
             ("4.json", "e and no JSON"),
@@ -75,5 +88,7 @@ mod tests {
         ] {
             assert_eq!(opened.state(talk), state, "{talk}");
         }
+        assert_eq!(opened.since("a"), Some(1_766_000_000));
+        assert_eq!((opened.since("b"), opened.since("c")), (None, None));
     }
 }

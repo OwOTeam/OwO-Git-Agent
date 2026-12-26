@@ -220,6 +220,7 @@ fn joined(mut parts: Vec<Record>) -> Option<Record> {
     }
     log.started = logs.iter().flat_map(|log| log.started.clone()).collect();
     log.full = logs.iter().flat_map(|log| log.full.clone()).collect();
+    log.limits = logs.iter().flat_map(|log| log.limits.clone()).collect();
     log.endings = logs.iter().flat_map(|log| log.endings.clone()).collect();
     log.endings.sort_by(|a, b| a.at.cmp(&b.at));
     log.endings.dedup();

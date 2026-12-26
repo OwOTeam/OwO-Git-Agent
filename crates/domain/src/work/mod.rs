@@ -27,6 +27,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::board::Agent;
+use crate::time::{rfc3339, seconds};
 use category::{Category, categorize};
 use links::Parent;
 use presence::Presence;
@@ -199,6 +200,25 @@ pub fn settle(acts: Vec<Act>, presence: Presence) -> Vec<Act> {
     acts
 }
 
+/// Ends what cannot run any more although nobody wrote it down: a watch whose
+/// time is over, and what began before the agent was started again.
+pub fn end_lost(acts: &mut [Act], since: Option<i64>, limits: &BTreeMap<String, i64>, now: i64) {
+    for act in acts.iter_mut().filter(|act| act.end == End::Running) {
+        let Some(from) = seconds(&act.from) else {
+            continue;
+        };
+        let limit = limits.get(&act.id).map(|limit| from + limit);
+        let limit = limit.filter(|limit| *limit < now);
+        let since = since.filter(|since| from < *since);
+        let (end, at) = match (limit, since) {
+            (Some(limit), since) if since.is_none_or(|since| limit <= since) => (End::Done, limit),
+            (_, Some(since)) => (End::Unclear, since),
+            _ => continue,
+        };
+        (act.end, act.to) = (end, Some(rfc3339(at)));
+    }
+}
+
 impl Act {
     /// Takes over what a second record of the same act knows.
     fn join(&mut self, other: Act) {
@@ -275,5 +295,34 @@ pub(crate) mod tests {
         // It waits for the user, so only what stands apart can still run.
         assert_eq!(ends(Presence::Idle), [End::Unclear, End::Running]);
         assert_eq!(ends(Presence::Quiet), [End::Unclear, End::Unclear]);
+    }
+
+    #[test]
+    fn nothing_outlives_its_limit_or_the_program_that_ran_it() {
+        let began = seconds("2026-12-25T10:00:00Z").unwrap();
+        let lost = |since: Option<i64>, limit: Option<i64>, now: i64| {
+            let mut acts = [ran("1", true)];
+            let limits = limit.map(|limit| ("1".to_owned(), limit));
+            end_lost(
+                &mut acts,
+                since.map(|at| began + at),
+                &limits.into_iter().collect(),
+                began + now,
+            );
+            let [act] = acts;
+            (act.end, act.to)
+        };
+        let at = |text: &str| Some(format!("2026-12-25T10:{text}Z"));
+        assert_eq!(lost(None, None, 90_000), (End::Running, None));
+        // A watch for half an hour.
+        assert_eq!(lost(None, Some(1800), 1800), (End::Running, None));
+        assert_eq!(lost(None, Some(1800), 1801), (End::Done, at("30:00")));
+        // The agent was started again after ten minutes, or before all that.
+        assert_eq!(lost(Some(600), None, 700), (End::Unclear, at("10:00")));
+        assert_eq!(lost(Some(-600), None, 700), (End::Running, None));
+        let both = lost(Some(600), Some(1800), 9000);
+        assert_eq!(both, (End::Unclear, at("10:00")));
+        let both = lost(Some(2400), Some(1800), 9000);
+        assert_eq!(both, (End::Done, at("30:00")));
     }
 }

@@ -106,6 +106,8 @@ pub struct Found {
     pub folder: PathBuf,
     /// `None` if the conversation is closed, or the agent does not tell.
     pub open: Option<Open>,
+    /// When the program was started that has it open, in seconds.
+    pub since: Option<i64>,
     pub log: Arc<Log>,
 }
 
@@ -123,6 +125,7 @@ impl Library {
                 title: String::new(),
                 folder: known.folder,
                 open: None,
+                since: None,
                 log: Arc::default(),
             };
             wanted.push((known.entry, found));
@@ -136,6 +139,7 @@ impl Library {
                 if found.agent == Agent::Claude {
                     let opened = opened.as_ref();
                     found.open = opened.and_then(|opened| opened.state(&found.id));
+                    found.since = opened.and_then(|opened| opened.since(&found.id));
                     all.extend(helpers(&entry.path, &found, &logs));
                 }
                 all.push((entry, found));
@@ -185,6 +189,7 @@ impl Library {
             title: String::new(),
             folder: known.folder,
             open: None,
+            since: None,
             log: Arc::default(),
         };
         let wanted = id.to_owned();
@@ -217,6 +222,7 @@ fn helpers(talk: &Path, of: &Found, logs: &Logs) -> Vec<(Entry, Found)> {
             helps: Some(of.id.clone()),
             title,
             open: None,
+            since: None,
             ..of.clone()
         };
         Some((entry(path, of.agent)?, found))

@@ -71,6 +71,8 @@ pub struct Log {
     pub endings: Vec<Ending>,
     /// Calls that failed because the disk is full.
     pub full: BTreeSet<String>,
+    /// Seconds after which a call in the background is ended in any case.
+    pub limits: BTreeMap<String, i64>,
     pub words: Arc<Words>,
 }
 
@@ -85,6 +87,9 @@ pub struct Record {
     /// The conversation a helper belongs to.
     pub helps: Option<String>,
     pub open: Option<Open>,
+    /// When the program was started that has the conversation open now, in
+    /// seconds. Whatever ran in the background before that ended with the old one.
+    pub since: Option<i64>,
     /// As in [`crate::board::trash::Course`].
     pub answers: BTreeSet<String>,
     pub log: Arc<Log>,

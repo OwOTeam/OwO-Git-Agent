@@ -10,7 +10,8 @@ use super::names::names;
 use super::places::placed;
 use super::presence::{Presence, presence};
 use super::record::{Ending, Log, Record, Words, named_helpers};
-use super::{Act, Actor, End, What, settle};
+use super::{Act, Actor, End, What, end_lost, settle};
+use crate::time::seconds;
 
 /// An actor with everything it did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,15 +60,25 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
         let presence = match &record.helps {
             Some(_) if call.is_some_and(|(end, _)| *end == End::Running) => Presence::Busy,
             // Its conversation says at least whether it can still go on.
-            Some(talk) if is_back => match ties.records.get(&talk[..]).map(|talk| known(talk)) {
-                Some(Presence::Quiet) | None => Presence::Quiet,
-                Some(_) => Presence::Recent,
+            Some(talk) if is_back => match ties.records.get(&talk[..]) {
+                Some(talk) if known(talk) != Presence::Quiet && !outlived(record, talk.since) => {
+                    Presence::Recent
+                }
+                _ => Presence::Quiet,
             },
             Some(_) => Presence::Quiet,
             None => known(record),
         };
         let end = call.map(|(end, _)| *end).filter(|_| !is_back);
         let mut acts = settle(record.log.acts.clone(), presence);
+        let talk = record.helps.as_ref();
+        let talk = talk.map_or(Some(record), |talk| ties.records.get(&talk[..]).copied());
+        end_lost(
+            &mut acts,
+            talk.and_then(|talk| talk.since),
+            &record.log.limits,
+            now,
+        );
         let mut copied_until = ties.cut_history(record, &mut acts);
         if copied_until.is_empty() {
             copied_until.clone_from(&record.copied_until);
@@ -124,6 +135,12 @@ fn is_back(log: &Log, ended: Option<&str>) -> bool {
         return false;
     };
     latest > ended && !log.endings.iter().any(|ending| *ending.at >= *latest)
+}
+
+/// Whether the program was started again after the last thing it did.
+fn outlived(record: &Record, since: Option<i64>) -> bool {
+    let last = seconds(&record.log.active_at);
+    since.is_some_and(|since| last.is_some_and(|last| last < since))
 }
 
 /// What connects the records.

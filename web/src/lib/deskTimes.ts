@@ -10,6 +10,8 @@ export interface TimeTick {
   at: number;
   /** From 0 to 1. */
   place: number;
+  /** What stands above it: the day and the hour, the hour, or nothing because there is no room. */
+  says: 'day' | 'clock' | null;
 }
 
 interface Span {
@@ -21,6 +23,8 @@ const MINUTE = 60;
 const STEPS = [5, 10, 15, 30, 60, 120, 180, 360].map((minutes) => minutes * MINUTE);
 /** Room for one label beside another. */
 const LABEL = 64;
+/** And after one that also names the day. */
+const DAY_LABEL = 150;
 
 export const placeIn = ({ from, to }: Span, at: number) => Math.max(0, Math.min(1, (at - from) / (to - from)));
 
@@ -37,6 +41,8 @@ export function partsOf({ spells }: Desk, range: Span): TimePart[] {
   return found;
 }
 
+const isBefore = (at: number, other: number) => new Date(at * 1000).toDateString() !== new Date(other * 1000).toDateString();
+
 /** Full hours or parts of them at the place of the user, as many as fit. */
 export function ticksIn(range: Span, width: number): TimeTick[] {
   const most = Math.max(2, Math.floor(width / LABEL));
@@ -44,7 +50,13 @@ export function ticksIn(range: Span, width: number): TimeTick[] {
   const day = new Date(range.from * 1000);
   const midnight = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime() / 1000;
   const ticks: TimeTick[] = [];
-  for (let at = midnight + Math.ceil((range.from - midnight) / step) * step; at <= range.to; at += step) ticks.push({ at, place: placeIn(range, at) });
+  for (let at = midnight + Math.ceil((range.from - midnight) / step) * step; at <= range.to; at += step) {
+    const place = placeIn(range, at);
+    const first = ticks[0];
+    // The day stands only in front of the first one. That takes room, so what is too close stays without words.
+    const says = !first ? 'day' : first.says === 'day' && isBefore(first.at, range.to) && (place - first.place) * width < DAY_LABEL ? null : 'clock';
+    ticks.push({ at, place, says });
+  }
   return ticks;
 }
 

@@ -171,6 +171,11 @@ test('one line for each state, and the hours at the place of the user', () => {
   const ticks = ticksIn({ from: start, to: start + 5 * 3600 }, 640);
   expect(ticks.map(({ at }) => new Date(at * 1000).getMinutes() % 30)).toEqual(ticks.map(() => 0));
   expect(ticks.length).toBeLessThanOrEqual(11);
+  // Twelve hours over midnight: only the first says the day, and its neighbour gives it room.
+  const night = new Date(2026, 11, 25, 16).getTime() / 1000;
+  const says = ticksIn({ from: night, to: night + 12 * 3600 }, 1000).map((tick) => tick.says);
+  expect(says.slice(0, 4)).toEqual(['day', null, 'clock', 'clock']);
+  expect(ticks.every((tick) => tick.says)).toBe(true);
   expect(endOf(one)).toBe(300);
   expect(endOf(desk('b'))).toBe(Infinity);
 });

@@ -58,7 +58,8 @@ pub(super) struct Notice<'a> {
 }
 
 /// What Claude Code tells the agent about a command or a helper in the
-/// background. `None` for news in between.
+/// background. `None` for news in between. A watch whose time is over has no
+/// status, only a last line in the news.
 pub(super) fn notice(text: &str) -> Option<Notice<'_>> {
     // MATCHED: what Claude Code itself writes. Never translate these.
     let text = text.trim_start();
@@ -71,8 +72,19 @@ pub(super) fn notice(text: &str) -> Option<Notice<'_>> {
     Some(Notice {
         task: tag("task-id")?,
         call: tag("tool-use-id"),
-        status: tag("status")?,
+        status: tag("status").or_else(|| {
+            tag("event")
+                .filter(|news| is_over(news))
+                .map(|_| "completed")
+        })?,
     })
+}
+
+fn is_over(news: &str) -> bool {
+    let last = news.lines().rfind(|line| !line.trim().is_empty());
+    // MATCHED: looked up on 2026-12-26 in records of Claude Code 2.1, now and before.
+    let signs = ["[Monitor expired after ", "[Monitor timed out"];
+    last.is_some_and(|last| signs.iter().any(|sign| last.trim_start().starts_with(sign)))
 }
 
 /// The name of a command that was typed instead of a request.
@@ -170,6 +182,17 @@ mod tests {
             ("b1", Some("t1"), "failed")
         );
         assert_eq!(notice(&note.replace("status", "event")), None);
+        let news =
+            |text: &str| note.replace("<status>failed</status>", &format!("<event>{text}</event>"));
+        let over = news(
+            "FAILED one\n[Monitor expired after 30m with 5 events delivered. Re-arm it if you still need the watch.]",
+        );
+        assert_eq!(notice(&over).map(|read| read.status), Some("completed"));
+        // The command itself may print such words somewhere.
+        assert_eq!(
+            notice(&news("[Monitor expired after 30m]\nFAILED two")),
+            None
+        );
         assert_eq!(notice(&format!("What is {note}?")), None);
     }
 

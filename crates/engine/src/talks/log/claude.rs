@@ -237,6 +237,14 @@ impl Reader {
         }
         // A tool that began in the background ends with a notice.
         let left = more["backgroundTaskId"].as_str();
+        let is_watch = more["timeoutMs"].is_number() && more["taskId"].is_string();
+        let left = left.or(more["taskId"].as_str().filter(|_| is_watch));
+        if let Some(limit) = more["timeoutMs"].as_i64()
+            && is_watch
+            && !is("persistent")
+        {
+            self.log.limits.insert(id.to_owned(), limit / 1000);
+        }
         let helper = more["agentId"].as_str().or(after(&output, "agentId: "));
         let mut goes_on = false;
         if let Some(act) = self.acts.of(id) {

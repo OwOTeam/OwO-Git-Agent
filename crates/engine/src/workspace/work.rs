@@ -267,6 +267,7 @@ impl Workspace {
                     id: found.id,
                     helps: found.helps,
                     open: found.open,
+                    since: found.since,
                     log: found.log,
                     before: Vec::new(),
                     copied_until: String::new(),

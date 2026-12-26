@@ -109,6 +109,43 @@ fn what_runs_apart_ends_with_a_notice() {
 }
 
 #[test]
+fn a_watch_ends_when_its_time_is_over() {
+    let watch = json!({ "description": "Failures", "command": "tail -f log", "timeout_ms": 60000 });
+    let news = |text: &str| {
+        format!(
+            "<task-notification>\n<task-id>m1</task-id>\n<summary>Monitor event: \"Failures\"</summary>\n<event>{text}</event>\n</task-notification>"
+        )
+    };
+    let begun = |persistent: bool| {
+        let left = json!({ "taskId": "m1", "timeoutMs": 60000, "persistent": persistent });
+        [
+            call("1", "t1", "Monitor", watch.clone()),
+            result("2", "t1", "Started", left),
+            json!({ "type": "user", "timestamp": "3", "message": { "content": news("one failed") } }),
+        ]
+    };
+    let still = log(&begun(false));
+    assert_eq!(of(&still, "t1").end, End::Running);
+    assert_eq!(still.limits.get("t1"), Some(&60));
+    assert!(log(&begun(true)).limits.is_empty());
+
+    let over = "[Monitor expired after 1m with 1 events delivered. Re-arm it if you still need the watch.]";
+    let mut events = begun(false).to_vec();
+    events.push(json!({ "type": "user", "timestamp": "4", "message": { "content": news(over) } }));
+    let ended = log(&events);
+    let watch = of(&ended, "t1");
+    assert_eq!((watch.end, watch.to.as_deref()), (End::Done, Some("4")));
+
+    // The agent does not need it any more.
+    let mut events = begun(false).to_vec();
+    events.push(call("4", "t2", "TaskStop", json!({ "task_id": "m1" })));
+    events.push(result("5", "t2", "Stopped", json!({ "task_id": "m1" })));
+    let ended = log(&events);
+    let watch = of(&ended, "t1");
+    assert_eq!((watch.end, watch.to.as_deref()), (End::Stopped, Some("5")));
+}
+
+#[test]
 fn keeps_what_ties_conversations_together() {
     let brief = json!({ "title": "Sort", "prompt": "Sort the list" });
     let from = "<cross-session-message from=\"local_b\">\nDone\n</cross-session-message>";

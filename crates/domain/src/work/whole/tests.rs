@@ -43,6 +43,7 @@ fn record(id: &str, acts: Vec<Act>) -> Record {
         folder: "/p".to_owned(),
         helps: None,
         open: Some(Open::Busy),
+        since: None,
         answers,
         log: Arc::new(Log {
             began_at: times.clone().min().unwrap_or_default(),

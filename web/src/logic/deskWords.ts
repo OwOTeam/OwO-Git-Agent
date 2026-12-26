@@ -83,6 +83,8 @@ export function useDeskWords(desks: Desk[]) {
     minutes,
     /** `09:05`, of a time in seconds, with the day if it was not today. */
     time,
+    /** The same, never with the day. */
+    clock: (seconds: number) => momentText(seconds, seconds, language),
     doing,
     /** The step it is at, or else what it does. */
     now: (spell: DeskSpell | null, at: number) => {
