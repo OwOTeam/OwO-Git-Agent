@@ -176,6 +176,32 @@ async fn forgets_only_what_is_gone() {
     assert!(Path::new(&there.path).is_dir());
 }
 
+/// Git writes down the way to a folder as it was given. Windows also has short
+/// names for folders, which only shows after the folder is gone.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_folder_behind_a_link_is_the_same_after_it_is_gone() {
+    let world = world().await;
+    let (link, there) = (
+        world.home.path().join("link"),
+        world.home.path().join("there"),
+    );
+    let folder = link.join("work").display().to_string();
+    world
+        .repo
+        .git(&["worktree", "add", "-q", "-b", "work", &folder]);
+    std::fs::rename(&link, &there).unwrap();
+    std::os::unix::fs::symlink(&there, &link).unwrap();
+    let before = world.workspace.trees(&world.id).await.unwrap();
+    std::fs::remove_dir_all(there.join("work")).unwrap();
+    let after = world.workspace.trees(&world.id).await.unwrap();
+    assert!(after[1].missing);
+    assert_eq!(
+        (&after[1].id, &after[1].path),
+        (&before[1].id, &before[1].path)
+    );
+}
+
 /// Its files are there, but Git does not know any more whose they are.
 #[tokio::test]
 async fn forgets_a_folder_that_lost_its_link() {

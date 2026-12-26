@@ -22,7 +22,7 @@ use super::places::work_trees;
 use super::{Followed, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
-use crate::true_path::true_path;
+use crate::true_path::real;
 
 /// Older conversations are only counted, until somebody wants to see them.
 const SHOWN_DAYS: i64 = 7;
@@ -328,7 +328,6 @@ async fn check_commits(git: &Git, played: &mut [Played]) -> Result<()> {
 /// Every file with the work tree it was changed in.
 fn changed(played: &Played, project: &Path) -> Vec<ChangedPath> {
     // Git tells where a folder really is, and the project may be named by a link.
-    let real = |folder: &Path| true_path(folder).unwrap_or_else(|_| folder.into());
     let here = real(project);
     let files: BTreeSet<ChangedPath> = played
         .acts

@@ -13,7 +13,7 @@ use super::SkillPlace;
 use super::agents::{Agent, Switch};
 use super::settings_file::{read, rewrite, unreadable};
 use crate::error::{EngineError, Result};
-use crate::true_path::true_path;
+use crate::true_path::real;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SkillState {
@@ -165,7 +165,6 @@ fn same_skill(setting: &Path, folder: &Path) -> bool {
         Some(name) if name == "SKILL.md" => setting.parent().unwrap_or(setting),
         _ => setting,
     };
-    let real = |path: &Path| true_path(path).unwrap_or_else(|_| path.to_path_buf());
     setting == folder || real(setting) == real(folder)
 }
 

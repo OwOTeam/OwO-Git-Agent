@@ -10,8 +10,8 @@ use super::change::refused;
 use super::view::{Look, look_at};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Home, stamp};
+use crate::true_path::real;
 use crate::workspace::Workspace;
-use crate::workspace::places::complete;
 
 /// Names of ignored files that are shown before a folder is deleted.
 const MOST_NAMES: usize = 200;
@@ -42,7 +42,7 @@ impl Workspace {
     /// Nobody expects that a project of the list is deleted from another one.
     fn is_unlisted(&self, git: &Git, path: &str) -> Result<()> {
         // The folder on the list has no links in its path.
-        let folder = complete(&git.path().join(path));
+        let folder = real(&git.path().join(path));
         match self.listed_in(&folder) {
             Some(listed) => Err(EngineError::new("tree_listed", listed.path)),
             None => Ok(()),

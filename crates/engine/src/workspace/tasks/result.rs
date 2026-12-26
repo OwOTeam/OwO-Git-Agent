@@ -9,12 +9,12 @@ use owo_git_domain::submodule::Loss;
 use owo_git_domain::task::State;
 use serde::{Deserialize, Serialize};
 
-use super::super::places::complete;
 use super::super::trees::TaskMark;
 use super::super::{Before, Workspace, lock};
 use super::live::{Live, Task, Tree};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, stamp};
+use crate::true_path::real;
 
 /// Names of ignored files that are given to the user.
 const MOST_NAMES: usize = 20;
@@ -180,7 +180,7 @@ impl Workspace {
     /// The task that a folder was made for and still belongs to. Notes that
     /// cannot be read count too: better leave such a folder alone.
     pub(in super::super) fn task_in(&self, folder: &Path) -> Option<TaskMark> {
-        let within = folder.strip_prefix(complete(&self.tasks.trees)).ok()?;
+        let within = folder.strip_prefix(real(&self.tasks.trees)).ok()?;
         let mut parts = within.iter().map(|part| part.to_string_lossy());
         let (project, short) = (parts.next()?, parts.next()?);
         let notes = std::fs::read_dir(self.tasks.folder.join(&*project)).ok()?;

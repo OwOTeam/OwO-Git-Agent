@@ -1,7 +1,7 @@
 //! How much of the disk a project takes up, and what does. Going through all
 //! files takes seconds, so the last result is kept to look into its folders.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use owo_git_domain::storage::{Folder, Level, Space};
@@ -12,7 +12,7 @@ use super::board::now;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::space::{BigFile, Counter, Disk, Stop};
-use crate::true_path::true_path;
+use crate::true_path::real;
 
 /// The project that was counted last. Whoever asks meanwhile waits for it.
 pub(super) type LastCount = tokio::sync::Mutex<Option<(String, Arc<Counted>)>>;
@@ -147,6 +147,5 @@ async fn count_folder(git: &Git) -> Result<(Folder, Vec<BigFile>, u64)> {
 }
 
 fn is_inside(path: &Path, folder: &Path) -> bool {
-    let real = |path: &Path| true_path(path).unwrap_or_else(|_| PathBuf::from(path));
     real(path).starts_with(real(folder))
 }

@@ -13,7 +13,6 @@ use serde::Serialize;
 pub use change::{Farewell, NewTree, Oblivion};
 pub use view::{BranchView, Elsewhere, TreeSize, TreeView};
 
-use super::places::complete;
 use super::{Workspace, lock};
 use crate::error::Result;
 use crate::git::{branch_in, further_folders, shared_storage};

@@ -8,10 +8,11 @@ use owo_git_domain::worktree::{Checkout, folder_name};
 use serde::Serialize;
 use tokio::sync::Semaphore;
 
-use super::{TaskMark, complete};
+use super::TaskMark;
 use crate::error::{EngineError, Result};
 use crate::git::{Git, OperationKind};
 use crate::store::new_entry;
+use crate::true_path::real;
 use crate::workspace::{PARALLEL_CHECKS, Workspace, storage};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -71,7 +72,7 @@ impl Workspace {
         let mut looks = Vec::new();
         let all = self.git(id)?.checkouts().await?;
         for (at, one) in all.into_iter().enumerate() {
-            let place = complete(Path::new(&one.path));
+            let place = real(Path::new(&one.path));
             let entry = new_entry(&place);
             let view = TreeView {
                 listed: repos.iter().any(|repo| repo.id == entry.id),
@@ -116,7 +117,7 @@ impl Workspace {
     pub async fn suggest_tree(&self, id: &str, branch: &str) -> Result<String> {
         let git = self.git(id)?;
         let all = git.checkouts().await?;
-        let main = all.first().map(|one| complete(Path::new(&one.path)));
+        let main = all.first().map(|one| real(Path::new(&one.path)));
         let main = main.unwrap_or_else(|| git.path().to_owned());
         let project = new_entry(&main).name;
         let name = folder_name(project.trim_end_matches(".git"), branch);
@@ -133,7 +134,7 @@ impl Workspace {
         // Without this, the branches are still worth showing.
         let folders = git.checkouts().await.unwrap_or_default();
         let folders = folders.into_iter().filter_map(|one| {
-            let entry = new_entry(&complete(Path::new(&one.path)));
+            let entry = new_entry(&real(Path::new(&one.path)));
             let place = Elsewhere {
                 missing: !Path::new(&entry.path).is_dir(),
                 id: entry.id,
@@ -166,7 +167,7 @@ pub(super) struct Found {
 
 pub(super) async fn find_tree(git: &Git, tree: &str) -> Result<Found> {
     let all = git.checkouts().await?;
-    let places = all.iter().map(|one| complete(Path::new(&one.path)));
+    let places = all.iter().map(|one| real(Path::new(&one.path)));
     let places: Vec<PathBuf> = places.collect();
     let is_meant = |place: &PathBuf| new_entry(place).id == tree;
     let at = places.iter().position(is_meant);

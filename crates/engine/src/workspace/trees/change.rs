@@ -9,11 +9,12 @@ use owo_git_domain::submodule::Loss;
 use owo_git_domain::worktree::{Checkout, folder_name};
 use serde::{Deserialize, Serialize};
 
+use super::entry_for;
 use super::view::{Found, find_tree};
-use super::{complete, entry_for};
 use crate::error::{EngineError, Result};
 use crate::git::{Around, Git, OperationKind, Start, stamp};
 use crate::store::{new_entry, typed_folder};
+use crate::true_path::real;
 use crate::workspace::Workspace;
 use crate::workspace::places::around;
 
@@ -77,7 +78,7 @@ impl Workspace {
         }
         is_outside(&folder).await?;
         git.add_worktree(&folder, &new.start).await?;
-        let made = complete(&folder);
+        let made = real(&folder);
         self.link_skill_pack(&parent, &made).await;
         Ok(entry_for(&made, &parent))
     }
@@ -213,7 +214,7 @@ async fn is_outside(folder: &Path) -> Result<()> {
         return Ok(());
     };
     let rest = folder.strip_prefix(ground).unwrap_or(folder);
-    let ground = complete(ground);
+    let ground = real(ground);
     let outer = match around(&ground, &ground.join(rest)).await? {
         Around::Nothing => return Ok(()),
         Around::Storage => ground,

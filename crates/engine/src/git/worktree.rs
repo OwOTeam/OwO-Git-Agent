@@ -11,7 +11,7 @@ use super::branch::check_revision;
 use super::inner::own_storage;
 use super::submodule_loss::folder_of;
 use crate::error::{EngineError, Result};
-use crate::true_path::true_path;
+use crate::true_path::{real, true_path};
 
 /// What is checked out in a new folder.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -253,17 +253,6 @@ pub(super) fn repositories_in(place: &Path) -> Vec<String> {
     }
     found.sort();
     found
-}
-
-/// Where a folder really is. It can be gone, and what is above it can still lead
-/// through a link.
-pub(super) fn real(path: &Path) -> PathBuf {
-    for place in path.ancestors() {
-        if let (Ok(whole), Ok(rest)) = (true_path(place), path.strip_prefix(place)) {
-            return whole.components().chain(rest.components()).collect();
-        }
-    }
-    path.to_path_buf()
 }
 
 /// Without `..`, for a path that may not exist.

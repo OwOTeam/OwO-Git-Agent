@@ -9,8 +9,9 @@ use owo_git_domain::submodule::Loss;
 use super::Git;
 use super::inner::own_storage;
 use super::rehearse::stamp;
-use super::worktree::{real, repositories_in, straight};
+use super::worktree::{repositories_in, straight};
 use crate::error::{EngineError, Result};
+use crate::true_path::real;
 use crate::true_path::true_path;
 
 /// Where work can be that has never been pushed. `*`, `?` or `[` make it a

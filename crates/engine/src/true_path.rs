@@ -11,6 +11,18 @@ pub fn true_path(path: impl AsRef<Path>) -> io::Result<PathBuf> {
     path.as_ref().canonicalize().map(without_mark)
 }
 
+/// The same for a folder that can be gone: what is above it can still lead
+/// through a link, or have a short name on Windows. So a folder is called the
+/// same before and after somebody deletes it.
+pub fn real(path: &Path) -> PathBuf {
+    for place in path.ancestors() {
+        if let (Ok(whole), Ok(rest)) = (true_path(place), path.strip_prefix(place)) {
+            return whole.components().chain(rest.components()).collect();
+        }
+    }
+    path.to_path_buf()
+}
+
 fn without_mark(path: PathBuf) -> PathBuf {
     match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
         Some(plain) if !plain.starts_with("UNC") => plain.into(),

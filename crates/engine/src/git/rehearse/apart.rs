@@ -10,8 +10,9 @@ use owo_git_domain::trial;
 
 use crate::error::{EngineError, Result};
 use crate::git::spare::{DELETES, LOSES, named};
-use crate::git::worktree::{real, straight};
+use crate::git::worktree::straight;
 use crate::git::{Git, Home, Wish};
+use crate::true_path::real;
 
 /// What would be gone: files that Git ignores, and everything else.
 #[derive(Debug, Default)]

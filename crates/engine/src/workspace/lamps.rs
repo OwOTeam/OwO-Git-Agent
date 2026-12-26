@@ -15,9 +15,9 @@ use owo_git_domain::work::desks::lamp::{Lamp, Place, lamp};
 use serde::Serialize;
 
 use super::board::now_seconds;
-use super::places::complete;
 use super::{Workspace, lock};
 use crate::error::Result;
+use crate::true_path::real;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProjectLamp {
@@ -82,9 +82,9 @@ impl Workspace {
             innermost.map(|(_, project)| project.clone())
         };
         let talks = talks.iter().filter_map(|folder| {
-            let folder = complete(folder);
+            let folder = real(folder);
             // A work tree can lie anywhere, and only leads to its project.
-            project(&folder).or_else(|| project(&complete(&main_folder(&folder)?)))
+            project(&folder).or_else(|| project(&real(&main_folder(&folder)?)))
         });
         Ok(talks.collect())
     }

@@ -149,9 +149,10 @@ async fn a_direct_commit_does_not_hide_the_merges_of_others() {
     it.repo.commit("feat: start");
     let (next, a) = (tree(&it, "next"), tree(&it, "a"));
     let made = commit_in(&it, &a, "dev", "x");
-    pair(&it, &made);
     let direct = commit_in(&it, &next, "fix", "x");
     merge_in(&it, &next, "a");
+    // Only now, because all records count from the same moment.
+    pair(&it, &made);
     let mut lead = vec![user(90, json!("Bring the customers to 2.0"))];
     lead.extend(starts(88, "dev", TASK));
     lead.extend(starts(87, "fixer", PART));

@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::model::RepoEntry;
 use serde::Serialize;
 
-use super::places::{around, complete};
+use super::places::around;
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::git::{Around, Git};
 use crate::store::{new_entry, scan_for_repositories};
+use crate::true_path::real;
 
 /// How far below a folder repositories are looked for.
 const DEPTH: usize = 4;
@@ -50,7 +51,7 @@ impl Workspace {
             let path = path.display().to_string();
             return Err(EngineError::new("folder_missing", path));
         }
-        let root = complete(&Git::new(path).root().await?);
+        let root = real(&Git::new(path).root().await?);
         if let Some(known) = listed.get(&root) {
             return Ok((known.clone(), true));
         }
@@ -92,7 +93,7 @@ impl Workspace {
             .await
             .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
         if found.is_empty() {
-            let place = complete(&folder);
+            let place = real(&folder);
             if let Ok(Around::Repository(root)) = around(&place, &place).await {
                 found.push(root);
             }
@@ -106,7 +107,7 @@ impl Workspace {
         let mut seen = HashSet::new();
         let mut candidates = Vec::new();
         for path in paths {
-            let folder = complete(&path);
+            let folder = real(&path);
             let added = listed.contains_key(&folder);
             if seen.insert(folder) {
                 let path = path.display().to_string();
@@ -121,7 +122,7 @@ impl Workspace {
     fn listed(&self) -> Listed {
         let trees = self.all_trees().into_iter().map(|tree| tree.project);
         let all = trees.chain(self.repos());
-        all.map(|repo| (complete(Path::new(&repo.path)), repo))
+        all.map(|repo| (real(Path::new(&repo.path)), repo))
             .collect()
     }
 }

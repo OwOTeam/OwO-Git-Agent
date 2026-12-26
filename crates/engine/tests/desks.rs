@@ -317,7 +317,8 @@ async fn only_what_nobody_else_can_do_is_for_the_user() {
     let view = it.desks().await;
     assert_eq!(last(&view, "asks"), (State::Done, Doing::Finished));
     let asked = view.needs.iter().find(|need| need.who == "asks").unwrap();
-    assert_eq!(asked.to.map(|to| to - asked.from), Some(300));
+    // A second can pass between two lines of the record.
+    assert!((300..=301).contains(&(asked.to.unwrap() - asked.from)));
 }
 
 #[tokio::test]

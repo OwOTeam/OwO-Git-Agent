@@ -10,13 +10,13 @@ use serde::{Deserialize, Serialize};
 
 use super::Workspace;
 use super::board::now;
-use super::places::complete;
 use super::wiki::WikiPlace;
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Wish};
 pub(super) use crate::keyed::digest;
 use crate::keyed::new_key;
 use crate::store::{new_entry, read_json, write_json};
+use crate::true_path::real;
 
 const MARKS: &str = "not-secret.json";
 /// Name of the key in the store for secrets.
@@ -197,7 +197,7 @@ impl Workspace {
     ) -> Result<Vec<Finding>> {
         let git = Git::new(root).with_index(index.map(Path::to_path_buf));
         let report = git.screen_staged(false).await?;
-        let id = new_entry(&complete(root)).id;
+        let id = new_entry(&real(root)).id;
         Ok(self.screening(&id, report).await?.findings)
     }
 
