@@ -346,7 +346,7 @@ mod tests {
         // The last step still runs when the answer ends, and counts as done.
         let done = talk(&[&start[..], &[next, end.clone()]].concat());
         assert_eq!(steps(&done.requests[0]), [("a", true), ("b", true)]);
-        let left = talk(&[&start[..], &[end.clone()]].concat());
+        let left = talk(&[&start[..], std::slice::from_ref(&end)].concat());
         assert_eq!(steps(&left.requests[0]), [("a", false), ("b", false)]);
         // An answer of two lines ends twice, and the next request has no list.
         let next = assistant("3", "tool_use", plan(json!({ "advance": true })));
