@@ -111,6 +111,42 @@ test('undo means the same line, also if it got another mark meanwhile', async ({
   await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect(card(lane(page, 'Done'), 'Tests')).toHaveCount(0);
   expect(repo.read('TODO.md')).toBe('- [ ] [WIP] Tests\n- [ ] Tests\n');
+
+  // Another window has read two other marks. This one cannot say any more which line it means.
+  const { projects } = await call(page, 'GET', '/projects');
+  for (const text of ['- [ ] [review] Tests\n- [ ] Tests\n', '- [ ] [review] Tests\n- [ ] [api] Tests\n']) {
+    repo.write('TODO.md', text);
+    await call(page, 'POST', `/projects/${projects[0].id}/board/scan`, { above: null, files: null });
+  }
+  await card(lane(page, 'In progress'), 'Tests').dragTo(lane(page, 'Done'));
+  await question.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(page.getByText('The file changed in the meantime').first()).toBeVisible();
+  // The board is a new one, and the user decides again.
+  await expect(card(lane(page, 'In progress'), 'Tests')).toHaveCount(0);
+  await expect(card(lane(page, 'Planned'), 'Tests')).toContainText('api');
+  expect(repo.read('TODO.md')).toBe('- [ ] [review] Tests\n- [ ] [api] Tests\n');
+});
+
+test('saving in the window of a card means the line that it shows', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('TODO.md', '- [ ] Tests\n- [ ] Tests\n');
+  repo.commit('docs: plans');
+  await open(page, world, [repo]);
+  await openView(page, 'Board');
+  const planned = card(lane(page, 'Planned'), 'Tests');
+  await expect(planned).toHaveCount(2);
+  await planned.first().getByRole('button', { name: 'Tests' }).first().click();
+  const details = page.getByRole('dialog').filter({ hasText: 'Where it is kept' });
+  await details.getByRole('textbox', { name: 'Title' }).fill('The first tests');
+  // Another window has read the mark. Saving means the line that this window shows.
+  repo.write('TODO.md', '- [ ] [WIP] Tests\n- [ ] Tests\n');
+  const { projects } = await call(page, 'GET', '/projects');
+  await call(page, 'POST', `/projects/${projects[0].id}/board/scan`, { above: null, files: null });
+  await details.getByRole('button', { name: 'Save' }).click();
+  await expect(details).toHaveCount(0);
+  const board = await call(page, 'GET', `/projects/${projects[0].id}/board`);
+  const renamed = board.cards.find((one: { title: string }) => one.title === 'The first tests');
+  expect(renamed.file.line).toBe(1);
 });
 
 test('a plan never goes to a model', async ({ page, world, model }) => {

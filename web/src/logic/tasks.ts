@@ -6,7 +6,9 @@ import { useI18n } from '../i18n';
 import { inherited, lacksName } from '../lib/agentModels';
 import { announce, announceUsage } from '../lib/changed';
 import { useKept } from '../lib/kept';
+import { seenBoard } from '../lib/numbering';
 import { sameContent, useResource } from '../lib/useResource';
+import { cardRequests } from './cardRequests';
 import { takeHandover, useHandover } from './handover';
 import { useSecretCheck } from './secrets';
 import { describeLoss } from '../lib/submodules';
@@ -83,7 +85,7 @@ export function useTasks(project: Project) {
         check: wanted,
         card: draft.card?.id ?? null,
       };
-      const task = await permit(project, () => api.post<Task>(base, wish)).catch(async (error) => {
+      const task = await permit(project, () => api.post<Task>(base, wish, draft.card ? seenBoard(draft.card) : {})).catch(async (error) => {
         // Another window has decided something else. It is shown before anybody starts again.
         if (toApiError(error).code === 'agent_model_changed') await Promise.all([reloadSettings(), reloadProjects()]);
         throw error;
@@ -102,7 +104,7 @@ export function useTasks(project: Project) {
       if (!sameContent(wanted, project.check)) await changeProject(project, { check: wanted });
       if (given && given.stage !== 'doing') {
         const { title, note } = given;
-        await api.put(`/projects/${project.id}/board/cards/${given.id}`, { title, note, stage: 'doing' });
+        await cardRequests(project.id).put(given, '', { title, note, stage: 'doing' });
       }
     });
   const all = list.data ?? [];

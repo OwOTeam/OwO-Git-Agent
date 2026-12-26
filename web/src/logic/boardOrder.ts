@@ -4,13 +4,17 @@ import type { Board, BoardRule, Card, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { groupKey, GROUPINGS, inGroups, type Grouping } from '../lib/cardGroups';
 import { stepFrom, type Beside } from '../lib/dropPlace';
+import { seenBoard } from '../lib/numbering';
 import { placeOf, type Place } from '../lib/places';
+import type { cardRequests } from './cardRequests';
 import { cardTitle } from './cardWords';
 import { useShell, type Notice } from './shell';
 
 /** What the parts of the board use to change it. Every change answers with the whole board. */
 export interface Changes {
   base: string;
+  /** For everything that is about one card. */
+  cards: ReturnType<typeof cardRequests>;
   board: Board | null;
   change: (name: string, action: () => Promise<Board>) => Promise<boolean>;
   undo: (action: () => Promise<Board>) => Notice['action'];
@@ -21,7 +25,7 @@ const GROUPED = 'owo-board-groups:';
 const RULES: BoardRule[] = ['mine', 'weight', 'suggested', 'recent', 'first'];
 
 /** In which order and which groups the cards stand, and moving one by hand. */
-export function useBoardOrder(project: Project, { base, board, change, undo }: Changes, found: Card[]) {
+export function useBoardOrder(project: Project, { base, cards, board, change, undo }: Changes, found: Card[]) {
   const { t } = useI18n();
   const { notify } = useShell();
   /** Read aloud after a step with the keyboard, because nothing else says it. */
@@ -33,7 +37,8 @@ export function useBoardOrder(project: Project, { base, board, change, undo }: C
   /** All cards that can be seen, as they stand. */
   const shown = useMemo(() => inGroups(found, grouping), [found, grouping]);
   const rule = board?.order.rule ?? 'weight';
-  const send = (next: BoardRule, mine: string[] | null = null) => api.put<Board>(`${base}/order`, { rule: next, mine });
+  const send = (next: BoardRule, mine: string[] | null = null) =>
+    api.put<Board>(`${base}/order`, { rule: next, mine }, board ? seenBoard(board) : {});
 
   /** An order that the user made earlier is gone by it, so the way back stays until it is closed. */
   const told = (title: string, before: Board['order']) => ({
@@ -44,7 +49,7 @@ export function useBoardOrder(project: Project, { base, board, change, undo }: C
   const place = async (card: Card, beside: Beside) => {
     const before = board!.order;
     const { stage, unsorted } = card;
-    const put = () => api.put<Board>(`${base}/cards/${card.id}/place`, { stage, unsorted, ...beside });
+    const put = () => cards.put(card, '/place', { stage, unsorted, ...beside });
     if (!(await change('place', put))) return false;
     if (before.rule === 'mine') return true;
     // It was sorted by a rule until now, and other cards stay where the user saw them.

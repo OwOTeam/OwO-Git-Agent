@@ -3,6 +3,7 @@ import { api, toApiError } from '../api/client';
 import type { Board, Card, Project, Readers, Stage, TaskPlan, TaskWish, WrittenTasks } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
+import { seenBoard } from '../lib/numbering';
 import { useResource } from '../lib/useResource';
 import type { Changes } from './boardOrder';
 import { useRehearsed } from './rehearsed';
@@ -112,7 +113,7 @@ export function useStoring(project: Project, { base, board, change }: Changes, t
   const write = async (wish: TaskWish, plan: TaskPlan, count: number, words: string) => {
     let written: WrittenTasks | undefined;
     const done = await change('store', async (): Promise<Board> => {
-      written = await api.post<WrittenTasks>(`${base}/tasks`, wish);
+      written = await api.post<WrittenTasks>(`${base}/tasks`, wish, board ? seenBoard(board) : {});
       announce(project.id);
       return written.board;
     });

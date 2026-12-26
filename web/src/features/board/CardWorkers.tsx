@@ -103,8 +103,8 @@ const keyOf = ({ agent, talk }: KnownTalk) => `${agent} ${talk}`;
 
 /** Picks the conversation that works on a card. */
 export function ClaimWindow({ project, state }: { project: Project; state: BoardState }) {
-  const card = state.board?.cards.find(({ id }) => id === state.claims.opened);
-  return card ? <PickTalk key={card.id} project={project} card={card} state={state} /> : null;
+  const { card, key } = state.claims.opened;
+  return card ? <PickTalk key={key} project={project} card={card} state={state} /> : null;
 }
 
 function PickTalk({ project, card, state }: { project: Project; card: Card; state: BoardState }) {

@@ -90,8 +90,8 @@ export const api = {
   get: <T>(path: string, query?: Query, headers?: Headers, signal?: AbortSignal) =>
     request<T>('GET', withQuery(path, query), undefined, headers, signal),
   post: <T = void>(path: string, body: unknown = {}, headers?: Headers) => request<T>('POST', path, body, headers),
-  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
-  remove: <T = void>(path: string) => request<T>('DELETE', path),
+  put: <T>(path: string, body: unknown, headers?: Headers) => request<T>('PUT', path, body, headers),
+  remove: <T = void>(path: string, headers?: Headers) => request<T>('DELETE', path, undefined, headers),
   bytes: async (path: string, query?: Query, headers?: Headers) =>
     (await send('GET', withQuery(path, query), undefined, undefined, headers)).arrayBuffer(),
   /** With the type that the service found out. */

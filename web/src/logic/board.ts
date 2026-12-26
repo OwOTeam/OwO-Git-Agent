@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { sameLabels } from '../lib/cardLabels';
 import { announce, useTalksChanged } from '../lib/changed';
 import type { Beside } from '../lib/dropPlace';
+import { cardNow } from '../lib/numbering';
 import { placeOf, refusalOf, STAGES, type Place } from '../lib/places';
 import { useResource } from '../lib/useResource';
 import { useFinder } from './boardFinder';
@@ -13,6 +14,7 @@ import { useBoardTrash } from './boardTrash';
 import { useCardClaims } from './cardClaims';
 import { useCardMarks } from './cardMarks';
 import { useCardNames } from './cardNames';
+import { cardRequests, onRefusal, useHeldCard } from './cardRequests';
 import { cardTitle, hasOpenBox } from './cardWords';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
@@ -50,21 +52,25 @@ export function useBoard(project: Project) {
   const capture = useRef<HTMLInputElement>(null);
   const sources = useTalkSources();
   const [hits, setHits] = useState<Hit[]>([]);
-  const [opened, open] = useState<string | null>(null);
-  /** The card whose labels are being changed, without the rest of it. */
-  const [marked, mark] = useState<string | null>(null);
   const [all, setAll] = useState<Stage[]>([]);
   const [summarizing, setSummarizing] = useState(false);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
   const board = latest ?? saved.data;
+  const opened = useHeldCard(board ?? null);
+  const open = opened.hold;
+  /** The card whose labels are being changed, without the rest of it. */
+  const marked = useHeldCard(board ?? null);
+  const cards = cardRequests(project.id);
   const follow = (found: Board) => {
     current.current = found;
     setLatest(found);
   };
-  const change = (name: string, action: () => Promise<Board>) => run(name, async () => follow(await action()));
-  const scan = (above?: boolean) => change('scan', () => api.post<Board>(`${base}/scan`, { above: above ?? null, files: null }));
+  const read = (above?: boolean) => api.post<Board>(`${base}/scan`, { above: above ?? null, files: null });
+  const settle = (action: () => Promise<Board>) => action().then(follow, onRefusal(() => read().then(follow)));
+  const change = (name: string, action: () => Promise<Board>) => run(name, () => settle(action));
+  const scan = (above?: boolean) => change('scan', () => read(above));
   const { unknown, undecided } = sources;
   const { page } = useGuide();
   /** The user has just agreed or refused, and the board follows. */
@@ -85,7 +91,7 @@ export function useBoard(project: Project) {
   useTalksChanged(async (fromQuestion) => {
     setFollowing(fromQuestion);
     let found: Board | null = null;
-    await change('scan', async () => (found = await api.post<Board>(`${base}/scan`, { above: null, files: null })));
+    await change('scan', async () => (found = await read()));
     setFollowing(false);
     if (!found || !fromQuestion) return;
     const { talks, cards }: Board = found;
@@ -115,11 +121,11 @@ export function useBoard(project: Project) {
 
   const put = (card: Card, { title, note, stage }: Words) => {
     const unsorted = stage === 'unsorted';
-    return api.put<Board>(`${base}/cards/${card.id}`, { title, note, stage: unsorted ? 'idea' : stage, unsorted });
+    return cards.put(card, '', { title, note, stage: unsorted ? 'idea' : stage, unsorted });
   };
   const undo = (action: () => Promise<Board>) => ({
     label: t('common.undo'),
-    run: () => void action().then(follow).catch(fail),
+    run: () => void settle(action).catch(fail),
   });
 
   const finder = useFinder(project, board?.cards ?? NONE);
@@ -128,7 +134,7 @@ export function useBoard(project: Project) {
     const cards = board?.cards ?? NONE;
     return found ? cards.filter((card) => found.has(card.id)) : cards;
   }, [board, found]);
-  const changes = { base, board: board ?? null, change, undo };
+  const changes = { base, cards, board: board ?? null, change, undo };
   const order = useBoardOrder(project, changes, matching);
   const { shown } = order;
   /** One place up or down with the keyboard. A folded column opens before the card would leave its visible part. */
@@ -155,13 +161,13 @@ export function useBoard(project: Project) {
   };
   /** Changes one box in a file of the project. The card follows the file. */
   const tick = async (card: Card, ticked: boolean) => {
-    let { id } = card;
-    const send = (value: boolean) => api.put<Board>(`${base}/cards/${id}/tick`, { ticked: value });
+    let now = card;
+    const send = (value: boolean) => cards.put(now, '/tick', { ticked: value });
     const finish = (found: Board) => {
       // The file is changed now, which the other views show.
       announce(project.id);
       // Its line can have got another mark meanwhile. "Undo" means the same line.
-      id = found.moved[id] ?? id;
+      now = cardNow(found, now) ?? now;
       return found;
     };
     if (!(await change('tick', () => send(ticked).then(finish)))) return false;
@@ -208,18 +214,18 @@ export function useBoard(project: Project) {
     // Without a change, the card must not count as one that the user has edited.
     if (hasWords && !(await save(card, { title, note, stage }))) return false;
     // Marks that were typed into the title are labels by now, and stay.
-    const now = current.current?.cards.find(({ id }) => id === card.id) ?? card;
+    const now = cardNow(current.current, card) ?? card;
     const typedIn = hasWords ? now.labels.filter((label) => !card.labels.includes(label)) : [];
     if (hasWeight && !(await marks.weigh(now, draft.weight))) return false;
     return !hasMarks || marks.label(now, [...draft.labels, ...typedIn]);
   };
   const remove = async (card: Card) => {
-    if (!(await change('remove', () => api.remove<Board>(`${base}/cards/${card.id}`)))) return;
+    if (!(await change('remove', () => cards.remove(card)))) return;
     open(null);
     notify({
       tone: 'ok',
       title: t('board.removed', { title: card.title }),
-      action: undo(() => api.post<Board>(`${base}/cards/${card.id}/restore`)),
+      action: undo(() => cards.post(card, '/restore')),
     });
   };
   const summarize = async () => {
@@ -302,10 +308,13 @@ export function useBoard(project: Project) {
     sources,
     hits,
     add,
-    card: board?.cards.find((card) => card.id === opened),
+    card: opened.card,
+    /** Which window it is, whatever happens to the id of its card. */
+    cardKey: opened.key,
     open,
-    marking: board?.cards.find((card) => card.id === marked),
-    mark,
+    marking: marked.card,
+    markingKey: marked.key,
+    mark: marked.hold,
     marks,
     order: { ...order, step },
     finder,
@@ -333,12 +342,15 @@ export function useBoard(project: Project) {
     holding,
     held: () => held.current,
     move: async (id: string, place: Place, beside: Beside | null = null) => {
+      // The board can be another one than when it was picked up.
+      const picked = held.current?.id === id ? held.current : board?.cards.find((item) => item.id === id);
       release();
-      const card = board?.cards.find((item) => item.id === id);
+      const card = picked && cardNow(board, picked);
       if (!card || refusalOf(card, place)) return;
       if (placeOf(card) !== place && !(await save(card, { ...card, stage: place }))) return;
-      const now = current.current?.cards.find((item) => item.id === id) ?? card;
-      if (beside && placeOf(now) === place) await order.place(now, beside);
+      const { stage, unsorted } = cardNow(current.current, card) ?? card;
+      // Both ids are from the board on which the user let go.
+      if (beside && placeOf({ ...card, stage, unsorted }) === place) await order.place({ ...card, stage, unsorted }, beside);
     },
     remove,
     summarizing,

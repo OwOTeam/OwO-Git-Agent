@@ -46,6 +46,8 @@ export interface KnownTalk {
 
 export interface Card {
   id: string;
+  /** Of the board on which it has this id, see `lib/numbering.ts`. */
+  numbering: number;
   title: string;
   note: string;
   stage: Stage;
@@ -111,8 +113,10 @@ export interface Board {
   trash: Trashed[];
   /** Cards of lines that are only on other branches. They are not on the board now. */
   away: { branch: string; path: string; count: number }[];
-  /** Cards that have another id than before this change, by the old one. */
-  moved: Record<string, string>;
+  /** Grows when cards get other ids, and only then. */
+  numbering: number;
+  /** The ids that mean another card since the number before. `null` if nobody knows which one. */
+  moved: Record<string, string | null>;
   /** The file of this program with the board. */
   kept_in: string;
 }

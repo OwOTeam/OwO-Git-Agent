@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { api } from '../api/client';
-import type { Board, Card, CardWorker, KnownTalk, Project } from '../api/types';
+import type { Card, CardWorker, KnownTalk, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
 import type { Changes } from './boardOrder';
+import { useHeldCard } from './cardRequests';
 import { cardTitle, workerName } from './cardWords';
 import { handOver } from './handover';
 import { useShell } from './shell';
@@ -17,13 +18,13 @@ export const canClaim = (card: Card) => card.origin !== 'talk' && !card.finished
 type Work = Pick<CardWorker, 'agent' | 'talk' | 'task' | 'title'> & { model?: string | null };
 
 /** Gives cards to conversations, and takes them back. */
-export function useCardClaims(project: Project, { base, change, undo }: Changes) {
+export function useCardClaims(project: Project, { cards, board, change, undo }: Changes) {
   const { t } = useI18n();
   const { notify } = useShell();
   /** The card that a conversation is being picked for. */
-  const [opened, open] = useState<string | null>(null);
+  const opened = useHeldCard(board);
   const put = (card: Card, { agent, talk, task }: Work, claimed: boolean) =>
-    api.put<Board>(`${base}/cards/${card.id}/claim`, { agent, talk, task, claimed });
+    cards.put(card, '/claim', { agent, talk, task, claimed });
   const set = async (card: Card, work: Work, claimed: boolean) => {
     if (!(await change('claim', () => put(card, work, claimed)))) return false;
     notify({
@@ -35,7 +36,7 @@ export function useCardClaims(project: Project, { base, change, undo }: Changes)
   };
   return {
     opened,
-    open,
+    open: opened.hold,
     give: (card: Card, talk: KnownTalk) => set(card, { ...talk, task: null }, true),
     takeBack: (card: Card, worker: CardWorker) => set(card, worker, false),
     showTask: (task: string) => handOver(project, { task }),

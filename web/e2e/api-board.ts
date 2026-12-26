@@ -57,10 +57,12 @@ async function useLists(on: On, repo: Repo) {
   const planned = (await on('post', '/board/scan', {}, { files: { 'TODO.md': true } })).data;
   expect(planned.files).toContainEqual({ path: 'TODO.md', used: true });
   const box = planned.cards.find((item: { origin: string }) => item.origin === 'file');
+  const seen = { 'x-board-numbering': String(box.numbering) };
+  expect((await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: true })).data).toMatchObject({ code: '30207_file_changed' });
   expect(box).toMatchObject({ title: 'Write the manual', file: { path: 'TODO.md', line: 1 }, stage: 'planned' });
   const change = (await on('post', '/board/cards/{card}/labels/preview', { card: box.id }, { labels: ['!api'] })).data;
   expect(change).toMatchObject({ path: 'TODO.md', line: 1, old: '- [ ] Write the manual', new: '- [ ] [!api] Write the manual' });
-  await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: true });
+  await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: true }, seen);
   expect(repo.read('TODO.md')).toBe('- [x] Write the manual\n');
 
   const wish = { path: 'TODO.md', title: 'Greet in Latin', stage: 'doing' };
@@ -72,15 +74,15 @@ async function useLists(on: On, repo: Repo) {
   expect((await on('post', '/board/tasks', {}, wish)).data.code).toBe('30821_task_known');
   expect((await on('get', '/readers')).data).toBe('local');
   const commit = { path: 'TODO.md', message: 'docs: tasks' };
-  const { seen } = (await on('post', '/forecast', {}, { does: 'commit_file', ...commit })).data;
+  const forecast = (await on('post', '/forecast', {}, { does: 'commit_file', ...commit })).data;
   await on('post', '/secrets/check', {}, { before: 'commit_file', path: 'TODO.md' });
-  await on('post', '/board/files/commit', {}, commit, { 'x-rehearsed': seen });
+  await on('post', '/board/files/commit', {}, commit, { 'x-rehearsed': forecast.seen });
   expect(repo.git('show', '--format=%s', '--name-only').split(/\s+/)).toEqual(['docs:', 'tasks', 'TODO.md']);
   // The rest of the test goes on as if nothing had happened.
   repo.git('reset', '-q', '--soft', 'HEAD~1');
   repo.git('rm', '-q', '--cached', 'TODO.md');
   rmSync(join(repo.path, 'TODO.md'));
-  const gone = await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: false });
+  const gone = await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: false }, seen);
   expect(gone.status).toBeGreaterThanOrEqual(400);
 }
 

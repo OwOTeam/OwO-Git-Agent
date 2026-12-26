@@ -50,8 +50,8 @@ export function BoardView({ project }: { project: Project }) {
       {state.parts.part === 'cards' && <Stages project={project} board={board} state={state} onMenu={onMenu} />}
       {state.parts.part === 'talks' && <Conversations project={project} state={state} />}
       {state.parts.part === 'desks' && <Desks project={project} state={state} />}
-      {state.card && <CardDialog key={state.card.id} project={project} card={state.card} state={state} />}
-      {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}
+      {state.card && <CardDialog key={state.cardKey} project={project} card={state.card} state={state} />}
+      {state.marking && <MarkWindow key={state.markingKey} card={state.marking} state={state} />}
       <ClaimWindow project={project} state={state} />
       <MoveWindow project={project} state={state} />
     </div>

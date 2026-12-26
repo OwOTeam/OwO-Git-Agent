@@ -84,8 +84,8 @@ export function BoardPane({ project }: { project: Project }) {
           </>
         }
       />
-      {state.card && <CardPanel key={state.card.id} project={project} card={state.card} state={state} />}
-      {state.marking && <MarkWindow key={state.marking.id} card={state.marking} state={state} />}
+      {state.card && <CardPanel key={state.cardKey} project={project} card={state.card} state={state} />}
+      {state.marking && <MarkWindow key={state.markingKey} card={state.marking} state={state} />}
       <ClaimWindow project={project} state={state} />
       <MoveWindow project={project} state={state} />
     </>
