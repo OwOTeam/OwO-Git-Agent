@@ -27,6 +27,7 @@ pub mod ignore;
 pub mod labels;
 pub mod leaks;
 pub mod logo;
+pub mod mcp_market;
 pub mod media;
 pub mod model;
 pub mod opening;
