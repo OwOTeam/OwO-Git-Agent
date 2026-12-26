@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import type { MenuEntry } from '../../lib/menu';
 import { useMenu } from '../../logic/menu';
 import { FileIcon } from '../../parts/FileIcon';
+import { Gliding } from '../../parts/Gliding';
 import { LETTERS } from '../../parts/letters';
 import { useFirst } from '../../parts/useFirst';
 import { Button } from './ui';
@@ -25,6 +26,8 @@ interface Props {
   actions?: (file: FileChange) => ReactNode;
   menu?: (file: FileChange) => MenuEntry[];
   label: string;
+  /** Files can go from one list to another of the same name. */
+  flock?: string;
 }
 
 /** A long list is drawn in parts. */
@@ -39,10 +42,10 @@ export function FileList(props: Props) {
   );
 }
 
-function Rows({ files, selected, onSelect, actions, menu, label }: Props) {
+function Rows({ files, selected, onSelect, actions, menu, label, flock }: Props) {
   const { open } = useMenu();
   return (
-    <ul className="files" aria-label={label}>
+    <Gliding flock={flock} className="files" aria-label={label}>
       {files.map((file) => {
         const cut = file.path.lastIndexOf('/') + 1;
         return (
@@ -67,6 +70,6 @@ function Rows({ files, selected, onSelect, actions, menu, label }: Props) {
           </li>
         );
       })}
-    </ul>
+    </Gliding>
   );
 }

@@ -6,6 +6,7 @@ import { treeKey } from '../../lib/treeKeys';
 import { useOpenFile } from '../../logic/openFile';
 import type { WikiState } from '../../logic/wiki';
 import { useContents, type ContentsRow } from '../../logic/wikiContents';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 
 /** The way through a wiki. Groups can be folded, and stay as they were left. */
@@ -47,11 +48,11 @@ export function Contents({ project, state }: { project: Project; state: WikiStat
   };
   return (
     <nav aria-label={t('wiki.contents')}>
-      <div
+      <Gliding as="div"
         className="toc"
         role="tree"
         aria-label={t('wiki.contents')}
-        ref={box}
+        box={box}
         onKeyDown={(event) => {
           if (treeKey(event.key, rows, active, { go, toggle, press })) event.preventDefault();
         }}
@@ -70,7 +71,7 @@ export function Contents({ project, state }: { project: Project; state: WikiStat
             }}
           />
         ))}
-      </div>
+      </Gliding>
     </nav>
   );
 }

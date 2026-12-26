@@ -31,6 +31,7 @@ import { useFamily } from '../../logic/trees';
 import { useUpdate } from '../../logic/update';
 import { useVisitNotice } from '../../logic/visits';
 import { EDITION, NAME } from '../../lib/version';
+import { Gliding } from '../../parts/Gliding';
 import { ProjectStates } from '../../parts/ProjectStates';
 import { inset } from '../../parts/inset';
 import { StandingMark } from '../../parts/Standing';
@@ -171,7 +172,7 @@ export function Sidebar({
             <h2 className="group group--static">
               <Pin size={14} aria-hidden /> <span className={folded ? 'visually-hidden' : ''}>{t('sidebar.pinned')}</span>
             </h2>
-            <ul>{pinned.map(row)}</ul>
+            <Gliding flock="projects">{pinned.map(row)}</Gliding>
           </section>
         )}
         {groups.map((group) => {
@@ -194,7 +195,7 @@ export function Sidebar({
                   </button>
                 </h2>
               )}
-              {open && <ul>{group.projects.map(row)}</ul>}
+              {open && <Gliding flock="projects">{group.projects.map(row)}</Gliding>}
             </section>
           );
         })}
@@ -279,6 +280,7 @@ function Row({
     return (
       <li
         className={`row ${current ? 'row--current' : ''}`}
+        data-key={`project ${project.id}`}
         data-tour={inUse ? 'project' : undefined}
         onContextMenu={onMenu}
       >
@@ -293,6 +295,7 @@ function Row({
   return (
     <li
       className={`row ${current ? 'row--current' : ''}`}
+      data-key={`project ${project.id}`}
       style={inset(depth)}
       data-tour={inUse ? 'project' : undefined}
       onContextMenu={onMenu}

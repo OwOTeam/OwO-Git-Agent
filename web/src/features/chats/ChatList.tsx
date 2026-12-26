@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import type { MenuEntry } from '../../lib/menu';
 import type { Assistant } from '../../logic/assistant';
 import { useMenu } from '../../logic/menu';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import './chats.css';
 
@@ -40,7 +41,7 @@ export function ChatList({ assistant }: { assistant: Assistant }) {
         </label>
       )}
       {shown.length === 0 && <Empty icon={MessageSquare} title={t(archived ? 'chats.none_archived' : 'chats.none')} />}
-      <ul className="chats__list" aria-label={t('chats.title')} hidden={!shown.length}>
+      <Gliding className="chats__list" aria-label={t('chats.title')} hidden={!shown.length}>
         {shown.map((chat) => (
           <li key={chat.id} onContextMenu={(event) => show(event, chat)}>
             <button type="button" aria-current={chat.id === current?.id || undefined} onClick={() => void open(chat)}>
@@ -59,7 +60,7 @@ export function ChatList({ assistant }: { assistant: Assistant }) {
             />
           </li>
         ))}
-      </ul>
+      </Gliding>
       <p className={names.muted}>{t('chats.where')}</p>
     </div>
   );

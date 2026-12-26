@@ -5,6 +5,7 @@ import type { MarketSkillDetail, Skill, SkillInfo } from '../api/types';
 import { useI18n } from '../i18n';
 import type { SkillGroup } from '../lib/skills';
 import { useSkillMarket, useSkills, type SkillsState } from '../logic/skills';
+import { Gliding } from '../parts/Gliding';
 import { useKit } from '../parts/kit';
 import { Code, CodeLimit } from './code';
 import { PackCard } from './pack/PackCard';
@@ -71,7 +72,7 @@ function Installed({ state }: { state: SkillsState }) {
         onChange={(event) => state.setQuery(event.target.value)}
       />
       {groups.length === 0 && <p className={names.muted}>{t(query ? 'skills.no_hits' : 'skills.none', { query })}</p>}
-      <ul className="skills" aria-label={t('skills.view_installed')}>
+      <Gliding className="skills" aria-label={t('skills.view_installed')}>
         {groups.map((group) => (
           <li key={group.main.id}>
             <Card>
@@ -79,7 +80,7 @@ function Installed({ state }: { state: SkillsState }) {
             </Card>
           </li>
         ))}
-      </ul>
+      </Gliding>
       {list.data.problems.length > 0 && (
         <Disclose summary={t('skills.problems', { count: list.data.problems.length })}>
           <ul className={names.raw}>

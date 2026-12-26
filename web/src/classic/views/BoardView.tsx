@@ -252,7 +252,7 @@ function Cards({ column, state, beside = null, onMenu }: ColumnProps) {
     <>
       <CardGroups cards={column.cards} state={state}>
         {(cards) => (
-          <Packed as="ul" className="board__cards">
+          <Packed as="ul" flock="board" className="board__cards">
             {cards.map((card) => (
               <CardFrame key={card.id} className="board__card" card={card} state={state} beside={beside} onMenu={onMenu}>
                 <CardItem card={card} state={state} />

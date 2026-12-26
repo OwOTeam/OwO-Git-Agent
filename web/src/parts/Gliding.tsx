@@ -12,6 +12,8 @@ interface Props extends HTMLAttributes<HTMLElement> {
   always?: boolean;
   /** Rows can go from one list to another of the same name, if they have the same `data-key` in both. */
   flock?: string;
+  /** Puts new rows in their places, where the browser does not do that alone. */
+  arrange?: () => void;
 }
 
 /** The keys of the rows, in their order. */
@@ -46,12 +48,16 @@ export class Gliding extends Component<Props> {
   override componentDidMount() {
     const { flock } = this.props;
     // The first row of a list, which has just been in another one
-    if (this.list && flock && isExpected(flock) && mayGlide()) this.end = glide(this.list, null, flock);
+    if (this.list && flock && isExpected(flock) && mayGlide()) {
+      this.props.arrange?.();
+      this.end = glide(this.list, null, flock);
+    }
   }
 
   override componentDidUpdate(_: Props, __: unknown, before: Rows | null) {
     if (!before || !this.list) return;
     this.end();
+    this.props.arrange?.();
     this.end = glide(this.list, before, this.props.flock);
   }
 
@@ -63,7 +69,7 @@ export class Gliding extends Component<Props> {
   }
 
   override render() {
-    const { as: List = 'ul', box, flock: _, always: __, ...rest } = this.props;
+    const { as: List = 'ul', box, flock: _, always: __, arrange: ___, ...rest } = this.props;
     // Every one of these lists is an `HTMLElement`, and nobody needs more of it.
     return <List ref={(box ?? this.own) as RefObject<never>} {...rest} />;
   }

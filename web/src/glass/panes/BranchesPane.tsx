@@ -12,6 +12,7 @@ import { useElsewhere } from '../../logic/trees';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Empty, Icon, IconBtn, Loading, Problem, Seg } from '../kit';
+import { Gliding } from '../../parts/Gliding';
 import { Backups, Stashes } from './KeptParts';
 import { Plan } from './Plan';
 import { Tags } from './TagsPart';
@@ -93,7 +94,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
           {more}
         </div>
         {rows.length > 0 ? (
-          <ul className="rows" aria-label={title}>
+          <Gliding className="rows" aria-label={title}>
             {rows.map((branch) => (
               <BranchRow
                 key={branch.name}
@@ -107,7 +108,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
                 onMenu={(event) => openMenu(event, branch)}
               />
             ))}
-          </ul>
+          </Gliding>
         ) : (
           branches.data && <p className="missing">{t(state.filter ? 'branch.no_hits' : 'branch.no_remote')}</p>
         )}

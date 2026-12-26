@@ -25,6 +25,7 @@ import { useShell } from '../logic/shell';
 import { useSidebarMenus } from '../logic/sidebarMenus';
 import { useFamily } from '../logic/trees';
 import { useUpdate } from '../logic/update';
+import { Gliding } from '../parts/Gliding';
 import { ProjectStates } from '../parts/ProjectStates';
 import { inset } from '../parts/inset';
 import { StandingMark } from '../parts/Standing';
@@ -138,7 +139,7 @@ export function Side({
             <h2 className="group">
               <Icon of={Pin} /> <span>{t('sidebar.pinned')}</span>
             </h2>
-            <ul>{pinned.map(row)}</ul>
+            <Gliding flock="projects">{pinned.map(row)}</Gliding>
           </section>
         )}
         {groups.map((group) => {
@@ -153,7 +154,7 @@ export function Side({
                   {!open && <GroupLamp projects={group.projects} />}
                 </button>
               </h2>
-              {open && <ul>{group.projects.map(row)}</ul>}
+              {open && <Gliding flock="projects">{group.projects.map(row)}</Gliding>}
             </section>
           );
         })}
@@ -197,6 +198,7 @@ function Row({ project, summary, around, depth, standing, current, inUse, onSele
   return (
     <li
       className="proj"
+      data-key={`project ${project.id}`}
       style={inset(depth)}
       onContextMenu={onMenu}
       data-tour={inUse ? 'project' : undefined}

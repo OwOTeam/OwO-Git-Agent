@@ -14,6 +14,7 @@ import {
   useResolver,
   type WholeChoice,
 } from '../../logic/conflicts';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { Badge, Button, Claim, Loading, Problem } from '../components/ui';
 
@@ -39,7 +40,7 @@ export function ConflictsView({ project, status, refresh }: Props) {
             <SideLine letter="B" side={theirs} />
           </dl>
         </div>
-        <ul className="files" aria-label={t('tab.conflicts')}>
+        <Gliding className="files" aria-label={t('tab.conflicts')}>
           {status.conflicts.map((entry) => (
             <li key={entry.path} className={entry.path === path ? 'files__current' : ''}>
               <button type="button" aria-current={entry.path === path || undefined} onClick={() => select(entry.path)}>
@@ -49,7 +50,7 @@ export function ConflictsView({ project, status, refresh }: Props) {
               </button>
             </li>
           ))}
-        </ul>
+        </Gliding>
       </div>
       <div className="split__detail">
         {path && (

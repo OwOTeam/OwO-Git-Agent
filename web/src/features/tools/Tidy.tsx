@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Project, TidyStep } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useTidy } from '../../logic/tidy';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 
 const ACTIONS = ['keep', 'join', 'drop'] as const;
@@ -41,7 +42,7 @@ export function Tidy({ project, onClose }: { project: Project; onClose: () => vo
       {rows.length > 0 && (
         <>
           <p className={names.muted}>{t('tidy.text')}</p>
-          <ol className="tidy" aria-label={t('git.tidy')}>
+          <Gliding as="ol" className="tidy" aria-label={t('git.tidy')}>
             {rows.map((row, at) => (
               <li
                 key={row.commit}
@@ -99,7 +100,7 @@ export function Tidy({ project, onClose }: { project: Project; onClose: () => vo
                 </select>
               </li>
             ))}
-          </ol>
+          </Gliding>
           {list.data?.more && <p className={names.muted}>{t('tidy.more')}</p>}
           {tidy.problem && <Note>{tidy.problem}</Note>}
         </>

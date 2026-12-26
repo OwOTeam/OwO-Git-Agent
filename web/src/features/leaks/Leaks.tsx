@@ -5,6 +5,7 @@ import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { inGroups, type LeakGroup } from '../../lib/leaks';
 import { useLeaks } from '../../logic/leaks';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { GitHubGuard } from './GitHubGuard';
 import { LeakItem } from './LeakItem';
@@ -131,7 +132,7 @@ function Group({ project, leaks, busy, onAnswer }: GroupProps) {
   const shown = all ? leaks : leaks.slice(0, FIRST);
   return (
     <>
-      <ul className="leaks__list">
+      <Gliding className="leaks__list">
         {shown.map((leak) => (
           <LeakItem
             key={leak.id}
@@ -141,7 +142,7 @@ function Group({ project, leaks, busy, onAnswer }: GroupProps) {
             onAnswer={(given) => void onAnswer(leak, given)}
           />
         ))}
-      </ul>
+      </Gliding>
       {shown.length < leaks.length && (
         <Button onClick={() => setAll(true)}>
           {t('leaks.show_all', { count: leaks.length })}

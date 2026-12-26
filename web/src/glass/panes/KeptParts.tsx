@@ -8,6 +8,7 @@ import { useTools } from '../../logic/tools';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Empty, Problem } from '../kit';
+import { Gliding } from '../../parts/Gliding';
 import type { PartProps } from './BranchesPane';
 
 export function Stashes({ project, status, refresh, head }: PartProps) {
@@ -47,9 +48,9 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
           </form>
           {!canPush && <p className="missing">{t('stash.nothing')}</p>}
           {stashes.error && <Problem error={stashes.error} onRetry={stashes.reload} />}
-          <ul className="rows" aria-label={t('stash.short')} hidden={!all.length}>
+          <Gliding className="rows" aria-label={t('stash.short')} hidden={!all.length}>
             {all.map((stash) => (
-              <li key={stash.index} onContextMenu={(event) => menu.open(event, stash.message, entries(stash))}>
+              <li key={all.length - stash.index} onContextMenu={(event) => menu.open(event, stash.message, entries(stash))}>
                 <button
                   type="button"
                   className="pickrow"
@@ -66,7 +67,7 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
                 </button>
               </li>
             ))}
-          </ul>
+          </Gliding>
         </>
       }
       rightKey={String(chosen?.index)}
@@ -114,7 +115,7 @@ export function Backups({ project, status, refresh, head }: PartProps) {
             </Btn>
           </div>
           {backups.error && <Problem error={backups.error} onRetry={backups.reload} />}
-          <ul className="rows" aria-label={t('backup.title')} hidden={!shown.length}>
+          <Gliding className="rows" aria-label={t('backup.title')} hidden={!shown.length}>
             {shown.map((backup) => (
               <li key={backup.id}>
                 <button
@@ -137,7 +138,7 @@ export function Backups({ project, status, refresh, head }: PartProps) {
                 </button>
               </li>
             ))}
-          </ul>
+          </Gliding>
         </>
       }
       rightKey={chosen?.id}

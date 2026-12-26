@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n';
 import { useMenu } from '../../logic/menu';
 import { useTagMenu } from '../../logic/menus';
 import { useTags } from '../../logic/tags';
+import { Gliding } from '../../parts/Gliding';
 import { Labels } from '../../parts/Labels';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
@@ -31,7 +32,7 @@ export function Tags({ project, status, refresh, head }: PartProps) {
           {tags.error && <Problem error={tags.error} onRetry={tags.reload} />}
           {tags.loading && <Loading />}
           <TagSummary state={state} />
-          <ul className="rows" aria-label={t('tag.title')} hidden={!shown.length}>
+          <Gliding className="rows" aria-label={t('tag.title')} hidden={!shown.length}>
             {shown.map((row) => (
               <li key={row.name} onContextMenu={(event) => menu.open(event, row.name, entries(row))}>
                 <button
@@ -58,7 +59,7 @@ export function Tags({ project, status, refresh, head }: PartProps) {
                 </button>
               </li>
             ))}
-          </ul>
+          </Gliding>
         </>
       }
       rightKey={chosen?.name}

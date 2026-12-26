@@ -22,6 +22,7 @@ import { useBranchMenu, useStashMenu, useTagMenu } from '../../logic/menus';
 import { useTags } from '../../logic/tags';
 import { useTools } from '../../logic/tools';
 import { useElsewhere } from '../../logic/trees';
+import { Gliding } from '../../parts/Gliding';
 import { Labels } from '../../parts/Labels';
 import { SignatureMark } from '../../features/SignatureMark';
 import { TagActions, TagForm } from '../../features/TagParts';
@@ -105,7 +106,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
         {state.local.length > 0 && (
           <div>
             <h3>{t('branch.local')}</h3>
-            <ul className="branches">{state.local.map(row)}</ul>
+            <Gliding className="branches">{state.local.map(row)}</Gliding>
           </div>
         )}
         <div>
@@ -116,7 +117,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
             </Button>
           </div>
           {state.remote.length > 0 ? (
-            <ul className="branches">{state.remote.map(row)}</ul>
+            <Gliding className="branches">{state.remote.map(row)}</Gliding>
           ) : (
             branches.data && <p className="hint">{t(state.filter ? 'branch.no_hits' : 'branch.no_remote')}</p>
           )}
@@ -226,7 +227,7 @@ function Tags({ project, status, refresh }: PartProps) {
       {tags.loading && <Loading />}
       {tags.data && !rows.length && <p className="hint">{t('tag.empty')}</p>}
       <TagSummary state={state} />
-      <ul className="branches" aria-label={t('tag.title')} hidden={!shown.length}>
+      <Gliding className="branches" aria-label={t('tag.title')} hidden={!shown.length}>
         {shown.map((row) => (
           <li key={row.name} onContextMenu={(event) => menu.open(event, row.name, entries(row))}>
             <div className="branches__text">
@@ -243,7 +244,7 @@ function Tags({ project, status, refresh }: PartProps) {
             <TagActions state={state} row={row} />
           </li>
         ))}
-      </ul>
+      </Gliding>
     </section>
   );
 }
@@ -279,9 +280,9 @@ function Stashes({ project, status, refresh }: PartProps) {
       </form>
       {!canPush && <p className="hint">{t('stash.nothing')}</p>}
       {stashes.error && <Problem error={stashes.error} onRetry={stashes.reload} />}
-      <ul className="branches" hidden={!stashes.data?.length}>
+      <Gliding className="branches" hidden={!stashes.data?.length}>
         {(stashes.data ?? []).map((stash) => (
-          <li key={stash.index} onContextMenu={(event) => menu.open(event, stash.message, entries(stash))}>
+          <li key={stashes.data!.length - stash.index} onContextMenu={(event) => menu.open(event, stash.message, entries(stash))}>
             <div className="branches__text">
               <span>{stash.message}</span>
               <span className="muted">{ago(stash.date)}</span>
@@ -294,7 +295,7 @@ function Stashes({ project, status, refresh }: PartProps) {
             </div>
           </li>
         ))}
-      </ul>
+      </Gliding>
     </section>
   );
 }
@@ -314,7 +315,7 @@ function Backups({ project, status, refresh }: PartProps) {
       <p className="muted">{t('backup.hint')}</p>
       {backups.error && <Problem error={backups.error} onRetry={backups.reload} />}
       {backups.data?.length === 0 && <p className="hint">{t('backup.empty')}</p>}
-      <ul className="branches" hidden={!shown.length}>
+      <Gliding className="branches" hidden={!shown.length}>
         {shown.map((backup) => (
           <li key={backup.id}>
             <div className="branches__text">
@@ -330,7 +331,7 @@ function Backups({ project, status, refresh }: PartProps) {
             </Button>
           </li>
         ))}
-      </ul>
+      </Gliding>
     </section>
   );
 }

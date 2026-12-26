@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Provider, ProviderKey } from '../api/types';
 import { useI18n } from '../i18n';
 import { useKeyForm, useKeys } from '../logic/keys';
+import { Gliding } from '../parts/Gliding';
 import { useKit } from '../parts/kit';
 import './work.css';
 
@@ -27,7 +28,7 @@ export function ProviderKeys({ provider, onSaved }: Props) {
   return (
     <Card title={t('models.keys')}>
       <p className={names.muted}>{t(several ? 'models.keys_choose' : 'models.keys_text')}</p>
-      <ul className="provider-keys" aria-label={t('models.keys')}>
+      <Gliding className="provider-keys" aria-label={t('models.keys')}>
         {provider.keys.map((key) => (
           <li key={key.id}>
             {several ? (
@@ -57,7 +58,7 @@ export function ProviderKeys({ provider, onSaved }: Props) {
             )}
           </li>
         ))}
-      </ul>
+      </Gliding>
       <div className={names.row}>
         <Button icon={Plus} onClick={() => edit('new')}>
           {t('models.key_add')}

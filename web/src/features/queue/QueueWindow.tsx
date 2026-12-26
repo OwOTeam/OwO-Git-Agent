@@ -4,6 +4,7 @@ import type { QueueEntry, QueueState } from '../../api/queue';
 import { useI18n } from '../../i18n';
 import { hasStarted, runs } from '../../lib/queue';
 import { useQueue, useQueueCourse } from '../../logic/queue';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { MESSAGES, RESULTS, type Look } from '../../parts/results';
 import { QueuePrefix } from './QueuePrefix';
@@ -45,11 +46,11 @@ export function QueueWindow({ onClose }: { onClose: () => void }) {
         </Empty>
       )}
       {data && data.entries.length > 0 && (
-        <ol className="queue" aria-label={t('queue.title')}>
+        <Gliding as="ol" className="queue" aria-label={t('queue.title')}>
           {data.entries.map((entry) => (
             <Item key={entry.id} entry={entry} queue={queue} first={entry.id === first?.id} />
           ))}
-        </ol>
+        </Gliding>
       )}
     </Window>
   );

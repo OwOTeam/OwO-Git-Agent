@@ -5,6 +5,7 @@ import type { MenuEntry } from '../../lib/menu';
 import { rowId } from '../../lib/tree';
 import type { FoldersState } from '../../logic/changedTree';
 import { useMenu } from '../../logic/menu';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { useFirst } from '../../parts/useFirst';
 import { TreeLine, useTreeWalk } from './TreeLine';
@@ -49,7 +50,7 @@ export function ChangedFolders({ label, files, folders, onSelect, menu, folderMe
   }, [box]);
   return (
     <>
-      <div className="changed-tree" role="tree" aria-label={label} ref={box} onKeyDown={onKeyDown} {...following}>
+      <Gliding as="div" className="changed-tree" role="tree" aria-label={label} box={box} onKeyDown={onKeyDown} {...following}>
         {rows.map((row) => {
           const { path, folder } = row;
           const file = folder ? undefined : byPath.get(path);
@@ -86,7 +87,7 @@ export function ChangedFolders({ label, files, folders, onSelect, menu, folderMe
             </TreeLine>
           );
         })}
-      </div>
+      </Gliding>
       {left > 0 && <Button onClick={more}>{t('files.more', { count: left })}</Button>}
     </>
   );

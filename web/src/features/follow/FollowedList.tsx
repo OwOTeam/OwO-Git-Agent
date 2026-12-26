@@ -1,6 +1,7 @@
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
 import { useFollow } from '../../logic/follow';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 
 /** Who tells this program what it does, and where the user wants to know. Both end here, too. */
@@ -15,7 +16,7 @@ export function FollowedList() {
       {agents.length > 0 && (
         <section aria-label={t('follow.list_agents')}>
           <h3 className="visits__title">{t('follow.list_agents')}</h3>
-          <ul className="visits">
+          <Gliding className="visits">
             {agents.map(({ agent }) => (
               <li key={agent}>
                 <strong className="visits__text">{AGENT_NAMES[agent]}</strong>
@@ -24,13 +25,13 @@ export function FollowedList() {
                 </Button>
               </li>
             ))}
-          </ul>
+          </Gliding>
         </section>
       )}
       {projects.length > 0 && (
         <section aria-label={t('follow.list_projects')}>
           <h3 className="visits__title">{t('follow.list_projects')}</h3>
-          <ul className="visits">
+          <Gliding className="visits">
             {projects.map(({ id, name }) => (
               <li key={id}>
                 <strong className="visits__text">{name}</strong>
@@ -39,7 +40,7 @@ export function FollowedList() {
                 </Button>
               </li>
             ))}
-          </ul>
+          </Gliding>
         </section>
       )}
     </>

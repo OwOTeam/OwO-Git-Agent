@@ -17,6 +17,7 @@ import {
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Disclose, Icon, Loading, Problem, Statement } from '../kit';
+import { Gliding } from '../../parts/Gliding';
 import type { PaneProps } from './shared';
 import { Waiting } from './Waiting';
 
@@ -77,7 +78,7 @@ export function ConflictsPane(props: PaneProps) {
 function ConflictFiles({ status, path, onSelect }: PaneProps & { path: string | undefined; onSelect: (path: string) => void }) {
   const { t } = useI18n();
   return (
-    <ul className="rows" aria-label={t('tab.conflicts')}>
+    <Gliding className="rows" aria-label={t('tab.conflicts')}>
       {status.conflicts.map((entry) => (
         <li key={entry.path}>
           <button
@@ -94,7 +95,7 @@ function ConflictFiles({ status, path, onSelect }: PaneProps & { path: string | 
           </button>
         </li>
       ))}
-    </ul>
+    </Gliding>
   );
 }
 

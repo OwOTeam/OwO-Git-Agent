@@ -36,6 +36,7 @@ export function CardFrame({ card, state, beside, className, onMenu, children }: 
   return (
     <li
       data-card={card.id}
+      data-key={`card ${card.id}`}
       data-drop={sideOf(card.id, beside)}
       draggable
       onDragStart={(event) => state.grab(event, card)}

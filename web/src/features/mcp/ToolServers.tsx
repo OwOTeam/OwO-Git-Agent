@@ -4,6 +4,7 @@ import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useNewVersions, type McpMarketState } from '../../logic/mcpMarket';
 import type { ToolServersState } from '../../logic/servers';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { MarketServerWindow } from './MarketServerWindow';
 import { RunWindow } from './RunWindow';
@@ -28,11 +29,11 @@ export function ToolServers({ state, market }: { state: ToolServersState; market
         {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
         {list.data?.length === 0 && <p className={names.muted}>{t('mcp.none')}</p>}
         {list.data && list.data.length > 0 && (
-          <ul className="usage-list" aria-label={t('servers.title')}>
+          <Gliding className="usage-list" aria-label={t('servers.title')}>
             {list.data.map((server) => (
               <Row key={server.id} server={server} state={state} onOpen={(what) => setOpen({ what, server })} />
             ))}
-          </ul>
+          </Gliding>
         )}
         <div className={names.row}>
           <Button icon={Plus} onClick={() => setOpen({ what: 'new' })}>

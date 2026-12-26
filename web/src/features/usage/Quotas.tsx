@@ -4,6 +4,7 @@ import type { Quota } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { share, tier } from '../../lib/quota';
 import { useQuotaForm, useQuotaName, useQuotas, useRefreshQuotas } from '../../logic/quota';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 
 /** What is left with every provider that costs something. */
@@ -20,7 +21,7 @@ export function Quotas() {
   return (
     <Card title={t('quota.title')}>
       <p className={names.muted}>{t('quota.text')}</p>
-      <ul className="usage-list" aria-label={t('quota.title')}>
+      <Gliding className="usage-list" aria-label={t('quota.title')}>
         {all.map((quota) => (
           <Row
             key={[quota.provider, quota.key, quota.currency].join(' ')}
@@ -31,7 +32,7 @@ export function Quotas() {
             onEdit={() => edit(quota)}
           />
         ))}
-      </ul>
+      </Gliding>
       {all.some((quota) => quota.reported || quota.error) && (
         <div className={names.row}>
           <Button icon={RefreshCw} busy={busy} onClick={() => void refresh()}>

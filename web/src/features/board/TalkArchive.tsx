@@ -5,6 +5,7 @@ import { AGENTS } from '../../logic/agents';
 import type { BoardState } from '../../logic/board';
 import { talkName } from '../../logic/cardWords';
 import type { Conversations } from '../../logic/conversations';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import './talks.css';
 
@@ -36,11 +37,11 @@ export function TalkArchive({ state, talks }: { state: BoardState; talks: Conver
           )}
           {!shown && (list.error ? <Problem error={list.error} onRetry={list.reload} /> : <Loading />)}
           {shown?.length === 0 && <p className={names.muted}>{t('talks.archive_no_hits')}</p>}
-          <ul className="trash" aria-label={name}>
+          <Gliding className="trash" aria-label={name}>
             {shown?.map((one) => (
               <Line key={one.talk} one={one} state={state} talks={talks} />
             ))}
-          </ul>
+          </Gliding>
         </div>
       </Disclose>
     </section>

@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
 import type { BoardState } from '../../logic/board';
 import { trashedName, trashGroups } from '../../logic/boardTrash';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import './board.css';
 
@@ -106,7 +107,7 @@ function TrashGroup({ by, items, chosen, onPick, state }: GroupProps) {
         />
         {t('board.trash_all', { count: items.length })}
       </label>
-      <ul className="trash" aria-labelledby={id}>
+      <Gliding className="trash" aria-labelledby={id}>
         {items.map((item) => (
           <li key={item.talk}>
             <label className={names.check}>
@@ -128,7 +129,7 @@ function TrashGroup({ by, items, chosen, onPick, state }: GroupProps) {
             </span>
           </li>
         ))}
-      </ul>
+      </Gliding>
     </section>
   );
 }

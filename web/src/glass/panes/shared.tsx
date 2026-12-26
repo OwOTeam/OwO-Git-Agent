@@ -10,6 +10,7 @@ import { CodeRows, Pieces, PlainNote, useDiffColours } from '../../features/code
 import { LineEditor } from '../../features/LineEditor';
 import { LineNumber } from '../../features/LineNumber';
 import { FileIcon } from '../../parts/FileIcon';
+import { Gliding } from '../../parts/Gliding';
 import { LETTERS } from '../../parts/letters';
 import { useFirst } from '../../parts/useFirst';
 import { Btn, Empty } from '../kit';
@@ -37,6 +38,8 @@ interface FilesProps {
   actions?: (file: FileChange) => ReactNode;
   menu?: (file: FileChange) => MenuEntry[];
   label: string;
+  /** Files can go from one list to another of the same name. */
+  flock?: string;
 }
 
 /** A long list is drawn in parts. */
@@ -52,10 +55,10 @@ export function Files(props: FilesProps) {
 }
 
 /** The whole row can be clicked; buttons for one file are at its end. */
-function Rows({ files, selected, onSelect, actions, menu, label }: FilesProps) {
+function Rows({ files, selected, onSelect, actions, menu, label, flock }: FilesProps) {
   const { open } = useMenu();
   return (
-    <ul className="rows" aria-label={label}>
+    <Gliding flock={flock} className="rows" aria-label={label}>
       {files.map((file) => {
         const cut = file.path.lastIndexOf('/') + 1;
         return (
@@ -76,7 +79,7 @@ function Rows({ files, selected, onSelect, actions, menu, label }: FilesProps) {
           </li>
         );
       })}
-    </ul>
+    </Gliding>
   );
 }
 

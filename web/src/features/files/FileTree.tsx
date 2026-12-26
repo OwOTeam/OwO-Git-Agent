@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { useFiles } from '../../logic/files';
 import { useMenu } from '../../logic/menu';
 import { useTreeMenu } from '../../logic/menus';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { LETTERS } from '../../parts/letters';
 import { useFirst } from '../../parts/useFirst';
@@ -65,12 +66,12 @@ export function FileTree({ project, opened, onOpen }: Props) {
       {list.data && rows.length === 0 && (
         <p className={names.muted}>{t(searching ? 'tree.no_hits' : 'tree.empty')}</p>
       )}
-      <div
+      <Gliding as="div"
         className="files-tree__rows"
         data-quiet-bars
         role="tree"
         aria-label={t('tree.label', { project: project.name })}
-        ref={box}
+        box={box}
         onKeyDown={onKeyDown}
         hidden={!rows.length}
       >
@@ -106,7 +107,7 @@ export function FileTree({ project, opened, onOpen }: Props) {
             </TreeLine>
           );
         })}
-      </div>
+      </Gliding>
       {left > 0 && <Button onClick={more}>{t('files.more', { count: left })}</Button>}
       {ignored.more && <p className={names.muted}>{t('tree.ignored_more')}</p>}
       {list.data?.truncated && <p className={names.muted}>{t('tree.truncated')}</p>}

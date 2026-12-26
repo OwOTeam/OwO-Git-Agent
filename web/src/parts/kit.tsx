@@ -71,6 +71,8 @@ export interface Kit {
     actions?: (file: FileChange) => ReactNode;
     /** For a right click on a file. */
     menu?: (file: FileChange) => MenuEntry[];
+    /** Files can go from one list to another of the same name. */
+    flock?: string;
   }>;
   /** The letter for what happened to a file, as in the list of `Files`. */
   Kind: ComponentType<{ of: ChangeKind }>;
