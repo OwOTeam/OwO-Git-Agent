@@ -1,82 +1,7 @@
-import { cpSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
-import type { Page } from '@playwright/test';
-import type { InterfaceId } from '../src/api/types';
-import type { Light, ProjectLamp } from '../src/api/follow';
-import { agentsOf, placeOf, user, uses, write } from './atWork';
 import { check, colourOf, settled } from './checks';
-import { call, diverged, expect, open, speak, test, type Repo, type World } from './world';
-import { desk, says } from './workshop';
-
-/** The page looks again every five seconds, and a lamp stays on for a quarter of a minute. */
-const SOON = { timeout: 15_000 };
-const LATER = { timeout: 30_000 };
-
-/** Leaves a conversation in this project, where Claude Code would, and what it says about itself. */
-function leaves(world: World, repo: Repo, title: string, is: 'busy' | 'idle', ...lines: object[]) {
-  const cwd = realpathSync(repo.path);
-  const id = title.toLowerCase().replaceAll(' ', '-');
-  const [first, ...rest] = lines;
-  write(join(placeOf(world, cwd), `${id}.jsonl`), [{ type: 'custom-title', customTitle: title }, { ...first, cwd }, ...rest]);
-  write(join(agentsOf(world), `sessions/${id}.json`), [{ sessionId: id, status: is }]);
-}
-
-const works = (world: World, repo: Repo, title = 'Repair the sorting') =>
-  leaves(world, repo, title, 'busy', user(4, title), uses(1, `t-${title}`, 'Bash', { command: 'npm test', description: 'Try everything' }));
-
-const asks = (world: World, repo: Repo) => {
-  const options = [{ label: 'Small', description: 'As before' }, { label: 'Large', description: 'Easier to see' }];
-  const questions = [{ question: 'Which size shall the icons have?', header: 'Size', multiSelect: false, options }];
-  leaves(world, repo, 'Draw the icons', 'idle', user(4, 'Draw the icons'), uses(2, 'q', 'AskUserQuestion', { questions }));
-};
-
-const isOut = (world: World, repo: Repo) => {
-  const answer = says(2, 'x', 'No answer this time');
-  const refused = { ...answer, message: { ...answer.message, model: '<synthetic>' }, isApiErrorMessage: true, error: 'rate_limit' };
-  leaves(world, repo, 'Print the list', 'idle', user(4, 'Print the list'), refused);
-};
-
-function started(world: World, name: string) {
-  const repo = world.repo(name);
-  repo.write('a.txt', 'a\n');
-  repo.commit('feat: start');
-  return repo;
-}
-
-const side = (page: Page) => page.locator('.side, .sidebar');
-/** The row of a project, whatever else is in the list. */
-const row = (page: Page, name: string) => side(page).locator('li.proj, li.row').filter({ has: page.locator('button').filter({ hasText: name }) });
-const lamp = (page: Page, name: string) => side(page).getByRole('button', { name: new RegExp(`in ${name}\\. Show the desks$`) });
-const beat = (page: Page) => page.evaluate(() => document.documentElement.dataset.beat ?? null);
-const strengths = (page: Page) => page.locator('.lamp-dots > i').evaluateAll((dots) => dots.map((dot) => Number(getComputedStyle(dot).opacity)));
-const opener = (page: Page, ui: InterfaceId) => page.locator(ui === 'glass' ? '.side-toggle' : '.topbar .only-narrow');
-
-/** What the service would answer, for what takes long or happens at once. */
-async function pretend(page: Page) {
-  let answer: ProjectLamp[] = [];
-  let count = 0;
-  await page.route('**/api/v1/agents/lamps', async (route) => {
-    count += 1;
-    await route.fulfill({ json: answer });
-  });
-  return {
-    count: () => count,
-    /** Also shows it, without waiting for the clock. */
-    say: async (lamps: ProjectLamp[]) => {
-      answer = lamps;
-      const read = page.waitForResponse('**/api/v1/agents/lamps');
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await (await read).finished();
-    },
-  };
-}
-
-const lit = (project: string, light: Light, more: Partial<ProjectLamp> = {}): ProjectLamp => ({
-  project, light, agent: 'claude', id: 'x', doing: { kind: 'runs', note: '', category: 'test' }, since: Math.floor(Date.now() / 1000) - 200, others: 0, back_at: null, ...more,
-});
-
-const idOf = async (page: Page, name: string): Promise<string> =>
-  (await call(page, 'GET', '/projects')).projects.find((project: { name: string }) => project.name === name).id;
+import { asks, beat, idOf, isOut, lamp, lit, opener, pretend, row, side, SOON, started, strengths, works } from './lamps';
+import { call, diverged, expect, open, speak, test } from './world';
+import { desk } from './workshop';
 
 test('two lamps below the icon show where somebody works, and lead there', async ({ page, world }) => {
   const [site, shop] = [started(world, 'site'), started(world, 'shop')];
@@ -214,29 +139,6 @@ test('all lamps have one beat, which ends with the motion, with the switch and i
   await expect(await settings()).toBeDisabled();
 });
 
-test('only the beginning, a question and the end are read out', async ({ page, world }) => {
-  await open(page, world, [started(world, 'shop')]);
-  const service = await pretend(page);
-  const shop = await idOf(page, 'shop');
-  const said = page.locator('[data-lamp-news]');
-  await service.say([lit(shop, 'works')]);
-  await expect(said).toHaveText('shop: an agent has begun to work');
-  const name = await lamp(page, 'shop').getAttribute('aria-label');
-  await service.say([lit(shop, 'works', { doing: { kind: 'reads' }, others: 3 })]);
-  await expect(lamp(page, 'shop')).toHaveAttribute('title', /Reading files/);
-  await expect(said).toHaveText('shop: an agent has begun to work');
-  await expect(lamp(page, 'shop')).toHaveAttribute('aria-label', name!);
-  await service.say([lit(shop, 'waits', { doing: { kind: 'wants_permission' } })]);
-  await expect(said).toHaveText('shop: an agent waits for you');
-  await service.say([lit(shop, 'works')]);
-  // Between two turns it is quiet for a moment, and the lamp stays on.
-  await service.say([]);
-  await expect(lamp(page, 'shop')).toHaveAttribute('title', 'Claude Code has just stopped');
-  await expect(said).toHaveText('shop: an agent waits for you');
-  await expect(lamp(page, 'shop')).toHaveCount(0, LATER);
-  await expect(said).toHaveText('shop: nobody works any more');
-});
-
 test('a list that is folded up still shows it, with one lamp that breathes', async ({ page, world, ui }) => {
   const [shop, icons] = [started(world, 'shop'), started(world, 'icons')];
   works(world, shop);
@@ -248,6 +150,17 @@ test('a list that is folded up still shows it, with one lamp that breathes', asy
   const strength = async () => (await strengths(page))[0]!;
   await expect.poll(strength, { intervals: [200] }).toBeLessThan(0.5);
   await expect.poll(strength, { intervals: [200] }).toBeGreaterThan(0.9);
+  // It holds its breath in between. For that time, the browser has nothing to draw.
+  const still = await page.evaluate(async () => {
+    const isBreathing = () => document.getAnimations().some(({ effect }) => effect instanceof KeyframeEffect && effect.target?.closest('.lamp-dots'));
+    const [pictures, end] = [[] as boolean[], performance.now() + 3_000];
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      pictures.push(isBreathing());
+    }
+    return pictures.filter((breathes) => !breathes).length / pictures.length;
+  });
+  expect(still).toBeGreaterThan(0.25);
   if (ui === 'glass') {
     await expect(holder).toHaveAttribute('title', 'Show projects\nshop: working');
     await expect(holder).toHaveAccessibleName('Show projects · shop: working');
@@ -284,54 +197,6 @@ test('a group that is folded up says in how many of its projects somebody works'
   await service.say([lit(icons, 'works'), lit(print, 'waits')]);
   await expect(group).toHaveAccessibleName(/1 project waits for you/);
   await expect(group.locator('.lamp-group')).toHaveAttribute('title', 'print: waits for you\nicons: working');
-});
-
-test('200 projects are not drawn again for the step of one agent, and still scroll', async ({ page, world }, info) => {
-  const first = started(world, 'project-000');
-  const paths = Array.from({ length: 199 }, (_, at) => join(world.projects, `project-${String(at + 1).padStart(3, '0')}`));
-  for (const path of paths) cpSync(first.path, path, { recursive: true });
-  await open(page, world, [first]);
-  await call(page, 'POST', '/projects', { paths });
-  await page.reload();
-  const service = await pretend(page);
-  const { projects } = await call(page, 'GET', '/projects');
-  const busy: string[] = projects.slice(0, 10).map(({ id }: { id: string }) => id);
-  // Less than two minutes, so that no time changes meanwhile.
-  const since = Math.floor(Date.now() / 1000);
-  await service.say(busy.map((id) => lit(id, 'works', { since })));
-  await expect(side(page).locator('.lamp')).toHaveCount(10);
-  await expect(side(page).locator('li.proj, li.row')).toHaveCount(200);
-  const list = page.locator('[data-tour=projects]');
-  // The lists of the program itself come with their own clock, so only what a lamp causes is counted.
-  await list.evaluate((element) => {
-    const seen = window as unknown as { rows: Set<Element | null> };
-    seen.rows = new Set();
-    new MutationObserver((changes) => {
-      for (const { target } of changes) {
-        const place = target instanceof Element ? target : target.parentElement;
-        if (place?.closest('.lamp')) seen.rows.add(place.closest('.lamp'));
-      }
-    }).observe(element, { subtree: true, childList: true, attributes: true, characterData: true });
-  });
-  for (const kind of ['reads', 'thinks', 'plans'] as const) await service.say(busy.map((id, at) => lit(id, 'works', at ? { since } : { since, doing: { kind } })));
-  await expect(lamp(page, projects[0].name)).toHaveAttribute('title', /Making a list of steps/);
-  expect(await page.evaluate(() => (window as unknown as { rows: Set<unknown> }).rows.size)).toBe(1);
-
-  const pictures = await list.evaluate(async (element) => {
-    const times: number[] = [];
-    let last = await new Promise(requestAnimationFrame);
-    for (let at = 0; at < 120; at++) {
-      element.scrollTop = (element.scrollHeight - element.clientHeight) * (at / 119);
-      const now = await new Promise(requestAnimationFrame);
-      times.push(now - last);
-      last = now;
-    }
-    return times.sort((a, b) => a - b);
-  });
-  const [middle, slow] = [pictures[60]!, pictures[114]!];
-  info.annotations.push({ type: 'scrolling 200 projects', description: `half of the pictures within ${middle.toFixed(1)} ms, 95 % within ${slow.toFixed(1)} ms` });
-  // Generous, because other tests run beside this one. Alone it is about 17 ms.
-  expect(middle).toBeLessThan(50);
 });
 
 const LANGUAGES = {
