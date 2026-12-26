@@ -6,7 +6,7 @@ import { isBlinking, moodOf } from '../src/lib/floor/mood';
 import { cellsOf, FLY, movesAt, movesOf, shining, TALK, WALK, walkOf } from '../src/lib/floor/moves';
 import { covered, hitAt, placePlates, type Box, type Plate } from '../src/lib/floor/plates';
 import { walking } from '../src/lib/floor/ways';
-import { EASY, isSoftware, isStuttering, pictureEvery, REST, viewOf } from '../src/lib/solid';
+import { EASY, isSoftware, isStuttering, pictureEvery, REST, viewOf, withGap } from '../src/lib/solid';
 
 describe('solid or flat', () => {
   const fine = { chosen: null, hasRoom: true, hasGraphics: () => true, isMoving: true, gaveUp: null };
@@ -63,11 +63,15 @@ describe('when it is drawn', () => {
   });
 
   it('notices that it is slow, but not a single pause', () => {
-    const quick = Array.from({ length: 40 }, () => 17);
-    expect(isStuttering(quick)).toBe(false);
-    expect(isStuttering([...quick, 900, 17, 17])).toBe(false);
-    expect(isStuttering(Array.from({ length: 10 }, () => 90))).toBe(false);
-    expect(isStuttering([...quick, ...Array.from({ length: 24 }, () => 90)])).toBe(true);
+    const after = (...all: number[]) => all.reduce(withGap, [] as number[]);
+    const many = (count: number, gap: number) => Array.from({ length: count }, () => gap);
+    expect(isStuttering(after(...many(40, 17)))).toBe(false);
+    expect(isStuttering(after(...many(40, 17), 3000, 17, 17))).toBe(false);
+    expect(isStuttering(after(...many(10, 90)))).toBe(false);
+    expect(isStuttering(after(...many(40, 17), ...many(24, 90)))).toBe(true);
+    // Two pictures a second: nobody waits for 24 of them.
+    expect(isStuttering(after(...many(4, 500)))).toBe(false);
+    expect(isStuttering(after(...many(5, 500)))).toBe(true);
   });
 });
 
@@ -205,7 +209,7 @@ describe('names', () => {
   });
   const place = (spots: [string, number, number][], taken: Box[] = [], before = new Map<string, number>()) => {
     const plates = spots.map(([id, x, y]) => plate(id, x, y));
-    const seen = spots.map(([, x, y]) => ({ face: face(x, y), sign: far }));
+    const seen = spots.map(([id, x, y]) => ({ id, face: face(x, y), sign: far, body: far }));
     const placed = placePlates(plates, seen, room, taken, before);
     const boxes = [...placed.values()].map(({ left, top }) => ({ left, top, right: left + 150, bottom: top + 30 }));
     return { placed, boxes, faces: seen.map((one) => one.face) };

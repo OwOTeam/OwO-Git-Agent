@@ -63,6 +63,8 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
   let cast: Cast | null = null;
   let office: Office | null = null;
   let planned = '';
+  /** What the names were placed for. Empty while they are on their way. */
+  let placed = '';
   let roads = new Map<string, Roads>();
   let news: { event: Arrival['event']; at: number }[] = [];
   let isFirst = true;
@@ -181,12 +183,15 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
   function place(rate: number): boolean {
     if (!office) return false;
     const { sight, area: only } = lens;
+    // Somebody who types moves no name.
+    const from = JSON.stringify([sight, only, names.measured, roster.people.map((one) => [one.id, roster.placeOf(one)])]);
+    if (from === placed) return false;
     const plates: Plate[] = [];
     const seen: Seen[] = [];
     for (const one of roster.people) {
       const at = roster.placeOf(one);
       if (!isInView(sight, at)) continue;
-      seen.push(seenOf(sight, at, one.agent));
+      seen.push(seenOf(sight, one.id, at, one.agent));
       const size = names.sizeOf(one.id);
       if (size) plates.push(deskPlate(sight, one.id, at, one.agent, size));
     }
@@ -198,7 +203,9 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
       const size = names.sizeOf(`room ${room.id}`);
       if (size) plates.push(roomPlate(sight, `room ${room.id}`, room, size));
     }
-    return names.place(plates, seen, sight.size, rate);
+    const isBusy = names.place(plates, seen, sight.size, rate);
+    placed = isBusy ? '' : from;
+    return isBusy;
   }
 
   function targets(): Target[] {

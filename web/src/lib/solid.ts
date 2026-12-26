@@ -65,13 +65,21 @@ export function pictureEvery({ isSeen, isBusy, hasLoops, idle }: Situation): num
   return hasLoops && idle < REST ? EASY : null;
 }
 
-const ENOUGH = 24;
+/** Pictures that are looked at, and how few of them say anything. */
+const LAST = 24;
+const FEWEST = 5;
 const SLOW = 55;
 
-/** Whether the pictures come too slowly, by the milliseconds between them while the room was turned. */
+/** The newest of these milliseconds, together with another one. */
+export const withGap = (gaps: number[], gap: number): number[] => [...gaps.slice(1 - LAST), gap];
+
+/**
+ * Whether the pictures come too slowly, by the milliseconds between them while
+ * the room was turned. The slower they come, the fewer are needed to say so:
+ * nobody should have to wait for many of them.
+ */
 export function isStuttering(gaps: number[]): boolean {
-  if (gaps.length < ENOUGH) return false;
-  const last = gaps.slice(-ENOUGH).sort((a, b) => a - b);
+  if (gaps.length < FEWEST || gaps.reduce((all, gap) => all + gap, 0) < LAST * SLOW) return false;
   // The middle one: a single long pause means nothing.
-  return last[ENOUGH / 2]! > SLOW;
+  return gaps.toSorted((a, b) => a - b)[Math.floor(gaps.length / 2)]! > SLOW;
 }

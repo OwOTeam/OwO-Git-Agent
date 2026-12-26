@@ -14,6 +14,9 @@ export interface Box {
 
 /** What a name must not cover, or better not. */
 export interface Seen {
+  id: string;
+  /** From the head down to the floor. Somebody else's name on it would look like that of whoever sits there. */
+  body: Box;
   /** What must stay visible of whoever sits there. */
   face: Box;
   /** The picture on the desk that shows how it is. Covering it is a pity, but no more. */
@@ -59,18 +62,20 @@ export function isInView(sight: Sight, desk: Place): boolean {
   return x > 0 && y > 0 && x < sight.size.width && y < sight.size.height;
 }
 
-export function seenOf(sight: Sight, desk: Place, agent: string): Seen {
-  const { sits, face, half } = buildOf(agent);
+export function seenOf(sight: Sight, id: string, desk: Place, agent: string): Seen {
+  const { sits, face, half, top } = buildOf(agent);
+  const [head, foot] = [see(sight, from(desk, 0, sits + top, -0.95)), see(sight, from(desk, 0, 0, 0.9))];
   const at = see(sight, from(desk, 0, sits + face, -0.6));
   const sign = see(sight, from(desk, -0.2, 1.4, 0.45));
   const box = (x: number, y: number, wide: number, high: number): Box => ({ left: x - wide, right: x + wide, top: y - high, bottom: y + high });
-  return { face: box(at.x, at.y, half * at.scale, 0.42 * at.scale), sign: box(sign.x, sign.y, 0.5 * sign.scale, 0.3 * sign.scale) };
+  const body = { left: foot.x - 1.5 * foot.scale, right: foot.x + 1.5 * foot.scale, top: head.y, bottom: foot.y };
+  return { id, body, face: box(at.x, at.y, half * at.scale, 0.42 * at.scale), sign: box(sign.x, sign.y, 0.5 * sign.scale, 0.3 * sign.scale) };
 }
 
 /** Above the head, where everybody looks for a name. Else a little beside it, in front of the desk, or higher. */
 export function deskPlate(sight: Sight, id: string, desk: Place, agent: string, { width, height }: Size): Plate {
   const { sits, top } = buildOf(agent);
-  const { face } = seenOf(sight, desk, agent);
+  const { face } = seenOf(sight, id, desk, agent);
   const head = see(sight, from(desk, 0, sits + top, -0.95));
   const foot = see(sight, from(desk, 0, 0, 0.95));
   const above = head.y - height - GAP;
@@ -85,6 +90,8 @@ export function deskPlate(sight: Sight, id: string, desk: Place, agent: string, 
       [face.left - width - GAP, beside],
       [face.right + GAP, beside],
       ...at.map((left): [number, number] => [left, higher]),
+      [foot.x - width * 0.8, foot.y + GAP],
+      [foot.x - width * 0.2, foot.y + GAP],
     ],
   };
 }
@@ -104,12 +111,10 @@ export function roomPlate(sight: Sight, id: string, { x, z }: { x: number; z: nu
 }
 
 /** What it costs to stand there although nothing is in the way. */
-const DISTANCES = [0, 2, 2, 4, 6, 6, 5, 8, 8];
+const DISTANCES = [0, 2, 2, 4, 6, 6, 5, 8, 8, 6, 6];
 /** Nobody moves for a small advantage, or the names would jump while the office is turned. */
 const STAY = 5;
-const ROUNDS = 3;
-
-const boxAt = ([left, top]: [number, number], { width, height }: Size): Box => ({ left, top, right: left + width, bottom: top + height });
+const ROUNDS = 5;
 
 /** The part of `of` that is covered, from 0 to 1. */
 export function covered(of: Box, by: Box, gap = 0): number {
@@ -118,44 +123,69 @@ export function covered(of: Box, by: Box, gap = 0): number {
   return wide > 0 && high > 0 ? (wide * high) / ((of.right - of.left) * (of.bottom - of.top)) : 0;
 }
 
+/** A place where a name could stand, and what that costs as long as no other name is there. */
+interface Spot {
+  box: Box;
+  choice: number;
+  cost: number;
+}
+
+function spotsOf(plate: Plate, seen: Seen[], room: Size, taken: Box[], before: number | undefined): Spot[] {
+  return plate.wishes.map(([x, y], choice) => {
+    const left = Math.max(GAP, Math.min(x, room.width - plate.width - GAP));
+    const top = Math.max(GAP, Math.min(y, room.height - plate.height - GAP));
+    const box = { left, top, right: left + plate.width, bottom: top + plate.height };
+    const over = taken.reduce((all, one) => all + covered(box, one), 0);
+    let [faces, signs, others] = [0, 0, 0];
+    for (const { id, face, sign, body } of seen) {
+      faces += covered(face, box);
+      signs += covered(sign, box);
+      if (id !== plate.id) others += covered(body, box);
+    }
+    const moved = Math.abs(left - x) + Math.abs(top - y);
+    const cost = (faces > 0.05 ? 25 + faces * 80 : 0) + over * 200 + signs * 14 + others * 60 + moved * 0.12 + DISTANCES[choice]! - (before === choice ? STAY : 0);
+    return { box, choice, cost };
+  });
+}
+
 /**
  * Finds a place for every name. `taken` are other things on top of the picture,
  * and `before` the choices of the last picture.
  */
 export function placePlates(plates: Plate[], seen: Seen[], room: Size, taken: Box[], before: ReadonlyMap<string, number>): Map<string, Placed> {
-  const placed = new Map<string, Placed>();
-  const boxes = new Map<string, Box>();
-  const into = ([left, top]: [number, number], size: Size): [number, number] => [
-    Math.max(GAP, Math.min(left, room.width - size.width - GAP)),
-    Math.max(GAP, Math.min(top, room.height - size.height - GAP)),
-  ];
-  const place = (plate: Plate) => {
-    const others = plates.flatMap(({ id }) => (id === plate.id ? [] : (boxes.get(id) ?? [])));
-    const cost = (wish: [number, number], choice: number) => {
-      const spot = into(wish, plate);
-      const box = boxAt(spot, plate);
-      const names = others.reduce((all, one) => all + covered(box, one, GAP / 2), 0);
-      const over = taken.reduce((all, one) => all + covered(box, one), 0);
-      let faces = 0;
-      let signs = 0;
-      for (const { face, sign } of seen) {
-        faces += covered(face, box);
-        signs += covered(sign, box);
+  const all = plates.map((plate) => ({ ...plate, spots: spotsOf(plate, seen, room, taken, before.get(plate.id)) }));
+  const deep = all.toSorted((a, b) => b.near - a.near || a.id.localeCompare(b.id));
+  const across = all.toSorted((a, b) => a.wishes[0]![0] - b.wishes[0]![0] || a.id.localeCompare(b.id));
+  // Whoever comes first gets the best place. Where it is crowded, another order can be better for all.
+  const attempts = [deep, deep.toReversed(), across, across.toReversed()].map(inOrder);
+  const { chosen } = attempts.reduce((best, one) => (one.cost < best.cost ? one : best));
+  return new Map([...chosen].map(([id, { box, choice }]) => [id, { left: box.left, top: box.top, choice }]));
+}
+
+/** One after the other, and then again, now that the others stand somewhere. */
+function inOrder(plates: { id: string; spots: Spot[] }[]): { chosen: Map<string, Spot>; cost: number } {
+  const chosen = new Map<string, Spot>();
+  let cost = 0;
+  for (let round = 0; round < ROUNDS; round++) {
+    let hasChanged = false;
+    cost = 0;
+    for (const { id, spots } of plates) {
+      let best = spots[0]!;
+      let least = Infinity;
+      for (const spot of spots) {
+        let names = 0;
+        for (const [other, { box }] of chosen) if (other !== id) names += covered(spot.box, box, GAP / 2);
+        // A little of a name hidden is as bad as much of it.
+        const price = spot.cost + (names > 0 ? 90 + names * 200 : 0);
+        if (price < least) [best, least] = [spot, price];
       }
-      const moved = Math.abs(spot[0] - wish[0]) + Math.abs(spot[1] - wish[1]);
-      // A little of a name hidden is as bad as much of it.
-      return (names > 0 ? 60 + names * 200 : 0) + (faces > 0.05 ? 25 + faces * 80 : 0) + over * 200 + signs * 14 + moved * 0.12 + DISTANCES[choice]! - (before.get(plate.id) === choice ? STAY : 0);
-    };
-    const costs = plate.wishes.map(cost);
-    const choice = costs.indexOf(Math.min(...costs));
-    const [left, top] = into(plate.wishes[choice]!, plate);
-    placed.set(plate.id, { left, top, choice });
-    boxes.set(plate.id, boxAt([left, top], plate));
-  };
-  // From the front to the back, and then again, now that the others stand somewhere.
-  const order = plates.toSorted((a, b) => b.near - a.near || a.id.localeCompare(b.id));
-  for (let round = 0; round < ROUNDS; round++) order.forEach(place);
-  return placed;
+      if (chosen.get(id) !== best) hasChanged = true;
+      chosen.set(id, best);
+      cost += least;
+    }
+    if (!hasChanged) break;
+  }
+  return { chosen, cost };
 }
 
 /** Something that can be clicked in the picture, with its distance. */

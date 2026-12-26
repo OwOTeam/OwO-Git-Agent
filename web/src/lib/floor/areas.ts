@@ -79,7 +79,7 @@ export function circle(count: number, wider: number): Shape {
     paths.links.push([`behind ${at}`, `${isAtBack ? 'lane' : 'gap'} ${name}`], [`guest ${at}`, `gap ${name}`], [`guest ${at}`, `front ${name}`]);
     if (at === 2 || at === 3) paths.links.push([`behind ${at}`, `front ${name}`]);
   });
-  return { half, back: LANE - 1, front: 6.65, lead, seats, pile: { x: 4.5, z: -4.6 }, paths };
+  return { half, back: LANE - 1, front: count > 2 ? 6.65 : 4.5, lead, seats, pile: { x: 4.5, z: -4.6 }, paths };
 }
 
 function circleLine({ x, z }: Point, side: number, order: number): Curve {

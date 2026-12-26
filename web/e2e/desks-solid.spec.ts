@@ -3,13 +3,18 @@ import { check } from './checks';
 import { contexts, drawn, lendGraphics, makeSlower, SOFTWARE, still } from './graphics';
 import { showOffices } from './offices';
 import { back, desk, desks, needs, showDesks, workshop } from './workshop';
-import { expect, open, test } from './world';
+import { expect, open, openView, test } from './world';
 
 test.use({ launchOptions: SOFTWARE });
 
 const canvas = (page: Page) => page.locator('.solid canvas');
 const office = (page: Page) => page.getByRole('application', { name: 'Office in 3D' });
 const choose = (page: Page, name: '3D' | 'Flat') => page.getByRole('button', { name, exact: true }).click();
+/** Loads the page again. It begins with the changes. */
+const again = async (page: Page) => {
+  await page.reload();
+  await openView(page, 'Board');
+};
 const plates = (page: Page) => page.locator('.plate[data-placed]:not([data-away])');
 const goTo = (page: Page, seconds: number) =>
   page.getByRole('slider', { name: 'Which moment to show' }).evaluate((element: HTMLInputElement, at) => {
@@ -48,7 +53,7 @@ test.describe('with graphics', () => {
     expect(solid).toMatchObject(flat);
     expect(flat['Icons for the places']).toEqual(['Your turn', '1']);
 
-    await page.reload();
+    await again(page);
     await expect(desk(page, 'Notepad 2.0')).toBeVisible();
     await expect(canvas(page)).toHaveCount(0);
     await choose(page, '3D');
@@ -141,6 +146,8 @@ test.describe('with graphics', () => {
   });
 
   test('leaving it gives everything back', async ({ page, world }) => {
+    // Without a graphics card, the processor would draw all the time.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await desks(page, world, 'en', 'solid');
     await expect(canvas(page)).toBeVisible();
     for (let time = 0; time < 20; time++) {
@@ -172,7 +179,7 @@ test.describe('with graphics', () => {
 
     // Movement is off. Whoever wants it can have it, without the movement.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.reload();
+    await again(page);
     await expect(page.getByText('because movement is off')).toBeVisible();
     await choose(page, '3D');
     await expect(canvas(page)).toBeVisible();
@@ -183,10 +190,7 @@ test.describe('with graphics', () => {
     await expect(canvas(page)).toBeVisible();
     await makeSlower(page, 90);
     await office(page).focus();
-    for (let time = 0; time < 100 && (await canvas(page).count()); time++) {
-      await page.keyboard.press(time % 12 < 6 ? 'ArrowLeft' : 'ArrowRight');
-      await page.waitForTimeout(80);
-    }
+    for (let time = 0; time < 16 && (await canvas(page).count()); time++) await page.keyboard.press(time % 8 < 4 ? 'ArrowLeft' : 'ArrowRight');
     await expect(page.getByText('3D was not smooth here')).toBeVisible();
     await expect(desk(page, 'Notepad 2.0')).toBeVisible();
   });

@@ -13,6 +13,7 @@ export function makeNames(layer: HTMLElement, onChange: () => void) {
   let choices = new Map<string, number>();
   const offsets = new Map<string, [number, number]>();
   let taken: Box[] = [];
+  let measured = 0;
 
   // One that shows its second line only for now keeps its place: it would slip away under the mouse.
   const isUnfolded = (element: HTMLElement) => element.matches(':hover, :focus-within, [data-open]');
@@ -29,6 +30,7 @@ export function makeNames(layer: HTMLElement, onChange: () => void) {
       const { left, top, right, bottom } = element.getBoundingClientRect();
       return { left: left - around.left, top: top - around.top, right: right - around.left, bottom: bottom - around.top };
     });
+    measured++;
     onChange();
   };
   const watch = new ResizeObserver(measure);
@@ -47,6 +49,10 @@ export function makeNames(layer: HTMLElement, onChange: () => void) {
   measure();
 
   return {
+    /** Another number whenever a size has changed. */
+    get measured() {
+      return measured;
+    },
     sizeOf: (id: string): Size | null => sizes.get(id) ?? null,
     /** In steps, so that the camera does not move for a pixel. */
     highest: () => Math.ceil(Math.max(28, ...[...sizes.values()].map(({ height }) => height)) / 12) * 12,

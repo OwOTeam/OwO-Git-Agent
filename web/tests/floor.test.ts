@@ -74,6 +74,16 @@ describe('the plan of the office', () => {
     expect(more.areas[1]).toEqual(few.areas[1]);
   });
 
+  it('gives a large team more floor than a small one', () => {
+    const { areas, half, door } = officeOf(wish([1, 2, 6], 2));
+    expect(areas[2]!.half).toBeGreaterThan(areas[1]!.half * 1.2);
+    // The rows and columns stay in line, and all of it is used.
+    expect(areas[0]!.half).toBe(areas[2]!.half);
+    expect(areas[0]!.x - areas[0]!.half).toBeCloseTo(-half);
+    expect(areas[1]!.x + areas[1]!.half).toBeCloseTo(half);
+    expect(door.x).toBeGreaterThan(0);
+  });
+
   it('puts two side by side, and three or four in two rows', () => {
     const middles = (count: number) => officeOf(wish(Array.from({ length: count }, () => 4))).areas.map(({ x, z }) => [Math.sign(x), Math.sign(z)]);
     expect(middles(1)).toEqual([[0, 0]]);
@@ -200,7 +210,7 @@ describe('names in the whole office', () => {
       ...signs.map((area) => areaPlate(sight, area.id, area, { width: 150, height: 30 })),
       ...office.rooms.map((room) => roomPlate(sight, room.id, room, { width: 240, height: 30 })),
     ];
-    const seen = chairs.map((chair) => seenOf(sight, chair, 'claude'));
+    const seen = chairs.map((chair) => seenOf(sight, chair.key, chair, 'claude'));
     const taken: Box[] = [{ left: 4, top: size.height - 80, right: 130, bottom: size.height - 8 }, { left: size.width - 190, top: size.height - 44, right: size.width - 4, bottom: size.height - 8 }];
     const placed = placePlates(plates, seen, size, taken, new Map());
     const boxes = plates.map(({ id, width, height }) => {
@@ -211,5 +221,8 @@ describe('names in the whole office', () => {
     expect(clashes).toEqual([]);
     const hidden = seen.flatMap(({ face }, at) => boxes.filter(({ box }) => covered(face, box) > 0.35).map(({ id }) => `${id} on the face of ${chairs[at]!.key}`));
     expect(hidden).toEqual([]);
+    // Otherwise it would look like the name of whoever sits there.
+    const strange = seen.flatMap(({ id, body }) => boxes.filter((other) => other.id !== id && covered(body, other.box) > 0.4).map((other) => `${other.id} on ${id}`));
+    expect(strange).toEqual([]);
   });
 });

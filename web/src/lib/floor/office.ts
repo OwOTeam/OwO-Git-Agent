@@ -70,6 +70,8 @@ export function capacity(teams: number, largest: number, closed: number): { room
 
 /** How deep the places at the wall are. */
 const WALL = 4.3;
+/** Looking down on one row of areas, and on two. */
+const [ABOVE_ONE, ABOVE_TWO] = [0.62, 0.84];
 /** Half of the passage between two areas. */
 const PASSAGE = 1.8;
 
@@ -94,11 +96,34 @@ function makePaths() {
 
 /** At the wall: rooms from the left, then single desks, and the last place stays free. */
 function wall(half: number, back: number, door: Point, teams: number, places: number) {
-  const width = teams > 1 ? half - 2.6 : 2 * half - 4.8;
-  // Beside the door in the corner, or left and right of the one in the middle.
-  const sides = teams > 1 ? [-half + 0.3, door.x + 2.3] : [-half + 0.3];
+  // Beside the door in the corner, or left and right of the one at the passage.
+  const sides = teams > 1 ? [[-half + 0.3, door.x - 2.3], [door.x + 2.3, half - 0.3]] : [[-half + 0.3, half - 4.5]];
   const each = Math.ceil((places + (teams > 1 ? 1 : 0)) / sides.length);
-  return sides.flatMap((start) => Array.from({ length: each }, (_, at) => ({ x: start + ((at + 0.5) * width) / each, z: back + 2.7 })));
+  return sides.flatMap(([from, to]) => Array.from({ length: each }, (_, at) => ({ x: from! + ((at + 0.5) * (to! - from!)) / each, z: back + 2.7 })));
+}
+
+/**
+ * Three or four areas in two rows. A column is as wide and a row as deep as its
+ * teams need, so a large team has more floor than a small one. What is left of
+ * the width of the picture moves the desks apart.
+ */
+function inRows(counts: number[], alone: number, shape: number) {
+  const kinds = counts.map((count) => circle(count, 1));
+  const [left, right] = [0, 1].map((column) => Math.max(...kinds.filter((_, at) => at % 2 === column).map(({ half }) => half))) as [number, number];
+  const fronts = [0, 1].map((row) => Math.max(...kinds.slice(row * 2, row * 2 + 2).map(({ front }) => front), row && alone > 3 ? 6.2 : 0)) as [number, number];
+  const depth = fronts[0] + fronts[1] - 2 * kinds[0]!.back + 2 * PASSAGE + WALL;
+  // Names stand beside the desks at the edges, so not all of the width is for the floor.
+  const wider = between((0.92 * shape * (depth * Math.sin(ABOVE_TWO) + 3) - 2 * PASSAGE) / (2 * (left + right)), 0.85, 1.3);
+  const halves = [left * wider, right * wider] as const;
+  const middle = halves[0] - halves[1];
+  const cells = [0, 1, 2, 3].map((at) => {
+    const [column, row] = [at % 2, at < 2 ? 0 : 1];
+    const cell = halves[column]!;
+    const kind = at < counts.length ? circle(counts[at]!, wider) : singles(alone, (cell - 2.6) / 5);
+    const side = column ? 1 : -1;
+    return { kind: { ...kind, half: cell, front: fronts[row]! }, x: middle + side * (PASSAGE + cell), z: row ? PASSAGE - kind.back : -PASSAGE - fronts[0] };
+  });
+  return { cells, middle, half: halves[0] + halves[1] + PASSAGE };
 }
 
 /**
@@ -108,7 +133,8 @@ function wall(half: number, back: number, door: Point, teams: number, places: nu
 export function officeOf({ teams, closed, alone, shape }: Wish): Office {
   const { paths, add } = makePaths();
   const largest = Math.max(0, ...teams.map(({ count }) => count));
-  const two = teams.length > 2;
+  /** The passage from the back to the front. */
+  let middle = 0;
   let areas: Area[] = [];
   let open: Area | null = null;
   let half: number;
@@ -119,14 +145,17 @@ export function officeOf({ teams, closed, alone, shape }: Wish): Office {
     const kind = circle(largest, between((shape * 4.96) / (largest > 4 ? 12.9 : 9.7), 0.8, 1.34));
     areas = teams.map(({ id, count }) => add(id, kind, 0, 0, count));
     half = kind.half;
-  } else {
-    const kind = two ? circle(largest, between((0.8 * shape) / 2.15, 0.8, 1.05)) : columns(largest, between(shape / 2.4, 1, 1.25));
+  } else if (teams.length === 2) {
+    const kind = columns(largest, between(shape / 2.4, 1, 1.25));
     const right = kind.half + PASSAGE;
-    const near = two ? { back: -PASSAGE - kind.front, front: PASSAGE - kind.back } : { back: 0, front: 0 };
-    const middles = [{ x: -right, z: near.back }, { x: right, z: near.back }, { x: -right, z: near.front }, { x: right, z: near.front }];
-    areas = teams.map(({ id, count }, at) => add(id, kind, middles[at]!.x, middles[at]!.z, count));
-    if (teams.length === 3 && alone > 0) open = add('open', singles(alone, (kind.half - 2.6) / 5), middles[3]!.x, middles[3]!.z, alone);
+    areas = teams.map(({ id, count }, at) => add(id, kind, at ? right : -right, 0, count));
     half = right + kind.half;
+  } else {
+    const hasSingles = teams.length === 3 && alone > 0;
+    const plan = inRows(teams.map(({ count }) => count), hasSingles ? alone : 0, shape);
+    areas = teams.map(({ id, count }, at) => add(id, plan.cells[at]!.kind, plan.cells[at]!.x, plan.cells[at]!.z, count));
+    if (hasSingles) open = add('open', plan.cells[3]!.kind, plan.cells[3]!.x, plan.cells[3]!.z, alone);
+    ({ half, middle } = plan);
   }
 
   const first = Math.min(...[...areas, ...(open ? [open] : [])].map(({ back }) => back));
@@ -134,7 +163,7 @@ export function officeOf({ teams, closed, alone, shape }: Wish): Office {
   const atWall = open ? 0 : alone;
   const hasWall = teams.length === 2 || closed.length + atWall > 0;
   const back = first - (hasWall ? WALL : 0);
-  const door = { x: teams.length > 1 ? 0 : half - 2.1, z: back };
+  const door = { x: teams.length > 1 ? middle : half - 2.1, z: back };
   const places = hasWall ? wall(half, back, door, teams.length, placesAtWall(teams.length, largest)) : [];
   paths.points.door = door;
   paths.points.hall = { x: door.x, z: hasWall ? back + 0.65 : LANE };
@@ -155,7 +184,7 @@ export function officeOf({ teams, closed, alone, shape }: Wish): Office {
   const bench = connect(paths, areas, open, door);
   return {
     ...{ half, back, front, door, bench, areas, open, paths },
-    above: two ? 0.78 : 0.62,
+    above: teams.length > 2 ? ABOVE_TWO : ABOVE_ONE,
     empty: places.slice(closed.length + atWall, teams.length > 1 ? -1 : undefined),
     rooms: closed.map((id, at) => ({ id, x: places[at]!.x, z: back + 1.75 })),
     // Beside the desks in front, in the empty quarter, or the last place at the wall.
@@ -174,17 +203,17 @@ function connect(paths: Paths, areas: Area[], open: Area | null, door: Point): P
   }
   const [left, right, nearLeft, nearRight] = areas.map(({ id }) => id);
   if (areas.length === 2) {
-    points['hall gate'] = { x: 0, z: points[`${left}/gate right`]!.z };
+    points['hall gate'] = { x: door.x, z: points[`${left}/gate right`]!.z };
     links.push(['hall', 'hall gate'], ['hall gate', `${left}/gate right`], ['hall gate', `${right}/gate left`]);
-    return { x: 0, z: 2.4, turn: Math.PI / 2 };
+    return { x: door.x, z: 2.4, turn: Math.PI / 2 };
   }
-  points['hall back'] = { x: 0, z: points[`${left}/lane right`]!.z };
-  points['hall middle'] = { x: 0, z: -1.4 };
-  points['hall left'] = { x: -2.7, z: 0 };
-  points['hall right'] = { x: 2.7, z: 0 };
+  points['hall back'] = { x: door.x, z: points[`${left}/lane right`]!.z };
+  points['hall middle'] = { x: door.x, z: -1.4 };
+  points['hall left'] = { x: door.x - 2.7, z: 0 };
+  points['hall right'] = { x: door.x + 2.7, z: 0 };
   links.push(['hall', 'hall back'], ['hall back', `${left}/lane right`], ['hall back', `${right}/lane left`], ['hall back', 'hall middle']);
   links.push(['hall middle', 'hall left'], ['hall middle', 'hall right'], ['hall left', `${nearLeft}/lane right`]);
   const fourth = nearRight ?? (open && open.back > 0 ? open.id : null);
   if (fourth) links.push(['hall right', `${fourth}/lane left`]);
-  return { x: 0, z: 0, turn: 0 };
+  return { x: door.x, z: 0, turn: 0 };
 }

@@ -1,5 +1,5 @@
 import { isMoving } from '../../../lib/appearance';
-import { isStuttering, pictureEvery, REST } from '../../../lib/solid';
+import { isStuttering, pictureEvery, REST, withGap } from '../../../lib/solid';
 
 export interface Situation {
   /** Something is on its way. */
@@ -47,8 +47,11 @@ export function makeClockwork(view: HTMLElement, { now, draw, onSlow }: Work) {
     isDirty = false;
     // After a long pause, everything goes on where it was.
     draw(time / 1000, Math.min(gap, 100) / 1000);
-    gaps = now().isTurning && hadPicture ? [...gaps, gap] : [];
-    if (isStuttering(gaps)) onSlow();
+    if (!now().isTurning || !hadPicture) return;
+    gaps = withGap(gaps, gap);
+    if (!isStuttering(gaps)) return;
+    gaps = [];
+    onSlow();
   }
   const wake = () => {
     isDirty = true;
