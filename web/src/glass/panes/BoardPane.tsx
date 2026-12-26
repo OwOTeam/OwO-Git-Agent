@@ -1,4 +1,4 @@
-import { BellDot, NotebookPen, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
+import { BellDot, NotebookPen, Plus, TriangleAlert } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -13,21 +13,19 @@ import { Packed } from '../../parts/Packed';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { Archive } from '../../features/board/Archive';
-import { BoardHelp } from '../../features/board/BoardHelp';
+import { BoardLine, BoardTools } from '../../features/board/BoardTools';
 import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
 import { CardLine } from '../../features/board/CardLine';
 import { CardLabels } from '../../features/board/CardLabels';
 import { MarkWindow } from '../../features/board/CardMarks';
 import { CardGroups, ClaimWindow } from '../../features/board/CardWorkers';
-import { Conversations, PartSwitch } from '../../features/board/Conversations';
+import { Conversations } from '../../features/board/Conversations';
 import { DropNote } from '../../features/board/DropNote';
 import { FindCards } from '../../features/board/FindCards';
-import { CardProgress, PaperChoice } from '../../features/board/Papers';
+import { CardProgress } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { AwayNote, MoveWindow, StorePanel, StorePick } from '../../features/board/Storing';
-import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
-import { NamingButton } from '../../features/board/Naming';
-import { TrashButton } from '../../features/board/Trash';
+import { TalkGate } from '../../features/board/TalkSources';
 import { Columns } from '../Columns';
 import { CardPanel } from './CardPanel';
 import { Btn, Disclose, Empty, Icon, IconBtn, Loading, Problem, Statement } from '../kit';
@@ -68,7 +66,7 @@ export function BoardPane({ project }: { project: Project }) {
       )}
     </div>
   );
-  const parts = board && !state.gate && <PartSwitch state={state} />;
+  const parts = board && !state.gate && <BoardLine state={state} />;
   const shown = !parts || state.parts.part === 'cards' ? stages : state.parts.part === 'desks' ? <Desks project={project} state={state} /> : <Conversations project={project} state={state} />;
   return (
     <>
@@ -93,35 +91,14 @@ export function BoardPane({ project }: { project: Project }) {
 }
 
 function Head({ project, state }: { project: Project; state: BoardState }) {
-  const { t, ago } = useI18n();
+  const { t } = useI18n();
   const { busy } = state;
   const board = state.board!;
   const reading = busy === 'scan';
   return (
     <div className="board-head">
       <Capture state={state} />
-      <div className="row">
-        <Btn icon={RefreshCw} busy={reading} disabled={!state.canRead} onClick={state.read}>
-          {t('board.scan')}
-        </Btn>
-        {state.summarizing ? (
-          <Btn onClick={state.stop}>{t('assistant.stop')}</Btn>
-        ) : (
-          <Btn disabled={reading || board.talks === 0} onClick={state.summarize}>
-            {t('board.summarize')}
-          </Btn>
-        )}
-        <span className="small muted" role="status">
-          {reading
-            ? t('board.scanning')
-            : board.scanned_at && state.sources.read.length > 0 && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
-        </span>
-        <ReadFrom state={state.sources} />
-        <PaperChoice state={state} />
-        <NamingButton project={project} state={state} />
-        <TrashButton state={state} />
-        <BoardHelp />
-      </div>
+      <BoardTools project={project} state={state} />
       {board.above && (
         <label className="pick">
           <input

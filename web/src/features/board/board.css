@@ -35,6 +35,7 @@ li[data-card] { position: relative; min-width: 0; }
 .card-frame .card-labels button { position: relative; z-index: 1; }
 .card-frame mark, .card-frame .card-found mark { border-radius: 3px; background: var(--p-accent-soft); color: var(--p-accent-ink); font-weight: 600; }
 .card-line { font-size: var(--p-small); }
+.card-line > time { white-space: nowrap; }
 .card-source { position: relative; z-index: 1; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
 .card-source:hover { color: var(--p-accent-ink); text-decoration-color: currentcolor; }
 .card-found, .card-advice { overflow-wrap: anywhere; font-size: var(--p-small); }
@@ -45,7 +46,7 @@ li[data-drop]::before { content: ''; position: absolute; z-index: 2; inset-inlin
 li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5px); }
 .finder { position: relative; display: grid; gap: var(--p-gap); min-width: 0; }
 .finder__line { display: flex; flex-wrap: wrap; gap: var(--p-gap) calc(var(--p-gap) * 2); align-items: center; }
-.finder__field { position: relative; flex: 1 1 16rem; min-width: 0; max-width: 32rem; }
+.finder__field { position: relative; flex: 1 1 16rem; min-width: 0; }
 .finder__field > svg { position: absolute; z-index: 1; top: 50%; inset-inline-start: 12px; transform: translateY(-50%); color: var(--p-muted); pointer-events: none; }
 .finder__field > input { width: 100%; padding-inline: 36px var(--p-control-height); }
 .finder__field > button { position: absolute; inset-block: 0; inset-inline-end: 0; margin-block: auto; }
@@ -56,6 +57,8 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .finder__list li[aria-selected='true'] { background: var(--p-pick); }
 .finder__order { display: flex; gap: var(--p-gap); align-items: center; min-width: 0; font-size: var(--p-small); }
 .finder__order > select { width: auto; min-width: 0; }
+/* In a narrow window the choices share the next line */
+@container board (max-width: 38rem) { .finder__order { flex: 1 1 auto; } .finder__order > select { flex: 1 1 auto; } }
 .finder__more { display: flex; flex-wrap: wrap; gap: 6px var(--p-gap); align-items: center; }
 .finder__chip { display: inline-flex; gap: 6px; align-items: center; min-width: 0; max-width: 100%; min-height: 28px; padding: 2px 8px 2px 12px; border: 1px solid var(--p-control); border-radius: var(--p-radius-button); background: var(--p-ground); color: var(--p-ink); font-size: var(--p-small); cursor: pointer; }
 .finder__chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -107,6 +110,16 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .store__away { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .store__away li { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .board-rules { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.2em; list-style: disc; }
+/* Every line of the head begins and ends where the columns do. A quiet button has
+   room around its words, which goes beyond the edge so that the words stand on it. */
+.board-line { display: flex; flex-wrap: wrap; gap: 4px calc(var(--p-gap) * 2); align-items: center; justify-content: space-between; min-width: 0; }
+.board-line__read { display: flex; flex-wrap: wrap; gap: 0 var(--p-gap); align-items: center; min-width: 0; font-size: var(--p-small); }
+.board-tools { container: board-tools / inline-size; }
+.board-tools__line, .board-tools__help, .board-tools__fill { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }
+.board-tools__line { justify-content: space-between; }
+.board-tools__help { margin-inline-start: calc(-1 * var(--p-quiet-room)); }
+.read-from:last-child:has(> button) { margin-inline-end: calc(-1 * var(--p-quiet-room)); }
+@container board-tools (max-width: 38rem) { .board-tools__fill { flex: 1 1 100%; } .board-tools__fill > button { flex: 1 1 auto; } }
 .capture { container: capture / inline-size; }
 .capture-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--p-gap); }
 .capture-line > select { width: auto; min-width: 0; }

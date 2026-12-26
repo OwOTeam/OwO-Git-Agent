@@ -5,6 +5,8 @@
 :root {
   /* Names used by src/parts/parts.css */
   --p-radius: var(--radius-md); --p-radius-small: var(--radius-tag); --p-radius-button: var(--radius-sm);
+  /* From the edge of a quiet button to its words */
+  --p-quiet-room: calc(var(--space-md) + 1px);
   --p-gap: var(--space-sm); --p-small: var(--font-size-label); --p-mono: var(--font-family-mono);
   /* What floats above the page; labels, code, small titles, numbers side by side, one large number */
   --p-radius-float: var(--radius-lg); --p-tiny: var(--font-size-label); --p-code: var(--font-size-code); --p-title: var(--font-size-body-lg); --p-large: var(--font-size-display-sm); --p-big: var(--font-size-display-md);

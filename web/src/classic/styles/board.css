@@ -1,7 +1,6 @@
 /* Board: columns that fold by the width of the area, not of the window */
 .board { container: board / inline-size; display: grid; gap: var(--space-md); align-content: start; padding: var(--space-md) var(--page) var(--page); }
-.board__top { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-lg); align-items: start; justify-content: space-between; }
-.board__capture { display: grid; flex: 1 1 320px; gap: var(--space-sm); min-width: 0; max-width: 640px; }
+.board__capture { display: grid; gap: var(--space-sm); min-width: 0; }
 .board__hits { width: 100%; }
 .board__hits strong { display: flex; gap: var(--space-xs); align-items: center; }
 .board__hits ul { display: grid; gap: var(--space-sm); width: 100%; }
@@ -36,6 +35,12 @@
 /* In a narrow window the button goes below, so that the text keeps the width */
 .board__sources li > div { display: grid; flex: 1 1 14rem; gap: var(--space-xs); min-width: 0; overflow-wrap: anywhere; }
 .board__sources .muted { font-size: var(--font-size-label); }
+
+/* With all of them side by side, they end on one line, and there is more room to drop a card */
+@container board (min-width: 1120.02px) {
+  .board__columns.packed.packed { grid-auto-rows: auto; align-items: stretch; }
+  .board__columns > .board__column { grid-row-end: auto !important; align-content: start; }
+}
 
 @container board (max-width: 1120px) {
   .board__columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }

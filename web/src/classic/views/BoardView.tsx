@@ -1,4 +1,4 @@
-import { BellDot, Info, NotebookPen, NotebookText, Plus, RefreshCw, Square, TriangleAlert } from 'lucide-react';
+import { BellDot, Info, NotebookPen, Plus, TriangleAlert } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import type { Board, Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -13,21 +13,19 @@ import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { Packed } from '../../parts/Packed';
 import { Archive } from '../../features/board/Archive';
-import { BoardHelp } from '../../features/board/BoardHelp';
+import { BoardLine, BoardTools } from '../../features/board/BoardTools';
 import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
 import { CardLine } from '../../features/board/CardLine';
 import { CardLabels } from '../../features/board/CardLabels';
 import { MarkWindow } from '../../features/board/CardMarks';
 import { CardGroups, ClaimWindow } from '../../features/board/CardWorkers';
-import { Conversations, PartSwitch } from '../../features/board/Conversations';
+import { Conversations } from '../../features/board/Conversations';
 import { DropNote } from '../../features/board/DropNote';
 import { FindCards } from '../../features/board/FindCards';
-import { CardProgress, PaperChoice } from '../../features/board/Papers';
+import { CardProgress } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { AwayNote, MoveWindow, StorePanel, StorePick } from '../../features/board/Storing';
-import { ReadFrom, TalkGate } from '../../features/board/TalkSources';
-import { NamingButton } from '../../features/board/Naming';
-import { TrashButton } from '../../features/board/Trash';
+import { TalkGate } from '../../features/board/TalkSources';
 import { Badge, Button, Claim, Empty, IconButton, Loading, Problem } from '../components/ui';
 import { CardDialog } from './CardDialog';
 
@@ -46,7 +44,7 @@ export function BoardView({ project }: { project: Project }) {
   if (state.gate) return <TalkGate state={state} />;
   return (
     <div className="board">
-      <PartSwitch state={state} />
+      <BoardLine state={state} />
       {state.parts.part === 'cards' && <Stages project={project} board={board} state={state} onMenu={onMenu} />}
       {state.parts.part === 'talks' && <Conversations project={project} state={state} />}
       {state.parts.part === 'desks' && <Desks project={project} state={state} />}
@@ -66,40 +64,15 @@ interface StagesProps {
 }
 
 function Stages({ project, board, state, onMenu }: StagesProps) {
-  const { t, ago } = useI18n();
+  const { t } = useI18n();
   const { Disclose } = useKit();
   const { columns, archived, dropped, busy } = state;
   const reading = busy === 'scan';
   const { active, found } = state.finder;
   return (
     <>
-      <div className="board__top">
-        <Capture state={state} />
-        <div className="inline">
-          <p className="muted" role="status">
-            {reading
-              ? t('board.scanning')
-              : board.scanned_at && state.sources.read.length > 0 && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
-          </p>
-          <ReadFrom state={state.sources} />
-          <PaperChoice state={state} />
-          <NamingButton project={project} state={state} />
-          <TrashButton state={state} />
-          <BoardHelp />
-          <Button icon={RefreshCw} busy={reading} disabled={!state.canRead} onClick={state.read}>
-            {t('board.scan')}
-          </Button>
-          {state.summarizing ? (
-            <Button icon={Square} onClick={state.stop}>
-              {t('assistant.stop')}
-            </Button>
-          ) : (
-            <Button icon={NotebookText} disabled={reading || board.talks === 0} onClick={state.summarize}>
-              {t('board.summarize')}
-            </Button>
-          )}
-        </div>
-      </div>
+      <Capture state={state} />
+      <BoardTools project={project} state={state} />
       <div className="board__notes">
         {board.above && (
           <label className="check">

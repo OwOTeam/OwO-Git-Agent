@@ -50,6 +50,7 @@
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","Ubuntu Sans","Noto Sans","PingFang SC","Microsoft YaHei UI","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;
   --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"JetBrains Mono","Ubuntu Sans Mono","Noto Sans Mono CJK SC",monospace;
   /* src/parts/parts.css 使用的名字 */
+  /* 安静的按钮从边缘到文字的距离 */ --p-quiet-room:var(--s3);
   --p-radius:var(--r1); --p-radius-small:var(--r0); --p-radius-button:var(--pill); --p-gap:var(--s2); --p-small:var(--f2); --p-mono:var(--mono);
   /* 浮层的圆角；字号：标签、代码、小标题、并排的数字、单独的大数字 */
   --p-radius-float:var(--r3); --p-tiny:var(--f1); --p-code:var(--f2); --p-title:var(--f4); --p-large:var(--f5); --p-big:var(--f6);
