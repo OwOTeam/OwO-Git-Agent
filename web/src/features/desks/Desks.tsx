@@ -82,7 +82,11 @@ export default function Desks({ project, state: board }: { project: Project; sta
       <div className="desks__head">
         <p className={names.muted}>{t('desks.text')}</p>
         {leads.length > 1 && (
-          <Views label={t('desks.team')} value={lead!.id} options={leads.map((desk) => ({ id: desk.id, label: words.name(desk) }))} onChange={state.choose} />
+          <div className="desks__team">
+            {/* It is the name of the group, too, and need not be read out twice. */}
+            <span aria-hidden="true">{t('desks.team')}</span>
+            <Views label={t('desks.team')} value={lead!.id} options={leads.map((desk) => ({ id: desk.id, label: words.name(desk) }))} onChange={state.choose} />
+          </div>
         )}
         <ReadFrom state={board.sources} />
       </div>

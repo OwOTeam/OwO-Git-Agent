@@ -1918,7 +1918,7 @@
   "talks.estimated": "Im Protokoll steht nicht, wie lange der Cache behalten wurde. Gerechnet wird mit dem Preis für 5 Minuten.",
   "talks.usage_note": "Geschätzt nach den öffentlichen API-Preisen. Mit einem Abo wird dieser Betrag nicht zusätzlich berechnet.",
   "desks.text": "Wer heute was macht. Öffne einen Arbeitsplatz für Einzelheiten oder zieh unten an der Zeit, um zu sehen, wie es vorher war.",
-  "desks.team": "Welches Team angezeigt wird",
+  "desks.team": "Team des leitenden Gesprächs",
   "desks.name_since": "{{name}}, seit {{time}}",
   "desks.name_until": "{{name}}, bis {{time}}",
   "desks.none": "Heute hat noch niemand gearbeitet",

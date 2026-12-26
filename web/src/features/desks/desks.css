@@ -4,6 +4,11 @@
 .desks :is(ol, ul) { list-style: none; }
 .desks__head { display: flex; flex-wrap: wrap; gap: var(--p-gap) calc(var(--p-gap) * 2); align-items: center; justify-content: space-between; min-width: 0; }
 .desks__head > p { flex: 1 1 18rem; }
+.desks__team { display: flex; flex-wrap: wrap; gap: 6px var(--p-gap); align-items: center; min-width: 0; max-width: 100%; }
+.desks__team > span { color: var(--p-muted); font-size: var(--p-small); }
+/* The names are those of conversations and can be long. They break instead of being cut */
+.desks__team > [role='group'] { min-width: 0; }
+.desks__team button { flex: 0 1 auto; min-width: 0; max-width: 100%; padding-block: 4px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 
 /* Orange is only for what the user has to do. The numbers are the same here and at the desks */
 .desk-needs { display: flex; gap: var(--p-gap) calc(var(--p-gap) * 2); align-items: center; min-width: 0; min-height: 52px; box-sizing: border-box; padding: 8px 8px 8px 16px; border-radius: var(--p-radius); background: var(--p-alarm-soft); color: var(--p-ink); font-size: .9375rem; }
@@ -177,6 +182,7 @@
 
 @container desks (max-width: 899.98px) { .desks__floor { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container desks (max-width: 639.98px) {
+  .desks__team { flex-direction: column; align-items: start; }
   .desks__floor { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-inline-start: 26px; }
   .desk[data-lead] { justify-self: stretch; width: auto; margin: 0 0 4px -26px; }
   /* Whoever works for nobody here is not below anybody either */

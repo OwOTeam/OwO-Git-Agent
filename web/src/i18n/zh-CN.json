@@ -1918,7 +1918,7 @@
   "talks.estimated": "记录没有写缓存保存多久，按 5 分钟的价格算。",
   "talks.usage_note": "按公开的 API 价格估算。用订阅的话，不会另外收这笔钱。",
   "desks.text": "今天谁在做什么。点一个工位看细节，拖动下面的时间看之前的样子。",
-  "desks.team": "看哪一队",
+  "desks.team": "看哪个对话带的队",
   "desks.name_since": "{{name}}（{{time}} 开始）",
   "desks.name_until": "{{name}}（到 {{time}} 为止）",
   "desks.none": "今天还没有人干活",

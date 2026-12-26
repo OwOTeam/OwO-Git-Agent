@@ -16,6 +16,8 @@
 .top button{pointer-events:auto} .joined{display:inline-flex;align-items:center;border-radius:var(--pill)} .joined .btn,.joined .icon-btn{background:none} .joined .btn:hover:not(:disabled),.joined .icon-btn:hover{background:var(--hover)} .joined .btn:disabled{box-shadow:none} .joined>.icon-btn{border-inline-start:1px solid var(--line);border-radius:0 var(--pill) var(--pill) 0} .anchor{position:relative} .anchor .menu{width:max-content;min-width:200px} .menu button{display:flex;gap:var(--s2);align-items:center} .menu button:disabled{color:var(--muted);background:none} .menu .small{margin-inline-start:auto;padding-inline-start:var(--s4)}
 
 .seg:not(.glass){max-width:100%;flex-wrap:wrap;border-radius:var(--r2)}
+/* 队名长时折成几行：圆角按一行的高度算，不跟着变大切到字 */
+.desks__team .seg button{border-radius:calc(var(--ctl) / 2)}
 /* 工具栏的字不折行。放不下时“问 AI”只留图标，名称仍会读出来 */
 .top :is(.btn,.seg button){white-space:nowrap}
 @media (max-width:1179px){.ask{width:var(--ctl);padding:0} .ask>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
