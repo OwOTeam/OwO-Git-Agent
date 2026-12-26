@@ -28,10 +28,11 @@ const said = (page: Page) =>
     Object.fromEntries(all.map((one) => [one.querySelector('h3 button')!.textContent, [one.querySelector('.tag, .badge')!.textContent, one.querySelector('.desk-number')?.textContent ?? null]])),
   );
 
-/** Pairs of names that cover each other. */
+/** Pairs of names that cover each other, or the words in the corners of the picture. */
 const covering = (page: Page) =>
   plates(page).evaluateAll((all) => {
-    const boxes = all.map((one) => [one.textContent!.slice(0, 30), one.getBoundingClientRect()] as const);
+    const corners = [...document.querySelectorAll('[data-over]')];
+    const boxes = [...all, ...corners].map((one) => [one.textContent!.slice(0, 30), one.getBoundingClientRect()] as const);
     return boxes.flatMap(([name, a], at) =>
       boxes.slice(at + 1).flatMap(([other, b]) => (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1 ? [`${name} on ${other}`] : [])),
     );

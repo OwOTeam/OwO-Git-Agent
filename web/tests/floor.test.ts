@@ -220,6 +220,7 @@ describe('names in the whole office', () => {
     });
     const clashes = boxes.flatMap(({ id, box }, at) => boxes.slice(at + 1).filter((other) => covered(box, other.box) > 0).map((other) => `${id} on ${other.id}`));
     expect(clashes).toEqual([]);
+    expect(boxes.filter(({ box }) => taken.some((one) => covered(box, one) > 0)).map(({ id }) => id)).toEqual([]);
     const hidden = seen.flatMap(({ face }, at) => boxes.filter(({ box }) => covered(face, box) > 0.35).map(({ id }) => `${id} on the face of ${chairs[at]!.key}`));
     expect(hidden).toEqual([]);
     if (size.width < 1000) return;

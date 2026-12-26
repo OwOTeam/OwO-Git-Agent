@@ -143,7 +143,7 @@ function spotsOf(plate: Plate, seen: Seen[], room: Size, taken: Box[], before: n
       if (id !== plate.id) others += covered(body, box);
     }
     const moved = Math.abs(left - x) + Math.abs(top - y);
-    const cost = (faces > 0.05 ? 40 + faces * 120 : 0) + over * 200 + signs * 14 + others * 60 + moved * 0.12 + DISTANCES[choice]! - (before === choice ? STAY : 0);
+    const cost = (faces > 0.05 ? 40 + faces * 120 : 0) + (over > 0 ? 200 + over * 300 : 0) + signs * 14 + others * 60 + moved * 0.12 + DISTANCES[choice]! - (before === choice ? STAY : 0);
     return { box, choice, cost };
   });
 }
