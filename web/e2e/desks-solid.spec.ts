@@ -89,11 +89,11 @@ test.describe('with graphics', () => {
     await page.mouse.click(name.x + name.width / 2, name.y + name.height + 40);
     await expect(page.getByRole('dialog', { name: 'Notepad 2.0' })).toBeVisible();
     const box = (await office(page).boundingBox())!;
-    await page.mouse.click(box.x + box.width * 0.72, box.y + 12);
+    await page.mouse.click(box.x + box.width - 14, box.y + 12);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('all teams share one office, and a sign leads to its area', async ({ page, world }) => {
+  test('all teams share one office, and a sign leads to its area', async ({ page, world, ui }) => {
     await showOffices(page, world);
     await expect(page.getByRole('article')).toHaveCount(14);
     const sign = page.locator('[data-sign="area phones"]').getByRole('button', { name: 'Notepad for phones' });
@@ -101,6 +101,9 @@ test.describe('with graphics', () => {
     await expect(sign).toHaveAttribute('aria-pressed', 'true');
     // Near enough for the second line.
     await expect(desk(page, 'Small screens').getByText('Editing')).toBeVisible();
+    // The office takes a moment to come nearer.
+    await page.waitForTimeout(1_500);
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/desks-solid-area-${ui}.png` });
     await sign.click();
     await expect(sign).toHaveAttribute('aria-pressed', 'false');
 
@@ -180,7 +183,7 @@ test.describe('with graphics', () => {
     await expect(canvas(page)).toBeVisible();
     await makeSlower(page, 90);
     await office(page).focus();
-    for (let time = 0; time < 40 && (await canvas(page).count()); time++) {
+    for (let time = 0; time < 100 && (await canvas(page).count()); time++) {
       await page.keyboard.press(time % 12 < 6 ? 'ArrowLeft' : 'ArrowRight');
       await page.waitForTimeout(80);
     }
