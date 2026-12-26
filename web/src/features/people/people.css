@@ -1,7 +1,8 @@
 /* Contributors. Bars are parts of the page, so they grow with the window and
    follow the theme. */
-.people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.people { container: people / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .people__filters { display: flex; flex-wrap: wrap; gap: var(--p-gap) 16px; justify-content: space-between; }
+@container people (max-width: 38rem) { .people__filters > * { flex: 1 1 auto; } }
 .people__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .people__list > li, .people__list > li > * { min-width: 0; height: 100%; }
 .person { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }

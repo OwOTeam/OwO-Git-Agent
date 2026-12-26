@@ -1,52 +1,15 @@
 import { test as base, expect, type Page } from '@playwright/test';
-import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { devNull, tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import type { InterfaceId } from '../src/api/types';
 import { freePort } from './port';
+import { Repo } from './repo';
 
 export const PROGRAM = process.env.OWO_GIT_AGENT_BIN ?? join(import.meta.dirname, '../../target/debug/owo-git-agent');
-
-/** A real repository. */
-export class Repo {
-  constructor(readonly path: string) {}
-
-  static create(path: string) {
-    mkdirSync(path, { recursive: true });
-    const repo = new Repo(path);
-    repo.git('init', '-q', '-b', 'main');
-    repo.git('config', 'user.name', 'Ann');
-    repo.git('config', 'user.email', 'ann@example.com');
-    repo.git('config', 'commit.gpgsign', 'false');
-    return repo;
-  }
-
-  git(...args: string[]) {
-    // Independent of the settings of whoever runs the tests, such as signing.
-    // Looking must not lock the index, or the program finds it in use.
-    // Without a name, Git takes the one of the account, but not on every computer.
-    const guess = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true' };
-    const env = { ...process.env, ...guess, GIT_CONFIG_GLOBAL: devNull, GIT_OPTIONAL_LOCKS: '0' };
-    return execFileSync('git', args, { cwd: this.path, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
-  }
-
-  write(file: string, text: string) {
-    mkdirSync(dirname(join(this.path, file)), { recursive: true });
-    writeFileSync(join(this.path, file), text);
-  }
-
-  read(file: string) {
-    return readFileSync(join(this.path, file), 'utf8');
-  }
-
-  commit(subject: string) {
-    this.git('add', '--all');
-    this.git('commit', '-q', '-m', subject);
-  }
-}
 
 /** Pretends to be an OpenAI-compatible model on this computer. */
 export class Model {
@@ -340,11 +303,11 @@ export async function openView(page: Page, name: string) {
   const more = page.locator('.more-views > button');
   const item = page.getByRole('menuitemradio', { name, exact: true });
   await expect(tab.or(more).filter({ visible: true }).first()).toBeVisible();
-  // Right after the window became narrower, the tab can go behind "More" while it is being clicked.
+  // In a window that has just become narrower, the tab can go behind "More" while it is clicked.
   await expect(async () => {
-    const place = (await item.isVisible()) ? item : (await tab.isVisible()) ? tab : more;
-    await place.click({ timeout: 2_000 });
-    if (place === more) await item.click({ timeout: 2_000 });
+    if (await tab.isVisible()) return tab.click({ timeout: 2_000 });
+    if (!(await item.isVisible())) await more.click({ timeout: 2_000 });
+    await item.click({ timeout: 2_000 });
   }).toPass();
 }
 
@@ -401,4 +364,4 @@ export function diverged(world: World, name = 'shop') {
   return repo;
 }
 
-export { expect };
+export { expect, Repo };

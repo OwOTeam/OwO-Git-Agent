@@ -13,6 +13,7 @@ import { FullProblem, SignedOut } from './kit';
 import { Main } from './Main';
 import { WindowBar } from '../parts/WindowBar';
 import '../parts/parts.css';
+import '../parts/edges.css';
 
 /** Apple style: floating controls over calm content. Rules: `docs/DESIGN.md`, section 7. */
 const parts: InterfaceParts = { Main, SignedOut, Problem: FullProblem, WindowBar };

@@ -147,8 +147,13 @@ function Group({ set, manages, part = false, repeated = [], onJob }: GroupProps)
   const { id, origin, owner, name, page } = set;
   const common = commonException(set.rules);
   const own = origin === 'repository' || origin === 'older';
+  const removal = origin === 'repository' && manages && id !== null && (
+    <Button kind="remove" icon={Trash2} onClick={() => onJob({ does: 'delete', set: id })}>
+      {t('rule_change.delete')}
+    </Button>
+  );
   return (
-    <Card title={origin === 'older' ? t('branch_rule.older') : name}>
+    <Card title={origin === 'older' ? t('branch_rule.older') : name} mark={removal}>
       <div className={names.stack}>
         <p className={names.muted}>{t(`branch_rule.from_${origin}`, { owner, name })}</p>
         <ul className="steps" data-copyable>
@@ -180,9 +185,6 @@ function Group({ set, manages, part = false, repeated = [], onJob }: GroupProps)
             </Button>
             <Button icon={Power} onClick={() => onJob({ does: 'switch', set: id, on: false })}>
               {t('rule_change.go_off')}
-            </Button>
-            <Button kind="remove" icon={Trash2} onClick={() => onJob({ does: 'delete', set: id })}>
-              {t('rule_change.delete')}
             </Button>
           </div>
         )}

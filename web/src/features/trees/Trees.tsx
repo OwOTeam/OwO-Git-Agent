@@ -79,8 +79,19 @@ function TreeCard({ tree, project, size: counted, state }: CardProps) {
   const here = tree.id === project.id;
   // What the task made, the task takes away.
   const free = !tree.main && !tree.task;
+  const removal = free && tree.locked === null && !tree.listed && (
+    <Button
+      kind="remove"
+      icon={Trash2}
+      busy={busy === `remove:${tree.id}`}
+      label={t('trees.remove_name', { name: tree.name })}
+      onClick={() => void state.remove(state.home, tree)}
+    >
+      {t('trees.remove')}
+    </Button>
+  );
   return (
-    <Card title={tree.name}>
+    <Card title={tree.name} mark={removal}>
       <div className="trees-marks">
         {here && <Tag tone="current">{t('trees.here')}</Tag>}
         {tree.main && <Tag icon={House}>{t('trees.main')}</Tag>}
@@ -131,17 +142,6 @@ function TreeCard({ tree, project, size: counted, state }: CardProps) {
             onClick={() => void (tree.locked === null ? state.lock(state.home, tree) : state.unlock(state.home, tree))}
           >
             {t(tree.locked === null ? 'trees.lock' : 'trees.unlock')}
-          </Button>
-        )}
-        {free && tree.locked === null && !tree.listed && (
-          <Button
-            kind="remove"
-            icon={Trash2}
-            busy={busy === `remove:${tree.id}`}
-            label={t('trees.remove_name', { name: tree.name })}
-            onClick={() => void state.remove(state.home, tree)}
-          >
-            {t('trees.remove')}
           </Button>
         )}
       </div>

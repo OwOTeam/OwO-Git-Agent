@@ -77,8 +77,19 @@ function SubmoduleCard({ project, one, onUpdate }: { project: Project; one: Subm
   const missing = standing.is === 'missing';
   const work = !reason && hasWork(one);
   const action = missing ? 'download' : standing.is === 'same' ? 'use_address' : standing.is === 'newer' ? 'go_back' : 'update';
+  const removal = canRemove(one) && (
+    <Button
+      kind="remove"
+      icon={Trash2}
+      busy={busy !== null}
+      label={t('submodules.remove_name', { path: one.path })}
+      onClick={() => void remove(one.path)}
+    >
+      {t('submodules.remove')}
+    </Button>
+  );
   return (
-    <Card title={one.path}>
+    <Card title={one.path} mark={removal}>
       <div className="submodule-marks">
         <Tag tone={TONES[standing.is]} icon={standing.is === 'same' ? Check : undefined}>
           {standingText(one, t)}
@@ -102,7 +113,7 @@ function SubmoduleCard({ project, one, onUpdate }: { project: Project; one: Subm
           <p>{reason}</p>
         </Note>
       )}
-      {(work || canOpen(one) || canAdvance(one) || canRedirect(one) || canRemove(one)) && (
+      {(work || canOpen(one) || canAdvance(one) || canRedirect(one)) && (
       <div className={names.row}>
         {canOpen(one) && <OpenButton project={project} path={one.path} />}
         {work && (
@@ -126,17 +137,6 @@ function SubmoduleCard({ project, one, onUpdate }: { project: Project; one: Subm
             onClick={() => tools.open({ kind: 'submodule_address', project, one })}
           >
             {t('submodules.address_change')}
-          </Button>
-        )}
-        {canRemove(one) && (
-          <Button
-            kind="remove"
-            icon={Trash2}
-            busy={busy !== null}
-            label={t('submodules.remove_name', { path: one.path })}
-            onClick={() => void remove(one.path)}
-          >
-            {t('submodules.remove')}
           </Button>
         )}
       </div>

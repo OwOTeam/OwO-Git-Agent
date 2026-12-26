@@ -1,0 +1,18 @@
+/* One rule for both interfaces: what stands together begins and ends at the same edges (design notes, chapter 7). `e2e/even.ts` measures it on every page. */
+
+/* A button without a ground is seen by its words, so these stand at the edge. Its ground only shows under the mouse and reaches a little beyond. */
+:is(.button--quiet:not(.button--icon), .btn.quiet:not(.icon-btn)) { padding-inline: var(--p-gap); }
+:is(.button--quiet:not(.button--icon), .btn.quiet:not(.icon-btn)):first-child { margin-inline-start: calc(-1 * var(--p-gap)); }
+:is(.button--quiet:not(.button--icon), .btn.quiet:not(.icon-btn)):last-child { margin-inline-end: calc(-1 * var(--p-gap)); }
+/* Several of them that can need a second line move together, so that this begins at the edge, too. */
+.quiet-buttons { margin-inline-start: calc(-1 * var(--p-gap)); }
+.quiet-buttons :is(.button--quiet:not(.button--icon), .btn.quiet:not(.icon-btn)) { margin-inline: 0; }
+
+/* A switch that has a line of its own in a column, a card, a form or a window fills this line, as the fields there do.
+   On a page as wide as the window it is as wide as its words. */
+:is(.split__list, .panel, .dialog__body, form) .seg { justify-self: stretch; }
+.split__list > .seg { align-self: stretch; }
+@media (max-width: 760px) { .seg:not(.glass) { justify-self: stretch; } }
+
+/* Buttons at the foot of a window fill a narrow one instead of leaving one of them alone in the last line. */
+@media (max-width: 480px) { :is(.dialog__footer > .button, .window-f > .btn) { flex: 1 1 auto; } }

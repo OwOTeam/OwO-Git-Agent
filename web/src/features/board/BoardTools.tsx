@@ -40,7 +40,7 @@ export function BoardTools({ project, state }: { project: Project; state: BoardS
   const reading = state.busy === 'scan';
   return (
     <div className="board-tools__line">
-      <div className="board-tools__help">
+      <div className="board-tools__help quiet-buttons">
         <PaperChoice state={state} />
         <NamingButton project={project} state={state} />
         <TrashButton state={state} />

@@ -9,10 +9,11 @@ export interface Uneven {
 
 /**
  * What the eye takes for untidy. It only looks at what stands together:
- *  - "short": a filled or framed block that is nearly, but not quite, as wide as the place it stands in
- *  - "ragged": blocks or fields under each other that begin together and end apart, or the other way round
+ *  - "short": a filled or framed block that is nearly, but not quite, as wide as the place it stands in, or a
+ *    switch that has a line of its own in a column, a card, a form or a window and does not fill it
+ *  - "ragged": blocks or fields under each other that begin together and end apart
  *  - "choices": the choices of one card that differ in width
- *  - "broken": a switch with several parts, or a group of buttons, that leaves less than half a line at its end
+ *  - "broken": a switch with several parts, or a group of buttons, that leaves less than half a line at its end although there is room
  *  - "inset": a button without a ground at the end of a line, whose words end before what stands above or below
  */
 export const uneven = (page: Page): Promise<Uneven[]> =>
@@ -60,16 +61,21 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
       const boxes = parts.map((part) => ({ part, box: part.getBoundingClientRect() }));
       const stacked = boxes.every(({ box }, at) => !at || box.top >= boxes[at - 1]!.box.bottom - 1);
       if (stacked && width > 160) {
-        const blocks = boxes.filter(({ part }) => hasGround(part) && !part.matches('button, a, .tag, .badge, svg, img, [role=switch]'));
+        // A bar shows an amount, so its length has a meaning. A switch is looked at below.
+        const blocks = boxes.filter(({ part, box }) => hasGround(part) && box.height > 20 && !part.matches('button, a, .tag, .badge, .seg, svg, img, [role=switch]'));
         for (const { part, box } of blocks) {
           const left = box.left - room.left;
           const right = room.right - box.right;
           if (box.width > width * 0.6 && left + right > NEAR && Math.abs(left - right) > NEAR && right > NEAR) say('short', part, `${Math.round(right)} of ${Math.round(width)}`);
         }
+        for (const { part, box } of boxes) {
+          if (part.matches('.seg') && place.closest('.split__list, .left, .card, .panel, form, dialog, [role=dialog]') && width - box.width > NEAR) say('short', part, `${Math.round(width - box.width)} of ${Math.round(width)}`);
+        }
         for (let at = 1; at < blocks.length; at++) {
           const [a, b] = [blocks[at - 1]!.box, blocks[at]!.box];
           const [left, right] = [Math.abs(a.left - b.left), Math.abs(a.right - b.right)];
-          if (left <= NEAR !== right <= NEAR) say('ragged', blocks[at]!.part, `${Math.round(left)} / ${Math.round(right)}`);
+          // What begins further in belongs to what is above it.
+          if (left <= NEAR && right > NEAR) say('ragged', blocks[at]!.part, `${Math.round(left)} / ${Math.round(right)}`);
         }
       }
       // Buttons and parts of a switch that need more than one line
@@ -81,11 +87,11 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
           lines.set(line, (lines.get(line) ?? 0) + box.width);
         }
         const all = [...lines.values()];
-        if (all.length > 1 && !stacked && all.at(-1)! < Math.max(...all) * 0.55) say('broken', place, `${all.map(Math.round).join(' / ')} of ${Math.round(width)}`);
+        if (all.length > 1 && !stacked && width > 400 && !place.matches('p') && all.at(-1)! < Math.max(...all) * 0.55) say('broken', place, `${all.map(Math.round).join(' / ')} of ${Math.round(width)}`);
       }
       // The words of a quiet button at the end of a line
       const last = boxes.at(-1)!;
-      if (!stacked && !hasGround(place) && !place.closest('.tabs, [role=tablist], .seg') && last.part.matches('button') && !hasGround(last.part) && last.part.textContent?.trim()) {
+      if (!stacked && !hasGround(place) && !place.closest('.tabs, [role=tablist], .seg') && last.part.matches('button:not(.glass)') && !hasGround(last.part) && last.part.textContent?.trim()) {
         const words = last.box.right - parseFloat(getComputedStyle(last.part).paddingRight);
         const gap = room.right - words;
         if (room.right - last.box.right < NEAR && gap > 6) say('inset', last.part, `${Math.round(gap)}`);
@@ -95,7 +101,8 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
       const choices = [...card.querySelectorAll('select')].filter((one) => isSeen(one) && one.closest('.card, .panel, form, fieldset') === card).map((one) => one.getBoundingClientRect());
       for (let at = 1; at < choices.length; at++) {
         const [a, b] = [choices[at - 1]!, choices[at]!];
-        if (b.top >= a.bottom && Math.abs(a.width - b.width) > NEAR) say('choices', card, `${Math.round(a.width)} / ${Math.round(b.width)}`);
+        const oneEdge = Math.abs(a.left - b.left) <= NEAR || Math.abs(a.right - b.right) <= NEAR;
+        if (b.top >= a.bottom && oneEdge && Math.abs(a.width - b.width) > NEAR) say('choices', card, `${Math.round(a.width)} / ${Math.round(b.width)}`);
       }
     }
     return found;

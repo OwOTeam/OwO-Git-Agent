@@ -118,9 +118,6 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .board-tools__line, .board-tools__help, .board-tools__fill { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }
 .board-tools__line > .board-tools__help { flex: 999 1 auto; }
 :is(.board-tools__line > .board-tools__fill, .board-tools__fill > button) { flex: 1 1 auto; }
-:is(.board-tools__line .board-tools__help, .board-tools__line .board-tools__help > span, .board-line .read-from) > button { padding-inline: var(--p-gap); }
-.board-tools__help { margin-inline-start: calc(-1 * var(--p-gap)); }
-.read-from:has(> button) { margin-inline-end: calc(-1 * var(--p-gap)); }
 .capture { container: capture / inline-size; }
 /* What is said about an idea has no place as long as there is nothing to say */
 .capture > [role='status']:empty { margin-top: calc(-1 * var(--p-gap)); }
