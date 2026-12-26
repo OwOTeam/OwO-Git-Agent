@@ -297,7 +297,7 @@ impl Workspace {
     pub(super) fn load_board(&self, id: &str) -> Result<Board> {
         let file = self.board_file(id)?;
         let _saving = lock(&self.boards.saving);
-        read_board(&file)
+        Ok(read_board(&file)?.board)
     }
 
     pub(super) fn change_board(
@@ -309,11 +309,11 @@ impl Workspace {
         let project = PathBuf::from(self.project(id)?.path);
         let _saving = lock(&self.boards.saving);
         let before = read_board(file)?;
-        let mut board = before.clone();
+        let mut board = before.board.clone();
         change(&mut board)?;
         self.follow_tasks(id, &mut board);
-        if board != before {
-            write_board(file, &board)?;
+        if board != before.board {
+            write_board(file, &before, &board)?;
         }
         Ok(BoardView::new(&board, &project, file))
     }

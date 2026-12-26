@@ -16,6 +16,24 @@ pub struct Rest {
     pub board: BoardMore,
     /// By the id of the card.
     pub cards: BTreeMap<String, RestOfCard>,
+    /// Stands for the first file that this one belongs to.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub first: String,
+    /// What this file said before the last change. It is written before the
+    /// first one, and the program can be stopped in between.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<Box<Rest>>,
+}
+
+impl Rest {
+    /// What belongs to the first file that is there. If another program has
+    /// written that one, this is the best there is.
+    pub fn of(self, first: &str) -> Rest {
+        match self.before {
+            Some(before) if self.first != first && before.first == first => *before,
+            _ => self,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,7 +63,7 @@ impl Board {
         let mut first = self.clone();
         let mut rest = Rest {
             board: std::mem::take(&mut first.more),
-            cards: BTreeMap::new(),
+            ..Rest::default()
         };
         for card in &mut first.cards {
             let real = |stage: Stage| (nearest(stage) != stage).then_some(stage);
@@ -67,33 +85,13 @@ impl Board {
     /// not fit: version 0.1.0 may have moved a card meanwhile.
     pub fn join(mut self, mut rest: Rest) -> Board {
         self.more = rest.board;
-        self.catch_up();
+        self.more.numbering.is_new = false;
         for card in &mut self.cards {
             if let Some(own) = rest.cards.remove(&card.id) {
                 card.take_back(own);
             }
         }
         self
-    }
-
-    /// The program can have been stopped between the two files. Then the first
-    /// one still has the ids before the last step.
-    fn catch_up(&mut self) {
-        let has = |id: &String| self.cards.iter().any(|card| card.id == *id);
-        let numbering = &mut self.more.numbering;
-        let moved = &numbering.moved;
-        let is_behind = |(old, new): (&String, &Option<String>)| {
-            let new = new.as_ref().filter(|new| !moved.contains_key(*new));
-            new.is_some_and(|new| has(old) && !has(new))
-        };
-        if numbering.is_new && moved.iter().any(is_behind) {
-            for card in &mut self.cards {
-                if let Some(Some(new)) = moved.get(&card.id) {
-                    card.id.clone_from(new);
-                }
-            }
-        }
-        numbering.is_new = false;
     }
 }
 
@@ -166,5 +164,31 @@ mod tests {
         let stages: Vec<_> = both.cards.iter().map(|card| card.stage).collect();
         assert_eq!(stages, [Stage::Planned, Stage::Doing]);
         assert_eq!(both.cards[1].more, CardMore::default());
+    }
+
+    #[test]
+    fn a_change_that_was_cut_off_never_happened() {
+        let both = |first: &str, now: &str| {
+            let rest = |first: &str, rules: u32| Rest {
+                board: BoardMore {
+                    rules,
+                    ..BoardMore::default()
+                },
+                first: first.to_owned(),
+                ..Rest::default()
+            };
+            let before = Some(Box::new(rest("old", 1)));
+            let saved = Rest {
+                before,
+                ..rest(first, 2)
+            };
+            saved.of(now).board.rules
+        };
+        assert_eq!(both("new", "new"), 2);
+        assert_eq!(both("new", "old"), 1);
+        // Another program has written the first file.
+        assert_eq!(both("new", "other"), 2);
+        // Only the second file was different.
+        assert_eq!(both("old", "old"), 2);
     }
 }
