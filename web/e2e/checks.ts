@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { uneven } from './even';
 import { expect } from './world';
 
 const SHOTS = process.env.SCREENSHOTS;
@@ -165,6 +166,9 @@ export async function check(page: Page, name: string) {
     await settled(page);
     expect(await barriers(page), name).toEqual([]);
   }).toPass({ timeout: 10_000 });
+  if (process.env.EVEN_LOG) {
+    for (const one of await uneven(page)) appendFileSync(process.env.EVEN_LOG, `${JSON.stringify({ name, ...one })}\n`);
+  }
   if (SHOTS) {
     mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({ path: `${SHOTS}/${name}.png` });
