@@ -40,12 +40,17 @@ rust() {
       --target x86_64-pc-windows-msvc --target aarch64-apple-darwin -- -D warnings
 }
 
+# Before the others: two of them read what is installed there.
+if [[ ! -d desktop/node_modules ]]; then
+  npm --prefix desktop ci --no-fund --no-audit --loglevel=error || exit 1
+fi
+
 start rust rust
 start third-party python3 scripts/third_party.py --check
 start web-types npm --prefix web run --silent typecheck
 start web-units npm --prefix web test --silent
 # Only its rules. The window itself needs a screen, see desktop/README.md.
-start shell bash -c '[[ -d desktop/node_modules ]] || npm --prefix desktop ci --no-fund --no-audit --loglevel=error; npm --prefix desktop run --silent build && npm --prefix desktop test --silent'
+start shell bash -c 'npm --prefix desktop run --silent build && npm --prefix desktop test --silent'
 start translations python3 scripts/check_i18n.py web/src/i18n --baseline en
 start versions python3 scripts/check_versions.py
 start layers python3 scripts/check_layers.py
