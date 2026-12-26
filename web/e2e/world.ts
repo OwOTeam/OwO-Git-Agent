@@ -338,10 +338,14 @@ export async function openView(page: Page, name: string) {
   const tab = page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) });
   // What fits, and whether there are conflicts, is known a moment later.
   const more = page.locator('.more-views > button');
+  const item = page.getByRole('menuitemradio', { name, exact: true });
   await expect(tab.or(more).filter({ visible: true }).first()).toBeVisible();
-  if (await tab.isVisible()) return tab.click();
-  await more.click();
-  await page.getByRole('menuitemradio', { name, exact: true }).click();
+  // Right after the window became narrower, the tab can go behind "More" while it is being clicked.
+  await expect(async () => {
+    const place = (await item.isVisible()) ? item : (await tab.isVisible()) ? tab : more;
+    await place.click({ timeout: 2_000 });
+    if (place === more) await item.click({ timeout: 2_000 });
+  }).toPass();
 }
 
 /** Agrees to the question on top. Everything that changes a repository asks first. */
