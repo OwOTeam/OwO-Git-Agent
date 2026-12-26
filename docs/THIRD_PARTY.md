@@ -39,6 +39,8 @@ MD5 由 `md-5`（MIT 或 Apache-2.0，RustCrypto）计算，GitHub 返回的 REA
 
 磁盘的大小由 `fs4`（MIT 或 Apache-2.0）查询。
 
+每个时区哪天改时钟由 `jiff`（MIT 或 Unlicense，此处按 MIT 使用，Copyright (c) 2015 Andrew Gallant）查询。Windows 上随程序带着 `jiff-tzdb` 里的规则，来自 IANA 的[时区数据库](https://www.iana.org/time-zones)，属于公有领域。
+
 pnpm 和 Yarn 的锁文件、Dart 的清单由 `saphyr-parser`（MIT 或 Apache-2.0）拆开，只用它找值的那一半。
 
 各家平台密钥的格式参考 [gitleaks](https://github.com/gitleaks/gitleaks) 的规则（MIT，Copyright (c) 2019 Zachary Rice，条款同上），写在 `crates/domain/src/secrets/known.rs`。“不是密钥”的标记由 `hmac` 和 `sha2`（MIT 或 Apache-2.0，RustCrypto）计算。

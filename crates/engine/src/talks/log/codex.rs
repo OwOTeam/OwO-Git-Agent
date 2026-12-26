@@ -7,12 +7,12 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::work::commits::{Made, made};
 use owo_git_domain::work::links::{How, Parent};
 use owo_git_domain::work::record::{Closing, Log};
-use owo_git_domain::work::spent::Spent;
 use owo_git_domain::work::{End, What};
 use serde_json::Value;
 
 use super::super::codex::{request, trouble};
 use super::super::tasks::TaskList;
+use super::super::thread::Thread;
 use super::tools::server_tool;
 use super::{Acts, Course, is_full, texts};
 
@@ -39,6 +39,7 @@ fn is_useful(line: &str) -> bool {
         "\"session_meta\"",
         "\"turn_context\"",
         "\"token_count\"",
+        "\"thread_settings_applied\"",
         "\"type\":\"message\"",
         "_call\"",
         "_call_output\"",
@@ -62,6 +63,7 @@ pub struct Reader {
     commands: HashMap<String, String>,
     /// The files of a patch, by the call that applies it.
     patches: HashMap<String, Vec<String>>,
+    thread: Thread,
     /// The sum of all tokens so far. The same sum is told again and again.
     total: Value,
 }
@@ -80,7 +82,10 @@ impl Reader {
             self.log.active_at = at.to_owned();
         }
         match event["type"].as_str().unwrap_or_default() {
-            "session_meta" => return self.begin(payload),
+            "session_meta" => {
+                self.thread.begins(payload);
+                return self.begin(payload);
+            }
             "turn_context" => {
                 let model = payload["model"].as_str().unwrap_or_default();
                 self.log.model = model.to_owned();
@@ -94,6 +99,7 @@ impl Reader {
         let kind = payload["type"].as_str().unwrap_or_default();
         match kind {
             "token_count" => self.count(&payload["info"], at),
+            "thread_settings_applied" => self.thread.settles(payload),
             "message" if payload["role"].as_str() == Some("user") => {
                 let text = texts(&payload["content"]);
                 if let Some(own) = request(&text) {
@@ -154,7 +160,7 @@ impl Reader {
         let id = format!("tokens:{}:{}", sum("input_tokens"), sum("output_tokens"));
         self.acts.note(id, at, What::Answered { model });
         if let Some(act) = self.acts.last() {
-            act.spent = Some(spent(last));
+            act.spent = Some(self.thread.answers(last));
         }
     }
 
@@ -252,21 +258,6 @@ impl Reader {
         self.log.acts = self.acts.all;
         self.course.write(&mut self.log);
         self.log
-    }
-}
-
-/// What one answer used.
-pub(in crate::talks) fn spent(last: &Value) -> Spent {
-    let count = |name: &str| last[name].as_u64().unwrap_or(0);
-    // The input includes what came from the cache and what was written to it.
-    let cached = count("cached_input_tokens");
-    let written = count("cache_write_input_tokens");
-    Spent {
-        input: count("input_tokens").saturating_sub(cached + written),
-        cache_read: cached,
-        cache_short: written,
-        output: count("output_tokens"),
-        ..Spent::default()
     }
 }
 

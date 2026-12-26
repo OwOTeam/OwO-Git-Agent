@@ -37,5 +37,6 @@ mod tree;
 pub mod true_path;
 pub mod update;
 pub mod workspace;
+pub mod zone;
 
 pub use error::{EngineError, Result};

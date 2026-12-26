@@ -136,7 +136,7 @@ fn both_counts_are_one_total_of_four_kinds() {
     let rows = [answer("m3", THURSDAY, [1000, 1000, 1000, 1000])];
     add(&mut answers, other, &rows);
 
-    let mut whole = Whole::new(0);
+    let mut whole = Whole::new(Zone::default());
     count(&answers, Agent::Claude, &[], &mut whole);
     let used = Some(tokens([4, 400, 40, 7]));
     let task = record("claude-code", OPUS, Feature::Task, used);
@@ -164,11 +164,11 @@ fn both_counts_are_one_total_of_four_kinds() {
 #[test]
 fn a_task_is_counted_by_the_ledger_and_still_has_a_conversation() {
     let mut answers = Answers::default();
-    add(
-        &mut answers,
-        held("task"),
-        &[answer("m1", THURSDAY, [1; 4])],
-    );
+    let ours = Held {
+        program: Program::Script,
+        ..held("task")
+    };
+    add(&mut answers, ours, &[answer("m1", THURSDAY, [1; 4])]);
     let rows = [
         answer("m1", THURSDAY, [1; 4]),
         answer("m2", THURSDAY + 5, [2; 4]),
@@ -178,7 +178,7 @@ fn a_task_is_counted_by_the_ledger_and_still_has_a_conversation() {
         ..held("copy")
     };
     add(&mut answers, copy, &rows);
-    let mut whole = Whole::new(0);
+    let mut whole = Whole::new(Zone::default());
     count(&answers, Agent::Claude, &["task"], &mut whole);
     assert_eq!((whole.total.requests, whole.total.all()), (1, 8));
     let sum = |talk: &str| {
@@ -187,6 +187,15 @@ fn a_task_is_counted_by_the_ledger_and_still_has_a_conversation() {
     };
     // What both have was used once, in the one that it was copied from.
     assert_eq!((sum("task"), sum("copy")), ((4, true), (8, false)));
+
+    // Somebody goes on with it in a terminal. The ledger never hears of that.
+    let rows = [answer("m3", THURSDAY + 9, [3; 4])];
+    add(&mut answers, held("task"), &rows);
+    let mut whole = Whole::new(Zone::default());
+    count(&answers, Agent::Claude, &["task"], &mut whole);
+    assert_eq!((whole.total.requests, whole.total.all()), (2, 20));
+    let sum = whole.talks[&(Agent::Claude, "task".to_owned())];
+    assert_eq!((sum.amount.all(), sum.task), (16, true));
 }
 
 #[test]
@@ -215,7 +224,7 @@ fn a_conversation_has_its_helpers_and_all_of_its_files() {
         &[answer("m6", THURSDAY, [1; 4])],
     );
 
-    let mut whole = Whole::new(0);
+    let mut whole = Whole::new(Zone::default());
     count(&answers, Agent::Claude, &[], &mut whole);
     let talk = &whole.talks[&(Agent::Claude, "new".to_owned())];
     assert_eq!((talk.amount.requests, talk.last), (4, THURSDAY + 2 * DAY));
@@ -230,7 +239,7 @@ fn months_and_days_begin_at_midnight_of_the_user() {
     let rows = [answer("m1", THURSDAY + 8 * DAY - 1800, [1; 4])];
     add(&mut answers, held("a"), &rows);
     let month = |offset| {
-        let mut whole = Whole::new(offset);
+        let mut whole = Whole::new(Zone::fixed(offset));
         count(&answers, Agent::Claude, &[], &mut whole);
         (whole.months.keys().next().cloned(), whole.recorded)
     };
@@ -295,7 +304,7 @@ fn what_the_api_would_have_cost() {
         record("claude-code", OPUS, Feature::Task, None),
         record("custom", "another-model", Feature::Chat, used),
     ];
-    let mut whole = Whole::new(0);
+    let mut whole = Whole::new(Zone::default());
     for record in &unknown {
         whole.add_record(record, NO_PRICE);
     }

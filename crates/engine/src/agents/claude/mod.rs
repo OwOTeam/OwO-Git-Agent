@@ -46,7 +46,7 @@ pub fn start(start: Start) -> Result<Session> {
     let (sender, events) = mpsc::channel(64);
     let gateway = has_gateway(&start.folder);
     let counter = Counter::new(start.program, start.folder, gateway, start.beyond);
-    let run = Run::new(counter, start.model.model);
+    let run = Run::new(counter, start.model.model, start.resume.is_some());
     tokio::spawn(run.run(talking, servers, received, sender));
     Ok(Session { orders, events })
 }

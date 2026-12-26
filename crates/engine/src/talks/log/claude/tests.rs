@@ -210,6 +210,19 @@ fn counts_what_answers_used() {
         (9, 0, true)
     );
     assert_eq!(spent(&json!({})), None);
+    // Faster or cheaper than usual, and the list has no price for that.
+    let unpriced = |more: Value| {
+        let mut usage = json!({ "input_tokens": 1 });
+        let more = more.as_object().unwrap().clone();
+        usage.as_object_mut().unwrap().extend(more);
+        spent(&usage).unwrap().unpriced
+    };
+    assert!(unpriced(json!({ "speed": "fast" })));
+    assert!(unpriced(json!({ "service_tier": "batch" })));
+    assert!(!unpriced(
+        json!({ "speed": "standard", "service_tier": "standard" })
+    ));
+    assert!(!unpriced(json!({})));
 }
 
 #[test]

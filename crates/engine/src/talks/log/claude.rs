@@ -332,6 +332,10 @@ pub(in crate::talks) fn spent(usage: &Value) -> Option<Spent> {
     let short = kept["ephemeral_5m_input_tokens"].as_u64();
     let long = kept["ephemeral_1h_input_tokens"].as_u64();
     let is_told = short.is_some() || long.is_some();
+    let is_usual = |name: &str| {
+        let kind = usage[name].as_str();
+        kind.is_none_or(|kind| kind == "standard")
+    };
     Some(Spent {
         input,
         output: count("output_tokens").unwrap_or(0),
@@ -339,6 +343,7 @@ pub(in crate::talks) fn spent(usage: &Value) -> Option<Spent> {
         cache_short: if is_told { short.unwrap_or(0) } else { written },
         cache_long: long.unwrap_or(0),
         estimated: !is_told && written > 0,
+        unpriced: !(is_usual("speed") && is_usual("service_tier")),
     })
 }
 

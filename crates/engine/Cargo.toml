@@ -22,6 +22,9 @@ getrandom = "0.4.4"
 keyring = "4.2.0"
 # Conversations of Codex are packed. Written in Rust, so no C compiler is needed.
 ruzstd = "0.9.1"
+# How far the clock of the user was ahead on each day (ADR-0075). Linux and macOS
+# know all time zones, and for Windows they are built in.
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 tempfile = "3.27.0"
 # Counts what still runs when the service ends.
 tokio-util = { version = "0.7.20", features = ["rt"] }

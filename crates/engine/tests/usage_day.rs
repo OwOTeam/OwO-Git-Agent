@@ -5,6 +5,7 @@ mod common;
 
 use common::server::FakeServer;
 use owo_git_domain::time::rfc3339;
+use owo_git_domain::zone::Zone;
 use owo_git_engine::ledger::now;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{DayCredit, NewKey, ProviderChange, Workspace};
@@ -72,7 +73,10 @@ async fn remembers_what_a_provider_said_was_left() {
     let less = account("48.40").await;
     use_deepseek(&workspace, &less.url, None).await;
     workspace.quotas(true).await.unwrap();
-    let view = workspace.usage_day(&day(now()), 0, false).await.unwrap();
+    let view = workspace
+        .usage_day(&day(now()), &Zone::default(), false)
+        .await
+        .unwrap();
     // The dollars of an account that only has yuan are not worth a line.
     let [credit] = &view.credit[..] else {
         panic!("{:?}", view.credit)
@@ -89,7 +93,10 @@ async fn remembers_what_a_provider_said_was_left() {
     let other = account("9.00").await;
     use_deepseek(&workspace, &other.url, Some("other-key")).await;
     workspace.quotas(true).await.unwrap();
-    let view = workspace.usage_day(&day(now()), 0, false).await.unwrap();
+    let view = workspace
+        .usage_day(&day(now()), &Zone::default(), false)
+        .await
+        .unwrap();
     assert_eq!(
         amounts(&view.credit[0]),
         [50 * ONE, 9 * ONE, 50 * ONE - left, 0]
@@ -101,23 +108,32 @@ async fn remembers_what_a_provider_said_was_left() {
     };
     workspace.add_key("deepseek", key).await.unwrap();
     workspace.quotas(true).await.unwrap();
-    let view = workspace.usage_day(&day(now()), 0, false).await.unwrap();
+    let view = workspace
+        .usage_day(&day(now()), &Zone::default(), false)
+        .await
+        .unwrap();
     let names: Vec<_> = view.credit.iter().map(|item| item.alias.as_str()).collect();
     assert_eq!((names.len(), names.contains(&"Work")), (2, true));
 
     // What was written before the program started counts, too.
-    let view = workspace.usage_day(&day(earlier), 0, false).await.unwrap();
+    let view = workspace
+        .usage_day(&day(earlier), &Zone::default(), false)
+        .await
+        .unwrap();
     assert_eq!(
         amounts(&view.credit[0]),
         [90 * ONE, 100 * ONE, 10 * ONE, 20 * ONE]
     );
     let nothing = workspace
-        .usage_day(&day(earlier + DAY), 0, false)
+        .usage_day(&day(earlier + DAY), &Zone::default(), false)
         .await
         .unwrap();
     assert!(nothing.credit.is_empty());
     // Agents have accounts of their own, so nothing there belongs to them.
-    let agents = workspace.usage_day(&day(now()), 0, true).await.unwrap();
+    let agents = workspace
+        .usage_day(&day(now()), &Zone::default(), true)
+        .await
+        .unwrap();
     assert!(agents.credit.is_empty() && agents.usage.total.requests == 0);
 }
 
@@ -145,7 +161,7 @@ async fn otherwise_the_cost_until_then_is_taken_off() {
 
     let workspace = Workspace::open(Home::isolated_in(folder.path())).unwrap();
     let view = workspace
-        .usage_day(&day(begun + DAY), 0, false)
+        .usage_day(&day(begun + DAY), &Zone::default(), false)
         .await
         .unwrap();
     assert_eq!(
@@ -161,16 +177,22 @@ async fn otherwise_the_cost_until_then_is_taken_off() {
     assert_eq!(amounts(credit), [19 * ONE, 17 * ONE, 2 * ONE, 0]);
     // Before the start was entered, nothing is known.
     let before = workspace
-        .usage_day(&day(begun - DAY), 0, false)
+        .usage_day(&day(begun - DAY), &Zone::default(), false)
         .await
         .unwrap();
     assert_eq!((before.usage.total.requests, before.credit.len()), (1, 0));
     // The same moment belongs to another day for a clock further east.
-    let east = workspace.usage_day(&day(begun), 60, false).await.unwrap();
+    let east = workspace
+        .usage_day(&day(begun), &Zone::fixed(60), false)
+        .await
+        .unwrap();
     assert_eq!(east.usage.total.requests, 2);
 
     for wrong in ["2026-02-30", "yesterday", ""] {
-        let error = workspace.usage_day(wrong, 0, false).await.unwrap_err();
+        let error = workspace
+            .usage_day(wrong, &Zone::default(), false)
+            .await
+            .unwrap_err();
         assert_eq!(error.code, "bad_request");
     }
 }

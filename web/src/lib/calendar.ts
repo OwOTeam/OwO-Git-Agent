@@ -24,6 +24,14 @@ const weekdayOf = (day: string) => (new Date(day).getUTCDay() + 6) % 7;
 
 export const addDays = (day: string, count: number) => write(Date.parse(day) + count * DAY);
 
+/**
+ * The clock of the user, for the service that adds up their days: the name of
+ * its time zone, because in many places a day in summer has another clock than
+ * one in winter, and how many minutes it is ahead of UTC now, for a name that
+ * the service does not know.
+ */
+export const clock = () => ({ offset: -new Date().getTimezoneOffset(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+
 /** Today for a clock that is `offset` minutes ahead of UTC. */
 export const today = (offset: number, now = Date.now()) => write(now + offset * 60_000);
 

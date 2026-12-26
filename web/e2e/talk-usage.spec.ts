@@ -186,7 +186,14 @@ test('answers as the contract says', async ({ page, world, ui }) => {
   test.skip(ui !== 'classic', 'does not depend on the interface');
   await start(page, world);
   held(world);
+  const asked = page.waitForRequest((request) => request.url().includes('/usage/talks?'));
   await openTalks(page);
+  // A day in summer can have another clock than one in winter.
+  const own = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  expect(new URL((await asked).url()).searchParams.get('zone')).toBe(own);
+  for (const zone of ['Europe/Berlin', 'Nowhere/Land', '']) {
+    expect(await call(page, 'GET', `/usage/talks?days=371&offset=60&zone=${zone}`), zone).toMatchObject({ total: { requests: 4 } });
+  }
   const year = await call(page, 'GET', '/usage/talks?days=371&offset=60');
   expect(mistakes('TalkUsage', year)).toEqual([]);
   expect(year).toMatchObject({ agents: ['claude', 'codex'], failed: [], unread: 0, total: { requests: 4 } });

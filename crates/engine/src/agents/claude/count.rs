@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use owo_git_domain::plan::Payer;
 use owo_git_domain::usage::{Paid, Tokens};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
 use super::super::{Event, Used};
@@ -14,6 +14,8 @@ use super::paid_by_login;
 
 /// How long the end of a turn waits for who is signed in.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(5);
+/// Names the question about what was used before, and its answer.
+const BEFORE: &str = "before";
 
 #[derive(Default)]
 pub struct Counter {
@@ -29,9 +31,10 @@ pub struct Counter {
     /// The model that has answered since the last numbers.
     answered: Option<String>,
     /// Claude Code adds up over the whole process: tokens, and what they cost.
-    /// Since 2.1.277 it goes on from the last process of a conversation, but only
-    /// if that one could end by itself. Ours is killed after each turn, so the
-    /// next one begins at zero. Tried with 2.1.358 on 2026-12-26.
+    /// Since 2.1.277 it goes on from the last process of the conversation that
+    /// could end by itself. Ours are killed after each turn. One in a terminal
+    /// ends by itself, and then every later turn begins with what was used
+    /// until then. So this begins with that, too (`begins_at`).
     counted: BTreeMap<String, (Tokens, u64)>,
 }
 
@@ -108,21 +111,37 @@ impl Counter {
         }))
     }
 
+    /// Asks what the numbers of this process begin with. Nothing of that gets
+    /// into the conversation. The numbers in the text of `/usage` are rounded,
+    /// these are not. Tried with 2.1.358 on 2026-12-26.
+    pub fn question() -> Value {
+        json!({ "type": "control_request", "request_id": BEFORE,
+            "request": { "subtype": "get_usage", "skip_behaviors": true } })
+    }
+
+    /// Whether the message is the answer. Versions that do not know the question
+    /// refuse it. They are from before 2.1.277, and begin at zero.
+    pub fn begins_at(&mut self, message: &Value) -> bool {
+        let answer = &message["response"];
+        if message["type"] != "control_response" || answer["request_id"] != BEFORE {
+            return false;
+        }
+        let models = &answer["response"]["session"]["model_usage"];
+        for (model, usage) in models.as_object().into_iter().flatten() {
+            let (tokens, dollars) = told(usage);
+            let cost = billionths(dollars);
+            self.counted.insert(model.clone(), (tokens, cost));
+        }
+        true
+    }
+
     pub fn count(&mut self, models: &Value) -> Vec<Event> {
         self.answered = None;
         let payer = self.payer();
         let mut events = Vec::new();
         for (model, usage) in models.as_object().into_iter().flatten() {
-            let count = |name: &str| usage[name].as_u64().unwrap_or(0);
-            let now = Tokens {
-                input: count("inputTokens"),
-                cached: count("cacheReadInputTokens"),
-                cache_write: count("cacheCreationInputTokens"),
-                output: count("outputTokens"),
-            };
-            // Its own estimate, which knows the size and kind of each request.
-            let dollars = usage["costUSD"].as_f64().filter(|cost| *cost >= 0.0);
-            let cost = (dollars.unwrap_or_default() * 1e9).round() as u64;
+            let (now, dollars) = told(usage);
+            let cost = billionths(dollars);
             let before = self.counted.insert(model.clone(), (now, cost));
             let (old, old_cost) = before.unwrap_or_default();
             let tokens = now.since(&old).unwrap_or(now);
@@ -146,10 +165,26 @@ impl Counter {
     }
 }
 
+/// What a model has used so far, and what that cost. This is an estimate of
+/// Claude Code itself, which knows the size and kind of each request.
+fn told(usage: &Value) -> (Tokens, Option<f64>) {
+    let count = |name: &str| usage[name].as_u64().unwrap_or(0);
+    let tokens = Tokens {
+        input: count("inputTokens"),
+        cached: count("cacheReadInputTokens"),
+        cache_write: count("cacheCreationInputTokens"),
+        output: count("outputTokens"),
+    };
+    let dollars = usage["costUSD"].as_f64().filter(|cost| *cost >= 0.0);
+    (tokens, dollars)
+}
+
+fn billionths(dollars: Option<f64>) -> u64 {
+    (dollars.unwrap_or_default() * 1e9).round() as u64
+}
+
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[tokio::test]
@@ -233,6 +268,42 @@ mod tests {
             panic!("{after:?}");
         };
         assert_eq!(used.cost, Some(250_000_000));
+    }
+
+    #[test]
+    fn what_was_used_in_a_terminal_belongs_to_no_turn() {
+        let used = |input: u64, cost: f64| json!({ "inputTokens": input, "outputTokens": 1, "costUSD": cost });
+        let answer = json!({ "type": "control_response", "response": {
+            "subtype": "success", "request_id": "before", "response": { "session": {
+                "total_cost_usd": 0.1, "model_usage": { "m": used(50_000, 0.1) } } } } });
+        // Every turn is a process of its own, and each of them begins there.
+        for _ in 0..2 {
+            let mut counter = Counter {
+                paid: Some(Paid::Key),
+                ..Counter::default()
+            };
+            assert!(counter.begins_at(&answer));
+            let mut now = used(60_000, 0.12);
+            now["outputTokens"] = json!(4);
+            // A helper with a model of its own did not work in the terminal.
+            let events = counter.count(&json!({ "m": now, "other": used(7, 0.01) }));
+            let found = events.iter().map(|event| match event {
+                Event::Used(used) => (used.tokens.input, used.tokens.output, used.cost),
+                _ => panic!("{event:?}"),
+            });
+            let expected = [(10_000, 3, Some(20_000_000)), (7, 1, Some(10_000_000))];
+            assert_eq!(found.collect::<Vec<_>>(), expected);
+        }
+        // An earlier version does not know the question, and begins at zero.
+        let mut counter = Counter::default();
+        let refused = json!({ "type": "control_response", "response": {
+            "subtype": "error", "request_id": "before", "error": "Unsupported control request subtype: get_usage" } });
+        assert!(counter.begins_at(&refused));
+        let events = counter.count(&json!({ "m": used(10_000, 0.02) }));
+        assert!(matches!(&events[..], [Event::Used(used)] if used.tokens.input == 10_000));
+        // The answer to a stop is another one.
+        let stop = json!({ "type": "control_response", "response": { "request_id": "stop" } });
+        assert!(!counter.begins_at(&stop));
     }
 
     #[tokio::test]

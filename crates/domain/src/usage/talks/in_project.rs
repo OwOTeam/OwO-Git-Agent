@@ -20,7 +20,7 @@ impl Answers {
     /// Adds the answers of the project, each of them once. Those of tasks are
     /// left to the ledger, and only say how much their conversation took.
     pub fn count_in(&self, own: &Own, whole: &mut Whole) {
-        let ours = self.ours(own.tasks);
+        let ours = self.ours(own.agent, own.tasks);
         let is_own: Vec<bool> = self.held.iter().map(own.is_own).collect();
         let helps = self.helps();
         // What a helper used belongs to the conversation that sent it out.

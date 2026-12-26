@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::follow::{Mark, Way, read_on};
-use super::log::{DEPTH, claude, codex, collect};
+use super::log::{DEPTH, claude, collect};
+use super::thread::Thread;
 use super::{Entry, Library, entry};
 
 /// How far a record was counted. This is kept on the disk.
@@ -40,17 +41,12 @@ struct State {
     /// Empty until a line names it.
     folder: String,
     began: i64,
-    /// The rest is only for Codex: this conversation, the one it works for, and
-    /// the one whose beginning it repeats.
-    talk: String,
+    /// The rest is only for Codex: this conversation, and the one it works for.
+    #[serde(flatten)]
+    thread: Thread,
     helps: Option<String>,
-    source: String,
     program: Program,
     model: String,
-    /// An answer was counted, so that beginning is over.
-    is_under_way: bool,
-    /// Somebody has chosen the usual speed, which is the one with a price.
-    is_usual: bool,
 }
 
 /// One file with a conversation, or with what a helper did.
@@ -199,7 +195,7 @@ impl Found {
         let Some(when) = seconds(at) else { return };
         // Not an answer. Codex, for example, also reports how full a
         // conversation is, and then only a sum is above zero.
-        if *spent == Spent::default() {
+        if spent.is_nothing() {
             return;
         }
         let answer = Answer::new(id, when, spent);
@@ -282,10 +278,6 @@ impl State {
         let Some(id) = message.id.or(line.uuid) else {
             return;
         };
-        let usual = |name: &str| {
-            let kind = message.usage[name].as_str();
-            kind.is_none_or(|kind| kind == "standard")
-        };
         let held = Held {
             began: self.began,
             talk: file.to_owned(),
@@ -294,7 +286,7 @@ impl State {
             project: None,
             program: Program::of_claude(line.entrypoint.as_deref().unwrap_or_default()),
             model,
-            unpriced: !(usual("speed") && usual("service_tier")),
+            unpriced: spent.unpriced,
         };
         // A copied line can keep the name of the conversation it comes from.
         // Either of them can be one of our tasks.
@@ -331,67 +323,47 @@ impl State {
             }
             _ => match payload["type"].as_str().unwrap_or_default() {
                 "token_count" => self.answered(&payload["info"], at, found),
-                "thread_settings_applied" => self.settled(payload),
+                "thread_settings_applied" => self.thread.settles(payload),
                 _ => {}
             },
         }
     }
 
-    /// The only line that names the speed, and it is only written when somebody
-    /// changes a setting (`thread_settings.rs` of Codex, 2026-12-26). Without a
-    /// name, the model can have another speed of its own.
-    fn settled(&mut self, payload: &Value) {
-        let whose = payload["thread_id"].as_str().unwrap_or(&self.source);
-        if whose == self.talk {
-            let speed = &payload["thread_settings"]["service_tier"];
-            self.is_usual = speed.as_str() == Some("default");
-        }
-    }
-
-    /// A copy begins with a line of its own, and then repeats what it was
-    /// copied from, with the first line of that. So the last of them names the
-    /// conversation in which the repeated answers were given.
     fn meta(&mut self, meta: &Value, at: &str) {
-        let text = |value: &Value| value.as_str().map(str::to_owned);
-        let Some(id) = text(&meta["id"]) else { return };
-        if !self.is_under_way {
-            let copied = text(&meta["forked_from_id"]);
-            self.source = copied.unwrap_or_else(|| id.clone());
-        }
-        if !self.talk.is_empty() {
+        if !self.thread.begins(meta) {
             return;
         }
+        let text = |value: &Value| value.as_str().map(str::to_owned);
         self.begin(meta["cwd"].as_str().unwrap_or_default(), at);
         let source = &meta["source"];
         let spawned = &source["subagent"]["thread_spawn"]["parent_thread_id"];
         let helps = text(&meta["parent_thread_id"]).or(text(spawned));
-        self.helps = helps.filter(|parent| *parent != id);
+        self.helps = helps.filter(|parent| *parent != self.thread.talk);
         let name = |value: &Value| value.as_str().unwrap_or_default().to_owned();
         self.program = Program::of_codex(&name(source), &name(&meta["originator"]));
-        self.talk = id;
     }
 
     /// The sum of all answers so far tells one from the others. It is repeated
     /// whenever the limits change, and in copies.
     fn answered(&mut self, info: &Value, at: &str, found: &mut Found) {
         let total = &info["total_token_usage"];
-        if !total.is_object() || self.talk.is_empty() {
+        if !total.is_object() || self.thread.talk.is_empty() {
             return;
         }
-        let spent = codex::spent(&info["last_token_usage"]);
-        self.is_under_way |= spent != Spent::default();
+        let spent = self.thread.answers(&info["last_token_usage"]);
         let sum = |name: &str| total[name].as_u64().unwrap_or(0);
         let (sent, cached) = (sum("input_tokens"), sum("cached_input_tokens"));
-        let id = format!("{}\n{sent}:{cached}:{}", self.source, sum("output_tokens"));
+        let source = &self.thread.source;
+        let id = format!("{source}\n{sent}:{cached}:{}", sum("output_tokens"));
         let held = Held {
             began: self.began,
-            talk: self.talk.clone(),
+            talk: self.thread.talk.clone(),
             helps: self.helps.clone(),
             folder: self.folder.clone(),
             project: None,
             program: self.program,
             model: self.model.clone(),
-            unpriced: !self.is_usual,
+            unpriced: spent.unpriced,
         };
         found.add(held, &id, at, &spent);
     }

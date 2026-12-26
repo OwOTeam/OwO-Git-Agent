@@ -10,6 +10,7 @@ use std::time::Duration;
 use common::used::{DAY, allow, codex_talk, fixture, line, midnight};
 use owo_git_domain::board::Agent;
 use owo_git_domain::time::rfc3339;
+use owo_git_domain::zone::Zone;
 use owo_git_engine::workspace::Span;
 
 /// So many records that reading them takes a while, also on a fast computer.
@@ -25,7 +26,8 @@ async fn no_and_yes_in_the_middle_of_a_reading() {
         it.claude(&format!("t{number}"), &[answer]);
     }
     let workspace = Arc::clone(&it.workspace);
-    let asked = tokio::spawn(async move { workspace.talk_usage(Span::Days(7), 0).await });
+    let asked =
+        tokio::spawn(async move { workspace.talk_usage(Span::Days(7), Zone::default()).await });
     // The first numbers are written down, and most records are still waiting.
     let kept = it.data().join("claude");
     while !kept.exists() {
@@ -37,7 +39,7 @@ async fn no_and_yes_in_the_middle_of_a_reading() {
     let yes = allow(Some(true), Some(true));
     it.workspace.save_settings(yes).unwrap();
     // The first time that it says it is finished, everything has to be there.
-    let view = it.told_soon(Span::Days(7), 0).await;
+    let view = it.told_soon(Span::Days(7), Zone::default()).await;
     assert_eq!((view.failed, view.unread), (Vec::new(), 0));
     assert_eq!(view.total.requests, MANY);
     asked.await.unwrap().unwrap();
@@ -76,15 +78,18 @@ async fn what_could_not_be_written_down_is_not_lost() {
     std::fs::create_dir(&wrong).unwrap();
     it.claude("b", &[line("m2", earlier, 2)]);
     let all = Span::Days(60);
-    assert_eq!(it.told(all.clone(), 0).await.failed, [Agent::Claude]);
+    assert_eq!(
+        it.told(all.clone(), Zone::default()).await.failed,
+        [Agent::Claude]
+    );
 
     std::fs::remove_dir(wrong).unwrap();
-    let view = it.told(all.clone(), 0).await;
+    let view = it.told(all.clone(), Zone::default()).await;
     assert_eq!((view.failed, view.total.output), (Vec::new(), 3));
     // Not only in memory: the next process knows it, without the record.
     it.workspace.stop_counting_talks();
     std::fs::remove_dir_all(it.home.path().join("agents/claude")).unwrap();
-    let view = it.again().told(all, 0).await;
+    let view = it.again().told(all, Zone::default()).await;
     assert_eq!((view.total.requests, view.total.output), (2, 3));
 }
 
@@ -169,12 +174,16 @@ mod slow {
         let pipe = pipe(&it);
         let span = Span::Days(7);
         for _ in 0..2 {
-            let view = it.workspace.talk_usage(span.clone(), 0).await.unwrap();
+            let view = it
+                .workspace
+                .talk_usage(span.clone(), Zone::default())
+                .await
+                .unwrap();
             assert!(view.reading.is_some());
             assert_eq!(view.total.requests, 0);
         }
         release(pipe).await;
-        let view = it.told_soon(span, 0).await;
+        let view = it.told_soon(span, Zone::default()).await;
         assert_eq!((view.failed.len(), view.total.requests), (0, 1));
     }
 
@@ -184,12 +193,16 @@ mod slow {
         it.claude("a", &[line("m1", midnight(), 1)]);
         it.codex("x", &codex_talk("x", None, &[(10, 2)]));
         let pipe = pipe(&it);
-        let view = it.workspace.talk_usage(Span::Days(7), 0).await.unwrap();
+        let view = it
+            .workspace
+            .talk_usage(Span::Days(7), Zone::default())
+            .await
+            .unwrap();
         assert!(view.reading.is_some());
         let no = allow(Some(false), Some(true));
         it.workspace.save_settings(no).unwrap();
         release(pipe).await;
-        let view = it.told_soon(Span::Days(7), 0).await;
+        let view = it.told_soon(Span::Days(7), Zone::default()).await;
         assert_eq!((view.agents, view.total.output), (vec![Agent::Codex], 2));
         assert!(!it.data().join("claude").exists());
     }

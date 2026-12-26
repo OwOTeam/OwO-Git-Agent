@@ -101,14 +101,28 @@ fn counts_every_answer_once() {
         .map(|spent| (spent.input, spent.cache_read, spent.output))
         .collect();
     assert_eq!(numbers, [(6, 4, 1), (4, 16, 2)]);
-    let mut written = usage(100, 60, 5);
-    written["cache_write_input_tokens"] = json!(10);
-    let expected = Spent {
-        input: 30,
-        cache_read: 60,
-        cache_short: 10,
-        output: 5,
-        ..Spent::default()
+}
+
+#[test]
+fn only_a_known_speed_has_a_price() {
+    let told = |total: u64| {
+        let used = json!({ "input_tokens": 0, "output_tokens": total });
+        let info = json!({ "total_token_usage": used, "last_token_usage": { "output_tokens": 1 } });
+        json!({ "type": "token_count", "info": info })
     };
-    assert_eq!(super::spent(&written), expected);
+    let speed = |speed: &str| {
+        json!({ "type": "thread_settings_applied", "thread_id": "a",
+            "thread_settings": { "service_tier": speed } })
+    };
+    let log = log(&[
+        ("1", "session_meta", json!({ "id": "a", "cwd": "/p" })),
+        ("2", "event_msg", told(1)),
+        ("3", "event_msg", speed("default")),
+        ("4", "event_msg", told(2)),
+        ("5", "event_msg", speed("priority")),
+        ("6", "event_msg", told(3)),
+    ]);
+    let spent = log.acts.iter().filter_map(|act| act.spent);
+    let unpriced: Vec<bool> = spent.map(|spent| spent.unpriced).collect();
+    assert_eq!(unpriced, [true, false, true]);
 }

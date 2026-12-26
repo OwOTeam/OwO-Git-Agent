@@ -37,7 +37,7 @@ fn told(answers: &Answers, agent: Agent, tasks: &[&str], offset: i64) -> TalkRep
         agent,
         from: THURSDAY - 7 * 86_400,
         to: THURSDAY + 7 * 86_400,
-        offset,
+        zone: &Zone::fixed(offset),
         tasks: &tasks,
     };
     let mut report = TalkReport::default();
@@ -97,19 +97,28 @@ fn what_the_ledger_has_is_left_out() {
     let mut add = |held, id: &str, output| {
         answers.add(portion(held, &[answer(id, THURSDAY, output)]));
     };
-    add(held("task"), "m1", 1);
-    // The user went on with it in a terminal. The next turn may count that.
-    let other = Held {
+    let ours = Held {
         program: Program::Script,
         ..held("task")
     };
-    add(other, "m2", 2);
+    add(ours, "m1", 1);
+    // The user went on with it in a terminal, and no turn of the task has that.
+    add(held("task"), "m2", 2);
+    // An old record does not say with what it was held.
+    let old = Held {
+        program: Program::Unknown,
+        ..held("task")
+    };
+    add(old, "m5", 16);
     // A copy of the task, made by hand, holds an answer of the task.
     add(held("copy"), "m1", 1);
     add(held("copy"), "m3", 4);
     add(held("other"), "m4", 8);
     let output = |tasks: &[&str]| told(&answers, Agent::Claude, tasks, 0).total.output;
-    assert_eq!((output(&["task"]), output(&[])), (12, 15));
+    assert_eq!((output(&["task"]), output(&[])), (14, 31));
+    // Codex adds it to the next turn of the task.
+    let codex = told(&answers, Agent::Codex, &["task"], 0);
+    assert_eq!(codex.total.output, 12);
 }
 
 #[test]
@@ -236,7 +245,7 @@ fn a_project_that_was_known_stays() {
             agent: Agent::Claude,
             from: 0,
             to: i64::MAX,
-            offset: 0,
+            zone: &Zone::default(),
             tasks: &BTreeSet::new(),
         };
         let mut report = TalkReport::default();

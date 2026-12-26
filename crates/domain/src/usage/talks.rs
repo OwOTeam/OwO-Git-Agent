@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 use super::{Sum, Tokens};
 use crate::board::Agent;
 use crate::diff::fingerprint;
-use crate::time::rfc3339;
 use crate::work::spent::Spent;
+use crate::zone::Zone;
 
 /// What a conversation was held with, as far as its record says so.
 #[derive(
@@ -38,6 +38,12 @@ pub enum Program {
 }
 
 impl Program {
+    /// Whether a task of this program can have been held with it. Older records
+    /// do not say with what.
+    fn is_of_tasks(self) -> bool {
+        matches!(self, Program::Script | Program::Unknown)
+    }
+
     /// By the `entrypoint` of Claude Code.
     pub fn of_claude(entrypoint: &str) -> Self {
         // MATCHED: names that Claude Code writes. Never translate these.
@@ -138,6 +144,7 @@ impl Answer {
             cache_short,
             cache_long,
             estimated: false,
+            unpriced: held.unpriced,
         };
         let cost = spent.cost(agent, &held.model, self.1);
         let tokens = Tokens {
@@ -146,7 +153,7 @@ impl Answer {
             cache_write: cache_short + cache_long,
             output,
         };
-        (tokens, cost.filter(|_| !held.unpriced))
+        (tokens, cost)
     }
 }
 
@@ -183,8 +190,8 @@ pub struct Wanted<'a> {
     /// Seconds. The end does not belong to it.
     pub from: i64,
     pub to: i64,
-    /// Minutes the clock of the user is ahead of UTC.
-    pub offset: i64,
+    /// The clock of the user.
+    pub zone: &'a Zone,
     /// Conversations of tasks of this program. The ledger has what they used.
     pub tasks: &'a BTreeSet<String>,
 }
@@ -265,7 +272,7 @@ impl Answers {
 
     /// Adds what is wanted to a report. `owner` names the project.
     pub fn tell(&self, wanted: &Wanted, owner: impl Fn(&Held) -> String, report: &mut TalkReport) {
-        let ours = self.ours(wanted.tasks);
+        let ours = self.ours(wanted.agent, wanted.tasks);
         let owners: Vec<String> = self.held.iter().map(owner).collect();
         for Known {
             answer,
@@ -280,7 +287,7 @@ impl Answers {
             }
             let held = &self.held[first.1];
             let (tokens, cost) = answer.measured(wanted.agent, held);
-            let day = rfc3339(at + wanted.offset * 60)[..10].to_owned();
+            let day = wanted.zone.day(at);
             let model = (wanted.agent, held.model.clone());
             let program = (wanted.agent, held.program);
             let project = owners[first.1].clone();
@@ -298,12 +305,18 @@ impl Answers {
 
     /// Where the ledger has what was used: in conversations of tasks, and of
     /// helpers that they have sent out. Somebody can go on with such a
-    /// conversation in a terminal. The next turn of the task reports the sum of
-    /// the whole conversation, that part included (ADR-0065). So all of it is
-    /// left to the ledger, and is missing until then.
-    fn ours(&self, tasks: &BTreeSet<String>) -> Vec<bool> {
+    /// conversation in a terminal (ADR-0076).
+    ///
+    /// With Codex, the next turn of the task reports the sum of the whole
+    /// conversation, that part included. So all of it is left to the ledger, and
+    /// is missing until then. Turns of Claude Code are counted without that
+    /// part, so it belongs to the conversations outside.
+    fn ours(&self, agent: Agent, tasks: &BTreeSet<String>) -> Vec<bool> {
         let helps = self.helps();
-        let is_ours = |held| above(held, &helps).any(|talk| tasks.contains(talk));
+        let is_ours = |held: &Held| {
+            let can_be = agent == Agent::Codex || held.program.is_of_tasks();
+            can_be && above(held, &helps).any(|talk| tasks.contains(talk))
+        };
         self.held.iter().map(is_ours).collect()
     }
 

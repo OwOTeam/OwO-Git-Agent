@@ -7,6 +7,7 @@ use common::TestRepo;
 use common::asking::fixture;
 use common::server::{FakeServer, chat_reply};
 use owo_git_domain::model::{AiPolicy, Language};
+use owo_git_domain::zone::Zone;
 use owo_git_engine::workspace::ProviderChange;
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -46,7 +47,7 @@ async fn a_model_that_runs_elsewhere_is_not_local() {
 
     assert_eq!(ask("small", AiPolicy::LocalOnly).await, Ok(()));
     assert_eq!(ask("helper", AiPolicy::Allow).await, Ok(()));
-    let usage = fixture.workspace.usage(7, 0, false).unwrap();
+    let usage = fixture.workspace.usage(7, &Zone::default(), false).unwrap();
     let local = |name: &str| usage.models.iter().find(|one| one.model == name);
     assert_eq!(local("small").map(|one| one.local), Some(true));
     assert_eq!(local("helper").map(|one| one.local), Some(false));

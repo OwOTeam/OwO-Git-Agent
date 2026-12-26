@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type { ModelUsage, Project, Provider, Usage, UsageDay } from '../api/types';
 import { useI18n } from '../i18n';
-import { daysShown, today, type Measure } from '../lib/calendar';
+import { clock, daysShown, today, type Measure } from '../lib/calendar';
 import { useResource } from '../lib/useResource';
 import { perMillion, priceOf, type Period } from '../lib/usage';
 import { nameIn } from './providers';
@@ -20,7 +20,6 @@ export function useUsage() {
   const [measure, setMeasure] = useState<Measure | null>(null);
   const [editing, edit] = useState<ModelUsage | null>(null);
   const [day, choose] = useState<string | null>(null);
-  const offset = -new Date().getTimezoneOffset();
   const [wanted, setSource] = useState<UsageSource>('models');
   /** Without it, nobody even learns that there could be something. */
   const mayTalks = mayRead(settings, 'claude') || mayRead(settings, 'codex');
@@ -29,10 +28,10 @@ export function useUsage() {
   const agents = source === 'agents';
   /** Conversations are counted elsewhere (`talkUsage.ts`). */
   const ledger = source === 'talks' ? null : 'usage';
-  const load = (days: number) => api.get<Usage>('/usage', { days, offset, agents });
+  const load = (days: number) => api.get<Usage>('/usage', { days, ...clock(), agents });
   const usage = useResource(ledger && `usage:${period}:${agents}`, () => load(period), 60_000);
-  const year = useResource(ledger && `usage:year:${agents}`, () => load(daysShown(today(offset))), 60_000);
-  const loadDay = () => api.get<UsageDay>('/usage/day', { day: day!, offset, agents });
+  const year = useResource(ledger && `usage:year:${agents}`, () => load(daysShown(today(clock().offset))), 60_000);
+  const loadDay = () => api.get<UsageDay>('/usage/day', { day: day!, ...clock(), agents });
   const detail = useResource(ledger && day && `usage:${day}:${agents}`, loadDay, 60_000);
   const providers = useResource('providers', () => api.get<Provider[]>('/providers'));
   // For the logo beside each project in the breakdown; the usage itself only has its id and name.

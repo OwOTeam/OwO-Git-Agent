@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::{Feature, Paid, Record, Tokens};
 use crate::board::Agent;
 use crate::prices::{Price, official_price};
-use crate::time::rfc3339;
+use crate::zone::Zone;
 
 /// The four kinds of tokens are never told as one number alone: most of them are
 /// usually read from the cache again and again, which costs very little.
@@ -86,8 +86,8 @@ pub struct TalkSum {
 /// Everything a project has used, added up in several ways.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Whole {
-    /// Minutes the clock of the user is ahead of UTC.
-    offset: i64,
+    /// The clock of the user.
+    zone: Zone,
     pub total: Amount,
     /// All tokens of each day, such as `2026-12-24`.
     pub days: BTreeMap<String, u64>,
@@ -102,19 +102,15 @@ pub struct Whole {
 }
 
 impl Whole {
-    pub fn new(offset: i64) -> Self {
+    pub fn new(zone: Zone) -> Self {
         Whole {
-            offset,
+            zone,
             ..Whole::default()
         }
     }
 
-    fn day(&self, at: i64) -> String {
-        rfc3339(at + self.offset * 60)[..10].to_owned()
-    }
-
     pub(super) fn add(&mut self, used: &Used) {
-        let day = self.day(used.at);
+        let day = self.zone.day(used.at);
         let month = day[..7].to_owned();
         let all = used
             .tokens
@@ -133,7 +129,7 @@ impl Whole {
 
     /// An answer that stands in the record of a conversation.
     pub(super) fn see(&mut self, agent: Agent, talk: &str, used: &Used, task: bool) {
-        let day = self.day(used.at);
+        let day = self.zone.day(used.at);
         if self.recorded.as_ref().is_none_or(|first| day < *first) {
             self.recorded = Some(day);
         }

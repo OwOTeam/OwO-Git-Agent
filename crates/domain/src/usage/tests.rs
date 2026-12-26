@@ -48,7 +48,7 @@ fn adds_up_by_day_model_project_and_feature() {
             ..Price::FREE
         })
     };
-    let utc = report(records.clone(), 0, later);
+    let utc = report(records.clone(), &Zone::default(), later);
     assert_eq!(
         (utc.total.requests, utc.total.input, utc.total.cached),
         (3, 45, 15)
@@ -58,7 +58,7 @@ fn adds_up_by_day_model_project_and_feature() {
     assert_eq!(utc.projects["a"].requests, 2);
     assert_eq!(utc.features[&Feature::Chat].requests, 3);
     // For somebody one hour east, all of it was on the same day.
-    let berlin = report(records, 60, later);
+    let berlin = report(records, &Zone::fixed(60), later);
     assert_eq!(berlin.days.keys().collect::<Vec<_>>(), ["2026-12-24"]);
 }
 
@@ -78,7 +78,7 @@ fn a_failure_counts_only_where_the_model_was_reached() {
         // It had begun, so nobody knows what it cost.
         failed("ai_interrupted", true, None),
     ];
-    let report = report(records, 0, |_, _| None);
+    let report = report(records, &Zone::default(), |_, _| None);
     let total = report.total;
     assert_eq!((total.requests, total.cost, total.unpriced), (2, 7, 1));
     let failures: Vec<_> = report.failures.iter().collect();
@@ -111,7 +111,7 @@ fn speed_is_what_was_written_while_writing() {
         took(500, None, 999),
         took(500, Some(1), 999),
     ];
-    let report = report(records, 0, |_, _| None);
+    let report = report(records, &Zone::default(), |_, _| None);
     let (_, pace) = report.models.values().next().unwrap();
     assert_eq!((pace.time, pace.speed()), (Some(13_000), Some(41.0)));
     assert_eq!(pace.timed, 4);
@@ -132,7 +132,7 @@ fn the_ways_to_pay_are_kept_apart() {
         paid(Some(Paid::Key), Some(7)),
         paid(None, None),
     ];
-    let report = report(records, 0, |_, _| None);
+    let report = report(records, &Zone::default(), |_, _| None);
     assert_eq!((report.total.cost, report.total.unpriced), (7, 1));
     let ways: Vec<_> = report.models.keys().map(|which| which.paid).collect();
     assert_eq!(ways, [None, Some(Paid::Plan), Some(Paid::Key)]);

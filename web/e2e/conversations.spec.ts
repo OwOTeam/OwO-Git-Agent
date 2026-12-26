@@ -1,5 +1,6 @@
 import { COUNT, conversations, details, list, LOOKS, parts, rivals, shop } from './atWork';
 import { check } from './checks';
+import { codexTalk } from './talks';
 import { call, expect, open, openView, speak, test } from './world';
 
 test('the board shows who worked in the project, and what each one does', async ({ page, world }) => {
@@ -61,6 +62,25 @@ test('one conversation says what came of it, and leads there', async ({ page, wo
   await name.click();
   await window.getByRole('button', { name: 'src/sort.ts' }).click();
   await expect(page.getByText('export const sort = 1;')).toBeVisible();
+});
+
+test('a conversation of Codex has an amount only if its speed is known', async ({ page, world, ui }) => {
+  const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  await conversations(page, world, (repo) => {
+    codexTalk(world, repo, 'usual', { request: 'Round the prices', reply: 'Done.', model: 'gpt-5.5', day, used: { output: 1000, speed: 'default' } });
+    codexTalk(world, repo, 'unknown', { request: 'Round the taxes', reply: 'Done.', model: 'gpt-5.5', day, used: { output: 2000 } });
+  });
+  const reason = 'The records of Codex usually do not say at which speed it answered.';
+  const open = (name: string) => list(page, 'Codex').getByRole('button', { name, exact: true }).click();
+  await open('Round the prices');
+  await expect(details(page, 'Round the prices')).toContainText('≈ $');
+  await expect(details(page, 'Round the prices')).not.toContainText(reason);
+  await page.keyboard.press('Escape');
+  await open('Round the taxes');
+  const window = details(page, 'Round the taxes');
+  await expect(window).toContainText(reason);
+  await expect(window).not.toContainText('≈ $');
+  await check(page, `${ui}-codex-amount-unknown`);
 });
 
 test('in a further folder of the project, the same conversations lead to its history', async ({ page, world }) => {
