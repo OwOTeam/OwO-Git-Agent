@@ -13,6 +13,8 @@ import { useI18n } from '../i18n';
 import type { Reached } from '../lib/transfers';
 import { onTabKeys } from '../lib/tabKeys';
 import { Ring } from '../parts/Ring';
+import { Details } from '../parts/Unfold';
+import { useBrings, useReplaced } from '../parts/useBrings';
 import { usePress } from '../parts/usePress';
 import { slide } from './motion';
 
@@ -79,6 +81,7 @@ export interface SegProps<T extends string> {
 export function Seg<T extends string>({ label, value, options, onChange, tabs, glass, className = '' }: SegProps<T>) {
   const box = useRef<HTMLDivElement>(null);
   const place = useRef<{ value: T; left: number; width: number } | null>(null);
+  const brings = useBrings(value);
   useLayoutEffect(() => {
     const now = box.current?.querySelector<HTMLElement>('[aria-pressed=true],[aria-selected=true]');
     if (!now) return;
@@ -93,6 +96,7 @@ export function Seg<T extends string>({ label, value, options, onChange, tabs, g
       role={tabs ? 'tablist' : 'group'}
       aria-label={label}
       onKeyDown={tabs ? onTabKeys : undefined}
+      onClickCapture={brings}
     >
       {options.map((option) => {
         const chosen = option.id === value;
@@ -125,7 +129,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 export function Loading({ label }: { label?: string }) {
   const { t } = useI18n();
   return (
-    <p className="row muted" role="status">
+    <p ref={useReplaced<HTMLParagraphElement>()} className="row muted" role="status">
       <Icon of={Loader2} className="spin" /> {label ?? t('common.loading')}
     </p>
   );
@@ -191,10 +195,10 @@ interface DiscloseProps {
 
 export function Disclose({ summary, open, onToggle, children }: DiscloseProps) {
   return (
-    <details className="disclose" open={open} onToggle={onToggle && ((event) => onToggle(event.currentTarget.open))}>
+    <Details className="disclose" open={open} onToggle={onToggle}>
       <summary>{summary}</summary>
       {children}
-    </details>
+    </Details>
   );
 }
 

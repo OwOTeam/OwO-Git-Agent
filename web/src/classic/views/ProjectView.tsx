@@ -34,6 +34,7 @@ import { TreeMark } from '../../features/trees/Trees';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
 import { useFamily } from '../../logic/trees';
+import { useBrings } from '../../parts/useBrings';
 import { useTabRow } from '../../parts/useTabRow';
 import { ProjectLogo } from '../../features/pictures';
 import { TerminalDock } from '../../features/terminal/Dock';
@@ -129,7 +130,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
         {data?.operation && <OperationBar project={project} status={data} refresh={refresh} />}
         {/* Along the top on wide screens, along the bottom on phones. */}
         <div ref={row} className="tabs tabs--main">
-          <div className="tab-set" role="tablist" aria-label={project.name} onKeyDown={onTabKeys}>
+          <div className="tab-set" role="tablist" aria-label={project.name} onKeyDown={onTabKeys} onClickCapture={useBrings(tab)}>
           {first.map((name) => {
             const Icon = ICONS[name];
             const count = state.count(name);

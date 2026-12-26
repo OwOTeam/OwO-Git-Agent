@@ -1,0 +1,27 @@
+/* What glides after a click (design notes, 5.125). The durations are `--p-unfold` and `--p-glide` of each interface. */
+
+.unfold { min-width: 0; }
+/* What is in it keeps its distances to itself. A class of the content may say something else. */
+:where(.unfold > div) { display: flow-root; min-width: 0; }
+/* Only while it moves, and only up and down: the ring around something that has the focus stays whole. */
+.unfold[data-gliding] { overflow-x: visible; overflow-y: clip; }
+/* All `<details>` have the same arrow. It turns with the part. */
+:where(.folds) > summary { display: flex; gap: var(--p-gap); align-items: center; list-style: none; }
+.folds > summary::-webkit-details-marker { display: none; }
+:where(.folds) > summary::before { content: ''; flex: none; width: .5rem; height: .5rem; border: solid; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform var(--p-unfold) var(--p-ease); }
+.folds[open]:not([data-folding]) > summary::before { transform: rotate(45deg); }
+
+/* The rows of a list that is still too tall must not grow to fill it. */
+[data-gliding] { align-content: start; }
+
+/* The picture of a row that is gone already. */
+.gone-row.gone-row { position: absolute; z-index: 1; inset: 0 auto auto 0; margin: 0; pointer-events: none; }
+
+/* Menus come from the button they belong to. They go at once: whoever chose something wants to see what it does. */
+.menu:popover-open { animation: menu-in var(--p-time) var(--p-ease); }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+.more-views__menu:popover-open { animation-name: menu-up; }
+@keyframes menu-up { from { opacity: 0; transform: translateY(4px); } }
+
+/* A message fades away in its place, which stays free for a while (`lib/notices.ts`). */
+.on-top > [inert] { opacity: 0; transition: opacity var(--p-time) var(--p-ease), visibility 0s var(--p-time); }

@@ -1,4 +1,5 @@
 import { isMoving } from './appearance';
+import { timing } from './byHand';
 
 /**
  * Moves elements from where they were to where they are. Elements are the same
@@ -73,4 +74,112 @@ export function play(root: HTMLElement, before: Places): () => void {
     for (const animation of running) animation.cancel();
     for (const ghost of ghosts) ghost.remove();
   };
+}
+
+/*
+ * The same for lists that people work with. They are quicker, nothing grows or
+ * shrinks, and what is below the list moves along with its height.
+ */
+
+/** Longer lists are changed at once: to look for every row would take longer than the movement. */
+const MOST_ROWS = 400;
+/** If more than this goes away, it is another list. */
+const MOST_GHOSTS = 12;
+
+export interface Rows {
+  /** By the row itself, which React keeps as long as its key is the same. */
+  boxes: Map<HTMLElement, DOMRect>;
+  height: number;
+}
+
+const rowsOf = (list: HTMLElement) => [...list.children].filter((row): row is HTMLElement => row instanceof HTMLElement && !row.classList.contains('gone-row'));
+
+export function rowsNow(list: HTMLElement): Rows | null {
+  const rows = rowsOf(list);
+  if (rows.length > MOST_ROWS) return null;
+  return { boxes: new Map(rows.map((row) => [row, row.getBoundingClientRect()])), height: list.offsetHeight };
+}
+
+/** Rows that went from one list to another in the same moment, by the name of the lists and `data-key`. */
+const flocks = new Map<string, Map<string, DOMRect>>();
+
+/** For lists whose rows can go to another one, such as from "Changes" to "Staged". */
+export function leave(flock: string, { boxes }: Rows) {
+  const all = flocks.get(flock) ?? new Map<string, DOMRect>();
+  for (const [row, box] of boxes) if (row.dataset.key) all.set(row.dataset.key, box);
+  flocks.set(flock, all);
+  // React changes the whole page in one go. After that, the places are old.
+  queueMicrotask(() => flocks.delete(flock));
+}
+
+export const isExpected = (flock: string) => flocks.has(flock);
+
+const isSeen = (box: DOMRect) => box.bottom > 0 && box.top < innerHeight && box.height > 0;
+
+/** Lets the rows slide to their new places. Returns a function that ends everything at once. */
+export function glide(list: HTMLElement, before: Rows | null, flock?: string): () => void {
+  const rows = rowsOf(list);
+  if (rows.length > MOST_ROWS) return () => {};
+  const how = timing('--p-glide');
+  const running: Animation[] = [];
+  const ghosts: HTMLElement[] = [];
+  const animate = (element: HTMLElement, frames: Keyframe[], more: KeyframeAnimationOptions = {}) => {
+    const animation = element.animate(frames, { ...how, ...more });
+    running.push(animation);
+    return animation;
+  };
+  const height = list.offsetHeight;
+  // A list that scrolls by itself keeps its size, and one longer than the window moves nothing that is in sight.
+  const pushes = before && height !== before.height && Math.max(height, before.height) <= innerHeight && getComputedStyle(list).overflowY === 'visible';
+  if (pushes) {
+    list.dataset.gliding = '';
+    animate(list, [{ height: `${before.height}px` }, { height: `${height}px` }]).onfinish = () => delete list.dataset.gliding;
+  }
+  // Measured only now: a list above can still have its old height, and the way of the rows has to begin from there.
+  const known = flock ? flocks.get(flock) : undefined;
+  const now = rows.map((row) => ({ row, box: row.getBoundingClientRect(), old: before?.boxes.get(row) ?? known?.get(row.dataset.key ?? '') }));
+  for (const { row, box, old } of now) {
+    if (!isSeen(box) && !(old && isSeen(old))) continue;
+    if (!old) {
+      if (before) animate(row, [{ opacity: 0 }, { opacity: 1 }]);
+    } else if (old.left !== box.left || old.top !== box.top) animate(row, [{ transform: from(old, box) }, { transform: 'none' }]);
+  }
+  // What comes to its place covers it. Two texts on top of each other cannot be read.
+  const fresh = now.filter(({ old }) => !old).map(({ box }) => box);
+  const isCovered = (old: DOMRect) => fresh.some((box) => box.top < old.bottom - 1 && box.bottom > old.top + 1 && box.left < old.right && box.right > old.left);
+  const gone = [...(before?.boxes ?? [])].filter(([row, box]) => !row.isConnected && !row.inert && isSeen(box) && !isCovered(box) && !isElsewhere(row));
+  if (gone.length <= MOST_GHOSTS) {
+    for (const [row, old] of gone) {
+      const ghost = ghostOf(row);
+      list.append(ghost);
+      ghosts.push(ghost);
+      const { left, top } = ghost.getBoundingClientRect();
+      ghost.style.left = `${old.left - left}px`;
+      ghost.style.top = `${old.top - top}px`;
+      ghost.style.width = `${old.width}px`;
+      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], { fill: 'forwards' }).onfinish = () => ghost.remove();
+    }
+  }
+  return () => {
+    for (const animation of running) animation.cancel();
+    for (const ghost of ghosts) ghost.remove();
+    delete list.dataset.gliding;
+  };
+}
+
+/** It did not go away, it is in another list now. */
+const isElsewhere = ({ dataset: { key } }: HTMLElement) => key !== undefined && document.querySelector(`[data-key="${CSS.escape(key)}"]`) !== null;
+
+/** Only a picture of a row that has just been taken out of the page. Nobody can find, reach or press it. */
+export function ghostOf(row: HTMLElement): HTMLElement {
+  const ghost = row.cloneNode(true) as HTMLElement;
+  for (const part of [ghost, ...ghost.querySelectorAll<HTMLElement>('[id], [data-key], [data-row]')]) {
+    part.removeAttribute('id');
+    part.removeAttribute('data-key');
+    part.removeAttribute('data-row');
+  }
+  ghost.classList.add('gone-row');
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  return ghost;
 }

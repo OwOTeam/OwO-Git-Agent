@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n';
 import { consentWords } from '../../logic/consent';
 import { OnTop } from '../../parts/OnTop';
 import { MESSAGES } from '../../parts/results';
+import { Details } from '../../parts/Unfold';
 import { Button, Dialog, IconButton } from './ui';
 
 /** Messages, confirmations and the question before code goes to the cloud. */
@@ -38,10 +39,10 @@ export function Notices() {
           {toast.note && <p className="said-note">{toast.note}</p>}
           {toast.text && <p>{toast.text}</p>}
           {toast.detail && (
-            <details open={toast.open} onToggle={(event) => unfold(toast, event.currentTarget.open)}>
+            <Details className="disclose" open={toast.open} onToggle={(open) => unfold(toast, open)}>
               <summary>{t('common.details')}</summary>
               <pre className="raw">{toast.detail}</pre>
-            </details>
+            </Details>
           )}
           {toast.foot ? (
             <div className="said-foot">

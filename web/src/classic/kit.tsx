@@ -1,6 +1,9 @@
 import { Info } from 'lucide-react';
 import { CardTitle } from '../parts/CardTitle';
+import { Gliding } from '../parts/Gliding';
 import { iconFor, type Kit } from '../parts/kit';
+import { Details } from '../parts/Unfold';
+import { useBrings } from '../parts/useBrings';
 import { DiffView } from './components/DiffView';
 import { FileList, Kind } from './components/FileList';
 import { Badge, Button, Claim, Dialog, Empty, Field, IconButton, Loading, Problem } from './components/ui';
@@ -62,15 +65,15 @@ export const kit: Kit = {
     </div>
   ),
   Disclose: ({ summary, open, onOpen, children }) => (
-    <details className="disclose" open={open} onToggle={(event) => event.currentTarget.open && onOpen?.()}>
+    <Details className="disclose" inside="stack" open={open} onToggle={(isOpen) => isOpen && onOpen?.()}>
       <summary>{summary}</summary>
-      <div className="stack">{children}</div>
-    </details>
+      {children}
+    </Details>
   ),
   Loading,
   Problem,
   Views: ({ label, value, options, onChange }) => (
-    <div className="seg" role="group" aria-label={label}>
+    <div className="seg" role="group" aria-label={label} onClickCapture={useBrings(value)}>
       {options.map((option) => (
         <button key={option.id} type="button" aria-pressed={option.id === value} onClick={() => onChange(option.id)}>
           {option.label}
@@ -98,9 +101,9 @@ export const kit: Kit = {
       if (matchMedia('(max-width: 760px)').matches) document.querySelector('.hub-detail')?.scrollIntoView();
     }),
   Rows: ({ label, children }) => (
-    <ul className="commits hub-rows" aria-label={label}>
+    <Gliding className="commits hub-rows" aria-label={label}>
       {children}
-    </ul>
+    </Gliding>
   ),
   Row: ({ current, onOpen, title, marks, note }) => (
     <li className={current ? 'commits__current' : ''}>

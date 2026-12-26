@@ -1,6 +1,8 @@
 import { TriangleAlert } from 'lucide-react';
 import { CardTitle } from '../parts/CardTitle';
+import { Gliding } from '../parts/Gliding';
 import { iconFor, type Kit } from '../parts/kit';
+import { Details } from '../parts/Unfold';
 import { Columns, Whole } from './Columns';
 import { useFrame } from './frame';
 import { Btn, Empty, Field, Icon, IconBtn, Loading, Problem, Seg, Statement } from './kit';
@@ -62,10 +64,10 @@ export const kit: Kit = {
     </div>
   ),
   Disclose: ({ summary, open, onOpen, children }) => (
-    <details className="disclose" open={open} onToggle={(event) => event.currentTarget.open && onOpen?.()}>
+    <Details className="disclose" inside="stack" open={open} onToggle={(isOpen) => isOpen && onOpen?.()}>
       <summary>{summary}</summary>
-      <div className="stack">{children}</div>
-    </details>
+      {children}
+    </Details>
   ),
   Loading,
   Problem,
@@ -76,9 +78,9 @@ export const kit: Kit = {
   Page: Whole,
   useShowRight: () => useFrame().showRight,
   Rows: ({ label, children }) => (
-    <ul className="rows" aria-label={label}>
+    <Gliding className="rows" aria-label={label}>
       {children}
-    </ul>
+    </Gliding>
   ),
   Row: ({ current, onOpen, title, marks, note }) => (
     <li>

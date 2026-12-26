@@ -54,7 +54,7 @@
   /* 浮层的圆角；字号：标签、代码、小标题、并排的数字、单独的大数字 */
   --p-radius-float:var(--r3); --p-tiny:var(--f1); --p-code:var(--f2); --p-title:var(--f4); --p-large:var(--f5); --p-big:var(--f6);
   --p-fill:var(--fill); --p-hover:var(--hover); --p-pick:var(--pick); --p-field:var(--field); --p-line:var(--line); --p-control:var(--strong); --p-control-height:var(--ctl); --p-muted:var(--muted);
-  --p-accent:var(--act); --p-on-accent:var(--on-act); --p-accent-soft:var(--act-soft); --p-accent-ink:var(--act-ink); --p-time:var(--fast);
+  --p-accent:var(--act); --p-on-accent:var(--on-act); --p-accent-soft:var(--act-soft); --p-accent-ink:var(--act-ink); --p-time:var(--fast); --p-glide:var(--mid); --p-unfold:var(--slow); --p-ease:var(--ease);
   --p-ground:var(--card); --p-inf:var(--inf);
   --p-much:var(--good); --p-half:var(--caution); --p-little:var(--danger); --p-little-soft:var(--danger-soft);
   --p-ink:var(--ink); --p-alarm:var(--alarm-ink); --p-danger:var(--danger-ink); --p-danger-soft:var(--danger-soft); --p-added:var(--add); --p-removed:var(--del); --p-shade:var(--veil); --p-shadow:var(--shadow);

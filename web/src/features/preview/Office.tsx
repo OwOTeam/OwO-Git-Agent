@@ -8,6 +8,7 @@ import { pairSections, pairSlides, readSlides, type SectionPair } from '../../li
 import { readWord } from '../../lib/office/word';
 import { useFrom } from '../../logic/content';
 import { useKit } from '../../parts/kit';
+import { Details } from '../../parts/Unfold';
 import { FileProblem } from '../files/TooLarge';
 import { BlockRows, ChangeBar, type Pictures } from './Blocks';
 import type { PreviewProps } from './FileContent';
@@ -98,14 +99,14 @@ function SectionView({ pair, rows, both, single, pictures }: ViewProps) {
   const name = section.kind === 'slide' ? t('office.slide', { number: section.number ?? 0 }) : t(`office.${section.kind}`);
   const state = both && type !== 'same' ? stateOf(pair, t) : '';
   return (
-    <details className="section" open={!both || ['added', 'removed', 'changed'].includes(type)} data-type={type}>
+    <Details className="section" open={!both || ['added', 'removed', 'changed'].includes(type)} data-type={type}>
       <summary data-change={both && ['added', 'removed', 'moved'].includes(type) ? '' : undefined}>
         <strong>{name}</strong>
         {section.hidden && <span className="section__state">{t('office.hidden')}</span>}
         {state && <span className="section__state">{state}</span>}
       </summary>
       {page}
-    </details>
+    </Details>
   );
 }
 

@@ -5,6 +5,7 @@ import type { Tree } from '../api/trees';
 import type { Project, Settings, Standing, Summary } from '../api/types';
 import { browserLanguage, LanguageProvider } from '../i18n';
 import { applyAppearance } from '../lib/appearance';
+import { watchHands } from '../lib/byHand';
 import { desktop } from '../lib/desktop';
 import { useChanged, useHostingChanged } from '../lib/changed';
 import { pressOnce } from '../lib/heldKeys';
@@ -131,6 +132,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   }, [reload, reloadSummaries]);
   useChanged(null, reloadSummaries);
   useEffect(startMarquees, []);
+  useEffect(watchHands, []);
   useEffect(pressOnce, []);
   const select = useCallback((id: string) => {
     setSelected(id);

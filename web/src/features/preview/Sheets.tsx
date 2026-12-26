@@ -12,6 +12,7 @@ import { columnName } from '../../lib/office/formula';
 import { readWorkbook, type Value, type Workbook } from '../../lib/office/workbook';
 import { useFrom } from '../../logic/content';
 import { useKit } from '../../parts/kit';
+import { Details } from '../../parts/Unfold';
 import { FileProblem } from '../files/TooLarge';
 import { ChangeBar } from './Blocks';
 import type { PreviewProps } from './FileContent';
@@ -65,7 +66,7 @@ function SheetView({ pair, both }: { pair: SheetPair; both: boolean }) {
   const compared = both && Boolean(before && after);
   const whole = both && !compared;
   return (
-    <details className="section" open={!both || type !== 'same'} data-type={type}>
+    <Details className="section" open={!both || type !== 'same'} data-type={type}>
       <summary data-change={whole ? '' : undefined}>
         <strong>{renamed ? `${before.name} → ${after.name}` : sheet.name}</strong>
         {sheet.hidden && <span className="section__state">{t('office.hidden')}</span>}
@@ -76,7 +77,7 @@ function SheetView({ pair, both }: { pair: SheetPair; both: boolean }) {
       </summary>
       {changes.length > 0 && <ChangeList changes={changes} />}
       <Grid pair={pair} compared={compared} name={sheet.name} />
-    </details>
+    </Details>
   );
 }
 

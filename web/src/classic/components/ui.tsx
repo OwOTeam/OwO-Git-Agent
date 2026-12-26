@@ -4,6 +4,7 @@ import type { ApiError } from '../../api/client';
 import { useI18n } from '../../i18n';
 import type { Reached } from '../../lib/transfers';
 import { Ring } from '../../parts/Ring';
+import { useReplaced } from '../../parts/useBrings';
 import { useModal } from '../../parts/useModal';
 import { usePress } from '../../parts/usePress';
 
@@ -88,7 +89,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 export function Loading({ label }: { label?: string }) {
   const { t } = useI18n();
   return (
-    <p className="state" role="status">
+    <p ref={useReplaced<HTMLParagraphElement>()} className="state" role="status">
       <Loader2 className="spin" size={18} aria-hidden /> {label ?? t('common.loading')}
     </p>
   );

@@ -1,6 +1,7 @@
 import { Children, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { contentTop, showOnTop, useTopWindow } from '../lib/windows';
+import { Gliding } from './Gliding';
 
 /** Between the messages and whatever is above them. */
 const GAP = 8;
@@ -49,9 +50,9 @@ function Box({ children }: { children: ReactNode }) {
   }, [shown]);
   return (
     // No `div`: windows arrange those that are directly in them.
-    <section ref={element} popover="manual" className="on-top">
+    <Gliding as="section" always box={element} popover="manual" className="on-top">
       {children}
-    </section>
+    </Gliding>
   );
 }
 

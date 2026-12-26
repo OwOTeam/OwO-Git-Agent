@@ -162,11 +162,9 @@
 /* Slides, sheets and other parts of a document. What did not change is folded up. */
 .sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap-small); }
 .section { min-width: 0; }
-.section > summary { display: flex; flex-wrap: wrap; gap: 0 var(--v-gap-small); align-items: center; min-height: var(--v-control-height); border-radius: var(--v-radius-small); cursor: pointer; list-style: none; overflow-wrap: anywhere; }
-.section > summary::-webkit-details-marker { display: none; }
-.section > summary::before { content: ''; flex: none; width: 0.45rem; height: 0.45rem; margin-inline: 4px; border: solid; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
-.section[open] > summary::before { transform: rotate(45deg); }
-.section > summary + * { margin-top: 4px; }
+.section > summary { flex-wrap: wrap; gap: 0 var(--v-gap-small); min-height: var(--v-control-height); border-radius: var(--v-radius-small); cursor: pointer; overflow-wrap: anywhere; }
+.section > summary::before { margin-inline: 4px; }
+.section > .unfold > div { padding-top: 4px; }
 .section__state { padding: 0 8px; border-radius: 6px; background: var(--v-soft); font-size: var(--v-small); line-height: 1.6; }
 .section[data-type='added'] .section__state:last-child { background: var(--v-add-soft); color: var(--v-add); }
 .section[data-type='removed'] .section__state:last-child { background: var(--v-del-soft); color: var(--v-del); }
