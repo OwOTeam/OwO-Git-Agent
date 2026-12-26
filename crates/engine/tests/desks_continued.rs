@@ -3,12 +3,14 @@
 
 mod common;
 
-use common::talks::{Fixture, ago, answer, find, fixture, result, user};
+use common::talks::{Fixture, ago, answer, begin, find, fixture, notice, result, user};
 use owo_git_domain::board::Agent;
+use owo_git_domain::work::desks::State;
 use owo_git_domain::work::desks::events::Kind;
 use owo_git_domain::work::desks::needs::Wish;
 use owo_git_domain::work::links::How;
-use owo_git_engine::workspace::{Desk, DeskPage, DesksView};
+use owo_git_engine::store::Home;
+use owo_git_engine::workspace::{Desk, DeskPage, DesksView, Workspace};
 use serde_json::{Value, json};
 
 const TITLE: &str = "[WIP-PM] Customers";
@@ -202,4 +204,91 @@ async fn a_fork_has_a_desk_of_its_own() {
     let parent = find(&work, "new").actor.parent.clone().unwrap();
     assert_eq!((&parent.actor[..], parent.how), ("old", How::Copy));
     assert_eq!(find(&work, "old").actor.parent, None);
+}
+
+/// Everything that is said about everybody. The program that has looked before
+/// remembers what it has read, and one that starts now does not.
+async fn both_say(it: &Fixture, step: &str) -> DesksView {
+    let since = ago(300);
+    let fresh = Workspace::open(Home::isolated_in(it.home.path())).unwrap();
+    let mut answers = Vec::new();
+    for workspace in [&it.workspace, &fresh] {
+        let view = workspace.desks(&it.id, &since).await.unwrap();
+        let mut pages = Vec::new();
+        for Desk { agent, id, .. } in &view.desks {
+            let page = workspace.desk(&it.id, *agent, id, &since).await.unwrap();
+            pages.push(serde_json::to_value(page).unwrap());
+        }
+        answers.push((serde_json::to_value(view).unwrap(), pages));
+    }
+    assert_eq!(answers[0], answers[1], "{step}");
+    it.desks().await
+}
+
+fn state(view: &DesksView, id: &str) -> State {
+    at(view, id).spells.last().unwrap().state
+}
+
+#[tokio::test]
+async fn a_look_that_goes_on_says_the_same_as_a_fresh_start() {
+    let it = fixture().await;
+    let build = |at: i64, id: &str| begin(at, id, "make", "Build the package");
+    let mut old = vec![user(90, json!("Bring the customers to 2.0"))];
+    old.extend(build(88, "b1"));
+    old.push(says(87, "e1", "It is being built."));
+    it.claude("old", TITLE, &old);
+    it.open("old", "idle");
+    let view = both_say(&it, "the first look").await;
+    assert_eq!(at(&view, "old").items.len(), 1);
+
+    // It grows: the build fails, and passes the second time.
+    old.push(notice(80, "b1", "failed"));
+    it.claude("old", TITLE, &old);
+    let view = both_say(&it, "a build failed").await;
+    assert_eq!(state(&view, "old"), State::Failed);
+    old.push(user(78, json!("Try again")));
+    old.extend(build(77, "b2"));
+    let shared = [
+        says(76, "e2", "Once more."),
+        notice(70, "b2", "completed"),
+        user(69, json!("Good. And the lists?")),
+        says(68, "e3", "I send somebody."),
+    ];
+    old.extend(shared.clone());
+    it.claude("old", TITLE, &old);
+    let view = both_say(&it, "the second build passed").await;
+    assert_eq!(state(&view, "old"), State::Done);
+
+    // It goes on in a second record.
+    let mut new = shared.to_vec();
+    new.extend([user(60, json!("Go on")), says(59, "n1", "I go on.")]);
+    it.claude("new", TITLE, &new);
+    it.open("new", "busy");
+    let view = both_say(&it, "a second record").await;
+    assert_eq!(ids(&view), ["new"]);
+    assert_eq!(at(&view, "new").before, ["old"]);
+
+    // It gets a helper, whose record grows as well.
+    let call = json!({ "description": "Find the lists", "prompt": LOOK });
+    new.push(user(50, json!("Send somebody")));
+    new.push(answer(49, "h1", "Agent", call));
+    it.claude("new", TITLE, &new);
+    let helper = it.place().join("new/subagents/agent-h7.jsonl");
+    let mut looks = vec![
+        user(49, json!(LOOK)),
+        answer(48, "z1", "Read", json!({ "file_path": "/x" })),
+        says(5, "z2", "Three files."),
+    ];
+    for event in &mut looks {
+        event["isSidechain"] = json!(true);
+    }
+    it.write(&helper, &looks[..2]);
+    let view = both_say(&it, "a helper").await;
+    assert_eq!(at(&view, "new:h7").chief.as_deref(), Some("new"));
+    it.write(&helper, &looks);
+    new.push(result(4, "h1", "Three files."));
+    new.push(says(3, "n2", "There are three."));
+    it.claude("new", TITLE, &new);
+    let view = both_say(&it, "the helper is done").await;
+    assert_eq!(state(&view, "new:h7"), State::Done);
 }
