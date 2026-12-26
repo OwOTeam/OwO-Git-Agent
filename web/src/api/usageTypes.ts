@@ -1,5 +1,7 @@
 /** Types for what requests to models used and cost. */
 
+import type { Agent } from './boardTypes';
+
 /** What went to a model and came back. The first three do not overlap. */
 export interface Tokens {
   input: number;
@@ -74,6 +76,25 @@ export interface Usage {
   /** Those that never reached the model are in none of the sums. */
   failures: UsageFailure[];
   prices_checked: string;
+}
+
+/** What a conversation was held with, as far as its record says so. */
+export type TalkProgram = 'terminal' | 'desktop' | 'editor' | 'script' | 'unknown';
+
+/**
+ * What conversations outside of this program used. `cost` is what the same
+ * would have cost through the API, so it never belongs to the money that was spent.
+ */
+export interface TalkUsage extends Pick<Usage, 'from' | 'to' | 'total' | 'days' | 'prices_checked'> {
+  /** Whose conversations may be read. Nothing of others is in here. */
+  agents: Agent[];
+  /** Null once everything is read. `all` is 0 until the records are known. */
+  reading: { done: number; all: number } | null;
+  /** Most tokens first, like the lists below. */
+  models: (UsageSum & { agent: Agent; model: string })[];
+  /** The id is empty for folders outside of all projects. */
+  projects: Usage['projects'];
+  programs: (UsageSum & { agent: Agent; program: TalkProgram })[];
 }
 
 /** What happened to the credit of one key in one currency, in billionths of it. */

@@ -1,8 +1,9 @@
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { DayCredit } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { addDays } from '../../lib/calendar';
+import type { Resource } from '../../lib/useResource';
 import { useQuotaName, useQuotas } from '../../logic/quota';
 import type { UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
@@ -11,46 +12,68 @@ import { Breakdown, Totals } from './Sums';
 
 /** Everything about one day: what was asked, what it took, and what was left afterwards. */
 export function Day({ state, from, to }: { state: UsageState; from: string; to: string }) {
+  const { t } = useI18n();
+  const { agents, detail } = state;
+  const { data } = detail;
+  if (!state.day) return null;
+  return (
+    <>
+      <DayCard {...{ state, detail, from, to }}>
+        {data && (data.usage.total.requests ? <Totals usage={data.usage} cached /> : <p>{t('usage.unused_day')}</p>)}
+      </DayCard>
+      {data && !agents && <Credit credit={data.credit} />}
+      {data && data.usage.total.requests > 0 && <Breakdown usage={data.usage} state={state} />}
+      {data && <Failures usage={data.usage} state={state} />}
+    </>
+  );
+}
+
+interface DayProps {
+  state: UsageState;
+  /** What is known about the day, once it is there. */
+  detail: Resource<unknown>;
+  from: string;
+  to: string;
+  children: ReactNode;
+}
+
+/** The sums of one day, and the ways to the days beside it. */
+export function DayCard({ state, detail, from, to, children }: DayProps) {
   const { t, fullDay } = useI18n();
   const { Button, Card, IconButton, Loading, Problem, names } = useKit();
-  const { agents, day, choose, detail } = state;
-  const top = useRef<HTMLDivElement>(null);
+  const { day, choose } = state;
   const { data } = detail;
+  const top = useRef<HTMLDivElement>(null);
   // What was clicked is above, and what it shows can be below the window.
   useEffect(() => {
     if (data) top.current!.scrollIntoView({ block: 'nearest' });
   }, [day, data === undefined]);
   if (!day) return null;
   return (
-    <>
-      <div ref={top} className="usage-day">
-        <Card title={fullDay(day)}>
-          <div className={names.row}>
-            <Button icon={ArrowLeft} onClick={() => choose(null)}>
-              {t('usage.back')}
-            </Button>
-            <IconButton
-              icon={ChevronLeft}
-              label={t('usage.day_before')}
-              disabled={day <= from}
-              onClick={() => choose(addDays(day, -1))}
-            />
-            <IconButton
-              icon={ChevronRight}
-              label={t('usage.day_after')}
-              disabled={day >= to}
-              onClick={() => choose(addDays(day, 1))}
-            />
-          </div>
-          {detail.error && <Problem error={detail.error} onRetry={detail.reload} />}
-          {detail.loading && <Loading />}
-          {data && (data.usage.total.requests ? <Totals usage={data.usage} cached /> : <p>{t('usage.unused_day')}</p>)}
-        </Card>
-      </div>
-      {data && !agents && <Credit credit={data.credit} />}
-      {data && data.usage.total.requests > 0 && <Breakdown usage={data.usage} state={state} />}
-      {data && <Failures usage={data.usage} state={state} />}
-    </>
+    <div ref={top} className="usage-day">
+      <Card title={fullDay(day)}>
+        <div className={names.row}>
+          <Button icon={ArrowLeft} onClick={() => choose(null)}>
+            {t('usage.back')}
+          </Button>
+          <IconButton
+            icon={ChevronLeft}
+            label={t('usage.day_before')}
+            disabled={day <= from}
+            onClick={() => choose(addDays(day, -1))}
+          />
+          <IconButton
+            icon={ChevronRight}
+            label={t('usage.day_after')}
+            disabled={day >= to}
+            onClick={() => choose(addDays(day, 1))}
+          />
+        </div>
+        {detail.error && <Problem error={detail.error} onRetry={detail.reload} />}
+        {detail.loading && <Loading />}
+        {children}
+      </Card>
+    </div>
   );
 }
 

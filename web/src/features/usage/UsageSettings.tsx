@@ -1,35 +1,49 @@
 import { ChartColumn } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import type { Measure } from '../../lib/calendar';
-import { PERIODS, type Period } from '../../lib/usage';
-import { useUsage } from '../../logic/usage';
+import { useUsage, type UsageSource, type UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
 import { Calendar } from './Calendar';
 import { Day } from './Day';
+import { Periods } from './Periods';
 import { PriceWindow } from './PriceWindow';
 import { Plans } from './Plans';
 import { Quotas } from './Quotas';
 import { Failures } from './Groups';
 import { Breakdown, Totals } from './Sums';
+import { Talks } from './Talks';
 import './usage.css';
 
 /** In the settings: what the models used, and what that cost. */
 export function UsageSettings() {
-  const { t, day: dayText } = useI18n();
-  const { Card, Empty, Loading, Problem, Views, names } = useKit();
+  const { t } = useI18n();
+  const { Views } = useKit();
   const state = useUsage();
-  const { period, setPeriod, agents, usage, year, day, choose, measure, setMeasure, editing, edit } = state;
-  const { data } = usage;
+  const { source, setSource, mayTalks } = state;
+  const sources: UsageSource[] = mayTalks ? ['models', 'agents', 'talks'] : ['models', 'agents'];
   return (
     <>
       <Plans />
       <Quotas />
       <Views
         label={t('usage.source')}
-        value={agents ? 'agents' : 'models'}
-        options={(['models', 'agents'] as const).map((id) => ({ id, label: t(`usage.source_${id}`) }))}
-        onChange={(id) => state.setAgents(id === 'agents')}
+        value={source}
+        options={sources.map((id) => ({ id, label: t(`usage.source_${id}`) }))}
+        onChange={(id) => setSource(id as UsageSource)}
       />
+      {source === 'talks' ? <Talks state={state} /> : <Ledger state={state} />}
+    </>
+  );
+}
+
+/** What this program has written down itself: requests to models, and its tasks. */
+function Ledger({ state }: { state: UsageState }) {
+  const { t, day: dayText } = useI18n();
+  const { Card, Empty, Loading, Problem, Views, names } = useKit();
+  const { source, agents, mayTalks, usage, year, day, choose, measure, setMeasure, editing, edit } = state;
+  const { data } = usage;
+  return (
+    <>
       {year.data && (
         <Card title={t('usage.calendar')}>
           {/* Nobody pays for single requests with a plan. */}
@@ -41,19 +55,14 @@ export function UsageSettings() {
               onChange={(id) => setMeasure(id as Measure)}
             />
           )}
-          <Calendar usage={year.data} agents={agents} measure={measure} chosen={day} onChoose={choose} />
+          <Calendar usage={year.data} source={source} measure={measure} chosen={day} onChoose={choose} />
         </Card>
       )}
       {year.error && !year.data && <Problem error={year.error} onRetry={year.reload} />}
       {year.data && day && <Day state={state} from={year.data.from} to={year.data.to} />}
       {!day && (
         <>
-          <Views
-            label={t('usage.period')}
-            value={String(period)}
-            options={PERIODS.map((days) => ({ id: String(days), label: t(`usage.days_${days}`) }))}
-            onChange={(id) => setPeriod(Number(id) as Period)}
-          />
+          <Periods state={state} />
           {usage.error && <Problem error={usage.error} onRetry={usage.reload} />}
           {usage.loading && <Loading />}
           {data?.total.requests === 0 && (
@@ -75,6 +84,7 @@ export function UsageSettings() {
       {data && (
         <Card>
           <p className={names.muted}>{agents ? t('usage.agents_how') : t('usage.how', { day: dayText(data.prices_checked) })}</p>
+          {agents && !mayTalks && <p className={names.muted}>{t('usage.talks_hint')}</p>}
           <p className={names.muted}>{t('usage.private')}</p>
         </Card>
       )}

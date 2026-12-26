@@ -3,12 +3,12 @@ import type { Usage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { addDays, calendarDays, dayForKey, monthMarks, type CalendarDay, type Measure } from '../../lib/calendar';
 import { costKind } from '../../lib/usage';
+import type { UsageSource } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
 
 interface Props {
-  usage: Usage;
-  /** What agents used, and not models that were asked directly. */
-  agents: boolean;
+  usage: Pick<Usage, 'from' | 'to' | 'days'>;
+  source: UsageSource;
   measure: Measure;
   chosen: string | null;
   onChoose: (day: string | null) => void;
@@ -24,7 +24,7 @@ interface Pointed {
 }
 
 /** A year of days, one column for each week. One colour, because it is one thing: the darker, the more. */
-export function Calendar({ usage, agents, measure, chosen, onChoose }: Props) {
+export function Calendar({ usage, source, measure, chosen, onChoose }: Props) {
   const { t, month, weekday } = useI18n();
   const { names } = useKit();
   const figure = useRef<HTMLElement>(null);
@@ -86,7 +86,7 @@ export function Calendar({ usage, agents, measure, chosen, onChoose }: Props) {
           ref={area}
           className="heat__area"
           role="application"
-          aria-label={t(`usage.calendar_${measure}`)}
+          aria-label={t(`usage.calendar_${measure === 'cost' && source === 'talks' ? 'would' : measure}`)}
           tabIndex={0}
           onKeyDown={onKeys}
           onBlur={() => setPointed(null)}
@@ -139,24 +139,27 @@ export function Calendar({ usage, agents, measure, chosen, onChoose }: Props) {
           style={{ left: pointed.x, top: pointed.y }}
           role="status"
         >
-          <About {...{ item: shown, agents, measure }} />
+          <About {...{ item: shown, source, measure }} />
         </span>
       )}
     </figure>
   );
 }
 
-function About({ item, agents, measure }: { item: CalendarDay; agents: boolean; measure: Measure }) {
+function About({ item, source, measure }: { item: CalendarDay; source: UsageSource; measure: Measure }) {
   const { t, day, money, compact, number } = useI18n();
   const { sum, value } = item;
   const amount = () => {
     if (!sum) return t('usage.unused_day');
     if (measure === 'tokens') return t('usage.tokens', { count: value, number: compact(value) });
     const kind = costKind(sum);
+    const cost = money(sum.cost);
+    // Nobody has paid that.
+    if (source === 'talks') return t(kind === 'unknown' ? 'usage.would_unknown' : kind === 'part' ? 'usage.would_least' : 'usage.would', { cost });
     if (kind === 'unknown') return t('usage.unknown');
-    if (kind === 'part') return t('usage.at_least', { cost: money(sum.cost) });
+    if (kind === 'part') return t('usage.at_least', { cost });
     // Agents run in a cloud. What costs nothing there is paid by a subscription.
-    return sum.cost ? money(sum.cost) : t(agents ? 'usage.by_plan' : 'usage.free');
+    return sum.cost ? cost : t(source === 'agents' ? 'usage.by_plan' : 'usage.free');
   };
   return (
     <>

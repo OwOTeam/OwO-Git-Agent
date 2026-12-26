@@ -7,22 +7,33 @@ import { useResource } from '../lib/useResource';
 import { perMillion, priceOf, type Period } from '../lib/usage';
 import { nameIn } from './providers';
 import { useAction, useShell } from './shell';
+import { mayRead } from './talkSources';
+
+/** The models that are asked here, the agents that work for tasks, or conversations outside of this program. */
+export type UsageSource = 'models' | 'agents' | 'talks';
 
 /** What the models used and cost: a year at a glance, the last days added up, or one day. */
 export function useUsage() {
   const { t } = useI18n();
+  const { settings } = useShell();
   const [period, setPeriod] = useState<Period>(30);
   const [measure, setMeasure] = useState<Measure | null>(null);
   const [editing, edit] = useState<ModelUsage | null>(null);
   const [day, choose] = useState<string | null>(null);
   const offset = -new Date().getTimezoneOffset();
-  /** Either the models that are asked here, or the agents, which have accounts of their own. */
-  const [agents, setAgents] = useState(false);
+  const [wanted, setSource] = useState<UsageSource>('models');
+  /** Without it, nobody even learns that there could be something. */
+  const mayTalks = mayRead(settings, 'claude') || mayRead(settings, 'codex');
+  const source = wanted === 'talks' && !mayTalks ? 'models' : wanted;
+  /** Agents have accounts of their own. */
+  const agents = source === 'agents';
+  /** Conversations are counted elsewhere (`talkUsage.ts`). */
+  const ledger = source === 'talks' ? null : 'usage';
   const load = (days: number) => api.get<Usage>('/usage', { days, offset, agents });
-  const usage = useResource(`usage:${period}:${agents}`, () => load(period), 60_000);
-  const year = useResource(`usage:year:${agents}`, () => load(daysShown(today(offset))), 60_000);
+  const usage = useResource(ledger && `usage:${period}:${agents}`, () => load(period), 60_000);
+  const year = useResource(ledger && `usage:year:${agents}`, () => load(daysShown(today(offset))), 60_000);
   const loadDay = () => api.get<UsageDay>('/usage/day', { day: day!, offset, agents });
-  const detail = useResource(day && `usage:${day}:${agents}`, loadDay, 60_000);
+  const detail = useResource(ledger && day && `usage:${day}:${agents}`, loadDay, 60_000);
   const providers = useResource('providers', () => api.get<Provider[]>('/providers'));
   // For the logo beside each project in the breakdown; the usage itself only has its id and name.
   const projects = useResource('usage-projects', () => api.get<{ projects: Project[] }>('/projects'));
@@ -30,8 +41,10 @@ export function useUsage() {
   return {
     period,
     setPeriod,
+    source,
+    setSource,
+    mayTalks,
     agents,
-    setAgents,
     usage,
     year,
     /** The day that is looked at, instead of the period. */

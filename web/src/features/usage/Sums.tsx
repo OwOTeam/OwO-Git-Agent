@@ -19,15 +19,23 @@ function Cost({ sum }: { sum: UsageSum }) {
 /** `cached` also tells how much of the input was cheaper. */
 export function Totals({ usage, cached }: { usage: Usage; cached?: boolean }) {
   const { t, number, compact } = useI18n();
-  const { names } = useKit();
   const sum = usage.total;
-  const facts: [string, ReactNode, string?][] = [
+  const facts: Fact[] = [
     ['cost', isAllPlan(usage.models) ? t('usage.by_plan') : <Cost key="cost" sum={sum} />],
     ['requests', number(sum.requests)],
     ['input', compact(sum.input), number(sum.input)],
-    ...(cached ? ([['cached', compact(sum.cached), number(sum.cached)]] as [string, ReactNode, string][]) : []),
+    ...(cached ? ([['cached', compact(sum.cached), number(sum.cached)]] as Fact[]) : []),
     ['output', compact(sum.output), number(sum.output)],
   ];
+  return <Facts facts={facts} />;
+}
+
+/** The end of a name in the texts, what to show, and the exact number behind it. */
+type Fact = [name: string, value: ReactNode, exact?: string];
+
+export function Facts({ facts }: { facts: Fact[] }) {
+  const { t } = useI18n();
+  const { names } = useKit();
   return (
     <dl className="usage-total">
       {facts.map(([name, value, exact]) => (
@@ -109,7 +117,7 @@ interface Item {
   logo?: Project | null;
 }
 
-function List({ title, items }: { title: string; items: Item[] }) {
+export function List({ title, items }: { title: string; items: Item[] }) {
   const { t, number, compact } = useI18n();
   const { Card, names } = useKit();
   if (!items.length) return null;

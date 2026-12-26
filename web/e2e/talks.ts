@@ -68,3 +68,34 @@ export function codexTalk(world: World, repo: Repo, id: string, said: Pick<Talk,
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, `rollout-${id}.jsonl`), lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
 }
+
+/** An answer with what it used. The same id is the same answer, wherever it stands. */
+export interface Answered {
+  id: string;
+  daysAgo: number;
+  output: number;
+  model?: string;
+  /** What the conversation was held with. */
+  entrypoint?: string;
+}
+
+/** Leaves what Claude Code writes about its answers, in a folder that need not be a project. */
+export function answered(world: World, folder: string, talk: string, answers: Answered[]) {
+  const lines = answers.map(({ id, daysAgo, output, model = 'claude-opus-5-6', entrypoint = 'cli' }) => ({
+    parentUuid: null,
+    type: 'assistant',
+    timestamp: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+    sessionId: talk,
+    cwd: folder,
+    entrypoint,
+    message: {
+      id,
+      model,
+      content: [{ type: 'text', text: 'Nobody keeps these words' }],
+      usage: { input_tokens: 1000, cache_read_input_tokens: 9000, cache_creation_input_tokens: 0, output_tokens: output },
+    },
+  }));
+  const place = join(world.folder, 'home/agents/claude/projects', folder.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(place, { recursive: true });
+  writeFileSync(join(place, `${talk}.jsonl`), lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
+}
