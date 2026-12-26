@@ -11,7 +11,7 @@ import { OutLink } from '../../parts/OutLink';
 import { AddWindow } from './AddWindow';
 import { RunWindow } from './RunWindow';
 import { ServerWindow } from './ServerWindow';
-import { Lacking, usePublisher, WayTags, WhyNot } from './words';
+import { About, Lacking, usePublisher, WayTags, WhyNot } from './words';
 
 interface Props {
   market: McpMarketState;
@@ -24,10 +24,12 @@ interface Props {
 export function Market({ market, servers, onLeave }: Props) {
   const { t } = useI18n();
   const { Button, names } = useKit();
-  if (!market.agreed) return <Asking market={market} onLeave={onLeave} />;
+  // The button that was pressed is gone then, and the field takes over.
+  const [opened, setOpened] = useState(false);
+  if (!market.agreed) return <Asking market={market} onYes={() => setOpened(true)} onLeave={onLeave} />;
   return (
     <>
-      <Search market={market} />
+      <Search market={market} first={opened} />
       <Results market={market} servers={servers} />
       <div className="mcp-link">
         <p className={names.muted}>{t('mcp.market_on')}</p>
@@ -40,7 +42,7 @@ export function Market({ market, servers, onLeave }: Props) {
 }
 
 /** Said once, before the first request: who is asked, and what they learn. */
-function Asking({ market, onLeave }: Omit<Props, 'servers'>) {
+function Asking({ market, onYes, onLeave }: Omit<Props, 'servers'> & { onYes: () => void }) {
   const { t } = useI18n();
   const { Button, Card, names } = useKit();
   return (
@@ -51,7 +53,14 @@ function Asking({ market, onLeave }: Omit<Props, 'servers'>) {
         <li>{t('mcp.ask_address')}</li>
       </ul>
       <div className={names.row}>
-        <Button kind="primary" busy={market.busy === 'agree'} onClick={() => void market.agree(true)}>
+        <Button
+          kind="primary"
+          busy={market.busy === 'agree'}
+          onClick={() => {
+            onYes();
+            void market.agree(true);
+          }}
+        >
           {t('mcp.ask_yes')}
         </Button>
         <Button onClick={onLeave}>{t('mcp.ask_no')}</Button>
@@ -61,7 +70,7 @@ function Asking({ market, onLeave }: Omit<Props, 'servers'>) {
   );
 }
 
-function Search({ market }: { market: McpMarketState }) {
+function Search({ market, first }: { market: McpMarketState; first: boolean }) {
   const { t } = useI18n();
   const { names } = useKit();
   const { data } = market.found;
@@ -78,6 +87,7 @@ function Search({ market }: { market: McpMarketState }) {
       <input
         className={names.input}
         type="search"
+        autoFocus={first}
         value={market.typed}
         maxLength={100}
         placeholder={t('mcp.search')}
@@ -87,6 +97,10 @@ function Search({ market }: { market: McpMarketState }) {
       <p className={names.muted}>
         {translated && <>{t('mcp.translated', { words: data!.asked })} </>}
         {t('mcp.sent')}
+      </p>
+      {/* Is there before the results are, or else screen readers say nothing. */}
+      <p className="visually-hidden sr" role="status">
+        {market.asks && data?.asked && t('mcp.found_count', { count: data.servers.length })}
       </p>
     </form>
   );
@@ -132,9 +146,7 @@ function Results({ market, servers }: { market: McpMarketState; servers: ToolSer
           />
         </div>
       )}
-      <p className={names.muted} role="status">
-        {shown.length === 0 && t(all.length ? 'mcp.none_there' : 'mcp.nothing', { words: asked })}
-      </p>
+      {shown.length === 0 && <p className={names.muted}>{t(all.length ? 'mcp.none_there' : 'mcp.nothing', { words: asked })}</p>}
       {shown.length > 0 && (
         <ul className="skills" aria-label={t('mcp.found')}>
           {shown.map((server) => (
@@ -193,7 +205,7 @@ function Found({ server, missing, has, onAdd }: { server: McpMarketServer; missi
           source && <OutLink href={source}>{t('mcp.fact_source')}</OutLink>
         )}
       </div>
-      <p className="skill-text">{about || t('mcp.no_about')}</p>
+      <About text={about} />
       {ways.length > 0 && <WayTags ways={works.length > 0 ? works : ways} />}
       {refusal && <WhyNot refusal={refusal} />}
       {lacking && <Lacking runner={lacking} />}

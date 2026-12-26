@@ -6,7 +6,7 @@ import { lacks, RUNNER_PAGES } from '../../lib/mcp';
 import { useAddition } from '../../logic/mcpMarket';
 import { useKit } from '../../parts/kit';
 import { Answers } from './Answers';
-import { Exact, Facts, Lacking, Part, WhyNot } from './words';
+import { About, Exact, Facts, Lacking, Part, WhyNot } from './words';
 
 interface Props {
   /** In the directory, and what it is called on the page. */
@@ -51,7 +51,7 @@ export function AddWindow({ name, title, onAdded, onClose }: Props) {
       {detail.loading && !server && <Loading />}
       {server && (
         <>
-          <p className="skill-text">{server.about || t('mcp.no_about')}</p>
+          <About text={server.about} />
           <Facts server={server} />
           {server.refusal && <WhyNot refusal={server.refusal} />}
           {server.ways.length > 1 && (

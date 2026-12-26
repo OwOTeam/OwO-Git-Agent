@@ -61,6 +61,7 @@ test('a server is found, looked at, added, and run once', async ({ page, world, 
   await page.getByRole('button', { name: 'Open the market' }).click();
 
   const field = page.getByRole('searchbox', { name: 'Search MCP servers' });
+  await expect(field).toBeFocused();
   await field.fill('db');
   await expect(page.getByText('Enter at least 3 characters')).toBeVisible();
   expect(outside.directory.asked).toEqual([]);

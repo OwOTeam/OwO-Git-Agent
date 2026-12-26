@@ -14,8 +14,8 @@
 .mcp-part { display: grid; gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; border: 0; }
 .mcp-part > :is(h3, legend) { margin: 0; padding: 0; color: var(--p-ink); font-size: var(--p-title); font-weight: 600; }
 .mcp-part > p { margin: 0; }
-/* Twice, because both interfaces give a `pre` a look of its own */
-.mcp-command.mcp-command { margin: 0; padding: 10px 12px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); font-family: var(--p-mono); font-size: var(--p-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Twice, because both interfaces give a `pre` a look of its own. As high as it needs to be: nothing of a command may be out of sight */
+pre.mcp-command.mcp-command { max-height: none; margin: 0; padding: 10px 12px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-field); font-family: var(--p-mono); font-size: var(--p-code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .mcp-aside { flex: 1 1 8rem; margin: 0; }
 /* A server in the list: its buttons go below the text where both do not fit */
 .usage-list > li.mcp-mine { flex-wrap: wrap; }

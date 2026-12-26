@@ -32,8 +32,14 @@ function Answer({ setting, answer, onFill }: { setting: McpSetting; answer: stri
   const { t } = useI18n();
   const { Field, names } = useKit();
   const { name, about, required, secret, choices } = setting;
+  const hint = (about || secret) && (
+    <>
+      {about && <span lang="en">{about} </span>}
+      {secret && t('mcp.key_kept')}
+    </>
+  );
   return (
-    <Field label={t(required ? 'mcp.required' : 'mcp.optional', { name })} hint={[about, secret && t('mcp.key_kept')].filter(Boolean).join(' ')}>
+    <Field label={t(required ? 'mcp.required' : 'mcp.optional', { name })} hint={hint || undefined}>
       {choices.length > 0 ? (
         <select className={names.input} value={answer} required={required} onChange={(event) => onFill(event.target.value)}>
           <option value="">{t('mcp.not_chosen')}</option>

@@ -3713,6 +3713,8 @@
   "mcp.skipped_one": "{{count}} entry could not be read and is not shown",
   "mcp.skipped": "{{count}} entries could not be read and are not shown",
   "mcp.found": "Servers that were found",
+  "mcp.found_count_one": "{{count}} server found",
+  "mcp.found_count": "{{count}} servers found",
   "mcp.where": "Where it runs",
   "mcp.place_all": "All {{count}}",
   "mcp.place_program": "Local {{count}}",

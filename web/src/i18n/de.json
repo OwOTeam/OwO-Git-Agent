@@ -3713,6 +3713,8 @@
   "mcp.skipped_one": "{{count}} Eintrag war nicht lesbar und fehlt hier",
   "mcp.skipped": "{{count}} Einträge waren nicht lesbar und fehlen hier",
   "mcp.found": "Gefundene Server",
+  "mcp.found_count_one": "{{count}} Server gefunden",
+  "mcp.found_count": "{{count}} Server gefunden",
   "mcp.where": "Wo es läuft",
   "mcp.place_all": "Alle {{count}}",
   "mcp.place_program": "Lokal {{count}}",

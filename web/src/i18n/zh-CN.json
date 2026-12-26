@@ -3713,6 +3713,8 @@
   "mcp.skipped_one": "有 {{count}} 条看不懂，没有显示",
   "mcp.skipped": "有 {{count}} 条看不懂，没有显示",
   "mcp.found": "找到的服务器",
+  "mcp.found_count_one": "找到 {{count}} 个",
+  "mcp.found_count": "找到 {{count}} 个",
   "mcp.where": "在哪里运行",
   "mcp.place_all": "全部 {{count}}",
   "mcp.place_program": "本机 {{count}}",

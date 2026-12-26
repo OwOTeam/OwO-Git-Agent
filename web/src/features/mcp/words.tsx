@@ -6,6 +6,16 @@ import { keysOf, RUNNER_PAGES, shortAddress } from '../../lib/mcp';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
 
+/** What an entry says about itself. The directory is in English. */
+export function About({ text }: { text: string }) {
+  const { t } = useI18n();
+  return (
+    <p className="skill-text" lang={text ? 'en' : undefined}>
+      {text || t('mcp.no_about')}
+    </p>
+  );
+}
+
 /** Who published it, as far as the directory has verified it. */
 export function usePublisher() {
   const { t } = useI18n();
