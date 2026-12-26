@@ -147,7 +147,7 @@ Git 和服务：
 - 找到的密钥只在 `PatchReader` 和 `screening.rs` 里经过。不进日志、错误和接口，要给人看只用 `hint`。
 - 测试里的假密钥要拼起来写（`format!("ghp_{…}")`），否则 CI 里的 gitleaks 会拦下；`curl -u 名字:密码` 这样的命令也算，用 `concat!` 拼。它查整个历史，推送以后再改也没用。`.gitleaks.toml` 只放行 `domain/src/secrets/tests.rs` 里私钥的样例，和两个已经公开的提交，不要再加别的例外。
 - 改了 `domain/secrets`，能认出以前认不出的内容时，把 `domain/leaks` 的 `RULES` 加一，历史才会重查。放宽“确定是密钥”的条件之前，先用几个真实仓库查一次误报：它会发系统通知。
-- 系统通知会出现在锁屏上：只写项目名和密钥的种类。测试里不能真的弹出来，引擎用 `with_speaker`，程序用 `OWO_GIT_AGENT_SPEAKER` 指定替身。
+- 系统通知会出现在锁屏上：只写项目名和密钥的种类。测试里不能真的弹出来，引擎用 `with_speaker`，程序用 `OWO_GIT_AGENT_SPEAKER` 指定替身。内容交给 `speak.rs` 的 `Words`，三种语言都写：Windows 上只有显示它的 PowerShell 知道系统的语言。
 
 界面：
 

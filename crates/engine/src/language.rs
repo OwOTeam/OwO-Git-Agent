@@ -3,12 +3,10 @@
 
 use owo_git_domain::model::Language;
 
-/// Windows does not say it in this way, and it is English there. The starter
-/// for Windows leaves the choice to PowerShell, which knows.
-pub fn of_system() -> Language {
-    said_by(|name| std::env::var(name).ok())
-        .or_else(|| chosen().and_then(|tag| named(&tag)))
-        .unwrap_or_default()
+/// `None` if the system does not say it in this way. Windows never does, but
+/// PowerShell knows it there: whoever shows a message leaves the choice to it.
+pub fn of_system() -> Option<Language> {
+    said_by(|name| std::env::var(name).ok()).or_else(|| chosen().and_then(|tag| named(&tag)))
 }
 
 /// What the variables say, read as other programs do: `LANGUAGE` is a list of

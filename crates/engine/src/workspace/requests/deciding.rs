@@ -16,6 +16,7 @@ use super::queue::{AROUND, Deadline, Decision, Waiting};
 use super::words::{NOBODY, refusal};
 use super::{RequestView, SHOWN};
 use crate::error::{EngineError, Result};
+use crate::speak::{Message, Words};
 
 /// How it went on after the question.
 pub(in crate::workspace) enum Settled {
@@ -156,9 +157,11 @@ impl Workspace {
                 waits.then(|| (view.name.clone(), view.project_name.clone()))
             });
             if let Some((name, project)) = found {
-                let name = name.as_deref();
-                let Notice { title, text } = notice(name, &project, &kind, workspace.language());
-                workspace.speaker().say(&title, &text).await;
+                let words = Words::new(workspace.language(), |language| {
+                    let Notice { title, text } = notice(name.as_deref(), &project, &kind, language);
+                    Message { title, text }
+                });
+                workspace.speaker().say(&words).await;
             }
         });
     }

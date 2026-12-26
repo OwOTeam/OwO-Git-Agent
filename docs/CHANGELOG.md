@@ -79,6 +79,7 @@
 - 工位“要你处理”里的“已经回答了”改成“标为已回答”，旁边写明点了会怎样。
 - 对话的关系图一打开就看得到正在工作的那个，几个都在工作时是带队的那个。以前对话多了，它在很下面，要自己找。打开以后不会再自己移动。
 - 从菜单打开却打不开时，说明原因的消息跟随系统语言：中文、英文或德文，其他语言显示英文。命令行里照旧用英文。
+- Windows 上，没有打开过窗口、也没有选过语言时，系统通知也跟随系统语言。例如推送过的密钥需要更换，或者一个智能体在等你同意。以前是英文。
 
 ### 修复
 
@@ -101,6 +102,13 @@
 - 几个询问接连出现时（AI 要用工具、把代码交给云端），焦点不再留在上一个的“同意”上。
 - 关掉动效以后，换页、打开弹窗和菜单不再先空白一下。
 - 开关一个 skill 时，只改智能体设置文件里的那一处，不再把整个文件重新排版，Windows 的换行也照旧。关掉再打开，文件和原来一字不差；只有原来就空着的一组，或者原来没有这个文件时，样子可能不同，内容一样。让 Codex 多等一会儿的设置也这样写。
+
+### English summary
+
+- The board keeps its cards when a list of tasks gets another name, for example when `TODO.md` moves to `docs/TODO.md`: labels, importance, the chosen conversation, titles and places all stay.
+- A switch or a box keeps the keyboard focus while it is saved, and a second press does not save twice.
+- The map of conversations opens with the one that is at work, or else with the one that leads. After that it does not move by itself.
+- On Windows, messages of the system are in the language of the system, too, if you have never opened a window or chosen a language.
 
 ### 新增
 
