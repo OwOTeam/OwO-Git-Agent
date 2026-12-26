@@ -18,4 +18,4 @@
 @media (max-width: 760px) { .seg:not(.glass) { justify-self: stretch; } }
 
 /* In a narrow window the buttons at the top of the page and at the foot of a dialog fill their lines instead of leaving one of them alone. */
-@media (max-width: 480px) { :is(.topbar__actions > .button, .dialog__footer > .button, .window-f > .btn) { flex: 1 1 auto; } }
+@media (max-width: 480px) { :is(.topbar__actions > *, .topbar__actions > .inline > .button, .dialog__footer > .button, .window-f > .btn) { flex: 1 1 auto; } }
