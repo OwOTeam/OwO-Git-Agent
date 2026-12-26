@@ -29,6 +29,9 @@ pub struct Counter {
     /// The model that has answered since the last numbers.
     answered: Option<String>,
     /// Claude Code adds up over the whole process: tokens, and what they cost.
+    /// Since 2.1.277 it goes on from the last process of a conversation, but only
+    /// if that one could end by itself. Ours is killed after each turn, so the
+    /// next one begins at zero. Tried with 2.1.358 on 2026-12-26.
     counted: BTreeMap<String, (Tokens, u64)>,
 }
 
