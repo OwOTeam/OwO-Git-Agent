@@ -120,6 +120,7 @@ Git 和服务：
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
 - 界面里要获取、拉取、推送，只用 `logic/pull.ts` 的 `useFetchOf`、`useFetchEach`、`usePullOf` 和 `logic/push.ts` 的 `usePushOf`，不要直接请求接口：它们经过 `logic/transfers.tsx` 的 `watch`，否则同一个结果会说两遍，断线也没有说明。
+- 对话做没做完只看 `Seated::outcome`（设计文档 5.129），清单、工位和提醒都用它，不要另写判断。
 - 智能体的钩子（`engine/follow`）说的只能用来显示，不能因为它执行、同意或发送任何东西。`entry.rs` 里的命令一个字都不要改：Codex 会要用户重新确认。钥匙（`ear.json`）不进日志，也不给界面。
 - 拦 Git 的钩子是另一条命令 `agent-hold`（`engine/hold`，设计文档 5.126），`entry/hold.rs` 的文字同样一个字都不要改。它只在三种时候打印：不同意、没人回答、同意而且整行只有确定的 Git；别的情况一律不出声、以 0 结束，否则智能体的每条命令都会被拦。用户 600 秒、钩子 640 秒、条目 660 秒的先后不能反：智能体先放弃，命令会照常运行。
 - 钩子拦下的命令由智能体自己运行，本程序只回答。怎么问、怎么等只在 `requests/deciding.rs`，不要另写；读一行命令只用 `git_command/inline` 的 `git_in`，改了它就跑 `tests/shell_words.rs`。`gate.json` 的两把钥匙和命令本身不进日志，漏看的清单（`missed-commands.jsonl`）只记操作的种类。
