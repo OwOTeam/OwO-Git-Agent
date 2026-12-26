@@ -34,8 +34,10 @@ pub struct Start {
     /// What is empty in it, the agent decides.
     pub model: AgentModel,
     /// The subscription was used up when somebody last looked, and there are
-    /// credits beside it.
-    pub beyond: bool,
+    /// credits beside it. `None` if nobody knows whether there are.
+    pub beyond: Option<bool>,
+    /// There were credits when somebody last looked, used or not.
+    pub credits: bool,
     /// Goes on with this conversation of the agent.
     pub resume: Option<String>,
     /// What was already written down of it, see `Used::total`.
@@ -91,6 +93,18 @@ pub struct Offers {
     pub models: Vec<Offer>,
     /// What it takes by itself. Empty where it does not say so.
     pub own: AgentModel,
+    /// The level in its own settings. It counts for every model that is chosen
+    /// without one.
+    pub effort: Option<String>,
+}
+
+impl Offers {
+    fn find(&self, model: &str) -> Option<&Offer> {
+        let is_meant = |offer: &&Offer| offer.means.as_deref() == Some(model);
+        let mut all = self.models.iter();
+        all.find(|offer| offer.model == model)
+            .or_else(|| self.models.iter().find(is_meant))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,6 +210,36 @@ pub async fn offers(agent: Agent, program: &Path, calm: &Path, project: &Path) -
     }
 }
 
+/// Whether something has to be named to go on with a conversation. Without a
+/// name, both programs keep the model of the conversation, and Codex keeps the
+/// level, too: "what you take by yourself" would change nothing.
+pub fn needs_names(agent: Agent, wanted: &AgentModel) -> bool {
+    wanted.model.is_none() || (agent == Agent::Codex && wanted.effort.is_none())
+}
+
+/// The same choice with everything named that has to be. `None` if nobody knows
+/// what the agent takes by itself.
+pub fn by_name(agent: Agent, wanted: AgentModel, offers: &Offers) -> Option<AgentModel> {
+    let model = wanted.model.or_else(|| offers.own.model.clone())?;
+    let effort = match agent {
+        // It begins each time with the level of its settings.
+        Agent::Claude => wanted.effort,
+        Agent::Codex => {
+            let offer = offers.find(&model);
+            let usual = || offer.and_then(|offer| offer.effort.clone());
+            let effort = wanted.effort.or_else(|| offers.effort.clone());
+            let effort = effort.or_else(usual);
+            // Without any levels, there is nothing to keep.
+            if effort.is_none() && offer.is_none_or(|offer| !offer.efforts.is_empty()) {
+                return None;
+            }
+            effort
+        }
+    };
+    let model = Some(model);
+    Some(AgentModel { model, effort })
+}
+
 /// Long commands and answers are cut: this is shown in one or two lines.
 fn brief(text: &str) -> String {
     const MOST: usize = 400;
@@ -205,4 +249,63 @@ fn brief(text: &str) -> String {
     }
     let start: String = text.chars().take(MOST).collect();
     format!("{start}…")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chosen(model: &str, effort: &str) -> AgentModel {
+        let some = |text: &str| (!text.is_empty()).then(|| text.to_owned());
+        AgentModel {
+            model: some(model),
+            effort: some(effort),
+        }
+    }
+
+    fn offer(model: &str, effort: Option<&str>) -> Offer {
+        Offer {
+            model: model.to_owned(),
+            name: model.to_owned(),
+            means: None,
+            efforts: effort.map(str::to_owned).into_iter().collect(),
+            effort: effort.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn what_an_agent_takes_by_itself_gets_a_name() {
+        let mut offers = Offers {
+            models: vec![offer("a", Some("medium")), offer("plain", None)],
+            own: chosen("a", "medium"),
+            effort: None,
+        };
+        let codex = |wanted, offers: &Offers| by_name(Agent::Codex, wanted, offers);
+        let own = codex(AgentModel::default(), &offers);
+        assert_eq!(own, Some(chosen("a", "medium")));
+        assert_eq!(codex(chosen("a", "low"), &offers), Some(chosen("a", "low")));
+        assert_eq!(
+            codex(chosen("plain", ""), &offers),
+            Some(chosen("plain", ""))
+        );
+        // Nobody knows its level, and the last one would stay in silence.
+        assert_eq!(codex(chosen("typed", ""), &offers), None);
+        // The level in the settings of Codex counts for every model.
+        offers.effort = Some("xhigh".into());
+        assert_eq!(codex(chosen("a", ""), &offers), Some(chosen("a", "xhigh")));
+        assert_eq!(
+            codex(chosen("typed", ""), &offers),
+            Some(chosen("typed", "xhigh"))
+        );
+
+        let claude = |wanted| by_name(Agent::Claude, wanted, &offers);
+        assert_eq!(claude(AgentModel::default()), Some(chosen("a", "")));
+        assert_eq!(
+            by_name(Agent::Claude, AgentModel::default(), &Offers::default()),
+            None
+        );
+        assert!(!needs_names(Agent::Claude, &chosen("a", "")));
+        assert!(needs_names(Agent::Codex, &chosen("a", "")));
+        assert!(needs_names(Agent::Claude, &chosen("", "high")));
+    }
 }

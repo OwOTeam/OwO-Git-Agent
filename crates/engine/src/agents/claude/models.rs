@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::super::process::{Pushing, Talking, command};
 use super::super::{Offer, Offers};
-use super::settings;
+use super::{EFFORT, settings};
 use crate::error::{EngineError, Result};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -48,9 +48,17 @@ pub async fn offers(program: &Path, calm: &Path, project: &Path) -> Result<Offer
     });
     let chosen = chosen.filter(|model| !model.is_empty() && model != OWN);
     offers.own.model = chosen.or(offers.own.model);
-    // It ignores the level in its settings for newer models, so only this says it.
-    offers.own.effort = std::env::var("CLAUDE_CODE_EFFORT_LEVEL").ok();
+    // Where else its settings name a level, it does not count for every model.
+    let level = std::env::var(EFFORT).ok();
+    let level = level.or_else(|| files.iter().find_map(|file| named(EFFORT, &file["env"])));
+    offers.effort = level.filter(|level| is_level(level));
+    offers.own.effort.clone_from(&offers.effort);
     Ok(offers)
+}
+
+/// Two words in the variable mean that no level is sent.
+fn is_level(text: &str) -> bool {
+    !matches!(text, "" | "auto" | "unset")
 }
 
 fn read(models: &Value) -> Offers {
@@ -101,5 +109,6 @@ mod tests {
         assert_eq!(offers.models[0].efforts, ["low", "high"]);
         assert!(offers.models[1].efforts.is_empty());
         assert_eq!(read(&Value::Null), Offers::default());
+        assert!(is_level("max") && !is_level("auto") && !is_level("unset"));
     }
 }

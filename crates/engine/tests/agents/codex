@@ -70,6 +70,17 @@ def offer(name, usual=False):
     return {"id": name, "model": name, "displayName": name.upper(), "description": "", "hidden": False,
             "isDefault": usual, "defaultReasoningEffort": "medium", "supportedReasoningEfforts": efforts}
 
+def notes():
+    """Where the model of the conversation is kept. Git does not look at this place."""
+    place = pathlib.Path(".git")
+    if place.is_file():
+        place = pathlib.Path(place.read_text().split(":", 1)[1].strip())
+    return place / "stand-in-codex"
+
+# Its settings name a level, if there is such a file in the folder it is started in.
+level = pathlib.Path("level-codex")
+own_level = level.read_text() if level.exists() else None
+
 # A file in the folder it is started in stands for credits. It says how much of the plan is used.
 beside = pathlib.Path("credits-codex")
 credits = {"hasCredits": True, "unlimited": False, "balance": "1240"}
@@ -81,7 +92,7 @@ for line in sys.stdin:
         plan = {"type": "chatgpt", "planType": "plus", "email": "Someone@example.com"}
         send(id=message["id"], result={"account": {"type": "apiKey"} if KEY else plan})
     elif method == "config/read":
-        send(id=message["id"], result={"config": {"model": None}, "origins": {}})
+        send(id=message["id"], result={"config": {"model": None, "model_reasoning_effort": own_level}, "origins": {}})
     elif method == "account/rateLimits/read":
         used = int(beside.read_text()) if beside.exists() else 85
         window = {"usedPercent": used, "windowDurationMins": 10080, "resetsAt": 4102444800}
@@ -97,8 +108,11 @@ for line in sys.stdin:
         token = params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"].split()[1]
         thread = params.get("threadId", "thread")
         earlier = 1 if method == "thread/resume" else 0
-        model = params.get("model") or ("gpt-5.5" if KEY else "test")
-        effort = params["config"].get("model_reasoning_effort")
+        # Who goes on without a model or a level gets those of the conversation.
+        kept = json.loads(notes().read_text()) if method == "thread/resume" and notes().exists() else {}
+        model = params.get("model") or kept.get("model") or ("gpt-5.5" if KEY else "test")
+        effort = params["config"].get("model_reasoning_effort") or kept.get("effort")
+        notes().write_text(json.dumps({"model": model, "effort": effort}))
         send(id=message["id"], result={"thread": {"id": thread}, "model": model, "modelProvider": "openai", "serviceTier": None, "reasoningEffort": effort})
     elif method == "turn/start":
         send(id=message["id"], result={})
@@ -109,7 +123,9 @@ for line in sys.stdin:
             end("failed", error={"message": words, "codexErrorInfo": "badRequest"})
         elif text.startswith("beyond"):
             window = {"usedPercent": 100, "windowDurationMins": 10080, "resetsAt": 4102444800}
-            tell("account/rateLimits/updated", rateLimits={"primary": window, "secondary": None, "credits": credits})
+            # Such an update can leave out what did not change.
+            told = {} if "in silence" in text else {"credits": credits}
+            tell("account/rateLimits/updated", rateLimits={"primary": window, "secondary": None, **told})
             use(1)
             end()
         elif text.startswith("write"):

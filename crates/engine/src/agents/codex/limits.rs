@@ -41,14 +41,45 @@ pub fn credits(limits: &Value) -> Option<Credits> {
     })
 }
 
-/// Whether credits pay from now on. Once they did, a lower percentage alone
-/// does not say that the subscription pays again.
-pub fn is_beyond(limits: &Value, before: bool) -> Option<bool> {
-    let used_up = |name: &str| limits[name]["usedPercent"].as_u64() >= Some(100);
-    if (used_up("primary") || used_up("secondary")) && credits(limits).is_some() {
-        return Some(true);
+/// The newest numbers. Codex sends only parts of them while it works, and says
+/// that what is missing did not change ("sparse" in the contract of
+/// `account/rateLimits/updated`). So missing credits are not "none".
+#[derive(Debug, Default)]
+pub struct Known {
+    /// Percent of both windows.
+    used: [Option<u64>; 2],
+    credits: Option<bool>,
+}
+
+impl Known {
+    /// `credits`: there were some when somebody last looked. Otherwise nobody
+    /// knows whether there are.
+    pub fn new(credits: bool) -> Self {
+        Known {
+            credits: credits.then_some(true),
+            ..Known::default()
+        }
     }
-    (!before).then_some(false)
+
+    pub fn see(&mut self, limits: &Value) {
+        for (name, used) in ["primary", "secondary"].iter().zip(&mut self.used) {
+            *used = limits[name]["usedPercent"].as_u64().or(*used);
+        }
+        if limits["credits"].is_object() {
+            self.credits = Some(credits(limits).is_some());
+        }
+    }
+
+    /// Whether credits pay from now on. Once they did, a lower percentage alone
+    /// does not say that the subscription pays again.
+    pub fn is_beyond(&self, before: bool) -> Option<bool> {
+        let used_up = self.used.iter().flatten().any(|used| *used >= 100);
+        match self.credits {
+            Some(true) if used_up => Some(true),
+            None if used_up => None,
+            _ => (!before).then_some(false),
+        }
+    }
 }
 
 pub fn all_windows(answer: &Value) -> Vec<Window> {
@@ -81,10 +112,36 @@ mod tests {
         );
         assert_eq!(credits(&limits(100, false)), None);
         assert_eq!(credits(&Value::Null), None);
-        assert_eq!(is_beyond(&limits(100, true), false), Some(true));
-        assert_eq!(is_beyond(&limits(100, false), false), Some(false));
-        assert_eq!(is_beyond(&limits(40, true), false), Some(false));
-        assert_eq!(is_beyond(&limits(40, true), true), None);
+        let beyond = |used: u64, has: bool, before: bool| {
+            let mut known = Known::new(false);
+            known.see(&limits(used, has));
+            known.is_beyond(before)
+        };
+        assert_eq!(beyond(100, true, false), Some(true));
+        assert_eq!(beyond(100, false, false), Some(false));
+        assert_eq!(beyond(40, true, false), Some(false));
+        assert_eq!(beyond(40, true, true), None);
+    }
+
+    #[test]
+    fn what_an_update_leaves_out_is_as_before() {
+        let used = |used: u64| json!({ "primary": { "usedPercent": used } });
+        // Nobody has ever said whether there are credits.
+        let mut known = Known::new(false);
+        known.see(&used(100));
+        assert_eq!(known.is_beyond(false), None);
+        // The last look knew it.
+        let mut known = Known::new(true);
+        known.see(&json!({ "primary": { "usedPercent": 100 }, "credits": null }));
+        assert_eq!(known.is_beyond(false), Some(true));
+        // The week is used up, and the next update is only about the hours.
+        let mut known = Known::new(false);
+        known.see(
+            &json!({ "primary": { "usedPercent": 1 }, "secondary": { "usedPercent": 100 },
+            "credits": { "hasCredits": true, "unlimited": false, "balance": "1" } }),
+        );
+        known.see(&used(2));
+        assert_eq!(known.is_beyond(false), Some(true));
     }
 
     #[test]

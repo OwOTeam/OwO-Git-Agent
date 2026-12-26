@@ -50,12 +50,10 @@ impl AgentModel {
         self.model.as_deref().is_none_or(is_model) && self.effort.as_deref().is_none_or(is_effort)
     }
 
-    /// Without the spaces around, and without a value that is empty.
+    /// Without the spaces around. An empty name stays, and is not valid: who
+    /// wanted to type one did not mean "whatever the agent takes".
     pub fn tidy(self) -> Self {
-        let tidy = |text: Option<String>| {
-            let text = text.map(|text| text.trim().to_owned());
-            text.filter(|text| !text.is_empty())
-        };
+        let tidy = |text: Option<String>| text.map(|text| text.trim().to_owned());
         AgentModel {
             model: tidy(self.model),
             effort: tidy(self.effort),
@@ -115,6 +113,20 @@ pub fn was_replaced(wanted: &str, used: &str) -> bool {
     // One of them can have the date of its version at the end.
     let same = used.starts_with(&wanted) || wanted.starts_with(&used);
     wanted.starts_with("claude-") && !(same && is_dated(&wanted, &used))
+}
+
+/// Whether a text is about this name. A part of a word does not count: "low" is
+/// not in "not allowed", and "gpt-5.5" is not in "gpt-5.5-mini".
+pub fn is_named(text: &str, name: &str) -> bool {
+    let part = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || "-_".contains(c));
+    !name.is_empty()
+        && text.match_indices(name).any(|(at, _)| {
+            let mut after = text[at + name.len()..].chars();
+            let next = after.next();
+            // A dot ends a sentence, or goes on with the name.
+            let goes_on = part(next) || (next == Some('.') && part(after.next()));
+            !goes_on && !part(text[..at].chars().next_back())
+        })
 }
 
 /// Whether two names are the same apart from a date such as `-20260112`.
@@ -191,7 +203,34 @@ mod tests {
         for bad in ["-x", "High", "very high"] {
             assert!(!chosen("", bad).is_valid(), "{bad}");
         }
-        assert_eq!(chosen(" opus ", " ").tidy(), chosen("opus", ""));
+        assert_eq!(chosen(" opus ", "").tidy(), chosen("opus", ""));
+        // Nothing was typed, which is not the same as no choice.
+        let empty = AgentModel {
+            model: Some(" ".into()),
+            effort: None,
+        };
+        assert!(!empty.tidy().is_valid());
+    }
+
+    #[test]
+    fn a_part_of_a_word_is_not_a_name() {
+        for (text, name) in [
+            ("The level low is not supported", "low"),
+            ("'low'", "low"),
+            ("no access to gpt-5.5.", "gpt-5.5"),
+            ("gpt-5.5-mini, but not gpt-5.5", "gpt-5.5"),
+        ] {
+            assert!(is_named(text, name), "{text}");
+        }
+        for (text, name) in [
+            ("this is not allowed", "low"),
+            ("lower", "low"),
+            ("gpt-5.5-mini is not there", "gpt-5.5"),
+            ("gpt-5.5 is not there", "gpt-5"),
+            ("anything", ""),
+        ] {
+            assert!(!is_named(text, name), "{text}");
+        }
     }
 
     #[test]

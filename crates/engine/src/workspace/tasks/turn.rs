@@ -89,6 +89,7 @@ impl Workspace {
         };
         let own = || PathBuf::from(&repo.path);
         let folder = task.tree.map_or_else(own, |tree| tree.folder);
+        let (beyond, credits) = self.beside_plan(task.agent);
         let start = Start {
             program: self.program_of(task.agent).to_owned(),
             folder: folder.clone(),
@@ -98,7 +99,8 @@ impl Workspace {
                 model: task.model,
                 effort: task.effort,
             },
-            beyond: self.is_beyond_plan(task.agent),
+            beyond,
+            credits,
             resume: task.conversation,
             counted: task.counted,
             guard: self.tasks.guard.get().cloned(),

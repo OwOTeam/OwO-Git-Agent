@@ -59,11 +59,13 @@ fn read(models: &[Value], settings: &Value) -> Offers {
         .iter()
         .find(|offer| Some(&offer.model) == own.as_ref());
     let usual = known.and_then(|offer| offer.effort.clone());
+    let effort = text(&settings["model_reasoning_effort"]);
     Offers {
         own: AgentModel {
-            effort: text(&settings["model_reasoning_effort"]).or(usual),
+            effort: effort.clone().or(usual),
             model: own,
         },
+        effort,
         models: offers,
     }
 }
@@ -96,6 +98,9 @@ mod tests {
         let some = |text: &str| Some(text.to_owned());
         assert_eq!(own(Value::Null), ("a".into(), some("medium")));
         let settings = json!({ "model": "b", "model_reasoning_effort": "low" });
+        // The level is for every model, also for one that is chosen here.
+        assert_eq!(read(&list, &settings).effort, some("low"));
+        assert_eq!(read(&list, &Value::Null).effort, None);
         assert_eq!(own(settings), ("b".into(), some("low")));
         // Not in the list: nobody knows its level.
         assert_eq!(own(json!({ "model": "x" })), ("x".into(), None));

@@ -253,6 +253,16 @@ pub(super) const CODES: &[Code] = &[
         "This cannot be the name of a model or a level",
     ),
     code(
+        20_988,
+        "agent_model_changed",
+        "Another model counts by now than the one that was shown",
+    ),
+    code(
+        20_989,
+        "agent_default_unknown",
+        "Nobody knows which model the agent takes by itself",
+    ),
+    code(
         20_995,
         "hook_agent_too_old",
         "This version of the agent does not say everything that is needed",

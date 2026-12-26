@@ -47,6 +47,7 @@ impl Fixture {
             tree,
             push: false,
             model: None,
+            seen_model: None,
             text: "make it".to_owned(),
             check: None,
             card: None,

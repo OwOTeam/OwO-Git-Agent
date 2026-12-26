@@ -69,9 +69,9 @@ pub struct Payer {
 
 impl Payer {
     /// `beyond` is what the last look at the limits said.
-    pub fn new(beyond: bool) -> Self {
+    pub fn new(beyond: Option<bool>) -> Self {
         Payer {
-            beyond: Some(beyond),
+            beyond,
             ..Payer::default()
         }
     }
@@ -140,11 +140,15 @@ impl Plan {
         }
     }
 
-    /// Whether requests are paid with credits now, as far as this is known.
-    pub fn is_beyond(&self, now: i64) -> bool {
+    /// Whether requests are paid with credits now. `None` if everything is used
+    /// up and nobody has said that there are credits: something may be charged.
+    pub fn is_beyond(&self, now: i64) -> Option<bool> {
         // A limit for one model says nothing about the others.
-        let all = self.windows.iter().filter(|window| window.scope.is_none());
-        self.credits.is_some() && all.into_iter().any(|window| window.left(now) == 0)
+        let mut all = self.windows.iter().filter(|window| window.scope.is_none());
+        if all.any(|window| window.left(now) == 0) {
+            return self.credits.is_some().then_some(true);
+        }
+        Some(false)
     }
 }
 
@@ -173,7 +177,7 @@ mod tests {
 
     #[test]
     fn credits_pay_only_when_all_of_it_is_known() {
-        let mut payer = Payer::new(false);
+        let mut payer = Payer::new(Some(false));
         assert_eq!(payer.since_last(), Some(Paid::Plan));
         payer.told(Some(false));
         assert_eq!(payer.since_last(), Some(Paid::Plan));
@@ -184,10 +188,12 @@ mod tests {
         payer.told(None);
         assert_eq!((payer.since_last(), payer.since_last()), (None, None));
         // An old look alone does not say that something was charged.
-        let mut payer = Payer::new(true);
+        let mut payer = Payer::new(Some(true));
         assert_eq!(payer.since_last(), None);
         payer.told(Some(true));
         assert_eq!(payer.since_last(), Some(Paid::Credits));
+        // Everything was used up, and nobody knew about credits.
+        assert_eq!(Payer::new(None).since_last(), None);
     }
 
     #[test]
@@ -196,11 +202,13 @@ mod tests {
             windows: vec![window(100, Some(1_000))],
             ..Plan::default()
         };
-        assert!(!plan.is_beyond(0));
+        // Not said is not the same as none.
+        assert_eq!(plan.is_beyond(0), None);
         plan.credits = Some(Credits::default());
-        assert_eq!((plan.is_beyond(0), plan.is_beyond(1_000)), (true, false));
+        assert_eq!(plan.is_beyond(0), Some(true));
+        assert_eq!(plan.is_beyond(1_000), Some(false));
         plan.windows[0].scope = Some("Opus".into());
-        assert!(!plan.is_beyond(0));
+        assert_eq!(plan.is_beyond(0), Some(false));
     }
 
     #[test]

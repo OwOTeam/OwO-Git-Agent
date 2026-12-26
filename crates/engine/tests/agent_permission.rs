@@ -29,6 +29,7 @@ fn new(agent: Agent) -> NewTask {
         tree: false,
         push: false,
         model: None,
+        seen_model: None,
         text: "make it".to_owned(),
         check: None,
         card: None,

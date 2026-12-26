@@ -186,6 +186,7 @@ async fn a_task_takes_the_card_it_began_from() {
         tree: false,
         push: false,
         model: None,
+        seen_model: None,
         text: "write a file".to_owned(),
         check: None,
         card: Some(card.to_owned()),

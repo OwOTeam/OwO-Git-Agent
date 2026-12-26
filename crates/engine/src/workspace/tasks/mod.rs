@@ -87,6 +87,10 @@ pub struct NewTask {
     /// Chosen for this task. Without it, the project and the settings decide.
     #[serde(default)]
     pub model: Option<AgentModel>,
+    /// What they decide, as the user has seen it. If something else counts by
+    /// now, the task does not begin.
+    #[serde(default)]
+    pub seen_model: Option<AgentModel>,
     pub text: String,
     pub check: Option<Check>,
     /// The card of the board that it is about.
@@ -174,7 +178,7 @@ impl Workspace {
         if !new.tree {
             self.is_free(&repo.id, new.permission)?;
         }
-        let model = self.model_for_task(&repo, new.agent, new.model)?;
+        let model = self.model_for_task(&repo, new.agent, new.model, new.seen_model)?;
         let task_id = fingerprint_now(text);
         let title = title(text);
         let (git, guard) = self.git_exclusive(id).await?;
@@ -305,7 +309,7 @@ impl Workspace {
 
     /// The agent opens files by itself and sends them to its provider. A yes
     /// for the other AI features, which leave out secrets, is not one for this.
-    fn may_see(&self, repo: &RepoEntry, agent: Agent) -> Result<()> {
+    pub(super) fn may_see(&self, repo: &RepoEntry, agent: Agent) -> Result<()> {
         let name = match agent {
             Agent::Claude => "Claude Code",
             Agent::Codex => "Codex",

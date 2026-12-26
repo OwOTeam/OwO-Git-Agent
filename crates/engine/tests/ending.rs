@@ -55,6 +55,7 @@ fn new(tree: bool, check: Option<&str>) -> NewTask {
         tree,
         push: false,
         model: None,
+        seen_model: None,
         text: "go".to_owned(),
         check: check.map(|command| Check {
             command: command.to_owned(),

@@ -45,6 +45,7 @@ async fn begin_in(line: &str, tree: bool) -> Fixture {
         tree,
         push: false,
         model: None,
+        seen_model: None,
         text: format!("run {line}"),
         check: None,
     };

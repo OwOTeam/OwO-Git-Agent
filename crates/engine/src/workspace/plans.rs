@@ -146,6 +146,10 @@ pub struct PlanChange {
 impl Workspace {
     pub async fn plans(&self, refresh: bool) -> Result<Vec<PlanView>> {
         let _one = self.plans.asking.lock().await;
+        if refresh {
+            // After signing in to another account, the models are others, too.
+            self.forget_offers();
+        }
         let old = |id: &str| {
             let checked = lock(&self.plans.all)
                 .get(id)
@@ -218,12 +222,15 @@ impl Workspace {
         }
     }
 
-    /// Whether an agent would work with credits now, as far as this is known.
-    pub(super) fn is_beyond_plan(&self, agent: Agent) -> bool {
+    /// What the last look at the subscription of an agent said: whether credits
+    /// pay now, if somebody knows it, and whether there are any.
+    pub(super) fn beside_plan(&self, agent: Agent) -> (Option<bool>, bool) {
         let of_agent = AGENTS.iter().find(|(other, _, _)| *other == agent);
         let all = lock(&self.plans.all);
         let plan = of_agent.and_then(|(_, id, _)| all.get(*id));
-        plan.is_some_and(|plan| plan.is_beyond(now()))
+        plan.map_or((Some(false), false), |plan| {
+            (plan.is_beyond(now()), plan.credits.is_some())
+        })
     }
 
     /// `chatgpt` is the address of the account whose plan answers questions.

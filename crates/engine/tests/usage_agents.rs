@@ -69,6 +69,7 @@ impl Fixture {
             tree: false,
             push: false,
             model: None,
+            seen_model: None,
             text: text.to_owned(),
             check: None,
             card: None,
@@ -119,6 +120,7 @@ async fn credits_beside_the_subscription_are_charged() {
                 model: Some("gpt-5.5".into()),
                 effort: None,
             }),
+            seen_model: None,
             text: "beyond the plan".to_owned(),
             check: None,
             card: None,
@@ -147,6 +149,26 @@ async fn credits_beside_the_subscription_are_charged() {
     let mut found = paid(&all);
     found.sort();
     assert_eq!(found, [(None, false), (Some(Paid::Credits), true)]);
+}
+
+#[tokio::test]
+async fn credits_that_nobody_mentions_are_not_free() {
+    let all = fixture(false).await;
+    // The plan is used up, and Codex leaves out whether there are credits.
+    all.done(Agent::Codex, "beyond the plan in silence").await;
+    let usage = all.usage();
+    assert_eq!((usage.models[0].paid, usage.models[0].sum.cost), (None, 0));
+
+    // The last look knew of some, so that still counts.
+    let data = all.workspace.home().data.clone();
+    std::fs::write(data.join("credits-codex"), "100").unwrap();
+    all.workspace.plans(true).await.unwrap();
+    all.done(Agent::Codex, "beyond the plan in silence").await;
+    let paid: Vec<_> = all.usage().models.iter().map(|model| model.paid).collect();
+    assert!(paid.contains(&Some(Paid::Credits)), "{paid:?}");
+    let plans = all.workspace.plans(false).await.unwrap();
+    let codex = plans.iter().find(|plan| plan.agent == Agent::Codex);
+    assert!(codex.unwrap().credits.is_some());
 }
 
 /// Without the cache, from the cache, and received.

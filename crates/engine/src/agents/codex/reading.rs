@@ -1,5 +1,6 @@
 //! Reads what Codex reports: what a step is about, and why a turn ended.
 
+use owo_git_domain::agent_model::is_named;
 use serde_json::Value;
 
 use super::super::{End, brief};
@@ -36,7 +37,7 @@ pub fn ended(turn: &Value, model: Option<&str>) -> End {
                 Some("unauthorized") => "agent_signed_out",
                 Some("modelNotFound") => "agent_model_refused",
                 Some("badRequest" | "other")
-                    if model.is_some_and(|model| text(&error["message"]).contains(model)) =>
+                    if model.is_some_and(|model| is_named(&text(&error["message"]), model)) =>
                 {
                     "agent_model_refused"
                 }

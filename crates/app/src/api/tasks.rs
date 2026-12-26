@@ -107,7 +107,7 @@ async fn change_model(
     Path((id, task)): Place,
     Json(model): Json<AgentModel>,
 ) -> Reply<Task> {
-    reply(app.workspace.change_task_model(&id, &task, model)?)
+    reply(app.workspace.change_task_model(&id, &task, model).await?)
 }
 
 #[derive(Deserialize)]

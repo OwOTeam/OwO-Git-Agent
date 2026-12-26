@@ -9,7 +9,7 @@ mod turn;
 use std::path::Path;
 use std::time::Duration;
 
-use owo_git_domain::agent_model::AgentModel;
+use owo_git_domain::agent_model::{AgentModel, is_named};
 use owo_git_domain::task::Permission;
 use serde_json::{Value, json};
 use tokio::process::Command;
@@ -49,7 +49,14 @@ pub async fn start(start: Start) -> Result<Session> {
         model: answer["model"].as_str().map(str::to_owned),
         effort: answer["reasoningEffort"].as_str().map(str::to_owned),
     };
-    let counter = Counter::new(thread, &answer, paid, start.counted, start.beyond);
+    let counter = Counter::new(
+        thread,
+        &answer,
+        paid,
+        start.counted,
+        start.beyond,
+        start.credits,
+    );
     let run = Run::new(thread, counter, works);
     let (orders, received) = mpsc::channel(8);
     let (sender, events) = mpsc::channel(64);
@@ -87,7 +94,7 @@ impl Start {
     fn names_model(&self, error: EngineError) -> EngineError {
         let AgentModel { model, effort } = &self.model;
         let mut chosen = [model, effort].into_iter().flatten();
-        if error.code == "agent_failed" && chosen.any(|name| error.detail.contains(name.as_str())) {
+        if error.code == "agent_failed" && chosen.any(|name| is_named(&error.detail, name)) {
             return EngineError::new("agent_model_refused", error.detail);
         }
         error

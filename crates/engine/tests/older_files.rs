@@ -220,6 +220,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         tree: false,
         push: false,
         model: None,
+        seen_model: None,
         text: "make it".to_owned(),
         check: None,
         card: None,
@@ -267,7 +268,10 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     let codex = views.iter().find(|plan| plan.agent == Agent::Codex);
     let codex = codex.unwrap();
     assert_eq!(codex.threshold, 50);
-    assert_eq!(codex.credits.as_ref().unwrap().left.as_deref(), Some("1240"));
+    assert_eq!(
+        codex.credits.as_ref().unwrap().left.as_deref(),
+        Some("1240")
+    );
     let again = workspace.task(&ids[0], &task).unwrap();
     assert_eq!(again.title, "Renamed");
     assert_eq!((again.effort, again.works), (done.effort, done.works));
@@ -291,6 +295,7 @@ async fn a_task_that_is_removed_leaves_nothing_behind() {
         tree: false,
         push: false,
         model: Some(chosen("no-such-model")),
+        seen_model: None,
         text: "make it".to_owned(),
         check: None,
         card: None,
@@ -305,7 +310,8 @@ async fn a_task_that_is_removed_leaves_nothing_behind() {
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    let taken_back = workspace.discard_task(&id, &task, &Agreed::default());
+    let agreed = Agreed::default();
+    let taken_back = workspace.discard_task(&id, &task, &agreed);
     taken_back.await.unwrap();
     workspace.remove_task(&id, &task).unwrap();
     assert!(!second.exists());

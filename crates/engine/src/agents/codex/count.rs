@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::super::Used;
 use super::Server;
-use super::limits::{is_beyond, tokens};
+use super::limits::{Known, tokens};
 use crate::ledger::now;
 
 /// How the requests are paid. Codex goes to work even if it does not say so.
@@ -46,6 +46,7 @@ pub struct Counter {
     paid: Option<Paid>,
     /// Whether the subscription pays, or the credits beside it.
     payer: Payer,
+    limits: Known,
     /// Credits have paid at some time since the agent began.
     beyond: bool,
     /// Other speeds have prices of their own.
@@ -62,7 +63,8 @@ impl Counter {
         begun: &Value,
         paid: Option<Paid>,
         counted: Option<Tokens>,
-        beyond: bool,
+        beyond: Option<bool>,
+        credits: bool,
     ) -> Self {
         let counted = counted.map(|tokens| (thread.to_owned(), tokens));
         Counter {
@@ -72,7 +74,8 @@ impl Counter {
             standard: matches!(begun["serviceTier"].as_str(), None | Some("default")),
             counted: counted.into_iter().collect(),
             payer: Payer::new(beyond),
-            beyond,
+            limits: Known::new(credits),
+            beyond: beyond == Some(true),
         }
     }
 
@@ -82,7 +85,8 @@ impl Counter {
         if limits["limitName"].is_string() {
             return;
         }
-        let beyond = is_beyond(limits, self.beyond);
+        self.limits.see(limits);
+        let beyond = self.limits.is_beyond(self.beyond);
         self.beyond |= beyond == Some(true);
         self.payer.told(beyond);
     }
@@ -149,7 +153,7 @@ mod tests {
             input,
             ..Tokens::default()
         });
-        Counter::new("a", &begun, paid, counted, false)
+        Counter::new("a", &begun, paid, counted, Some(false), false)
     }
 
     fn input(counter: &mut Counter, params: &Value) -> Option<u64> {
@@ -186,7 +190,8 @@ mod tests {
         assert!(cost(counter(Some(Paid::Key), None)).is_some_and(|cost| cost > 0));
         assert_eq!(cost(counter(Some(Paid::Plan), None)), None);
         assert_eq!(cost(counter(None, None)), None);
-        let other = |begun: Value| Counter::new("a", &begun, Some(Paid::Key), None, false);
+        let other =
+            |begun: Value| Counter::new("a", &begun, Some(Paid::Key), None, Some(false), false);
         let fast =
             json!({ "model": "gpt-5.5", "modelProvider": "openai", "serviceTier": "priority" });
         assert_eq!(cost(other(fast)), None);
@@ -216,6 +221,20 @@ mod tests {
         // A limit for one model is another matter.
         counter.see_limits(&json!({ "limitName": "Spark", "primary": { "usedPercent": 0 } }));
         assert_eq!(paid(&mut counter, 4000), (Some(Paid::Credits), true));
+        // An update without the credits does not take them away.
+        counter.see_limits(&json!({ "primary": { "usedPercent": 100 } }));
+        assert_eq!(paid(&mut counter, 5000), (Some(Paid::Credits), true));
+    }
+
+    #[test]
+    fn what_nobody_says_is_not_free() {
+        let mut counter = counter(Some(Paid::Plan), None);
+        let used_up = json!({ "primary": { "usedPercent": 100 }, "credits": null });
+        counter.see_limits(&used_up);
+        for total in [1000, 2000] {
+            let used = counter.count(&report("a", total, 1000)).unwrap();
+            assert_eq!((used.paid, used.cost), (None, None));
+        }
     }
 
     #[test]

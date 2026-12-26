@@ -72,10 +72,22 @@ if "--mcp-config" not in args:
     send(type="control_response", response={"subtype": "success", "request_id": request["request_id"], "response": answer})
     sys.exit()
 
+def notes():
+    """Where the model of the conversation is kept. Git does not look at this place."""
+    place = pathlib.Path(".git")
+    if place.is_file():
+        place = pathlib.Path(place.read_text().split(":", 1)[1].strip())
+    return place / "stand-in-claude"
+
 server = json.load(open(value("--mcp-config")))["mcpServers"]["owo"]
 wanted = value("--model")
+# The variable counts more than the argument, and neither is kept for the next time.
+effort = os.environ.get("CLAUDE_CODE_EFFORT_LEVEL") or value("--effort")
+# Who goes on without a model gets the one of the conversation.
+kept = notes().read_text() if value("--resume") and notes().exists() else "claude-test"
 # An organisation does not allow "fable", so another one works.
-works = "claude-sonnet-5-6" if wanted == "fable" else next((m["resolvedModel"] for m in MODELS if m["value"] == wanted), wanted or "claude-test")
+works = "claude-sonnet-5-6" if wanted == "fable" else next((m["resolvedModel"] for m in MODELS if m["value"] == wanted), wanted or kept)
+notes().write_text(works)
 
 def tool(name, **arguments):
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
@@ -102,7 +114,7 @@ for line in sys.stdin:
         send(type="result", subtype="success", is_error=True, result="There's an issue with the selected model", modelUsage={})
         continue
     if text.startswith("which model"):
-        say({"type": "text", "text": f"{wanted} {value('--effort')}"})
+        say({"type": "text", "text": f"{wanted} {effort}"})
         send(type="result", subtype="success", is_error=False, result="", modelUsage={})
         continue
     if text.startswith("offline"):

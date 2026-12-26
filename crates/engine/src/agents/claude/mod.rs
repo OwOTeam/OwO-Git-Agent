@@ -34,17 +34,31 @@ const ASK: &str = "mcp__owo__approve";
 /// Claude Code gives up after a minute.
 const PATIENCE: u64 = 86_400_000;
 const PLAN_TIMEOUT: Duration = Duration::from_secs(30);
+/// A level in this variable counts more than the argument
+/// (code.claude.com/docs/en/model-config, 2026-12-26).
+const EFFORT: &str = "CLAUDE_CODE_EFFORT_LEVEL";
 
 pub fn start(start: Start) -> Result<Session> {
     // In a file only the user can read: arguments are visible to everybody.
     let servers = servers(&start)?;
+    let talking = Talking::start(command_of(&start, servers.path()))?;
+    let (orders, received) = mpsc::channel(8);
+    let (sender, events) = mpsc::channel(64);
+    let gateway = has_gateway(&start.folder);
+    let counter = Counter::new(start.program, start.folder, gateway, start.beyond);
+    let run = Run::new(counter, start.model.model);
+    tokio::spawn(run.run(talking, servers, received, sender));
+    Ok(Session { orders, events })
+}
+
+fn command_of(start: &Start, servers: &Path) -> Command {
     let mut command = command(&start.program, &start.folder, &start.pushing);
-    guard(&mut command, &start);
+    guard(&mut command, start);
     command.args(["-p", "--input-format", "stream-json"]);
     command.args(["--output-format", "stream-json", "--verbose"]);
     command.args(["--permission-mode", mode(start.permission)]);
     command.args(["--permission-prompt-tool", ASK, "--mcp-config"]);
-    command.arg(servers.path());
+    command.arg(servers);
     if !start.tools.free.is_empty() {
         let names = start.tools.free.iter();
         let names: Vec<_> = names.map(|name| format!("mcp__owo__{name}")).collect();
@@ -55,18 +69,12 @@ pub fn start(start: Start) -> Result<Session> {
     }
     if let Some(effort) = &start.model.effort {
         command.args(["--effort", effort]);
+        command.env(EFFORT, effort);
     }
     if let Some(conversation) = &start.resume {
         command.args(["--resume", conversation]);
     }
-    let talking = Talking::start(command)?;
-    let (orders, received) = mpsc::channel(8);
-    let (sender, events) = mpsc::channel(64);
-    let gateway = has_gateway(&start.folder);
-    let counter = Counter::new(start.program, start.folder, gateway, start.beyond);
-    let run = Run::new(counter, start.model.model);
-    tokio::spawn(run.run(talking, servers, received, sender));
-    Ok(Session { orders, events })
+    command
 }
 
 fn mode(permission: Permission) -> &'static str {
@@ -204,9 +212,11 @@ fn credits(limits: &Value) -> Option<Credits> {
     let extra = &limits["extra_usage"];
     // Amounts come with a fraction, though their unit is the smallest one.
     let amount = |name: &str| extra[name].as_f64().filter(|amount| *amount >= 0.0);
-    (extra["is_enabled"] == true).then(|| Credits {
-        spent: amount("used_credits").map(|amount| amount.round() as u64),
-        cap: amount("monthly_limit").map(|amount| amount.round() as u64),
+    let (spent, cap) = (amount("used_credits"), amount("monthly_limit"));
+    let is_over = spent.zip(cap).is_some_and(|(spent, cap)| spent >= cap);
+    (extra["is_enabled"] == true && !is_over).then(|| Credits {
+        spent: spent.map(|amount| amount.round() as u64),
+        cap: cap.map(|amount| amount.round() as u64),
         currency: extra["currency"].as_str().map(str::to_owned),
         ..Credits::default()
     })
@@ -234,6 +244,8 @@ fn windows(limits: &Value) -> Vec<Window> {
 
 #[cfg(test)]
 mod tests {
+    use owo_git_domain::agent_model::AgentModel;
+
     use super::*;
 
     #[test]
@@ -298,5 +310,54 @@ mod tests {
         assert_eq!(credits(&limits(true)), Some(expected));
         assert_eq!(credits(&limits(false)), None);
         assert_eq!(credits(&Value::Null), None);
+        // At the limit of the user, Claude Code waits for the reset as well.
+        let capped = |cap: f64| {
+            json!({ "extra_usage": { "is_enabled": true, "monthly_limit": cap,
+                "used_credits": 5000.0, "currency": "USD" } })
+        };
+        assert_eq!(credits(&capped(5001.0)).unwrap().cap, Some(5001));
+        assert_eq!(credits(&capped(5000.0)), None);
+        assert_eq!(credits(&capped(0.0)), None);
+    }
+
+    #[test]
+    fn the_chosen_level_counts_more_than_one_in_the_environment() {
+        let start = |effort: Option<&str>| Start {
+            program: "claude".into(),
+            folder: "/".into(),
+            permission: Permission::Plan,
+            pushing: Pushing::Allowed,
+            model: AgentModel {
+                model: Some("opus".into()),
+                effort: effort.map(str::to_owned),
+            },
+            beyond: Some(false),
+            credits: false,
+            resume: Some("conversation".into()),
+            counted: None,
+            tools: super::super::Tools {
+                url: String::new(),
+                token: "secret".into(),
+                free: Vec::new(),
+            },
+            guard: None,
+        };
+        let command = command_of(&start(Some("high")), Path::new("servers.json"));
+        let command = command.as_std();
+        let args: Vec<_> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy())
+            .collect();
+        let has = |name: &str, value: &str| args.windows(2).any(|two| two == [name, value]);
+        assert!(
+            has("--model", "opus") && has("--effort", "high"),
+            "{args:?}"
+        );
+        assert!(has("--resume", "conversation"));
+        let mut all = command.get_envs().filter(|(name, _)| *name == EFFORT);
+        assert_eq!(all.next().unwrap().1.unwrap(), "high");
+        // Without a choice, what the user has set stays.
+        let command = command_of(&start(None), Path::new("servers.json"));
+        assert!(command.as_std().get_envs().all(|(name, _)| name != EFFORT));
     }
 }

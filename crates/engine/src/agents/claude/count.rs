@@ -33,7 +33,7 @@ pub struct Counter {
 }
 
 impl Counter {
-    pub fn new(program: PathBuf, folder: PathBuf, gateway: bool, beyond: bool) -> Self {
+    pub fn new(program: PathBuf, folder: PathBuf, gateway: bool, beyond: Option<bool>) -> Self {
         Counter {
             program,
             folder,
@@ -209,7 +209,7 @@ mod tests {
     #[tokio::test]
     async fn beyond_the_subscription_credits_pay() {
         let mut counter = Counter {
-            payer: Payer::new(false),
+            payer: Payer::new(Some(false)),
             ..Counter::default()
         };
         let limits = |beyond: bool| json!({ "type": "rate_limit_event", "rate_limit_info": { "status": "allowed", "isUsingOverage": beyond } });

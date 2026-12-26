@@ -138,6 +138,7 @@ async fn a_task_with_its_own_folder_has_it_too() {
         tree: true,
         push: false,
         model: None,
+        seen_model: None,
         text: "make it".to_owned(),
         check: None,
     };

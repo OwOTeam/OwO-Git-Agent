@@ -53,6 +53,7 @@ fn new(text: &str) -> NewTask {
         tree: false,
         push: false,
         model: None,
+        seen_model: None,
         text: text.to_owned(),
         check: None,
     }
