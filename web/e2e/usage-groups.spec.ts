@@ -175,6 +175,8 @@ test('the groups fit everywhere', async ({ page, world, ui }) => {
     await page.getByRole('list', { name: look.failed }).scrollIntoViewIfNeeded();
     await check(page, `${ui}-usage-failed-${name}`);
     await page.getByRole('button', { name: look.agents, exact: true }).click();
+    // It may come to rest on the calendar, which then describes a day.
+    await page.mouse.move(0, 0);
     await page.getByRole('list', { name: look.by }).scrollIntoViewIfNeeded();
     await check(page, `${ui}-usage-paid-${name}`);
     expect(await covered(page.getByRole('list', { name: look.by }))).toEqual([]);
