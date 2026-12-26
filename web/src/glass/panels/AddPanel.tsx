@@ -4,6 +4,7 @@ import { useAddProjects } from '../../logic/projects';
 import { FolderField } from '../../features/FolderField';
 import { Found } from '../../features/Found';
 import { Btn, Field } from '../kit';
+import { Tick } from '../../parts/Tick';
 
 export function AddPanel({ sublimeMerge, onAdded }: { sublimeMerge: boolean; onAdded: (projects: Project[]) => void }) {
   const { t } = useI18n();
@@ -42,7 +43,7 @@ export function AddPanel({ sublimeMerge, onAdded }: { sublimeMerge: boolean; onA
           <div className="checks scroll" tabIndex={state.listFocus}>
             {found?.map((item) => (
               <label key={item.path} className="pick">
-                <input
+                <Tick
                   type="checkbox"
                   checked={item.added || chosen.has(item.path)}
                   disabled={item.added}

@@ -44,6 +44,7 @@
 | 要做 | 用 |
 | --- | --- |
 | 按钮、窗口、卡片、标签、空状态、出错、加载 | `useKit()`（`parts/kit.tsx`），两套界面各自有样子 |
+| 有时不能用的开关、勾选框、单选 | `parts/Tick.tsx`：保存时写 `busy`，键盘焦点留在原处 |
 | 指向外部网站 | `parts/OutLink.tsx`；旁边都是按钮时用 `GitHubLink`，悬停显示详情（`HoverCard`） |
 | 地址、文件夹、编号 | `features/Address.tsx`，能直接复制 |
 | 分支和标签的名称 | `parts/Labels.tsx` |

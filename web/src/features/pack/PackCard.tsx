@@ -5,6 +5,7 @@ import { usePack } from '../../logic/skillPack';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import type { Look } from '../../parts/results';
+import { Tick } from '../../parts/Tick';
 import { ToolsList } from './PackTools';
 import { PackFiles, Where } from './PackWindow';
 import './pack.css';
@@ -46,12 +47,12 @@ export function PackCard({ project, policy, onChanged }: Props) {
       {data?.user.length === 0 && <p className={names.muted}>{t('skills.no_agents')}</p>}
       {data && data.user.length > 0 && (
         <label className={`${names.check} pack-switch`}>
-          <input
+          <Tick
             type="checkbox"
             role="switch"
             className="switch"
             checked={everywhere}
-            disabled={state.busy !== null}
+            busy={state.busy !== null}
             onChange={(event) => void state.switchEverywhere(event.target.checked).then(onChanged)}
           />
           <span className="ways__text">

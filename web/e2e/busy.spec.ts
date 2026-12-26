@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
 import { agree, call, expect, open, openView, test, type Repo, type World } from './world';
@@ -212,4 +214,80 @@ test('the keys for saving save once', async ({ page, world }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(repo.read('menu.txt')).toBe('stew 5.20\n');
   expect(saving.sent).toBe(1);
+});
+
+test('a switch keeps the focus while it is saved, and the next one is one Tab away', async ({ page, world, ui }) => {
+  for (const agent of ['.claude', '.codex']) {
+    const folder = join(world.folder, 'home/user', agent, 'skills/notes');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'SKILL.md'), '---\nname: notes\ndescription: Writes notes.\n---\n');
+  }
+  await open(page, world, [shop(world)]);
+  await page.keyboard.press('Control+,');
+  await page.getByRole('tab', { name: 'Skills' }).click();
+  const saving = await hold(page, '**/api/v1/skill-states*');
+  const [claude, codex] = ['Claude Code', 'Codex'].map((agent) => page.getByRole('switch', { name: `notes in ${agent}` }));
+  await expect(claude!).toBeChecked();
+  await claude!.focus();
+  await page.keyboard.press('Space');
+  await expect(claude!).toHaveAttribute('aria-busy', 'true');
+  await expect(claude!).toBeDisabled();
+  await expect(claude!).toBeFocused();
+  await settled(page);
+  await check(page, `${ui}-busy-switch`);
+
+  // By keyboard and by mouse: nothing changes, and nothing is sent again.
+  await page.keyboard.press('Space');
+  await claude!.click({ force: true });
+  await codex!.click({ force: true });
+  await expect(claude!).toBeChecked();
+  await expect(codex!).toBeChecked();
+  expect(saving.sent).toBe(1);
+
+  await claude!.focus();
+  saving.letGo();
+  await expect(claude!).toBeEnabled();
+  await expect(claude!).not.toBeChecked();
+  await expect(claude!).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(codex!).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Space');
+  await expect(claude!).toBeChecked();
+  await expect.poll(() => saving.sent).toBe(2);
+});
+
+test('a box keeps the focus while it is saved', async ({ page, world, ui }) => {
+  const repo = shop(world);
+  repo.write('docs/plans/window.md', '# A window\n- [ ] one\n');
+  repo.write('docs/plans/menu.md', '# A menu\n- [ ] one\n');
+  repo.commit('docs: plans');
+  await open(page, world, [repo]);
+  await openView(page, 'Board');
+  await page.getByRole('button', { name: 'Plan files' }).click();
+  const [menu, plan] = ['menu', 'window'].map((name) => page.getByRole('checkbox', { name: `docs/plans/${name}.md` }));
+  await expect(menu!).toBeEnabled();
+  const saving = await hold(page, '**/api/v1/projects/*/board/scan');
+  await menu!.focus();
+  await page.keyboard.press('Space');
+  await expect(menu!).toHaveAttribute('aria-busy', 'true');
+  // What was chosen is shown at once.
+  await expect(menu!).toBeChecked();
+  await expect(menu!).toBeFocused();
+  await settled(page);
+  await check(page, `${ui}-busy-box`);
+  await page.keyboard.press('Space');
+  await plan!.click({ force: true });
+  await expect(menu!).toBeChecked();
+  await expect(plan!).not.toBeChecked();
+  expect(saving.sent).toBe(1);
+  await menu!.focus();
+  saving.letGo();
+  await expect(menu!).toBeEnabled();
+  await expect(menu!).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await expect(plan!).toBeChecked();
+  await expect(menu!).toBeChecked();
+  await expect.poll(() => saving.sent).toBe(2);
 });

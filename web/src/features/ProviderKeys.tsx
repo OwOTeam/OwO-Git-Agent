@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { useKeyForm, useKeys } from '../logic/keys';
 import { Gliding } from '../parts/Gliding';
 import { useKit } from '../parts/kit';
+import { Tick } from '../parts/Tick';
 import './work.css';
 
 interface Props {
@@ -33,11 +34,11 @@ export function ProviderKeys({ provider, onSaved }: Props) {
           <li key={key.id}>
             {several ? (
               <label className={names.check}>
-                <input
+                <Tick
                   type="radio"
                   name="provider-key"
                   checked={isUsed(key)}
-                  disabled={busy !== null}
+                  busy={busy !== null}
                   onChange={() => void use(key)}
                 />
                 {describe(key)}

@@ -12,6 +12,7 @@ import { useMenu } from '../../logic/menu';
 import { Packed } from '../../parts/Packed';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
+import { Tick } from '../../parts/Tick';
 import { Archive } from '../../features/board/Archive';
 import { BoardLine, BoardTools } from '../../features/board/BoardTools';
 import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
@@ -103,10 +104,10 @@ function Head({ project, state }: { project: Project; state: BoardState }) {
       <BoardTools project={project} state={state} />
       {board.above && (
         <label className="pick">
-          <input
+          <Tick
             type="checkbox"
             checked={board.above.used}
-            disabled={reading}
+            busy={reading}
             onChange={(event) => state.scan(event.target.checked)}
           />
           {t('board.above', { folder: board.above.folder, count: board.above.talks })}

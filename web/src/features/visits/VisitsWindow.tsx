@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { useVisits, useVisitWords } from '../../logic/visits';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS, type Look } from '../../parts/results';
+import { Tick } from '../../parts/Tick';
 import { FollowedList } from '../follow/FollowedList';
 import { HeldProjects } from '../holding/HeldProjects';
 import './visits.css';
@@ -50,13 +51,14 @@ export function PauseSwitch() {
   const paused = data?.paused ?? false;
   return (
     <Choice label={t('visits.pause')} hint={t(paused ? 'visits.paused_hint' : 'visits.pause_hint')}>
-      <input
+      <Tick
         type="checkbox"
         role="switch"
         className="switch"
         aria-label={t('visits.pause')}
         checked={paused}
-        disabled={busy || !data}
+        busy={busy}
+        disabled={!data}
         onChange={(event) => void change({ paused: event.target.checked })}
       />
     </Choice>

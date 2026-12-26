@@ -2,6 +2,7 @@ import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useHook } from '../../logic/hook';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 
 /** Looks for secrets in commits from the terminal and from agents, too. */
 export function HookChoice({ project }: { project: Project }) {
@@ -13,10 +14,11 @@ export function HookChoice({ project }: { project: Project }) {
   return (
     <div className="secrets__hook">
       <label className={names.check}>
-        <input
+        <Tick
           type="checkbox"
           checked={hook.state === 'on'}
-          disabled={taken || busy}
+          busy={busy}
+          disabled={taken}
           onChange={(event) => void change(event.target.checked)}
         />
         <span>{t('hook.label')}</span>

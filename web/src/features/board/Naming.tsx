@@ -5,6 +5,7 @@ import type { BoardState } from '../../logic/board';
 import { MOST_NAMES, useNaming, type Naming, type Proposal } from '../../logic/cardNames';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 import './board.css';
 
 /** The way to titles by a model. Without conversations, there is nothing to name. */
@@ -103,9 +104,9 @@ function Choose({ naming, cards }: { naming: Naming; cards: Card[] }) {
         )}
       </div>
       <label className={names.check}>
-        <input
+        <Tick
           type="checkbox"
-          disabled={asking}
+          busy={asking}
           checked={chosen.length >= most}
           ref={(field) => {
             if (field) field.indeterminate = chosen.length > 0 && chosen.length < most;
@@ -118,9 +119,9 @@ function Choose({ naming, cards }: { naming: Naming; cards: Card[] }) {
         {cards.map((card) => (
           <li key={card.id}>
             <label className={names.check}>
-              <input
+              <Tick
                 type="checkbox"
-                disabled={asking}
+                busy={asking}
                 checked={chosen.includes(card.id)}
                 onChange={(event) => naming.toggle(card.id, event.target.checked)}
               />

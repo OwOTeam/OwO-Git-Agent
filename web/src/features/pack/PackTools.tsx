@@ -5,6 +5,7 @@ import { AGENT_NAMES } from '../../logic/agents';
 import { useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
 import { useKit } from '../../parts/kit';
 import { RESULTS } from '../../parts/results';
+import { Tick } from '../../parts/Tick';
 import './pack.css';
 
 /** Whether a project lets agents in at all. Most of them send what they read to a cloud. */
@@ -26,10 +27,11 @@ export function ToolsQuestion({ tools, policy }: { tools: ReturnType<typeof useT
       <legend className={names.muted}>{t('pack.tools_too')}</legend>
       {tools.rows.map(({ agent, connected }) => (
         <label key={agent} className={names.check}>
-          <input
+          <Tick
             type="checkbox"
             checked={tools.isWanted(agent)}
-            disabled={connected || tools.busy !== null}
+            busy={tools.busy !== null}
+            disabled={connected}
             onChange={() => tools.toggle(agent)}
           />
           <span className="ways__text">

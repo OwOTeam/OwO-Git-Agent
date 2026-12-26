@@ -9,6 +9,7 @@ import { useAction, useShell } from '../logic/shell';
 import { useUpdate } from '../logic/update';
 import { useKit } from '../parts/kit';
 import { OutLink } from '../parts/OutLink';
+import { Tick } from '../parts/Tick';
 import { Notes } from './Notes';
 
 /** How the program starts, and how it gets newer. */
@@ -45,7 +46,7 @@ export function UpdateSettings() {
       </Choice>
       {/* Turning it on also turns on looking for new versions. */}
       <Choice label={t('update.installs')} hint={t(update.replaces_itself ? 'update.installs_hint' : 'update.by_hand')}>
-        <input
+        <Tick
           type="checkbox"
           role="switch"
           className="switch"
@@ -136,14 +137,14 @@ function StartsAlone() {
   if (!data?.available) return null;
   return (
     <Choice label={t('update.autostart')} hint={t('update.autostart_hint')}>
-      <input
+      <Tick
         type="checkbox"
         role="switch"
         className="switch"
         aria-label={t('update.autostart')}
         checked={data.on}
-        disabled={busy !== null}
-        onChange={({ target }) => void run('autostart', () => api.put('/autostart', { on: target.checked })).finally(reload)}
+        busy={busy !== null}
+        onChange={({ target }) => void run('autostart', () => api.put('/autostart', { on: target.checked }).finally(reload))}
       />
     </Choice>
   );

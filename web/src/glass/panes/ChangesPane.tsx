@@ -10,6 +10,7 @@ import { UnsignedHint } from '../../features/TagParts';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Empty, Loading, Problem } from '../kit';
+import { Tick } from '../../parts/Tick';
 import { Unfold } from '../../parts/Unfold';
 import { Diff, type PaneProps } from './shared';
 
@@ -118,7 +119,7 @@ function CommitForm({ project, status, refresh }: PaneProps) {
       <UnsignedHint project={project} />
       <div className="row">
         <label className="pick">
-          <input
+          <Tick
             type="checkbox"
             checked={form.amend}
             disabled={!form.canAmend}

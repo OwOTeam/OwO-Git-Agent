@@ -5,6 +5,7 @@ import { useAddProjects } from '../../logic/projects';
 import { FolderField } from '../../features/FolderField';
 import { Found } from '../../features/Found';
 import { Button, Dialog, Field } from './ui';
+import { Tick } from '../../parts/Tick';
 
 interface Props {
   sublimeMerge: boolean;
@@ -66,7 +67,7 @@ export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
         <div className="checklist" tabIndex={state.listFocus}>
           {found?.map((item) => (
             <label key={item.path}>
-              <input
+              <Tick
                 type="checkbox"
                 checked={item.added || chosen.has(item.path)}
                 disabled={item.added}

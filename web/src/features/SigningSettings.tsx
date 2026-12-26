@@ -5,6 +5,7 @@ import { useCopy } from '../logic/copy';
 import { usePublicKey, useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
 import { LinkButton, OutLink } from '../parts/OutLink';
+import { Tick } from '../parts/Tick';
 import { KeySteps, MissingTool, TokenSteps } from './GitHubSetup';
 
 /** Where a permission that was given to `gh` can be taken back. */
@@ -33,13 +34,14 @@ function Defaults({ state }: { state: State }) {
   const usable = Boolean(state.key?.usable);
   const flag = (label: string, checked: boolean, change: (on: boolean) => void) => (
     <Choice label={label}>
-      <input
+      <Tick
         type="checkbox"
         role="switch"
         className="switch"
         aria-label={label}
         checked={checked}
-        disabled={!usable || state.busy !== null}
+        busy={state.busy !== null}
+        disabled={!usable}
         onChange={(event) => change(event.target.checked)}
       />
     </Choice>
@@ -115,11 +117,12 @@ function Keys({ state }: { state: State }) {
             {keys.map((item) => (
               <li key={item.fingerprint}>
                 <label className={names.check}>
-                  <input
+                  <Tick
                     type="radio"
                     name="signing-key"
                     checked={item.fingerprint === key}
-                    disabled={!item.usable || state.busy !== null}
+                    busy={state.busy !== null}
+                    disabled={!item.usable}
                     onChange={() => state.choose(item.fingerprint)}
                   />
                   <span className="keys__text">

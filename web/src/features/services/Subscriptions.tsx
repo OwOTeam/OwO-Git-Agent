@@ -8,6 +8,7 @@ import { useCreditsText, useKindName, usePlanForm, usePlans, useRefreshPlans, us
 import { useAgentTools } from '../../logic/agentTools';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 import { ModelFields } from '../tasks/ModelFields';
 import '../tasks/tasks.css';
 import { ChatGptAccount } from './ChatGptAccount';
@@ -119,13 +120,14 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
       </Field>
       {/* Counts at once, unlike what is saved below. */}
       <Choice label={t('plan.tools', { name: plan.name })} hint={t('plan.tools_text')}>
-        <input
+        <Tick
           type="checkbox"
           role="switch"
           className="switch"
           aria-label={t('plan.tools', { name: plan.name })}
           checked={tools.agents?.find((item) => item.agent === plan.agent)?.connected ?? false}
-          disabled={!tools.agents || tools.busy !== null}
+          busy={tools.busy !== null}
+          disabled={!tools.agents}
           onChange={(event) => void tools.set(plan.agent, event.target.checked)}
         />
       </Choice>

@@ -5,6 +5,7 @@ import type { HubProps } from '../../logic/hosting';
 import { useReleases, type ReleasesState } from '../../logic/releases';
 import { useKit } from '../../parts/kit';
 import { GitHubLink, OutLink } from '../../parts/OutLink';
+import { Tick } from '../../parts/Tick';
 import { Prose } from '../preview/Prose';
 import type { SectionProps } from './GitHubView';
 import { PagedList } from './parts';
@@ -188,10 +189,10 @@ function ReleaseView({ hub, state, release }: { hub: HubProps; state: ReleasesSt
             <label className="attach">
               <Paperclip size={16} aria-hidden />
               {t(busy === 'attach' ? 'release.attaching' : 'release.attach')}
-              <input
+              <Tick
                 type="file"
                 multiple
-                disabled={busy !== null}
+                busy={busy !== null}
                 onChange={(event) => {
                   const files = [...(event.target.files ?? [])];
                   event.target.value = '';

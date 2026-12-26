@@ -6,6 +6,7 @@ import { useNewVersions, type McpMarketState } from '../../logic/mcpMarket';
 import type { ToolServersState } from '../../logic/servers';
 import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 import { MarketServerWindow } from './MarketServerWindow';
 import { RunWindow } from './RunWindow';
 import { ServerWindow } from './ServerWindow';
@@ -104,13 +105,13 @@ function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServers
             {t(program ? 'mcp.run' : 'mcp.connect')}
           </Button>
         ) : (
-          <input
+          <Tick
             type="checkbox"
             role="switch"
             className="switch"
             aria-label={t('servers.use', { name })}
             checked={on}
-            disabled={state.busy === 'turn'}
+            busy={state.busy === 'turn'}
             onChange={(event) => void state.turn(server, event.target.checked)}
           />
         )}

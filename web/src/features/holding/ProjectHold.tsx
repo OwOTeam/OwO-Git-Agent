@@ -5,6 +5,7 @@ import { useHolding } from '../../logic/holding';
 import { useShell } from '../../logic/shell';
 import { useFamily } from '../../logic/trees';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 
 /** Whether agents outside wait for the user before they change this project with Git. */
 export function ProjectHold({ project: shown }: { project: Project }) {
@@ -20,13 +21,14 @@ export function ProjectHold({ project: shown }: { project: Project }) {
   return (
     <div className="desks__follow">
       <Choice label={t('hold.project')} hint={t(hint)}>
-        <input
+        <Tick
           type="checkbox"
           role="switch"
           className="switch"
           aria-label={t('hold.project')}
           checked={isOn}
-          disabled={busy !== null || !data}
+          busy={busy !== null}
+          disabled={!data}
           onChange={(event) => void hold(project, event.target.checked)}
         />
       </Choice>

@@ -1,6 +1,7 @@
 import { useI18n } from '../../i18n';
 import { useLampSwitch } from '../../logic/lamps';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 
 /** Turns off only the blinking. The lamps stay. */
 export function LampSetting() {
@@ -9,7 +10,7 @@ export function LampSetting() {
   const { on, isUseless, change } = useLampSwitch();
   return (
     <Choice label={t('lamps.setting')} hint={t(isUseless ? 'lamps.setting_still' : 'lamps.setting_hint')}>
-      <input
+      <Tick
         type="checkbox"
         role="switch"
         className="switch"

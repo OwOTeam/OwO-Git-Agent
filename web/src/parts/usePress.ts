@@ -1,39 +1,51 @@
-import { useState, type ButtonHTMLAttributes, type FocusEvent, type MouseEvent } from 'react';
+import { useState, type ButtonHTMLAttributes, type FocusEvent, type FocusEventHandler, type MouseEvent } from 'react';
 
 interface Press extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
 
+interface Stay<T> {
+  busy?: boolean;
+  disabled?: boolean;
+  onFocus?: FocusEventHandler<T>;
+  onBlur?: FocusEventHandler<T>;
+}
+
 /** Nothing of the click arrives. Enter in a field presses the button of the form, so it sends nothing either. */
-const refuse = (event: MouseEvent) => {
+export const refuse = (event: MouseEvent) => {
   event.preventDefault();
   event.stopPropagation();
 };
 
 /**
- * What both interfaces put on their `<button>`. The browser takes the focus
- * away from a button that is disabled, and whoever uses the keyboard starts at
- * the top of the page again. So a button that is busy, or that has the focus
- * when there is nothing left to do, only says that it is disabled. It stays
- * where it is, and pressing it does nothing.
+ * The browser takes the focus away from something that is disabled, and whoever
+ * uses the keyboard starts at the top of the page again. So what is busy, or has
+ * the focus when there is nothing left to do, only says that it is disabled. It
+ * stays where it is, and whoever uses this has to see to it that nothing happens
+ * as long as it `refuses`.
  */
-export function usePress({ busy, disabled, onClick, onFocus, onBlur, ...rest }: Press) {
+export function useStay<T extends HTMLElement>({ busy, disabled, onFocus, onBlur }: Stay<T>) {
   const [focused, setFocused] = useState(false);
   const refuses = Boolean(busy || (disabled && focused));
-  return {
-    ...rest,
+  const attributes = {
     disabled: disabled && !refuses,
     'aria-disabled': refuses || undefined,
     'aria-busy': busy || undefined,
-    onClick: refuses ? refuse : onClick,
-    onFocus: (event: FocusEvent<HTMLButtonElement>) => {
+    onFocus: (event: FocusEvent<T>) => {
       setFocused(true);
       onFocus?.(event);
     },
-    onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+    onBlur: (event: FocusEvent<T>) => {
       // Another program is in front, and the focus will be here again afterwards.
       if (document.activeElement !== event.currentTarget) setFocused(false);
       onBlur?.(event);
     },
   };
+  return { refuses, attributes };
+}
+
+/** What both interfaces put on their `<button>`. What is ticked or switched has [`Tick`](./Tick.tsx). */
+export function usePress({ busy, disabled, onClick, onFocus, onBlur, ...rest }: Press) {
+  const { refuses, attributes } = useStay({ busy, disabled, onFocus, onBlur });
+  return { ...rest, ...attributes, onClick: refuses ? refuse : onClick };
 }

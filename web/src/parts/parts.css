@@ -34,7 +34,7 @@ input.switch.switch { appearance: none; flex: none; position: relative; width: 4
 input.switch.switch::before { content: ''; position: absolute; inset-block: 2px; inset-inline-start: 2px; width: 16px; border-radius: 50%; background: var(--p-control); transition: transform var(--p-time), background-color var(--p-time); }
 input.switch.switch:checked { border-color: var(--p-accent); background: var(--p-accent); }
 input.switch.switch:checked::before { background: var(--p-on-accent); transform: translateX(16px); }
-input.switch.switch:disabled { opacity: 0.55; cursor: not-allowed; }
+input.switch.switch:is(:disabled, [aria-disabled='true']) { opacity: 0.55; cursor: not-allowed; }
 
 .keys, .skills, .audits { display: grid; gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; list-style: none; }
 .keys li, .audits li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
