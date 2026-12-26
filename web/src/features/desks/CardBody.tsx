@@ -70,7 +70,7 @@ export function CardBody({ desk, state, words }: Props) {
           </ul>
         </section>
       )}
-      {desk.agent === 'codex' && items.length === 0 && <p className={names.muted}>{t('talks.jobs_codex')}</p>}
+      {page?.jobs_unsaid && <p className={names.muted}>{t('talks.jobs_codex')}</p>}
       {last && (
         <section>
           <h3>{t('desks.last_words')}</h3>

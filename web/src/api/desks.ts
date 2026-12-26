@@ -125,4 +125,6 @@ export interface DeskPage {
   /** The words of the events, by their ids. */
   letters: Record<string, string>;
   commits: { id: string; subject: string }[];
+  /** An older version of the agent did not say of each command whether it was in the background. */
+  jobs_unsaid: boolean;
 }

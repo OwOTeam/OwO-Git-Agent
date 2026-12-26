@@ -146,6 +146,7 @@
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx`、`TreeMap.tsx`、`SharedMap.tsx`、`FreeMap.tsx`、`TalkTimeline.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`timeline.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
+| FR-179 | 新版 Codex 用脚本调用的命令、改的文件和 MCP 工具照样看得到，只算一次；后台的命令和 Claude Code 的一样列出来，旧版没写的照实说 | `talks/log/codex`、`talks/transcript/codex.rs`、`talks/codex.rs`、`workspace/work.rs`、`features/board/Background.tsx` | `log/codex/tests`、`script/tests.rs`、`when.rs`、`transcript.rs`、`tests/work.rs`、`conversations.spec` |
 | FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
 | FR-126 | 看清项目用了哪些别人的包：直接用的和带进来的、版本、许可、是不是只在开发时用、安装时会不会运行脚本；没有写的是“未知”，不支持的和读不懂的写明原因。现在有 npm、pnpm、Yarn、Cargo、Go 和 Dart（含 Flutter） | `domain/packages`、`engine/packages`、`workspace/packages.rs`、`api/packages.rs`、`lib/packages.ts`、`logic/packages.ts`、`features/packages` | `domain/packages`、`engine/packages/tests`、`tests/packages.rs`、`tests/packages_more.rs`、`packages.test`、`packages.spec` |
 | FR-128 | md 文件、GitHub 首页的 README 和 Wiki 直接显示 Mermaid 图和公式，写错的显示源码并说明错在哪里 | `lib/formulas.ts`、`lib/figures/`、`features/preview/figures.tsx`、`features/preview/Drawing.tsx`、`parts/useNear.ts` | `figures.test`、`figures.spec` |
@@ -1251,7 +1252,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **推出来的关系**（`bonds.rs`，取材在 `workspace/bonds.rs`）：两个对话改过同一个文件、在同一个分支上、属于同一张卡片。子代理改的算它所属对话的。五个以上对话都有的文件或分支不算，否则变更记录会把谁都连在一起；默认分支（远程写明的，没有就取 `main` 或 `master`）也不算。
 - **撞车**：两个都在进行，并且在同一个文件夹里改过同一个文件，或者在同一个分支、同一个文件夹里都改过东西。各在自己的工作树里的不算，只写“合并时可能冲突”。这时五个以上和默认分支的限制不适用，因为真的会互相覆盖。用命令改的文件看不到，所以没有提醒不等于没有撞上。
 - **读取**是单独的一遍，不和看板的读取合在一起：看板跳过工具的结果，这里需要它们。只读最近 7 天的和点开的那个，文件变长时只读新增的部分，内容只留在内存里。用来比较的原文（派活的说明、消息）不进日志，也不进这两个接口；例外是等用户回答的问题和最后一句问话，截短、遮过密钥，和工位那一份里的一样（ADR-0055）。其余的打开工位的小卡片时才给（5.94）。
-- **两家读得到的不一样**：Claude Code 的后台命令和子代理结束时有通知；Codex 的命令没有说明，也看不出是不是在后台。Codex 的用量是累计数，同一个数会重复出现，只算一次。
+- **两家读得到的不一样**：Claude Code 的后台命令和子代理结束时有通知；Codex 的命令没有说明，是不是在后台要从编号和时间看出来，见 5.62。Codex 的用量是累计数，同一个数会重复出现，只算一次。
 - 开着的对话由 `talks/opened.rs` 判断，删除对话前的检查也用它。文件的格式没有公开，只认“忙”和“闲”两个词，别的词当作“开着，不知道在做什么”。
 
 **页面**（`features/board/Conversations.tsx`、`Conversation.tsx`）：看板最上面切换“卡片”和“对话”，每个项目各记各的选择。
@@ -1293,7 +1294,25 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
   - Claude Code 重新启动后，之前的后台命令、监视和子代理都没有了，记录里也不会补写。它给每个开着的对话写了启动时间（`sessions/*.json` 的 `startedAt`），在那之前开始、又没有结束的，算“不清楚”，到重新启动那一刻为止。
   - 做完以后又被叫去做事的子代理，在重新启动之后也不算在做（`scene.rs` 的 `outlived`）。
 - **子代理的子代理**归派出它的那个子代理，不归整个对话。结果里写着编号时照编号认，还没有结果时才比较派活的说明。
-- Codex 的记录看不出哪条命令在后台，详情里写明原因，不留空白。
+
+**Codex 的命令**（`talks/log/codex/`，FR-179；2026-12-27 对照 0.180.0 的源码、别的版本的源码和一份自己试跑的记录）。新版的模型不直接调用工具，而是写一小段 JavaScript，里面再调用 `tools.exec_command`、`tools.apply_patch` 和 `tools.mcp__…`。脚本只说打算做什么；做完的每一件事另有一行 `item_completed`，写着命令、起止时间和退出码。
+
+| Codex 的版本 | 记录里有什么 | 后台的命令 |
+| --- | --- | --- |
+| 0.176 起 | 做完的命令各有一行；每一步之前写着哪些编号还在跑（`world_state` 的 `command_sessions`） | 在跑时就看得见，结束后知道结果 |
+| 0.162 到 0.175 | 做完的命令各有一行 | 结束后才看得见 |
+| 更早，用脚本 | 只有脚本；改文件和 MCP 工具有自己的一行 | 不知道，页面照实说（`jobs_unsaid`） |
+| 任何版本，不用脚本 | 每次调用和它的回答 | 回答里写着“还在跑，编号是几”，所以知道 |
+
+- **做完的那一行算数，脚本只顶替还没有的**（`items.rs`、`cells.rs`）：脚本在跑时，先显示它一定会执行、还没有结果的第一件事；那一行来了就换成它，不会算两遍。读完以后临时加上的这一条不留在读到一半的状态里。不用脚本时，调用和做完的那一行编号相同，合成一条。
+- **读脚本不执行它**（`script.rs`）：只认直接写出来的参数。拼出来的、变量里的、在 `if`、循环、函数或 `&&` 后面的，都不猜。整段读不懂就写“exec”。
+- **算不算后台**（`when.rs`）：命令还在跑，而模型已经拿到回答、又能说话了，就算。做完的那一行最多晚 0.2 秒写下，所以差一秒以内不算。因此跑得久、模型一边等一边看的命令也算后台。
+- **正在跑的只有编号**（`sessions.rs`）：上一步的脚本里只有一条命令没有结果、又只多了一个编号，才把两者对上；有几条时只写“其他”，结束后才知道是什么。编号不见了、又没有做完的那一行，算“不清楚”。
+- **旧版的脚本**：打算执行的命令照样列出来；脚本没有把退出码打印出来的，结果写“不清楚”。同一个对话后来换了新版，从新版的第一条命令起就按新的读。
+- **命令的输出**在那一行里最多有 64 KB。只看两样：有没有提交、是不是硬盘满了；看完就丢，不进内存里的记录，也不进日志（5.124）。
+- 同一份规则也用在看板的计划（脚本里的 `update_plan`）和重新阅读对话时的工具次数（`talks/transcript/codex.rs`）。
+- 钩子不受影响：脚本里调用的工具照样触发钩子，编号和做完的那一行相同，所以 `Live::settle` 仍然对得上。
+- **还不知道的**：Codex 被关掉时不写，所以它在后台的命令会显示在跑，到一小时没有动静为止；真的让 Codex 0.180 在后台跑一条命令的记录还没有见过，这一段来自源码和它自己的测试。
 
 **页面**（`features/board/Background.tsx`）：
 

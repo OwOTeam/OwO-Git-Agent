@@ -1,4 +1,4 @@
-import { COUNT, conversations, details, list, LOOKS, parts, rivals, shop } from './atWork';
+import { COUNT, conversations, details, list, LOOKS, parts, rivals, scripts, shop } from './atWork';
 import { check } from './checks';
 import { codexTalk } from './talks';
 import { call, expect, open, openView, speak, test } from './world';
@@ -144,10 +144,30 @@ test('a card says what still runs behind it', async ({ page, world }) => {
   await expect(card).toContainText('2 running in the background');
 });
 
-test('Codex does not say what ran in the background, and that is written there', async ({ page, world }) => {
-  await conversations(page, world);
+test('Codex says what ran in the background, and an older version is no secret', async ({ page, world }) => {
+  await conversations(page, world, (repo) => {
+    scripts(world, repo, 'n', 'Print the labels', '0.180.0', true);
+    scripts(world, repo, 'o', 'Fold the letters', '0.155.0', false);
+  });
+  const missing = 'Codex before 0.162 did not write down which commands ran in the background';
+  await page.getByRole('button', { name: 'Print the labels', exact: true }).click();
+  const newer = details(page, 'Print the labels');
+  await expect(newer.getByRole('heading', { name: 'Commands in the background 1' })).toBeVisible();
+  const commands = newer.getByRole('list', { name: 'Commands in the background', exact: true }).locator('.chore');
+  await expect(commands).toHaveCount(1);
+  await expect(commands).toContainText('Running a service');
+  await expect(commands).toContainText('4 min');
+  await expect(newer).not.toContainText(missing);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Fold the letters', exact: true }).click();
+  await expect(details(page, 'Fold the letters')).toContainText(missing);
+  await page.keyboard.press('Escape');
+
+  // Nothing ran there at all, so there is nothing to say.
   await page.getByRole('button', { name: 'Print the invoices', exact: true }).click();
-  await expect(details(page, 'Print the invoices')).toContainText('do not say which commands ran in the background');
+  await expect(details(page, 'Print the invoices')).toContainText('Print the invoices');
+  await expect(details(page, 'Print the invoices')).not.toContainText('Commands in the background');
 });
 
 test('a conversation without usage says so, and does not say zero', async ({ page, world }) => {

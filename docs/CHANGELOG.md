@@ -156,6 +156,17 @@
 
 - 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，指上去写明是谁、在做什么、多久了，点一下就到那个项目的工位。等你决定时是橙色问号，额度用完时是灰色时钟。侧边栏收起后只留一盏慢慢呼吸的灯，折叠的分组写明有几个项目在做。“设置 → 通用”里的“小灯闪动”能单独关掉，关掉后灯一直亮着，旁边写“在做”。
 
+### 修复
+
+- **看得到 Codex 做了什么。** 新版 Codex 把要做的事写成一小段脚本，以前“对话”和“工位”里只看得到“exec”。现在它运行的命令、改的文件和用的 MCP 工具都照样列出来，撞车提醒、用时和提交也跟着对了，每件事只算一次。
+- **Codex 在后台的命令也列出来**，和 Claude Code 的一样有类别、用时和结果。0.176 起在跑时就看得到，0.162 到 0.175 要等它结束。更早的版本没有全部记下来，那里会写明可能不全。
+- 重新看一个 Codex 的对话时，用过的工具写真正的名字，不再都是“exec”。
+
+### English summary
+
+- Fixed: what Codex does is visible again. Its newer versions put their work into short scripts, and conversations and desks only said “exec”. Commands, changed files and MCP tools are listed as before, each of them once.
+- Commands that Codex leaves running in the background are listed like those of Claude Code: while they run from Codex 0.176 on, and once they are over from 0.162 on. Older versions did not write all of them down, and the page says so.
+
 ## [1.0.0] - 2026-12-27
 
 代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。

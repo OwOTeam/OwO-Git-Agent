@@ -198,6 +198,8 @@ export interface WorkPage {
   jobs: WorkJob[];
   /** How long all of them took, by category. */
   took: JobTime[];
+  /** There can be more: an older version of the agent did not say of each command whether it was in the background. */
+  jobs_unsaid: boolean;
   /** The latest ones, in the order of time. */
   acts: WorkAct[];
   total: number;
