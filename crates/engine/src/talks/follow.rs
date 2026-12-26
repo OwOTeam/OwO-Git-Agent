@@ -3,10 +3,11 @@
 //! and only reads what is new.
 
 use std::collections::HashMap;
-use std::fs::File;
+use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use owo_git_domain::diff::fingerprint;
 
@@ -44,8 +45,14 @@ struct Slot<R, T> {
 /// Whoever reads the file holds it.
 type Shared<R, T> = Arc<Mutex<Slot<R, T>>>;
 
+/// One file, and when somebody wanted to know about it last.
+struct File<R, T> {
+    slot: Shared<R, T>,
+    used: Instant,
+}
+
 /// What readers of the type `R` made of the files.
-pub(super) struct Kept<R, T>(Mutex<HashMap<PathBuf, Shared<R, T>>>);
+pub(super) struct Kept<R, T>(Mutex<HashMap<PathBuf, File<R, T>>>);
 
 impl<R, T> Default for Kept<R, T> {
     fn default() -> Self {
@@ -56,7 +63,12 @@ impl<R, T> Default for Kept<R, T> {
 impl<R: Clone, T: Clone> Kept<R, T> {
     /// Does not wait for somebody who is reading the file.
     pub fn known(&self, entry: &Entry) -> Option<T> {
-        let slot = lock(&self.0).get(&entry.path)?.clone();
+        let slot = {
+            let mut all = lock(&self.0);
+            let file = all.get_mut(&entry.path)?;
+            file.used = Instant::now();
+            file.slot.clone()
+        };
         let slot = slot.try_lock().ok()?;
         let is_same = slot.entry.as_ref() == Some(entry);
         slot.made.clone().filter(|_| is_same)
@@ -71,17 +83,7 @@ impl<R: Clone, T: Clone> Kept<R, T> {
         line: impl FnMut(&mut R, &str) -> bool,
         make: impl FnOnce(R) -> T,
     ) -> io::Result<T> {
-        let empty = || {
-            Arc::new(Mutex::new(Slot {
-                entry: None,
-                mark: None,
-                made: None,
-            }))
-        };
-        let slot = lock(&self.0)
-            .entry(entry.path.clone())
-            .or_insert_with(empty)
-            .clone();
+        let slot = self.slot(&entry.path);
         let mut slot = lock(&slot);
         if slot.entry.as_ref() == Some(entry)
             && let Some(made) = &slot.made
@@ -94,6 +96,31 @@ impl<R: Clone, T: Clone> Kept<R, T> {
         slot.made = way.whole.then(|| made.clone());
         slot.mark = way.mark;
         Ok(made)
+    }
+
+    fn slot(&self, path: &Path) -> Shared<R, T> {
+        let empty = || Slot {
+            entry: None,
+            mark: None,
+            made: None,
+        };
+        let now = Instant::now();
+        let mut all = lock(&self.0);
+        let file = all.entry(path.to_owned()).or_insert_with(|| File {
+            slot: Arc::new(Mutex::new(empty())),
+            used: now,
+        });
+        file.used = now;
+        file.slot.clone()
+    }
+
+    /// Whoever is reading one of them just now still gets to its end. Returns
+    /// how many files these were.
+    pub fn forget_unused(&self, after: Duration) -> usize {
+        let mut all = lock(&self.0);
+        let before = all.len();
+        all.retain(|_, file| file.used.elapsed() < after);
+        before - all.len()
     }
 
     /// Also what lies in the folder of the same name: the helpers.
@@ -169,16 +196,19 @@ pub(super) fn read_on<R: Clone>(
 }
 
 impl<R> Mark<R> {
-    fn fits(&self, file: &mut File) -> io::Result<bool> {
+    fn fits(&self, file: &mut fs::File) -> io::Result<bool> {
         Ok(file.metadata()?.len() >= self.at && before(file, self.at)? == self.before)
     }
 }
 
 /// Check sum of the last bytes in front of a place.
-fn before(file: &mut File, at: u64) -> io::Result<String> {
+fn before(file: &mut fs::File, at: u64) -> io::Result<String> {
     let start = at.saturating_sub(COMPARED);
     file.seek(SeekFrom::Start(start))?;
     let mut bytes = Vec::new();
     file.take(at - start).read_to_end(&mut bytes)?;
     Ok(fingerprint(&bytes))
 }
+
+#[cfg(test)]
+mod tests;

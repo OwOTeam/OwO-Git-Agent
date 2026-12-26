@@ -13,6 +13,7 @@ pub(super) mod tools;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::board::transcript::Said;
@@ -40,6 +41,10 @@ impl Logs {
     pub fn forget(&self, path: &Path) {
         self.claude.forget(path);
         self.codex.forget(path);
+    }
+
+    pub fn forget_unused(&self, after: Duration) -> usize {
+        self.claude.forget_unused(after) + self.codex.forget_unused(after)
     }
 
     fn known(&self, entry: &Entry) -> Option<Arc<Log>> {

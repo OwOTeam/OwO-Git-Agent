@@ -18,6 +18,7 @@ mod removal;
 mod said;
 mod tasks;
 mod transcript;
+mod unused;
 mod used;
 mod words;
 
@@ -26,7 +27,7 @@ use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use owo_git_domain::board::{Agent, Talk};
 use ruzstd::decoding::StreamingDecoder;
@@ -115,6 +116,8 @@ struct Known {
     whole: bool,
     /// `None` if nobody asked for anything.
     talk: Option<Arc<Talk>>,
+    /// When a project that it belongs to wanted it last, see [`unused`].
+    used: Instant,
 }
 
 /// All conversations, read once and again after a change.
@@ -264,9 +267,15 @@ impl Library {
     }
 
     fn remembered(&self, entry: &Entry, wanted: &[Place]) -> Option<Known> {
-        let known = self.lock().get(&entry.path).cloned()?;
-        let enough = known.whole || !may_belong(Some(&known.folder), wanted);
-        (known.entry == *entry && enough).then_some(known)
+        let mut all = self.lock();
+        let known = all.get_mut(&entry.path)?;
+        let is_wanted = may_belong(Some(&known.folder), wanted);
+        // Codex keeps the conversations of all projects in one place.
+        if is_wanted {
+            known.used = Instant::now();
+        }
+        let enough = known.whole || !is_wanted;
+        (known.entry == *entry && enough).then(|| known.clone())
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<PathBuf, Known>> {
@@ -319,6 +328,7 @@ impl Read {
                 entry,
                 folder,
                 talk,
+                used: Instant::now(),
             }),
             Err(error) => {
                 tracing::warn!(file = %entry.path.display(), %error, "conversation skipped");

@@ -18,6 +18,7 @@ mod dropped;
 mod fetching;
 mod following;
 mod forecast;
+mod forgetting;
 mod from_records;
 mod github;
 mod hooks;

@@ -36,11 +36,39 @@ impl LastSeen {
         all.insert(project.to_owned(), seen);
     }
 
+    /// Without this, the last picture would stay until somebody asks again. It
+    /// is of no use to anybody after a few seconds.
+    pub fn forget(&self, after: Duration) {
+        let after = after.min(FRESH);
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.retain(|_, seen| seen.at.elapsed() < after);
+    }
+
     /// Nothing if the user has taken back a permission since.
     pub fn get(&self, project: &str, allowed: &[Agent]) -> Option<Arc<Vec<Played>>> {
         let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let seen = all.get(project)?;
         let fits = seen.at.elapsed() < FRESH && seen.allowed == allowed;
         fits.then(|| seen.played.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_that_nobody_looks_at_goes() {
+        let seen = LastSeen::default();
+        let played = Arc::new(Vec::new());
+        seen.keep("shop", vec![Agent::Claude], &played);
+        // However long the others stay, this one is still needed for the card.
+        seen.forget(Duration::from_secs(86_400));
+        assert!(seen.get("shop", &[Agent::Claude]).is_some());
+        assert!(seen.get("shop", &[]).is_none());
+        assert_eq!(Arc::strong_count(&played), 2);
+        seen.forget(Duration::ZERO);
+        assert!(seen.get("shop", &[Agent::Claude]).is_none());
+        assert_eq!(Arc::strong_count(&played), 1);
     }
 }

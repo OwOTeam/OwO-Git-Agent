@@ -65,7 +65,8 @@ impl OneThread {
         match AbortOnDropHandle::new(work).await {
             Ok(result) => result,
             Err(error) => {
-                // The words of a panic can have a part of a conversation in them.
+                // The words of a panic can have a part of a conversation in them,
+                // so they do not go to the page.
                 let panicked = error.is_panic();
                 tracing::error!(panicked, "work on the thread for records was lost");
                 Err(EngineError::code("unexpected"))
