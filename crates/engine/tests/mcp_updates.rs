@@ -44,9 +44,9 @@ fn agree(update: &MarketUpdate, shown: &UpdateShown, list: &[(&str, &str)]) -> A
 /// Allows a tool for good, as an answer in "Ask AI" would.
 fn allow(market: &Market) {
     let path = market.home.path().join("mcp.json");
-    let mut list: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    list[0]["allowed"] = json!(["weather.now"]);
-    std::fs::write(&path, list.to_string()).unwrap();
+    let mut file: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    file["content"][0]["allowed"] = json!(["weather.now"]);
+    std::fs::write(&path, file.to_string()).unwrap();
 }
 
 #[tokio::test]
