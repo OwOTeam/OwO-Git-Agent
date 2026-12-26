@@ -3,7 +3,7 @@ import { check } from './checks';
 import { contexts, drawn, lendGraphics, makeSlower, SOFTWARE, still } from './graphics';
 import { showOffices } from './offices';
 import { back, desk, desks, needs, showDesks, workshop } from './workshop';
-import { expect, open, openView, test } from './world';
+import { expect, open, openView, test, type World } from './world';
 
 test.use({ launchOptions: SOFTWARE });
 
@@ -125,6 +125,74 @@ test.describe('with graphics', () => {
     expect(triangles).toBeLessThanOrEqual(150_000);
   });
 
+  test('a name without room is a mark, and unfolds for whoever points at it', async ({ page, world, ui }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await showOffices(page, world, 'en', 'solid', true);
+    await still(page);
+    expect(await covering(page)).toEqual([]);
+    const marks = page.locator('.plate[data-desk][data-small]:not([data-away])');
+    await expect(marks.first()).toBeVisible();
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/desks-solid-full-${ui}.png` });
+
+    // The one that is looked at stays the same, whatever becomes a mark meanwhile.
+    const one = page.locator(`[data-desk="${await marks.first().getAttribute('data-desk')}"]`);
+    const button = one.getByRole('button');
+    const widthOf = async () => (await one.boundingBox())!.width;
+    const small = await widthOf();
+    // Nothing is missing for a screen reader.
+    await expect(button).toHaveAccessibleName(/\w{4}/);
+    await expect(button).toHaveAccessibleDescription(/Working|Done|Failed|Your turn/);
+
+    await one.hover();
+    await expect.poll(widthOf).toBeGreaterThan(small * 3);
+    await still(page);
+    // It does not slip away under the mouse.
+    expect(await one.evaluate((plate) => plate.matches(':hover'))).toBe(true);
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/desks-solid-unfolded-${ui}.png` });
+    await page.mouse.move(2, 2);
+    await expect.poll(widthOf).toBe(small);
+
+    await button.focus();
+    await expect.poll(widthOf).toBeGreaterThan(small * 3);
+    await still(page);
+    const [plate, around] = [(await one.boundingBox())!, (await page.locator('.solid').boundingBox())!];
+    expect(plate.x).toBeGreaterThanOrEqual(around.x);
+    expect(plate.x + plate.width).toBeLessThanOrEqual(around.x + around.width);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  test('the focus is never lost or out of sight', async ({ page, world }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await showOffices(page, world);
+    await still(page);
+    // Whoever belongs to a team follows its sign.
+    const phones = page.getByRole('group', { name: 'Notepad for phones' });
+    await expect(phones.getByRole('button')).toHaveCount(4);
+    const sign = page.locator('[data-sign="area phones"]').getByRole('button');
+    await expect(sign).toHaveAccessibleDescription(/up close/);
+    await sign.focus();
+    await page.keyboard.press('Enter');
+    await expect(sign).toHaveAttribute('aria-pressed', 'true');
+    // The other areas are out of the picture now. With the focus, they come back.
+    const website = page.locator('[data-sign="area website"]');
+    await expect(website).toHaveAttribute('data-away', '');
+    await website.getByRole('button').focus();
+    await expect(website).not.toHaveAttribute('data-away', '');
+    await expect(sign).toHaveAttribute('aria-pressed', 'false');
+
+    // The door of a room is gone when its team has an area.
+    await page.locator('[data-sign="room archive"]').getByRole('button').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-sign="area archive"]').getByRole('button')).toBeFocused();
+
+    // The flat view comes by itself.
+    await office(page).focus();
+    await page.setViewportSize({ width: 700, height: 860 });
+    await expect(page.getByRole('status').filter({ hasText: '3D needs a wider window' })).toBeVisible();
+    await expect(page.locator('.desks__view')).toBeFocused();
+  });
+
   test('nothing is drawn as long as nothing moves', async ({ page, world }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await desks(page, world, 'en', 'solid');
@@ -222,8 +290,12 @@ test.describe('with graphics', () => {
     await expect(desk(page, 'Find what still has the old name')).toContainText('Not here yet');
   });
 
-  const teams = { one: desks, three: showOffices };
-  for (const name of ['one', 'three'] as const) {
+  const teams = {
+    one: desks,
+    three: showOffices,
+    four: (page: Page, world: World, language: 'zh-CN', view: 'solid') => showOffices(page, world, language, view, true),
+  };
+  for (const name of ['one', 'three', 'four'] as const) {
     for (const width of [860, 1360, 1920]) {
       for (const scheme of ['light', 'dark'] as const) {
         test(`the office fits, ${name}, ${scheme}, ${width}`, async ({ page, world, ui }) => {
@@ -242,6 +314,41 @@ test.describe('with graphics', () => {
       }
     }
   }
+});
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true });
+  test.beforeEach(({ page }) => lendGraphics(page));
+
+  test('the first tap shows a name, and the second opens its desk', async ({ page, world }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await showOffices(page, world);
+    await still(page);
+    const one = desk(page, 'Small screens');
+    const doing = one.locator('.plate__doing');
+    const card = page.getByRole('dialog', { name: 'Small screens' });
+    await expect(doing).toBeHidden();
+    await one.getByRole('button').tap();
+    await expect(doing).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await one.getByRole('button').tap();
+    await expect(card).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+
+    // The same on somebody in the picture. A tap on the floor folds the name again.
+    const box = (await office(page).boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width - 14, box.y + 12);
+    await expect(doing).toBeHidden();
+    await still(page);
+    const name = (await desk(page, 'Notepad for phones').boundingBox())!;
+    const figure = [name.x + name.width / 2, name.y + name.height + 30] as const;
+    await page.touchscreen.tap(...figure);
+    await expect(desk(page, 'Notepad for phones').locator('.plate__doing')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.touchscreen.tap(...figure);
+    await expect(page.getByRole('dialog', { name: 'Notepad for phones' })).toBeVisible();
+  });
 });
 
 test('without graphics it is flat, and says why', async ({ page, world }) => {
