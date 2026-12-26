@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use owo_git_domain::plan::Payer;
+use owo_git_domain::release::is_newer;
 use owo_git_domain::usage::{Paid, Tokens};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
@@ -16,6 +17,12 @@ use super::paid_by_login;
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(5);
 /// Names the question about what was used before, and its answer.
 const BEFORE: &str = "before";
+/// Since this version, a process can go on counting where another one ended.
+const GOES_ON_SINCE: &str = "2.1.277";
+
+/// What each model has used so far, and what that cost in billionths of a
+/// dollar, if anybody knows.
+type Totals = BTreeMap<String, (Tokens, Option<u64>)>;
 
 #[derive(Default)]
 pub struct Counter {
@@ -35,7 +42,10 @@ pub struct Counter {
     /// could end by itself. Ours are killed after each turn. One in a terminal
     /// ends by itself, and then every later turn begins with what was used
     /// until then. So this begins with that, too (`begins_at`).
-    counted: BTreeMap<String, (Tokens, u64)>,
+    counted: Totals,
+    /// The next totals may contain what was used before, and nobody has said
+    /// how much that was.
+    is_unsure: bool,
 }
 
 impl Counter {
@@ -66,7 +76,13 @@ impl Counter {
             }
             _ => {}
         }
-        if message["type"] != "system" || message["subtype"] != "init" || self.gateway {
+        if message["type"] != "system" || message["subtype"] != "init" {
+            return;
+        }
+        // An earlier version begins at zero, whatever it answers.
+        let version = message["claude_code_version"].as_str();
+        self.is_unsure &= !version.is_some_and(|version| is_newer(GOES_ON_SINCE, version));
+        if self.gateway {
             return;
         }
         (self.paid, self.login) = match message["apiKeySource"].as_str() {
@@ -104,230 +120,117 @@ impl Counter {
     pub async fn give_up(&mut self) -> Option<Event> {
         let model = self.answered.take()?;
         self.wait_for_login().await;
-        Some(Event::Used(Used {
-            model,
-            paid: self.payer(),
-            ..Used::default()
-        }))
+        Some(unknown(model, self.payer()))
     }
 
     /// Asks what the numbers of this process begin with. Nothing of that gets
     /// into the conversation. The numbers in the text of `/usage` are rounded,
     /// these are not. Tried with 2.1.358 on 2026-12-26.
-    pub fn question() -> Value {
+    pub fn question(&mut self) -> Value {
+        self.is_unsure = true;
         json!({ "type": "control_request", "request_id": BEFORE,
             "request": { "subtype": "get_usage", "skip_behaviors": true } })
     }
 
-    /// Whether the message is the answer. Versions that do not know the question
-    /// refuse it. They are from before 2.1.277, and begin at zero.
+    /// Whether the message is the answer. Without all of the numbers in it, it
+    /// is not known where this process begins.
     pub fn begins_at(&mut self, message: &Value) -> bool {
         let answer = &message["response"];
         if message["type"] != "control_response" || answer["request_id"] != BEFORE {
             return false;
         }
-        let models = &answer["response"]["session"]["model_usage"];
-        for (model, usage) in models.as_object().into_iter().flatten() {
-            let (tokens, dollars) = told(usage);
-            let cost = billionths(dollars);
-            self.counted.insert(model.clone(), (tokens, cost));
+        if let Some(counted) = totals(&answer["response"]["session"]["model_usage"]) {
+            (self.counted, self.is_unsure) = (counted, false);
         }
         true
     }
 
+    /// What the turn has used, by the `modelUsage` at its end.
     pub fn count(&mut self, models: &Value) -> Vec<Event> {
-        self.answered = None;
+        let answered = self.answered.take();
         let payer = self.payer();
-        let mut events = Vec::new();
-        for (model, usage) in models.as_object().into_iter().flatten() {
-            let (now, dollars) = told(usage);
-            let cost = billionths(dollars);
-            let before = self.counted.insert(model.clone(), (now, cost));
-            let (old, old_cost) = before.unwrap_or_default();
-            let tokens = now.since(&old).unwrap_or(now);
-            if tokens == Tokens::default() {
-                continue;
-            }
+        let now = totals(models).filter(|now| !now.is_empty());
+        let more = now.map(|now| self.more(now)).unwrap_or_default();
+        let used = more.into_iter().map(|(model, tokens, cost)| {
             // A cloud sends a bill of its own.
-            let provider = usage["provider"].as_str().unwrap_or("firstParty");
-            let paid = payer.filter(|_| provider == "firstParty");
-            let known = dollars.is_some() && usage["costBasis"] != "unknown";
-            events.push(Event::Used(Used {
-                model: model.clone(),
+            let provider = models[&model]["provider"].as_str();
+            let paid = payer.filter(|_| provider.is_none_or(|name| name == "firstParty"));
+            Event::Used(Used {
+                model,
                 tokens,
                 paid,
-                cost: (matches!(paid, Some(Paid::Key | Paid::Credits)) && known)
-                    .then(|| cost.saturating_sub(old_cost)),
+                cost: cost.filter(|_| matches!(paid, Some(Paid::Key | Paid::Credits))),
                 total: None,
-            }));
+            })
+        });
+        let mut events: Vec<Event> = used.collect();
+        // A model has worked, and nobody says how much that was.
+        if events.is_empty() {
+            events.extend(answered.map(|model| unknown(model, payer)));
         }
         events
     }
+
+    /// What was added since the last totals. Nothing if they may contain
+    /// something else: that must not be written down as if it were certain.
+    fn more(&mut self, now: Totals) -> Vec<(String, Tokens, Option<u64>)> {
+        let mut old = std::mem::replace(&mut self.counted, now.clone());
+        let is_gone = old.keys().any(|model| !now.contains_key(model));
+        if std::mem::take(&mut self.is_unsure) || is_gone {
+            tracing::warn!("what this turn has used is not known");
+            return Vec::new();
+        }
+        // They began anew, as after `/clear`: all models at once, and what they
+        // cost, too. A sum that is less than before does not contain it.
+        let is_less = |(model, (tokens, cost)): (&String, &(Tokens, Option<u64>))| {
+            let (sum, all) = &now[model];
+            sum.since(tokens).is_none() || all.zip(*cost).is_some_and(|(all, cost)| all < cost)
+        };
+        if old.iter().any(is_less) {
+            old.clear();
+        }
+        let more = now.into_iter().filter_map(|(model, (sum, all))| {
+            let (tokens, cost) = old
+                .get(&model)
+                .copied()
+                .unwrap_or((Tokens::default(), Some(0)));
+            let more = sum.since(&tokens)?;
+            let cost = all.zip(cost).and_then(|(all, cost)| all.checked_sub(cost));
+            (more != Tokens::default()).then_some((model, more, cost))
+        });
+        more.collect()
+    }
+}
+
+/// A model has worked, but not a single number is known.
+fn unknown(model: String, paid: Option<Paid>) -> Event {
+    Event::Used(Used {
+        model,
+        paid,
+        ..Used::default()
+    })
+}
+
+/// `None` if something is missing. As a zero, it would count as new later on.
+fn totals(models: &Value) -> Option<Totals> {
+    let models = models.as_object()?.iter();
+    let told = models.map(|(model, usage)| Some((model.clone(), told(usage)?)));
+    told.collect()
 }
 
 /// What a model has used so far, and what that cost. This is an estimate of
 /// Claude Code itself, which knows the size and kind of each request.
-fn told(usage: &Value) -> (Tokens, Option<f64>) {
-    let count = |name: &str| usage[name].as_u64().unwrap_or(0);
+fn told(usage: &Value) -> Option<(Tokens, Option<u64>)> {
     let tokens = Tokens {
-        input: count("inputTokens"),
-        cached: count("cacheReadInputTokens"),
-        cache_write: count("cacheCreationInputTokens"),
-        output: count("outputTokens"),
+        input: usage["inputTokens"].as_u64()?,
+        cached: usage["cacheReadInputTokens"].as_u64()?,
+        cache_write: usage["cacheCreationInputTokens"].as_u64()?,
+        output: usage["outputTokens"].as_u64()?,
     };
     let dollars = usage["costUSD"].as_f64().filter(|cost| *cost >= 0.0);
-    (tokens, dollars)
-}
-
-fn billionths(dollars: Option<f64>) -> u64 {
-    (dollars.unwrap_or_default() * 1e9).round() as u64
+    let dollars = dollars.filter(|_| usage["costBasis"] != "unknown");
+    Some((tokens, dollars.map(|cost| (cost * 1e9).round() as u64)))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn only_what_a_key_paid_has_a_cost() {
-        async fn used(source: &str, gateway: bool, more: Value) -> (Option<Paid>, Option<u64>) {
-            let mut counter = Counter {
-                gateway,
-                ..Counter::default()
-            };
-            let init = json!({ "type": "system", "subtype": "init", "apiKeySource": source });
-            counter.see_who_pays(&init).await;
-            let mut found = Vec::new();
-            for cost in [0.25, 0.75] {
-                let output = (cost * 100.0) as u64;
-                let mut usage = json!({ "outputTokens": output, "costUSD": cost });
-                for (name, value) in more.as_object().unwrap() {
-                    usage[name] = value.clone();
-                }
-                let result = json!({ "type": "result", "modelUsage": { "m": usage } });
-                counter.see_who_pays(&result).await;
-                found = counter.count(&result["modelUsage"]);
-            }
-            match &found[0] {
-                Event::Used(used) => (used.paid, used.cost),
-                _ => panic!("{found:?}"),
-            }
-        }
-        let key = "ANTHROPIC_API_KEY";
-        let cost = Some(500_000_000);
-        assert_eq!(used(key, false, json!({})).await, (Some(Paid::Key), cost));
-        let named = json!({ "provider": "firstParty", "costBasis": "list" });
-        assert_eq!(used(key, false, named).await, (Some(Paid::Key), cost));
-        let unknown = json!({ "costBasis": "unknown" });
-        assert_eq!(used(key, false, unknown).await, (Some(Paid::Key), None));
-        let cloud = json!({ "provider": "bedrock" });
-        assert_eq!(used(key, false, cloud).await, (None, None));
-        assert_eq!(used(key, true, json!({})).await, (None, None));
-        // Nobody can be asked here, and what is not known is not free.
-        assert_eq!(used("none", false, json!({})).await, (None, None));
-        assert_eq!(used("something new", false, json!({})).await, (None, None));
-    }
-
-    /// With a subscription, unless the message says something else.
-    async fn hear(counter: &mut Counter, message: Value) {
-        if message["subtype"] == "init" {
-            counter.paid = Some(Paid::Plan);
-        } else {
-            counter.see_who_pays(&message).await;
-        }
-    }
-
-    fn paid(events: &[Event]) -> Vec<Option<Paid>> {
-        let of = |event: &Event| match event {
-            Event::Used(used) => used.paid,
-            _ => panic!("{event:?}"),
-        };
-        events.iter().map(of).collect()
-    }
-
-    #[tokio::test]
-    async fn beyond_the_subscription_credits_pay() {
-        let mut counter = Counter {
-            payer: Payer::new(Some(false)),
-            ..Counter::default()
-        };
-        let limits = |beyond: bool| json!({ "type": "rate_limit_event", "rate_limit_info": { "status": "allowed", "isUsingOverage": beyond } });
-        hear(&mut counter, json!({ "subtype": "init" })).await;
-        let used = |output: u64| json!({ "m": { "outputTokens": output, "costUSD": 0.1 } });
-        assert_eq!(paid(&counter.count(&used(1))), [Some(Paid::Plan)]);
-        // It began and ended within one turn.
-        hear(&mut counter, limits(true)).await;
-        hear(&mut counter, limits(false)).await;
-        assert_eq!(paid(&counter.count(&used(2))), [None]);
-        assert_eq!(paid(&counter.count(&used(3))), [Some(Paid::Plan)]);
-        // It goes on, although nobody says it again.
-        hear(&mut counter, limits(true)).await;
-        assert_eq!(paid(&counter.count(&used(4))), [None]);
-        let after = counter.count(&json!({ "m": { "outputTokens": 5, "costUSD": 0.35 } }));
-        assert_eq!(paid(&after), [Some(Paid::Credits)]);
-        let Event::Used(used) = &after[0] else {
-            panic!("{after:?}");
-        };
-        assert_eq!(used.cost, Some(250_000_000));
-    }
-
-    #[test]
-    fn what_was_used_in_a_terminal_belongs_to_no_turn() {
-        let used = |input: u64, cost: f64| json!({ "inputTokens": input, "outputTokens": 1, "costUSD": cost });
-        let answer = json!({ "type": "control_response", "response": {
-            "subtype": "success", "request_id": "before", "response": { "session": {
-                "total_cost_usd": 0.1, "model_usage": { "m": used(50_000, 0.1) } } } } });
-        // Every turn is a process of its own, and each of them begins there.
-        for _ in 0..2 {
-            let mut counter = Counter {
-                paid: Some(Paid::Key),
-                ..Counter::default()
-            };
-            assert!(counter.begins_at(&answer));
-            let mut now = used(60_000, 0.12);
-            now["outputTokens"] = json!(4);
-            // A helper with a model of its own did not work in the terminal.
-            let events = counter.count(&json!({ "m": now, "other": used(7, 0.01) }));
-            let found = events.iter().map(|event| match event {
-                Event::Used(used) => (used.tokens.input, used.tokens.output, used.cost),
-                _ => panic!("{event:?}"),
-            });
-            let expected = [(10_000, 3, Some(20_000_000)), (7, 1, Some(10_000_000))];
-            assert_eq!(found.collect::<Vec<_>>(), expected);
-        }
-        // An earlier version does not know the question, and begins at zero.
-        let mut counter = Counter::default();
-        let refused = json!({ "type": "control_response", "response": {
-            "subtype": "error", "request_id": "before", "error": "Unsupported control request subtype: get_usage" } });
-        assert!(counter.begins_at(&refused));
-        let events = counter.count(&json!({ "m": used(10_000, 0.02) }));
-        assert!(matches!(&events[..], [Event::Used(used)] if used.tokens.input == 10_000));
-        // The answer to a stop is another one.
-        let stop = json!({ "type": "control_response", "response": { "request_id": "stop" } });
-        assert!(!counter.begins_at(&stop));
-    }
-
-    #[tokio::test]
-    async fn a_turn_that_breaks_off_was_not_free() {
-        let mut counter = Counter::default();
-        let says = |model: &str| json!({ "type": "assistant", "message": { "model": model } });
-        counter.paid = Some(Paid::Key);
-        assert_eq!(counter.give_up().await, None);
-        // Claude Code reports its own errors like this.
-        hear(&mut counter, says("<synthetic>")).await;
-        assert_eq!(counter.give_up().await, None);
-        hear(&mut counter, says("claude-test")).await;
-        let Some(Event::Used(used)) = counter.give_up().await else {
-            panic!("nothing");
-        };
-        assert_eq!((used.model.as_str(), used.cost), ("claude-test", None));
-        assert_eq!(
-            (used.paid, used.tokens),
-            (Some(Paid::Key), Tokens::default())
-        );
-        // Once is enough, and a turn with its numbers needs none.
-        assert_eq!(counter.give_up().await, None);
-        hear(&mut counter, says("claude-test")).await;
-        counter.count(&json!({ "claude-test": { "outputTokens": 1 } }));
-        assert_eq!(counter.give_up().await, None);
-    }
-}
+mod tests;

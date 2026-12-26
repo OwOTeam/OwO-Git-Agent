@@ -88,7 +88,8 @@ fn counts_each_turn_once() {
     let mut run = Run::default();
     let result = |input: u64| {
         json!({ "type": "result", "subtype": "success", "is_error": false,
-            "modelUsage": { "m": { "inputTokens": input, "outputTokens": 1 } } })
+            "modelUsage": { "m": { "inputTokens": input, "outputTokens": 1,
+                "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0 } } })
     };
     let input = |events: &[Event]| match &events[0] {
         Event::Used(used) => used.tokens.input,
@@ -122,4 +123,19 @@ fn tells_a_stop_from_a_failure() {
         run.read(&retry(3, Value::Null)),
         [Event::Ended(End::failed("agent_unreachable", ""))]
     );
+}
+
+#[tokio::test]
+async fn a_turn_that_fails_without_numbers_was_not_free() {
+    let mut run = Run::default();
+    let said = json!({ "type": "assistant", "message": { "model": "claude-test", "content": [] } });
+    run.counter.see_who_pays(&said).await;
+    run.read(&said);
+    let failed = json!({ "type": "result", "subtype": "error_during_execution", "is_error": true });
+    let events = run.read(&failed);
+    let [Event::Used(used), Event::Ended(End::Failed { .. })] = &events[..] else {
+        panic!("{events:?}");
+    };
+    assert_eq!((&*used.model, used.cost), ("claude-test", None));
+    assert_eq!(used.tokens, Default::default());
 }

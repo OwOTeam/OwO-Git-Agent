@@ -64,7 +64,7 @@ impl Run {
         let mut patience = Box::pin(tokio::time::sleep(BEFORE_TIMEOUT));
         if self.is_asking {
             // If it fails, the process has ended, and `next` says why.
-            let _ = talking.send(&Counter::question()).await;
+            let _ = talking.send(&self.counter.question()).await;
         }
         loop {
             tokio::select! {
