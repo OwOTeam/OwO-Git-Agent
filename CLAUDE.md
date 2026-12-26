@@ -72,7 +72,7 @@ desktop/scripts/test.sh     # 测试自己的窗口，不会弹出来（Linux）
 
 用开发服务器时，先运行 `owo-git-agent link`，把链接里的 `7421` 换成 `5421`。
 
-`check.sh` 也为 Windows 和 macOS 做编译检查，但不能在本机运行它们；实际运行由 `.github/workflows/ci.yml` 负责，macOS 只在手动时跑（`-f only=macos-15`），因为先不提供它的安装包。远程的浏览器测试分成 4 份同时跑（`--shard`）；哪一份超过 20 分钟，就再多分一份。
+`check.sh` 也为 Windows 和 macOS 做编译检查，但不能在本机运行它们；实际运行由 `.github/workflows/ci.yml` 负责，macOS 只在手动时跑（`-f only=macos-15`），因为先不提供它的安装包。远程的浏览器测试分成 5 份同时跑（`--shard`）；哪一份超过 20 分钟，就再多分一份。
 
 ## 注意事项（都踩过）
 
