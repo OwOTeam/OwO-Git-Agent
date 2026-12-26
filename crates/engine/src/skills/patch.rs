@@ -1,4 +1,5 @@
-//! Changes a JSON text and touches only what is another value afterwards. The
+//! Changes the settings of an agent as text, and touches only what is another
+//! value afterwards. The
 //! rest stays letter by letter: lists in one line, empty lines, a key that is
 //! there twice, and the way a number is written.
 
@@ -8,7 +9,7 @@ use serde_json::{Map, Value};
 
 /// `text` with `new` as its content. `None` if the result would say something
 /// else than `new`, or if `text` holds no object.
-pub(super) fn patched(text: &str, new: &Map<String, Value>) -> Option<String> {
+pub(crate) fn patched(text: &str, new: &Map<String, Value>) -> Option<String> {
     let text = match text.trim().is_empty() {
         true => "{}\n",
         false => text,

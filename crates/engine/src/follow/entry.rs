@@ -2,8 +2,6 @@
 //! the same for each event. The file belongs to the user. Whatever else is in
 //! it stays letter by letter, and a file that is not understood is not written.
 
-mod text;
-
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::Agent;
@@ -12,8 +10,7 @@ use serde_json::{Map, Value, json};
 use toml_edit::DocumentMut;
 
 use crate::error::{EngineError, Result};
-use crate::skills::{read, rewrite, unreadable};
-use text::patched;
+use crate::skills::{patched, read, rewrite, unreadable};
 
 /// `owo-git-agent agent-step claude`. It is in the settings of users, and Codex
 /// asks again when a single letter is different. So this never changes, nor

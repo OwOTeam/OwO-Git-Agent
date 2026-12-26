@@ -105,7 +105,7 @@ Git 和服务：
 - 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`、`e2e/hub.ts`）。推送到 github.com 的测试用 `hosted()`，它让一个本地脚本代替 SSH；不要让测试连真的 GitHub。用到替身的测试必须取 `outside`，否则它不启动。
 - 只跑某个浏览器测试时写完整文件名，例如 `e2e/hub.spec.ts`：`hub` 会匹配到文件夹名里的 `github`。
 - Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。唯一会删除它们的是 `talks/removal.rs`：只删看板垃圾桶里、用户看过清单并确认的（ADR-0034），不要加别的入口。判断一句话是不是用户说的，只用 `talks/words.rs`。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
-- 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch.rs`）。
+- 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch/write.rs`）。JSON 不要解析后整份写回，用 `skills/patch.rs` 的 `patched`，它只改原文里的那一处。
 - 终端的输入输出、和模型的对话都不写日志。
 - “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。
 - 外部智能体的暂停存在 `outside-agents.json`，不要并进设置：设置是整份保存的，旧窗口会把它改回去。它们报的名字先过 `domain/visits.rs` 的 `Visitor`，不要直接显示；清单只记做了什么，不记参数和回答。

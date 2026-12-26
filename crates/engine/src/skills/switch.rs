@@ -1,19 +1,19 @@
-//! Turns skills on and off in the settings files of the agents.
-//!
-//! These files belong to the user. Only the one entry is changed, everything
-//! else keeps its order, and a file that cannot be read is left alone.
+//! What the settings files of the agents say about skills: on or off.
+
+mod write;
 
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use serde_json::{Map, Value, json};
-use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
+use serde_json::{Map, Value};
+use toml_edit::{DocumentMut, Item, Table};
 
 use super::SkillPlace;
 use super::agents::{Agent, Switch};
-use super::settings_file::{read, rewrite, unreadable};
-use crate::error::{EngineError, Result};
+use super::settings_file::{read, unreadable};
+use crate::error::Result;
 use crate::true_path::real;
+pub(super) use write::write;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SkillState {
@@ -40,6 +40,8 @@ enum Target {
     Path(PathBuf),
 }
 
+/// Where Claude Code keeps the modes.
+const OVERRIDES: &str = "skillOverrides";
 const OFF: &str = "off";
 const ON: &str = "on";
 
@@ -70,7 +72,7 @@ impl Settings {
                 files.push((home.join(user), SkillPlace::User));
                 for (file, place) in files {
                     let content = read_json(&file)?;
-                    let overrides = content.get("skillOverrides").and_then(Value::as_object);
+                    let overrides = content.get(OVERRIDES).and_then(Value::as_object);
                     for (name, mode) in overrides.into_iter().flatten() {
                         add(name, mode.as_str().unwrap_or_default(), place);
                     }
@@ -168,107 +170,6 @@ fn same_skill(setting: &Path, folder: &Path) -> bool {
     setting == folder || real(setting) == real(folder)
 }
 
-pub(super) fn write(
-    agent: &Agent,
-    home: &Path,
-    project: Option<&Path>,
-    name: &str,
-    folder: &Path,
-    enabled: bool,
-) -> Result<()> {
-    match (agent.switch, project) {
-        (Switch::Overrides { user, .. }, None) => edit_json(&home.join(user), |content| {
-            set_override(content, name, (!enabled).then_some(OFF))
-        }),
-        (
-            Switch::Overrides {
-                user,
-                project: files,
-            },
-            Some(project),
-        ) => {
-            // Without an own entry, the other files decide. Only if they turn
-            // the skill off does the personal file have to say "on".
-            let mut others = vec![project.join(files[1]), home.join(user)];
-            let mut inherited = None;
-            for file in others.drain(..) {
-                let content = read_json(&file)?;
-                let mode = content.get("skillOverrides").and_then(|map| map.get(name));
-                inherited = inherited.or(mode.and_then(Value::as_str).map(str::to_owned));
-            }
-            let off_elsewhere = inherited.as_deref() == Some(OFF);
-            let mode = match (enabled, off_elsewhere) {
-                (true, false) => None,
-                (true, true) => Some(ON),
-                (false, _) => Some(OFF),
-            };
-            edit_json(&project.join(files[0]), |content| {
-                set_override(content, name, mode)
-            })
-        }
-        (
-            Switch::JsonList {
-                keys,
-                user,
-                project: own,
-            },
-            _,
-        ) => {
-            let file = match project {
-                Some(project) => project.join(own),
-                None => home.join(user),
-            };
-            edit_json(&file, |content| set_listed(content, keys, name, !enabled))
-        }
-        (Switch::CodexConfig { user }, None) => edit_toml(&home.join(user), |content| {
-            set_codex(content, name, folder, enabled)
-        }),
-        (Switch::TomlList { user }, None) => {
-            edit_toml(&home.join(user), |content| set_grok(content, name, enabled))
-        }
-        (Switch::CodexConfig { .. } | Switch::TomlList { .. } | Switch::None, _) => {
-            Err(EngineError::new("skill_no_switch", agent.name))
-        }
-    }
-}
-
-/// `None` if the value has another shape than expected.
-fn set_override(content: &mut Map<String, Value>, name: &str, mode: Option<&str>) -> Option<()> {
-    let overrides = content
-        .entry("skillOverrides")
-        .or_insert_with(|| json!({}))
-        .as_object_mut()?;
-    match mode {
-        Some(mode) => overrides.insert(name.to_owned(), json!(mode)),
-        None => overrides.shift_remove(name),
-    };
-    if overrides.is_empty() {
-        content.shift_remove("skillOverrides");
-    }
-    Some(())
-}
-
-fn set_listed(
-    content: &mut Map<String, Value>,
-    keys: &[&str],
-    name: &str,
-    listed: bool,
-) -> Option<()> {
-    let (last, parents) = keys.split_last()?;
-    let mut place = content;
-    for key in parents {
-        let next = place.entry(*key).or_insert_with(|| json!({}));
-        place = next.as_object_mut()?;
-    }
-    let list = place.entry(*last).or_insert_with(|| json!([]));
-    let list = list.as_array_mut()?;
-    list.retain(|known| known.as_str() != Some(name));
-    if listed {
-        list.push(json!(name));
-    }
-    Some(())
-}
-
 fn codex_tables(content: &DocumentMut) -> Vec<&Table> {
     let config = content
         .get("skills")
@@ -279,82 +180,18 @@ fn codex_tables(content: &DocumentMut) -> Vec<&Table> {
         .unwrap_or_default()
 }
 
-fn set_codex(content: &mut DocumentMut, name: &str, folder: &Path, enabled: bool) -> Option<()> {
-    let skills = content.entry("skills").or_insert_with(|| {
-        let mut table = Table::new();
-        // Otherwise an empty `[skills]` would be written above the list.
-        table.set_implicit(true);
-        Item::Table(table)
-    });
-    let config = skills
-        .as_table_mut()?
-        .entry("config")
-        .or_insert_with(|| Item::ArrayOfTables(ArrayOfTables::new()))
-        .as_array_of_tables_mut()?;
-    config.retain(|table| {
-        let text = |key| table.get(key).and_then(Item::as_str);
-        let named = text("name") == Some(name);
-        let placed = text("path").is_some_and(|path| same_skill(Path::new(path), folder));
-        !named && !placed
-    });
-    if !enabled {
-        let mut table = Table::new();
-        table.insert("name", value(name));
-        table.insert("enabled", value(false));
-        config.push(table);
-    }
-    Some(())
-}
-
-fn set_grok(content: &mut DocumentMut, name: &str, enabled: bool) -> Option<()> {
-    let list = content
-        .entry("skills")
-        .or_insert_with(|| Item::Table(Table::new()))
-        .as_table_mut()?
-        .entry("disabled")
-        .or_insert_with(|| value(Array::new()))
-        .as_array_mut()?;
-    list.retain(|known| known.as_str() != Some(name));
-    if !enabled {
-        list.push(name);
-    }
-    Some(())
-}
-
 fn read_json(path: &Path) -> Result<Map<String, Value>> {
-    json_in(path, &read(path)?.unwrap_or_default())
+    json_in(&read(path)?.unwrap_or_default()).ok_or_else(|| unreadable(path))
 }
 
-fn json_in(path: &Path, text: &str) -> Result<Map<String, Value>> {
+fn json_in(text: &str) -> Option<Map<String, Value>> {
     if text.trim().is_empty() {
-        return Ok(Map::new());
+        return Some(Map::new());
     }
-    serde_json::from_str(text).map_err(|_| unreadable(path))
+    serde_json::from_str(text).ok()
 }
 
 fn read_toml(path: &Path) -> Result<DocumentMut> {
     let text = read(path)?.unwrap_or_default();
     text.parse().map_err(|_| unreadable(path))
-}
-
-fn edit_json(path: &Path, edit: impl Fn(&mut Map<String, Value>) -> Option<()>) -> Result<()> {
-    rewrite(path, |text| {
-        let mut content = json_in(path, text)?;
-        let before = content.clone();
-        edit(&mut content).ok_or_else(|| unreadable(path))?;
-        if content == before {
-            return Ok(None);
-        }
-        let text = serde_json::to_string_pretty(&content).map_err(|_| unreadable(path))?;
-        Ok(Some(text + "\n"))
-    })
-}
-
-fn edit_toml(path: &Path, edit: impl Fn(&mut DocumentMut) -> Option<()>) -> Result<()> {
-    rewrite(path, |before| {
-        let mut content: DocumentMut = before.parse().map_err(|_| unreadable(path))?;
-        edit(&mut content).ok_or_else(|| unreadable(path))?;
-        let text = content.to_string();
-        Ok((text != before).then_some(text))
-    })
 }
