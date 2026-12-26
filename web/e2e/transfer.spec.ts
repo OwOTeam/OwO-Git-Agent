@@ -17,6 +17,12 @@ test('a push is watched, made small and told at the end', async ({ page, world, 
   commitLarge(repo, 'video.bin', 6 * MEGABYTE);
   await open(page, world, [repo]);
   await sync(page, ui, 'Push');
+  // Nothing goes on before the user has answered, so nobody asks how far it is.
+  await expect(page.getByRole('dialog')).toBeVisible();
+  let asked = 0;
+  page.on('request', (request) => (asked += request.url().endsWith('/transfers') ? 1 : 0));
+  await page.waitForTimeout(2_000);
+  expect(asked).toBeLessThan(3);
   await agree(page, 'Push');
   await expect(card(page)).toContainText('Uploading');
   await expect(card(page)).toContainText(/\d MB uploaded/);
@@ -99,7 +105,7 @@ test('two projects at once share one card', async ({ page, world, ui }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(card(page)).toBeHidden();
   await agree(page, 'Push');
-  await expect(card(page)).toContainText('2 projects are under way');
+  await expect(card(page)).toContainText('2 transfers are under way');
   await expect(message(page, 'Pushed shop')).toBeVisible({ timeout: 20_000 });
   await expect(message(page, 'Pushed website')).toBeVisible({ timeout: 20_000 });
 });

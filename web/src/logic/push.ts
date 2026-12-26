@@ -58,7 +58,7 @@ export function usePushOf() {
     }
   };
   return async (project: Project, options: Options = {}): Promise<Carried | false> => {
-    const { result, last } = await watched(project, () => carry(project, options), options);
+    const { result, last } = await watched(project, 'push', () => carry(project, options), options);
     return result && { last };
   };
 }

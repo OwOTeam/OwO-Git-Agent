@@ -27,13 +27,14 @@ export function useSyncButtons(project: Project, { data, busy, run }: Actions): 
   const { t } = useI18n();
   const words = useTransferWords();
   const { current, look, open } = useTransfers();
-  const going = current.findLast((one) => one.project === project.id);
   const button = (kind: TransferKind, count = 0): SyncButton => {
     const name = t(`sync.${kind}`);
-    if (going?.kind !== kind) {
+    // Two of them can go on at once, for example if all projects are being fetched.
+    const going = current.findLast((one) => one.project === project.id && one.kind === kind);
+    if (!going) {
       return { label: count ? `${name} ${count}` : name, busy: busy === kind, onClick: run[kind] };
     }
-    const amount = look(project.id) === 'small' ? words.amount(going) : null;
+    const amount = look(going) === 'small' ? words.amount(going) : null;
     const title = [name, amount, t('transfer.show')].filter(Boolean).join(' · ');
     return {
       label: amount ?? name,
@@ -41,7 +42,7 @@ export function useSyncButtons(project: Project, { data, busy, run }: Actions): 
       ring: reached(going),
       title,
       going: '',
-      onClick: () => open(project.id),
+      onClick: () => open(going),
     };
   };
   return { fetch: button('fetch'), pull: button('pull', data?.behind), push: button('push', data?.ahead) };

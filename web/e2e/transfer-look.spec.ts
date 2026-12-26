@@ -75,7 +75,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // Several at once: a list, and one of them in detail.
     state.fresh();
     await state.show({}, { kind: 'fetch', step: 'downloading', load: null, bytes: 8_400_000, speed: 640_000, running: 13, silent: 45 });
-    await expect(card(page)).toContainText('2 projects are under way');
+    await expect(card(page)).toContainText('2 transfers are under way');
     // The last speed is no news if nothing comes.
     const website = card(page).getByRole('button', { name: /^website/ });
     await expect(website).toContainText('8.4 MB');
@@ -84,12 +84,36 @@ for (const scheme of ['light', 'dark'] as const) {
     await website.click();
     await expect(card(page)).toContainText('No data for 45 sec');
     await expect(card(page)).toContainText('8.4 MB downloaded');
-    await card(page).getByRole('button', { name: 'Show all projects' }).click();
+    await card(page).getByRole('button', { name: 'Show all' }).click();
     await expect(card(page).getByRole('button', { name: /^shop/ })).toBeVisible();
+
+    // Two in one project: each has its own details, its own button, and can be stopped by itself.
+    state.fresh();
+    const fetching = { kind: 'fetch', step: 'waiting', load: null, bytes: null, speed: null, done: null, total: null } as const;
+    await state.show({}, { ...fetching, project: state.projects[0] });
+    await expect(card(page)).toContainText('2 transfers are under way');
+    await expect(card(page).getByRole('button', { name: /^shop\s*Push · Uploading/ })).toBeVisible();
+    await look('twice');
+    await card(page).getByRole('button', { name: /^shop\s*Fetch · / }).click();
+    await expect(card(page)).toContainText('Waiting for another operation');
+    const stopped = page.waitForRequest('**/api/v1/transfers/*/stop');
+    await page.route('**/api/v1/transfers/*/stop', (route) => route.fulfill({ status: 204 }));
+    await card(page).getByRole('button', { name: 'Stop', exact: true }).click();
+    expect((await stopped).url()).toContain(`/transfers/${state.idOf(1)}/stop`);
+    await card(page).getByRole('button', { name: 'Shrink into the button' }).click();
+    await expect(card(page)).toContainText('45 MB uploaded');
+
+    // A check of the project may be silent for minutes. Nobody blames the network for it.
+    state.fresh();
+    await state.show({ step: 'hook', bytes: null, speed: null, done: null, total: null, silent: 45, running: 46 });
+    await expect(card(page)).toContainText('Running the checks before the push');
+    await expect(card(page)).toContainText('They can take a few minutes');
+    await expect(page.locator('.transfer')).not.toHaveClass(/late/);
+    await look('hook');
 
     // How it ended is said once, also after the page was opened again.
     state.fresh();
-    const lost = { outcome: 'failed', ago: 1, error: 'git_network', detail: 'fatal: the remote end hung up unexpectedly' } as const;
+    const lost = { outcome: 'failed', ago: 1, error: 'git_network', detail: 'fatal: the remote end hung up unexpectedly', bytes: 45_000_000, updated: 0 } as const;
     await state.show({ end: lost, running: 24 });
     const failed = page.getByRole('alert').filter({ hasText: 'The push failed: the connection was lost' });
     await expect(failed).toContainText('45 MB uploaded');
@@ -101,9 +125,18 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(failed).toBeHidden();
 
     state.fresh();
-    await state.show({ end: { outcome: 'done', ago: 1, error: null, detail: '' }, bytes: 118_000_000, running: 58 });
+    await state.show({ end: { outcome: 'done', ago: 1, error: null, detail: '', bytes: null, updated: 0 }, bytes: 118_000_000, running: 58 });
     await expect(page.getByRole('status').filter({ hasText: 'Pushed shop' })).toContainText('3 commits · 118 MB · took 58 sec');
     await look('done');
+
+    // What came from the first remote stays, and only the second one starts again.
+    state.fresh();
+    const second = { ...lost, bytes: 8_400_000, updated: 1 };
+    await state.show({ kind: 'fetch', load: null, bytes: 28_400_000, end: second });
+    const half = page.getByRole('alert').filter({ hasText: 'The fetch failed: the connection was lost' });
+    await expect(half).toContainText('8.4 MB downloaded');
+    await expect(half).toContainText('1 remote was fetched completely. Nothing else has changed.');
+    await look('second');
   });
 }
 

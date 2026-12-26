@@ -38,7 +38,7 @@ interface Looks {
 export function useWithCard(notices: Notice[], draw: (notice: Notice) => ReactNode, looks: Looks): ReactNode[] {
   const { current, look } = useTransfers();
   const inWindow = useTopWindow() !== null;
-  const shown = inWindow ? [] : current.filter((one) => !look(one.project));
+  const shown = inWindow ? [] : current.filter((one) => !look(one));
   const place = useRef<number | null>(null);
   if (!shown.length) place.current = null;
   else place.current ??= notices.at(-1)?.id ?? 0;
@@ -63,11 +63,11 @@ function TransferCard({ shown, className, picture }: Looks & { shown: Transfer[]
   }, [called, takeCall]);
 
   const several = shown.length > 1;
-  const one = several ? shown.find(({ project }) => project === chosen) : shown[0];
+  const one = several ? shown.find(({ id }) => id === chosen) : shown[0];
   const late = one ? isLate(one) : false;
   const put = (look: 'small' | 'closed') => {
     const inside = box.current?.contains(document.activeElement);
-    setLook((one ? [one] : shown).map(({ project }) => project), look);
+    setLook(one ? [one] : shown, look);
     // The card is gone, and the button is what shows it now.
     if (inside) document.querySelector<HTMLElement>('[data-going]')?.focus();
   };
@@ -153,18 +153,21 @@ function Details({ one }: { one: Transfer }) {
   );
 }
 
-function Several({ shown, onChoose }: { shown: Transfer[]; onChoose: (project: string) => void }) {
+function Several({ shown, onChoose }: { shown: Transfer[]; onChoose: (id: number) => void }) {
+  const { t } = useI18n();
   const { nameOf } = useTransfers();
   const words = useTransferWords();
+  /** Two of one project look the same without that. */
+  const twice = (one: Transfer) => shown.filter(({ project }) => project === one.project).length > 1;
   return (
     <ul className="transfer__list">
       {shown.map((one) => (
         <li key={one.id}>
-          <button type="button" onClick={() => onChoose(one.project)}>
+          <button type="button" onClick={() => onChoose(one.id)}>
             <Ring {...reached(one)} />
             <span>
               <b>{nameOf(one.project)}</b>
-              <small>{words.title(one)}</small>
+              <small>{twice(one) ? `${t(`sync.${one.kind}`)} · ${words.title(one)}` : words.title(one)}</small>
             </span>
             <small className="transfer__amount">
               {words.figures(one).map((line) => (

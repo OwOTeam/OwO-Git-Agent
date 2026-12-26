@@ -9,9 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 import { api, ApiError, toApiError } from '../api/client';
-import type { Transfer } from '../api/transfers';
+import type { Transfer, TransferKind } from '../api/transfers';
 import type { Project, Summary } from '../api/types';
-import { isRunning, isWorthShowing } from '../lib/transfers';
+import { isRunning, isWorthShowing, sortOf } from '../lib/transfers';
+import { sameContent } from '../lib/useResource';
 import { useShell } from './shell';
 import { useTransferWords } from './transferWords';
 
@@ -26,21 +27,28 @@ type Look = 'small' | 'closed';
 interface Transfers {
   /** What goes on long enough to be shown, also if another window has started it. */
   current: Transfer[];
-  look: (project: string) => Look | undefined;
-  setLook: (projects: string[], look: Look | undefined) => void;
-  /** The project whose details are shown while there are several. */
-  chosen: string | null;
-  choose: (project: string | null) => void;
+  look: (one: Transfer) => Look | undefined;
+  setLook: (ones: Transfer[], look: Look | undefined) => void;
+  /** The one whose details are shown while there are several. */
+  chosen: number | null;
+  choose: (id: number | null) => void;
   /** Changes whenever somebody opens the card with a button. */
   called: number;
   /** True once after that. */
   takeCall: () => boolean;
-  open: (project: string) => void;
+  open: (one: Transfer) => void;
   nameOf: (project: string) => string;
   stop: (transfer: Transfer) => Promise<void>;
   /** Watches while something is under way. Whoever waits for it says how it ended. */
-  watch: <T>(project: string, work: () => Promise<T>) => Promise<{ result?: T; error?: unknown; last?: Transfer }>;
+  watch: <T>(
+    project: string,
+    kind: TransferKind,
+    work: () => Promise<T>,
+  ) => Promise<{ result?: T; error?: unknown; last?: Transfer }>;
 }
+
+const without = (looks: ReadonlyMap<string, Look>, sorts: string[]) =>
+  sorts.some((sort) => looks.has(sort)) ? new Map([...looks].filter(([sort]) => !sorts.includes(sort))) : looks;
 
 const Context = createContext<Transfers | null>(null);
 
@@ -76,11 +84,12 @@ interface Props {
 
 /** Asks how far everything is, but only while something is under way. */
 export function TransfersProvider({ projects, summaries, children }: Props) {
-  const { notify, fail } = useShell();
+  const { notify, fail, question } = useShell();
   const words = useTransferWords();
   const [all, setAll] = useState<Transfer[]>([]);
+  /** By `sortOf`. */
   const [looks, setLooks] = useState<ReadonlyMap<string, Look>>(new Map());
-  const [chosen, choose] = useState<string | null>(null);
+  const [chosen, choose] = useState<number | null>(null);
   const [called, setCalled] = useState(0);
   const call = useRef(false);
   const takeCall = useCallback(() => {
@@ -106,17 +115,18 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
       known.current.add(one.id);
       // A new operation is shown again, but not the second half of one that was just made small.
       if (first && isRunning(one) && (one.rehearsal || one.kind === 'fetch')) {
-        setLooks((old) => (old.has(one.project) ? new Map([...old].filter(([id]) => id !== one.project)) : old));
+        setLooks((old) => without(old, [sortOf(one)]));
       }
       if (!one.end || one.rehearsal || told.includes(one.id)) continue;
       told.push(one.id);
-      if (mine.current.has(one.project)) continue;
+      if (mine.current.has(sortOf(one))) continue;
       const { notify: say, words: word, nameOf: name } = latest.current;
       const said = word.result(one, name(one.project));
       if (said) say(said);
     }
     if (told.length > before) writeTold(told.slice(-REMEMBERED));
-    setAll(fresh);
+    // Everything on the page that shows a button would be drawn again.
+    setAll((old) => (sameContent(old, fresh) ? old : fresh));
     return fresh;
   }, []);
 
@@ -128,7 +138,8 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
     if (ready) load().catch(() => undefined);
   }, [ready, load, elsewhere, summaries]);
 
-  const going = own > 0 || all.some(isRunning);
+  // As long as the user has not answered, nothing of ours is under way.
+  const going = all.some(isRunning) || (own > 0 && question === null);
   useEffect(() => {
     if (!going) return;
     let over = false;
@@ -146,24 +157,25 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
   }, [going, load]);
 
   const watch = useCallback<Transfers['watch']>(
-    async (project, work) => {
+    async (project, kind, work) => {
+      const sort = sortOf({ project, kind });
       const add = (by: number) => {
-        const count = (mine.current.get(project) ?? 0) + by;
-        if (count > 0) mine.current.set(project, count);
-        else mine.current.delete(project);
+        const count = (mine.current.get(sort) ?? 0) + by;
+        if (count > 0) mine.current.set(sort, count);
+        else mine.current.delete(sort);
         setOwn((old) => old + by);
       };
       const before = new Set(known.current);
       add(1);
       // It was asked for just now, so it is shown again.
-      setLooks((old) => (old.has(project) ? new Map([...old].filter(([id]) => id !== project)) : old));
+      setLooks((old) => without(old, [sort]));
       try {
         const done = await work().then(
           (result) => ({ result }),
           (error: unknown) => ({ error }),
         );
         const fresh = await load().catch(() => []);
-        const last = fresh.findLast((one) => one.project === project && one.end && !before.has(one.id));
+        const last = fresh.findLast((one) => sortOf(one) === sort && one.end && !before.has(one.id));
         return { ...done, last };
       } finally {
         add(-1);
@@ -172,18 +184,15 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
     [load],
   );
 
-  const setLook = useCallback((ids: string[], look: Look | undefined) => {
-    setLooks((old) => {
-      const next = new Map([...old].filter(([id]) => !ids.includes(id)));
-      if (look) for (const id of ids) next.set(id, look);
-      return next;
-    });
+  const setLook = useCallback((ones: Transfer[], look: Look | undefined) => {
+    const sorts = ones.map(sortOf);
+    setLooks((old) => (look ? new Map([...old, ...sorts.map((sort) => [sort, look] as const)]) : without(old, sorts)));
     if (look) choose(null);
   }, []);
   const open = useCallback(
-    (project: string) => {
-      setLook([project], undefined);
-      choose(project);
+    (one: Transfer) => {
+      setLook([one], undefined);
+      choose(one.id);
       call.current = true;
       setCalled((old) => old + 1);
     },
@@ -205,7 +214,7 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
   const value = useMemo<Transfers>(
     () => ({
       current: all.filter(isWorthShowing),
-      look: (project) => looks.get(project),
+      look: (one) => looks.get(sortOf(one)),
       setLook,
       chosen,
       choose,
@@ -240,10 +249,11 @@ export function useWatched() {
   const failures = useRef(new Map<string, number>());
   return async <T,>(
     project: Project,
+    kind: TransferKind,
     work: () => Promise<T>,
     ways: Ways = {},
   ): Promise<Carried & { result: T }> => {
-    const { result, error, last } = await watch(project.id, work);
+    const { result, error, last } = await watch(project.id, kind, work);
     const failure = failures.current.get(project.id);
     if (failure !== undefined) dismiss(failure);
     failures.current.delete(project.id);

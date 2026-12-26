@@ -14,8 +14,9 @@ export function useTransferWords() {
     const join = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(' · ');
     /** GitHub is called by its name, everything else is "the server". */
     const to = (one: Transfer, key: string) => t(one.remote?.github ? `${key}_github` : key);
-    const moved = (one: Transfer) =>
-      one.bytes === null ? null : t(one.kind === 'push' ? 'transfer.uploaded' : 'transfer.downloaded', { size: size(one.bytes) });
+    const amountOf = (kind: Transfer['kind'], bytes: number | null) =>
+      bytes === null ? null : t(kind === 'push' ? 'transfer.uploaded' : 'transfer.downloaded', { size: size(bytes) });
+    const moved = (one: Transfer) => amountOf(one.kind, one.bytes);
 
     const doing = (one: Transfer) => {
       if (one.stopping && one.step !== 'asking') return t('transfer.stopping');
@@ -53,9 +54,12 @@ export function useTransferWords() {
     const trouble = (last: Transfer, project: string, { again, fetch }: Ways): Said | null => {
       const { kind, end } = last;
       if (!end) return null;
-      const unchanged = kind === 'push' && last.bytes !== null ? to(last, 'transfer.kept') : t('transfer.unchanged');
+      // Other remotes may be finished already. What came from them is not lost.
+      const others = end.updated ? t('transfer.others_stay', { count: end.updated }) : t('transfer.unchanged');
+      const unchanged = kind === 'push' && end.bytes !== null ? to(last, 'transfer.kept') : others;
+      const note = join(project, amountOf(kind, end.bytes));
       if (end.outcome === 'stopped') {
-        return { tone: 'info', title: t(`transfer.stopped_${kind}`), note: join(project, moved(last)), text: unchanged };
+        return { tone: 'info', title: t(`transfer.stopped_${kind}`), note, text: unchanged };
       }
       if (end.outcome === 'unknown') {
         const action = fetch && { label: t('sync.fetch'), run: fetch };
@@ -67,7 +71,7 @@ export function useTransferWords() {
       return {
         tone: 'problem',
         title: t(`transfer.failed_${kind}`, { reason }),
-        note: join(project, moved(last)),
+        note,
         text: unchanged,
         detail: end.detail,
         foot: again && t(kind === 'push' ? 'transfer.from_start_push' : 'transfer.from_start_fetch'),
@@ -119,8 +123,12 @@ export function useTransferWords() {
       hint: (one: Transfer) => {
         if (one.step === 'files') return t('transfer.settled');
         if (one.stopping || one.step === 'asking') return null;
-        if (isLate(one)) return one.kind === 'push' ? to(one, 'transfer.late_push') : t('transfer.late_fetch');
-        return takesLong(one) ? t('transfer.takes_long') : t(`transfer.goes_on_${one.kind}`);
+        if (isLate(one)) {
+          if (one.kind === 'push') return to(one, 'transfer.late_push');
+          return t((one.remote?.number ?? 1) > 1 ? 'transfer.late_fetch_others' : 'transfer.late_fetch');
+        }
+        if (!takesLong(one)) return t(`transfer.goes_on_${one.kind}`);
+        return t(one.step === 'hook' ? 'transfer.takes_long_hook' : 'transfer.takes_long');
       },
       stop: (one: Transfer) => t(isLate(one) ? `transfer.stop_${one.kind}` : 'transfer.stop'),
       /** In a list of several. */

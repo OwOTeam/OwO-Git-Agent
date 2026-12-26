@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Transfer } from '../src/api/transfers';
-import { atMost, isLate, isWorthShowing, reached, segmentAt, takesLong, timeLeft } from '../src/lib/transfers';
+import { atMost, isLate, isWorthShowing, reached, segmentAt, sortOf, takesLong, timeLeft, wasCut } from '../src/lib/transfers';
 
 const push: Transfer = {
   id: 1,
@@ -23,7 +23,7 @@ const push: Transfer = {
 
 test('every step has its place among the four', () => {
   const at = (kind: Transfer['kind'], step: Transfer['step']) => segmentAt({ ...push, kind, step });
-  expect(['rehearsing', 'connecting', 'packing', 'uploading', 'server', 'asking'].map((step) => at('push', step as Transfer['step']))).toEqual([0, 0, 1, 2, 3, 3]);
+  expect(['rehearsing', 'hook', 'packing', 'uploading', 'server', 'asking'].map((step) => at('push', step as Transfer['step']))).toEqual([0, 0, 1, 2, 3, 3]);
   expect(['waiting', 'connecting', 'packing', 'downloading', 'finishing', 'files'].map((step) => at('pull', step as Transfer['step']))).toEqual([0, 0, 1, 2, 3, 3]);
   // A pull is tried out after it has fetched, so it does not go back to the start.
   expect(at('pull', 'rehearsing')).toBe(3);
@@ -41,6 +41,9 @@ test('silence is only a warning while data should come or go', () => {
   expect(isLate({ ...silent, step: 'server' })).toBe(false);
   expect(takesLong({ ...silent, step: 'server' })).toBe(true);
   expect(isLate({ ...silent, stopping: true })).toBe(false);
+  // A check of the project says nothing for minutes, and that is no fault of the network.
+  expect(isLate({ ...silent, step: 'hook' })).toBe(false);
+  expect(takesLong({ ...silent, step: 'hook' })).toBe(true);
 });
 
 test('a limit that was too low is not shown, nor what follows from it', () => {
@@ -54,5 +57,21 @@ test('a limit that was too low is not shown, nor what follows from it', () => {
 test('what is over in a moment does not flash up', () => {
   expect(isWorthShowing({ ...push, running: 0 })).toBe(false);
   expect(isWorthShowing(push)).toBe(true);
-  expect(isWorthShowing({ ...push, end: { outcome: 'done', ago: 0, error: null, detail: '' } })).toBe(false);
+  expect(isWorthShowing({ ...push, end: { outcome: 'done', ago: 0, error: null, detail: '', bytes: null, updated: 0 } })).toBe(false);
+});
+
+test('only what came from the remote that failed was cut off', () => {
+  const end = { outcome: 'failed', ago: 0, error: 'git_network', detail: '', bytes: 3_000_000, updated: 0 } as const;
+  const fetch = { ...push, kind: 'fetch', load: null, bytes: 20_000_000 } as const;
+  expect(wasCut({ ...fetch, end })).toBe(true);
+  // Everything is from the first one, and the second one could not be reached.
+  expect(wasCut({ ...fetch, end: { ...end, bytes: null, updated: 1 } })).toBe(false);
+  expect(wasCut({ ...fetch, end: { ...end, error: 'git_failed' } })).toBe(false);
+  expect(wasCut(fetch)).toBe(false);
+});
+
+test('two operations of one project are told apart', () => {
+  const trial: Transfer = { ...push, id: 2, rehearsal: true };
+  expect(sortOf(push)).toBe(sortOf(trial));
+  expect(sortOf(push)).not.toBe(sortOf({ ...push, kind: 'fetch' }));
 });

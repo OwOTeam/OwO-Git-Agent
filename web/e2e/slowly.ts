@@ -54,13 +54,15 @@ export async function pretend(page: Page) {
   await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: list }));
   let next = 1;
   return {
+    /** To say that something belongs to another one than its place says. */
+    projects: projects.map(({ id }) => id),
     /** One for each project, in this order. */
     show: async (...states: Partial<Transfer>[]) => {
       // Without anything under way, the page looks only now and then, so it is opened again. The old
       // one has to be gone before: it would take the result, and that is said only once.
       const address = page.url();
       await page.goto('about:blank');
-      list = states.map((state, at) => ({ ...PUSH, id: next + at, project: projects[at]!.id, ...state }));
+      list = states.map((state, at) => ({ ...PUSH, id: next + at, project: projects[at % projects.length]!.id, ...state }));
       await page.goto(address);
     },
     change: (...states: Partial<Transfer>[]) => {
@@ -69,5 +71,6 @@ export async function pretend(page: Page) {
     fresh: () => {
       next += 10;
     },
+    idOf: (at: number) => next + at,
   };
 }

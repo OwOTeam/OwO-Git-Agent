@@ -2,9 +2,9 @@
 export type TransferKind = 'fetch' | 'pull' | 'push';
 
 /** `server`: everything is there, and the server works on it. `finishing`: everything is here, and Git puts it in
-    order. `asking`: it was cut off, and the server is asked what has arrived. */
+    order. `hook`: a check of the project looks at a push, or it is still connecting. `asking`: it was cut off, and the server is asked what has arrived. */
 export type TransferStep =
-  | 'waiting' | 'rehearsing' | 'checking' | 'saving' | 'connecting' | 'packing' | 'uploading' | 'downloading'
+  | 'waiting' | 'rehearsing' | 'checking' | 'saving' | 'connecting' | 'hook' | 'packing' | 'uploading' | 'downloading'
   | 'server' | 'finishing' | 'files' | 'asking';
 
 /** All times are lengths in seconds. */
@@ -60,4 +60,8 @@ export interface TransferEnd {
   error: string | null;
   /** In the words of Git. */
   detail: string;
+  /** Only from or to the remote at which it ended early. */
+  bytes: number | null;
+  /** Remotes from which everything has come. That stays. */
+  updated: number;
 }

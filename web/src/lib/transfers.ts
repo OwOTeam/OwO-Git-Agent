@@ -12,6 +12,9 @@ export type Segment = 'prepare' | 'connect' | 'pack' | 'upload' | 'download' | '
 const PUSH: Segment[] = ['prepare', 'pack', 'upload', 'server'];
 const FETCH: Segment[] = ['connect', 'pack', 'download', 'finish'];
 
+/** The same for the trial and for what follows it. A project can also fetch while it pushes. */
+export const sortOf = ({ kind, project }: Pick<Transfer, 'kind' | 'project'>) => `${kind} ${project}`;
+
 export const segmentsOf = (kind: TransferKind) => (kind === 'push' ? PUSH : FETCH);
 
 /** Which of the four is under way. */
@@ -48,7 +51,7 @@ export const isLate = (one: Transfer) =>
 
 /** Large files make Git and the server silent for a while. That is not worth a warning. */
 export const takesLong = (one: Transfer) =>
-  isRunning(one) && !one.stopping && one.silent >= LATE && ['packing', 'server', 'finishing'].includes(one.step);
+  isRunning(one) && !one.stopping && one.silent >= LATE && ['hook', 'packing', 'server', 'finishing'].includes(one.step);
 
 /** An upper limit that was wrong is no limit. */
 export const atMost = ({ load, bytes }: Transfer) => (load && load.bytes > (bytes ?? 0) ? load.bytes : null);
@@ -62,6 +65,6 @@ export function timeLeft(one: Transfer): number | null {
 
 export const largest = ({ load }: Transfer) => (load?.largest && load.largest.bytes >= LARGE ? load.largest : null);
 
-/** The connection was lost, or nothing came for too long. Then the server was asked. */
-export const wasCut = (one: Transfer) =>
-  one.bytes !== null && (one.end?.error === 'git_network' || one.end?.error === 'git_timeout');
+/** The connection was lost, or nothing came for too long. If nothing had come from there, it is another problem. */
+export const wasCut = ({ end }: Transfer) =>
+  end !== null && end.bytes !== null && (end.error === 'git_network' || end.error === 'git_timeout');

@@ -9,7 +9,7 @@ import { useTransfers, useWatched, type Carried, type Ways } from './transfers';
 export function useFetchOf() {
   const watched = useWatched();
   return (project: Project, ways?: Ways): Promise<Carried> =>
-    watched(project, () => api.post(`/projects/${project.id}/fetch`), ways);
+    watched(project, 'fetch', () => api.post(`/projects/${project.id}/fetch`), ways);
 }
 
 /** Asks for all of these at once. Which ones the user has stopped is no failure. */
@@ -17,7 +17,7 @@ export function useFetchEach() {
   const { watch } = useTransfers();
   return async (projects: Project[]) => {
     const ends = await Promise.all(
-      projects.map((project) => watch(project.id, () => api.post(`/projects/${project.id}/fetch`))),
+      projects.map((project) => watch(project.id, 'fetch', () => api.post(`/projects/${project.id}/fetch`))),
     );
     const codes = ends.map(({ error }) => (error === undefined ? null : toApiError(error).code));
     return {
@@ -55,7 +55,7 @@ export function usePullOf() {
       nothing: t('sync.pulled'),
       act: (headers: Headers) => api.post(`/projects/${project.id}/pull`, {}, headers),
     };
-    const { result, last } = await watched(project, () => rehearse(project, pull), ways);
+    const { result, last } = await watched(project, 'pull', () => rehearse(project, pull), ways);
     return result !== null && { last };
   };
 }

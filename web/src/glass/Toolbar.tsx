@@ -91,7 +91,8 @@ export function SyncButton({ state }: { state: ProjectState }) {
   const all = ['fetch', 'pull', 'push'] as const;
   const possible = { fetch: true, pull: state.canPull, push: state.canPush };
   const next = data?.behind ? 'pull' : data?.ahead ? 'push' : 'fetch';
-  const working = all.find((kind) => sync[kind].ring || sync[kind].busy) ?? next;
+  // One button for all of them. Of two at once, a push matters more.
+  const working = all.findLast((kind) => sync[kind].ring || sync[kind].busy) ?? next;
   const { label, title, going, ring, busy, onClick } = sync[working];
 
   useEffect(() => {
