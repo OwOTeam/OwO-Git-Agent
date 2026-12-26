@@ -1,12 +1,20 @@
+use std::path::PathBuf;
+
 use super::super::super::agents::find_agent;
 use super::*;
 
 const CLAUDE: &str = ".claude/settings.json";
 
+/// The folders of `file` one by one, as each system separates them.
+fn below(home: &Path, file: &str) -> PathBuf {
+    file.split('/')
+        .fold(home.to_path_buf(), |path, part| path.join(part))
+}
+
 /// The text of a settings file after these switches, one after the other.
 fn after(agent: &str, file: &str, text: &str, switches: &[(&str, bool)]) -> String {
     let home = tempfile::tempdir().unwrap();
-    let path = home.path().join(file);
+    let path = below(home.path(), file);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, text).unwrap();
     let agent = find_agent(agent).unwrap();
@@ -174,7 +182,7 @@ fn what_is_not_understood_is_not_written() {
         ("grok", ".grok/config.toml", "skills = 1\n"),
     ];
     for (agent, file, text) in texts {
-        let path = home.path().join(file);
+        let path = below(home.path(), file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, text).unwrap();
         let agent = find_agent(agent).unwrap();
