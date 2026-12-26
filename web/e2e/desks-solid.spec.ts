@@ -146,6 +146,8 @@ test.describe('with graphics', () => {
   });
 
   test('leaving it gives everything back', async ({ page, world }) => {
+    // The processor has to prepare everything 20 times, which a graphics card does at once.
+    test.slow();
     // Without a graphics card, the processor would draw all the time.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await desks(page, world, 'en', 'solid');
