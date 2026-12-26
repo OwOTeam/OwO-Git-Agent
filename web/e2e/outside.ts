@@ -2,16 +2,18 @@ import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { McpDirectory } from './directory';
 import { Hub } from './hub';
 import { expect, test as base } from './world';
 
-/** Stands in for GitHub and for the registry of skills. */
+/** Stands in for GitHub, for the registry of skills, and for the directory of MCP servers. */
 export class Outside {
   /** Id of a key that was added, once it was. */
   readonly keys: string[] = [];
   keyId = '';
   /** Repositories, issues and so on. */
   readonly hub = new Hub();
+  readonly directory = new McpDirectory();
   /** What GitHub knows about repositories, by `owner/name`. */
   standings: Record<string, object> = {};
   /** The latest version of this program. */
@@ -22,7 +24,8 @@ export class Outside {
     request.on('end', () => {
       const call = `${request.method} ${request.url}`;
       const answer = this.answer(call, body);
-      const reply = answer ? undefined : this.hub.answer(call, body, `http://${request.headers.host}`);
+      const other = this.directory.answer(call);
+      const reply = answer ? undefined : (other ?? this.hub.answer(call, body, `http://${request.headers.host}`));
       if (reply) {
         const text = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body ?? {});
         response.writeHead(reply.status ?? 200, reply.headers);
@@ -94,6 +97,7 @@ export const test = base.extend<{ outside: Outside }>({
     const url = await outside.start();
     world.env.OWO_GIT_AGENT_GITHUB_API = url;
     world.env.OWO_GIT_AGENT_SKILLS_API = url;
+    world.env.OWO_GIT_AGENT_MCP_MARKET = url;
     // Shows a code and is done when the file exists.
     const gh = join(world.folder, 'gh');
     const done = join(world.folder, 'signed-in');

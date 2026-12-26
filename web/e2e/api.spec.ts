@@ -14,6 +14,7 @@ import {
   useTasks,
   type On,
 } from './api-parts';
+import { useMcpMarket } from './api-market';
 import { useTransfers } from './api-transfers';
 import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
@@ -288,6 +289,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await useTasks(api, on, id);
   await useQueue(api, world, repo);
   await useHelpers(api, on, id, model);
+  await useMcpMarket(api, world, outside);
 
   const skill = join(world.folder, 'home/user/.claude/skills/notes');
   mkdirSync(skill, { recursive: true });

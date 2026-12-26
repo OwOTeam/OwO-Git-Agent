@@ -169,6 +169,7 @@ export class World {
       OWO_GIT_AGENT_CLAUDE: '/no/claude',
       OWO_GIT_AGENT_CODEX: '/no/codex',
       OWO_GIT_AGENT_CHATGPT: 'http://127.0.0.1:1',
+      OWO_GIT_AGENT_MCP_MARKET: 'http://127.0.0.1:1',
       ...this.env,
     };
     for (const name of Object.keys(env)) if (name.endsWith('_API_KEY') || name.startsWith('ANTHROPIC_')) delete env[name];
