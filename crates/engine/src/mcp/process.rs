@@ -36,18 +36,23 @@ impl Pipe {
         if stranger {
             command.env_clear();
             command.envs(std::env::vars_os().filter(|(name, _)| is_needed(name)));
+            // `npx` starts the real server as another process. In a group of
+            // their own, all of them are found and ended.
+            #[cfg(unix)]
+            command.process_group(0);
         }
         command.args(rest);
         for (name, value) in variables {
             command.env(name, value);
         }
-        let mut process = Talking::start(command).map_err(|error| {
+        let process = Talking::start(command).map_err(|error| {
             let code = match error.code {
                 "agent_not_found" => "mcp_program_missing",
                 _ => "mcp_unreachable",
             };
             EngineError::new(code, name.clone())
         })?;
+        let mut process = Ended(Some(process), stranger);
         let (lines, mut orders) = mpsc::channel::<Value>(16);
         let waiting = Waiting::default();
         let answers = Arc::clone(&waiting);
@@ -74,6 +79,31 @@ impl Pipe {
             lock(&answers).clear();
         });
         Ok(Pipe { lines, waiting })
+    }
+}
+
+/// Ends a process of a stranger with everything it has started, no matter how
+/// the task that speaks to it ends. Any other one is only ended itself.
+struct Ended(Option<Talking>, bool);
+
+impl Ended {
+    async fn send(&mut self, message: &Value) -> Result<()> {
+        match &mut self.0 {
+            Some(process) => process.send(message).await,
+            None => Err(EngineError::code("mcp_unreachable")),
+        }
+    }
+
+    async fn next(&mut self) -> Option<Value> {
+        self.0.as_mut()?.next().await
+    }
+}
+
+impl Drop for Ended {
+    fn drop(&mut self) {
+        if let (Some(process), true) = (self.0.take(), self.1) {
+            process.end_all();
+        }
     }
 }
 

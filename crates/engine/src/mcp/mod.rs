@@ -4,6 +4,8 @@
 //! Before that, both sides first introduced themselves. Many servers still only
 //! know the older way, so it is tried when the newer one is not understood.
 
+#[cfg(all(test, windows))]
+mod batch_tests;
 mod entry;
 mod http;
 pub mod market;

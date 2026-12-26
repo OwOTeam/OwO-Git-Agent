@@ -20,7 +20,7 @@ use serde::Serialize;
 use tokio::sync::mpsc;
 
 pub use claude::subject;
-pub use process::{Pushing, Talking, command, is_installed, locate};
+pub use process::{Pushing, Talking, command, is_installed, locate, locate_in};
 
 use crate::error::Result;
 

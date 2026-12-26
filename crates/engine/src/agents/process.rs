@@ -12,6 +12,7 @@ use tokio::task::JoinHandle;
 use super::Start;
 use crate::error::{EngineError, Result};
 use crate::hidden::hide;
+use crate::tree::{Ending, Signal};
 
 /// Marks of a running agent. The service may have been started by one, and a
 /// second one would take itself for a part of the first.
@@ -111,6 +112,20 @@ impl Talking {
             if let Ok(message) = serde_json::from_str(&line) {
                 return Some(message);
             }
+        }
+    }
+
+    /// Asks it and everything it has started to end, and does not wait. Only for
+    /// a process that is alone in a group of its own.
+    pub fn end_all(self) {
+        let Talking { child, input, .. } = self;
+        if let Some(id) = child.id() {
+            // Windows finds the others only below the first one, for example
+            // `node` below `npx.cmd`. So that one has to be there still, and may
+            // not yet hear that its input has ended.
+            let ending = Ending::ask(id, None, Signal::End);
+            drop(input);
+            ending.finish_alone(child);
         }
     }
 
@@ -231,18 +246,23 @@ pub fn locate(name: &str, variable: &str) -> PathBuf {
     if let Some(program) = std::env::var_os(variable) {
         return PathBuf::from(program);
     }
+    let paths = std::env::var_os("PATH").unwrap_or_default();
+    let own = directories::BaseDirs::new().map(|folders| folders.home_dir().join(".local/bin"));
+    std::env::split_paths(&paths)
+        .chain(own)
+        .find_map(|folder| locate_in(&folder, name))
+        .unwrap_or_else(|| PathBuf::from(name))
+}
+
+/// On Windows, `npx` is a batch file.
+pub fn locate_in(folder: &Path, name: &str) -> Option<PathBuf> {
     let names: &[String] = &if cfg!(windows) {
         vec![format!("{name}.exe"), format!("{name}.cmd")]
     } else {
         vec![name.to_owned()]
     };
-    let paths = std::env::var_os("PATH").unwrap_or_default();
-    let own = directories::BaseDirs::new().map(|folders| folders.home_dir().join(".local/bin"));
-    std::env::split_paths(&paths)
-        .chain(own)
-        .flat_map(|folder| names.iter().map(move |name| folder.join(name)))
-        .find(|program| program.is_file())
-        .unwrap_or_else(|| PathBuf::from(name))
+    let mut programs = names.iter().map(|name| folder.join(name));
+    programs.find(|program| program.is_file())
 }
 
 /// Whether `locate` finds it anywhere.
