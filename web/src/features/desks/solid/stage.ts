@@ -10,6 +10,7 @@ import { eventKey } from '../../../logic/desks';
 import type { Cast, Person, Wishes } from './cast';
 import { makeClockwork, type Situation } from './clockwork';
 import { listenTo } from './controls';
+import { onlyShows, unfold } from './fold';
 import { makeHall } from './hall';
 import { makeLens } from './lens';
 import { finenessFor, makeLight, makeRenderer } from './light';
@@ -180,30 +181,36 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
   }
 
   /** Where the names stand. Says whether one is still on its way. */
-  function place(rate: number): boolean {
+  function place(rate: number, canFold = true): boolean {
     if (!office) return false;
     const { sight, area: only } = lens;
     // Somebody who types moves no name.
-    const from = JSON.stringify([sight, only, names.measured, roster.people.map((one) => [one.id, roster.placeOf(one)])]);
+    const from = JSON.stringify([sight, only, names.measured, roster.people.map((one) => [one.id, one.look.need, roster.placeOf(one)])]);
     if (from === placed) return false;
     const plates: Plate[] = [];
     const seen: Seen[] = [];
+    const { mark } = names;
+    // Whoever waits for the user keeps the name first, then those who lead. The signs repeat their names.
+    const label = (id: string, rank: number) => {
+      const size = names.sizeOf(id);
+      return size && { id, size, mark, rank };
+    };
     for (const one of roster.people) {
       const at = roster.placeOf(one);
       if (!isInView(sight, at)) continue;
       seen.push(seenOf(sight, one.id, at, one.agent));
-      const size = names.sizeOf(one.id);
-      if (size) plates.push(deskPlate(sight, one.id, at, one.agent, size));
+      const name = label(one.id, one.look.need !== null ? 0 : one.isLead ? 1 : 2);
+      if (name) plates.push(deskPlate(sight, at, one.agent, name));
     }
     for (const area of areasOf(office)) {
-      const size = names.sizeOf(`area ${area.id}`);
-      if (size && (only === null || only === area.id)) plates.push(areaPlate(sight, `area ${area.id}`, area, size));
+      const name = label(`area ${area.id}`, 3);
+      if (name && (only === null || only === area.id)) plates.push(areaPlate(sight, area, name));
     }
     for (const room of only === null ? office.rooms : []) {
-      const size = names.sizeOf(`room ${room.id}`);
-      if (size) plates.push(roomPlate(sight, `room ${room.id}`, room, size));
+      const name = label(`room ${room.id}`, 2);
+      if (name) plates.push(roomPlate(sight, room, name));
     }
-    const isBusy = names.place(plates, seen, sight.size, rate);
+    const isBusy = names.place(plates, seen, sight.size, rate, canFold);
     placed = isBusy ? '' : from;
     return isBusy;
   }
@@ -218,6 +225,16 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
     return [...desks, ...walkers, ...(office?.rooms ?? []).map((room) => targetOf(sight, `room ${room.id}`, { ...room, turn: 0 }, 1.95, 1.75, 1.3, 1.3))];
   }
 
+  /** A click on somebody is one on the name, also for a finger that has to see it first. */
+  function onHit(id: string | null, pointer: string) {
+    const plate = id === null ? null : names.elementOf(id);
+    if (plate && onlyShows(plate, pointer)) return unfold(plate);
+    const shown = document.activeElement;
+    if (id === null && pointer === 'touch' && shown instanceof HTMLElement && layer.contains(shown)) shown.blur();
+    if (id?.startsWith('room ')) wishes.onWake(id.slice(5));
+    else wishes.onOpen(id);
+  }
+
   const goTo = (id: string | null) => {
     lens.goTo(id);
     wishes.onArea(lens.area);
@@ -229,7 +246,7 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
   };
   const refit = () => {
     arrange();
-    place(1);
+    place(1, false);
     clockwork.wake();
   };
 
@@ -243,7 +260,7 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
     zoom,
     reset: () => goTo(null),
     targets,
-    onHit: (id) => (id?.startsWith('room ') ? wishes.onWake(id.slice(5)) : wishes.onOpen(id)),
+    onHit,
   });
   const onLost = () => wishes.onGiveUp('lost');
   canvas.addEventListener('webglcontextlost', onLost);

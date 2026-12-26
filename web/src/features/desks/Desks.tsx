@@ -46,6 +46,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
   const { found, view, lead, leads, seats, others, at, opened, open } = state;
   const words = useDeskWords(view?.desks ?? []);
   const page = useRef<HTMLDivElement>(null);
+  const views = useRef<HTMLDivElement>(null);
   const shown = useDeskView(page);
   const [isNarrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -91,7 +92,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
     <div className="desks" ref={page} data-moving={state.replay.at === null || state.replay.isPlaying || undefined}>
       <div className="desks__head">
         <p className={names.muted}>{t('desks.text')}</p>
-        {rows.length > 0 && <DeskViews state={shown} />}
+        {rows.length > 0 && <DeskViews ref={views} state={shown} />}
         {leads.length > 1 && shown.view === 'flat' && (
           <div className="desks__team">
             {/* It is the name of the group, too, and need not be read out twice. */}
@@ -111,7 +112,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
       )}
       {view && read.length > 0 && <ProjectFollow project={project} isFollowed={view.followed} onDone={found.reload} />}
       {rows.length > 0 && <Needs state={state} words={words} />}
-      {rows.length > 0 && shown.view === 'solid' && <Solid state={state} words={words} isMoving={shown.isMoving} onGiveUp={shown.giveUp} />}
+      {rows.length > 0 && shown.view === 'solid' && <Solid state={state} words={words} isMoving={shown.isMoving} onGiveUp={shown.giveUp} onFocusLost={() => views.current?.focus()} />}
       {rows.length > 0 && shown.view === 'flat' && (
         <>
           <div className="desks__floor">

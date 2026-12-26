@@ -1959,6 +1959,7 @@
   "desks.alone": "Arbeiten allein",
   "desks.count_desks_one": "{{count}} Arbeitsplatz",
   "desks.count_desks": "{{count}} Arbeitsplätze",
+  "desks.near": "Aus der Nähe ansehen. Noch einmal drücken, und du siehst wieder alles.",
   "desks.open_area": "Diesem Team einen eigenen Bereich geben",
   "desks.none": "Heute hat noch niemand gearbeitet",
   "desks.none_text": "Wer mit Claude Code oder Codex im Ordner dieses Projekts arbeitet, erscheint hier.",

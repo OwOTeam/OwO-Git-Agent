@@ -158,7 +158,7 @@
 | FR-143 | 跟随外部智能体：它们的钩子每一步说一声，本程序算出每个对话现在的状态。写进智能体的设置之前，列出文件和内容 | `domain/follow`、`engine/follow`、`skills/settings_file.rs`、`workspace/following.rs`、`workspace/hooks.rs`、`features/follow` | `domain/follow/tests.rs`、`following.rs`、`hook_switch.rs`、`app/tests/hook.rs`、`follow.spec` |
 | FR-144 | 工位和对话马上显示智能体在做什么、是不是在等你；“已经回答了”由用户点 | `domain/work/desks/now.rs`、`desks/seated.rs`、`logic/follow.ts` | `desks/tests/now.rs`、`followed_desks.rs`、`followed_codex.rs`、`follow.spec` |
 | FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。侧边栏的灯还没画 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
-| FR-161 | 工位的立体版：一间能转动的办公室，一队一个办公区，新来的从门口走进来；条件不够时自动换平面版并说明原因 | `lib/floor`、`lib/solid.ts`、`logic/deskView.ts`、`logic/crews.ts`、`features/desks/solid`、`features/desks/DeskViews.tsx` | `floor.test`、`solid.test`、`desks-solid.spec` |
+| FR-161 | 工位的立体版：一间能转动的办公室，一队一个办公区，新来的从门口走进来；条件不够时自动换平面版并说明原因 | `lib/floor`、`lib/solid.ts`、`logic/deskView.ts`、`logic/crews.ts`、`features/desks/solid`、`features/desks/DeskViews.tsx` | `floor.test`、`plates.test`、`solid.test`、`desks-solid.spec` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
 | FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
@@ -2105,7 +2105,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
  lib/floor（普通计算，有单元测试） ◄── features/desks/solid/stage.ts ─► three.js 的画布
    office 平面图   ways 走廊       │
    comings 人在哪  moves 信和积木   └─► 名牌：页面上的按钮，跟着桌子移动
-   camera 从哪看   plates 名牌放哪
+   camera 从哪看   plates 名牌能放哪   places 选哪一处
 ```
 
 - **画面由时刻算出来**（ADR-0054）。人在门口、在路上还是坐着，只有一个答案：`comings.ts` 的 `placeOf`。所以拖动和回放一天，看得到大家陆续来上班。以后多一个去处，就多一个走廊上的点和一种答案。
@@ -2113,9 +2113,10 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **位子给了就不挪**：`seated` 对每个办公区各算一次，办公区自己也是（`teams.ts`）。
 - **来上班**：打开页面时已经在的直接坐着。之后新来的约 2 秒走到位子，灯和屏幕再亮；几个一起来就排着进，都在 5 秒内。新的一队先铺开地面。让出位子的从门口离开。真实的往来按收到的时刻播放，每件约 1 到 3 秒，不占记录里的时间。刚派出来的人自己带着活走进来，不再另外飞一封信给空椅子。
 - **小人**是一个接口（`figures/figure.ts`）：场景只叫它坐、走、挥手，不问是哪一种。表情是几个数（`mood.ts`），不是图片。形象是自己画的，不用官方标志。
-- **名牌是页面上的按钮**，不画进画布，所以 Tab、读屏软件和放大的字照常。画里才看得出来的，例如第几步，名牌里另写一份给读屏软件。它们互相不挡，也尽量不挡脸和别人的桌子，免得看成是那个人的名字：先放头顶，再试旁边、桌子前面和更高处，按四种先后各排一遍，取最好的；东西没动就不重排；有一点好处不换位置，免得转动时跳来跳去。只有一队并且宽 1000 以上，或走近一队时，名牌有第二行“正在做什么”；几队同时在画面里时只写名字和状态，指上去再显示。各种队数和宽度下互不遮挡由 `floor.test` 检查。
+- **名牌是页面上的按钮**，不画进画布，所以 Tab、读屏软件和放大的字照常。画里才看得出来的，例如第几步，名牌里另写一份给读屏软件。**只有一条规则：名字不盖住别的名字、角上的字、任何人和别人的桌子**（盖住别人的桌子，会看成是那个人的名字）。先放头顶，再试旁边、桌子前面和更高处；一处都没有时，就收成自己桌边的一个小标记（`data-small`）：画着状态，等你决定的写编号。指上去或用 Tab 走到时展开。放不下所有人时，先留住等你决定的，再留带队的，最后才是办公区的牌子，因为它和带队的同名。收起的名字要多出一点空位才展开，东西没动就不重排，免得转动时闪。不要给某一种情况单独加规则：排法在 `places.ts`，能放的位置在 `plates.ts`。只有一队并且宽 1000 以上，或走近一队时，名牌有第二行“正在做什么”；几队同时在画面里时只写名字和状态，指上去再显示。`plates.test` 对六种队数、各种宽度和方向逐个检查这条规则。
 - **画布里没有项目和对话的文字**，只有程序名。
-- **操作**：拖动或方向键转，加减号缩放，0 看全部；滚轮照常滚动页面，按住 Ctrl 或点过画面以后才缩放；手机上一根手指滚动页面，两根转动和缩放。点牌子走近那一队，再点一次回来。点小人等于点名牌，只有一处判断点中了谁（`plates.ts` 的 `hitAt`）。
+- **操作**：拖动或方向键转，加减号缩放，0 看全部；滚轮照常滚动页面，按住 Ctrl 或点过画面以后才缩放；手指上下滑是滚动页面，左右滑是转，两根手指转动和缩放。手指没法先指一下，所以名字还有没显示的内容时，第一次点只显示，第二次才打开（`fold.ts`）。点牌子走近那一队，再点一次回来。点小人等于点名牌，只有一处判断点中了谁（`plates.ts` 的 `hitAt`）。
+- **焦点不丢，也不会停在看不见的地方**：Tab 先到画面，再逐队走，每队先是牌子，再是人，一队是一个有名字的组。走到画面外的名字时，自动看全部；打开一间小房间后，焦点到新办公区的牌子；立体版自己换成平面版时，焦点到“立体／平面”那里，原因由一直在页面上的 `role="status"` 读出来。
 - **颜色**只来自变量 `--m-*` 和角色色，两套界面、深浅、高对比度各有一组，换主题时重读。灯光的强度让朝上的面正好是变量的颜色。
 - **省电**（`clockwork.ts`）：小动作每秒 30 次，转动和走动时跟满；没有东西在动、看不见、停在过去的某一刻或关掉动效时，一次都不画。一分钟没人碰，小动作也停。
 - **画得省**：同一种形状和材质一次交给显卡（`stock.ts`）。4 队 20 人约 75 次绘制（含影子）、11 万个三角形；上限是 150 次和 15 万，由 `desks-solid.spec` 检查。

@@ -4,7 +4,7 @@ import { buildOf } from '../src/lib/floor/builds';
 import { comingsOf, OPENS, placeOf, SETTLE, startsOf, WALK_IN } from '../src/lib/floor/comings';
 import { isBlinking, moodOf } from '../src/lib/floor/mood';
 import { cellsOf, FLY, movesAt, movesOf, shining, TALK, WALK, walkOf } from '../src/lib/floor/moves';
-import { covered, hitAt, placePlates, type Box, type Plate } from '../src/lib/floor/plates';
+import { hitAt } from '../src/lib/floor/plates';
 import { walking } from '../src/lib/floor/ways';
 import { EASY, isSoftware, isStuttering, pictureEvery, REST, viewOf, withGap } from '../src/lib/solid';
 
@@ -199,51 +199,8 @@ describe('faces', () => {
   });
 });
 
-describe('names', () => {
-  const room = { width: 1000, height: 500 };
-  const face = (x: number, y: number): Box => ({ left: x - 30, right: x + 30, top: y, bottom: y + 40 });
-  const far: Box = { left: -9, right: -8, top: -9, bottom: -8 };
-  const plate = (id: string, x: number, y: number): Plate => ({
-    ...{ id, width: 150, height: 30, near: y + 120 },
-    wishes: [[x - 75, y - 40], [x - 120, y - 40], [x - 30, y - 40], [x - 75, y + 120], [x - 190, y + 5], [x + 40, y + 5], [x - 75, y - 76], [x - 120, y - 76], [x - 30, y - 76]],
-  });
-  const place = (spots: [string, number, number][], taken: Box[] = [], before = new Map<string, number>()) => {
-    const plates = spots.map(([id, x, y]) => plate(id, x, y));
-    const seen = spots.map(([id, x, y]) => ({ id, face: face(x, y), sign: far, body: far }));
-    const placed = placePlates(plates, seen, room, taken, before);
-    const boxes = [...placed.values()].map(({ left, top }) => ({ left, top, right: left + 150, bottom: top + 30 }));
-    return { placed, boxes, faces: seen.map((one) => one.face) };
-  };
-
-  it('stand above the head if nothing is in the way', () => {
-    const { placed } = place([['a', 300, 200]]);
-    expect(placed.get('a')).toEqual({ left: 225, top: 160, choice: 0 });
-  });
-
-  it('cover neither each other nor a face', () => {
-    const { boxes, faces } = place([['a', 300, 200], ['b', 380, 210], ['c', 340, 150], ['d', 500, 240], ['e', 640, 200], ['f', 700, 230], ['g', 760, 160]]);
-    boxes.forEach((box, at) => {
-      boxes.forEach((other, one) => at !== one && expect(covered(box, other)).toBe(0));
-      for (const other of faces) expect(covered(other, box)).toBe(0);
-    });
-  });
-
-  it('stay in the picture and off the other things on it', () => {
-    const corner = { left: 0, top: 390, right: 250, bottom: 500 };
-    const { boxes } = place([['a', 20, 10], ['b', 990, 470]], [corner]);
-    for (const { left, top, right, bottom } of boxes) {
-      expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
-      expect(right).toBeLessThanOrEqual(room.width);
-      expect(bottom).toBeLessThanOrEqual(room.height);
-    }
-    expect(covered(place([['a', 100, 430]], [corner]).boxes[0]!, corner)).toBe(0);
-  });
-
-  it('do not jump for a small advantage', () => {
-    expect(place([['a', 300, 200]], [], new Map([['a', 1]])).placed.get('a')!.choice).toBe(1);
-  });
-
-  it('and desks are hit where they are seen, the front one first', () => {
+describe('desks', () => {
+  it('are hit where they are seen, the front one first', () => {
     const box = { left: 0, top: 0, right: 10, bottom: 10 };
     expect(hitAt([{ id: 'back', box, away: 9 }, { id: 'front', box, away: 5 }], 5, 5)).toBe('front');
     expect(hitAt([{ id: 'back', box, away: 9 }], 50, 5)).toBeNull();

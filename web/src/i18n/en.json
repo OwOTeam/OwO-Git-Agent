@@ -1959,6 +1959,7 @@
   "desks.alone": "Working alone",
   "desks.count_desks_one": "{{count}} desk",
   "desks.count_desks": "{{count}} desks",
+  "desks.near": "Look at it up close. Press again to go back.",
   "desks.open_area": "Give it an area of its own",
   "desks.none": "Nobody has worked today",
   "desks.none_text": "Whoever works in the folder of this project with Claude Code or Codex appears here.",

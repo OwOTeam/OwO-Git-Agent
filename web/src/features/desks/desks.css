@@ -10,6 +10,7 @@
 /* Solid or flat, and why it is flat */
 .desks__view { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: end; min-width: 0; margin-inline-start: auto; }
 .desks__view > span { font-size: var(--p-small); }
+.desks__view > span:empty { position: absolute; }
 .desks__wait { display: grid; place-items: center; min-height: 400px; }
 /* The names are those of conversations and can be long. They break instead of being cut */
 .desks__team > [role='group'] { min-width: 0; }

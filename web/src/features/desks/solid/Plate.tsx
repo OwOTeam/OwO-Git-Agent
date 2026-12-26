@@ -1,11 +1,30 @@
 import { Armchair, Users } from 'lucide-react';
-import { memo, useId, type CSSProperties } from 'react';
+import { memo, useId, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import type { Desk } from '../../../api/desks';
 import { useI18n } from '../../../i18n';
 import type { DeskLook, SeatState } from '../../../lib/desks';
 import { sameContent } from '../../../lib/useResource';
 import type { DeskWords } from '../../../logic/deskWords';
+import { DESKS } from '../../../parts/results';
 import { StateTag } from '../Marks';
+import { onlyShows, unfold } from './fold';
+
+/** A click on any part of a name, and the first tap that only shows the rest of it. */
+function useTap(run: () => void) {
+  const shows = useRef(false);
+  return {
+    onPointerDown: ({ currentTarget, pointerType }: PointerEvent) => {
+      shows.current = onlyShows(currentTarget, pointerType);
+    },
+    onClick: ({ currentTarget, detail }: MouseEvent) => {
+      // Enter clicks as well, without any finger.
+      const isFirst = shows.current && detail > 0;
+      shows.current = false;
+      if (isFirst) unfold(currentTarget);
+      else run();
+    },
+  };
+}
 
 interface Props {
   desk: Desk;
@@ -16,20 +35,21 @@ interface Props {
   tint: string;
   isOpen: boolean;
   onOpen: (id: string) => void;
-  /** It has the focus, but its desk is not in the picture. */
-  onLost: () => void;
 }
 
 /**
  * The name of a desk: an ordinary button of the page, and not part of the
  * picture. So Tab, screen readers and large letters work as everywhere. What
- * the picture shows besides, such as the steps, is said here as well.
+ * the picture shows besides, such as the steps, is said here as well. Without
+ * room, only its state is left to see, or its number if it waits for the user.
  */
 export const Plate = memo(
-  function Plate({ desk, look: { state, need, spell, items }, words, name, doing, tint, isOpen, onOpen, onLost }: Props) {
+  function Plate({ desk, look: { state, need, spell, items }, words, name, doing, tint, isOpen, onOpen }: Props) {
     const { t } = useI18n();
     const id = useId();
     const [done, all] = spell?.steps ?? [0, 0];
+    const { icon: Icon, tone } = DESKS[state];
+    const tap = useTap(() => onOpen(desk.id));
     return (
       <article
         className="plate"
@@ -38,16 +58,22 @@ export const Plate = memo(
         data-absent={state === 'absent' || undefined}
         data-open={isOpen || undefined}
         style={{ '--desk-tint': tint } as CSSProperties}
-        onFocus={(event) => event.currentTarget.hasAttribute('data-away') && onLost()}
+        {...tap}
       >
-        {need !== null && <b className="desk-number">{need}</b>}
+        {need === null ? (
+          <span className="plate__mark desk-mark" data-tone={tone} aria-hidden>
+            <Icon size={14} strokeWidth={2.4} />
+          </span>
+        ) : (
+          <b className="desk-number">{need}</b>
+        )}
         <div className="plate__top">
           <h3>
-            <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}state ${id}doing ${id}more`} onClick={() => onOpen(desk.id)}>
-              {name}
+            <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}state ${id}doing ${id}more`}>
+              <span className="plate__name">{name}</span>
             </button>
           </h3>
-          <span id={`${id}state`}>
+          <span className="plate__state" id={`${id}state`}>
             <StateTag state={state} />
           </span>
         </div>
@@ -61,7 +87,7 @@ export const Plate = memo(
     );
   },
   (old, next) => {
-    const plain = ({ desk: _, words, onOpen: __, onLost: ___, ...rest }: Props) => ({ ...rest, language: words.language });
+    const plain = ({ desk: _, words, onOpen: __, ...rest }: Props) => ({ ...rest, language: words.language });
     return old.desk === next.desk && sameContent(plain(old), plain(next));
   },
 );
@@ -78,13 +104,18 @@ interface SignProps {
 
 /** The sign of an area. A click goes there, and a second one back. */
 export function AreaSign({ sign, name, note, isPressed, onClick }: SignProps) {
+  const { t } = useI18n();
+  const id = useId();
   return (
-    <div className="plate plate--sign" data-sign={sign}>
+    <div className="plate plate--sign" data-sign={sign} {...useTap(onClick)}>
       <Users size={14} aria-hidden />
-      <button type="button" aria-pressed={isPressed} onClick={onClick}>
-        {name}
+      <button type="button" title={t('desks.near')} aria-pressed={isPressed} aria-describedby={`${id}note ${id}near`}>
+        <span className="plate__name">{name}</span>
       </button>
-      {note && <small>{note}</small>}
+      {note && <small id={`${id}note`}>{note}</small>}
+      <span className="visually-hidden sr" id={`${id}near`}>
+        {t('desks.near')}
+      </span>
     </div>
   );
 }
@@ -98,15 +129,18 @@ export function RoomSign({ sign, name, looks, onClick }: Omit<SignProps, 'note' 
   const first = Math.min(...looks.map(({ need }) => need ?? Infinity));
   const counts = STATES.map((state) => [state, looks.filter((look) => look.state === state).length] as const).filter(([, count]) => count > 0);
   return (
-    <div className="plate plate--sign" data-sign={sign}>
+    <div className="plate plate--sign" data-sign={sign} {...useTap(onClick)}>
       {first < Infinity ? <b className="desk-number">{first}</b> : <Armchair size={14} aria-hidden />}
-      <button type="button" title={t('desks.open_area')} aria-describedby={id} onClick={onClick}>
-        {name}
+      <button type="button" title={t('desks.open_area')} aria-describedby={`${id}states ${id}opens`}>
+        <span className="plate__name">{name}</span>
       </button>
-      <small id={id}>
+      <small id={`${id}states`}>
         {t('desks.count_desks', { count: looks.length })}
         <span className="plate__states">{counts.map(([state, count]) => ` · ${t(`desks.state_${state}`)} ${count}`)}</span>
       </small>
+      <span className="visually-hidden sr" id={`${id}opens`}>
+        {t('desks.open_area')}
+      </span>
     </div>
   );
 }

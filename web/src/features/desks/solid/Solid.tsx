@@ -1,5 +1,5 @@
 import { Maximize2, Minus, Plus } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Desk, DeskEvent } from '../../../api/desks';
 import { useI18n } from '../../../i18n';
 import { inLine } from '../../../lib/desks';
@@ -17,6 +17,7 @@ import { MoreDesks } from '../MoreDesks';
 import { TimeBox } from '../TimeBox';
 import type { TimeDesk } from '../Times';
 import type { Cast, Person, Wishes } from './cast';
+import { unfold } from './fold';
 import { AreaSign, Plate, RoomSign } from './Plate';
 import { makeStage, type Stage } from './stage';
 import './solid.css';
@@ -26,6 +27,8 @@ interface Props {
   words: DeskWords;
   isMoving: boolean;
   onGiveUp: (why: GaveUp) => void;
+  /** The office goes away while something in it has the focus. */
+  onFocusLost: () => void;
 }
 
 const LEAD = 'var(--p-ink)';
@@ -36,7 +39,7 @@ const tintOf = (place: number) => `var(--p-seat-${place + 1})`;
 const ALONE = 'open';
 
 /** All teams in one office. What is drawn follows from the moment, and every word is part of the page. */
-export default function Solid({ state, words, isMoving, onGiveUp }: Props) {
+export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }: Props) {
   const { t } = useI18n();
   const { IconButton, names } = useKit();
   const { view, opened, open, at, replay, range } = state;
@@ -44,6 +47,7 @@ export default function Solid({ state, words, isMoving, onGiveUp }: Props) {
   const { open: crews, closed, single, others, wake } = office;
   const [area, setArea] = useState<string | null>(null);
 
+  const section = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const marks = useRef<HTMLSpanElement>(null);
@@ -80,8 +84,8 @@ export default function Solid({ state, words, isMoving, onGiveUp }: Props) {
     const team = closed.find(({ lead }) => lead.id === id);
     if (team) wake(team.lead);
   };
-  const latest = useRef<{ cast: Cast; wishes: Wishes }>(null!);
-  latest.current = { cast, wishes: { onOpen: open, onWake: openRoom, onArea: setArea, onGiveUp } };
+  const latest = useRef<{ onFocusLost: () => void; wishes: Wishes }>(null!);
+  latest.current = { onFocusLost, wishes: { onOpen: open, onWake: openRoom, onArea: setArea, onGiveUp } };
 
   useLayoutEffect(() => {
     const wishes: Wishes = {
@@ -102,6 +106,12 @@ export default function Solid({ state, words, isMoving, onGiveUp }: Props) {
       stage.current = null;
     };
   }, []);
+  useLayoutEffect(() => {
+    const office = section.current!;
+    return () => {
+      if (office.contains(document.activeElement)) latest.current.onFocusLost();
+    };
+  }, []);
   useLayoutEffect(() => stage.current?.show(cast));
   useColourChange(() => stage.current?.repaint());
   useEffect(() => stage.current?.repaint(), [isMoving]);
@@ -111,6 +121,20 @@ export default function Solid({ state, words, isMoving, onGiveUp }: Props) {
   useEffect(() => {
     if (openedId && layer.current?.querySelector(`[data-desk="${CSS.escape(openedId)}"][data-away]`)) stage.current?.goTo(null);
   }, [openedId]);
+
+  // A room that was opened is gone, and its area goes on with the focus.
+  const entered = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = entered.current;
+    if (id === null) return;
+    entered.current = null;
+    const plate = layer.current!.querySelector(`[data-sign="area ${CSS.escape(id)}"]`) ?? layer.current!.querySelector(`[data-desk="${CSS.escape(id)}"]`);
+    if (plate) unfold(plate);
+  });
+  const enter = (lead: Desk) => {
+    entered.current = lead.id;
+    wake(lead);
+  };
 
   const goTo = (id: string) => {
     if (area !== id && id !== ALONE) state.choose(id);
@@ -136,27 +160,31 @@ export default function Solid({ state, words, isMoving, onGiveUp }: Props) {
         tint={tints.get(desk.id)!}
         isOpen={opened?.id === desk.id}
         onOpen={open}
-        onLost={() => stage.current?.goTo(null)}
       />
     );
   };
+  const signOf = (id: string, name: string, more: number) => (
+    <AreaSign sign={`area ${id}`} name={name} note={more ? t('desks.more', { count: more }) : ''} isPressed={area === id} onClick={() => goTo(id)} />
+  );
+  /** The people of an area follow its sign, also for Tab and for screen readers. */
+  const group = (id: string, name: string, sign: ReactNode, desks: Desk[]) => (
+    <div key={id} role="group" aria-label={name}>
+      {sign}
+      {desks.map(plate)}
+    </div>
+  );
   return (
     <>
-      <section className="solid" data-parts={Math.min(3, parts)} data-near={area !== null ? 'area' : crews.length < 2 ? 'all' : undefined}>
+      <section ref={section} className="solid" data-parts={Math.min(3, parts)} data-near={area !== null ? 'area' : crews.length < 2 ? 'all' : undefined}>
         <div ref={box} className="solid__view" role="application" tabIndex={0} aria-label={t('desks.office')} aria-describedby="solid-keys" />
-        <div ref={layer} className="solid__names">
-          {crews.map(({ lead, others: rest }) =>
-            crews.length > 1 ? (
-              <AreaSign key={`area ${lead.id}`} sign={`area ${lead.id}`} name={words.name(lead)} note={rest.length ? t('desks.more', { count: rest.length }) : ''} isPressed={area === lead.id} onClick={() => goTo(lead.id)} />
-            ) : null,
+        {/* What is out of the picture can have the focus as well. Then everything is shown. */}
+        <div ref={layer} className="solid__names" onFocus={({ target }) => target.closest('[data-away]') && stage.current?.goTo(null)}>
+          {crews.map(({ lead, seats, others: rest }) =>
+            group(lead.id, words.name(lead), crews.length > 1 && signOf(lead.id, words.name(lead), rest.length), [lead, ...seats]),
           )}
-          {crews.flatMap(({ lead, seats }) => [lead, ...seats].map(plate))}
-          {crews.length > 0 && single.seats.length > 0 && (
-            <AreaSign key="alone" sign={`area ${ALONE}`} name={t('desks.alone')} note={single.others.length ? t('desks.more', { count: single.others.length }) : ''} isPressed={area === ALONE} onClick={() => goTo(ALONE)} />
-          )}
-          {single.seats.map(plate)}
+          {single.seats.length > 0 && group(ALONE, t('desks.alone'), crews.length > 0 && signOf(ALONE, t('desks.alone'), single.others.length), single.seats)}
           {closed.map(({ lead, members }) => (
-            <RoomSign key={`room ${lead.id}`} sign={`room ${lead.id}`} name={words.name(lead)} looks={[lead, ...members].map(state.look)} onClick={() => wake(lead)} />
+            <RoomSign key={`room ${lead.id}`} sign={`room ${lead.id}`} name={words.name(lead)} looks={[lead, ...members].map(state.look)} onClick={() => enter(lead)} />
           ))}
           <div className="solid__line" data-over>
             <Line desks={view?.desks ?? []} state={state} words={words} />

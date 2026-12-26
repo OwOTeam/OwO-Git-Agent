@@ -7,7 +7,8 @@ export interface Hands {
   reset: () => void;
   /** What can be hit in the picture now. */
   targets: () => Target[];
-  onHit: (id: string | null) => void;
+  /** `pointer` is `mouse`, `touch` or `pen`. */
+  onHit: (id: string | null, pointer: string) => void;
 }
 
 const KEY = 0.16;
@@ -17,15 +18,17 @@ const CLICK = 5;
 
 /**
  * Mouse, fingers and keys on the picture. The page scrolls as always: with the
- * wheel unless Ctrl is held or the picture was clicked, and with one finger.
+ * wheel unless Ctrl is held or the picture was clicked, and with one finger up
+ * or down. To the side, there is nothing to scroll, so one finger turns.
  */
 export function listenTo(view: HTMLElement, { turn, zoom, reset, targets, onHit }: Hands): () => void {
   const pointers = new Map<string, { x: number; y: number }>();
   let moved = 0;
   let spread = 0;
+  let pointer = 'mouse';
   const ending = new AbortController();
   const { signal } = ending;
-  const hit = (event: PointerEvent) => {
+  const hit = (event: MouseEvent) => {
     const { left, top } = view.getBoundingClientRect();
     return hitAt(targets(), event.clientX - left, event.clientY - top);
   };
@@ -35,6 +38,7 @@ export function listenTo(view: HTMLElement, { turn, zoom, reset, targets, onHit 
     if (event.button !== 0) return;
     if (pointers.size === 0) moved = 0;
     pointers.set(keyOf(event), { x: event.clientX, y: event.clientY });
+    pointer = event.pointerType;
     // A finger may still be about to scroll the page.
     if (event.pointerType !== 'touch') view.setPointerCapture(event.pointerId);
   }, { signal });
@@ -54,16 +58,19 @@ export function listenTo(view: HTMLElement, { turn, zoom, reset, targets, onHit 
       if (spread) zoom(wide / spread);
       spread = wide;
       turn(-x * 0.003, y * 0.0022);
-    } else if (event.pointerType !== 'touch' && moved > CLICK) turn(-x * 0.0055, y * 0.004);
+    } else if (moved > CLICK) turn(-x * 0.0055, event.pointerType === 'touch' ? 0 : y * 0.004);
   }, { signal });
   const end = (event: PointerEvent) => {
     spread = 0;
-    return pointers.delete(keyOf(event));
+    pointers.delete(keyOf(event));
   };
-  view.addEventListener('pointerup', (event) => {
-    if (end(event) && pointers.size === 0 && moved <= CLICK) onHit(hit(event));
-  }, { signal });
+  view.addEventListener('pointerup', end, { signal });
   view.addEventListener('pointercancel', end, { signal });
+  // After the finger, the browser moves the focus, and a name would fold that the first tap has shown.
+  view.addEventListener('mousedown', (event) => pointer === 'touch' && event.preventDefault(), { signal });
+  view.addEventListener('click', (event) => {
+    if (moved <= CLICK) onHit(hit(event), pointer);
+  }, { signal });
   view.addEventListener('pointerleave', () => view.removeAttribute('data-hit'), { signal });
 
   view.addEventListener('wheel', (event) => {

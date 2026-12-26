@@ -1959,6 +1959,7 @@
   "desks.alone": "单独干活",
   "desks.count_desks_one": "{{count}} 个工位",
   "desks.count_desks": "{{count}} 个工位",
+  "desks.near": "走近看，再按一次回来",
   "desks.open_area": "给这一队展开一个办公区",
   "desks.none": "今天还没有人干活",
   "desks.none_text": "用 Claude Code 或 Codex 在这个项目的文件夹里工作，就会出现在这里。",

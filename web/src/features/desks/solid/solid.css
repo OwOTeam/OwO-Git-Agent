@@ -42,6 +42,16 @@
 .plate--sign > .desk-number { position: static; margin-inline-start: -4px; box-shadow: none; }
 .plate--sign:has(button[aria-pressed='true']) { --plate-edge: var(--p-ink); }
 
+/* Without room, only a mark is left: how it is, or the number of whoever waits for the user. The button fills it, and screen readers miss nothing */
+.plate__mark { display: none; }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) { width: calc(2 * var(--p-small)); min-width: 26px; height: calc(2 * var(--p-small)); min-height: 26px; padding: 0; }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) > :is(.plate__mark, .desk-number, svg) { position: absolute; inset: 0; margin: auto; }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) > .plate__mark { display: grid; }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) > .desk-number { width: max-content; box-shadow: none; }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__top, h3, button) { position: absolute; inset: 0; min-width: 0; max-width: none; min-height: 0; }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) .plate__top::before { display: none; }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__name, .plate__state, .plate__doing, small) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 .solid__line { position: absolute; bottom: 8px; left: 4px; z-index: 1; max-width: min(260px, 26cqi); pointer-events: auto; }
 .solid__line .desk-line { flex-direction: column; gap: 4px; align-items: start; padding: 6px 8px; background: none; }
 .solid__line .desk-line ol { flex-direction: column; gap: 4px; }

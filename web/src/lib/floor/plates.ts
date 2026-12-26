@@ -1,5 +1,5 @@
-// Where the names stand in the solid view, so that none covers another one or
-// somebody's face, as far as there is room.
+// Where a name could stand in the solid view: around its desk, its area or its
+// room. Which of these places it gets is decided in `places.ts`.
 
 import { buildOf } from './builds';
 import { onScreen, type Size, type Spatial, type View } from './camera';
@@ -12,30 +12,37 @@ export interface Box {
   bottom: number;
 }
 
-/** What a name must not cover, or better not. */
+/** A desk in the picture, for the names that must keep off it. */
 export interface Seen {
   id: string;
   /** From the head down to the floor. Somebody else's name on it would look like that of whoever sits there. */
   body: Box;
-  /** What must stay visible of whoever sits there. */
-  face: Box;
+  /** Head and chest of whoever sits there. No name lies on them, not even their own. */
+  figure: Box;
   /** The picture on the desk that shows how it is. Covering it is a pity, but no more. */
   sign: Box;
 }
 
+type Corner = [left: number, top: number];
+
 export interface Plate extends Size {
   id: string;
-  /** Upper left corners, the best one first. */
-  wishes: [number, number][];
-  /** Its lower end in the picture. What is in front is placed first. */
+  /** Upper left corners of the name, the best one first. */
+  wishes: Corner[];
+  /** The same for the mark that is left of a name without room. */
+  marks: Corner[];
+  /** Its lower end in the picture. */
   near: number;
+  /** Who keeps the name where there is not enough room for all: 0 before 1. */
+  rank: number;
 }
 
-export interface Placed {
-  left: number;
-  top: number;
-  /** Which of its wishes it got. */
-  choice: number;
+/** What is known of a name before it has a place. */
+export interface Label {
+  id: string;
+  size: Size;
+  mark: Size;
+  rank: number;
 }
 
 /** How one looks at the office. */
@@ -45,7 +52,9 @@ export interface Sight {
   size: Size;
 }
 
-const GAP = 6;
+export const GAP = 6;
+/** A mark is closer to its desk than a name, or nobody could tell whose it is. */
+const CLOSE = 3;
 
 const see = ({ view, far, size }: Sight, point: Spatial) => onScreen(point, view, far, size);
 
@@ -67,130 +76,63 @@ export function seenOf(sight: Sight, id: string, desk: Place, agent: string): Se
   const [head, foot] = [see(sight, from(desk, 0, sits + top, -0.95)), see(sight, from(desk, 0, 0, 0.9))];
   const at = see(sight, from(desk, 0, sits + face, -0.6));
   const sign = see(sight, from(desk, -0.2, 1.4, 0.45));
-  const box = (x: number, y: number, wide: number, high: number): Box => ({ left: x - wide, right: x + wide, top: y - high, bottom: y + high });
-  const body = { left: foot.x - 1.5 * foot.scale, right: foot.x + 1.5 * foot.scale, top: head.y, bottom: foot.y };
-  return { id, body, face: box(at.x, at.y, half * at.scale, 0.42 * at.scale), sign: box(sign.x, sign.y, 0.5 * sign.scale, 0.3 * sign.scale) };
+  const [wide, high] = [half * at.scale, 0.55 * at.scale];
+  return {
+    id,
+    body: { left: foot.x - 1.5 * foot.scale, right: foot.x + 1.5 * foot.scale, top: head.y, bottom: foot.y },
+    figure: { left: at.x - wide, right: at.x + wide, top: head.y, bottom: at.y + high },
+    sign: { left: sign.x - 0.5 * sign.scale, right: sign.x + 0.5 * sign.scale, top: sign.y - 0.3 * sign.scale, bottom: sign.y + 0.3 * sign.scale },
+  };
 }
 
-/** Above the head, where everybody looks for a name. Else a little beside it, in front of the desk, or higher. */
-export function deskPlate(sight: Sight, id: string, desk: Place, agent: string, { width, height }: Size): Plate {
-  const { sits, top } = buildOf(agent);
-  const { face } = seenOf(sight, id, desk, agent);
-  const head = see(sight, from(desk, 0, sits + top, -0.95));
-  const foot = see(sight, from(desk, 0, 0, 0.95));
-  const above = head.y - height - GAP;
-  const higher = above - height - GAP;
-  const beside = (face.top + face.bottom - height) / 2;
-  const at = [0.5, 0.8, 0.2].map((part) => head.x - width * part) as [number, number, number];
+/** Above the head, where everybody looks for a name. Else beside it, in front of the desk, or higher. */
+export function deskPlate(sight: Sight, desk: Place, agent: string, { id, size: { width, height }, mark, rank }: Label): Plate {
+  const { figure, body } = seenOf(sight, id, desk, agent);
+  const [head, foot] = [(figure.left + figure.right) / 2, (body.left + body.right) / 2];
+  const above = figure.top - height - GAP;
+  const below = body.bottom + GAP;
+  const beside = (figure.top + figure.bottom - height) / 2;
+  const row = (middle: number, top: number, parts: number[]) => parts.map((part): Corner => [middle - width * part, top]);
+  const small = (middle: number, top: number): Corner => [middle - mark.width / 2, top];
+  const level = (figure.top + figure.bottom - mark.height) / 2;
+  const low = body.bottom - mark.height;
   return {
-    ...{ id, width, height, near: foot.y },
+    ...{ id, width, height, rank, near: body.bottom },
     wishes: [
-      ...at.map((left): [number, number] => [left, above]),
-      [foot.x - width / 2, foot.y + GAP],
-      [face.left - width - GAP, beside],
-      [face.right + GAP, beside],
-      ...at.map((left): [number, number] => [left, higher]),
-      [foot.x - width * 0.8, foot.y + GAP],
-      [foot.x - width * 0.2, foot.y + GAP],
+      ...row(head, above, [0.5, 0.8, 0.2]),
+      ...row(foot, below, [0.5]),
+      [figure.left - width - GAP, beside],
+      [figure.right + GAP, beside],
+      ...row(head, above - GAP - height, [0.5, 0.8, 0.2]),
+      ...row(foot, below, [0.8, 0.2]),
+      [body.left - width - GAP, low],
+      [body.right + GAP, low],
+    ],
+    marks: [
+      small(head, figure.top - mark.height - CLOSE),
+      [figure.right + CLOSE, level],
+      [figure.left - mark.width - CLOSE, level],
+      [body.right - mark.width, low],
+      [body.left, low],
+      small(foot, low),
+      small(foot, body.bottom + CLOSE),
     ],
   };
 }
 
 /** The name of an area, before its front edge, where nobody sits: left, right or in the middle. Else just behind the edge. */
-export function areaPlate(sight: Sight, id: string, { x, half, front }: { x: number; half: number; front: number }, { width, height }: Size): Plate {
-  const edge = (side: number) => see(sight, { x: x + side, y: 0, z: front - 0.4 });
-  const [left, middle, right] = [edge(-half + 0.7), edge(0), edge(half - 0.7)];
-  const near = Math.max(left.y, right.y);
-  return { id, width, height, near: near + 1000, wishes: [[left.x, left.y], [right.x - width, right.y], [middle.x - width / 2, middle.y], [left.x, left.y - height], [right.x - width, right.y - height]] };
+export function areaPlate(sight: Sight, { x, half, front }: { x: number; half: number; front: number }, { id, size: { width, height }, mark, rank }: Label): Plate {
+  const edge = (side: number) => see(sight, { x: x + side * (half - 0.7), y: 0, z: front - 0.4 });
+  const row = (sides: number[], wide: number, down: number) => sides.map((side): Corner => [edge(side).x - (wide * (side + 1)) / 2, edge(side).y + down]);
+  const rows = (sides: number[], wide: number, high: number) => [0, -1, 1, -2, -3].flatMap((down) => row(sides, wide, down * (high + CLOSE)));
+  return { ...{ id, width, height, rank }, near: Math.max(edge(-1).y, edge(1).y), wishes: rows([-1, 1, 0, -0.5, 0.5], width, height), marks: rows([-1, 1, 0, -0.5, 0.5, -0.75, 0.75, -0.25, 0.25], mark.width, mark.height) };
 }
 
 /** The name on a room of a team that rests. */
-export function roomPlate(sight: Sight, id: string, { x, z }: { x: number; z: number }, { width, height }: Size): Plate {
+export function roomPlate(sight: Sight, { x, z }: { x: number; z: number }, { id, size, mark, rank }: Label): Plate {
   const at = see(sight, { x, y: 1.75, z });
-  return { id, width, height, near: at.y, wishes: [[at.x - width / 2, at.y - height], [at.x - width / 2, at.y], [at.x - width / 2, at.y - 2 * height - GAP]] };
-}
-
-/** What it costs to stand there although nothing is in the way. */
-const DISTANCES = [0, 2, 2, 4, 6, 6, 5, 8, 8, 6, 6];
-/** Nobody moves for a small advantage, or the names would jump while the office is turned. */
-const STAY = 5;
-const ROUNDS = 5;
-
-/** The part of `of` that is covered, from 0 to 1. */
-export function covered(of: Box, by: Box, gap = 0): number {
-  const wide = Math.min(of.right, by.right + gap) - Math.max(of.left, by.left - gap);
-  const high = Math.min(of.bottom, by.bottom + gap) - Math.max(of.top, by.top - gap);
-  return wide > 0 && high > 0 ? (wide * high) / ((of.right - of.left) * (of.bottom - of.top)) : 0;
-}
-
-/** A place where a name could stand, and what that costs as long as no other name is there. */
-interface Spot {
-  box: Box;
-  choice: number;
-  cost: number;
-}
-
-function spotsOf(plate: Plate, seen: Seen[], room: Size, taken: Box[], before: number | undefined): Spot[] {
-  return plate.wishes.map(([x, y], choice) => {
-    const left = Math.max(GAP, Math.min(x, room.width - plate.width - GAP));
-    const top = Math.max(GAP, Math.min(y, room.height - plate.height - GAP));
-    const box = { left, top, right: left + plate.width, bottom: top + plate.height };
-    const over = taken.reduce((all, one) => all + covered(box, one), 0);
-    let [faces, signs, others] = [0, 0, 0];
-    for (const { id, face, sign, body } of seen) {
-      faces += covered(face, box);
-      signs += covered(sign, box);
-      if (id !== plate.id) others += covered(body, box);
-    }
-    const moved = Math.abs(left - x) + Math.abs(top - y);
-    const cost = (faces > 0.05 ? 40 + faces * 120 : 0) + (over > 0 ? 200 + over * 300 : 0) + signs * 14 + others * 60 + moved * 0.12 + DISTANCES[choice]! - (before === choice ? STAY : 0);
-    return { box, choice, cost };
-  });
-}
-
-/**
- * Finds a place for every name. `taken` are other things on top of the picture,
- * and `before` the choices of the last picture.
- */
-export function placePlates(plates: Plate[], seen: Seen[], room: Size, taken: Box[], before: ReadonlyMap<string, number>): Map<string, Placed> {
-  const all = plates.map((plate) => ({ ...plate, spots: spotsOf(plate, seen, room, taken, before.get(plate.id)) }));
-  const deep = all.toSorted((a, b) => b.near - a.near || a.id.localeCompare(b.id));
-  const across = all.toSorted((a, b) => a.wishes[0]![0] - b.wishes[0]![0] || a.id.localeCompare(b.id));
-  // Whoever comes first gets the best place. Where it is crowded, another order can be better for all.
-  const attempts = [deep, deep.toReversed(), across, across.toReversed()].map(inOrder);
-  const { chosen } = attempts.reduce((best, one) => (one.cost < best.cost ? one : best));
-  return new Map([...chosen].map(([id, { box, choice }]) => [id, { left: box.left, top: box.top, choice }]));
-}
-
-/** One after the other, and then again, now that the others stand somewhere. */
-function inOrder(plates: { id: string; spots: Spot[] }[]): { chosen: Map<string, Spot>; cost: number } {
-  const chosen = new Map<string, Spot>();
-  let cost = 0;
-  for (let round = 0; round < ROUNDS; round++) {
-    let hasChanged = false;
-    cost = 0;
-    for (const { id, spots } of plates) {
-      let best = spots[0]!;
-      let least = Infinity;
-      for (const spot of spots) {
-        let names = 0;
-        let isClose = false;
-        for (const [other, { box }] of chosen) {
-          if (other === id || covered(spot.box, box, GAP / 2) === 0) continue;
-          names += covered(spot.box, box);
-          isClose = true;
-        }
-        // A little of a name hidden is nearly as bad as much of it. Side by side is only less pretty.
-        const price = spot.cost + (names > 0 ? 200 + names * 300 : isClose ? 12 : 0);
-        if (price < least) [best, least] = [spot, price];
-      }
-      if (chosen.get(id) !== best) hasChanged = true;
-      chosen.set(id, best);
-      cost += least;
-    }
-    if (!hasChanged) break;
-  }
-  return { chosen, cost };
+  const around = ({ width, height }: Size): Corner[] => [-height, 0, -2 * height - GAP].flatMap((down) => [0.5, 0.8, 0.2].map((part): Corner => [at.x - width * part, at.y + down]));
+  return { ...{ id, ...size, rank }, near: at.y, wishes: around(size), marks: around(mark) };
 }
 
 /** Something that can be clicked in the picture, with its distance. */
