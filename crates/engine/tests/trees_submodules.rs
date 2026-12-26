@@ -161,7 +161,7 @@ async fn a_record_with_commits_of_a_submodule_is_not_forgotten_silently() {
     let look = world.workspace.before_forgetting(&world.id, &gone).await;
     let look = look.unwrap();
     assert_eq!(look.trees, gone);
-    let path = Path::new(&entry.path).join("parts/one");
+    let path = Path::new(&entry.path).join("parts").join("one");
     let path = path.display().to_string();
     assert_eq!(numbers(&look.submodules), [(path.as_str(), 1, 0, 0)]);
 
