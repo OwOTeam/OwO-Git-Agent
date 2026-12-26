@@ -2,6 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
+/** Rules that are about buttons and symbols, or about all labels in one place. */
+const MEANT = ['.outcome .bad', '.menu button.danger', '.context-menu button.danger > svg', '.submodule-marks > :is(.tag, .badge)'];
+
 const source = join(import.meta.dirname, '../src');
 
 function stylesIn(folder: string): string[] {
@@ -26,9 +29,13 @@ test.each([
   expect(tones).toContain('over');
   const found = [look, 'parts', 'features'].flatMap(stylesIn).flatMap((file) => {
     const css = readFileSync(file, 'utf8').replace(/\/\*[^]*?\*\//g, '');
-    // What a rule begins with, or what follows a comma that is in no brackets.
-    const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap(([, all]) => all!.split(/,(?![^(]*\))/)).map((selector) => selector.trim());
-    return tones.filter((tone) => selectors.some((selector) => new RegExp(`^\\.${tone}(?![\\w-])`).test(selector))).map((tone) => `${file}: .${tone}`);
+    // Wherever it stands: `.over`, `div.over`, `:is(.over, .left)`. Only beside another class, as in `.tag.over` or
+    // `.tag:is(.over, .late)`, does a tone mean something, and so does what lies inside of one, as in `.transfer.late p`.
+    const selectors = [...css.matchAll(/([^{}]+)\{/g)]
+      .map(([, selector]) => selector!.trim())
+      .filter((selector) => !MEANT.includes(selector))
+      .map((selector) => selector.replace(/(\.[\w-]+):(is|not|has)\([^)]*\)/g, '$1'));
+    return tones.filter((tone) => selectors.some((selector) => new RegExp(`(?<![\\w.-])[a-z]*\\.${tone}(?![\\w.-])`).test(selector))).map((tone) => `${file}: .${tone}`);
   });
   expect(found).toEqual([]);
 });
