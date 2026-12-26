@@ -23,12 +23,16 @@ export function Talks({ state }: { state: UsageState }) {
   const { data } = shown;
   const some = data && data.total.requests > 0;
   const progress = data?.reading ?? year.data?.reading;
+  // Otherwise nobody can say that there was nothing.
+  const complete = data && !data.reading && !data.failed.length && !data.unread;
   const [only] = data?.agents.length === 1 ? data.agents : [];
   return (
     <>
       <p className={names.muted}>{t('usage.talks_text')}</p>
       {/* Not announced: it changes every two seconds. */}
       {progress && <Note>{t(progress.all ? 'usage.reading' : 'usage.reading_begins', { ...progress })}</Note>}
+      {data?.failed.map((agent) => <Note key={agent}>{t('usage.talks_failed', { name: AGENT_NAMES[agent] })}</Note>)}
+      {data && data.unread > 0 && <Note>{t('usage.talks_unread', { count: data.unread })}</Note>}
       {year.data && (
         <Card title={t('usage.calendar')}>
           <Views
@@ -46,7 +50,8 @@ export function Talks({ state }: { state: UsageState }) {
       {year.error && !year.data && <Problem error={year.error} onRetry={year.reload} />}
       {year.data && day && (
         <DayCard state={state} detail={shown} from={year.data.from} to={year.data.to}>
-          {data && (some ? <Totals usage={data} /> : <p>{t('usage.unused_day')}</p>)}
+          {some && <Totals usage={data} />}
+          {!some && complete && <p>{t('usage.unused_day')}</p>}
         </DayCard>
       )}
       {!day && (
@@ -54,7 +59,7 @@ export function Talks({ state }: { state: UsageState }) {
           <Periods state={state} />
           {shown.error && <Problem error={shown.error} onRetry={shown.reload} />}
           {shown.loading && <Loading />}
-          {data && !some && !data.reading && (
+          {!some && complete && (
             <Empty icon={ChartColumn} title={t('usage.talks_none')}>
               <p>{t('usage.talks_none_text')}</p>
             </Empty>
@@ -73,6 +78,7 @@ export function Talks({ state }: { state: UsageState }) {
           <p className={names.muted}>
             {[only && t('usage.talks_only', { name: AGENT_NAMES[only] }), t('usage.talks_since')].filter(Boolean).join(' ')}
           </p>
+          {data.agents.includes('codex') && <p className={names.muted}>{t('usage.talks_speed')}</p>}
           <p className={names.muted}>{t('usage.talks_private')}</p>
         </Card>
       )}

@@ -1,10 +1,11 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, openSync, closeSync, realpathSync, rmdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
 import { mistakes } from './client';
 import { DAY, dayAgo, openUsage, start, write } from './spent';
-import { answered } from './talks';
+import { answered, damaged } from './talks';
 import { call, expect, speak, test, type World } from './world';
 
 /** Conversations in a terminal and in the desktop program: one in the project, continued, and one elsewhere. */
@@ -120,6 +121,67 @@ test('says that it is still reading, and looks again', async ({ page, world, ui 
   await expect(note).toHaveCount(0, { timeout: 8000 });
 });
 
+test('the real service says that it is still reading', async ({ page, world }) => {
+  await start(page, world);
+  held(world);
+  // Reading waits until somebody opens the other end of the pipe. It lies among
+  // the tasks of a project that is not in the list, where nobody else looks.
+  const folder = join(world.folder, 'home/tasks/a-project-that-was-removed');
+  mkdirSync(folder, { recursive: true });
+  const pipe = join(folder, 'slow.json');
+  execFileSync('mkfifo', [pipe]);
+  await openUsage(page);
+  await source(page, 'Elsewhere').click();
+  const note = page.getByText('Looking for conversations. The numbers still grow.');
+  await expect(note).toBeVisible();
+  // Nobody knows yet whether there are some.
+  await expect(page.getByText('No conversations elsewhere in this period')).toHaveCount(0);
+  const end = openSync(pipe, 'w');
+  rmSync(pipe);
+  closeSync(end);
+  // The page looks again by itself.
+  await expect(page.locator('.usage-total')).toContainText('Requests4', { timeout: 10_000 });
+  await expect(note).toHaveCount(0);
+});
+
+test('says what could not be read, and tries again', async ({ page, world, ui }) => {
+  test.slow();
+  await start(page, world);
+  held(world);
+  // Neither of them is what its name says.
+  const wrong = join(world.folder, 'home/talk-usage/claude/2020-01.jsonl');
+  mkdirSync(wrong, { recursive: true });
+  damaged(world);
+  await openUsage(page);
+  await source(page, 'Elsewhere').click();
+  await expect(page.getByText(/^The usage of Claude Code could not be read completely/)).toBeVisible();
+  await expect(page.getByText('1 record of a conversation could not be read and is not included.')).toBeVisible();
+  await expect(page.getByText('No conversations elsewhere in this period')).toHaveCount(0);
+  await check(page, `${ui}-talk-usage-failed`);
+  for (const look of [
+    { language: 'de', scheme: 'dark', settings: 'Einstellungen', usage: 'Nutzung', talks: 'Anderswo', failed: /^Die Nutzung von Claude Code/ },
+    { language: 'zh-CN', scheme: 'light', settings: '设置', usage: '用量', talks: '外面的对话', failed: /^没能完整读取 Claude Code/ },
+  ] as const) {
+    await page.emulateMedia({ colorScheme: look.scheme });
+    await page.setViewportSize({ width: 1360, height: 860 });
+    await speak(page, look.language);
+    await page.getByRole('button', { name: look.settings }).first().click();
+    await page.getByRole('tab', { name: look.usage }).click();
+    await page.getByRole('button', { name: look.talks, exact: true }).click();
+    await page.setViewportSize({ width: 320, height: 860 });
+    await expect(page.getByText(look.failed)).toBeVisible();
+    await check(page, `${ui}-talk-usage-failed-${look.language}-320`);
+  }
+
+  rmdirSync(wrong);
+  // What was read less than a second ago is not read again.
+  await page.waitForTimeout(1100);
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await speak(page, 'en');
+  await openTalks(page);
+  await expect(page.getByText(/^The usage of Claude Code could not be read completely/)).toHaveCount(0);
+});
+
 test('answers as the contract says', async ({ page, world, ui }) => {
   test.skip(ui !== 'classic', 'does not depend on the interface');
   await start(page, world);
@@ -127,7 +189,7 @@ test('answers as the contract says', async ({ page, world, ui }) => {
   await openTalks(page);
   const year = await call(page, 'GET', '/usage/talks?days=371&offset=60');
   expect(mistakes('TalkUsage', year)).toEqual([]);
-  expect(year).toMatchObject({ agents: ['claude', 'codex'], total: { requests: 4 } });
+  expect(year).toMatchObject({ agents: ['claude', 'codex'], failed: [], unread: 0, total: { requests: 4 } });
   expect(year.programs).toHaveLength(2);
   for (const wrong of ['offset=0', 'days=0&offset=0', 'days=7&day=2026-12-24&offset=0', 'day=today&offset=0']) {
     await expect(call(page, 'GET', `/usage/talks?${wrong}`), wrong).rejects.toThrow('bad_request');

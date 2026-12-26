@@ -4518,7 +4518,7 @@
   "transfer.again_pull": "再拉取一次",
   "transfer.file_count": "{{count}} 个文件",
   "usage.source_talks": "外面的对话",
-  "usage.talks_text": "在终端、Claude 桌面版或编辑器里的对话。从这里派出的任务算在“智能体”里，不会重复算。",
+  "usage.talks_text": "在终端、Claude 桌面版或编辑器里的对话。从这里派出的任务算在“智能体”里，不会重复算；你在终端里接着任务说的话，等任务再运行一轮也算在那里。",
   "usage.reading": "正在读对话记录，已读 {{done}} / {{all}} 份，数字还会增加。",
   "usage.reading_begins": "正在找对话记录，数字还会增加。",
   "usage.measure_would": "API 价格",
@@ -4537,10 +4537,14 @@
   "usage.program_script": "脚本或其他程序",
   "usage.program_unknown": "记录里没写",
   "usage.talks_none": "这段时间没有外面的对话",
-  "usage.talks_none_text": "在终端或桌面版里用 Claude Code、Codex 工作，就会数在这里。",
+  "usage.talks_none_text": "在终端或桌面版里用 Claude Code、Codex 工作，就会数在这里。接着这里的任务说的除外。",
   "usage.talks_how": "金额是按官方公布的 API 价格折算的（{{day}} 核对），只用来比较。用订阅不会另外收这笔钱，也不算进费用、额度和提醒。",
   "usage.talks_only": "只数了 {{name}} 的对话，另一个没有得到许可。",
   "usage.talks_since": "Claude Code 平时只保留 30 天的记录，更早的数不到；数过的会留下。",
   "usage.talks_private": "从记录里只取数字、时间、模型和文件夹，不保存说过的话。在“设置 → 看板”里关掉读取，这些也会删掉。",
-  "usage.talks_hint": "终端和桌面版里的对话不在内。在“设置 → 看板”里允许读取以后，会单独列出来。"
+  "usage.talks_hint": "终端和桌面版里的对话不在内。在“设置 → 看板”里允许读取以后，会单独列出来。",
+  "usage.talks_failed": "没能完整读取 {{name}} 的用量，下面的数字可能不对。过一会儿会自动再试。",
+  "usage.talks_unread_one": "有 {{count}} 份对话记录读不出来，没有算进来。",
+  "usage.talks_unread": "有 {{count}} 份对话记录读不出来，没有算进来。",
+  "usage.talks_speed": "Codex 的记录通常不写用的是哪种速度，各种速度价格不同，所以它的 API 价格多半是未知。"
 }

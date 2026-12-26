@@ -90,6 +90,10 @@ export interface TalkUsage extends Pick<Usage, 'from' | 'to' | 'total' | 'days' 
   agents: Agent[];
   /** Null once everything is read. `all` is 0 until the records are known. */
   reading: { done: number; all: number } | null;
+  /** Of whom something could not be read or written down: their numbers are missing or wrong. */
+  failed: Agent[];
+  /** Records that could not be read, and so are not included. */
+  unread: number;
   /** Most tokens first, like the lists below. */
   models: (UsageSum & { agent: Agent; model: string })[];
   /** The id is empty for folders outside of all projects. */

@@ -4518,7 +4518,7 @@
   "transfer.again_pull": "Noch einmal pullen",
   "transfer.file_count": "{{count}} Dateien",
   "usage.source_talks": "Anderswo",
-  "usage.talks_text": "Gespräche im Terminal, in der Claude-App oder im Editor. Hier gestartete Aufgaben stehen unter „Agenten“ und zählen nicht doppelt.",
+  "usage.talks_text": "Gespräche im Terminal, in der Claude-App oder im Editor. Hier gestartete Aufgaben stehen unter „Agenten“ und zählen nicht doppelt. Was du so einer Aufgabe im Terminal hinzufügst, zählt auch dort, sobald sie wieder läuft.",
   "usage.reading": "Die Gespräche werden gelesen, bisher {{done}} von {{all}}. Die Zahlen wachsen noch.",
   "usage.reading_begins": "Gespräche werden gesucht. Die Zahlen wachsen noch.",
   "usage.measure_would": "API-Preis",
@@ -4537,10 +4537,14 @@
   "usage.program_script": "Skript oder anderes Programm",
   "usage.program_unknown": "Nicht vermerkt",
   "usage.talks_none": "In diesem Zeitraum keine Gespräche anderswo",
-  "usage.talks_none_text": "Hier zählt, was du mit Claude Code oder Codex im Terminal oder in der Desktop-App machst.",
+  "usage.talks_none_text": "Hier zählt, was du mit Claude Code oder Codex im Terminal oder in der Desktop-App machst, außer du setzt eine hier gestartete Aufgabe fort.",
   "usage.talks_how": "Die Beträge zeigen, was dasselbe zu den veröffentlichten API-Preisen gekostet hätte, geprüft am {{day}}. Sie dienen nur dem Vergleich: Mit einem Abo werden sie nicht berechnet, und sie zählen weder zu den Kosten noch für Limits und Warnungen.",
   "usage.talks_only": "Gezählt werden nur Gespräche von {{name}}. Den anderen Agenten hast du nicht erlaubt.",
   "usage.talks_since": "Claude Code bewahrt Aufzeichnungen meist 30 Tage auf, Älteres ist nicht zu finden. Was gezählt ist, bleibt.",
   "usage.talks_private": "Aus den Aufzeichnungen werden nur Zahlen, Zeiten, Modelle und Ordner übernommen, nie das Gesagte. Schaltest du das Lesen unter „Einstellungen → Board“ ab, werden auch sie gelöscht.",
-  "usage.talks_hint": "Gespräche im Terminal oder in der Desktop-App fehlen hier. Erlaube unter „Einstellungen → Board“, sie zu lesen, dann bekommen sie eine eigene Gruppe."
+  "usage.talks_hint": "Gespräche im Terminal oder in der Desktop-App fehlen hier. Erlaube unter „Einstellungen → Board“, sie zu lesen, dann bekommen sie eine eigene Gruppe.",
+  "usage.talks_failed": "Die Nutzung von {{name}} ließ sich nicht vollständig lesen, die Zahlen unten können falsch sein. In Kürze folgt von selbst ein neuer Versuch.",
+  "usage.talks_unread_one": "{{count}} Gesprächsaufzeichnung ließ sich nicht lesen und fehlt hier.",
+  "usage.talks_unread": "{{count}} Gesprächsaufzeichnungen ließen sich nicht lesen und fehlen hier.",
+  "usage.talks_speed": "Codex vermerkt meist nicht, in welcher Geschwindigkeit es geantwortet hat. Jede hat ihren eigenen Preis, deshalb ist der API-Preis hier meist unbekannt."
 }

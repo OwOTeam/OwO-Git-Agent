@@ -99,3 +99,10 @@ export function answered(world: World, folder: string, talk: string, answers: An
   mkdirSync(place, { recursive: true });
   writeFileSync(join(place, `${talk}.jsonl`), lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
 }
+
+/** A packed record of Codex that nobody can unpack. */
+export function damaged(world: World) {
+  const folder = join(world.folder, 'home/agents/codex/sessions/2026/12/10');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'rollout-damaged.jsonl.zst'), 'this was never packed');
+}

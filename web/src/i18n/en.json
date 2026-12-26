@@ -4518,7 +4518,7 @@
   "transfer.again_pull": "Pull again",
   "transfer.file_count": "{{count}} files",
   "usage.source_talks": "Elsewhere",
-  "usage.talks_text": "Conversations in a terminal, the Claude desktop app or an editor. Tasks started here are under “Agents” and do not count twice.",
+  "usage.talks_text": "Conversations in a terminal, the Claude desktop app or an editor. Tasks started here are under “Agents” and do not count twice. What you add to such a task in a terminal is counted there as well, once the task runs again.",
   "usage.reading": "Reading the conversations, {{done}} of {{all}} so far. The numbers still grow.",
   "usage.reading_begins": "Looking for conversations. The numbers still grow.",
   "usage.measure_would": "API price",
@@ -4537,10 +4537,14 @@
   "usage.program_script": "Script or other program",
   "usage.program_unknown": "Not recorded",
   "usage.talks_none": "No conversations elsewhere in this period",
-  "usage.talks_none_text": "Whatever you do with Claude Code or Codex in a terminal or the desktop app is counted here.",
+  "usage.talks_none_text": "Whatever you do with Claude Code or Codex in a terminal or the desktop app is counted here, unless you go on with a task that was started here.",
   "usage.talks_how": "The amounts are what the same would have cost at the published API prices, checked on {{day}}. They are only for comparison: a subscription does not charge them, and they count neither as costs nor for limits and warnings.",
   "usage.talks_only": "Only conversations of {{name}} are counted. You have not allowed the other agent.",
   "usage.talks_since": "Claude Code usually keeps its records for 30 days, so nothing older can be found. What has been counted stays.",
   "usage.talks_private": "Only numbers, times, models and folders are taken from the records, never what was said. If you stop the reading under “Settings → Board”, they are deleted as well.",
-  "usage.talks_hint": "Conversations in a terminal or the desktop app are not included. Allow reading them under “Settings → Board” to see them in a group of their own."
+  "usage.talks_hint": "Conversations in a terminal or the desktop app are not included. Allow reading them under “Settings → Board” to see them in a group of their own.",
+  "usage.talks_failed": "The usage of {{name}} could not be read completely, so the numbers below may be wrong. The next try follows by itself in a while.",
+  "usage.talks_unread_one": "{{count}} record of a conversation could not be read and is not included.",
+  "usage.talks_unread": "{{count}} records of conversations could not be read and are not included.",
+  "usage.talks_speed": "The records of Codex usually do not say at which speed it answered. Each speed has its own price, so its API price is mostly unknown."
 }
