@@ -33,6 +33,12 @@
 - Settings → General lets you go on where you stopped, start again, or watch a single part. The tour of the window is optional.
 - Fixed: projects that were just added in the introduction are no longer offered again, and Enter no longer closes it after a change of the interface.
 
+### 新增
+
+- **MCP 市场**：在“设置 → MCP → 市场”里搜索 GitHub 的 MCP 目录，给“问 AI”找工具，不用自己上网抄命令。第一次先征得你同意；添加前看到完整的命令和它要什么；添加后先不运行，点“运行一次”才启动；版本固定，点了才检查更新。支持 npm、PyPI、Docker 和 https 网址。
+- MCP 服务器除了 `Bearer` 令牌，也能用别的请求头，例如 `X-API-Key`。目前只有来自市场的可以。
+- 要在网页里登录的 MCP 服务器会说明原因，不再只写“连不上”。
+
 ### 变化
 
 - MCP 服务器有了自己的一页：“设置 → MCP”。原来的清单、开关、密钥和许可都不变；“AI 服务”里留了一行，点“打开”就到。

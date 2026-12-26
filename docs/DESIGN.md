@@ -106,7 +106,7 @@
 | FR-74 | 订阅账号的额度、提醒和用量；设置里把订阅和 API 密钥分开 | `domain/plan.rs`、`workspace/plans.rs`、`logic/plans.tsx`、`features/services`、`features/usage/Plans` | `plan.rs`、`tasks.rs`、`tasks.spec` |
 | FR-75 | 智能体的 Git 操作先预演：动画对比执行前后，由用户决定；每种操作一个开关，另有总开关 | `domain/git_command.rs`、`domain/rehearsal.rs`、`git/rehearse`、`tasks/wishes.rs`、`app/guard.rs`、`features/rehearsal`、`lib/flip.ts` | `git_command`、`rehearsal`、`rehearse.rs`、`rehearsal.spec` |
 | FR-76 | “问 AI”自己查文件、代码、历史和 CI；提议的 Git 操作先预演，同意后才执行；回答附上查过什么 | `ai/tools.rs`、`workspace/chats`、`domain/proposal.rs`、`features/chats/Looked`、`features/chats/Progress` | `asking.rs`、`proposal.rs`、`helpers.spec` |
-| FR-77 | “问 AI”使用用户添加的 MCP 服务器，每个工具第一次用时询问 | `engine/mcp`、`workspace/servers.rs`、`features/mcp/ToolServers` | `asking_servers.rs`、`helpers.spec` |
+| FR-77 | “问 AI”使用用户添加的 MCP 服务器，每个工具第一次用时询问 | `engine/mcp`、`workspace/servers/`、`features/mcp/ToolServers` | `asking_servers.rs`、`helpers.spec` |
 | FR-78 | 选中几行让 AI 改，对比之后再用 | `domain/rewriting.rs`、`workspace/rewrite.rs`、`features/Rewrite` | `rewriting.rs`、`models.rs`、`helpers.spec` |
 | FR-79 | 用 ChatGPT 账号登录，使用订阅额度；Codex 登录同一个账号时显示还剩多少 | `engine/chatgpt`、`workspace/chatgpt.rs`、`features/services/ChatGptAccount` | `chatgpt.rs`、`helpers.spec` |
 | FR-80 | 从失败的 CI、Issue 和看板卡片直接交给智能体；做完后运行检查，没通过就退回再改 | `logic/handover.ts`、`workspace/tasks/check.rs` | `tasks.rs`、`helpers.spec` |
@@ -172,6 +172,7 @@
 | FR-165 | 社区版：每次打开时提示只能用于个人学习和研究、不可商用；名称处处带 (Community) | `logic/opening.ts`、`features/guide/Opening.tsx`、`lib/version.ts`、`install/mod.rs`、`desktop/src/name.ts` | `looking.test`、`opening.spec`、`no-consoles.ps1` |
 | FR-168 | 自动播放的引导：基础 7 章不超过 90 秒，进阶的自己挑；能暂停、手动、跳过、接着看，设置里能单看一章 | `lib/film.ts`、`lib/watched.ts`、`logic/film.ts`、`logic/chapters.ts`、`features/guide/film` | `film.test`、`film.spec` |
 | FR-166 | MCP 服务器单独一页，“AI 服务”里留一行 | `features/mcp`、`logic/servers.ts` | `helpers.spec` |
+| FR-167 | 在 GitHub 的 MCP 目录里搜索服务器，看过命令再添加，点了才运行；点了才检查新版本 | `domain/mcp_market`、`engine/mcp/market.rs`、`workspace/servers/`、`logic/mcpMarket.ts`、`features/mcp` | `mcp_market.rs`、`mcp_updates.rs`、`mcp_files.rs`（模拟目录）、`mcp.test`、`mcp.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -279,7 +280,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.8 日志
 
-每个请求有编号，错误里显示同一个编号。日志每天一个 JSONL 文件，保留 7 个，记录：请求结果和用时、每条 Git 命令的名称和用时、模型的名称、用时和错误码、对 GitHub 和 skills.sh 的请求的状态码和用时。不记录：API 密钥、GitHub 令牌、GPG 密钥和口令、提交说明、代码、提示词、完整的命令参数。令牌一项由 `api.spec` 检查。程序内部崩溃时，只记代码的位置和源代码里写死的话（`logging.rs` 的 `reason`）：拼出来的话可能带着正在读的内容，例如对话。查看类请求每几秒一次，只在 `debug` 级别记录。
+每个请求有编号，错误里显示同一个编号。日志每天一个 JSONL 文件，保留 7 个，记录：请求结果和用时、每条 Git 命令的名称和用时、模型的名称、用时和错误码、对 GitHub、skills.sh 和 MCP 目录的请求的状态码和用时（不记搜的词）。不记录：API 密钥、GitHub 令牌、GPG 密钥和口令、提交说明、代码、提示词、完整的命令参数。令牌一项由 `api.spec` 检查。程序内部崩溃时，只记代码的位置和源代码里写死的话（`logging.rs` 的 `reason`）：拼出来的话可能带着正在读的内容，例如对话。查看类请求每几秒一次，只在 `debug` 级别记录。
 
 没有指标和链路追踪：只有一个进程、一个用户，日志已经够用。
 
@@ -852,7 +853,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 执行放在独立任务里：关掉窗口会取消回答，但不会中断 Git。
 - 等用户回答时没有时限。停止回答，问题也一起消失。
 - 查过什么随回答保存（`Said::used`），不含查到的内容。
-- MCP 服务器在需要时启动，闲置 10 分钟后结束。连不上的写在记录里，不影响回答。
+- MCP 服务器在需要时启动，闲置 10 分钟后结束。连不上的写在记录里，不影响回答。来自市场的另有规定，见 5.120。
 
 ### 5.45 改写选中的行（FR-78）
 
@@ -2093,6 +2094,48 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - “设置 → MCP”是“问 AI”使用**别人的**工具；反过来，让 Claude Code 和 Codex 使用本程序，仍在“AI 服务”里。两页各有一行指向对方，不放在一起，因为方向相反，容易看错。
 - “AI 服务”里只留个数（`features/mcp/ServersLine.tsx`），清单只有一处。
 - 数据没有搬：仍是 `mcp.json` 和密钥环里的 `mcp:<编号>`。
+- 上面分“已添加”和“市场”。这个版本没有市场时（5.120）只有前一半，不显示切换。
+
+### 5.120 MCP 市场（FR-167）
+
+取舍见 [ADR-0066](adr/0066-find-mcp-servers-in-githubs-directory.md)，当时的调查见[方案](plans/2026-12-26-mcp-market.md)。
+
+```
+ 市场页 ─► workspace/servers/market.rs ─► engine/mcp/market.rs ─► GitHub 的 MCP 目录
+                     │                          │ entry.rs：JSON ─► Entry，不认识的当作没有
+                     ▼                          ▼
+             mcp.json、密钥环、          domain/mcp_market：发布者、命令、要填什么、
+             mcp.more.json               或者不给添加的原因
+```
+
+**什么时候联网**：
+
+- 同意之前一个请求都不发，由服务拦住（`mcp_market_off`），不只是页面不问。同意记在 `mcp.more.json`，市场页最下面能收回。
+- 搜索停下来 0.6 秒或按回车才发，至少 3 个字符。中文和德文的常用词按随程序带的小词表换成英文（`domain/mcp_market/english.rs`），页面写明实际搜的词。
+- 打开添加的窗口、点“检查新版本”，发送的是服务器在目录里的名称。不定时检查。
+- 只问同意过的那一个地址：不跟着跳转，20 秒为限，回答最多 5 MB。结果在内存里放 5 分钟。
+
+**目录的内容不可信**：
+
+- 命令由本程序拼：`npx -y 包@版本`、`uvx 包@版本`、`docker run -i --rm 镜像`。不经过命令行解释；拼好的一行拆开后必须和原来一样，否则不给添加。
+- 不给添加的写明原因（`Refusal`），留着源代码的链接：没有固定版本、不从公开的仓库来、参数会扩大权限、密钥要写在命令或地址里、名称不合规矩、地址不是 https 或指到本机和局域网、SSE、别的安装方式、被目录撤回。
+- 文字只当普通文字显示，去掉看不见的字符，超过 300 个字符截断。不加载图片。
+- 用户同意的是 `hash` 对应的内容：名称、版本和用法变了就拒绝添加（`mcp_market_changed`），请用户重新看。
+- 可以不填又没填的参数不写进命令。
+
+**添加和运行**：
+
+- 添加只保存，关着。第一次由“运行一次”启动，成功了才打开；没运行过的打不开（`mcp_never_ran`）。第一次要下载，等 10 分钟，以后 1 分钟。
+- 只给它 `PATH`、个人文件夹、语言、代理这几类环境变量（`mcp/process.rs` 的 `is_needed`）和用户填的。手动添加的照旧拿到全部。**这不是隔离。**
+- 回 401 而目录没有写要什么密钥时，说明它要在网页里登录，这里还不支持（`mcp_sign_in`）。
+- 只允许本地模型的项目默认不用来自市场的程序，在它的设置里逐个项目放行；手动添加的不变。目录看不出一个程序会不会把内容发到网上。
+- 命令不能在它的窗口里改，变量和请求头一项一项换。`mcp.json` 里的命令和来历里记的不一样时，来历作废，它就和手动添加的一样。
+
+**新版本**：显示前后两条命令、多要了什么、哪天发布。更新后开关不变、也不启动，但“以后都允许”的工具重新问，因为同一个名字可能换了做法。更新没存成就退回原来的。目录里撤回了或没有了的，在清单上写明，不替用户移除。
+
+**来历**在 `mcp.more.json`，不写进 `mcp.json`，否则退回 1.0.0 时整个文件打不开。同意也写在这里，因为 1.0.0 同样会拒绝多了字段的 `settings.more.json`。一个 `Bearer` 令牌照 1.0.0 的样子存，别的请求头连名称一起存进密钥环。`tests/mcp_files.rs` 抄了一份 1.0.0 的类型，两个方向都试。
+
+**测试**不问真的目录：引擎用 `with_mcp_market` 和 `with_runners`，浏览器测试用 `e2e/directory.ts`。`OWO_GIT_AGENT_MCP_MARKET` 换掉地址，只在数据文件夹是另外指定的时候有效。
 
 ### 5.121 自动播放的引导（FR-168）
 
@@ -2150,6 +2193,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、四种系统通知、是否在后台查历史里的密钥、有新版本时怎么做、要不要按项目询问技能包 |
 | `providers.json` | 每个提供商的地址和模型、自定义网关的名字、各个密钥的别名、正在使用哪一个 |
 | `mcp.json` | 用户添加的 MCP 服务器：名称、命令或地址、是否使用、不再询问的工具 |
+| `mcp.more.json` | 同不同意问 MCP 目录；来自市场的服务器的来历：目录里的名称、版本、有没有运行过、填过哪些项（不含内容）、放行的项目（5.120） |
 | `outside-agents.json` | 外部的智能体是不是暂停了、要不要提示（5.74），哪个智能体在哪个项目不能再申请（5.77）。它们做过什么、正在等的申请只在内存里 |
 | `followed.json` | 在哪些项目里跟随外部智能体（5.104）。它们在做什么只在内存里 |
 | `ear.json` | 在数据文件夹里：服务的端口，和钩子用的钥匙（5.104）。每次启动都换，退出时删掉 |
@@ -2293,7 +2337,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 1.0.0 是第一个公开的版本，所以自己更新只在测试里走过完整的一遍，还没有从一个发布过的版本更新过。
 - 更新时下载整包，约 120 MB。macOS 上只提醒，不自动安装。真实登录后的自动启动没有在三个系统上逐一试过，自动测试只检查写入的内容。
 - “问 AI”的工具用本机的 Qwen3.5-9B 实际试过；Claude、OpenAI 和 DeepSeek 只用替身测试过。ChatGPT 用真实的 Pro 账号登录成功过（2026-12-25），提问和从 Codex 查剩余额度还没有用真实的同一个账号核对过。
-- MCP 服务器只支持令牌，不支持网页登录。
+- MCP 服务器只支持令牌和请求头里的密钥，不支持网页登录。
+- MCP 市场：GitHub 没有写明桌面程序可不可以直接查它的目录，可能要停用。目录里前 100 个中约四分之一不能直接添加。检查地址时只看写法，不查一个公开的名字是不是指到局域网。Docker 的标签可以被发布者换掉。还没有从真的目录里添加并运行过一个服务器。
 - 外部智能体的名字是它自己报的，没法核实。清单只看得到通过 `owo-git-agent mcp` 做的事。“暂停”挡住的是这些工具，挡不住它在自己的终端里直接读文件或运行 Git。任务里的 Codex 会不会把环境变量传给用户自己接上的 MCP 服务器没有验证过；不传的话，同一个任务也会出现在清单里。
 - 申请 Git 操作（5.77）只用替身试过。没有用真的 Claude Code 和 Codex 跑过。时限按文档和 Codex 的源码核对过（5.77 末尾）；Claude Code 超时或被停掉后会不会发“取消”，官方没有写。例如申请超过 2 分钟转到后台，用户在 `/tasks` 里停掉它，弹窗可能还开着，这时点同意仍然会执行。以前接上、又没有写明时限的 Claude Code，如果用户把它的时限调到 10 分钟以下，也会比我们先放弃。`timeout` 能写进去、能读回来，用真的 `claude mcp` 命令在临时的设置文件夹里试过；它是不是真的等那么久没有试。Codex 的确认方式设成 `writes` 时会问两次：先由它自己问，再是我们的弹窗，因为这个工具不是只读的。按名字停掉的智能体改名就能绕过。没有窗口时的系统通知点了打不开申请。
 - 智能体任务只在 Linux 上实际运行过。Codex 用真实账号试过手动模式；Claude Code 用真程序加本地假模型试过四种模式，它的自动审查、额度和真实账号都没有验证。

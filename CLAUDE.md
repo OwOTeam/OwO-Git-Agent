@@ -112,6 +112,7 @@ Git 和服务：
 - 外部智能体的 `request_git` 只提出申请，同意只能来自 `POST /agents/requests/{id}`，不要给工具加同意的入口。“问 AI”的提议和它共用 `workspace/proposals.rs`，改一处就两边都测。给人看的命令和预演先过 `domain/hidden.rs` 的 `revealed`，给 `Rehearsal` 加文字字段时也要加进去。
 - 外部智能体的 `/mcp` 请求断开就停（`finish_changes` 不管它），所以那里的工具不能自己改东西；要改的另起 `changes` 任务。
 - `codex mcp add` 会重写我们的那一段，所以每次接上后都要重新写 `tool_timeout_sec`。值的类型写错会让 Codex 整个打不开，写完必须读一遍。Claude Code 的时限在 `claude mcp add-json` 的 `timeout` 里，单位是毫秒；已经有的那一条不能覆盖，要先移除再加，所以先把它整个读出来，失败时放回去。
+- MCP 市场的内容不可信：命令只在 `domain/mcp_market` 里拼，用允许清单，不要让目录决定运行哪个程序，也不要在用户点“运行一次”之前启动什么。目录的地址只在 `engine/mcp/market.rs` 的 `ADDRESS`。测试不能问真的目录，也不能启动真的 `npx`、`uvx`、`docker`：引擎用 `tests/common/directory.rs`，浏览器测试用 `e2e/directory.ts`。
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
 - 界面里要获取、拉取、推送，只用 `logic/pull.ts` 的 `useFetchOf`、`useFetchEach`、`usePullOf` 和 `logic/push.ts` 的 `usePushOf`，不要直接请求接口：它们经过 `logic/transfers.tsx` 的 `watch`，否则同一个结果会说两遍，断线也没有说明。
@@ -226,6 +227,7 @@ Git 和服务：
 | 智能体的接入 | 先核对 Claude Code 和 Codex 的现行文档；`crates/engine/tests/agents` 的替身；`docs/DESIGN.md` 5.39 到 5.43、5.101、5.102；`README.md` 的状态表和版本 |
 | 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.44 到 5.46、ADR-0026、ADR-0027；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
 | 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.49 |
+| MCP 目录的格式、能添加哪几种 | 先用普通的词查一次真的目录（不登录、不下载）；`engine/mcp/entry.rs`、`domain/mcp_market`；两份替身 `tests/common/directory.rs`、`e2e/directory.ts`；`docs/DESIGN.md` 5.120、`README.md` 的“MCP 市场” |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本、代号 | 版本以 `Cargo.toml` 为准，代号以 `domain/release.rs` 的 `CODE_NAME` 为准，运行 `scripts/check_versions.py` |
