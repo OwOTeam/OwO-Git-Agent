@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use owo_git_domain::packages::files::{PACKAGE_JSON_LOCKS, Writer, below};
-use owo_git_domain::packages::package_json::{Manifest, ask, is_part, unlocked};
+use owo_git_domain::packages::package_json::{Manifest, ask, is_part, split, unlocked};
 use owo_git_domain::packages::yarn::Rules;
 use owo_git_domain::packages::{Ask, Budget, Kind, List, Text, Trouble};
 use serde::Deserialize;
@@ -46,6 +46,8 @@ struct Wants {
     workspaces: Vec<Text>,
     /// What Yarn takes instead, and for what.
     resolutions: Vec<(Text, Text)>,
+    /// Packages for which npm takes another version than the asks say.
+    overrides: HashSet<Text>,
 }
 
 /// One manifest and, if it is beside it, the lock file.
@@ -196,12 +198,12 @@ pub(super) fn read(found: Found, room: &mut Room, budget: &Budget) -> Part {
         unused.push(other.path);
     }
     if let Some(used) = &lock {
-        if let Some(writer) = found.missing {
-            let error = EngineError::new("packages_lock_missing", writer.name());
-            troubles.push(trouble(&found.manifest.path, error));
-        }
         // Otherwise the list comes from the manifest, and that is said already.
         if used.found.is_ok() {
+            if let Some(writer) = found.missing {
+                let error = EngineError::new("packages_lock_missing", writer.name());
+                troubles.push(trouble(&found.manifest.path, error));
+            }
             troubles.extend(unused.iter().map(|path| match found.missing {
                 Some(_) => trouble(path, EngineError::new("packages_lock_beside", &used.path)),
                 None => trouble(path, EngineError::new("packages_lock_unused", &used.path)),
@@ -272,6 +274,8 @@ fn draft(root: Part, inner: Vec<Part>, is_over: bool, work: &mut Allowance) -> D
     }
     // Without this one, nobody knows what the project asks for itself.
     let readable = root.wants.is_ok();
+    let overrides = root.wants.as_ref().map(|wants| wants.overrides.clone());
+    let overrides = overrides.unwrap_or_default();
     let mut parts = vec![(draft.folder.clone(), root.wants)];
     for part in inner {
         draft.files.push(part.path);
@@ -280,11 +284,17 @@ fn draft(root: Part, inner: Vec<Part>, is_over: bool, work: &mut Allowance) -> D
     let mut manifests = Vec::new();
     for (folder, wants) in parts {
         match wants {
-            Ok(wants) => manifests.push(Manifest {
-                folder: below(&draft.folder, &folder).unwrap_or_default().to_owned(),
-                name: wants.name,
-                asks: wants.asks,
-            }),
+            Ok(mut wants) => {
+                for ask in &mut wants.asks {
+                    let name = ask.package.as_ref().unwrap_or(&ask.key);
+                    ask.replaced = overrides.contains(name);
+                }
+                manifests.push(Manifest {
+                    folder: below(&draft.folder, &folder).unwrap_or_default().to_owned(),
+                    name: wants.name,
+                    asks: wants.asks,
+                });
+            }
             Err(trouble) => draft.troubles.push(trouble),
         }
     }
@@ -336,6 +346,12 @@ fn read_manifest(paper: &Paper, budget: &Budget) -> Result<Wants, Trouble> {
             }
         }
     }
+    // The key can also say for which versions, as in `react@^18`.
+    let overrides = value.get("overrides").and_then(Value::as_object);
+    let overrides = overrides.into_iter().flatten();
+    wants.overrides = overrides
+        .map(|(key, _)| budget.text(split(key).0))
+        .collect();
     // Either the patterns themselves, or a table that has them.
     let workspaces = value.get("workspaces");
     let patterns = workspaces.and_then(|field| field.get("packages").or(Some(field)));

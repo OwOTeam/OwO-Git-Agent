@@ -1,7 +1,10 @@
-//! Which version is newer, and whether one fits what Cargo was asked for.
-//! See <https://semver.org> and the chapter "Specifying Dependencies" of Cargo.
+//! Which version is newer, and whether one fits what Cargo or npm was asked for.
+//! See <https://semver.org>, the chapter "Specifying Dependencies" of Cargo, and
+//! <https://github.com/npm/node-semver#ranges>.
 
 use std::cmp::Ordering;
+
+use super::{Ask, Budget};
 
 /// Parts of what follows the `-` that are looked at. Real versions have five.
 const MOST_PARTS: usize = 10;
@@ -78,14 +81,73 @@ impl PartialOrd for Version {
 const MOST_CONDITIONS: usize = 10;
 
 /// Whether Cargo could take this version for a requirement such as `1.2`,
-/// `~0.4` or `>=1, <3`. `false` also for what cannot be understood.
-pub fn fits(wanted: &str, version: &Version) -> bool {
+/// `~0.4` or `>=1, <3`. `None` for what cannot be understood.
+pub fn fits(wanted: &str, version: &Version) -> Option<bool> {
     if wanted.split(',').nth(MOST_CONDITIONS).is_some() {
-        return false;
+        return None;
     }
-    wanted
-        .split(',')
-        .all(|one| fits_one(one.trim(), version).unwrap_or(false))
+    let mut answers = wanted.split(',').map(|one| fits_one(one.trim(), version));
+    answers.try_fold(true, |all, one| Some(all && one?))
+}
+
+/// The same for npm, as in `^1.2 || >=3 <4`. `None` also for a name such as
+/// `latest`, which says nothing about the version.
+pub fn fits_npm(wanted: &str, version: &Version) -> Option<bool> {
+    if wanted.split("||").nth(MOST_CONDITIONS).is_some() {
+        return None;
+    }
+    let mut answers = wanted.split("||").map(|one| fits_all(one, version));
+    answers.try_fold(false, |any, one| Some(any || one?))
+}
+
+/// Conditions with spaces between them, also after a sign: `>= 1.2 <2`.
+fn fits_all(wanted: &str, version: &Version) -> Option<bool> {
+    let mut all = true;
+    let mut sign = "";
+    for (at, word) in wanted.split_whitespace().enumerate() {
+        if at > MOST_CONDITIONS {
+            return None;
+        }
+        if word.chars().all(|letter| "<>=^~".contains(letter)) {
+            sign = word;
+            continue;
+        }
+        let word = format!("{sign}{word}").replace('v', "");
+        sign = "";
+        // `1.2.3` is exactly this one, and `1.2` every one that begins so.
+        let numbers = word.split(['-', '+']).next().unwrap_or_default();
+        let is_bare = word.starts_with(|first: char| first.is_ascii_digit());
+        let sign = match numbers.split('.').count() {
+            _ if !is_bare || numbers.contains(['x', 'X', '*']) => "",
+            3 => "=",
+            _ => "~",
+        };
+        all &= fits_one(&format!("{sign}{word}"), version)?;
+    }
+    sign.is_empty().then_some(all)
+}
+
+/// Whether nothing that the project asks for fits to the version in use. Then
+/// the lock file is older than the manifest, or a setting nobody reads here
+/// changes it. `false` as long as one of the asks could mean it.
+pub(super) fn none_fits(
+    asks: &[&Ask],
+    version: Option<&Version>,
+    fits: fn(&str, &Version) -> Option<bool>,
+    budget: &Budget,
+) -> bool {
+    let Some(version) = version else {
+        return false;
+    };
+    // What others have to bring does not decide which one it is.
+    let mut asks = budget.each(asks).filter(|ask| !ask.peer).peekable();
+    let is_asked = asks.peek().is_some();
+    is_asked
+        && asks.all(|ask| {
+            let wanted = ask.wanted.as_deref().filter(|_| !ask.replaced);
+            budget.spend(wanted.map_or(0, str::len));
+            wanted.is_some_and(|wanted| fits(wanted, version) == Some(false))
+        })
 }
 
 fn fits_one(wanted: &str, version: &Version) -> Option<bool> {
@@ -231,11 +293,41 @@ mod tests {
         ];
         for (wanted, version, answer) in cases {
             let parsed = Version::parse(version).unwrap();
-            assert_eq!(fits(wanted, &parsed), answer, "{wanted} {version}");
+            let fits = fits(wanted, &parsed) == Some(true);
+            assert_eq!(fits, answer, "{wanted} {version}");
         }
+        let one = Version::parse("1.0.0").unwrap();
+        assert_eq!((fits("one", &one), fits("2", &one)), (None, Some(false)));
         assert_eq!(Version::parse("no version"), None);
         // What comes after the tenth part makes no difference.
         let long = |end: &str| Version::parse(&format!("1.0.0-{}{end}", "a.".repeat(5000)));
         assert_eq!(long("b"), long("c"));
+    }
+
+    #[test]
+    fn knows_what_npm_would_take() {
+        for (wanted, version, answer) in [
+            ("^19.0.0", "19.2.0", Some(true)),
+            ("^18", "19.2.0", Some(false)),
+            ("^17 || ^18 || ^19", "19.2.0", Some(true)),
+            ("1.2.3", "1.2.3", Some(true)),
+            ("1.2.3", "1.2.4", Some(false)),
+            ("v1.2.3", "1.2.3", Some(true)),
+            ("1.2", "1.2.9", Some(true)),
+            ("1.2", "1.3.0", Some(false)),
+            ("1", "1.9.0", Some(true)),
+            ("1.x", "1.9.0", Some(true)),
+            ("1.2.x", "1.3.0", Some(false)),
+            (">=1.2.0 <2.0.0", "1.9.0", Some(true)),
+            (">= 1.2 <1.5", "1.5.0", Some(false)),
+            ("*", "7.0.0", Some(true)),
+            ("", "7.0.0", Some(true)),
+            ("latest", "7.0.0", None),
+            ("1.0.0 - 2.0.0", "7.0.0", None),
+            (">=", "7.0.0", None),
+        ] {
+            let parsed = Version::parse(version).unwrap();
+            assert_eq!(fits_npm(wanted, &parsed), answer, "{wanted} {version}");
+        }
     }
 }

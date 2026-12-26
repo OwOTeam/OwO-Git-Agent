@@ -8,12 +8,15 @@ use std::sync::Arc;
 
 use super::graph::{Uses, reach};
 use super::package_json::{Manifest, is_name, names, sign, split};
-use super::version::Version;
+use super::version::{Version, fits_npm};
 use super::{Ask, Budget, List, Origin, Package, Systems, Text};
 
 pub use rules::{Resolution, Rules};
 
 mod rules;
+
+/// Of one package that are looked at if none has the same words.
+const MOST_VERSIONS: usize = 20;
 
 /// One entry of the lock file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -58,13 +61,8 @@ pub fn list(locked: &[Locked], manifests: &[Manifest], rules: &Rules, budget: &B
         let exact = book.find_ask(ask);
         let is_part = parts.contains(ask.name());
         // The lock file can be older than the wish, or a setting that nobody
-        // reads here changes it. Then the newest one is the most likely.
-        let at = exact.or_else(|| {
-            book.newest
-                .get(ask.key.as_str())
-                .copied()
-                .filter(|_| !is_part)
-        });
+        // reads here changes it.
+        let at = exact.or_else(|| book.likely(ask).filter(|_| !is_part));
         let known = chosen.entry(&ask.key).or_insert(at);
         if *known != at {
             *known = None;
@@ -170,8 +168,9 @@ fn all_asks<'a>(
 /// The entries by the words of the wishes that lead to them.
 struct Book<'a> {
     by_wish: HashMap<u64, Option<usize>>,
-    /// Of all entries with the same name. Not certain, only the most likely.
-    newest: HashMap<&'a str, usize>,
+    /// All entries with the same name, the newest one first.
+    by_name: HashMap<&'a str, Vec<usize>>,
+    versions: Vec<Option<Version>>,
     rules: &'a Rules,
     budget: &'a Budget,
 }
@@ -180,7 +179,8 @@ impl<'a> Book<'a> {
     fn new(locked: &'a [Locked], rules: &'a Rules, budget: &'a Budget) -> Self {
         let mut book = Book {
             by_wish: HashMap::new(),
-            newest: HashMap::new(),
+            by_name: HashMap::new(),
+            versions: Vec::new(),
             rules,
             budget,
         };
@@ -188,7 +188,7 @@ impl<'a> Book<'a> {
             let version = one.version.as_deref();
             version.and_then(Version::parse)
         });
-        let versions: Vec<Option<Version>> = versions.collect();
+        book.versions = versions.collect();
         for (at, one) in budget.each(locked.iter().enumerate()) {
             for wish in budget.each(&one.wishes) {
                 budget.spend(wish.len());
@@ -198,13 +198,17 @@ impl<'a> Book<'a> {
                 if let Some((wanted, _)) = wanted.split_once("::") {
                     book.note(sign(name, wanted), at);
                 }
-                if !one.own {
-                    let newest = book.newest.entry(name).or_insert(at);
-                    if versions[at] > versions[*newest] {
-                        *newest = at;
-                    }
+                let known = book.by_name.entry(name).or_default();
+                if !one.own && known.last() != Some(&at) {
+                    known.push(at);
                 }
             }
+        }
+        let versions = &book.versions;
+        for known in budget.each(book.by_name.values_mut()) {
+            budget.spend(known.len() * 20);
+            known.sort_by(|a, b| versions[*b].cmp(&versions[*a]));
+            known.truncate(MOST_VERSIONS);
         }
         book
     }
@@ -221,6 +225,19 @@ impl<'a> Book<'a> {
                 }
             }
         }
+    }
+
+    /// Without the same words, the newest one that fits, even if only another
+    /// part of the project has it. Or else simply the newest one.
+    fn likely(&self, ask: &Ask) -> Option<usize> {
+        let known = self.by_name.get(ask.key.as_str())?;
+        let fitting = self.budget.each(known).find(|at| {
+            let wanted = ask.wanted.as_deref().unwrap_or_default();
+            self.budget.spend(wanted.len());
+            let version = self.versions[**at].as_ref();
+            version.and_then(|version| fits_npm(wanted, version)) == Some(true)
+        });
+        fitting.or(known.first()).copied()
     }
 
     fn find_ask(&self, ask: &Ask) -> Option<usize> {

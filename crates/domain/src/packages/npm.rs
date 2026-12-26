@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use super::files::around;
 use super::package_json::Manifest;
+use super::version::{Version, fits_npm, none_fits};
 use super::{Ask, Budget, List, Origin, Package, Systems, Text};
 
 const FOLDER: &str = "node_modules/";
@@ -67,7 +68,11 @@ pub fn list(locked: &[Locked], manifests: &[Manifest], budget: &Budget) -> List 
         package.script = Some(one.script);
         package.origin = one.origin;
         package.systems = Arc::clone(&one.systems);
-        package.asked_by(budget.each(asked.remove(&at).unwrap_or_default()));
+        if let Some(asks) = asked.remove(&at) {
+            let version = one.version.as_deref().and_then(Version::parse);
+            package.probable = none_fits(&asks, version.as_ref(), fits_npm, budget);
+            package.asked_by(budget.each(asks));
+        }
         list.add(package);
     }
     list
@@ -227,5 +232,32 @@ mod tests {
             (true, Some(false), None)
         );
         assert_eq!(react.asked, ["^19", "^18"]);
+    }
+
+    #[test]
+    fn a_version_that_does_not_fit_is_only_likely() {
+        let entries = vec![
+            locked("node_modules/a", "1.4.0"),
+            locked("node_modules/b", "1.4.0"),
+            locked("node_modules/c", "1.4.0"),
+            locked("node_modules/d", "1.4.0"),
+        ];
+        let replaced = Ask {
+            replaced: true,
+            ..ask("c", "^2", false)
+        };
+        let asks = vec![
+            ask("a", "^1.2 || ^2", false),
+            ask("b", "^2", false),
+            replaced,
+            ask("d", "latest", false),
+        ];
+        let manifest = Manifest {
+            asks,
+            ..Manifest::default()
+        };
+        let packages = list(entries, &[manifest]).sorted(&Budget::default());
+        let probable: Vec<bool> = packages.iter().map(|one| one.probable).collect();
+        assert_eq!(probable, [false, true, false, false]);
     }
 }

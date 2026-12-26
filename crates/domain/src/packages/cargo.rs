@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::version::{Version, fits};
+use super::version::{Version, fits, none_fits};
 use super::{Ask, Budget, List, Origin, Package, Text};
 
 /// Versions of one package that are looked at. Real projects have a few.
@@ -129,7 +129,9 @@ pub fn list(locked: &[Locked], manifests: &[Manifest], complete: bool, budget: &
         let mut package = Package::named(&one.name, Some(&one.version));
         package.only_dev = only_dev;
         package.origin = origin(source);
-        package.asked_by(budget.each(asked.remove(&at).unwrap_or_default()));
+        let asks = asked.remove(&at).unwrap_or_default();
+        package.probable = none_fits(&asks, graph.versions.get(&at), fits, budget);
+        package.asked_by(budget.each(asks));
         list.add(package);
     }
     list
@@ -148,7 +150,7 @@ fn origin(source: &str) -> Option<Origin> {
 struct Graph<'a> {
     locked: &'a [Locked],
     by_name: HashMap<&'a str, Vec<usize>>,
-    /// Only of packages with several ones. Many wishes ask for them again.
+    /// Taken apart once, as many wishes ask for them again.
     versions: HashMap<usize, Version>,
     budget: &'a Budget,
 }
@@ -162,8 +164,7 @@ impl<'a> Graph<'a> {
                 known.push(at);
             }
         }
-        let several = by_name.values().filter(|places| places.len() > 1);
-        let versions = budget.each(several.flatten().copied());
+        let versions = budget.each(by_name.values().flatten().copied());
         let versions = versions.filter_map(|at| Some((at, Version::parse(&locked[at].version)?)));
         Graph {
             versions: versions.collect(),
@@ -212,7 +213,7 @@ impl<'a> Graph<'a> {
                     let version = self.versions.get(at);
                     // Every condition is read again for every version.
                     self.budget.spend(wanted.len());
-                    version.is_some_and(|version| fits(wanted, version))
+                    version.is_some_and(|version| fits(wanted, version) == Some(true))
                 })
                 .collect();
             if !fitting.is_empty() {

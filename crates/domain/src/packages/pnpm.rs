@@ -67,6 +67,11 @@ pub fn take_apart(key: &str) -> (&str, Option<&str>) {
     (name, is_version.then_some(version))
 }
 
+/// A folder of the project itself, which has no entry.
+fn is_folder(chosen: &str) -> bool {
+    chosen.starts_with("link:")
+}
+
 /// Everything that is locked, and what only a manifest names.
 pub fn list(
     locked: &[Locked],
@@ -92,11 +97,14 @@ pub fn list(
     let mut wishes: HashMap<&str, HashMap<&str, (&Wish, Option<usize>)>> = HashMap::new();
     let read: HashSet<&str> = manifests.iter().map(|one| one.folder.as_str()).collect();
     let (mut for_use, mut for_dev, mut in_settings) = (Vec::new(), Vec::new(), Vec::new());
+    // Something without an entry can bring along what nobody knows of.
+    let mut complete = true;
     for importer in budget.each(importers) {
         let is_read = read.contains(importer.folder.as_str());
         let of_part = wishes.entry(importer.folder.as_str()).or_default();
         for wish in budget.each(&importer.wishes) {
             let at = find(&wish.ask.key, &wish.chosen);
+            complete &= at.is_some() || is_folder(&wish.chosen);
             if wish.in_settings {
                 in_settings.extend(at);
             } else if wish.ask.dev {
@@ -124,7 +132,7 @@ pub fn list(
             let wish = of_part.and_then(|wishes| wishes.get(ask.key.as_str()));
             match wish {
                 // A folder of the project has no entry.
-                Some((wish, _)) if wish.chosen.starts_with("link:") => {}
+                Some((wish, _)) if is_folder(&wish.chosen) => {}
                 Some((wish, Some(at))) => {
                     // `catalog:` stands for what the lock file knows.
                     let ask = if ask.wanted.is_some() { ask } else { &wish.ask };
@@ -138,18 +146,20 @@ pub fn list(
             }
         }
     }
-    let needs = budget.each(locked).map(|one| {
-        let needs = budget.each(&one.needs);
-        needs
-            .filter_map(|(name, chosen)| find(name, chosen))
-            .collect()
-    });
-    let needs: Vec<Vec<usize>> = needs.collect();
-    // All parts of the project are in the lock file, so nothing is missing.
+    let mut needs: Vec<Vec<usize>> = Vec::new();
+    for one in budget.each(locked) {
+        let mut found = Vec::new();
+        for (name, chosen) in budget.each(&one.needs) {
+            let at = find(name, chosen);
+            complete &= at.is_some() || is_folder(chosen);
+            found.extend(at);
+        }
+        needs.push(found);
+    }
     let uses = Uses {
         for_use: reach(for_use, &needs, budget),
         for_dev: reach(for_dev, &needs, budget),
-        complete: true,
+        complete,
     };
     let in_settings = reach(in_settings, &needs, budget);
     let folders = importers.iter().map(|one| one.folder.as_str());

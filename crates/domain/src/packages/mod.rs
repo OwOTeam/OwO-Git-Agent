@@ -64,8 +64,8 @@ pub struct Package {
     pub licence: Option<Text>,
     /// The project asks for it itself. The others came along with one of these.
     pub direct: bool,
-    /// The lock file does not name what the project asks for in the same words,
-    /// so this is only the most likely entry.
+    /// The lock file does not have what the project asks for, so this is only
+    /// the most likely entry.
     pub probable: bool,
     /// The project says which version is taken, whoever needs the package.
     pub pinned: bool,
@@ -104,6 +104,8 @@ pub struct Ask {
     pub own: bool,
     /// Cargo: the rest is in the manifest of the workspace.
     pub inherits: bool,
+    /// npm: `overrides` sets another version for all packages.
+    pub replaced: bool,
     /// Dart: a part of Flutter or of Dart itself.
     pub sdk: bool,
     /// pnpm and Yarn: the version is in a list for the whole project. This is
@@ -168,11 +170,28 @@ pub struct Overview {
     pub others: Vec<Other>,
     /// Manifests that ask for nothing.
     pub bare: usize,
-    /// There are more manifests than are read.
+    /// There are more manifests than are read, or finding them took too long.
     pub cut: bool,
+    /// Groups that are not in here because there are too many.
+    pub left_out: usize,
 }
 
 impl Overview {
+    /// Keeps the first `most` groups, the ones in the outer folders first.
+    pub fn keep_groups(&mut self, most: usize) {
+        if self.groups.len() <= most {
+            return;
+        }
+        let depth = |group: &Group| match group.folder.as_str() {
+            "" => 0,
+            folder => folder.matches('/').count() + 1,
+        };
+        self.left_out = self.groups.len() - most;
+        self.groups.sort_by_cached_key(depth);
+        self.groups.truncate(most);
+        self.groups.sort_by(|a, b| a.folder.cmp(&b.folder));
+    }
+
     /// Keeps the first `most` packages of the whole project, as long as all of
     /// their texts together are not longer than `letters`. Here a text counts
     /// for every package that has it, because the answer repeats it. The counts

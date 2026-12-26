@@ -92,3 +92,18 @@ fn whoever_is_certain_of_an_entry_decides() {
     let packages = list.sorted(&Budget::default());
     assert_eq!((packages.len(), packages[0].probable), (1, false));
 }
+
+#[test]
+fn too_many_groups_are_left_out_and_counted() {
+    let in_folder = |folder: &str| Group {
+        folder: folder.to_owned(),
+        ..group(1)
+    };
+    let mut view = Overview {
+        groups: ["", "a", "a/b/c", "b", "b/c"].map(in_folder).into(),
+        ..Overview::default()
+    };
+    view.keep_groups(4);
+    let folders: Vec<&str> = view.groups.iter().map(|one| one.folder.as_str()).collect();
+    assert_eq!((folders, view.left_out), (vec!["", "a", "b", "b/c"], 1));
+}

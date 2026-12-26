@@ -290,7 +290,8 @@ fn many_manifests_with_one_name_take_few_steps() {
     // A requirement with thousands of conditions says nothing.
     let version = Version::parse("1.0.0").unwrap();
     let long = vec![">=0"; 5000].join(",");
-    assert!(fits(">=0, <2", &version) && !fits(&long, &version));
+    let answers = (fits(">=0, <2", &version), fits(&long, &version));
+    assert_eq!(answers, (Some(true), None));
 }
 
 #[test]
@@ -321,4 +322,17 @@ fn knows_where_the_code_comes_from() {
         Some(Origin::Git)
     );
     assert_eq!(origin("elsewhere"), None);
+}
+
+#[test]
+fn a_version_that_does_not_fit_is_only_likely() {
+    let locked = [
+        part("shop", &["a", "b"]),
+        other("a", "1.4.0", &[]),
+        other("b", "1.4.0", &[]),
+    ];
+    let manifests = [manifest("shop", vec![ask("a", "1.2"), ask("b", "2")])];
+    let packages = list(&locked, &manifests, true).sorted(&Budget::default());
+    let probable: Vec<bool> = packages.iter().map(|one| one.probable).collect();
+    assert_eq!(probable, [false, true]);
 }

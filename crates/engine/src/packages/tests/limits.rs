@@ -132,6 +132,12 @@ fn says_why_a_lock_file_does_not_count() {
             "pnpm-lock.yaml packages_lock_beside package-lock.json",
         ]
     );
+    // Nothing was used instead if that one cannot be read either.
+    let (_, said) = several("{", |all| {
+        all.locks.truncate(1);
+        all.missing = Some(Writer::Known(Kind::Yarn));
+    });
+    assert_eq!(said, ["package-lock.json packages_unreadable 1"]);
     // It asks for npm, or npm itself prefers another file.
     let (_, said) = several(LOCKED, |all| {
         all.locks.truncate(1);

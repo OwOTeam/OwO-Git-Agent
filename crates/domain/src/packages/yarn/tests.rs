@@ -155,6 +155,10 @@ fn says_when_an_entry_is_only_likely() {
     assert_eq!((b.direct, b.probable, b.only_dev), (true, true, None));
     assert_eq!(b.asked, ["^3"]);
     assert!(!one(&packages, "b", "1.9.0").direct);
+    // One that fits is more likely than a newer one, wherever it is used.
+    let asks = vec![ask("b", ">=2.5 <2.10", false)];
+    let fitting = list(&entries, &[manifest("", "shop", asks)]).sorted(&Budget::default());
+    assert!(one(&fitting, "b", "2.9.0").probable);
     // Nothing has this name, so it is not in the lock file yet.
     let new = one(&packages, "new", "");
     assert_eq!((new.direct, new.probable), (true, false));
@@ -232,4 +236,12 @@ fn what_others_have_to_bring_is_no_use_of_its_own() {
     let svelte = one(&packages, "svelte", "");
     assert_eq!((svelte.direct, svelte.only_dev), (true, None));
     assert_eq!(svelte.asked, ["^5"]);
+}
+
+#[test]
+fn an_entry_that_is_only_an_address_shows_no_password() {
+    let wish = "https://me:secret@a.b/c.tgz";
+    assert_eq!(real_name(wish), wish);
+    let entry = locked(&[wish], "1.0.0", &[]);
+    assert_eq!(entry.name, "https://a.b/c.tgz");
 }
