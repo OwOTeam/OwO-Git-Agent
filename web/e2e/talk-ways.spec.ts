@@ -10,8 +10,9 @@ test('tiles say a little more, and the choice stays', async ({ page, world }) =>
   await expect(tile).toContainText('Now: Sort by the last order');
   await page.reload();
   await openView(page, 'Board');
-  await expect(tile.getByRole('button')).toBeVisible();
-  await tile.getByRole('button').click();
+  const name = tile.getByRole('button', { name: 'Sort the customers', exact: true });
+  await expect(name).toBeVisible();
+  await name.click();
   await expect(details(page, 'Sort the customers')).toBeVisible();
 });
 
@@ -57,7 +58,7 @@ test('two that change the same file at the same time are marked, and one in a wo
   await expect(line('Group the customers')).toContainText('“Sort the customers” is changing sort.ts, too');
   await expect(line('Print the list')).not.toContainText('too');
 
-  await line('Sort the customers').getByRole('button').click();
+  await line('Sort the customers').getByRole('button', { name: 'Sort the customers', exact: true }).click();
   const window = details(page, 'Sort the customers');
   await expect(window.getByRole('heading', { name: 'Related conversations 2' })).toBeVisible();
   const related = (name: string) => window.getByRole('listitem').filter({ has: page.getByRole('button', { name, exact: true }) });

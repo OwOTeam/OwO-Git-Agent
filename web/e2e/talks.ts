@@ -7,6 +7,8 @@ interface Talk {
   request: string;
   /** Without it, the agent is still working. */
   reply?: string;
+  /** The conversation that this one is a copy of: both have the same answer. */
+  copyOf?: string;
   /** Tasks and whether they are done. */
   steps?: Record<string, boolean>;
   day?: string;
@@ -19,7 +21,7 @@ interface Talk {
 
 /** Leaves a conversation where Claude Code would. */
 export function talk(world: World, repo: Repo, id: string, said: Talk) {
-  const { title, request, reply, steps, day = '2026-12-10', model, refused, rested } = said;
+  const { title, request, reply, copyOf = id, steps, day = '2026-12-10', model, refused, rested } = said;
   const cwd = realpathSync(repo.path);
   const folder = join(world.folder, 'home/agents/claude/projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
   const message = (type: string, hour: number, message: object) => ({
@@ -36,9 +38,8 @@ export function talk(world: World, repo: Repo, id: string, said: Talk) {
     lines.push(message('assistant', 11, { content, stop_reason: 'tool_use' }));
   }
   if (reply) {
-    // A copy keeps the ids of its messages.
-    const id = `msg_${reply}`;
-    lines.push(message('assistant', 12, { id, model, content: [{ type: 'text', text: reply }], stop_reason: 'end_turn' }));
+    // Every answer has an id of its own, whatever it says. Only a copy keeps it.
+    lines.push(message('assistant', 12, { id: `msg_${copyOf}`, model, content: [{ type: 'text', text: reply }], stop_reason: 'end_turn' }));
   }
   if (refused) {
     const content = [{ type: 'text', text: 'No answer this time' }];
