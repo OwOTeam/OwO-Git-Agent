@@ -80,6 +80,7 @@ impl Board {
         let mut unclear = Moved::new();
         let mut back: Vec<(usize, String)> = Vec::new();
         let mut lost: Vec<String> = Vec::new();
+        let mut heirs: Vec<(String, String)> = Vec::new();
         for mut group in self.groups(findings).into_values() {
             let had_cards = !group.cards.is_empty();
             let has_one_tick = group.has_one_tick();
@@ -105,6 +106,9 @@ impl Board {
                 (card.id.clone(), line.id.clone())
             };
             let new: Vec<(String, String)> = pairs.iter().map(ids).collect();
+            if self.more.branch.is_none() {
+                heirs.extend(group.heir(&pairs));
+            }
             group.leave_out(&pairs);
             lost.extend(group.cards.iter().map(|card| card.id.clone()));
             moved.extend(new);
@@ -116,6 +120,14 @@ impl Board {
         for (at, id) in back {
             let task = &mut self.more.away[at];
             (task.id, task.is_back) = (id, true);
+        }
+        for (gone, heir) in heirs {
+            let at = self.cards.iter().position(|card| card.id == gone);
+            let gone = at.map(|at| self.cards.remove(at));
+            let heir = self.cards.iter_mut().find(|card| card.id == heir);
+            if let (Some(gone), Some(heir)) = (gone, heir) {
+                heir.take_over(gone);
+            }
         }
         // Another line has their id now, and must not get what is on them.
         for id in lost.into_iter().filter(|id| has_id(id)) {
@@ -134,8 +146,11 @@ impl Board {
         let Some(at) = self.cards.iter().position(|card| card.id == id) else {
             return;
         };
+        // Boards of older versions do not say on which branch they were read, and
+        // there is none in the middle of a rebase. That is no other branch.
+        let is_known = self.more.branch.is_some() || self.cards[at].more.branch.is_some();
         let card = self.cards.remove(at);
-        if self.put_away(&card, branches) {
+        if is_known && self.put_away(&card, branches) {
             return;
         }
         let next = moved.iter().find(|(_, new)| *new == id);
@@ -230,6 +245,8 @@ fn line_of(file: Option<&Paper>) -> usize {
 }
 
 mod group;
+#[cfg(test)]
+mod older;
 #[cfg(test)]
 mod settings;
 #[cfg(test)]

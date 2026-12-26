@@ -56,6 +56,9 @@ it('a window never goes over to another line with the same words', () => {
   const held = card('second', 'before', 4, false);
   expect(heldCard(board([card('second', 'after', 4, false)]), held)).toEqual({ card: null, lost: 'unclear' });
   expect(heldCard(board([]), held)).toEqual({ card: null, lost: 'gone' });
+  // It was the only one, and got a twin meanwhile.
+  const only = card('second', 'before', 4, true);
+  expect(heldCard(board([card('second', 'after', 4, false)]), only)).toEqual({ card: null, lost: 'unclear' });
   // In the same file, it is the same line. With words of its own, it is, too.
   expect(heldCard(board([card('second', 'before', 4, false)]), held).lost).toBe(null);
   expect(heldCard(board([card('second', 'after', 2, true)]), card('second', 'before', 4, true)).card?.line?.line).toBe(2);

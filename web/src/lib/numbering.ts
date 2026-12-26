@@ -36,6 +36,8 @@ export type Lost = 'gone' | 'unclear';
 export function heldCard(board: Board, held: Card): { card: Card; lost: null } | { card: null; lost: Lost } {
   const card = cardNow(board, held);
   const { line } = held;
-  if (card && (!line || line.alone || line.file === card.line?.file)) return { card, lost: null };
+  // A line that was the only one can have got a twin meanwhile.
+  const isAlone = line?.alone && card?.line?.alone !== false;
+  if (card && (!line || isAlone || line.file === card.line?.file)) return { card, lost: null };
   return { card: null, lost: card || idNow(board, held) === null ? 'unclear' : 'gone' };
 }

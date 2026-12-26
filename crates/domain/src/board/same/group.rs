@@ -147,6 +147,19 @@ impl<'a> Group<'a> {
         });
     }
 
+    /// Of two lines with the same words, one is left. In the middle of a rebase
+    /// they were the two sides of a conflict, so what the user gave to the one
+    /// that is gone belongs to the other one now. Leads from the first card to
+    /// the second one, if that has nothing of its own.
+    pub(super) fn heir(&self, pairs: &Pairs) -> Option<(String, String)> {
+        let ([(stays, 0)], 2, 1, 0) = (&pairs[..], self.cards.len(), self.lines.len(), self.ticks)
+        else {
+            return None;
+        };
+        let (gone, stays) = (self.cards[1 - stays], self.cards[*stays]);
+        (gone.is_kept() && !stays.is_kept()).then(|| (gone.id.clone(), stays.id.clone()))
+    }
+
     /// Tasks whose lines are here say the same as when they were seen last. On
     /// their own branch, they go before a card that comes from another one.
     pub(super) fn take_back(&mut self, branches: &Branches) -> Vec<(usize, String)> {

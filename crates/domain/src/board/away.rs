@@ -93,6 +93,11 @@ impl Card {
             title: self.title.clone(),
             note: self.note.clone(),
         };
+        // A card of an older version can have words of the user without saying
+        // so. Then they are kept as they are, and its id has to do.
+        let is_old = self.is_line() && self.more.seen.is_none();
+        let words = self.line_words().filter(|_| !is_old);
+        let is_own = self.is_renamed() || (is_old && self.edited);
         Some(Away {
             id: self.id.clone(),
             path: self.file.as_ref()?.path.clone(),
@@ -101,10 +106,10 @@ impl Card {
             stage: self.stage,
             found: self.stage_of_line(),
             unsorted: self.unsorted,
-            words: self.line_words().unwrap_or_default(),
+            words: words.unwrap_or_default(),
             raw: raw(&self.more.seen),
             is_back: false,
-            own: self.is_renamed().then_some(own),
+            own: is_own.then_some(own),
             weight: self.more.weight,
             labels: self.more.labels.clone(),
             claims: self.more.claims.clone(),
