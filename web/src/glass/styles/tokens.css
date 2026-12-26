@@ -67,6 +67,9 @@
   /* 工位：要你处理的编号，结果的浅底，六个座位的颜色。跳过偏橙的 --lane-2，它会和“要你处理”混淆 */
   --p-alarm-strong:var(--alarm); --p-on-alarm:var(--on-alarm); --p-alarm-soft:var(--alarm-soft); --p-good-soft:var(--good-soft); --p-good-ink:var(--good-ink);
   --p-seat-1:var(--lane-1); --p-seat-2:var(--lane-3); --p-seat-3:var(--lane-5); --p-seat-4:var(--lane-4); --p-seat-5:var(--p-kind-history); --p-seat-6:var(--lane-0);
+  /* 工位的立体版：地板、底座、桌面、侧面、身子、面罩、眼睛、箱子和盖子、地上的线、灯光、影子、墙、地毯、叶子 */
+  --m-floor:color-mix(in srgb,var(--group) 55%,var(--fill)); --m-mat:var(--card); --m-desk:var(--card); --m-side:var(--fill); --m-body:var(--card); --m-visor:color-mix(in srgb,var(--ink) 86%,var(--act)); --m-eye:var(--card); --m-pupil:var(--m-visor);
+  --m-lid:color-mix(in srgb,var(--strong) 34%,var(--card)); --m-line:var(--strong); --m-lamp:var(--act-soft); --m-shade:#0c1220; --m-wall:color-mix(in srgb,var(--group) 40%,var(--card)); --m-carpet:color-mix(in srgb,var(--group) 45%,var(--card)); --m-leaf:color-mix(in srgb,var(--good) 26%,var(--strong));
   color-scheme:light;
 }
 :root[data-theme=dark] {
@@ -84,6 +87,7 @@
   --lane-0:#a9b2c3; --lane-1:#7fabe8; --lane-2:#d3a26b; --lane-3:#76bfa3; --lane-4:#cf9bc0; --lane-5:#aaa7e2;
   --p-kind-tracked:#9cc2f5; --p-kind-history:#6690d0; --p-kind-ignored:#e0a765; --p-kind-new:#cfd2dc; --p-heat-high:#b4d4fc;
   --p-weight-1:#f0cb45; --p-weight-2-soft:#4f3a27; --p-weight-2-ink:#ffb77d;
+  --m-floor:color-mix(in srgb,var(--bg) 55%,var(--card)); --m-desk:var(--fill); --m-side:var(--card); --m-body:color-mix(in srgb,var(--ink) 74%,var(--card)); --m-visor:var(--group); --m-eye:var(--act-ink); --m-pupil:var(--group); --m-lid:var(--knob); --m-lamp:var(--act-ink); --m-wall:color-mix(in srgb,var(--card) 80%,var(--fill)); --m-carpet:color-mix(in srgb,var(--card) 82%,var(--fill)); --m-leaf:color-mix(in srgb,var(--good) 22%,var(--knob));
   --src:#c3c8d4; --src-soft:#2f323b; --calc:#b9cae3; --calc-soft:#333d4f; --inf:#efd27c; --inf-soft:#403c33;
   --hover:rgb(255 255 255/.07); --press:rgb(255 255 255/.13); --veil:rgb(8 10 16/.36);
   /* brightness 把背后的亮色压暗，白字才看得清 */
@@ -101,8 +105,8 @@
 :root[data-glass=off] { --glass:var(--solid); --glass-thick:var(--solid-thick); --sheer:100%; }
 /* 用户在系统里打开“提高对比度”时，文字、边框和强调色都再重一级。默认值因此可以保持柔和 */
 @media (prefers-contrast:more) {
-  :root { --muted:#3f3f44; --line:#a6a6ad; --strong:#6c6c70; --pick:rgb(0 0 0/.14); --act:#0a58cc; --act-hover:#0a4bad; --act-ink:#00429c; --focus:#0a58cc; --alarm:#a34700; --alarm-ink:#7a3300; --danger:#c4122a; --danger-ink:#8f0d1d; --good-ink:#064f20; --inf:#4a3b00; }
-  :root[data-theme=dark] { --ink:#fff; --muted:#dfe0e6; --line:#777a86; --strong:#b9bcc7; --pick:rgb(255 255 255/.22); --act:#1e6ef4; --act-hover:#1a63dd; --act-ink:#b9dcff; --focus:#a3d0ff; --alarm:#ffb077; --alarm-ink:#ffd0a8; --danger:#ff8a8d; --danger-ink:#ffc2c3; --good-ink:#b5f0c3; --inf:#f7e3a6; }
+  :root { --muted:#3f3f44; --line:#a6a6ad; --strong:#6c6c70; --pick:rgb(0 0 0/.14); --act:#0a58cc; --act-hover:#0a4bad; --act-ink:#00429c; --focus:#0a58cc; --alarm:#a34700; --alarm-ink:#7a3300; --danger:#c4122a; --danger-ink:#8f0d1d; --good-ink:#064f20; --inf:#4a3b00; --m-line:var(--ink); --m-side:color-mix(in srgb,var(--strong) 40%,var(--card)); --m-lid:color-mix(in srgb,var(--strong) 60%,var(--card)); }
+  :root[data-theme=dark] { --ink:#fff; --muted:#dfe0e6; --line:#777a86; --strong:#b9bcc7; --pick:rgb(255 255 255/.22); --act:#1e6ef4; --act-hover:#1a63dd; --act-ink:#b9dcff; --focus:#a3d0ff; --alarm:#ffb077; --alarm-ink:#ffd0a8; --danger:#ff8a8d; --danger-ink:#ffc2c3; --good-ink:#b5f0c3; --inf:#f7e3a6; --m-line:var(--ink); --m-body:var(--ink); --m-lid:var(--strong); }
   :root[data-theme=dark] .raised { --muted:#e8e9ee; --line:#858894; --strong:#c6c8d2; --act-ink:#c9e4ff; --danger-ink:#ffcfd0; }
 }
 @media (pointer:coarse) { :root { --ctl:44px; --ctl-s:44px; --bar:0px; --bar-s:0px; } }
