@@ -372,7 +372,7 @@ test('shows subscriptions, warns, and counts what agents used', async ({ page, w
   await expect(limits.getByRole('listitem').filter({ hasText: 'Week' }).last()).toContainText('12% left');
   const bars = limits.getByRole('meter').locator('> span');
   expect([await colourOf(bars.nth(0)), await colourOf(bars.nth(1)), await colourOf(bars.nth(2))]).toEqual(['red', 'green', 'red']);
-  await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Agents' }).click();
+  await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Tasks from here' }).click();
   await expect(page.getByText('No AI was used in this period')).toBeVisible();
   await check(page, `${ui}-plans`);
 });

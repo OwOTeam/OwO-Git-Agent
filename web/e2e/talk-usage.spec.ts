@@ -69,7 +69,7 @@ test('conversations elsewhere have a group of their own', async ({ page, world, 
   await expect(page.locator('.usage-day')).toContainText('No AI was used on this day');
 
   // The money knows nothing of it.
-  await source(page, 'API').click();
+  await source(page, 'This program').click();
   await page.getByRole('button', { name: 'Back to the totals' }).click();
   await expect(page.locator('.usage-total')).toContainText('$5.00');
   await expect(page.locator('.usage-total')).toContainText('Requests1');
@@ -96,10 +96,10 @@ test('without permission there is no such group', async ({ page, world, ui }) =>
   await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), read_codex: false });
   await page.reload();
   await openUsage(page);
-  await expect(source(page, 'Agents')).toBeVisible();
+  await expect(source(page, 'Tasks from here')).toBeVisible();
   await expect(source(page, 'Elsewhere')).toHaveCount(0);
   // Whoever looks for it learns where to allow it.
-  await source(page, 'Agents').click();
+  await source(page, 'Tasks from here').click();
   await expect(page.getByText(/^Conversations in a terminal or the desktop app are not included/)).toBeVisible();
   expect(await call(page, 'GET', '/usage/talks?days=7&offset=0')).toMatchObject({ agents: [], reading: null, total: { requests: 0 } });
 });

@@ -113,7 +113,7 @@ test('tells a subscription from a key', async ({ page, world, ui }) => {
   earlier(world, id, several(id));
   await page.reload();
   await openUsage(page);
-  await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Agents' }).click();
+  await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Tasks from here' }).click();
   const agents = page.getByRole('list', { name: 'By agent' });
   await expect(agents.getByRole('listitem')).toHaveCount(5);
   const row = (text: string) => agents.getByRole('listitem').filter({ hasText: text });
@@ -156,10 +156,10 @@ test('the groups fit everywhere', async ({ page, world, ui }) => {
   const id = await start(page, world);
   earlier(world, id, several(id));
   for (const look of [
-    { language: 'de', scheme: 'dark', width: 1360, settings: 'Einstellungen', usage: 'Nutzung', agents: 'Agenten', failed: 'Fehlgeschlagene Anfragen', local: 'Lokale Modelle', by: 'Nach Agent' },
-    { language: 'zh-CN', scheme: 'light', width: 860, settings: '设置', usage: '用量', agents: '智能体', failed: '失败的请求', local: '本地模型', by: '按智能体' },
-    { language: 'de', scheme: 'light', width: 320, settings: 'Einstellungen', usage: 'Nutzung', agents: 'Agenten', failed: 'Fehlgeschlagene Anfragen', local: 'Lokale Modelle', by: 'Nach Agent' },
-    { language: 'zh-CN', scheme: 'dark', width: 320, settings: '设置', usage: '用量', agents: '智能体', failed: '失败的请求', local: '本地模型', by: '按智能体' },
+    { language: 'de', scheme: 'dark', width: 1360, settings: 'Einstellungen', usage: 'Nutzung', agents: 'Aufgaben von hier', failed: 'Fehlgeschlagene Anfragen', local: 'Lokale Modelle', by: 'Nach Agent' },
+    { language: 'zh-CN', scheme: 'light', width: 860, settings: '设置', usage: '用量', agents: '派出的任务', failed: '失败的请求', local: '本地模型', by: '按智能体' },
+    { language: 'de', scheme: 'light', width: 320, settings: 'Einstellungen', usage: 'Nutzung', agents: 'Aufgaben von hier', failed: 'Fehlgeschlagene Anfragen', local: 'Lokale Modelle', by: 'Nach Agent' },
+    { language: 'zh-CN', scheme: 'dark', width: 320, settings: '设置', usage: '用量', agents: '派出的任务', failed: '失败的请求', local: '本地模型', by: '按智能体' },
   ] as const) {
     await page.emulateMedia({ colorScheme: look.scheme });
     await page.setViewportSize({ width: 1360, height: 860 });

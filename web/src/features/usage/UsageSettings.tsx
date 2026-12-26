@@ -17,7 +17,7 @@ import './usage.css';
 /** In the settings: what the models used, and what that cost. */
 export function UsageSettings() {
   const { t } = useI18n();
-  const { Views } = useKit();
+  const { Views, names } = useKit();
   const state = useUsage();
   const { source, setSource, mayTalks } = state;
   const sources: UsageSource[] = mayTalks ? ['models', 'agents', 'talks'] : ['models', 'agents'];
@@ -31,6 +31,7 @@ export function UsageSettings() {
         options={sources.map((id) => ({ id, label: t(`usage.source_${id}`) }))}
         onChange={(id) => setSource(id as UsageSource)}
       />
+      {source !== 'talks' && <p className={names.muted}>{t(`usage.about_${source}`)}</p>}
       {source === 'talks' ? <Talks state={state} /> : <Ledger state={state} />}
     </>
   );

@@ -121,7 +121,7 @@ test('the calendar shows agents by their tokens', async ({ page, world, ui }) =>
   credit(world);
   await page.reload();
   await openUsage(page);
-  await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Agents' }).click();
+  await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Tasks from here' }).click();
   const calendar = page.getByRole('application', { name: /^Tokens per day/ });
   await expect(calendar.locator('.heat__slot:not([data-level="0"])')).toHaveCount(1);
   const total = page.locator('.usage-total');
