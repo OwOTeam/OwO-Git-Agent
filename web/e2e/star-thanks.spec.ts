@@ -3,6 +3,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, checkPlaces, settled } from './checks';
 import { test, type Outside } from './outside';
+import { onPhone } from './phones';
 import { call, expect, open, type World } from './world';
 
 // Nothing in here reaches GitHub: `hub.ts` answers for it, and has 127 stars from others.
@@ -197,7 +198,7 @@ test('screen readers hear one sentence, once', async ({ page, world, outside }) 
   expect(heard.filter((one) => /star/i.test(one))).toEqual([sentence]);
 });
 
-test('it fits in every language and on a phone', async ({ page, world, outside, ui }) => {
+test('it fits in every language, in a narrow window and on a phone', async ({ page, world, outside, ui }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await begin(page, world, outside);
   const settings = await call(page, 'GET', '/settings');
@@ -206,17 +207,21 @@ test('it fits in every language and on a phone', async ({ page, world, outside, 
     await call(page, 'DELETE', '/github/star');
     rmSync(join(world.folder, 'home', 'star.json'), { force: true });
     await call(page, 'PUT', '/settings', { ...settings, language });
-    // On a phone, the way to the settings is another one.
+    // In a narrow window, the way to the settings is another one.
     await page.setViewportSize({ width: 1360, height: 860 });
     await page.reload();
     await page.getByRole('button', { name: button, exact: true }).first().click();
     await page.getByRole('tab', { name: tab }).click();
-    await page.setViewportSize({ width: 320, height: 700 });
+    await page.setViewportSize({ width: 860, height: 700 });
     await page.getByRole('button', { name: star }).click();
     await expect(words(page)).toHaveText(said);
     await holdAt(page, 2500);
-    const { x, width } = (await words(page).boundingBox())!;
-    expect(x + width).toBeLessThan(320);
-    await check(page, `${ui}-thanks-${language}`);
+    const looks = async (width: number) => {
+      const { x, width: wide } = (await words(page).boundingBox())!;
+      expect(x + wide).toBeLessThan(width);
+      await check(page, `${ui}-thanks-${language}-${width}`);
+    };
+    await looks(860);
+    await onPhone(page, { width: 320, height: 700 }, () => looks(320));
   }
 });
