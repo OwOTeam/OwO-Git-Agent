@@ -143,7 +143,7 @@ function spotsOf(plate: Plate, seen: Seen[], room: Size, taken: Box[], before: n
       if (id !== plate.id) others += covered(body, box);
     }
     const moved = Math.abs(left - x) + Math.abs(top - y);
-    const cost = (faces > 0.05 ? 25 + faces * 80 : 0) + over * 200 + signs * 14 + others * 60 + moved * 0.12 + DISTANCES[choice]! - (before === choice ? STAY : 0);
+    const cost = (faces > 0.05 ? 40 + faces * 120 : 0) + over * 200 + signs * 14 + others * 60 + moved * 0.12 + DISTANCES[choice]! - (before === choice ? STAY : 0);
     return { box, choice, cost };
   });
 }
@@ -174,9 +174,14 @@ function inOrder(plates: { id: string; spots: Spot[] }[]): { chosen: Map<string,
       let least = Infinity;
       for (const spot of spots) {
         let names = 0;
-        for (const [other, { box }] of chosen) if (other !== id) names += covered(spot.box, box, GAP / 2);
-        // A little of a name hidden is as bad as much of it.
-        const price = spot.cost + (names > 0 ? 90 + names * 200 : 0);
+        let isClose = false;
+        for (const [other, { box }] of chosen) {
+          if (other === id || covered(spot.box, box, GAP / 2) === 0) continue;
+          names += covered(spot.box, box);
+          isClose = true;
+        }
+        // A little of a name hidden is nearly as bad as much of it. Side by side is only less pretty.
+        const price = spot.cost + (names > 0 ? 200 + names * 300 : isClose ? 12 : 0);
         if (price < least) [best, least] = [spot, price];
       }
       if (chosen.get(id) !== best) hasChanged = true;
