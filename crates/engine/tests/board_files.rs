@@ -2,6 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+#[path = "board_files/cut_off.rs"]
+mod cut_off;
 
 use std::path::PathBuf;
 

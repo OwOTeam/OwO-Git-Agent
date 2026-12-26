@@ -1,12 +1,10 @@
 //! A board that was saved only in part.
-#![allow(clippy::unwrap_used)]
-
-mod common;
 
 use std::path::PathBuf;
 
-use common::talks::{Fixture, fixture};
 use owo_git_domain::board::Stage;
+
+use crate::common::talks::{Fixture, fixture};
 
 struct Dice(u64);
 
