@@ -22,6 +22,8 @@
 .card-title > :first-child { flex: 1; min-width: 0; }
 .card-title > h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-title > :not(:first-child) { flex: none; }
+/* A button without a ground ends with its word where the card ends, as in the lines of the board. */
+.card-title > button:last-child { margin-inline-end: calc(-1 * var(--p-gap)); padding-inline: var(--p-gap); }
 
 .signature { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; font-size: var(--p-small); overflow-wrap: anywhere; }
 /* What it means stays beside the label. A long one wraps there and not below it. */
