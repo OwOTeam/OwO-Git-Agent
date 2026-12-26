@@ -64,6 +64,7 @@ function Line({ one, noLicences, open, onToggle, children }: LineProps) {
   const Fold = open ? ChevronDown : ChevronRight;
   const { only, except } = one.systems;
   const facts = [
+    one.probable && t('packages.probable'),
     one.licence ?? (noLicences ? null : t('packages.licence_unknown')),
     one.only_dev && t('packages.only_dev'),
     only.length > 0 && t('packages.only_on', { systems: systemNames(only) }),
@@ -113,6 +114,7 @@ function Details({ one, kind }: { one: Package; kind: PackageKind }) {
           one.version !== null
             ? t('packages.version_text', { version: one.version })
             : t(isSdk ? 'packages.version_sdk_text' : 'packages.version_unknown_text'),
+          one.probable && t('packages.probable_text'),
           one.asked.length > 0 && t('packages.asked', { wanted: one.asked.join(', ') }),
         )}
       </Fact>

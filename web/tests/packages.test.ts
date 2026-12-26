@@ -7,6 +7,7 @@ const one = (name: string, more: Partial<Package> = {}): Package => ({
   version: '1.0.0',
   licence: 'MIT',
   direct: false,
+  probable: false,
   pinned: false,
   only_dev: false,
   script: false,
@@ -46,8 +47,11 @@ describe('packages', () => {
     expect(addUp(view([web, tool]))).toEqual({ direct: 2, brought: 2, partly: false });
     const trouble = { path: 'a', code: 'packages_unreadable', detail: '1' };
     expect(addUp(view([web, group('a', [], { troubles: [trouble] })])).partly).toBe(true);
-    const unused = { path: 'a', code: 'packages_lock_unused', detail: 'b' };
-    expect(addUp(view([group('a', [], { troubles: [unused] })])).partly).toBe(false);
+    // These only say which file the list comes from.
+    for (const code of ['packages_lock_unused', 'packages_lock_beside', 'packages_lock_missing']) {
+      const used = { path: 'a', code, detail: 'b' };
+      expect(addUp(view([group('a', [], { troubles: [used] })])).partly).toBe(false);
+    }
     expect(addUp(view([web], { cut: true })).partly).toBe(true);
     // Another language is no reason to say that there are no packages.
     expect(addUp(view([], { others: [{ name: 'Python', files: ['setup.py'], count: 1 }] })).partly).toBe(true);

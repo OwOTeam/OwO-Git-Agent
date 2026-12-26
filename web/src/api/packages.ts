@@ -32,7 +32,7 @@ export interface PackageTrouble {
   path: string;
   /** Name of an error. */
   code: string;
-  /** The line, what wrote the file, or the file that was used instead. */
+  /** The line, what wrote the file, the file that was used instead, or the package manager without one. */
   detail: string;
 }
 
@@ -43,6 +43,8 @@ export interface Package {
   licence: string | null;
   /** The project asks for it itself. */
   direct: boolean;
+  /** The lock file has it in other words, so this is only the most likely entry. */
+  probable: boolean;
   /** The project says which version is taken, whoever needs the package. */
   pinned: boolean;
   only_dev: boolean | null;

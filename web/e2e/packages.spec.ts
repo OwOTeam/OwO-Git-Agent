@@ -196,11 +196,27 @@ test('says which lock file counts, and what the project only sets a version for'
 
   repo.write('package.json', sample('npm-root.json').replace('{', '{ "packageManager": "pnpm@11.1.0",'));
   await window.getByRole('button', { name: 'Read again' }).click();
-  await expect(window).not.toContainText('This lock file was not used.');
+  // Now it is certain, and the old one is only named.
+  await expect(window).not.toContainText('does not say which package manager counts');
+  await expect(window).toContainText('This lock file was not used. The list comes from pnpm-lock.yaml.');
   await expect(window.getByRole('list', { name: 'shop (pnpm): used directly' })).toBeVisible();
+
+  // It asks for one that has no lock file here, and in another folder the lock
+  // file is older than the manifest.
+  repo.write('package.json', sample('npm-root.json').replace('{', '{ "packageManager": "yarn@4.12.0",'));
+  repo.write('old/package.json', '{ "dependencies": { "react": "^19.0.0" } }');
+  repo.write('old/yarn.lock', '# yarn lockfile v1\n\n\nreact@^18.0.0:\n  version "18.3.1"\n');
+  await window.getByRole('button', { name: 'Read again' }).click();
+  await expect(window).toContainText('This file asks for Yarn, but there is no lock file of it here.');
+  const old = window.getByRole('list', { name: 'old (Yarn): used directly' });
+  await expect(old.getByRole('listitem')).toHaveCount(1);
+  await expect(old).toContainText('probably this version');
+  await old.getByRole('button', { name: /^react/ }).click();
+  await expect(old).toContainText('this is only the most likely entry');
+  await check(page, `${ui}-packages-probable`);
 });
 
-test('starts no program, contacts nobody and reads no settings with tokens', async ({ page, world }) => {
+test('starts no program, contacts nobody and shows nothing from settings with tokens', async ({ page, world }) => {
   test.skip(process.platform === 'win32', 'the programs that leave a mark are scripts');
   const repo = project(world);
   const mark = join(world.folder, 'started');
