@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { talk } from './talks';
+import { throughFilm } from './guide';
 import { call, expect, open, test, useModel, type Repo, type World, openView } from './world';
 
 const lane = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -267,14 +268,18 @@ test('the question waits for the introduction, and comes back for a card that st
   await page.reload();
   const question = page.getByRole('dialog', { name: QUESTION });
   const next = page.getByRole('button', { name: 'Next', exact: true });
+  await throughFilm(page);
   await next.click();
-  await next.click();
+  await page.getByRole('button', { name: 'Show me around' }).click();
   const tour = page.getByRole('dialog', { name: 'Tour' });
   while (!(await tour.getByRole('heading', { name: 'Board' }).isVisible())) await next.click();
   await expect(page.getByText('The board needs your permission first')).toBeVisible();
   await expect(question).toHaveCount(0);
   await tour.getByRole('button', { name: 'Skip the tour' }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
+  // The tour goes back to the view where it began.
+  await expect(page.getByRole('tab', { name: /^Changes/ })).toHaveAttribute('aria-selected', 'true');
+  await openView(page, 'Board');
   await question.getByRole('button', { name: 'Allow', exact: true }).click();
 
   // What the user changed stays, but its conversation is closed again.

@@ -9,6 +9,7 @@ import type { InterfaceId } from '../src/api/types';
 import { test as base } from './phones';
 import { freePort } from './port';
 import { Repo } from './repo';
+import { keepQuiet, type Tells } from './told';
 
 export const PROGRAM = process.env.OWO_GIT_AGENT_BIN ?? join(import.meta.dirname, '../../target/debug/owo-git-agent');
 
@@ -271,17 +272,16 @@ export async function useModel(page: Page, model: Model) {
   await page.reload();
 }
 
-export interface Options {
+export interface Options extends Tells {
   ui: InterfaceId;
-  /** Which edition this is, at the start. It would be in the way of the other tests. */
-  tellsEdition: boolean;
 }
 
 export const test = base.extend<Options & { world: World; model: Model }>({
   ui: ['classic', { option: true }],
   tellsEdition: [false, { option: true }],
-  context: async ({ context, tellsEdition }, use) => {
-    if (!tellsEdition) await context.addInitScript(() => sessionStorage.setItem('owo-edition-seen', ''));
+  tellsGuide: [false, { option: true }],
+  context: async ({ context, tellsEdition, tellsGuide }, use) => {
+    await keepQuiet(context, { tellsEdition, tellsGuide });
     await use(context);
   },
   world: async ({ ui }, use) => {

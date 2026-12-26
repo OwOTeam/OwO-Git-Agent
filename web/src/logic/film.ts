@@ -93,7 +93,8 @@ export function useFilm({ film, moving, covered, start, auto: startsAuto, scene,
     if (!running || !moving) return;
     let last = performance.now();
     let frame = 0;
-    const draw = (at: number) => {
+    const draw = () => {
+      const at = performance.now();
       // A window that was hidden for an hour does not jump ahead.
       const passed = Math.min(at - last, 100);
       last = at;

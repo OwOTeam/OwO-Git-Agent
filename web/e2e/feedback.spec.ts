@@ -89,8 +89,11 @@ test('the first start leads through everything and is over afterwards', async ({
   await page.reload();
   await expect(dialog(page)).toContainText('Welcome to OwO! Git Agent');
   await check(page, `${ui}-guide-1`);
-  await dialog(page).getByRole('button', { name: 'Next' }).click();
+  await dialog(page).getByRole('button', { name: 'Watch it, about' }).click();
+  await expect(dialog(page)).toContainText('Choose a folder.');
+  await dialog(page).getByRole('button', { name: 'Skip', exact: true }).click();
 
+  await expect(dialog(page)).toContainText('1 of 2');
   await dialog(page).getByLabel('Folder').fill(world.projects);
   await dialog(page).getByRole('button', { name: 'Search' }).click();
   await expect(dialog(page)).toContainText('Found 1 project');
@@ -99,7 +102,10 @@ test('the first start leads through everything and is over afterwards', async ({
   await check(page, `${ui}-guide-2`);
   await dialog(page).getByRole('button', { name: 'Next' }).click();
 
+  await expect(dialog(page)).toContainText('Almost ready');
+  await expect(dialog(page)).toContainText('2 of 2');
   // The tour shows the real window, and nothing below it can be clicked.
+  await dialog(page).getByRole('button', { name: 'Show me around' }).click();
   const tour = page.getByRole('dialog', { name: 'Tour' });
   await expect(tour).toContainText('Your projects');
   await expect(tour).toContainText('1 of 16');
@@ -117,6 +123,8 @@ test('the first start leads through everything and is over afterwards', async ({
   await expect(pictures).toBeChecked();
   await dialog(page).getByRole('button', { name: 'Start' }).click();
   await expect(dialog(page)).toHaveCount(0);
+  // It does not end where the tour was last, but where it began.
+  await expect(page.getByRole('tab', { name: /^Changes/ })).toHaveAttribute('aria-selected', 'true');
   await expect
     .poll(() => call(page, 'GET', '/settings'))
     .toMatchObject({ guide_done: true, online_pictures: true });
@@ -127,10 +135,10 @@ test('the first start leads through everything and is over afterwards', async ({
 
   await page.keyboard.press('Control+,');
   await page.getByRole('button', { name: 'Start the introduction' }).click();
-  const welcome = page.getByRole('dialog', { name: 'Welcome to OwO! Git Agent' });
-  await expect(welcome).toBeVisible();
+  const film = page.getByRole('dialog', { name: 'Introduction', exact: true });
+  await expect(film).toContainText('Choose a folder.');
   await page.keyboard.press('Escape');
-  await expect(welcome).toHaveCount(0);
+  await expect(film).toHaveCount(0);
 });
 
 test('a conversation can be read here or opened in Claude', async ({ page, world, ui }) => {

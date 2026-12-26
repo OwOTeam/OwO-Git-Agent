@@ -125,8 +125,9 @@ export function Pointer({ beats, beat, round }: { beats: Step; beat: number; rou
     const element = arrow.current;
     const box = element?.parentElement;
     if (!element || !box) return;
-    const target = point && box.querySelector<HTMLElement>(`[data-at="${point}"], [data-key="${point}"]`);
-    if (!target) return;
+    const target = point ? box.querySelector<HTMLElement>(`[data-at="${point}"], [data-key="${point}"]`) : null;
+    // In a narrow window some of it is left out.
+    if (!target?.checkVisibility()) return;
     const frame = box.getBoundingClientRect();
     const { left, top, width, height } = target.getBoundingClientRect();
     const to = { x: left - frame.left + Math.min(width * 0.6, 90), y: top - frame.top + height * 0.6 };

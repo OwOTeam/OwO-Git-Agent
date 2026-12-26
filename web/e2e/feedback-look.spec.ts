@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check } from './checks';
+import { throughFilm } from './guide';
 import { talk } from './talks';
 import { call, expect, open, test, type World } from './world';
 
@@ -116,10 +117,12 @@ for (const look of LOOKS) {
     await start(page, world, look, { guide_done: false });
     await expect(window(page)).toBeVisible();
     await check(page, `${ui}-${prefix}-i-welcome`);
+    await throughFilm(page, (part) => check(page, `${ui}-${prefix}-i-${part}`));
     const next = page.locator('.guide-place ~ button').last();
-    await next.click();
     await check(page, `${ui}-${prefix}-j-projects`);
     await next.click();
+    await check(page, `${ui}-${prefix}-k-ready`);
+    await page.locator('.guide-checks li').first().getByRole('button').click();
     const tour = page.locator('.tour');
     await expect(tour).toBeVisible();
     await check(page, `${ui}-${prefix}-k-tour`);
@@ -140,7 +143,6 @@ for (const look of LOOKS) {
         expect(box.y + box.height).toBeLessThanOrEqual(860);
       }
     }
-    await check(page, `${ui}-${prefix}-l-ready`);
     await next.click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
 

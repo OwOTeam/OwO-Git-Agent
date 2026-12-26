@@ -246,7 +246,8 @@ test('the guide can pick a folder as well', async ({ page, world, ui }) => {
   await open(page, world, []);
   await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), guide_done: false });
   await page.reload();
-  await button(page, 'Next').click();
+  // Without a project, adding one comes next, also for whoever skips the film.
+  await button(page, 'Skip').click();
   await choose(page).click();
   await expect(answer(page, 'Found 1 project. Choose and add.')).toBeVisible();
   await check(page, `${ui}-pick-guide`);
