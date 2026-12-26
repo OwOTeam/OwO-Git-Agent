@@ -1,11 +1,12 @@
 import { ChevronRight, File, Folder, FolderTree, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { Project, Storage as Counted, StorageKind, StorageLevel } from '../../api/types';
+import type { Project, Storage as Counted, StorageLevel } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { below, KINDS, wayTo } from '../../lib/storage';
 import { useStorage } from '../../logic/storage';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
+import { Key, Strip } from '../../parts/Strip';
 import { Treemap } from './Treemap';
 import './storage.css';
 
@@ -100,28 +101,6 @@ function Overview({ data }: { data: Counted }) {
         ))}
       </dl>
     </Card>
-  );
-}
-
-/** The colour of a part, next to its name. */
-const Key = ({ of }: { of: StorageKind | 'project' | 'others' | 'free' }) => (
-  <i className="storage__key" data-of={of} aria-hidden />
-);
-
-interface StripProps {
-  label: string;
-  all: number;
-  parts: { id: string; value: number }[];
-}
-
-/** One bar for the whole, divided into its parts. The words are next to it. */
-function Strip({ label, all, parts }: StripProps) {
-  return (
-    <div className="strip" role="img" aria-label={label}>
-      {parts.map(({ id, value }) => (
-        <span key={id} data-of={id} style={{ width: `${(value / all) * 100}%` }} />
-      ))}
-    </div>
   );
 }
 

@@ -50,6 +50,8 @@ interface Localization {
   fullDay: (day: string) => string;
   /** `Dec` and `Mon` of such a day. */
   month: (day: string) => string;
+  /** `December 2026`, from `2026-12`. */
+  yearMonth: (month: string) => string;
   weekday: (day: string) => string;
   number: (value: number) => string;
   /** `12.4 kB` */
@@ -115,6 +117,7 @@ export function LanguageProvider({ language, children }: { language: Language; c
       day: inUtc({ dateStyle: 'medium' }),
       fullDay: inUtc({ dateStyle: 'full' }),
       month: inUtc({ month: 'short' }),
+      yearMonth: inUtc({ year: 'numeric', month: 'long' }),
       weekday: inUtc({ weekday: 'short' }),
       number: (value) => plain.format(value),
       compact: (value) => short.format(value),

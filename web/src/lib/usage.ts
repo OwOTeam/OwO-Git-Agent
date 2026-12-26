@@ -7,7 +7,7 @@ export type Period = (typeof PERIODS)[number];
 export const allTokens = ({ input, cached, cache_write, output }: Tokens) => input + cached + cache_write + output;
 
 /** What can be said about the cost of several requests. */
-export function costKind(sum: UsageSum, local = false): 'local' | 'unknown' | 'part' | 'known' {
+export function costKind(sum: Pick<UsageSum, 'requests' | 'cost' | 'unpriced'>, local = false): 'local' | 'unknown' | 'part' | 'known' {
   if (local) return 'local';
   if (sum.unpriced === 0) return 'known';
   // "At least nothing" says nothing.

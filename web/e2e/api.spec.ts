@@ -252,6 +252,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/blame', { path: 'kept.txt' });
   await on('get', '/reflog');
   await on('get', '/contributors');
+  // `project-tokens.spec` has the rest.
+  const used = await on('get', '/tokens', { offset: '60' });
+  expect(used.data).toMatchObject({ agents: ['claude', 'codex'], failed: [], unread: 0 });
   await on('get', '/storage');
   await on('get', '/storage/folder', { path: '' });
   await on('get', '/packages');

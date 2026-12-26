@@ -101,6 +101,57 @@ export interface TalkUsage extends Pick<Usage, 'from' | 'to' | 'total' | 'days' 
   programs: (UsageSum & { agent: Agent; program: TalkProgram })[];
 }
 
+/** Who used something. `own` is this program itself, such as "Ask AI". */
+export type Spender = Agent | 'own';
+
+/** The four kinds of `tokens` do not overlap, and together they are the total. */
+export interface TokenSum {
+  requests: number;
+  tokens: Tokens;
+  /** Requests of which nobody said what they used. They are missing in `tokens`. */
+  untold: number;
+  /** What the same would have cost through the API. Mostly, nobody has paid that. */
+  would: number;
+  /** Requests that are missing in `would`. */
+  unpriced: number;
+}
+
+/** One of the conversations that used most. */
+export interface TalkTokens extends TokenSum {
+  agent: Agent;
+  talk: string;
+  /** Null if it is not among the conversations of the project, mostly since its record is gone. */
+  title: string | null;
+  /** Otherwise it is in the trash, or not among them. */
+  open: boolean;
+  /** Handed out from here. The ledger counts it. */
+  task: boolean;
+  at: string;
+}
+
+/** Days with commits of the user before the first record. In none of the sums. */
+export interface EarlierTokens {
+  /** The day of the first record. */
+  before: string;
+  days: number;
+  /** Null if there is too little to compare with: unknown, and not nothing. */
+  guess: { tokens: number; average: number; compared: number } | null;
+}
+
+/** What a project has used from its beginning. All of it was found, so it is the least. */
+export interface ProjectTokens extends Pick<TalkUsage, 'agents' | 'reading' | 'failed' | 'unread' | 'prices_checked'> {
+  /** The day of the first request that was found. */
+  since: string | null;
+  total: TokenSum;
+  /** The latest first. */
+  months: (TokenSum & { month: string })[];
+  /** Most tokens first, like the lists below. */
+  models: (TokenSum & { by: Spender; model: string })[];
+  spenders: (TokenSum & { by: Spender })[];
+  talks: TalkTokens[];
+  earlier: EarlierTokens | null;
+}
+
 /** What happened to the credit of one key in one currency, in billionths of it. */
 export interface DayCredit {
   provider: string;

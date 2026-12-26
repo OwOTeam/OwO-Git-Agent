@@ -85,7 +85,8 @@ pub struct TalkTokens {
     pub agent: Agent,
     /// The id of its newest file.
     pub talk: String,
-    /// `None` if its record is gone.
+    /// `None` if it is not among the conversations of the project, mostly since
+    /// its record is gone.
     pub title: Option<String>,
     /// It is in the list of conversations or in the archive.
     pub open: bool,

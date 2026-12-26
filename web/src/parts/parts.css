@@ -265,3 +265,9 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 .setup-steps > li { min-width: 0; padding-inline-start: 4px; overflow-wrap: anywhere; }
 .setup-steps > li > * + * { margin-top: 8px; }
 .setup-steps > li::marker { color: var(--p-muted); font-variant-numeric: tabular-nums; }
+
+/* One bar divided into its parts, see `Strip` */
+.strip { display: flex; gap: 2px; height: 12px; border-radius: 4px; background: var(--p-fill); overflow: hidden; }
+.strip > span { min-width: 3px; background: var(--kind); }
+.strip-key { flex: none; width: 12px; height: 12px; border: 1px solid var(--p-control); border-radius: 3px; background: var(--kind); }
+@media (forced-colors: active) { .strip > span, .strip-key { forced-color-adjust: none; } }

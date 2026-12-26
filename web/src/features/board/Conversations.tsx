@@ -17,6 +17,7 @@ import {
 import { useTalkMenu, type TalkMenu } from '../../logic/talkMenu';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
+import { ProjectTokens } from '../usage/ProjectTokens';
 import { ClashLines } from './Bonds';
 import { Conversation } from './Conversation';
 import { Features } from './Features';
@@ -59,6 +60,7 @@ export function Conversations({ project, state }: { project: Project; state: Boa
   return (
     <div className="actors">
       <p className={`actors__text ${names.muted}`}>{t(all ? 'talks.text_all' : 'talks.text')}</p>
+      <ProjectTokens project={project} sources={state.sources} onOpen={open} />
       {view && <Week times={view.week} />}
       {groups.length > 0 && (
         <div className="actors__ways">

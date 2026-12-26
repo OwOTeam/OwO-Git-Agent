@@ -1,0 +1,26 @@
+/* What a project has used. Only the part that is read from the cache again is grey: it is the longest and the cheapest. */
+.tokens, .tokens__more { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); }
+.tokens > p, .tokens__more > p { margin: 0; }
+.tokens [data-of='input'] { --kind: var(--p-kind-tracked); }
+.tokens [data-of='cache_write'] { --kind: var(--p-kind-ignored); }
+.tokens [data-of='output'] { --kind: var(--p-kind-history); }
+.tokens [data-of='cached'] { --kind: var(--p-kind-new); }
+.tokens__total { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.tokens__total strong { font-size: var(--p-big); line-height: 1.3; }
+.tokens__kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--p-gap) 16px; margin: 0; }
+.tokens__kinds dt { display: flex; gap: 8px; align-items: center; }
+.tokens__kinds dd { margin: 0; font-variant-numeric: tabular-nums; }
+.tokens__missing { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: space-between; }
+.tokens__missing > span { flex: 1 1 16rem; min-width: 0; }
+.tokens__more { padding-block: var(--p-gap); }
+/* A table: name and sum, the bar below them, and its parts in words */
+.tokens__list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.tokens__list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding-block: 8px; border-top: 1px solid var(--p-line); font-variant-numeric: tabular-nums; }
+.tokens__list > li:first-child { border-top: 0; }
+.tokens__list > li > :nth-child(n + 3) { grid-column: 1 / -1; }
+.tokens__list .strip { height: 6px; background: none; }
+.tokens__name { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
+.tokens__name > * { min-width: 0; }
+.tokens__open { min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; color: var(--p-accent-ink); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.tokens__open:hover { text-decoration: underline; }
+@media (pointer: coarse) { .tokens__open { min-height: var(--p-control-height); } }

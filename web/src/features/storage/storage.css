@@ -11,10 +11,6 @@
 .storage [data-of='project'] { --kind: var(--p-ink); }
 .storage [data-of='others'] { --kind: color-mix(in srgb, var(--p-control) 60%, var(--p-fill)); }
 .storage [data-of='free'] { --kind: var(--p-fill); }
-.storage__key { flex: none; width: 12px; height: 12px; border: 1px solid var(--p-control); border-radius: 3px; background: var(--kind); }
-
-.strip { display: flex; gap: 2px; height: 12px; border-radius: 4px; background: var(--p-fill); overflow: hidden; }
-.strip > span { min-width: 3px; background: var(--kind); }
 
 .storage__disk { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-variant-numeric: tabular-nums; }
 .storage__disk > span { display: inline-flex; gap: 8px; align-items: center; }
@@ -47,4 +43,4 @@
 .storage__size > :last-child:not(:first-child) { min-width: 3.2em; text-align: end; }
 .storage__end { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 @media (pointer: coarse) { .storage__way button, .storage__name button { min-height: var(--p-control-height); } }
-@media (forced-colors: active) { .strip > span, .storage__key { forced-color-adjust: none; } .treemap__cell[data-on] > .treemap__fill { outline: 2px solid Highlight; } }
+@media (forced-colors: active) { .treemap__cell[data-on] > .treemap__fill { outline: 2px solid Highlight; } }

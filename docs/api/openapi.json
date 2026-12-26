@@ -3643,6 +3643,46 @@
     }
    }
   },
+  "/projects/{id}/tokens": {
+   "get": {
+    "summary": "How many tokens a project has used from its beginning",
+    "operationId": "getProjectsTokens",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Minutes the clock of the user is ahead of UTC"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectTokens"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/assist/commit-message": {
    "post": {
     "summary": "Write a commit message",
@@ -23920,6 +23960,413 @@
         }
        }
       }
+     },
+     "prices_checked": {
+      "type": "string"
+     }
+    }
+   },
+   "ProjectTokens": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agents",
+     "reading",
+     "failed",
+     "unread",
+     "since",
+     "total",
+     "months",
+     "models",
+     "spenders",
+     "talks",
+     "earlier",
+     "prices_checked"
+    ],
+    "description": "What a project has used from its beginning: conversations outside of this program, tasks, and its own requests. Everything in here was found, so it is the least that was used",
+    "properties": {
+     "agents": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      },
+      "description": "Whose conversations the user lets this program read. Nothing of others is in here"
+     },
+     "reading": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "done",
+         "all"
+        ],
+        "properties": {
+         "done": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "all": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Records with something new. 0 until that is known"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null once everything is read, or as much as could be. Until then, the numbers grow"
+     },
+     "failed": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      },
+      "description": "Of whom something could not be read or written down. Their numbers are missing or wrong until a later request succeeds"
+     },
+     "unread": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Records that could not be read, and so are not included"
+     },
+     "since": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The day of the first request that was found, such as 2026-12-01. Null without any"
+     },
+     "total": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "requests",
+       "tokens",
+       "untold",
+       "would",
+       "unpriced"
+      ],
+      "properties": {
+       "requests": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Answers in conversations, requests of this program, and turns of tasks"
+       },
+       "tokens": {
+        "$ref": "#/components/schemas/Tokens"
+       },
+       "untold": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Requests of which nobody said what they used. They are missing in `tokens`"
+       },
+       "would": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+       },
+       "unpriced": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Requests that are missing in `would`"
+       }
+      }
+     },
+     "months": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "month",
+        "requests",
+        "tokens",
+        "untold",
+        "would",
+        "unpriced"
+       ],
+       "properties": {
+        "month": {
+         "type": "string",
+         "description": "Such as 2026-12"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Answers in conversations, requests of this program, and turns of tasks"
+        },
+        "tokens": {
+         "$ref": "#/components/schemas/Tokens"
+        },
+        "untold": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests of which nobody said what they used. They are missing in `tokens`"
+        },
+        "would": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `would`"
+        }
+       }
+      },
+      "description": "The latest first. Only months with a request"
+     },
+     "models": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "by",
+        "model",
+        "requests",
+        "tokens",
+        "untold",
+        "would",
+        "unpriced"
+       ],
+       "properties": {
+        "by": {
+         "type": "string",
+         "enum": [
+          "claude",
+          "codex",
+          "own"
+         ],
+         "description": "`own` is this program itself, such as \"Ask AI\""
+        },
+        "model": {
+         "type": "string"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Answers in conversations, requests of this program, and turns of tasks"
+        },
+        "tokens": {
+         "$ref": "#/components/schemas/Tokens"
+        },
+        "untold": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests of which nobody said what they used. They are missing in `tokens`"
+        },
+        "would": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `would`"
+        }
+       }
+      },
+      "description": "Most tokens first, like the lists below"
+     },
+     "spenders": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "by",
+        "requests",
+        "tokens",
+        "untold",
+        "would",
+        "unpriced"
+       ],
+       "properties": {
+        "by": {
+         "type": "string",
+         "enum": [
+          "claude",
+          "codex",
+          "own"
+         ],
+         "description": "`own` is this program itself, such as \"Ask AI\""
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Answers in conversations, requests of this program, and turns of tasks"
+        },
+        "tokens": {
+         "$ref": "#/components/schemas/Tokens"
+        },
+        "untold": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests of which nobody said what they used. They are missing in `tokens`"
+        },
+        "would": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `would`"
+        }
+       }
+      }
+     },
+     "talks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "agent",
+        "talk",
+        "title",
+        "open",
+        "task",
+        "at",
+        "requests",
+        "tokens",
+        "untold",
+        "would",
+        "unpriced"
+       ],
+       "properties": {
+        "agent": {
+         "type": "string",
+         "enum": [
+          "claude",
+          "codex"
+         ]
+        },
+        "talk": {
+         "type": "string",
+         "description": "The id of its newest file"
+        },
+        "title": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Null if it is not among the conversations of the project, mostly since its record is gone"
+        },
+        "open": {
+         "type": "boolean",
+         "description": "It is in the list of conversations or in the archive"
+        },
+        "task": {
+         "type": "boolean",
+         "description": "It is a task of this program. The ledger counts it, so the total does not have it twice"
+        },
+        "at": {
+         "type": "string",
+         "description": "Its last answer"
+        },
+        "requests": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Answers in conversations, requests of this program, and turns of tasks"
+        },
+        "tokens": {
+         "$ref": "#/components/schemas/Tokens"
+        },
+        "untold": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests of which nobody said what they used. They are missing in `tokens`"
+        },
+        "would": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+        },
+        "unpriced": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Requests that are missing in `would`"
+        }
+       }
+      },
+      "description": "The ten that used most, with their helpers and all of their files"
+     },
+     "earlier": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "before",
+         "days",
+         "guess"
+        ],
+        "properties": {
+         "before": {
+          "type": "string",
+          "description": "The day of the first record of an agent"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Days with commits of the user before that"
+         },
+         "guess": {
+          "anyOf": [
+           {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "tokens",
+             "average",
+             "compared"
+            ],
+            "properties": {
+             "tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Beside what was found of that time"
+             },
+             "average": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Tokens for each day with commits since the first record"
+             },
+             "compared": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many of these days there are"
+             }
+            }
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Null if there is too little to compare with. It is unknown then, and not nothing"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The time before the first record. Null if the user committed nothing then, and as long as not everything is read. It is in none of the sums"
      },
      "prices_checked": {
       "type": "string"
