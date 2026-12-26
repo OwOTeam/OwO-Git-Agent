@@ -128,7 +128,7 @@ pub const PROVIDERS: &[ProviderSpec] = &[
     // Any other gateway or server. The user enters its address and may name it.
     ProviderSpec {
         id: CUSTOM,
-        name: "Custom gateway (OpenAI-compatible)",
+        name: "Custom gateway",
         needs_key: false,
         ..COMPATIBLE
     },

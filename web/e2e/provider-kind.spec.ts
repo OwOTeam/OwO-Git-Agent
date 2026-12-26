@@ -106,7 +106,7 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     await endsTheLine(provider, dialog(page).getByText('LAN', { exact: true }));
     await check(page, `${ui}-service-add-${width}`);
     // Of those without an account of the owner, one's own gateway comes first.
-    await expect(provider.locator('optgroup').last().locator('option').first()).toHaveText('Custom gateway (OpenAI-compatible)');
+    await expect(provider.locator('optgroup').last().locator('option').first()).toHaveText('Custom gateway');
     await provider.selectOption('custom');
     await expect(dialog(page).getByLabel(/^Name/)).toBeVisible();
     await check(page, `${ui}-service-gateway-${width}`);
