@@ -19,8 +19,9 @@ const MOST: usize = 300;
 pub struct Away {
     pub id: String,
     pub path: String,
-    /// Where it was seen last.
-    pub branch: String,
+    /// Where it was seen last. `None` if the board does not know that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
     /// This program did not write it, but the user changed its card.
     #[serde(default, skip_serializing_if = "is_default")]
     pub by_hand: bool,
@@ -59,7 +60,7 @@ impl Branches {
 }
 
 impl Card {
-    fn away_on(&self, branch: &str) -> Option<Away> {
+    fn away_on(&self, branch: Option<String>) -> Option<Away> {
         let own = Entry {
             title: self.title.clone(),
             note: self.note.clone(),
@@ -67,7 +68,7 @@ impl Card {
         Some(Away {
             id: self.id.clone(),
             path: self.file.as_ref()?.path.clone(),
-            branch: branch.to_owned(),
+            branch,
             by_hand: self.more.branch.is_none(),
             stage: self.stage,
             found: self.stage_of_line(),
@@ -80,27 +81,33 @@ impl Card {
         })
     }
 
+    /// Only fills what the user has not decided about here.
     fn come_back(&mut self, task: Away, now: &str) {
-        let (mut stage, mut unsorted) = (self.stage, self.unsorted);
-        if stage == task.found {
-            (stage, unsorted) = (task.stage, task.unsorted);
+        let own = task.own.filter(|_| !self.is_renamed());
+        let is_put = !self.edited && self.stage == task.found;
+        let place = match is_put {
+            true => (task.stage, task.unsorted),
+            false => (self.stage, self.unsorted),
+        };
+        if own.is_some() || place != (self.stage, self.unsorted) {
+            let (title, note) = own.map_or_else(
+                || (self.title.clone(), self.note.clone()),
+                |own| (own.title, own.note),
+            );
+            self.change(&title, &note, place.0, now);
+            self.unsorted = place.1;
         }
-        let own = task.own.unwrap_or_else(|| Entry {
-            title: self.title.clone(),
-            note: self.note.clone(),
-        });
-        let is_same = (&self.title, &self.note) == (&own.title, &own.note);
-        if !is_same || (stage, unsorted) != (self.stage, self.unsorted) {
-            self.change(&own.title, &own.note, stage, now);
-            self.unsorted = unsorted;
+        self.more.weight = self.more.weight.or(task.weight);
+        if self.more.labels.is_none() {
+            self.more.labels = task.labels;
+            let labels = std::mem::take(&mut self.labels);
+            self.follow_labels(labels);
         }
-        self.more.weight = task.weight;
-        self.more.labels = task.labels;
-        let labels = std::mem::take(&mut self.labels);
-        self.follow_labels(labels);
-        self.more.claims = task.claims;
-        if !task.by_hand {
-            self.more.branch = Some(task.branch);
+        if self.more.claims.is_empty() {
+            self.more.claims = task.claims;
+        }
+        if !task.by_hand && self.more.branch.is_none() {
+            self.more.branch = task.branch;
         }
         // Otherwise it would join the old ticks of the file at the next scan.
         self.more.watched |= self.reason == Some(Reason::Ticked);
@@ -113,18 +120,21 @@ impl Board {
     /// `merge`, which forgets every card that is not in the files.
     pub fn leave(&mut self, findings: &[Finding], branches: &Branches) {
         let found = |id: &str| findings.iter().any(|finding| finding.id == id);
-        let before = std::mem::replace(&mut self.more.branch, branches.current.clone());
-        let before = before.filter(|branch| branches.is_elsewhere(branch));
+        let last = std::mem::replace(&mut self.more.branch, branches.current.clone());
         for card in &self.cards {
             let is_worth_it = card.more.branch.is_some() || card.is_kept();
             if card.origin != Origin::File || !is_worth_it || found(&card.id) {
                 continue;
             }
-            let written = card.more.branch.as_ref();
-            let written = written.filter(|branch| branches.is_elsewhere(branch));
-            let task = before.as_ref().or(written).map(|at| card.away_on(at));
-            if let Some(task) = task.flatten() {
-                self.more.away.retain(|known| known.id != task.id);
+            // Without any branch, nobody can say that the line was taken out.
+            let known = [&last, &card.more.branch];
+            let known: Vec<&String> = known.into_iter().flatten().collect();
+            let at = known.iter().find(|branch| branches.is_elsewhere(branch));
+            if at.is_none() && !known.is_empty() {
+                continue;
+            }
+            if let Some(task) = card.away_on(at.map(|branch| (*branch).clone())) {
+                self.more.away.retain(|other| other.id != task.id);
                 self.more.away.push(task);
             }
         }
@@ -136,9 +146,10 @@ impl Board {
     /// Call it after `merge`.
     pub fn come_back(&mut self, branches: &Branches, now: &str) {
         for task in std::mem::take(&mut self.more.away) {
+            let at = task.branch.as_ref();
             match self.cards.iter_mut().find(|card| card.id == task.id) {
                 Some(card) => card.come_back(task, now),
-                None if branches.is_elsewhere(&task.branch) => self.more.away.push(task),
+                None if at.is_none_or(|at| branches.is_elsewhere(at)) => self.more.away.push(task),
                 None => {}
             }
         }
@@ -146,201 +157,4 @@ impl Board {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::shelf::candidates;
-    use super::super::writing::{Task, written};
-    use super::super::{Findings, paper};
-    use super::*;
-
-    const TEXT: &str = "- [ ] Export";
-
-    /// Without a text, the branch does not have the file.
-    fn read(text: &str) -> Vec<Finding> {
-        if text.is_empty() {
-            return Vec::new();
-        }
-        let file = candidates(&["TODO.md".to_owned()]).remove(0);
-        paper::read(&file, text, |_| "2026-12-25".to_owned())
-    }
-
-    fn scan(board: &mut Board, text: &str, current: &str, all: &[&str]) {
-        let branches = Branches {
-            current: (!current.is_empty()).then(|| current.to_owned()),
-            all: all.iter().map(|name| (*name).to_owned()).collect(),
-        };
-        let findings = read(text);
-        board.recognise(&findings);
-        board.leave(&findings, &branches);
-        board.merge(Findings::of(findings, Vec::new()), None, "2026-12-26");
-        board.come_back(&branches, "2026-12-26");
-    }
-
-    /// One task, written on the branch `work` and put into a column.
-    fn board() -> Board {
-        let mut board = written_to(Stage::Doing);
-        board.cards[0].more.weight = Some(2);
-        board.cards[0].set_labels(&["api".to_owned()]);
-        board
-    }
-
-    fn written_to(stage: Stage) -> Board {
-        let file = candidates(&["TODO.md".to_owned()]).remove(0);
-        let mut board = Board::default();
-        let found = paper::read(&file, TEXT, |_| String::new());
-        let finding = written(&found, &[1]).unwrap().remove(0);
-        let task = Task::typed("Export", stage);
-        board.settle(&task, finding, Some("work"), "2026-12-25");
-        board
-    }
-
-    #[test]
-    fn a_task_comes_back_with_its_branch() {
-        let mut board = board();
-        let before = board.cards[0].clone();
-        for current in ["main", "", "main"] {
-            scan(&mut board, "", current, &["main", "work"]);
-            assert_eq!((board.cards.len(), board.more.away.len()), (0, 1));
-            assert_eq!(board.more.away[0].branch, "work");
-        }
-        scan(&mut board, TEXT, "work", &["main", "work"]);
-        assert!(board.more.away.is_empty());
-        let card = &board.cards[0];
-        assert_eq!((card.stage, card.weight()), (Stage::Doing, 2));
-        assert_eq!((&card.labels, &card.more), (&before.labels, &before.more));
-    }
-
-    #[test]
-    fn reading_again_does_not_forget_the_branch() {
-        // Nobody moved it, so every scan makes the card anew.
-        let mut board = written_to(Stage::Planned);
-        assert!(!board.cards[0].edited);
-        scan(&mut board, TEXT, "work", &["main", "work"]);
-        scan(&mut board, "", "main", &["main", "work"]);
-        assert_eq!(board.more.away.len(), 1);
-    }
-
-    #[test]
-    fn the_line_counts_if_it_changed_meanwhile() {
-        let mut board = board();
-        scan(&mut board, "", "main", &["main", "work"]);
-        scan(&mut board, "- [x] Export", "work", &["main", "work"]);
-        assert_eq!(board.cards[0].stage, Stage::Done);
-    }
-
-    #[test]
-    fn a_task_is_recognised_if_its_line_got_another_mark_meanwhile() {
-        let mut board = board();
-        let before = board.cards[0].clone();
-        scan(&mut board, "", "main", &["main", "work"]);
-        assert!(!board.more.away[0].words.contains("Export"));
-        // Somebody else worked on that branch.
-        let text = "- [ ] [next-docs] Export";
-        scan(&mut board, text, "work", &["main", "work"]);
-        assert!(board.more.away.is_empty());
-        let card = &board.cards[0];
-        assert_eq!(card.id, read(text)[0].id);
-        // The mark names the column where the line was anyway.
-        assert_eq!((card.stage, card.weight()), (Stage::Doing, 2));
-        assert_eq!(card.labels, ["docs", "api"]);
-        assert_eq!(card.more.branch, before.more.branch);
-        // Merged with yet another mark, and back again.
-        for (text, current) in [("- [ ] [api] Export", "main"), (text, "work")] {
-            scan(&mut board, text, current, &["main", "work"]);
-            assert_eq!((board.cards.len(), board.more.away.len()), (1, 0));
-            let card = &board.cards[0];
-            assert_eq!((card.stage, card.weight()), (Stage::Doing, 2));
-        }
-    }
-
-    #[test]
-    fn a_line_by_hand_keeps_what_the_user_did_to_it() {
-        let all = ["main", "work"];
-        let mut board = Board::default();
-        scan(&mut board, TEXT, "main", &all);
-        // Nobody misses the card of a line that nobody touched.
-        scan(&mut board, "", "work", &all);
-        assert_eq!((board.cards.len(), board.more.away.len()), (0, 0));
-
-        scan(&mut board, TEXT, "main", &all);
-        let card = &mut board.cards[0];
-        card.change("Mine", "and why", Stage::Doing, "2026-12-26");
-        card.more.weight = Some(2);
-        card.set_labels(&["api".to_owned()]);
-        let before = card.clone();
-        for current in ["work", "", "work"] {
-            scan(&mut board, "- [ ] Another", current, &all);
-            assert_eq!(board.more.away[0].branch, "main");
-            assert_eq!((board.cards.len(), board.more.away.len()), (1, 1));
-        }
-        scan(&mut board, TEXT, "main", &all);
-        let [card] = &board.cards[..] else {
-            panic!("one card comes back")
-        };
-        assert_eq!((&card.title[..], &card.note[..]), ("Mine", "and why"));
-        assert_eq!((card.stage, card.weight()), (Stage::Doing, 2));
-        assert_eq!((&card.labels, &card.more), (&before.labels, &before.more));
-        assert!(board.more.away.is_empty());
-        // On its own branch, somebody took it out.
-        scan(&mut board, "", "main", &all);
-        assert_eq!((board.cards.len(), board.more.away.len()), (0, 0));
-    }
-
-    #[test]
-    fn a_done_line_does_not_join_the_old_ticks_when_it_comes_back() {
-        let all = ["main", "work"];
-        let text = "- [x] Export\n- [x] Sort\n- [x] Print";
-        let mut board = Board::default();
-        scan(&mut board, &text.replacen('x', " ", 1), "main", &all);
-        let export = |board: &Board| {
-            let mut cards = board.cards.iter();
-            let card = cards.find(|card| card.title == "Export").unwrap();
-            (card.stage, card.weight())
-        };
-        for card in &mut board.cards {
-            card.more.weight = (card.title == "Export").then_some(2);
-        }
-        scan(&mut board, text, "main", &all);
-        for current in ["work", "main", "main"] {
-            let text = if current == "main" { text } else { "" };
-            scan(&mut board, text, current, &all);
-        }
-        assert_eq!(export(&board), (Stage::Done, 2));
-        assert_eq!((board.cards.len(), board.more.away.len()), (2, 0));
-    }
-
-    #[test]
-    fn only_so_many_are_remembered() {
-        let mut one = board();
-        let card = one.cards.remove(0);
-        let mut board = Board::default();
-        for id in 0..MOST + 2 {
-            let mut card = card.clone();
-            card.id = id.to_string();
-            board.cards.push(card);
-        }
-        let branches = Branches {
-            current: Some("main".to_owned()),
-            all: vec!["main".to_owned(), "work".to_owned()],
-        };
-        board.leave(&[], &branches);
-        assert_eq!(board.more.away.len(), MOST);
-        assert_eq!(board.more.away[0].id, "2");
-    }
-
-    #[test]
-    fn what_is_gone_for_good_is_forgotten() {
-        // Somebody took the line out.
-        let mut one = board();
-        scan(&mut one, "", "work", &["main", "work"]);
-        assert_eq!((one.cards.len(), one.more.away.len()), (0, 0));
-        // The branch does not exist any more.
-        let mut two = board();
-        scan(&mut two, "", "main", &["main", "work"]);
-        scan(&mut two, "", "main", &["main"]);
-        assert!(two.more.away.is_empty());
-        // Merged, the line is here, too.
-        let mut three = board();
-        scan(&mut three, TEXT, "main", &["main"]);
-        assert_eq!((three.cards.len(), three.more.away.len()), (1, 0));
-    }
-}
+mod tests;

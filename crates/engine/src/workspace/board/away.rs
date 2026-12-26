@@ -16,7 +16,9 @@ pub struct AwayView {
 pub(super) fn away_view(away: &[Away]) -> Vec<AwayView> {
     let mut count: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for task in away {
-        *count.entry((&task.branch, &task.path)).or_default() += 1;
+        // Without a branch, there is no place to send the user to.
+        let Some(branch) = &task.branch else { continue };
+        *count.entry((branch, &task.path)).or_default() += 1;
     }
     let views = count.into_iter().map(|((branch, path), count)| AwayView {
         branch: branch.to_owned(),
