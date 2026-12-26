@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::Git;
 use crate::error::{EngineError, Result};
+use crate::true_path::true_path;
 
 impl Git {
     /// Afterwards either the old or the new content is there, never a part.
@@ -23,7 +24,7 @@ impl Git {
 
 fn replace(file: &Path, content: &[u8], hidden: &Path) -> IoResult<()> {
     // A link stays a link, and the file behind it gets the content.
-    let Ok(target) = file.canonicalize() else {
+    let Ok(target) = true_path(file) else {
         // There is no old content yet.
         if let Some(folder) = file.parent() {
             std::fs::create_dir_all(folder)?;

@@ -8,6 +8,7 @@ use owo_git_domain::git_folder::{is_git_folder, leads_there, names_repositories,
 
 use crate::error::Result;
 use crate::git::Git;
+use crate::true_path::true_path;
 
 const MOST_LINKS: usize = 20;
 
@@ -33,11 +34,11 @@ impl Git {
         if paths.iter().any(|path| leads_there(path)) {
             return Ok(Reach::GitFolder);
         }
-        let top = self.path().canonicalize()?;
+        let top = true_path(self.path())?;
         let mut own = Vec::new();
         for which in ["--absolute-git-dir", "--git-common-dir"] {
             let place = self.line(&["rev-parse", which]).await?;
-            own.push(self.path().join(place).canonicalize()?);
+            own.push(true_path(self.path().join(place))?);
         }
         let is_git = |real: &Path| match real.strip_prefix(&top) {
             // The project itself may lie in such a folder.
@@ -107,7 +108,7 @@ impl Git {
 /// at the end is meant itself.
 fn follow(folder: &Path, path: &str, keep_last: bool) -> (PathBuf, bool) {
     let mut left: Vec<PathBuf> = vec![PathBuf::from(path)];
-    let mut at = folder.canonicalize().unwrap_or_else(|_| folder.to_owned());
+    let mut at = true_path(folder).unwrap_or_else(|_| folder.to_owned());
     let (mut linked, mut links) = (false, 0);
     let ends_open = path.ends_with(['/', '\\', '.']);
     while let Some(next) = left.pop() {
@@ -144,9 +145,5 @@ fn follow(folder: &Path, path: &str, keep_last: bool) -> (PathBuf, bool) {
 
 fn real_name(place: &Path) -> Option<PathBuf> {
     let is_link = std::fs::symlink_metadata(place).ok()?.is_symlink();
-    if is_link {
-        None
-    } else {
-        place.canonicalize().ok()
-    }
+    if is_link { None } else { true_path(place).ok() }
 }

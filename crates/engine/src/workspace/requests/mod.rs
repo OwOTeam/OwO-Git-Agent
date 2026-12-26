@@ -29,6 +29,7 @@ use super::tools::{Tool, list, text};
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
+use crate::true_path::true_path;
 
 pub const REQUEST: Tool = Tool {
     name: "request_git",
@@ -352,9 +353,9 @@ impl Workspace {
 /// started. Never outside of its work tree.
 fn place(git: &Git, started: &Path, inside: Option<&str>) -> Result<PathBuf> {
     let bad = || EngineError::new("bad_request", "inside");
-    let top = git.path().canonicalize()?;
+    let top = true_path(git.path())?;
     let folder = inside.map_or_else(|| started.to_owned(), |inside| git.path().join(inside));
-    let real = folder.canonicalize().ok().filter(|real| real.is_dir());
+    let real = true_path(folder).ok().filter(|real| real.is_dir());
     let within = real
         .as_deref()
         .and_then(|real| real.strip_prefix(&top).ok());

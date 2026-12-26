@@ -8,6 +8,7 @@ use owo_git_domain::skill_pack::{CopyState, PackFile, judge, seal, version};
 use super::pack::{NAME, own};
 use super::{list_files, read_text};
 use crate::error::Result;
+use crate::true_path::true_path;
 
 pub struct Found {
     pub state: CopyState,
@@ -53,8 +54,8 @@ pub fn look(path: &Path, source: &Path) -> Found {
 }
 
 fn leads_to(link: &Path, source: &Path) -> bool {
-    let same = |one: PathBuf| source.canonicalize().is_ok_and(|other| one == other);
-    std::fs::read_link(link).is_ok_and(|path| path == source) || link.canonicalize().is_ok_and(same)
+    let same = |one: PathBuf| true_path(source).is_ok_and(|other| one == other);
+    std::fs::read_link(link).is_ok_and(|path| path == source) || true_path(link).is_ok_and(same)
 }
 
 pub enum Way {
@@ -149,12 +150,12 @@ fn copy_all(from: &Path, to: &Path) -> Result<()> {
 /// Where a folder of the project really is, below the project. A link could
 /// lead anywhere, also to the files of the user: then there is no answer.
 pub fn place_below(project: &Path, folder: &Path) -> Option<PathBuf> {
-    let project = project.canonicalize().ok()?;
+    let project = true_path(project).ok()?;
     // What does not exist yet is created below its nearest parent.
     let existing = folder
         .ancestors()
         .find(|path| std::fs::symlink_metadata(path).is_ok())?;
     let new = folder.strip_prefix(existing).ok()?;
-    let real = existing.canonicalize().ok()?.join(new);
+    let real = true_path(existing).ok()?.join(new);
     Some(real.strip_prefix(&project).ok()?.to_path_buf())
 }

@@ -18,9 +18,11 @@ use owo_git_domain::work::{Act, Actor, End, What};
 use serde::{Deserialize, Serialize};
 
 use super::board::now_seconds;
+use super::places::work_trees;
 use super::{Followed, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
+use crate::true_path::true_path;
 
 /// Older conversations are only counted, until somebody wants to see them.
 const SHOWN_DAYS: i64 = 7;
@@ -282,7 +284,7 @@ impl Workspace {
     pub(super) async fn play(&self, id: &str, records: Vec<Record>) -> Result<Vec<Played>> {
         let id = &self.project_id(id);
         let git = self.git(id)?;
-        let roots = roots(&git, self.project(id)?.path.into(), &records).await?;
+        let roots = work_trees(&git, self.project(id)?.path.into(), &records).await?;
         let mut played = scene(&records, &roots, now_seconds());
         check_commits(&git, &mut played).await?;
         Ok(played)
@@ -294,16 +296,6 @@ fn this_week(played: &[Played]) -> Vec<Took> {
     let mut jobs = jobs(played.iter().flat_map(|one| &one.acts));
     jobs.retain(|job| job.from >= since);
     took(&jobs)
-}
-
-/// The work trees, also those that are gone.
-async fn roots(git: &Git, project: PathBuf, records: &[Record]) -> Result<Vec<PathBuf>> {
-    let mut roots = git.worktrees().await?;
-    roots.push(project);
-    let folders: BTreeSet<PathBuf> = records.iter().map(|one| (&one.folder).into()).collect();
-    // A folder that still exists can be a part of a work tree.
-    roots.extend(folders.into_iter().filter(|folder| !folder.exists()));
-    Ok(roots)
 }
 
 /// Keeps the commits that exist in the project, with their full ids. Any text
@@ -336,7 +328,7 @@ async fn check_commits(git: &Git, played: &mut [Played]) -> Result<()> {
 /// Every file with the work tree it was changed in.
 fn changed(played: &Played, project: &Path) -> Vec<ChangedPath> {
     // Git tells where a folder really is, and the project may be named by a link.
-    let real = |folder: &Path| folder.canonicalize().unwrap_or_else(|_| folder.into());
+    let real = |folder: &Path| true_path(folder).unwrap_or_else(|_| folder.into());
     let here = real(project);
     let files: BTreeSet<ChangedPath> = played
         .acts

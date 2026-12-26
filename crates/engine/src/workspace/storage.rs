@@ -12,6 +12,7 @@ use super::board::now;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::space::{BigFile, Counter, Disk, Stop};
+use crate::true_path::true_path;
 
 /// The project that was counted last. Whoever asks meanwhile waits for it.
 pub(super) type LastCount = tokio::sync::Mutex<Option<(String, Arc<Counted>)>>;
@@ -146,6 +147,6 @@ async fn count_folder(git: &Git) -> Result<(Folder, Vec<BigFile>, u64)> {
 }
 
 fn is_inside(path: &Path, folder: &Path) -> bool {
-    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| PathBuf::from(path));
+    let real = |path: &Path| true_path(path).unwrap_or_else(|_| PathBuf::from(path));
     real(path).starts_with(real(folder))
 }

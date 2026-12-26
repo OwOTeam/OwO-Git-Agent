@@ -31,6 +31,7 @@ pub mod talks;
 mod terminal;
 mod transfer;
 mod tree;
+pub mod true_path;
 pub mod update;
 pub mod workspace;
 

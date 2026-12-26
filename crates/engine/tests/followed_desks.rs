@@ -14,6 +14,7 @@ use owo_git_domain::work::category::Category;
 use owo_git_domain::work::desks::lamp::Light;
 use owo_git_domain::work::desks::needs::Wish;
 use owo_git_domain::work::desks::{Doing, State, Why};
+use owo_git_engine::true_path::true_path;
 use serde_json::{Value, json};
 
 /// Runs a test, by the records.
@@ -128,7 +129,8 @@ async fn each_conversation_lights_only_its_own_project() {
     assert_eq!(it.lamps().await.len(), 1);
     // It works in a folder that belongs to the other one, but lies elsewhere.
     let trees = tempfile::tempdir().unwrap();
-    let tree = trees.path().join("tree");
+    // Claude Code names it without links.
+    let tree = true_path(trees.path()).unwrap().join("tree");
     other.git(&["worktree", "add", "-q", tree.to_str().unwrap()]);
     let mut ask = user(1, json!("Look at it"));
     ask["cwd"] = json!(tree);

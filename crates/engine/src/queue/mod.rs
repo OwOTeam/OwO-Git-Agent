@@ -42,6 +42,7 @@ use crate::journal::Journal;
 use crate::keyed::new_key;
 use crate::store::{Home, read_json, write_json, write_private};
 use crate::tree;
+use crate::true_path::true_path;
 
 /// How often a program that waits or watches looks at the line.
 const LOOK: Duration = Duration::from_millis(500);
@@ -133,7 +134,7 @@ impl Line {
 
     /// What a command of this line has in its environment.
     fn mark(&self, id: u64) -> String {
-        let folder = self.folder.canonicalize();
+        let folder = true_path(&self.folder);
         let folder = folder.unwrap_or_else(|_| self.folder.clone());
         format!("{id}:{}", folder.display())
     }

@@ -14,6 +14,7 @@ use owo_git_domain::follow::{File, Now};
 use owo_git_domain::time::rfc3339;
 use owo_git_engine::follow::{Ear, step};
 use owo_git_engine::store::Home;
+use owo_git_engine::true_path::true_path;
 use owo_git_engine::workspace::{Heard, Workspace};
 use serde_json::json;
 
@@ -175,13 +176,13 @@ async fn a_work_tree_inside_of_another_project_belongs_to_its_own() {
 #[tokio::test]
 async fn files_are_named_from_their_work_tree() {
     let world = world().await;
-    let main = world.repo.path.canonicalize().unwrap();
+    let main = true_path(&world.repo.path).unwrap();
     let beside = world.home.path().join("tree");
     world
         .repo
         .git(&["worktree", "add", "-q", "-b", "x", beside.to_str().unwrap()]);
     world.workspace.follow(&world.id, true).await.unwrap();
-    let beside = beside.canonicalize().unwrap();
+    let beside = true_path(&beside).unwrap();
     let named = |folder: &Path, path: &str| {
         vec![File {
             folder: Some(folder.to_string_lossy().into_owned()),

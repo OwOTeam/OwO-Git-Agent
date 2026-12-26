@@ -9,6 +9,7 @@ use common::TestRepo;
 use common::trees::{new_branch, world};
 use owo_git_engine::git::Start;
 use owo_git_engine::store::Home;
+use owo_git_engine::true_path::true_path;
 use owo_git_engine::workspace::Workspace;
 
 #[tokio::test]
@@ -236,7 +237,7 @@ async fn says_that_there_are_more_commits_than_shown() {
 #[tokio::test]
 async fn what_belongs_to_a_task_is_left_to_it() {
     let world = world().await;
-    let base = world.home.path().canonicalize().unwrap();
+    let base = true_path(world.home.path()).unwrap();
     let data = &world.workspace.home().data;
     let folder = data.join("worktrees").join(&world.id).join("0123abcd");
     let engine = world.repo.engine();
@@ -246,7 +247,7 @@ async fn what_belongs_to_a_task_is_left_to_it() {
         .unwrap();
     let all = world.workspace.trees(&world.id).await.unwrap();
     let tree = all.last().unwrap().clone();
-    assert!(Path::new(&tree.path).starts_with(&base) || cfg!(windows));
+    assert!(Path::new(&tree.path).starts_with(&base));
     // Nothing is known about a task: left over from one.
     assert_eq!(tree.task, None);
     let look = world.workspace.before_removing(&world.id, &tree.id).await;

@@ -27,21 +27,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use owo_git_engine::git::Git;
+use owo_git_engine::true_path::true_path;
 use tempfile::TempDir;
 
 pub struct TestRepo {
     /// Deleted when the test ends.
     _folder: TempDir,
     pub path: PathBuf,
-}
-
-/// Windows writes `\\?\` in front of such a path. Neither Git nor the agents
-/// do, and Git cannot clone to it.
-fn plain(path: PathBuf) -> PathBuf {
-    match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
-        Some(short) => short.into(),
-        None => path,
-    }
 }
 
 impl TestRepo {
@@ -63,7 +55,7 @@ impl TestRepo {
 
     pub fn empty() -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let path = plain(folder.path().canonicalize().unwrap()).join("repo");
+        let path = true_path(folder.path()).unwrap().join("repo");
         std::fs::create_dir(&path).unwrap();
         let repo = TestRepo {
             _folder: folder,

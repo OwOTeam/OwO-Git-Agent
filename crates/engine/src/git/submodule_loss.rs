@@ -11,6 +11,7 @@ use super::inner::own_storage;
 use super::rehearse::stamp;
 use super::worktree::{real, repositories_in, straight};
 use crate::error::{EngineError, Result};
+use crate::true_path::true_path;
 
 /// Where work can be that has never been pushed. `*`, `?` or `[` make it a
 /// pattern, which may lead to nothing.
@@ -54,11 +55,11 @@ impl Git {
     /// What of the submodules is lost together with this further folder.
     /// `before` is a state of the project whose submodules came from a server.
     pub async fn submodule_losses(&self, before: Option<&str>) -> Result<Vec<Loss>> {
-        let root = self.path().canonicalize()?;
+        let root = true_path(self.path())?;
         let place = self.git_dir().await?.join("modules");
         let mut losses = Vec::new();
         for name in inside(&place).await? {
-            let storage = place.join(&name).canonicalize()?;
+            let storage = true_path(place.join(&name))?;
             let folder = folder_of(&storage).await;
             let below = folder.as_deref().and_then(|it| it.strip_prefix(&root).ok());
             let path = below.map_or(name, |below| {
@@ -148,10 +149,10 @@ async fn loss_of(
 
 /// The folder that belongs to the history of a submodule, if it is there.
 pub(super) async fn folder_of(storage: &Path) -> Option<PathBuf> {
-    let storage = storage.canonicalize().ok()?;
+    let storage = true_path(storage).ok()?;
     let own = Git::of_history(&storage);
     let folder = own.config("core.worktree").await.ok()??;
-    let folder = storage.join(folder).canonicalize().ok()?;
-    let back = own_storage(&folder)?.canonicalize().ok()?;
+    let folder = true_path(storage.join(folder)).ok()?;
+    let back = true_path(own_storage(&folder)?).ok()?;
     (back == storage).then_some(folder)
 }

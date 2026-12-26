@@ -13,7 +13,7 @@ use serde::Serialize;
 pub use change::{Farewell, NewTree, Oblivion};
 pub use view::{BranchView, Elsewhere, TreeSize, TreeView};
 
-use super::places::{complete, without_prefix};
+use super::places::complete;
 use super::{Workspace, lock};
 use crate::error::Result;
 use crate::git::{branch_in, further_folders, shared_storage};
@@ -131,7 +131,7 @@ fn folders_beside(repo: &RepoEntry) -> Vec<PathBuf> {
     let Some(shared) = shared_storage(place) else {
         return Vec::new();
     };
-    let folders = further_folders(&shared).into_iter().map(without_prefix);
+    let folders = further_folders(&shared).into_iter();
     folders.filter(|folder| folder != place).collect()
 }
 

@@ -17,7 +17,7 @@ use owo_git_domain::work::places::placed;
 use owo_git_domain::work::scene::Played;
 use serde::{Deserialize, Serialize};
 
-use super::places::without_prefix;
+use super::places::complete;
 use super::{Workspace, lock};
 use crate::error::Result;
 use crate::follow::{Ear, News, NewsView, now};
@@ -214,7 +214,7 @@ impl Workspace {
         let Some(mut step) = step.checked(now()) else {
             return Heard::Dropped;
         };
-        let folder = real(Path::new(&step.folder));
+        let folder = complete(Path::new(&step.folder));
         let folders = self.folders_of_projects().await;
         let around = folders.iter().filter(|(root, _)| folder.starts_with(root));
         // A project inside of another one has a consent of its own.
@@ -307,10 +307,10 @@ impl Workspace {
         }
         // A work tree that is a project itself belongs to nobody else.
         let own = repos.iter();
-        let own = own.map(|repo| (real(Path::new(&repo.path)), repo.id.clone()));
+        let own = own.map(|repo| (complete(Path::new(&repo.path)), repo.id.clone()));
         let mut found: BTreeMap<PathBuf, String> = own.collect();
         for (tree, project) in self.further_trees() {
-            found.entry(real(&tree)).or_insert(project);
+            found.entry(complete(&tree)).or_insert(project);
         }
         let folders: Vec<(PathBuf, String)> = found.into_iter().collect();
         *known = Some(Roots {
@@ -332,7 +332,7 @@ fn put_in_place(deed: &mut Deed, roots: &[PathBuf]) {
         let path = PathBuf::from(&file.path);
         // A new file does not exist yet, but its folder does.
         let whole = match (path.parent(), path.file_name()) {
-            (Some(folder), Some(name)) => real(folder).join(name),
+            (Some(folder), Some(name)) => complete(folder).join(name),
             _ => path,
         };
         match placed(&whole.to_string_lossy(), roots) {
@@ -347,11 +347,4 @@ fn put_in_place(deed: &mut Deed, roots: &[PathBuf]) {
             }
         }
     }
-}
-
-/// Git and the agents can name the same folder differently if a link leads
-/// there.
-pub(super) fn real(path: &Path) -> PathBuf {
-    let real = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    without_prefix(real)
 }

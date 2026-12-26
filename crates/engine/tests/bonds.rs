@@ -132,3 +132,23 @@ async fn the_timeline_shows_breaks_and_the_part_that_clashes() {
     assert!(meeting.times[0].from >= a.row.busy[1].from);
     assert_eq!(b.row.clashes[0].with.id, "aa1");
 }
+
+/// On macOS, `/tmp` is such a link, and Git reports the place behind it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_folder_that_a_link_leads_to_is_the_same() {
+    let it = fixture().await;
+    it.repo.write("src/a.rs", "x");
+    it.repo.commit("feat: a");
+    let link = it.home.path().join("link");
+    std::os::unix::fs::symlink(&it.repo.path, &link).unwrap();
+    let here = it.file("src/a.rs");
+    let there = link.join("src/a.rs");
+    for (id, at, file) in [("aa1", 20, here), ("bb2", 18, there)] {
+        it.claude(id, id, &edits(at, file.to_str().unwrap(), "main"));
+        it.open(id, "busy");
+    }
+    let bonds = found(&it).await;
+    assert_eq!(bonds.len(), 1);
+    assert_eq!((&bonds[0].0[..], bonds[0].1.clash), ("aa1bb2", true));
+}

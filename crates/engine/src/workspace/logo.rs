@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::Workspace;
 use crate::error::{EngineError, Result};
+use crate::true_path::true_path;
 
 const MAX_BYTES: u64 = 1_000_000;
 const MAX_FILES: usize = 50_000;
@@ -57,9 +58,9 @@ impl Workspace {
         if !is_image(path) {
             return Err(missing());
         }
-        let root = tokio::fs::canonicalize(&repo.path).await?;
+        let root = true_path(&repo.path)?;
         // Resolves links, which could lead out of the project.
-        let file = tokio::fs::canonicalize(root.join(path)).await;
+        let file = true_path(root.join(path));
         let file = file.map_err(|_| missing())?;
         let info = tokio::fs::metadata(&file).await?;
         if !file.starts_with(&root) || !info.is_file() || info.len() > MAX_BYTES {

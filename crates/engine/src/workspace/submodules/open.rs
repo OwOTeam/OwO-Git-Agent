@@ -9,6 +9,7 @@ use serde::Serialize;
 use super::view::look_at;
 use crate::error::{EngineError, Result};
 use crate::git::{Home, own_storage};
+use crate::true_path::true_path;
 use crate::workspace::{Workspace, lock};
 
 /// A project of the list that is a submodule of another one there.
@@ -78,10 +79,10 @@ fn holder(around: &[(PathBuf, String)], folder: &Path) -> Option<String> {
     if around.is_empty() {
         return None;
     }
-    let own = own_storage(folder)?.canonicalize().ok()?;
+    let own = true_path(own_storage(folder)?).ok()?;
     around.sort_by_key(|(place, _)| std::cmp::Reverse(place.components().count()));
     let found = around.into_iter().find(|(place, _)| {
-        let storage = own_storage(place).and_then(|storage| storage.canonicalize().ok());
+        let storage = own_storage(place).and_then(|storage| true_path(storage).ok());
         storage.is_some_and(|storage| own.starts_with(storage.join("modules")))
     });
     found.map(|(_, project)| project.clone())

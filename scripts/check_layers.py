@@ -59,6 +59,11 @@ def main() -> int:
         if "Command::new(" in text and "hide(" not in text:
             wrong.append(f"{name} starts a program, but without `hidden::hide`")
 
+    # Windows puts a mark before the real path, and Git does not know it.
+    for file in ROOT.glob("crates/engine/src/**/*.rs"):
+        if file.name != "true_path.rs" and "canonicalize(" in file.read_text(encoding="utf-8"):
+            wrong.append(f"{file.relative_to(ROOT)} has to use `true_path`, not `canonicalize`")
+
     source = ROOT / "web/src"
     for folder, banned in WEB_RULES.items():
         for file in [*(source / folder).rglob("*.ts"), *(source / folder).rglob("*.tsx")]:

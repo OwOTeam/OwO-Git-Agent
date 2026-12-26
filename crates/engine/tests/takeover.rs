@@ -9,6 +9,7 @@ use std::process::Command;
 use common::TestRepo;
 use owo_git_domain::takeover::Reason;
 use owo_git_engine::store::Home;
+use owo_git_engine::true_path::true_path;
 use owo_git_engine::workspace::Workspace;
 
 struct World {
@@ -20,11 +21,7 @@ struct World {
 /// With spaces and letters beyond ASCII, as folders have them.
 fn world() -> World {
     let temporary = tempfile::tempdir().unwrap();
-    let base = temporary.path().canonicalize().unwrap();
-    let base = match base.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
-        Some(plain) => plain.into(),
-        None => base,
-    };
+    let base = true_path(temporary.path()).unwrap();
     let folder = base.join("我的 项目 é");
     std::fs::create_dir(&folder).unwrap();
     let workspace = Workspace::open(Home::isolated_in(base.join("home"))).unwrap();
@@ -204,7 +201,7 @@ async fn a_folder_that_the_outer_repository_ignores_is_free() {
     let world = world();
     git(&world.folder, &["init", "-q"]);
     world.write(".gitignore", "/projects/\n");
-    let free = world.folder.join("projects/new one");
+    let free = world.folder.join("projects").join("new one");
     let taken = world.folder.join("settings");
     std::fs::create_dir_all(&free).unwrap();
     std::fs::create_dir_all(&taken).unwrap();

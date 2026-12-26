@@ -8,6 +8,7 @@ use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::git::run::Network;
 use crate::git::snapshot::copy_index;
+use crate::true_path::true_path;
 
 /// Settings of the project that change the result and start nothing.
 const SETTINGS: [&str; 12] = [
@@ -64,7 +65,7 @@ impl Git {
             Ok::<_, EngineError>(self.path().join(path))
         };
         let git = folder.join(".git");
-        let objects = of("objects").await?.canonicalize()?;
+        let objects = true_path(of("objects").await?)?;
         let borrowed = format!("{}\n", objects.display());
         tokio::fs::create_dir_all(git.join("objects/info")).await?;
         tokio::fs::write(git.join("objects/info/alternates"), borrowed).await?;

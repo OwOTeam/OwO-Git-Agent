@@ -26,6 +26,7 @@ pub(crate) use settings_file::{read, replace, replace_if, rewrite, unreadable};
 pub use switch::SkillState;
 
 use crate::error::{EngineError, Result};
+use crate::true_path::true_path;
 
 const MAX_TEXT: u64 = 1_000_000;
 const MOST_PER_FOLDER: usize = 500;
@@ -170,7 +171,7 @@ impl Skills {
                 }
                 continue;
             };
-            let origin = path.canonicalize().unwrap_or_else(|_| path.clone());
+            let origin = true_path(&path).unwrap_or_else(|_| path.clone());
             let id = format!("{}\n{}", agent.id, path.display());
             list.skills.push(Skill {
                 id: fingerprint(id.as_bytes()),

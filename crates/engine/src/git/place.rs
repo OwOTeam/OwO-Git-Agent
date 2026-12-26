@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use super::Git;
+use crate::true_path::true_path;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkPlace {
@@ -34,7 +35,7 @@ impl Git {
         let args = ["rev-parse", "--show-toplevel", "--git-common-dir"];
         let lines = self.line(&args).await.unwrap_or_default();
         let Some((root, common)) = lines.split_once('\n') else {
-            let root = std::fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
+            let root = true_path(&self.path).unwrap_or_else(|_| self.path.clone());
             return WorkPlace {
                 repository: root.clone(),
                 root,
@@ -51,7 +52,7 @@ impl Git {
                 .line(&["rev-parse", "--show-prefix"])
                 .await
                 .unwrap_or_default(),
-            repository: std::fs::canonicalize(&common).unwrap_or(common),
+            repository: true_path(&common).unwrap_or(common),
             branch: self.line(&branch).await.ok().and_then(known),
         }
     }

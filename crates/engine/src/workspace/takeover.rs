@@ -9,10 +9,11 @@ use owo_git_domain::takeover::{NewFile, Suggestion, suggest_rules};
 use serde::Serialize;
 
 use super::Workspace;
-use super::places::{around, without_prefix};
+use super::places::around;
 use crate::error::{EngineError, Result};
 use crate::git::{Around, Git};
 use crate::store::{new_entry, scan_for_repositories};
+use crate::true_path::true_path;
 
 /// Deeper than any project is usually built.
 const DEPTH: usize = 12;
@@ -138,8 +139,8 @@ fn complete(folder: &Path) -> Result<PathBuf> {
     if !folder.is_absolute() || !folder.is_dir() {
         return Err(missing());
     }
-    let path = folder.canonicalize().map_err(|_| missing())?;
-    Ok(without_prefix(path))
+    let path = true_path(folder).map_err(|_| missing())?;
+    Ok(path)
 }
 
 /// The first reason that is found. `path` is complete and without links.

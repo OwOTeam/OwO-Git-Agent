@@ -16,6 +16,7 @@ use super::{Line, Request, program};
 use crate::error::Result;
 use crate::hidden::hide;
 use crate::store::{read_json, write_json};
+use crate::true_path::true_path;
 
 /// Folders for the results of the compiler.
 #[derive(Default)]
@@ -50,7 +51,7 @@ pub(super) fn of(folder: &Path, words: &[OsString]) -> Built {
     // The folder for results may not be there yet.
     let place = |name: &str| {
         let path = PathBuf::from(facts[name].as_str()?);
-        Some(std::fs::canonicalize(&path).unwrap_or(path))
+        Some(true_path(&path).unwrap_or(path))
     };
     let Some(root) = place("workspace_root") else {
         return Built::default();

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::queue::{Bytes, NOTHING_LEFT, left_of_share};
 
 use crate::space::Disk;
+use crate::true_path::true_path;
 
 #[derive(Debug, Clone)]
 pub(super) struct Room {
@@ -59,7 +60,7 @@ struct Spot {
 
 impl Spot {
     fn of(folder: &Path, mounts: &str) -> Self {
-        let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_owned());
+        let folder = true_path(folder).unwrap_or_else(|_| folder.to_owned());
         Spot {
             limited: limited(&folder, mounts),
             folder,

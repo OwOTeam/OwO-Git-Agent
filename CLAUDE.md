@@ -72,7 +72,7 @@ desktop/scripts/test.sh     # 测试自己的窗口，不会弹出来（Linux）
 
 用开发服务器时，先运行 `owo-git-agent link`，把链接里的 `7421` 换成 `5421`。
 
-`check.sh` 也为 Windows 和 macOS 做编译检查，但不能在本机运行它们；实际运行由 `.github/workflows/ci.yml` 负责。远程的浏览器测试分成 3 份同时跑（`--shard`）；哪一份超过 20 分钟，就再多分一份。
+`check.sh` 也为 Windows 和 macOS 做编译检查，但不能在本机运行它们；实际运行由 `.github/workflows/ci.yml` 负责。远程的浏览器测试分成 4 份同时跑（`--shard`）；哪一份超过 20 分钟，就再多分一份。
 
 ## 注意事项（都踩过）
 
@@ -86,7 +86,7 @@ Git 和服务：
 - 要整组结束的程序用 `engine/tree.rs` 的 `Ending`，不要只用 `kill_on_drop`。
 - `GIT_LITERAL_PATHSPECS` 只在命令含 `--` 时设置。全局设置会让 `git stash --include-untracked` 漏掉文件。
 - 复制 Git 的索引只用 `git/snapshot.rs` 的 `copy_index`，它把时间一起带上。副本的时间一变新，Git 就不再复查同一秒内改过、大小没变的文件，快照会漏掉它们。
-- Git 报告的是文件夹的真实位置。拿它和自己记的路径比较之前，两边都先 `canonicalize`，否则路径里有链接时（macOS 的临时文件夹就是）会认不出来。
+- Git 报告的是文件夹的真实位置。拿它和自己记的路径比较之前，两边都先经过 `engine/true_path.rs` 的 `true_path`，否则路径里有链接时（macOS 的 `/tmp` 就是）会认不出来。引擎里不要直接用 `canonicalize`：Windows 会在前面加 `\\?\`，Git 不认，子模块和已经不在的工作树都因此出过错。`check_layers.py` 会检查；测试里也用它，路径用 `join` 一段一段拼，不要写死 `/`。
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
 - 改动仓库的接口必须用 `git_exclusive`；访问远程用 `git_with_remote` 或 `lock_remote`，否则卡住的服务器会挡住提交。锁按仓库分，同一个仓库的几个 worktree 共用一把（`workspace/locks.rs`），不要按项目编号另建锁。
 - 打开的可能是项目的另一个工作目录（worktree），它的编号不在项目列表里。运行 Git 用 `repo(id)`；按项目保存的东西（看板、任务、对话、标记、用量）用 `project(id)` 或 `project_id(id)`。界面里对应 `useFamily().home(project)`（设计文档 5.65）。

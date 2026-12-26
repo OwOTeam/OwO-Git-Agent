@@ -6,13 +6,14 @@ use std::path::{Path, PathBuf};
 use super::Git;
 use super::run::{Network, failure};
 use crate::error::{EngineError, Result};
+use crate::true_path::true_path;
 
 impl Git {
     /// Other repositories somewhere in this folder, without submodules.
     pub async fn repositories_inside(&self) -> Result<Vec<String>> {
         let root = self.path().to_owned();
         let submodules = self.git_dir().await?.join("modules");
-        let submodules = submodules.canonicalize().unwrap_or(submodules);
+        let submodules = true_path(&submodules).unwrap_or(submodules);
         let found = tokio::task::spawn_blocking(move || others_in(&root, &submodules)).await;
         found.map_err(|error| EngineError::new("io_failed", error.to_string()))
     }
@@ -87,7 +88,7 @@ fn others_in(root: &Path, submodules: &Path) -> Vec<String> {
                 waiting.push(place);
                 continue;
             }
-            let storage = own_storage(&place).and_then(|path| path.canonicalize().ok());
+            let storage = own_storage(&place).and_then(|path| true_path(path).ok());
             if storage.is_some_and(|path| path.starts_with(submodules)) {
                 continue;
             }

@@ -9,6 +9,7 @@ use crate::git::Git;
 use crate::git::inner::own_storage;
 use crate::git::run::base_command;
 use crate::git::worktree::{shared_by, shared_storage};
+use crate::true_path::true_path;
 
 /// For an agent whose command names the storage and not the project.
 pub const ONLY_IN_A_FOLDER: &str = "This names the storage of the project instead of one of its \
@@ -45,19 +46,17 @@ impl Git {
         let output = command.output().await.ok()?;
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         let mut lines = text.lines();
-        let storage = Path::new(lines.next()?).canonicalize().ok()?;
+        let storage = true_path(lines.next()?).ok()?;
         let shared = shared_by(&storage)?;
         let own = shared_storage(self.path())?;
-        let top = lines
-            .next()
-            .and_then(|top| Path::new(top).canonicalize().ok());
+        let top = lines.next().and_then(|top| true_path(top).ok());
         let belongs = |top: &PathBuf| {
-            let its = own_storage(top).and_then(|its| its.canonicalize().ok());
+            let its = own_storage(top).and_then(|its| true_path(its).ok());
             its.as_ref() == Some(&storage)
         };
         Some(match top.filter(belongs) {
             Some(_) if shared != own => About::Elsewhere,
-            Some(top) if top == self.path().canonicalize().ok()? => {
+            Some(top) if top == true_path(self.path()).ok()? => {
                 About::Here(lines.next().unwrap_or_default().into())
             }
             Some(top) => About::Beside(Git::new(top)),
@@ -84,7 +83,7 @@ impl Git {
 /// `folder`. The history of a submodule belongs to it. Reads only a few small
 /// files, and in doubt says no.
 pub fn is_apart(folder: &Path, storage: &Path) -> bool {
-    let shared = storage.canonicalize().ok().and_then(|it| shared_by(&it));
+    let shared = true_path(storage).ok().and_then(|it| shared_by(&it));
     match (shared, shared_storage(folder)) {
         (Some(shared), Some(own)) => !shared.starts_with(&own),
         _ => false,

@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use owo_git_domain::submodule::Standing;
 use owo_git_engine::store::Home;
+use owo_git_engine::true_path::true_path;
 use owo_git_engine::workspace::{SubmoduleView, Updated, Wanted, Workspace};
 
 use super::TestRepo;
@@ -37,7 +38,7 @@ pub struct Server {
 impl Server {
     fn start() -> Self {
         let files = tempfile::tempdir().unwrap();
-        let folder = files.path().canonicalize().unwrap();
+        let folder = true_path(files.path()).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("git://{}", listener.local_addr().unwrap());
         let contacts = Arc::new(AtomicUsize::new(0));

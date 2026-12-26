@@ -6,6 +6,7 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::error::{EngineError, Result};
+use crate::true_path::true_path;
 
 /// Somebody else can write the file at the same moment.
 const ATTEMPTS: usize = 3;
@@ -53,7 +54,7 @@ pub(crate) fn replace_if(path: &Path, before: &str, text: &str) -> Result<bool> 
 /// A link stays a link, and the permissions stay as they were. `may` has the
 /// last word: writing takes long enough for somebody else to come first.
 fn put(path: &Path, text: &str, may: impl FnOnce() -> Result<bool>) -> Result<bool> {
-    let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let target = true_path(path).unwrap_or_else(|_| path.to_path_buf());
     let folder = target
         .parent()
         .ok_or_else(|| EngineError::code("bad_path"))?;

@@ -2,7 +2,6 @@
 //! rules are in `domain/work`. This file collects what they compare.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use owo_git_domain::board::{Agent, Board};
 use owo_git_domain::time::seconds;
@@ -16,6 +15,7 @@ use serde::Serialize;
 use super::board::now_seconds;
 use super::{Lately, Workspace};
 use crate::error::Result;
+use crate::true_path::true_path;
 
 /// One conversation in the course of time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -145,7 +145,7 @@ impl RealFolders {
         if let Some(known) = self.0.get(folder) {
             return known.clone();
         }
-        let real = Path::new(folder).canonicalize();
+        let real = true_path(folder);
         let real = real.map_or_else(
             |_| folder.to_owned(),
             |it| it.to_string_lossy().into_owned(),

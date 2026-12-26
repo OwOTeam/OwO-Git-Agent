@@ -11,6 +11,7 @@ use super::branch::check_revision;
 use super::inner::own_storage;
 use super::submodule_loss::folder_of;
 use crate::error::{EngineError, Result};
+use crate::true_path::true_path;
 
 /// What is checked out in a new folder.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -258,7 +259,7 @@ pub(super) fn repositories_in(place: &Path) -> Vec<String> {
 /// through a link.
 pub(super) fn real(path: &Path) -> PathBuf {
     for place in path.ancestors() {
-        if let (Ok(whole), Ok(rest)) = (place.canonicalize(), path.strip_prefix(place)) {
+        if let (Ok(whole), Ok(rest)) = (true_path(place), path.strip_prefix(place)) {
             return whole.components().chain(rest.components()).collect();
         }
     }
@@ -292,7 +293,7 @@ pub fn shared_by(own: &Path) -> Option<PathBuf> {
         Ok(text) => own.join(text.trim()),
         Err(_) => own.to_owned(),
     };
-    shared.canonicalize().ok()
+    true_path(shared).ok()
 }
 
 /// The folders of a repository that exist, without the main one. Asked for all
@@ -301,7 +302,7 @@ pub fn further_folders(shared: &Path) -> Vec<PathBuf> {
     let folder = |entry: std::fs::DirEntry| {
         let text = std::fs::read_to_string(entry.path().join("gitdir")).ok()?;
         // Newer versions of Git can write it relative to this place.
-        let file = entry.path().join(text.trim()).canonicalize().ok()?;
+        let file = true_path(entry.path().join(text.trim())).ok()?;
         let folder = file.parent()?.to_path_buf();
         // Another repository could be there by now.
         (shared_storage(&folder)? == shared).then_some(folder)

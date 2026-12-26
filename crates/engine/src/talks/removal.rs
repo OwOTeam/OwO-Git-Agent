@@ -13,6 +13,7 @@ use super::opened::Opened;
 use super::{Entry, Library, Places, blocking, each_line, entry, open};
 use super::{Known, Place, belongs};
 use crate::error::Result;
+use crate::true_path::true_path;
 
 /// A conversation that was active this recently, in seconds, may go on.
 pub const STILL_GOING: u64 = 3_600;
@@ -175,7 +176,7 @@ fn check(places: &Places, removal: &Removal, now: SystemTime) -> Option<Refusal>
 /// An ordinary file in the folder of the agent, and no link to somewhere else.
 fn is_inside(root: &Path, file: &Path) -> bool {
     let is_file = std::fs::symlink_metadata(file).is_ok_and(|data| data.is_file());
-    let real = (std::fs::canonicalize(root), std::fs::canonicalize(file));
+    let real = (true_path(root), true_path(file));
     is_file && matches!(real, (Ok(root), Ok(file)) if file.starts_with(&root))
 }
 
