@@ -65,6 +65,7 @@
   "lamps.more_one": "还有 {{count}} 个",
   "lamps.more": "还有 {{count}} 个",
   "lamps.does": "{{agent}}：{{doing}}，已经 {{time}}",
+  "lamps.does_plain": "{{agent}}：{{doing}}",
   "lamps.over": "{{agent}} 刚停下",
   "lamps.out": "{{agent}} 的额度用完了",
   "lamps.out_until": "{{agent}} 的额度用完了，{{time}} 恢复",

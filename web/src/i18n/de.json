@@ -65,6 +65,7 @@
   "lamps.more_one": "und {{count}} weiteres",
   "lamps.more": "und {{count}} weitere",
   "lamps.does": "{{agent}}: {{doing}}, seit {{time}}",
+  "lamps.does_plain": "{{agent}}: {{doing}}",
   "lamps.over": "{{agent}} hat gerade aufgehört",
   "lamps.out": "{{agent}}: Das Kontingent ist aufgebraucht",
   "lamps.out_until": "{{agent}}: Das Kontingent ist aufgebraucht bis {{time}}",

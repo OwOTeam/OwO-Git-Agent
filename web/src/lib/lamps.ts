@@ -86,7 +86,7 @@ export class LampStore {
 
   /** The service did not answer. For a moment that says nothing. */
   miss(now: number) {
-    if (this.heard !== null && now - this.heard > LOST) this.show([]);
+    if (this.heard !== null && now - this.heard >= LOST) this.show([]);
   }
 
   private show(next: Lit[]) {

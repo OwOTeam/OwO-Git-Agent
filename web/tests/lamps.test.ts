@@ -46,6 +46,9 @@ describe('the lamps of the projects', () => {
     store.hear([lamp('shop')], NOW);
     expect(store.hear([lamp('shop', 'waits')], NOW + 5)).toEqual([{ project: 'shop', what: 'asks' }]);
     expect(lit()).toEqual(['shop waits']);
+    // It got its answer, goes on, and asks once more: that is news again.
+    expect(store.hear([lamp('shop')], NOW + 6)).toEqual([]);
+    expect(store.hear([lamp('shop', 'waits')], NOW + 8)).toEqual([{ project: 'shop', what: 'asks' }]);
     store.hear([], NOW + 10);
     expect(lit()).toEqual([]);
     store.hear([lamp('shop', 'limit')], NOW + 15);
@@ -85,7 +88,9 @@ describe('the lamps of the projects', () => {
     store.hear([lamp('shop')], NOW);
     store.miss(NOW + 5);
     expect(lit()).toEqual(['shop works']);
-    store.miss(NOW + LOST + 1);
+    store.miss(NOW + LOST - 1);
+    expect(lit()).toEqual(['shop works']);
+    store.miss(NOW + LOST);
     expect(lit()).toEqual([]);
     expect(store.hear([lamp('shop')], NOW + LOST + 5)).toEqual([]);
   });

@@ -6,7 +6,7 @@ import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { isMoving, lampsMayMove, letLampsMove, onAppearance } from '../lib/appearance';
 import { keepBeat } from '../lib/beat';
-import { byUrgency, LampStore, signOf, type Lit } from '../lib/lamps';
+import { byUrgency, LampStore, LOST, signOf, type Lit } from '../lib/lamps';
 import { sameContent, useResource } from '../lib/useResource';
 import { AGENT_NAMES } from './agents';
 import { useDeskWords } from './deskWords';
@@ -50,7 +50,8 @@ export function useLampSwitch() {
 export function LampsProvider({ projects, children }: { projects: Project[]; children: ReactNode }) {
   const { t } = useI18n();
   const [store] = useState(() => new LampStore());
-  const [said, say] = useState('');
+  // The same words can come twice, as when an agent asks once more. Only something new in the page is read out.
+  const [said, say] = useState({ words: '', times: 0 });
   const known = useRef(projects);
   known.current = projects;
   const nameOf = useCallback((id: string) => known.current.find((project) => project.id === id)?.name, []);
@@ -59,12 +60,14 @@ export function LampsProvider({ projects, children }: { projects: Project[]; chi
     'lamps',
     async () => {
       try {
-        const news = store.hear(await api.get<ProjectLamp[]>('/agents/lamps'), clock());
+        // Without an answer for so long, the lamps go out. A request that hangs must not keep them on.
+        const patience = AbortSignal.timeout(LOST * 1_000);
+        const news = store.hear(await api.get<ProjectLamp[]>('/agents/lamps', undefined, undefined, patience), clock());
         const words = news.flatMap(({ project, what }) => {
           const name = nameOf(project);
           return name ? t(`lamps.says_${what}`, { project: name }) : [];
         });
-        if (words.length) say(words.join(' · '));
+        if (words.length) say(({ times }) => ({ words: words.join(' · '), times: times + 1 }));
       } catch (error) {
         store.miss(clock());
         throw error;
@@ -85,7 +88,7 @@ export function LampsProvider({ projects, children }: { projects: Project[]; chi
     <Context value={value}>
       {/* When somebody begins, needs the user or ends, and nothing of what is in between. Below the page, it would make the page longer. */}
       <p className="visually-hidden sr" aria-live="polite" data-lamp-news>
-        {said}
+        <span key={said.times}>{said.words}</span>
       </p>
       {children}
     </Context>
@@ -120,12 +123,14 @@ export function useLampWords() {
     const agent = AGENT_NAMES[lamp.agent];
     if (lamp.until !== null) return t('lamps.over', { agent });
     const now = clock();
-    const first =
-      lamp.light !== 'limit'
-        ? t('lamps.does', { agent, doing: desks.doing(lamp.doing, now), time: desks.minutes(now - lamp.since) })
-        : lamp.back_at
-          ? t('lamps.out_until', { agent, time: desks.time(lamp.back_at) })
-          : t('lamps.out', { agent });
+    const does = () => {
+      const doing = desks.doing(lamp.doing, now);
+      // "Quiet for 8 min" says itself how long, and two times in one sentence contradict each other.
+      if (lamp.doing.kind === 'silent') return t('lamps.does_plain', { agent, doing });
+      return t('lamps.does', { agent, doing, time: desks.minutes(now - lamp.since) });
+    };
+    const out = () => (lamp.back_at ? t('lamps.out_until', { agent, time: desks.time(lamp.back_at) }) : t('lamps.out', { agent }));
+    const first = lamp.light === 'limit' ? out() : does();
     return lamp.others ? [first, t(`lamps.others_${lamp.light}`, { count: lamp.others })].join(t('lamps.and')) : first;
   };
 }

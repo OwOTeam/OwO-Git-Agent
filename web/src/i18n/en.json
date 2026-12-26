@@ -65,6 +65,7 @@
   "lamps.more_one": "and {{count}} more",
   "lamps.more": "and {{count}} more",
   "lamps.does": "{{agent}}: {{doing}}, for {{time}}",
+  "lamps.does_plain": "{{agent}}: {{doing}}",
   "lamps.over": "{{agent}} has just stopped",
   "lamps.out": "{{agent}}: the quota is used up",
   "lamps.out_until": "{{agent}}: the quota is used up until {{time}}",
