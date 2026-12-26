@@ -1,5 +1,6 @@
 //! Pull and push.
 
+use owo_git_domain::address::without_password;
 use owo_git_domain::transfer::Step;
 use serde::Deserialize;
 
@@ -84,11 +85,17 @@ impl Git {
             self.tell(Step::Saving);
             self.backup_upstream().await?;
         }
-        let goal = self.push_goal().await.ok();
-        let remote = goal.as_ref().map(|(remote, _)| remote.as_str());
-        if let (Some(transfer), Some(remote)) = (&self.transfer, remote) {
+        let mut goal = self.push_goal().await.ok();
+        if let (Some(transfer), Some((remote, _))) = (&self.transfer, &goal) {
             transfer.meets(self.peer(remote).await);
         }
+        // Nothing is known here about what is at a mere address.
+        if let Some((remote, _)) = &goal
+            && !self.has_remote(remote).await?
+        {
+            goal = None;
+        }
+        let remote = goal.as_ref().map(|(remote, _)| remote.as_str());
         let output = self.measuring(remote, self.deliver(&words)).await?;
         if let Some(output) = output {
             success(output)?;
@@ -144,6 +151,9 @@ impl Git {
     /// The remote and the branch that a push of the branch in use goes to, as
     /// far as that can be said without asking the server. With some settings,
     /// other branches go along. Only a trial tells.
+    ///
+    /// `branch.<name>.pushRemote` and `remote.pushDefault` can also be an
+    /// address. It is shown, so it comes without its password.
     pub async fn push_goal(&self) -> Result<(String, String)> {
         let status = self.status().await?;
         let branch = status
@@ -160,7 +170,7 @@ impl Git {
         let (remote, mapped, follows) = (next(), next(), next());
         let remote = match remote.is_empty() {
             true => self.default_remote().await?,
-            false => remote,
+            false => without_password(&remote).0,
         };
         let start = format!("refs/remotes/{remote}/");
         let there = mapped.strip_prefix("refs/heads/");

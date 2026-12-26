@@ -48,9 +48,11 @@ impl Git {
         let remotes = self.remotes().await.unwrap_or_default();
         let remote = remotes.iter().find(|remote| remote.name == name);
         let url = remote.map(|remote| remote.push_url.as_ref().unwrap_or(&remote.url));
+        // It can also be an address by itself.
+        let url = url.map_or(name, String::as_str);
         Peer {
             name: name.to_owned(),
-            github: url.is_some_and(|url| github_repository(url).is_some()),
+            github: github_repository(url).is_some(),
             number: 1,
             count: 1,
         }
