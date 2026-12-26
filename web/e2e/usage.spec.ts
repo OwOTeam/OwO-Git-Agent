@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, colourOf } from './checks';
+import { onPhone } from './phones';
 import { dayAgo, earlier, openUsage, start } from './spent';
 import { call, expect, test, useModel, type World } from './world';
 
@@ -241,9 +242,7 @@ test('keeps several keys apart, with a name and credit for each', async ({ page,
   await dialog(page).getByRole('button', { name: 'Save' }).click();
   await expect(keys).toContainText('A private account with a rather long nam');
   await check(page, `${ui}-keys`);
-  await page.setViewportSize({ width: 320, height: 860 });
-  await check(page, `${ui}-keys-phone`);
-  await page.setViewportSize({ width: 1360, height: 860 });
+  await onPhone(page, { width: 320, height: 860 }, () => check(page, `${ui}-keys-phone`));
   expect(await page.content()).not.toContain('second-test-key');
 
   // Every key has its own credit, and every currency.

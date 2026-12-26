@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { check, movedMeanwhile } from './checks';
 import { hosted } from './hub';
+import { widths } from './phones';
 import { agree, call, expect, open, openView, test, type World } from './world';
 
 const editor = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
@@ -168,7 +169,7 @@ test('folds the contents and remembers it', async ({ page, world, ui }) => {
   await expect(page.getByLabel('Name of the page')).toHaveValue('Moving');
 
   // The buttons stay beside the choice, however narrow it gets.
-  for (const width of [1360, 1024, 390, 320]) {
+  for (const width of widths([1360, 1024, 390, 320])) {
     await page.setViewportSize({ width, height: 860 });
     if (width < 1024) await page.getByRole('button', { name: 'Back' }).click({ timeout: 1000 }).catch(() => undefined);
     const tops = await page.locator('.wiki-bar button, .wiki-bar a').evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map((box) => Math.round(box.top + box.height / 2)));

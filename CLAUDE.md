@@ -65,6 +65,7 @@ cargo run -- serve          # 运行服务
 npm --prefix web run dev    # 界面热更新（5421），代理到 7421 的服务
 npm --prefix web run e2e -- look --project glass   # 只查一套界面的外观
 SCREENSHOTS=/tmp/shots npm --prefix web run e2e -- look   # 生成截图
+PHONES=1 npm --prefix web run e2e   # 手机宽度也测，平时跳过
 desktop/scripts/test.sh     # 测试自己的窗口，不会弹出来（Linux）
 ```
 
@@ -144,6 +145,7 @@ Git 和服务：
 - `useEffect` 的函数体要加花括号。新版浏览器的滚动方法返回 Promise，会被当成清理函数。
 - 高度固定的网格里，带 `min-height` 的行会被压扁，内容溢出。用 `grid-auto-rows: max-content`。
 - 量位置或截图前先等动画结束，用 `e2e/checks.ts` 的 `settled`。
+- 窄于 600 像素的测试默认跳过，由 `e2e/phones.ts` 决定：测试一把窗口变成手机宽度就到此为止。中途看一眼、后面还要接着查的用 `onPhone`，一个测试里循环几种宽度的用 `widths`，否则后面的检查会跟着漏掉。
 - 截图测试一律用 `e2e/checks.ts` 的 `check`，它同时查溢出、裁切、对齐和无障碍。自己写截图函数会漏掉这些检查。对齐的规则在 `parts/edges.css`，由 `e2e/even.ts` 量；要先收集全部再改，就设 `EVEN_LOG=<文件>`，只记下来，不算失败。
 - `parts`、`features` 的类名在两套界面里都生效。取名前先在两套样式里搜一遍，撞名时布局会悄悄变坏（`.keys` 就撞过）。
 - 放大字号的测试要在页面加载后再设置字号，提前设置没有效果。

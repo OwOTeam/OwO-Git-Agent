@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { check, colourOf, settled } from './checks';
 import { hosted, signedIn } from './hub';
 import { test } from './outside';
+import { onPhone } from './phones';
 import { call, expect, open, openView, sync, type Repo, type World } from './world';
 
 /** A project that is on GitHub, with a branch of its own. */
@@ -39,7 +40,7 @@ test('creates a repository without pushing', async ({ page, world, outside, ui }
   signedIn(world);
   await open(page, world, [repo]);
   const settings = await call(page, 'GET', '/settings');
-  for (const { language, width } of [{ language: 'de', width: 320 }, { language: 'zh-CN', width: 1024 }, { language: 'en', width: 1360 }]) {
+  for (const { language, width } of [{ language: 'zh-CN', width: 1024 }, { language: 'en', width: 1360 }, { language: 'de', width: 320 }]) {
     await call(page, 'PUT', '/settings', { ...settings, language });
     await page.setViewportSize({ width, height: 860 });
     await page.reload();
@@ -112,9 +113,10 @@ test('begins with the README, if there is one', async ({ page, world, outside, u
 
   await section(page, 'CI');
   await expect(page.getByText('Fix the menu').or(page.locator('.hub-rows, .hub .rows')).first()).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 860 });
-  await section(page, 'Home');
-  await check(page, `${ui}-hub-home-phone`);
+  await onPhone(page, { width: 390, height: 860 }, async () => {
+    await section(page, 'Home');
+    await check(page, `${ui}-hub-home-phone`);
+  });
 
   // Without a README, there is no such choice.
   outside.hub.readme = null;
@@ -208,14 +210,15 @@ test('leads to the repository and says more about it on request', async ({ page,
   await other.waitForLoadState();
   expect(opened).toEqual(['https://github.com/ann/shop']);
   await other.close();
-  await page.setViewportSize({ width: 320, height: 860 });
-  // A new size closes the card, and the page hears of it a moment later.
-  await settled(page);
-  await sign.focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  await expect(card).toBeVisible();
-  await check(page, `${ui}-hub-card-phone`);
+  await onPhone(page, { width: 320, height: 860 }, async () => {
+    // A new size closes the card, and the page hears of it a moment later.
+    await settled(page);
+    await sign.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(card).toBeVisible();
+    await check(page, `${ui}-hub-card-phone`);
+  });
 });
 
 test('shows why CI failed and runs it again', async ({ page, world, outside }) => {

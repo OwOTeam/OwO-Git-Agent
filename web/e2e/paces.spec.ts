@@ -5,6 +5,7 @@ import { LOOKS } from './atWork';
 import { check, colourOf, movedMeanwhile } from './checks';
 import { mistakes } from './client';
 import { account, ALARM, AT, CALM, EMPTY, limits, line, NEW, OLD, OTHER, OVER, paces, PRESSING, readAgain, teller, TIGHT, TIME, WEEKLY } from './limits';
+import { widths } from './phones';
 import { call, expect, open, openView, test } from './world';
 import { desks, showDesks } from './workshop';
 
@@ -213,7 +214,7 @@ test('says which account cannot be read, beside the one that can', async ({ page
   await expect(paces(page)).toContainText('The limits of Codex could not be read');
   await expect(line(page)).toContainText('5 hours: 36% used');
   await expect(paces(page).getByRole('button', { name: 'Try again' })).toBeVisible();
-  for (const width of [1360, 320]) {
+  for (const width of widths([1360, 320])) {
     await page.setViewportSize({ width, height: 860 });
     await check(page, `paces-missing-${ui}-${width}`);
   }

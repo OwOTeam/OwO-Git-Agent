@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
 import { test } from './outside';
+import { widths } from './phones';
 import { call, expect, open, type World } from './world';
 
 async function about(page: Page) {
@@ -69,7 +70,7 @@ test('the window fits in every language, dark and on a phone', async ({ page, wo
   const settings = await call(page, 'GET', '/settings');
   const words = { 'zh-CN': ['设置', '关于', '在 GitHub 上加星'], de: ['Einstellungen', 'Über', 'Stern auf GitHub geben'] } as const;
   for (const [language, [button, tab, give]] of Object.entries(words)) {
-    for (const width of [1360, 320]) {
+    for (const width of widths([1360, 320])) {
       await call(page, 'PUT', '/settings', { ...settings, language, theme: width === 320 ? 'dark' : 'light' });
       await page.setViewportSize({ width: 1360, height: 860 });
       await page.reload();

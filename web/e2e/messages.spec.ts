@@ -1,5 +1,6 @@
 import { check, colourOf, inItsPlace, settled } from './checks';
 import { drop } from './drop';
+import { onPhone } from './phones';
 import { diverged, expect, open, openView, plan, test } from './world';
 
 const SHOTS = process.env.SCREENSHOTS;
@@ -104,9 +105,10 @@ test('a message stays where it is, whatever opens, and on a narrow page', async 
   }
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
   for (const size of [{ width: 390, height: 1040 }, { width: 320, height: 640 }]) {
-    await page.setViewportSize(size);
-    await inItsPlace(page, /./);
-    await check(page, `${ui}-message-${size.width}`);
+    await onPhone(page, size, async () => {
+      await inItsPlace(page, /./);
+      await check(page, `${ui}-message-${size.width}`);
+    });
   }
 });
 

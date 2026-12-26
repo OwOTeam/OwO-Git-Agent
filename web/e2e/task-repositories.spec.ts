@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
+import { onPhone } from './phones';
 import { call, expect, open, openView, test as base, type World } from './world';
 
 const test = base.extend({
@@ -138,10 +139,9 @@ test('work in a submodule is not lost with the folder of a task', async ({ page,
 
 /** Pictures of a question on a phone and on a large screen. */
 async function look(page: Page, name: string) {
-  for (const [width, height] of [[320, 640], [1360, 860]] as const) {
-    await page.setViewportSize({ width, height });
-    await check(page, `${name}-${width}`);
-  }
+  await onPhone(page, { width: 320, height: 640 }, () => check(page, `${name}-320`));
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await check(page, `${name}-1360`);
 }
 
 test('ignored files are named before a result is accepted, and again if there are more', async ({ page, world, ui }) => {

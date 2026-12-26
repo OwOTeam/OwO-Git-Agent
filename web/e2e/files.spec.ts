@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { onPhone } from './phones';
 import { diagram, film, pdf, png, pngWithDiagram, wav } from './samples';
 import { check } from './checks';
 import { expect, open, test, type Repo } from './world';
@@ -60,8 +61,7 @@ test('a file that is too large says how large, and gives its MD5', async ({ page
   await expect(facts.last()).toContainText(/After.*130 MB130,000,000 bytesMD5[0-9a-f]{32}/);
   await page.emulateMedia({ colorScheme: 'dark' });
   await check(page, `${ui}-too-large-two`);
-  await page.setViewportSize({ width: 390, height: 860 });
-  await check(page, `${ui}-too-large-phone`);
+  await onPhone(page, { width: 390, height: 860 }, () => check(page, `${ui}-too-large-phone`));
 });
 
 test('changes a line where the difference is shown, and takes it back', async ({ page, world }) => {

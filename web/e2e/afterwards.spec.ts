@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { widths } from './phones';
 import { agree, expect, open, openView, restore, test } from './world';
 
 /** What an action leaves behind: what is written, said and shown when it is over. */
@@ -137,7 +138,7 @@ test('a message leaves the question and its button free', async ({ page, world }
   await expect(page.getByRole('alert')).toBeVisible();
   await page.getByRole('button', { name: 'Ask AI' }).click();
   await page.getByLabel('Your question').fill('What is new?');
-  for (const width of [1360, 900, 390]) {
+  for (const width of widths([1360, 900, 390])) {
     await page.setViewportSize({ width, height: 700 });
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
     await page.getByRole('button', { name: 'Send' }).click({ trial: true, timeout: 3000 });

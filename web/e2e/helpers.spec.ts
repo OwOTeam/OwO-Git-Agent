@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { check, colourOf } from './checks';
 import { hosted, signedIn } from './hub';
 import { test as base } from './outside';
+import { onPhone } from './phones';
 import { call, expect, open, openView, useModel, type World } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -11,9 +12,7 @@ const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 /** Also on a small phone. */
 async function checkBoth(page: Page, name: string) {
   await check(page, name);
-  await page.setViewportSize({ width: 320, height: 700 });
-  await check(page, `${name}-phone`);
-  await page.setViewportSize({ width: 1360, height: 860 });
+  await onPhone(page, { width: 320, height: 700 }, () => check(page, `${name}-phone`));
 }
 
 /** What helps with the work: questions that look things up, rewriting, and work for agents. */

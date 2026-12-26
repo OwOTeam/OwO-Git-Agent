@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { connect, stopAgents } from './agents';
 import { check } from './checks';
+import { onPhone, widths } from './phones';
 import { call, expect, open, Repo, test, type World } from './world';
 
 test.afterEach(stopAgents);
@@ -74,8 +75,7 @@ test('shows any name as plain text, and what has no name', async ({ page, world 
   await notice(page).click();
   const shown = list(page).getByRole('listitem').locator('strong');
   await expect(shown).toHaveText(['Codex', 'Unknown program', 'Very long name Very long name Very long…', 'bad [31mname <b>x</b>', 'Unknown program']);
-  await page.setViewportSize({ width: 320, height: 860 });
-  await check(page, 'visits-names-320');
+  await onPhone(page, { width: 320, height: 860 }, () => check(page, 'visits-names-320'));
 });
 
 test('a pause counts at once and after a restart', async ({ page, world }) => {
@@ -150,7 +150,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await agent.use('board');
     await call(page, 'PUT', '/agents/visits', { paused: false });
     await agent.use('board');
-    for (const width of [1360, 860, 320]) {
+    for (const width of widths([1360, 860, 320])) {
       await page.setViewportSize({ width, height: 860 });
       const opener = page.getByRole('button', { name: /^Show projects · Claude Code: Looking at the board of shop$/ });
       await expect(notice(page).filter({ visible: true }).or(opener).first()).toBeVisible({ timeout: 10_000 });

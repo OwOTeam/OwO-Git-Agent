@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect, stopAgents } from './agents';
 import { check, colourOf, settled } from './checks';
+import { widths } from './phones';
 import { call, expect, open, test, type Repo, type World } from './world';
 
 test.afterEach(stopAgents);
@@ -181,7 +182,7 @@ for (const [language, theme] of [
     const dialog = page.locator('dialog[open]');
     const buttons = dialog.locator('button');
     const shots = async (name: string) => {
-      for (const width of [1360, 860, 320]) {
+      for (const width of widths([1360, 860, 320])) {
         await page.setViewportSize({ width, height: 860 });
         await settled(page);
         await check(page, `${ui}-request-${language}-${theme}-${width}-${name}`);

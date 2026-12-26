@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check, colourOf, settled } from './checks';
+import { widths } from './phones';
 import { behind, pretend } from './slowly';
 import { expect, open, speak, test, type World } from './world';
 
@@ -148,7 +149,7 @@ for (const language of ['zh-CN', 'de', 'en'] as const) {
     const box = page.locator('.transfer');
     const late = { silent: 40, speed: null, running: 61 };
     const download = { kind: 'fetch', step: 'downloading', load: null, bytes: 8_400_000, speed: 640_000 } as const;
-    for (const width of [1360, 390, 320]) {
+    for (const width of widths([1360, 390, 320])) {
       await page.setViewportSize({ width, height: width > 1000 ? 860 : 720 });
       const look = (name: string) => check(page, `${ui}-transfer-${name}-${width}-${language}`);
       state.fresh();

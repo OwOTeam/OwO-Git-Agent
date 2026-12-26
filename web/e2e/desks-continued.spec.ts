@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { list, parts, placeOf, user, write } from './atWork';
 import { check } from './checks';
+import { widths } from './phones';
 import { expect, test, type Repo, type World } from './world';
 import { desk, desks, says } from './workshop';
 
@@ -63,7 +64,7 @@ test('the choice of a team says what it is for, also with long names', async ({ 
   const chosen = teams.filter({ hasText: /^Everything .*, until .*\d/ }).first();
   await chosen.click();
   await expect(chosen).toHaveAttribute('aria-pressed', 'true');
-  for (const width of [1280, 860, 320]) {
+  for (const width of widths([1280, 860, 320])) {
     await page.setViewportSize({ width, height: 860 });
     const label = page.getByText(TEAMS);
     await label.scrollIntoViewIfNeeded();

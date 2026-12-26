@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check } from './checks';
+import { widths } from './phones';
 import { expect, open, speak, test } from './world';
 
 /** The room before the first tab, and between the last one and “More”. */
@@ -175,7 +176,7 @@ test.describe('glass, narrow: the top and bottom bars stay inside the window', (
     repo.commit('feat: start');
     repo.git('switch', '-q', '-c', long);
     await open(page, world, [repo]);
-    for (const width of [1024, 768, 390, 320]) {
+    for (const width of widths([1024, 768, 390, 320])) {
       await page.setViewportSize({ width, height: 860 });
       await page.getByRole('tab', { name: 'History' }).click();
       const history = await edges(page);

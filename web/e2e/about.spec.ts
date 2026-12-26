@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check } from './checks';
+import { widths } from './phones';
 import { call, expect, open, test } from './world';
 
 const root = join(import.meta.dirname, '../..');
@@ -47,7 +48,7 @@ test('the page about the program fits in every language and on a phone', async (
   const settings = await call(page, 'GET', '/settings');
   const names = { 'zh-CN': ['设置', '关于'], de: ['Einstellungen', 'Über'] } as const;
   for (const [language, [button, tab]] of Object.entries(names)) {
-    for (const width of [1360, 320]) {
+    for (const width of widths([1360, 320])) {
       await call(page, 'PUT', '/settings', { ...settings, language, theme: width === 320 ? 'dark' : 'light' });
       await page.setViewportSize({ width: 1360, height: 860 });
       await page.reload();

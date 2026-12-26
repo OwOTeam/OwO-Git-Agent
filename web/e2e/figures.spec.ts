@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { check, settled } from './checks';
 import { hosted, signedIn } from './hub';
 import { test } from './outside';
+import { widths } from './phones';
 import { expect, open, openView, speak, useModel, type World } from './world';
 
 const block = (kind: string, text: string) => `\`\`\`${kind}\n${text}\n\`\`\`\n\n`;
@@ -249,7 +250,7 @@ test('a text cannot run anything, fetch anything or stop the page', async ({ pag
 test('a wide diagram shrinks as long as one can read it, then it is moved', async ({ page, world, ui }) => {
   await show(page, world, `# Plan\n\n${block('mermaid', FLOW)}`);
   const sight = page.locator('.figure .sight');
-  for (const width of [1800, 1360, 320]) {
+  for (const width of widths([1800, 1360, 320])) {
     await page.setViewportSize({ width, height: 860 });
     if (ui === 'glass' && width < 1024) await page.getByRole('button', { name: /notes\.md$/ }).first().click();
     await page.mouse.move(0, 0);

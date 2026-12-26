@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { test } from './outside';
+import { widths } from './phones';
 import { call, expect, open } from './world';
 
 const LONG = 'feature/2026-12-24-rework-the-whole-payment-and-invoice-workflow-for-customers';
@@ -38,7 +39,7 @@ test('long names stay on one line, and visibility and owner stay visible', async
   await call(page, 'PUT', '/github/token', { token: 'token' });
   await page.reload();
   await expect(page.locator('.standing, .standing-mark').first()).toBeAttached();
-  for (const width of [1920, 1360, 1024, 768, 390, 320]) {
+  for (const width of widths([1920, 1360, 1024, 768, 390, 320])) {
     await page.setViewportSize({ width, height: 860 });
     await page.getByRole('tab', { name: 'History' }).click();
     await facts(page);
