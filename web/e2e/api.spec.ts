@@ -24,6 +24,8 @@ import { diverged, expect } from './world';
 test.skip(({ ui }) => ui !== 'classic', 'does not depend on the interface');
 
 test('answers as the contract says', async ({ world, model, outside }) => {
+  // Every request there is, one after the other: more than a minute on a busy computer.
+  test.slow();
   world.env.OWO_GIT_AGENT_WIKIS = world.folder;
   const repo = diverged(world);
   const spare = world.repo('spare');
