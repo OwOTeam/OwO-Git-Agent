@@ -165,7 +165,9 @@ test('a list that is folded up still shows it, with one lamp that breathes', asy
     await expect(holder).toHaveAttribute('title', 'Show projects\nshop: working');
     await expect(holder).toHaveAccessibleName('Show projects · shop: working');
   } else {
-    const [icon, dot] = [(await row(page, 'shop').locator('.logo').boundingBox())!, (await holder.locator('i').boundingBox())!];
+    // Only the picture is left of the row, and the name is in the label of its button.
+    const project = side(page).getByRole('button', { name: 'shop', exact: true });
+    const [icon, dot] = [(await project.locator('.logo').boundingBox())!, (await holder.locator('i').boundingBox())!];
     expect(dot.y).toBeGreaterThanOrEqual(icon.y + icon.height);
     expect(dot.x + dot.width / 2).toBeCloseTo(icon.x + icon.width / 2, 0);
   }

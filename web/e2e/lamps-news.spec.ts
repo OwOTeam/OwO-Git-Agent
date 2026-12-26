@@ -121,7 +121,8 @@ test('a click whose desks never came does not count for the next visit', async (
   await expect(desk(page, 'Repair the sorting')).toHaveCount(0);
 });
 
-test('200 projects are not drawn again for the step of one agent, and still scroll', async ({ page, world }, info) => {
+test('200 projects are not drawn again for the step of one agent, and scroll as without lamps', async ({ page, world }, info) => {
+  test.slow();
   const first = started(world, 'project-000');
   const paths = Array.from({ length: 199 }, (_, at) => join(world.projects, `project-${String(at + 1).padStart(3, '0')}`));
   for (const path of paths) cpSync(first.path, path, { recursive: true });
@@ -153,7 +154,8 @@ test('200 projects are not drawn again for the step of one agent, and still scro
   await page.reload();
   for (const list of await Promise.all(lists)) await list.finished();
 
-  const busy: string[] = projects.slice(0, 10).map(({ id }: { id: string }) => id);
+  // Ten of them, from the first to the last, so that some are in sight wherever the list is.
+  const busy: string[] = projects.filter((_: unknown, at: number) => at % 20 === 0).map(({ id }: { id: string }) => id);
   // Less than two minutes, so that no time changes meanwhile.
   const since = Math.floor(Date.now() / 1000);
   await service.say(busy.map((id) => lit(id, 'works', { since })));
@@ -173,19 +175,30 @@ test('200 projects are not drawn again for the step of one agent, and still scro
   await expect(lamp(page, projects[0].name)).toHaveAttribute('title', /Making a list of steps/);
   expect(await drawn()).toBe(0);
 
-  const pictures = await page.locator('[data-tour=projects]').evaluate(async (element) => {
-    const times: number[] = [];
-    let last = await new Promise(requestAnimationFrame);
-    for (let at = 0; at < 120; at++) {
-      element.scrollTop = (element.scrollHeight - element.clientHeight) * (at / 119);
-      const now = await new Promise(requestAnimationFrame);
-      times.push(now - last);
-      last = now;
-    }
-    return times.sort((a, b) => a - b);
-  });
-  const [middle, slow] = [pictures[60]!, pictures[114]!];
-  info.annotations.push({ type: 'scrolling 200 projects', description: `half of the pictures within ${middle.toFixed(1)} ms, 95 % within ${slow.toFixed(1)} ms` });
-  // Generous, because other tests run beside this one. Alone it is about 17 ms.
-  expect(middle).toBeLessThan(50);
+  // How long a picture takes depends on the computer and on what else it does. So the same list is scrolled without,
+  // with and again without lamps. What another program costs passes; what the lamps cost stays, however often one looks.
+  const scroll = () =>
+    page.locator('[data-tour=projects]').evaluate(async (element) => {
+      const pictures = 60;
+      const start = await new Promise(requestAnimationFrame);
+      let now = start;
+      for (let at = 1; at <= pictures; at++) {
+        element.scrollTop = (element.scrollHeight - element.clientHeight) * (at / pictures);
+        now = await new Promise(requestAnimationFrame);
+      }
+      return (now - start) / pictures;
+    });
+  const show = async (light: 'works' | 'limit', count: number) => {
+    await service.say(busy.map((id) => lit(id, light)));
+    // Whoever has no quota does not work, so nothing stays on for a moment.
+    if (!count) await service.say([]);
+    await expect(side(page).locator('.lamp')).toHaveCount(count);
+    return scroll();
+  };
+  await expect(async () => {
+    const [before, shining, after] = [await show('limit', 0), await show('works', busy.length), await show('limit', 0)];
+    const description = `a picture takes ${shining.toFixed(1)} ms with lamps, ${before.toFixed(1)} and ${after.toFixed(1)} ms without`;
+    info.annotations.push({ type: 'scrolling 200 projects', description });
+    expect(shining, description).toBeLessThan(Math.max(before, after) * 1.5);
+  }).toPass({ timeout: 120_000 });
 });

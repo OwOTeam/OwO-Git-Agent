@@ -47,7 +47,9 @@ export const side = (page: Page) => page.locator('.side, .sidebar');
 export const row = (page: Page, name: string) => side(page).locator('li.proj, li.row').filter({ has: page.locator('button').filter({ hasText: name }) });
 export const lamp = (page: Page, name: string) => side(page).getByRole('button', { name: new RegExp(`in ${name}\\. Show the desks$`) });
 export const beat = (page: Page) => page.evaluate(() => document.documentElement.dataset.beat ?? null);
-export const strengths = (page: Page) => page.locator('.lamp-dots > i').evaluateAll((dots) => dots.map((dot) => Number(getComputedStyle(dot).opacity)));
+/** Of the lamps that can be seen. In the classic interface, the button for a narrow window is always in the page. */
+export const strengths = (page: Page) =>
+  page.locator('.lamp-dots > i').evaluateAll((dots) => dots.filter((dot) => dot.checkVisibility()).map((dot) => Number(getComputedStyle(dot).opacity)));
 export const opener = (page: Page, ui: InterfaceId) => page.locator(ui === 'glass' ? '.side-toggle' : '.topbar .only-narrow');
 
 /** What the service would answer, for what takes long or happens at once. */
