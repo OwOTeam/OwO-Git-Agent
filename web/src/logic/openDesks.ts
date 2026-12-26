@@ -4,13 +4,22 @@ import { useFamily } from './trees';
 
 const NAME = 'owo-open-desks';
 
-/** Projects whose desks somebody wants to see. Their page may not even be open yet. */
-const waiting = new Set<string>();
+/** The project whose desks somebody wants to see. Its page may not even be open yet. */
+let wanted: string | null = null;
 
-export const wantsDesks = (project: string) => waiting.has(project);
+export const wantsDesks = (project: string) => wanted === project;
 
 /** The board shows them. */
-export const showsDesks = (project: string) => void waiting.delete(project);
+export function showsDesks(project: string) {
+  if (wantsDesks(project)) wanted = null;
+}
+
+/** Another project was opened before the board was there. A later visit has nothing to do with that click. */
+export function useOnlyDesksOf(project: string) {
+  useEffect(() => {
+    if (!wantsDesks(project)) wanted = null;
+  }, [project]);
+}
 
 export function useOpenDesks(project: string, run: () => void) {
   useEffect(() => {
@@ -26,7 +35,7 @@ export function useOpenDesks(project: string, run: () => void) {
 export function useToDesks(select: (id: string) => void) {
   const { home, open } = useFamily();
   return (project: Project) => {
-    waiting.add(project.id);
+    wanted = project.id;
     select(open && home(open).id === project.id ? open.id : project.id);
     dispatchEvent(new CustomEvent(NAME, { detail: project.id }));
   };

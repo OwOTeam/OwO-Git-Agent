@@ -14,7 +14,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Project, Standing, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { TerminalDock } from '../features/terminal/Dock';
@@ -28,6 +28,7 @@ import { FirstCommitHint } from '../features/takeover/Entries';
 import { TasksView } from '../features/tasks/TasksView';
 import { TreeMark } from '../features/trees/Trees';
 import { WikiView } from '../features/wiki/WikiView';
+import { useOpenDesks } from '../logic/openDesks';
 import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/project';
 import { useTools } from '../logic/tools';
 import { useFamily } from '../logic/trees';
@@ -93,11 +94,16 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
     setSee(tab === 'branches' && source ? 'right' : 'left');
     // Choosing another branch in the list must not count as a new view.
   }, [tab]);
+  const showLeft = useCallback(() => {
+    setAsking(false);
+    setSee('left');
+  }, []);
+  // The board can be open already, below a conversation that covers it.
+  useOpenDesks(home.id, showLeft);
   const go = (next: Tab) => {
     if (next !== 'branches') setSource(null);
     setTab(next);
-    setAsking(false);
-    setSee('left');
+    showLeft();
   };
   const options = tabs.map((name) => ({ id: name, label: t(`tab.${name}`), count: state.count(name) }));
   const { first, more } = splitTabs(tabs);

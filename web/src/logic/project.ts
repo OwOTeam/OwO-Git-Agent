@@ -7,7 +7,7 @@ import { announce, useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
 import { useGoToCommit } from './goto';
 import { useHandover } from './handover';
-import { useOpenDesks, wantsDesks } from './openDesks';
+import { useOnlyDesksOf, useOpenDesks, wantsDesks } from './openDesks';
 import { useOpenTab } from './openTab';
 import { useFetchOf, usePullOf } from './pull';
 import { usePush } from './push';
@@ -53,6 +53,7 @@ export function useProject(
   const home = useFamily().home(project).id;
   /** Somebody clicked the lamp of a project that was not open. What has been there before does not come in between. */
   const [came] = useState(() => (wantsDesks(home) ? { fileAt: file?.at } : null));
+  useOnlyDesksOf(home);
   const [chosen, setTab] = useState<Tab>(came ? 'board' : 'changes');
   /** Branch whose merge or rebase is being considered. */
   const [source, setSource] = useState<string | null>(null);
