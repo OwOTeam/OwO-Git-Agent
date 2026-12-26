@@ -1,6 +1,9 @@
 //! The numbers of one agent, in memory and in files of their own (ADR-0065).
 //! The files are only ever added to. An answer that stands there twice counts
 //! once, so nothing is lost or doubled if the program ends in between.
+//!
+//! They stay for good. Agents delete old conversations, and then nothing else
+//! knows what a project has used since its beginning (ADR-0073).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -15,12 +18,12 @@ use crate::talks::Counted;
 
 /// Raise it when more or something else is counted. Every record is read again
 /// then, and what is known already does not count twice.
-const RULE: u32 = 1;
+const RULE: u32 = 2;
 /// So much is read before the places are written down. Without them, only that
 /// much has to be read again.
 const SAVED_EVERY: u64 = 64 * 1024 * 1024;
 /// The last day of the year 9999.
-const FAR: i64 = 253_402_300_799;
+pub(super) const FAR: i64 = 253_402_300_799;
 
 /// How far each record was counted. If this file is damaged or gone, all
 /// records are read again.
@@ -42,10 +45,8 @@ pub(super) struct Shelf {
 }
 
 impl Shelf {
-    /// Months before `since` are deleted: no page shows them any more.
-    pub fn open(folder: PathBuf, since: i64) -> Result<Self> {
+    pub fn open(folder: PathBuf) -> Result<Self> {
         let journal = Journal::new(folder.clone());
-        journal.forget_before(since);
         let mut answers = Answers::default();
         // The program before this one may have ended before it was sure.
         let mut unsynced = Vec::new();
@@ -128,7 +129,7 @@ mod tests {
     #[test]
     fn a_place_never_outlives_its_numbers() {
         let folder = tempfile::tempdir().unwrap();
-        let mut shelf = Shelf::open(folder.path().to_owned(), 0).unwrap();
+        let mut shelf = Shelf::open(folder.path().to_owned()).unwrap();
         let portion = Portion {
             at: 5,
             held: Held::default(),

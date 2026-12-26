@@ -9,7 +9,7 @@ use owo_git_domain::model::Settings;
 use owo_git_domain::time::rfc3339;
 use owo_git_engine::ledger::now;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Span, TalkUsageView, Workspace};
+use owo_git_engine::workspace::{ProjectTokens, Span, TalkUsageView, Workspace};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -137,6 +137,34 @@ impl Fixture {
     pub async fn sums(&self) -> (u64, u64) {
         let total = self.week().await.total;
         (total.requests, total.output)
+    }
+
+    /// What the project has used from its beginning, once everything is read.
+    pub async fn whole(&self) -> ProjectTokens {
+        // What was read a moment ago is not read again.
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        for _ in 0..500 {
+            let view = self.workspace.project_tokens(&self.id, 0).await.unwrap();
+            if view.reading.is_none() {
+                return view;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("still reading");
+    }
+
+    /// Adds a line to the ledger, as the program writes it: new, read from the
+    /// cache, written to it, and output.
+    pub fn spend(&self, provider: &str, feature: &str, at: i64, tokens: [u64; 4]) {
+        let [input, cached, cache_write, output] = tokens;
+        let tokens = json!({ "input": input, "cached": cached, "cache_write": cache_write, "output": output });
+        let line = json!({ "at": at, "project": self.id, "provider": provider, "model": OPUS, "local": false,
+            "feature": feature, "tokens": tokens, "cost": 0, "paid": "plan" });
+        let folder = self.home.path().join("usage");
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join(format!("{}.jsonl", &rfc3339(at)[..7]));
+        let before = std::fs::read_to_string(&file).unwrap_or_default();
+        std::fs::write(file, format!("{before}{line}\n")).unwrap();
     }
 
     /// The file of a task that has this conversation.

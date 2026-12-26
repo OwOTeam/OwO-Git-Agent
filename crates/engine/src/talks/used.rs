@@ -148,11 +148,10 @@ impl File {
     }
 
     /// Reads on from `known`, or from the beginning if that no longer fits.
-    /// Answers before `since` are left out. `None` if `goes_on` said no.
+    /// `None` if `goes_on` said no.
     pub fn count(
         &self,
         known: Option<Counted>,
-        since: i64,
         goes_on: impl Fn() -> bool,
     ) -> io::Result<Option<(Vec<Portion>, Counted)>> {
         let mark = known.filter(|known| known.at > 0).map(|known| Mark {
@@ -191,7 +190,7 @@ impl File {
             counted.before = mark.before;
             counted.state = mark.reader;
         }
-        Ok(Some((found.portions(since), counted)))
+        Ok(Some((found.portions(), counted)))
     }
 }
 
@@ -211,10 +210,9 @@ impl Found {
         old.merge(&answer);
     }
 
-    fn portions(self, since: i64) -> Vec<Portion> {
+    fn portions(self) -> Vec<Portion> {
         let portions = self.0.into_iter().filter_map(|((_, held), answers)| {
-            let answers = answers.into_values().filter(|answer| answer.1 >= since);
-            let answers: Vec<Answer> = answers.collect();
+            let answers: Vec<Answer> = answers.into_values().collect();
             let at = answers.iter().map(|answer| answer.1).min()?;
             Some(Portion { at, held, answers })
         });

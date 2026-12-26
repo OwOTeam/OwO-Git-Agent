@@ -1,11 +1,11 @@
 //! What the models used and cost.
 
 use axum::Router;
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::routing::{get, put};
 use owo_git_domain::prices::Price;
 use owo_git_engine::error::EngineError;
-use owo_git_engine::workspace::{DayView, Span, TalkUsageView, UsageView};
+use owo_git_engine::workspace::{DayView, ProjectTokens, Span, TalkUsageView, UsageView};
 use serde::Deserialize;
 
 use super::{App, DONE, Done, Json, Reply, reply};
@@ -16,6 +16,7 @@ pub fn routes() -> Router<App> {
         .route("/usage/day", get(usage_day))
         .route("/usage/price", put(set_price))
         .route("/usage/talks", get(talk_usage))
+        .route("/projects/{id}/tokens", get(project_tokens))
 }
 
 #[derive(Deserialize)]
@@ -90,4 +91,18 @@ async fn talk_usage(
         _ => return Err(EngineError::new("bad_request", "days or day").into()),
     };
     reply(app.workspace.talk_usage(span, query.offset).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TokensQuery {
+    offset: i64,
+}
+
+async fn project_tokens(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<TokensQuery>,
+) -> Reply<ProjectTokens> {
+    reply(app.workspace.project_tokens(&id, query.offset).await?)
 }

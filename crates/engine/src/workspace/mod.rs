@@ -120,6 +120,7 @@ pub use submodules::{
 pub use tags::{ServerTag, ServerTags, Unanswered};
 pub use takeover::{Obstacle, Outlook, Preparation};
 pub use talk::{Mention, TalkPage};
+pub use talk_usage::{ModelTokens, MonthTokens, ProjectTokens, SpenderTokens, TalkTokens};
 pub use talk_usage::{Progress as TalkProgress, Span, TalkUsageView};
 pub use tasks::{Agreed, IgnoredFiles, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::TerminalView;

@@ -2,7 +2,7 @@
 //! takes seconds, so the answers are kept until a branch moves.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use owo_git_domain::contributors::Contributors;
 use serde::Serialize;
@@ -29,6 +29,8 @@ pub(super) struct Counts {
     /// Whoever asks for the same people meanwhile waits for the first answer
     /// instead of counting them again.
     people_locks: Named,
+    /// When the user committed something, by project.
+    own: Mutex<HashMap<String, (String, Arc<Vec<i64>>)>>,
 }
 
 /// Something that changes when a branch moves, or when the older commits of a
@@ -68,5 +70,22 @@ impl Workspace {
         let people = git.contributors().await?;
         lock(&self.counts.people).insert(id.to_owned(), (state, people.clone()));
         Ok(people)
+    }
+
+    /// When the user committed something in a project, on any branch, in
+    /// seconds. Nothing if Git does not know who the user is.
+    pub(super) async fn own_commits(&self, id: &str) -> Result<Arc<Vec<i64>>> {
+        let git = self.git(id)?;
+        let email = git.config("user.email").await?.unwrap_or_default();
+        let (tips, _) = state(&git, true).await?;
+        let state = format!("{email} {tips}");
+        if let Some((counted, own)) = lock(&self.counts.own).get(id)
+            && *counted == state
+        {
+            return Ok(Arc::clone(own));
+        }
+        let own = Arc::new(git.authored_by(email.trim()).await?);
+        lock(&self.counts.own).insert(id.to_owned(), (state, Arc::clone(&own)));
+        Ok(own)
     }
 }

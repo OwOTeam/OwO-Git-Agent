@@ -16,7 +16,7 @@ use serde::Deserialize;
 use super::super::lamps::owner;
 use super::super::{Workspace, lock};
 use super::shelf::Shelf;
-use super::{Progress, TalkUsage, kept_since};
+use super::{Progress, TalkUsage};
 use crate::error::{EngineError, Result};
 use crate::store::{read_json, write_json};
 use crate::talks::Record;
@@ -214,9 +214,7 @@ impl Workspace {
         }
         let shelf = match shelves.entry(agent) {
             Entry::Occupied(known) => known.into_mut(),
-            Entry::Vacant(place) => {
-                place.insert(Shelf::open(usage.folder_of(agent), kept_since())?)
-            }
+            Entry::Vacant(place) => place.insert(Shelf::open(usage.folder_of(agent))?),
         };
         shelf.retain(&records.iter().map(|record| &*record.key).collect());
         let new = records.into_iter();
@@ -238,7 +236,7 @@ impl Workspace {
             .get(&agent)
             .and_then(|shelf| shelf.place(&record.key).cloned());
         let size = record.rest(known.as_ref());
-        let found = record.count(known, kept_since(), || usage.is_at(round));
+        let found = record.count(known, || usage.is_at(round));
         let (mut portions, counted) = match found {
             Ok(Some(found)) => found,
             Ok(None) => return Ok(Read::Stopped),

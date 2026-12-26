@@ -2,6 +2,7 @@
 //! desktop program, in an editor (ADR-0065). The ledger does not know them, and
 //! nothing here gets into the ledger, the limits or the warnings.
 
+mod project;
 mod round;
 mod shelf;
 
@@ -15,6 +16,7 @@ use owo_git_domain::prices::PRICES_CHECKED;
 use owo_git_domain::time::day_start;
 use owo_git_domain::usage::Sum;
 use owo_git_domain::usage::talks::{Held, Program, TalkReport, Wanted};
+pub use project::{ModelTokens, MonthTokens, ProjectTokens, SpenderTokens, TalkTokens};
 use serde::Serialize;
 use tokio::sync::watch;
 
@@ -29,11 +31,6 @@ use shelf::Shelf;
 
 /// The agents of whom something can be kept, with the names of their folders.
 const AGENTS: [(Agent, &str); 2] = [(Agent::Claude, "claude"), (Agent::Codex, "codex")];
-
-/// Numbers of months that no page shows any more are deleted.
-fn kept_since() -> i64 {
-    now() - (MOST_DAYS + 31) * DAY
-}
 
 pub(super) struct TalkUsage {
     folder: PathBuf,
@@ -141,6 +138,22 @@ impl TalkUsage {
         owners.collect()
     }
 
+    /// How far the reading is, of whom something is missing, and how many
+    /// records could not be read.
+    fn standing(&self, agents: &[Agent]) -> (Option<Progress>, Vec<Agent>, usize) {
+        // In this order: whoever ends a reading first says how.
+        let progress = *self.progress.borrow();
+        let ended = self.ended(agents);
+        let reading = match &ended {
+            _ if progress.running => Some(progress),
+            // Somebody stopped it, and the next look begins again.
+            None if !agents.is_empty() => Some(Progress::default()),
+            _ => None,
+        };
+        let (failed, unread) = ended.map_or_else(Default::default, |ended| ended.trouble);
+        (reading, failed.into_iter().collect(), unread)
+    }
+
     /// The user does not want an agent to be read. What was counted goes away.
     /// Without an answer, as in new settings, it is only not shown.
     pub fn obey(&self, refused: impl Fn(Agent) -> bool) {
@@ -212,16 +225,7 @@ impl Workspace {
         offset: i64,
     ) -> TalkUsageView {
         let usage = &self.talk_usage;
-        // In this order: whoever ends a reading first says how.
-        let progress = *usage.progress.borrow();
-        let ended = usage.ended(&agents);
-        let reading = match &ended {
-            _ if progress.running => Some(progress),
-            // Somebody stopped it, and the next look begins again.
-            None if !agents.is_empty() => Some(Progress::default()),
-            _ => None,
-        };
-        let (failed, unread) = ended.map_or_else(Default::default, |ended| ended.trouble);
+        let (reading, failed, unread) = usage.standing(&agents);
         let tasks = usage.tasks();
         let owners = usage.owners(&folders);
         let project = |held: &Held| {
@@ -274,7 +278,7 @@ impl Workspace {
             to: day(last),
             agents,
             reading,
-            failed: failed.into_iter().collect(),
+            failed,
             unread,
             total: report.total,
             days: days.map(|(day, sum)| DayUsage { day, sum }).collect(),

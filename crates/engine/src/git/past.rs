@@ -129,6 +129,29 @@ impl Git {
         counted.map_err(|error| EngineError::new("io_failed", error.to_string()))
     }
 
+    /// When somebody with this address made their commits, on all branches, in
+    /// seconds. An address can have been changed by the `.mailmap`.
+    pub async fn authored_by(&self, email: &str) -> Result<Vec<i64>> {
+        if email.is_empty() || self.head().await.is_none() {
+            return Ok(Vec::new());
+        }
+        let mut args = vec!["log", "--format=%ae%x1f%aE%x1f%at"];
+        args.extend(ends(true));
+        args.push("--");
+        let output = self.run(&args).await?;
+        let text = String::from_utf8_lossy(&output);
+        let at = |line: &str| -> Option<i64> {
+            let mut fields = line.split('\x1f');
+            let (own, mapped) = (fields.next()?, fields.next()?);
+            let at = fields.next()?.parse().ok()?;
+            let is_theirs = [own, mapped]
+                .iter()
+                .any(|one| one.eq_ignore_ascii_case(email));
+            is_theirs.then_some(at)
+        };
+        Ok(text.lines().filter_map(at).collect())
+    }
+
     /// Which of these commits belong to a revision.
     pub async fn holds(&self, revision: &str, commits: &[&str]) -> Result<BTreeSet<String>> {
         let mut wanted = vec![format!("^{revision}")];
