@@ -100,7 +100,8 @@ export interface Kit {
     onChange: (id: string) => void;
   }>;
   /** A list or form on the left and what is chosen on the right. */
-  Panes: ComponentType<{ left: ReactNode; right: ReactNode; rightKey?: string; rightLabel?: string }>;
+  /** `head` stands above both sides, so that it keeps its place whatever they show. */
+  Panes: ComponentType<{ head?: ReactNode; left: ReactNode; right: ReactNode; rightKey?: string; rightLabel?: string }>;
   /** One thing that needs the whole width. */
   Page: ComponentType<{ label: string; children: ReactNode }>;
   /** Brings the right side forward where only one side fits. */

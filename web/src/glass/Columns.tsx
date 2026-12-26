@@ -5,6 +5,8 @@ import { useFrame } from './frame';
 import { Ask } from './panes/Ask';
 
 interface ColumnsProps {
+  /** Above both sides. It keeps its place, whatever they show. */
+  head?: ReactNode;
   /** Lists and forms. */
   left: ReactNode;
   /** Floats at the bottom of the left side. */
@@ -18,12 +20,13 @@ interface ColumnsProps {
 }
 
 /** Left: talk or navigate. Right: look. Switching never moves the left side. */
-export function Columns({ left, dock, right, rightLabel, foot, rightKey }: ColumnsProps) {
+export function Columns({ head, left, dock, right, rightLabel, foot, rightKey }: ColumnsProps) {
   const { asking } = useFrame();
   // A page without a right side moves there while a conversation is open.
   const seen = right || (asking && left);
   return (
     <>
+      {head && !asking && <div className="over">{head}</div>}
       <main className="left on-white" id="main" role="tabpanel" aria-labelledby="view-title" tabIndex={-1}>
         {asking ? (
           <Ask />

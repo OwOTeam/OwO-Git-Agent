@@ -17,11 +17,11 @@ export function Releases({ head, ...hub }: SectionProps) {
   const { list, release, draft } = state;
   return (
     <Panes
+      head={head}
       rightKey={draft ? `+${draft.id}` : String(release?.id)}
       rightLabel={draft ? t('release.new') : release?.title}
       left={
         <>
-          {head}
           {hub.repository.can_write && (
             <div className={names.stack}>
               <div className={names.row}>

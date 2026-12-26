@@ -123,7 +123,7 @@
 .hub-head { display: flex; gap: var(--v-gap-small); align-items: center; width: 100%; min-width: 0; }
 .hub-head > :last-child { min-width: 0; }
 .hub-head { container-type: inline-size; }
-/* Five sections do not fit side by side in the column: three and two, not four and one. */
+/* On a phone they do not fit side by side: three and two, not four and one. */
 @container (max-width: 26rem) { .hub-head > :last-child > button { flex: 1 1 30%; } }
 .hub-counts { display: inline-flex; flex: none; gap: 6px; align-items: center; }
 .hub-counts a { display: inline-flex; gap: 5px; align-items: center; min-height: 26px; padding-inline: 10px; border: 1px solid var(--v-line); border-radius: 999px; background: var(--v-soft); color: var(--v-ink); font-size: var(--v-small); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; text-decoration: none; }

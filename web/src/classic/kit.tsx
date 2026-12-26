@@ -78,8 +78,9 @@ export const kit: Kit = {
       ))}
     </div>
   ),
-  Panes: ({ left, right, rightKey, rightLabel }) => (
-    <div className="split split--hub">
+  Panes: ({ head, left, right, rightKey, rightLabel }) => (
+    <div className={`split split--hub ${head ? 'split--headed' : ''}`}>
+      {head && <div className="split__head">{head}</div>}
       <div className="split__list">{left}</div>
       <section className="split__detail hub-detail" aria-label={rightLabel} key={rightKey}>
         {right}

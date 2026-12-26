@@ -25,8 +25,9 @@
 .hub-rows .commits__subject { display: flex; gap: var(--space-xs); align-items: center; }
 .hub-rows__name { flex: 1; min-width: 0; overflow: hidden; font-weight: var(--font-weight-semibold); text-overflow: ellipsis; }
 .hub-rows .badge { flex: none; }
-/* The sign of GitHub takes some room from the sections */
-.split__list .hub-head .seg button { padding-inline: 10px; }
+/* The sections keep the place they have on the first page, which has only one side */
+.split--headed { grid-template-rows: auto minmax(0, 1fr); }
+.split__head { grid-column: 1 / -1; min-width: 0; padding: var(--space-md) var(--page); border-bottom: 1px solid var(--color-border); }
 .split__list .wiki-bar .seg { flex-wrap: nowrap; }
 .split__list .wiki-bar .seg button { flex: 0 1 auto; min-width: 0; padding-inline: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* More about a repository, on the same ground as a menu */

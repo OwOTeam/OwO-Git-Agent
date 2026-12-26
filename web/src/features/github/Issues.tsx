@@ -11,20 +11,27 @@ import { ListHead, PagedList, Talk } from './parts';
 
 export function Issues({ head, ...hub }: SectionProps) {
   const { t, ago } = useI18n();
-  const { Button, Empty, Panes, Row, Tag, names, useShowRight } = useKit();
+  const { Button, Empty, Page, Panes, Row, Tag, names, useShowRight } = useKit();
   const showRight = useShowRight();
   const state = useIssues(hub);
   const { list, current } = state;
   if (!hub.repository.has_issues) {
-    return <Panes left={head} right={<Empty icon={CircleSlash} title={t('issue.off')} />} />;
+    return (
+      <Page label={t('hub.issues')}>
+        <div className="hub-home">
+          <div className="hub-home__head">{head}</div>
+          <Empty icon={CircleSlash} title={t('issue.off')} />
+        </div>
+      </Page>
+    );
   }
   return (
     <Panes
+      head={head}
       rightKey={state.writing ? '+' : String(current)}
       rightLabel={state.writing ? t('issue.new') : `#${current}`}
       left={
         <>
-          {head}
           <ListHead
             state={state.state}
             onState={state.setState}

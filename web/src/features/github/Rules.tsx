@@ -22,11 +22,11 @@ export function Rules({ head, ...hub }: SectionProps) {
   return (
     <>
       <Panes
+        head={head}
         rightKey={chosen}
         rightLabel={chosen}
         left={
           <>
-            {head}
             {state.searchable && (
               <input
                 className={names.input}

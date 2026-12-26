@@ -19,11 +19,11 @@ export function Runs({ head, ...hub }: SectionProps) {
   const { list, chosen } = state;
   return (
     <Panes
+      head={head}
       rightKey={String(chosen)}
       rightLabel={t('run.detail')}
       left={
         <>
-          {head}
           {state.canFilter && (
             <label className={names.check}>
               <input type="checkbox" checked={state.onlyHere} onChange={(event) => state.setOnlyHere(event.target.checked)} />

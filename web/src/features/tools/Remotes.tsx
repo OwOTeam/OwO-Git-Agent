@@ -39,7 +39,15 @@ export function Remotes({ project }: { project: Project }) {
   return (
     <>
       {remotes.data.map((remote) => (
-        <Card key={remote.name} title={remote.name}>
+        <Card
+          key={remote.name}
+          title={remote.name}
+          mark={
+            <Button icon={Trash2} kind="remove" onClick={() => void git.removeRemote(remote)}>
+              {t('remote.remove')}
+            </Button>
+          }
+        >
           <Address text={remote.url} label={t('hub.copy_address')} />
           {remote.push_url && (
             <p className={`${names.muted} break-anywhere`}>{t('remote.push_url', { url: remote.push_url })}</p>
@@ -53,9 +61,6 @@ export function Remotes({ project }: { project: Project }) {
             </Button>
             <Button icon={RefreshCw} busy={git.busy === 'prune'} onClick={() => void git.prune(remote)}>
               {t('remote.prune')}
-            </Button>
-            <Button icon={Trash2} kind="remove" onClick={() => void git.removeRemote(remote)}>
-              {t('remote.remove')}
             </Button>
             {gitHubPage(remote.url) && <GitHubLink href={gitHubPage(remote.url)!} label={t('hub.open_page')} />}
           </div>

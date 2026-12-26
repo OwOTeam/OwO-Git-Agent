@@ -17,11 +17,11 @@ export function Pulls({ head, ...hub }: SectionProps) {
   const { list, current } = state;
   return (
     <Panes
+      head={head}
       rightKey={state.writing ? '+' : String(current)}
       rightLabel={state.writing ? t('pull.new') : `#${current}`}
       left={
         <>
-          {head}
           <ListHead
             state={state.state}
             onState={state.setState}
