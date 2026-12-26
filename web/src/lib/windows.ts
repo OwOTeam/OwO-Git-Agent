@@ -61,5 +61,7 @@ const listen = (listener: () => void) => {
 export const windowIsOpen = () => open.length > 0;
 
 /** The window the user works in, or null if none is open. */
-export const topWindow = () => open.at(-1) ?? null;
-export const useTopWindow = () => useSyncExternalStore(listen, topWindow);
+export const useTopWindow = () => useSyncExternalStore(listen, () => open.at(-1) ?? null);
+
+/** The same at this very moment. A window that is just closing has left the page, but not the list yet. */
+export const windowInPage = () => open.findLast((one) => one.isConnected) ?? null;

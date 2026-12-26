@@ -1,4 +1,4 @@
-import { topWindow } from './windows';
+import { windowInPage } from './windows';
 
 /** Text that comes together with its place is often not read. */
 const FIRST = 120;
@@ -12,11 +12,14 @@ export function say(words: string): () => void {
   const place = document.createElement('p');
   place.className = 'visually-hidden sr';
   place.setAttribute('role', 'status');
-  // A window that closes at this very moment is gone by then.
-  const enter = setTimeout(() => (topWindow() ?? document.body).append(place));
-  const speak = setTimeout(() => (place.textContent = words), FIRST);
+  const enter = () => (windowInPage() ?? document.body).append(place);
+  enter();
+  const speak = setTimeout(() => {
+    // The window has closed in the meantime, and has taken it along.
+    if (!place.isConnected) enter();
+    place.textContent = words;
+  }, FIRST);
   return () => {
-    clearTimeout(enter);
     clearTimeout(speak);
     place.remove();
   };

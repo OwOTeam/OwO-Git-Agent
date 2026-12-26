@@ -133,7 +133,9 @@ test('whoever is signed in gives the star in the window, and is not asked with o
   await page.getByRole('button', { name: 'Unstage all' }).click();
   await expect(asking(page).getByRole('button', { name: 'I already have' })).toHaveCount(0);
   await asking(page).getByRole('button', { name: 'Star on GitHub' }).click();
-  await expect(page.getByText('Starred. Thank you for your support!')).toBeVisible();
+  // The owl says it, and a sentence for those who cannot see it. The window that closes must not take it along.
+  await expect(page.locator('.thanks-words')).toContainText('You are star number 128');
+  await expect(page.getByRole('status').filter({ hasText: 'Starred. Thank you for your support! You are star number 128' })).toHaveCount(1);
   await expect(asking(page)).toHaveCount(0);
   expect(outside.hub.starred).toBe(true);
 
