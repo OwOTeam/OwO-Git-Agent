@@ -14,7 +14,6 @@ use std::time::Duration;
 use common::TestRepo;
 use owo_git_domain::board::Stage;
 use owo_git_domain::board::lookup::Shown;
-use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::model::Settings;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{BoardView, TaskWish, Workspace};
@@ -117,8 +116,10 @@ async fn a_task_that_is_written_meanwhile_keeps_its_card() {
             stage: Stage::Doing,
             cards: vec![paging],
             merge: Vec::new(),
-            seen: Some(0),
+            seen: None,
         };
+        let seen = Some(workspace.plan_tasks(&id, &wish).await.unwrap().seen);
+        let wish = TaskWish { seen, ..wish };
         workspace.write_tasks(&id, &wish).await.unwrap();
     });
     it.finish(scan, write).await;
@@ -138,15 +139,16 @@ async fn a_task_that_is_written_meanwhile_keeps_its_card() {
 #[tokio::test(flavor = "multi_thread")]
 async fn labels_that_are_written_meanwhile_leave_the_card_alone() {
     let it = fixture().await;
-    let export = card(&it.scan().await, "Export").card.id.clone();
-    it.workspace.weigh_card(&it.id, &export, Some(2)).unwrap();
+    let board = it.scan().await;
+    let export = card(&board, "Export");
+    let line = export.line.clone().unwrap();
+    it.workspace.weigh_card(&it.id, export, Some(2)).unwrap();
 
     let scan = it.half_a_scan().await;
     let (workspace, id) = (it.workspace.clone(), it.id.clone());
     let write = tokio::spawn(async move {
         let labels = ["web".to_owned()];
-        let export = CardRef::new(&export, Some(0));
-        let written = workspace.write_labels(&id, export, &labels, "- [ ] [api] Export");
+        let written = workspace.write_labels(&id, &line, &labels);
         written.await.unwrap();
     });
     it.finish(scan, write).await;
@@ -163,7 +165,7 @@ async fn labels_that_are_written_meanwhile_leave_the_card_alone() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_further_folder_has_the_board_of_its_project() {
     let it = fixture().await;
-    let export = card(&it.scan().await, "Export").card.id.clone();
+    let line = card(&it.scan().await, "Export").line.clone().unwrap();
     let folder = it.home.path().join("beside");
     let folder = folder.to_str().unwrap();
     it.repo
@@ -176,8 +178,7 @@ async fn a_further_folder_has_the_board_of_its_project() {
     let (workspace, id) = (it.workspace.clone(), beside.clone());
     let write = tokio::spawn(async move {
         let labels = ["web".to_owned()];
-        let export = CardRef::new(&export, Some(0));
-        let written = workspace.write_labels(&id, export, &labels, "- [ ] [api] Export");
+        let written = workspace.write_labels(&id, &line, &labels);
         written.await.unwrap();
     });
     it.finish(scan, write).await;

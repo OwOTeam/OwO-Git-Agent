@@ -1,17 +1,16 @@
 import { useMemo } from 'react';
-import { ApiError } from '../api/client';
-import type { Board, Card, LabelChange, Project, Weight } from '../api/types';
+import type { Board, Card, LabelChange, Weight } from '../api/types';
 import { useI18n } from '../i18n';
 import { MOST_LABELS, readCardLabel, sameLabel, sameLabels } from '../lib/cardLabels';
-import { announce } from '../lib/changed';
 import { cardNow } from '../lib/numbering';
 import type { Changes } from './boardOrder';
+import type { useCardLines } from './cardLines';
 import { useShell } from './shell';
 
 /** Labels and importance that the user gives a card. The next reading keeps them. */
-export function useCardMarks(project: Project, { cards, board, change, undo }: Changes) {
+export function useCardMarks({ cards, board, change, undo, refused }: Changes, lines: ReturnType<typeof useCardLines>) {
   const { t } = useI18n();
-  const { ask, fail, notify } = useShell();
+  const { ask, notify } = useShell();
   /** What the project uses, the most common first. */
   const known = useMemo(() => {
     const names = new Map<string, { name: string; count: number }>();
@@ -22,9 +21,6 @@ export function useCardMarks(project: Project, { cards, board, change, undo }: C
     }
     return [...names.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).map(({ name }) => name);
   }, [board]);
-
-  const put = (card: Card, labels: string[], line: string | null) => cards.put(card, '/labels', { labels, line });
-  const preview = (card: Card, labels: string[]) => cards.post<LabelChange>(card, '/labels/preview', { labels });
 
   /** A word such as "later" stands for a column. The program knows them all, so its answer says which labels stayed. */
   const told = (found: Board, card: Card, labels: string[]) => {
@@ -42,24 +38,23 @@ export function useCardMarks(project: Project, { cards, board, change, undo }: C
   /** For a card from a file, the user sees what would change there and can keep the file as it is. */
   const label = async (card: Card, labels: string[]): Promise<boolean> => {
     if (sameLabels(labels, card.labels)) return true;
-    const onBoard = () => change('labels', async () => told(await put(card, labels, null), card, labels));
-    if (!card.file) return onBoard();
+    const onBoard = () => change('labels', async () => told(await cards.put(card, '/labels', { labels }), card, labels));
+    // A plan without a heading has no line for them.
+    if (!card.line) return onBoard();
     let plan: LabelChange;
     try {
-      plan = await preview(card, labels);
+      plan = await lines.preview(card.line, labels);
     } catch (error) {
-      // A plan without a heading has no line for them, or somebody took the line away.
-      if (error instanceof ApiError && error.code === 'file_changed') return onBoard();
-      fail(error);
+      await refused(error);
       return false;
     }
-    if (plan.old === plan.new) return onBoard();
-    const { path: file, line } = plan;
+    if (plan.line.text === plan.new) return onBoard();
+    const { path: file, line } = plan.line;
     const answer = await ask({
       title: t('board.labels_title'),
       lines: [t('board.labels_text', { file, line })],
       groups: [
-        { title: t('board.labels_now'), items: [plan.old.trim()] },
+        { title: t('board.labels_now'), items: [plan.line.text.trim()] },
         { title: t('board.labels_then'), items: [plan.new.trim()] },
       ],
       options: ['file', 'board'].map((id) => ({
@@ -71,18 +66,15 @@ export function useCardMarks(project: Project, { cards, board, change, undo }: C
     });
     if (!answer) return false;
     if (answer.option === 'board') return onBoard();
-    // The words of the line name the card, so it has another id then. "Undo" means the same one.
-    let now = card;
-    const write = async (next: string[], old: string) => {
-      const found = await put(now, next, old);
-      now = cardNow(found, now) ?? now;
-      // The file is changed, which the other views show.
-      announce(project.id);
-      return found;
+    // The line that the question showed.
+    let now = plan.line;
+    const write = async (next: string[]) => {
+      const written = await lines.label(now, next);
+      now = written.line;
+      return written.board;
     };
-    if (!(await change('labels', async () => told(await write(labels, plan.old), card, labels)))) return false;
-    const back = async () => write(card.labels, (await preview(now, card.labels)).old);
-    notify({ tone: 'ok', title: t('board.labels_written', { file, line }), action: undo(back) });
+    if (!(await change('labels', async () => told(await write(labels), card, labels)))) return false;
+    notify({ tone: 'ok', title: t('board.labels_written', { file, line }), action: undo(() => write(card.labels)) });
     return true;
   };
 

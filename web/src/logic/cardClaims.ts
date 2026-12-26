@@ -35,7 +35,8 @@ export function useCardClaims(project: Project, { cards, board, change, undo }: 
     return true;
   };
   return {
-    opened,
+    /** Nothing is typed there, so its window closes when the card is gone. */
+    opened: opened.lost ? null : opened,
     open: opened.hold,
     give: (card: Card, talk: KnownTalk) => set(card, { ...talk, task: null }, true),
     takeBack: (card: Card, worker: CardWorker) => set(card, worker, false),

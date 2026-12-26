@@ -96,6 +96,7 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> (Finding, String) {
             .map(|talk| source(talk, &talk.updated_at, talk.opening()))
             .collect(),
         file: None,
+        seen: None,
         unsorted: false,
         finished: Vec::new(),
         at: latest.updated_at.clone(),

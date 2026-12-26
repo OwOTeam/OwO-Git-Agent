@@ -194,15 +194,6 @@ pub(super) fn id_now(board: &Board, card: &CardRef) -> Result<String> {
     id.ok_or_else(|| EngineError::new("file_changed", path_of(board, &card.id)))
 }
 
-/// The same for what writes into a file of the project. Whoever does not say
-/// which board they have seen could mean another line.
-pub(super) fn id_in_file(board: &Board, card: &CardRef) -> Result<String> {
-    match card.seen {
-        Some(_) => id_now(board, card),
-        None => Err(EngineError::new("file_changed", path_of(board, &card.id))),
-    }
-}
-
 fn path_of(board: &Board, id: &str) -> String {
     let file = board.card(id).and_then(|card| card.file.as_ref());
     file.map(|file| file.path.clone()).unwrap_or_default()

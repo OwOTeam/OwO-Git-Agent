@@ -92,7 +92,7 @@ pub use lamps::ProjectLamp;
 pub use leaks::{Alarm, LeakView, Leaked, LeaksView, PlaceView, Progress};
 pub use lists::{TaskPlan, TaskWish, WrittenTasks};
 pub use logo::{Picture, ProjectLogo};
-pub use papers::LabelChange;
+pub use papers::{LabelChange, WrittenLine};
 pub use people::CommitCount;
 pub use plans::{PlanChange, PlanView};
 pub use providers::{ProviderChange, ProviderView};

@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use super::claim::Worker;
 use super::likeness::{Likeness, Parts, parts};
+use super::lines::SeenLine;
 use super::wording::REACHED;
 use super::{Agent, Board, Card, Entry, Stage, Talk, shorten};
 
@@ -29,6 +30,8 @@ pub struct Shown {
     pub card: Card,
     /// The number of the board on which it has this id, see `numbering.rs`.
     pub numbering: u64,
+    /// The line of a file that it stands for. For a plan, that is its heading.
+    pub line: Option<SeenLine>,
     pub alike: Option<Alike>,
     /// Something happened after it was put into the archive.
     pub news: bool,
@@ -96,6 +99,7 @@ impl Board {
             weight: card.weight(),
             own_weight: card.more.weight,
             numbering: self.more.numbering.number,
+            line: card.more.seen.clone(),
             renamed: card.is_renamed(),
             advice: advice(card),
             workers: self.workers(card),

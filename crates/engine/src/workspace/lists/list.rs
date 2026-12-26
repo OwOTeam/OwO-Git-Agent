@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use owo_git_domain::board::insertion::{Insertion, insertion};
+use owo_git_domain::board::lines::stamp;
 use owo_git_domain::board::shelf::{Candidate, candidates};
 use owo_git_domain::board::writing::{HEADING, Task, known, moved, written};
 use owo_git_domain::board::{Finding, paper};
@@ -54,6 +55,14 @@ impl List {
             text,
             findings,
         })
+    }
+
+    /// Empty if there is no such file yet.
+    pub(super) fn stamp(&self) -> String {
+        match self.place.exists {
+            true => stamp(&self.text),
+            false => String::new(),
+        }
     }
 
     /// What is new, and what the list has already.

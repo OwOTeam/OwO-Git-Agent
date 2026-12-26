@@ -160,7 +160,7 @@ for (const { language, scheme, width } of LOOKS) {
     const base = `/projects/${projects[0].id}/board`;
     const { cards } = await call(page, 'POST', `${base}/scan`, {});
     const { id } = cards.find(({ title }: { title: string }) => title === 'Sort the customers');
-    await call(page, 'PUT', `${base}/cards/${id}/labels`, { labels: ['!customers', 'lists'], line: null });
+    await call(page, 'PUT', `${base}/cards/${id}/labels`, { labels: ['!customers', 'lists'] });
     await page.evaluate((project) => localStorage.setItem(`owo-board-part:${project}`, 'talks'), projects[0].id);
     await speak(page, language);
     await page.setViewportSize({ width, height: 900 });

@@ -71,6 +71,7 @@ pub(super) fn leftovers(talks: &[Talk], context: &Context) -> Findings {
             at: candidate.source.at.clone(),
             sources: vec![candidate.source],
             file: None,
+            seen: None,
             unsorted: false,
             finished: Vec::new(),
         })

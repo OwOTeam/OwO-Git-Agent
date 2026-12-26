@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import type { Board, Card, CardSource, Hit, Project, Stage, Weight } from '../api/types';
 import { useI18n } from '../i18n';
 import { sameLabels } from '../lib/cardLabels';
-import { announce, useTalksChanged } from '../lib/changed';
+import { useTalksChanged } from '../lib/changed';
 import type { Beside } from '../lib/dropPlace';
 import { cardNow } from '../lib/numbering';
 import { placeOf, refusalOf, STAGES, type Place } from '../lib/places';
@@ -12,6 +12,7 @@ import { useFinder } from './boardFinder';
 import { useBoardOrder } from './boardOrder';
 import { useBoardTrash } from './boardTrash';
 import { useCardClaims } from './cardClaims';
+import { useCardLines } from './cardLines';
 import { useCardMarks } from './cardMarks';
 import { useCardNames } from './cardNames';
 import { cardRequests, onRefusal, useHeldCard } from './cardRequests';
@@ -68,7 +69,8 @@ export function useBoard(project: Project) {
     setLatest(found);
   };
   const read = (above?: boolean) => api.post<Board>(`${base}/scan`, { above: above ?? null, files: null });
-  const settle = (action: () => Promise<Board>) => action().then(follow, onRefusal(() => read().then(follow)));
+  const outdated = onRefusal(() => read().then(follow));
+  const settle = (action: () => Promise<Board>) => action().then(follow, outdated);
   const change = (name: string, action: () => Promise<Board>) => run(name, () => settle(action));
   const scan = (above?: boolean) => change('scan', () => read(above));
   const { unknown, undecided } = sources;
@@ -134,7 +136,8 @@ export function useBoard(project: Project) {
     const cards = board?.cards ?? NONE;
     return found ? cards.filter((card) => found.has(card.id)) : cards;
   }, [board, found]);
-  const changes = { base, cards, board: board ?? null, change, undo };
+  const refused = (error: unknown) => outdated(error).catch((reason: unknown) => void fail(reason));
+  const changes = { base, cards, board: board ?? null, change, undo, refused };
   const order = useBoardOrder(project, changes, matching);
   const { shown } = order;
   /** One place up or down with the keyboard. A folded column opens before the card would leave its visible part. */
@@ -144,7 +147,9 @@ export function useBoard(project: Project) {
     if (last >= FIRST_CARDS && !all.includes(card.stage)) setAll([...all, card.stage]);
     return order.step(card, by);
   };
-  const marks = useCardMarks(project, changes);
+  const lines = useCardLines(project, changes);
+  const { tick } = lines;
+  const marks = useCardMarks(changes, lines);
   const names = useCardNames(changes);
   const claims = useCardClaims(project, changes);
   const talk = useOpenTalk(project);
@@ -158,25 +163,6 @@ export function useBoard(project: Project) {
     if (!title) return;
     const note = () => change('add', () => api.post(`${base}/cards`, { title, note: '', stage: target }));
     if (await (storing.inFile ? storing.add() : note())) setTyped('');
-  };
-  /** Changes one box in a file of the project. The card follows the file. */
-  const tick = async (card: Card, ticked: boolean) => {
-    let now = card;
-    const send = (value: boolean) => cards.put(now, '/tick', { ticked: value });
-    const finish = (found: Board) => {
-      // The file is changed now, which the other views show.
-      announce(project.id);
-      // Its line can have got another mark meanwhile. "Undo" means the same line.
-      now = cardNow(found, now) ?? now;
-      return found;
-    };
-    if (!(await change('tick', () => send(ticked).then(finish)))) return false;
-    notify({
-      tone: 'ok',
-      title: t('board.ticked', { file: card.file!.path }),
-      action: undo(() => send(!ticked).then(finish)),
-    });
-    return true;
   };
   const save = async (card: Card, words: Words) => {
     if (words.stage === 'done' && card.stage !== 'done' && hasOpenBox(card)) {
@@ -311,9 +297,11 @@ export function useBoard(project: Project) {
     card: opened.card,
     /** Which window it is, whatever happens to the id of its card. */
     cardKey: opened.key,
+    lost: opened.lost,
     open,
     marking: marked.card,
     markingKey: marked.key,
+    markingLost: marked.lost,
     mark: marked.hold,
     marks,
     order: { ...order, step },
@@ -346,7 +334,8 @@ export function useBoard(project: Project) {
       const picked = held.current?.id === id ? held.current : board?.cards.find((item) => item.id === id);
       release();
       const card = picked && cardNow(board, picked);
-      if (!card || refusalOf(card, place)) return;
+      if (!card) return void notify({ tone: 'info', title: t('board.move_lost') });
+      if (refusalOf(card, place)) return;
       if (placeOf(card) !== place && !(await save(card, { ...card, stage: place }))) return;
       const { stage, unsorted } = cardNow(current.current, card) ?? card;
       // Both ids are from the board on which the user let go.
@@ -376,7 +365,7 @@ export function useCard(card: Card, state: BoardState) {
     draft,
     // The label that is being typed is taken when the field is left, together with the click on "Save".
     change: (part: Partial<Draft>) => setDraft((before) => ({ ...before, ...part })),
-    valid: draft.title.trim() !== '',
+    valid: draft.title.trim() !== '' && !state.lost,
     save: async () => {
       if (await state.saveAll(card, draft)) close();
     },

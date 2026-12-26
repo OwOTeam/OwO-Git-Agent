@@ -71,6 +71,7 @@ fn together(path: String, ticks: Vec<Finding>) -> Finding {
         weight: 0,
         open_steps: Vec::new(),
         sources: Vec::new(),
+        seen: None,
         unsorted: false,
         at: newest.cloned().unwrap_or_default(),
         file: Some(Paper {

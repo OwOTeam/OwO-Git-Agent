@@ -11,6 +11,7 @@ import { LabelField, WeightField } from '../../features/board/CardMarks';
 import { CardWorkers, hasWorkers } from '../../features/board/CardWorkers';
 import { SeeWork } from '../../features/board/SeeWork';
 import { Finished } from '../../features/board/Finished';
+import { LostCard } from '../../features/board/LostCard';
 import { Btn, Field } from '../kit';
 import { Window } from '../Window';
 
@@ -55,6 +56,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
           void save();
         }}
       >
+        <LostCard why={state.lost} />
         <div className="card stack">
           {!card.finished.length && (
             <Field label={t('board.card_title')}>

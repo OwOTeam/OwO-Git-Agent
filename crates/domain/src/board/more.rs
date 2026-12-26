@@ -9,6 +9,7 @@ use super::Entry;
 use super::away::Away;
 use super::claim::{Claim, Known};
 use super::labels::LabelEdit;
+use super::lines::SeenLine;
 use super::numbering::Numbering;
 use super::order::{Rule, Suggestion};
 use super::trash::Trashed;
@@ -31,6 +32,9 @@ pub struct CardMore {
     /// How important the marks say it is, apart from the labels.
     #[serde(skip_serializing_if = "is_default")]
     pub marked: u8,
+    /// Its line at the last scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seen: Option<SeenLine>,
     /// How important the user says it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub weight: Option<u8>,

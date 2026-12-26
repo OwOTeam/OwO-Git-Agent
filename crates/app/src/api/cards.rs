@@ -5,7 +5,7 @@ use axum::extract::{Path, State};
 use axum::routing::{post, put};
 use owo_git_domain::board::Stage;
 use owo_git_domain::board::order::Beside;
-use owo_git_engine::workspace::{BoardView, ClaimWish, LabelChange};
+use owo_git_engine::workspace::{BoardView, ClaimWish};
 use serde::Deserialize;
 
 use super::numbering::OneCard;
@@ -19,12 +19,7 @@ pub fn routes() -> Router<App> {
             put(change).delete(remove),
         )
         .route("/projects/{id}/board/cards/{card}/restore", post(restore))
-        .route("/projects/{id}/board/cards/{card}/tick", put(tick))
         .route("/projects/{id}/board/cards/{card}/labels", put(label))
-        .route(
-            "/projects/{id}/board/cards/{card}/labels/preview",
-            post(preview),
-        )
         .route("/projects/{id}/board/cards/{card}/weight", put(weigh))
         .route("/projects/{id}/board/cards/{card}/place", put(place))
         .route("/projects/{id}/board/cards/{card}/claim", put(claim))
@@ -86,57 +81,17 @@ async fn restore(State(app): State<App>, OneCard(id, card): OneCard) -> Reply<Bo
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Tick {
-    ticked: bool,
-}
-
-/// Changes one box in a file of the project.
-async fn tick(
-    State(app): State<App>,
-    OneCard(id, card): OneCard,
-    Json(body): Json<Tick>,
-) -> Reply<BoardView> {
-    reply(app.workspace.tick_card(&id, card, body.ticked).await?)
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Labels {
     labels: Vec<String>,
 }
 
-/// What would change in the file of a card.
-async fn preview(
-    State(app): State<App>,
-    OneCard(id, card): OneCard,
-    Json(body): Json<Labels>,
-) -> Reply<LabelChange> {
-    let change = app.workspace.labels_in_file(&id, card, &body.labels);
-    reply(change.await?)
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Label {
-    labels: Vec<String>,
-    /// The line in the file as the user has seen it. With it, the labels are
-    /// written there. Without it, only the board knows them.
-    line: Option<String>,
-}
-
+/// Labels that only the board knows. `lines.rs` writes them into the file.
 async fn label(
     State(app): State<App>,
     OneCard(id, card): OneCard,
-    Json(body): Json<Label>,
+    Json(body): Json<Labels>,
 ) -> Reply<BoardView> {
-    let workspace = &app.workspace;
-    reply(match body.line {
-        Some(line) => {
-            let written = workspace.write_labels(&id, card, &body.labels, &line);
-            written.await?
-        }
-        None => workspace.label_card(&id, card, &body.labels)?,
-    })
+    reply(app.workspace.label_card(&id, card, &body.labels)?)
 }
 
 #[derive(Deserialize)]

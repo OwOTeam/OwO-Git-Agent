@@ -8,7 +8,6 @@ use common::TestRepo;
 use common::server::{FakeServer, chat_reply};
 use owo_git_domain::board::Stage;
 use owo_git_domain::board::lookup::Shown;
-use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::board::order::{Beside, Rule};
 use owo_git_domain::model::{Language, Settings};
 use owo_git_engine::store::Home;
@@ -170,15 +169,16 @@ async fn labels_are_written_into_the_line_the_user_has_seen() {
         .unwrap();
 
     let labels = list(&["api", "!docs"]);
-    let change = workspace.labels_in_file(&it.id, export, &labels);
-    let change = change.await.unwrap();
-    assert_eq!((&change.path[..], change.line), ("TODO.md", 3));
-    assert_eq!(change.old, "- [ ] [next-api] Export");
+    let line = export.line.as_ref().unwrap();
+    let change = workspace.plan_labels(&it.id, line, &labels).await;
+    let change = change.unwrap();
+    assert_eq!((&change.line.path[..], change.line.line), ("TODO.md", 3));
+    assert_eq!(change.line.text, "- [ ] [next-api] Export");
     assert_eq!(change.new, "- [ ] [next-api-!docs] Export");
     assert_eq!(it.text(), LIST);
 
-    let written = workspace.write_labels(&it.id, export, &labels, &change.old);
-    let board = written.await.unwrap();
+    let written = workspace.write_labels(&it.id, line, &labels).await;
+    let board = written.unwrap().board;
     assert_eq!(it.text(), LIST.replace("next-api", "next-api-!docs"));
     // It is still the same card for the user: importance and place stay.
     let shown = card(&board, "Export");
@@ -187,15 +187,12 @@ async fn labels_are_written_into_the_line_the_user_has_seen() {
     assert_eq!(titles(&board)[0], "Export");
     assert_eq!(board.cards.len(), 3);
 
-    // Somebody else changed the line meanwhile.
-    let old = "- [ ] [next] Export";
-    let refused = workspace.write_labels(&it.id, shown, &labels, old).await;
+    // The line is another one since then.
+    let refused = workspace.write_labels(&it.id, line, &labels).await;
     assert_eq!(refused.unwrap_err().code, "file_changed");
     // A card by hand has no line.
     let noted = workspace.add_card(&it.id, "By hand", "", Stage::Idea);
-    let noted = card(&noted.unwrap(), "By hand").card.id.clone();
-    let refused = workspace.labels_in_file(&it.id, &noted, &labels).await;
-    assert_eq!(refused.unwrap_err().code, "bad_request");
+    assert_eq!(card(&noted.unwrap(), "By hand").line, None);
 }
 
 #[tokio::test]
@@ -209,25 +206,20 @@ async fn lines_with_the_same_words_keep_their_own_cards() {
     let line = |board: &BoardView, line: usize| {
         let mut all = board.cards.iter();
         let shown = all.find(|one| one.card.file.as_ref().unwrap().line == Some(line));
-        let shown = shown.unwrap();
-        (
-            shown.card.id.clone(),
-            shown.own_weight,
-            shown.card.labels.clone(),
-        )
+        shown.unwrap().clone()
     };
     for (at, weight) in [(1, 1), (2, 2), (3, 3)] {
-        let id = line(&board, at).0;
-        it.workspace.weigh_card(&it.id, &id, Some(weight)).unwrap();
+        let card = line(&board, at);
+        let weigh = it.workspace.weigh_card(&it.id, &card, Some(weight));
+        weigh.unwrap();
     }
     // The first becomes the same as the third, and the second is alone now.
-    let (id, web) = (line(&board, 1).0, list(&["web"]));
-    let written =
-        it.workspace
-            .write_labels(&it.id, CardRef::new(&id, Some(0)), &web, "- [ ] [api] Test");
-    let board = written.await.unwrap();
+    let (first, web) = (line(&board, 1).line.unwrap(), list(&["web"]));
+    let written = it.workspace.write_labels(&it.id, &first, &web).await;
+    let board = written.unwrap().board;
     assert_eq!(board.cards.len(), 3);
-    let now = [1, 2, 3].map(|at| (line(&board, at).1, line(&board, at).2));
+    let now = [1, 2, 3].map(|at| line(&board, at));
+    let now = now.map(|shown| (shown.own_weight, shown.card.labels));
     let expected = [(1, "web"), (2, "api"), (3, "web")];
     assert_eq!(
         now,

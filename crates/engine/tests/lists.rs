@@ -7,10 +7,12 @@ use std::collections::BTreeMap;
 
 use common::TestRepo;
 use owo_git_domain::board::{Origin, Stage};
-use owo_git_domain::leaks::Reach;
 use owo_git_domain::model::Settings;
+use owo_git_engine::EngineError;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Before, BoardView, Plan, TaskPlan, TaskWish, Workspace};
+use owo_git_engine::workspace::{
+    Before, BoardView, Plan, TaskPlan, TaskWish, Workspace, WrittenTasks,
+};
 use tempfile::TempDir;
 
 struct Fixture {
@@ -54,7 +56,7 @@ fn typed(path: &str, title: &str, stage: Stage) -> TaskWish {
         stage,
         cards: Vec::new(),
         merge: Vec::new(),
-        seen: Some(0),
+        seen: None,
     }
 }
 
@@ -66,7 +68,7 @@ fn moved(path: &str, cards: &[&str], merge: &[&str]) -> TaskWish {
         stage: Stage::Idea,
         cards: list(cards),
         merge: list(merge),
-        seen: Some(0),
+        seen: None,
     }
 }
 
@@ -78,6 +80,16 @@ impl Fixture {
 
     async fn plan(&self, wish: &TaskWish) -> TaskPlan {
         self.workspace.plan_tasks(&self.id, wish).await.unwrap()
+    }
+
+    /// As the page does it, with the file that the user has seen.
+    async fn write(&self, wish: &TaskWish) -> Result<WrittenTasks, EngineError> {
+        let seen = Some(self.plan(wish).await.seen);
+        let wish = TaskWish {
+            seen,
+            ..wish.clone()
+        };
+        self.workspace.write_tasks(&self.id, &wish).await
     }
 
     /// Notes a card that only this program has, and gives its id.
@@ -128,7 +140,7 @@ async fn a_new_task_is_only_in_the_file() {
     // Looking at it changes nothing.
     assert_eq!(it.read("docs/TODO.md"), LIST);
 
-    let done = it.workspace.write_tasks(&it.id, &wish).await.unwrap();
+    let done = it.write(&wish).await.unwrap();
     let after = LIST.replace("- [x] Sort", "- [ ] [!api] Import\r\n- [x] Sort");
     assert_eq!(it.read("docs/TODO.md"), after);
     let id = id_of(&done.board, "Import");
@@ -141,7 +153,7 @@ async fn a_new_task_is_only_in_the_file() {
         assert_eq!(import, [("Import", Stage::Doing, FILE)]);
     }
     // The own file of the program has no copy that could say something else.
-    let again = it.workspace.write_tasks(&it.id, &wish).await.unwrap_err();
+    let again = it.write(&wish).await.unwrap_err();
     assert_eq!(
         (again.code, again.detail.as_str()),
         ("task_known", "Import")
@@ -168,7 +180,7 @@ async fn cards_move_with_everything_the_user_decided() {
         .unwrap();
 
     let wish = moved("TODO.md", &[&one, &two], &[]);
-    let done = it.workspace.write_tasks(&it.id, &wish).await.unwrap();
+    let done = it.write(&wish).await.unwrap();
     assert_eq!(
         it.read("TODO.md"),
         "- [ ] First\n- [ ] [api] **Import**: From two places\n- [x] Clean up\n"
@@ -186,7 +198,7 @@ async fn cards_move_with_everything_the_user_decided() {
         assert_eq!((import.weight(), &import.note[..]), (3, "From two places"));
         assert_eq!(import.labels, ["api"]);
     }
-    let gone = it.workspace.write_tasks(&it.id, &wish).await.unwrap_err();
+    let gone = it.write(&wish).await.unwrap_err();
     assert_eq!(gone.code, "unknown_card");
 }
 
@@ -199,10 +211,10 @@ async fn the_same_task_is_not_written_twice() {
     assert!(plan.lines.is_empty());
     assert_eq!((plan.same[0].line, plan.same[0].loses_note), (1, true));
     let wish = moved("TODO.md", &[&card], &[]);
-    let refused = it.workspace.write_tasks(&it.id, &wish).await.unwrap_err();
+    let refused = it.write(&wish).await.unwrap_err();
     assert_eq!(refused.code, "task_known");
     let wish = moved("TODO.md", &[&card], &[&card]);
-    let board = it.workspace.write_tasks(&it.id, &wish).await.unwrap().board;
+    let board = it.write(&wish).await.unwrap().board;
     assert_eq!(it.read("TODO.md"), "- [ ] **Export**: as PDF\n");
     assert_eq!(cards(&board), [("Export", Stage::Review, FILE)]);
 }
@@ -226,7 +238,7 @@ async fn nothing_is_there_twice_if_the_board_cannot_be_saved() {
         };
         allow(0o500);
         let wish = moved(path, &[&card], &[]);
-        let failed = it.workspace.write_tasks(&it.id, &wish).await;
+        let failed = it.write(&wish).await;
         allow(0o700);
         // Root may write everywhere, and then there is nothing to see.
         let Err(_) = failed else { return };
@@ -247,7 +259,7 @@ async fn a_list_that_is_full_stays_as_it_is() {
     let it = fixture(&[("TODO.md", &full)]).await;
     let card = it.note("Import", "", Stage::Idea);
     let wish = moved("TODO.md", &[&card], &[]);
-    let refused = it.workspace.write_tasks(&it.id, &wish).await.unwrap_err();
+    let refused = it.write(&wish).await.unwrap_err();
     assert_eq!(refused.code, "list_full");
     assert_eq!(it.read("TODO.md"), full);
     assert!(it.scan().await.cards.iter().any(|one| one.card.id == card));
@@ -266,10 +278,10 @@ async fn a_project_without_a_list_gets_one() {
     // The boxes of a plan are steps, so a task has no place there.
     assert_eq!(places, [("TODO.md", false), ("docs/TODO.md", false)]);
     assert_eq!(plan.lines, ["# TODO", "", "- [ ] Import"]);
-    let refused = it.workspace.write_tasks(&it.id, &wish).await.unwrap_err();
+    let refused = it.write(&wish).await.unwrap_err();
     assert_eq!(refused.code, "bad_request");
     wish.path = Some("docs/TODO.md".to_owned());
-    let board = it.workspace.write_tasks(&it.id, &wish).await.unwrap().board;
+    let board = it.write(&wish).await.unwrap().board;
     assert_eq!(it.read("docs/TODO.md"), "# TODO\n\n- [ ] Import\n");
     assert!(cards(&board).contains(&("Import", Stage::Planned, FILE)));
     assert!(it.commit("docs/TODO.md", &[]).await.is_ok());
@@ -284,7 +296,7 @@ async fn an_ignored_list_is_read_once_the_user_chose_it() {
     let plan = it.plan(&wish).await;
     assert!(plan.places[0].exists && !plan.places[0].used);
     assert_eq!(serde_json::to_value(plan.hinder).unwrap(), "ignored");
-    it.workspace.write_tasks(&it.id, &wish).await.unwrap();
+    it.write(&wish).await.unwrap();
     assert_eq!(it.scan().await.cards.len(), 2);
     assert!(it.commit("TODO.md", &[]).await.is_err());
     // Not through a path that leads out of the project.
@@ -304,7 +316,7 @@ async fn a_commit_has_this_file_and_nothing_else() {
     // What else would go along is shown before.
     let plan = it.plan(&wish).await;
     assert_eq!((plan.pending.len(), plan.pending[0].hunks.len()), (1, 1));
-    it.workspace.write_tasks(&it.id, &wish).await.unwrap();
+    it.write(&wish).await.unwrap();
 
     let plan = Plan::CommitFile {
         path: "TODO.md".to_owned(),
@@ -340,7 +352,7 @@ async fn what_is_written_stays_if_it_cannot_be_committed() {
     let token = format!("ghp_{}", "q7Rt2mZx9KpLw4VbN8sYc3HdF6gJ5TkP1aQe");
     let title = format!("Replace {token}");
     let wish = typed("TODO.md", &title, Stage::Planned);
-    it.workspace.write_tasks(&it.id, &wish).await.unwrap();
+    it.write(&wish).await.unwrap();
     assert_eq!(it.commit("TODO.md", &[]).await, Err("secrets_found"));
     assert!(it.read("TODO.md").contains(&token));
     // It can be tried again after the user has looked at it.
@@ -367,31 +379,20 @@ async fn a_task_on_another_branch_is_not_lost() {
     let it = fixture(&[("TODO.md", "- [ ] First\n")]).await;
     it.repo.git(&["switch", "-q", "-c", "work"]);
     let wish = typed("TODO.md", "Import", Stage::Review);
-    it.workspace.write_tasks(&it.id, &wish).await.unwrap();
+    it.write(&wish).await.unwrap();
     it.commit("TODO.md", &[]).await.unwrap();
     it.repo.git(&["switch", "-q", "main"]);
     let board = it.scan().await;
     assert_eq!(cards(&board), [("First", Stage::Planned, FILE)]);
-    let away: Vec<_> = board
-        .away
-        .iter()
-        .map(|one| (&one.branch[..], &one.path[..], one.count))
-        .collect();
-    assert_eq!(away, [("work", "TODO.md", 1)]);
+    let away = &board.away[0];
+    assert_eq!((&away.path[..], away.count), ("TODO.md", 1));
     // Only where it is, not what it says.
-    let kept = std::fs::read_to_string(board.kept_in.replace(".json", ".more.json")).unwrap();
-    assert!(kept.contains("work") && !kept.contains("Import"));
+    let kept = std::fs::read(board.kept_in.replace(".json", ".more.json")).unwrap();
+    let kept: serde_json::Value = serde_json::from_slice(&kept).unwrap();
+    let away = kept["content"]["board"]["away"].to_string();
+    assert!(away.contains("work") && !away.contains("Import"));
     it.repo.git(&["switch", "-q", "work"]);
     let board = it.scan().await;
     assert!(board.away.is_empty());
     assert!(cards(&board).contains(&("Import", Stage::Review, FILE)));
-}
-
-#[tokio::test]
-async fn who_can_read_it_depends_on_the_remote() {
-    let it = fixture(&[]).await;
-    let readers = || it.workspace.readers(&it.id);
-    assert_eq!(readers().await.unwrap(), Reach::Local);
-    it.repo.with_remote();
-    assert_eq!(readers().await.unwrap(), Reach::Private);
 }

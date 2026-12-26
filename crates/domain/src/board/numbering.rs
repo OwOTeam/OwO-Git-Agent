@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::lookup::Shown;
-use super::more::is_default;
 use super::{Board, Card};
 
 /// The ids before a step that mean something else after it. `None` if nobody
@@ -24,9 +23,8 @@ pub struct Numbering {
     pub number: u64,
     /// The last step, from the number before to this one.
     pub moved: Moved,
-    /// The change that was saved last made this step. The second file is written
-    /// first, so the first one can still have the ids before it.
-    #[serde(skip_serializing_if = "is_default")]
+    /// This change has made the step already.
+    #[serde(skip)]
     pub is_new: bool,
 }
 
@@ -93,16 +91,21 @@ impl Board {
     /// The id that a card has now. `None` if nobody can say that for certain.
     pub fn id_now(&self, card: &CardRef) -> Option<String> {
         let Numbering { number, moved, .. } = &self.more.numbering;
+        let id = Some(card.id.clone());
+        let known = self.card(&card.id);
         // Only the ids of lines ever belong to something else.
-        let is_line = self.card(&card.id).is_none_or(Card::is_line);
-        let is_step_behind = |seen: u64| seen.checked_add(1) == Some(*number);
-        match card.seen.filter(|_| is_line) {
-            Some(seen) if is_step_behind(seen) => {
-                let now = moved.get(&card.id).cloned();
-                now.unwrap_or_else(|| Some(card.id.clone()))
+        if known.is_some_and(|known| !known.is_line()) {
+            return id;
+        }
+        let words = known.and_then(Card::line_words);
+        let is_same = |other: &&Card| other.line_words() == words;
+        match card.seen {
+            None if words.is_some() && self.cards.iter().filter(is_same).count() > 1 => None,
+            Some(seen) if seen.checked_add(1) == Some(*number) => {
+                moved.get(&card.id).cloned().unwrap_or(id)
             }
             Some(seen) if seen != *number => None,
-            _ => Some(card.id.clone()),
+            _ => id,
         }
     }
 }
@@ -191,5 +194,21 @@ mod tests {
             let id = board.id_now(&CardRef::new("own", seen));
             assert_eq!(id.as_deref(), Some("own"));
         }
+    }
+
+    #[test]
+    fn a_step_that_does_not_fit_to_the_marks_is_refused() {
+        let board = scan(Board::default(), "- [ ] [WIP] Tests\n- [ ] Tests\n");
+        let ids: Vec<String> = board.cards.iter().map(|card| card.id.clone()).collect();
+        let board = scan(board, "- [x] Tests\n- [ ] [WIP] Tests\n");
+        assert_eq!(board.more.numbering.number, 1);
+        for id in &ids {
+            assert_eq!(line(&board, id, Some(0)), None);
+            // Whoever does not say what they have seen may mean the other one.
+            assert_eq!(line(&board, id, None), None);
+        }
+        assert_eq!(line(&board, &ids[0], Some(1)), Some(2));
+        let board = scan(board, "- [x] Tests\n");
+        assert_eq!(line(&board, &ids[1], None), Some(1));
     }
 }

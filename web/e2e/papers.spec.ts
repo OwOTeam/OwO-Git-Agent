@@ -92,61 +92,60 @@ test('shows plans and lists of the project, and ticks a box when asked to', asyn
   await expect(page.getByRole('heading', { name: /window\.md/ }).first()).toBeVisible();
 });
 
-test('undo means the same line, also if it got another mark meanwhile', async ({ page, world }) => {
+/** Another window has read the file after somebody changed it. */
+async function read(page: Page) {
+  const { projects } = await call(page, 'GET', '/projects');
+  return call(page, 'POST', `/projects/${projects[0].id}/board/scan`, { above: null, files: null });
+}
+
+test('ticks the line that the user has seen, or none', async ({ page, world }) => {
   const repo = world.repo('shop');
   repo.write('TODO.md', '- [ ] Tests\n- [ ] Tests\n');
   repo.commit('docs: plans');
   await open(page, world, [repo]);
   await openView(page, 'Board');
   const planned = card(lane(page, 'Planned'), 'Tests');
+  const done = card(lane(page, 'Done'), 'Tests');
   await expect(planned).toHaveCount(2);
-  // The second line has the id of the first card now, and the board does not know it yet.
-  repo.write('TODO.md', '- [ ] [WIP] Tests\n- [ ] Tests\n');
-  await planned.first().dragTo(lane(page, 'Done'));
   const question = page.getByRole('dialog').filter({ hasText: 'Tick the box in the file, too?' });
-  await expect(question).toContainText('TODO.md, line 1');
-  await question.getByRole('button', { name: 'Move', exact: true }).click();
-  await expect(card(lane(page, 'Done'), 'Tests')).toHaveCount(1);
-  expect(repo.read('TODO.md')).toBe('- [x] [WIP] Tests\n- [ ] Tests\n');
+  const move = async () => {
+    await planned.first().dragTo(lane(page, 'Done'));
+    await expect(question).toContainText('TODO.md, line 1');
+    await question.getByRole('button', { name: 'Move', exact: true }).click();
+  };
+  await move();
+  await expect(done).toHaveCount(1);
+  expect(repo.read('TODO.md')).toBe('- [x] Tests\n- [ ] Tests\n');
   await page.getByRole('button', { name: 'Undo' }).last().click();
-  await expect(card(lane(page, 'Done'), 'Tests')).toHaveCount(0);
-  expect(repo.read('TODO.md')).toBe('- [ ] [WIP] Tests\n- [ ] Tests\n');
+  await expect(planned).toHaveCount(2);
+  expect(repo.read('TODO.md')).toBe('- [ ] Tests\n- [ ] Tests\n');
 
-  // Another window has read two other marks. This one cannot say any more which line it means.
-  const { projects } = await call(page, 'GET', '/projects');
-  for (const text of ['- [ ] [review] Tests\n- [ ] Tests\n', '- [ ] [review] Tests\n- [ ] [api] Tests\n']) {
-    repo.write('TODO.md', text);
-    await call(page, 'POST', `/projects/${projects[0].id}/board/scan`, { above: null, files: null });
-  }
-  await card(lane(page, 'In progress'), 'Tests').dragTo(lane(page, 'Done'));
-  await question.getByRole('button', { name: 'Move', exact: true }).click();
+  // Nobody can say which of the two was meant, so the board is read again.
+  const swapped = '- [ ] [WIP] Tests\n- [ ] Tests\n';
+  repo.write('TODO.md', swapped);
+  await move();
   await expect(page.getByText('The file changed in the meantime').first()).toBeVisible();
-  // The board is a new one, and the user decides again.
-  await expect(card(lane(page, 'In progress'), 'Tests')).toHaveCount(0);
-  await expect(card(lane(page, 'Planned'), 'Tests')).toContainText('api');
-  expect(repo.read('TODO.md')).toBe('- [ ] [review] Tests\n- [ ] [api] Tests\n');
+  await expect(card(lane(page, 'In progress'), 'Tests')).toHaveCount(1);
+  await expect(done).toHaveCount(0);
+  expect(repo.read('TODO.md')).toBe(swapped);
 });
 
-test('saving in the window of a card means the line that it shows', async ({ page, world }) => {
+test('what was typed stays in the window of a card that is gone', async ({ page, world, ui }) => {
   const repo = world.repo('shop');
-  repo.write('TODO.md', '- [ ] Tests\n- [ ] Tests\n');
+  repo.write('TODO.md', '- [ ] Tests\n- [ ] Sort\n');
   repo.commit('docs: plans');
   await open(page, world, [repo]);
   await openView(page, 'Board');
-  const planned = card(lane(page, 'Planned'), 'Tests');
-  await expect(planned).toHaveCount(2);
-  await planned.first().getByRole('button', { name: 'Tests' }).first().click();
+  await card(lane(page, 'Planned'), 'Tests').getByRole('button', { name: 'Tests' }).first().click();
   const details = page.getByRole('dialog').filter({ hasText: 'Where it is kept' });
   await details.getByRole('textbox', { name: 'Title' }).fill('The first tests');
-  // Another window has read the mark. Saving means the line that this window shows.
-  repo.write('TODO.md', '- [ ] [WIP] Tests\n- [ ] Tests\n');
-  const { projects } = await call(page, 'GET', '/projects');
-  await call(page, 'POST', `/projects/${projects[0].id}/board/scan`, { above: null, files: null });
+  repo.write('TODO.md', '- [ ] Sort\n');
+  await read(page);
   await details.getByRole('button', { name: 'Save' }).click();
-  await expect(details).toHaveCount(0);
-  const board = await call(page, 'GET', `/projects/${projects[0].id}/board`);
-  const renamed = board.cards.find((one: { title: string }) => one.title === 'The first tests');
-  expect(renamed.file.line).toBe(1);
+  await expect(details).toContainText('This card is not on the board any more');
+  await expect(details.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await expect(details.getByRole('textbox', { name: 'Title' })).toHaveValue('The first tests');
+  await check(page, `${ui}-papers-gone`);
 });
 
 test('a plan never goes to a model', async ({ page, world, model }) => {

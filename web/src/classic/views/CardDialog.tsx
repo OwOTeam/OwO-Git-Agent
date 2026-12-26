@@ -10,6 +10,7 @@ import { LabelField, WeightField } from '../../features/board/CardMarks';
 import { CardWorkers, hasWorkers } from '../../features/board/CardWorkers';
 import { SeeWork } from '../../features/board/SeeWork';
 import { Finished } from '../../features/board/Finished';
+import { LostCard } from '../../features/board/LostCard';
 import { Button, Dialog, Field } from '../components/ui';
 
 /** One card with its words, where it comes from and what is left. */
@@ -49,6 +50,7 @@ export function CardDialog({ project, card, state }: { project: Project; card: C
         </>
       }
     >
+      <LostCard why={state.lost} />
       {!card.finished.length && (
         <Field label={t('board.card_title')}>
           <input className="input" value={draft.title} maxLength={200} onChange={(event) => change({ title: event.target.value })} />

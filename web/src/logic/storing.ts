@@ -3,7 +3,6 @@ import { api, toApiError } from '../api/client';
 import type { Board, Card, Project, Readers, Stage, TaskPlan, TaskWish, WrittenTasks } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
-import { seenBoard } from '../lib/numbering';
 import { useResource } from '../lib/useResource';
 import type { Changes } from './boardOrder';
 import { useRehearsed } from './rehearsed';
@@ -113,7 +112,7 @@ export function useStoring(project: Project, { base, board, change }: Changes, t
   const write = async (wish: TaskWish, plan: TaskPlan, count: number, words: string) => {
     let written: WrittenTasks | undefined;
     const done = await change('store', async (): Promise<Board> => {
-      written = await api.post<WrittenTasks>(`${base}/tasks`, wish, board ? seenBoard(board) : {});
+      written = await api.post<WrittenTasks>(`${base}/tasks`, { ...wish, seen: plan.seen });
       announce(project.id);
       return written.board;
     });
@@ -165,7 +164,10 @@ export function useStoring(project: Project, { base, board, change }: Changes, t
       const place = placeOfPlan(plan);
       if (!plan || !place) return false;
       const words = message?.trim() || wording([title], place.path);
-      return write({ path: place.path, title, stage }, plan, 1, words);
+      const isDone = await write({ path: place.path, title, stage }, plan, 1, words);
+      // The list may be another one by now.
+      if (!isDone) capture.reload();
+      return isDone;
     },
     movable: board?.cards.filter(canMove) ?? [],
     moving,
@@ -205,6 +207,7 @@ export function useMoving(project: Project, storing: Storing, first: string[]) {
       if (!plan || !place) return;
       const wish: TaskWish = { path: place.path, stage: 'idea', cards: going.map((card) => card.id), merge };
       if (await storing.write(wish, plan, going.length, words)) storing.move(null);
+      else preview.reload();
     },
   };
 }

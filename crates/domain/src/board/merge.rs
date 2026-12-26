@@ -44,6 +44,7 @@ impl Card {
             archived_at: away.then(|| finding.at.clone()),
             finished: finding.finished,
             marked: finding.weight,
+            seen: finding.seen,
             ..CardMore::default()
         };
         Card {
@@ -132,6 +133,7 @@ impl Card {
         }
         self.follow_labels(finding.labels);
         self.more.marked = finding.weight;
+        self.more.seen = finding.seen;
         self.open_steps = finding.open_steps;
         self.sources = finding.sources;
         self.file = finding.file;
@@ -234,6 +236,7 @@ mod tests {
             open_steps: Vec::new(),
             sources: Vec::new(),
             file: None,
+            seen: None,
             unsorted: false,
             finished: Vec::new(),
             at: "2026-12-01".to_owned(),

@@ -1,4 +1,5 @@
 use super::super::claim::Claim;
+use super::super::lines::labelled;
 use super::super::order::{Rule, Suggested, Suggestion};
 use super::super::shelf::candidates;
 use super::super::{Agent, Findings, Stage, paper};
@@ -139,8 +140,16 @@ fn lines_with_the_same_words_keep_their_own_cards_or_get_new_ones() {
             "- [ ] [WIP] Test\n- [ ] [WIP] Test\n",
             vec![1, 2],
         ),
-        // One was taken out, and another one came at the end.
-        (marked, "- [ ] [web] Test\n- [ ] [db] Test\n", vec![2, 1]),
+        // Their marks say something else than their order, so the order counts.
+        (marked, "- [ ] [web] Test\n- [ ] [db] Test\n", vec![1, 2]),
+        (
+            "- [ ] [WIP] Test\n- [ ] Test\n",
+            "- [x] Test\n- [ ] [WIP] Test\n",
+            vec![1, 2],
+        ),
+        // The first one is gone, and the other one says the same as before.
+        ("- [ ] Test\n- [x] Test\n", "- [x] Test\n", vec![2]),
+        (marked, "- [ ] [web] Test\n", vec![2]),
         // Nobody knows which one is gone, or which one is new.
         (same, "- [ ] [WIP] Test\n", vec![0]),
         (
@@ -192,12 +201,16 @@ fn writing_a_label_into_the_file_keeps_the_advice() {
     let file = candidates(&["TODO.md".to_owned()]).remove(0);
     let labels = ["docs".to_owned()];
     let text = "- [ ] Sort\n- [ ] Export\n- [ ] Print\n";
-    let change = paper::labelled(&file, text, &id, &labels).unwrap();
+    let change = labelled(&file, text, 2, &labels).unwrap();
+    assert_eq!(change.id, id);
     board.rename(&change.moved, &id, &labels);
-    scan(&mut board, &text.replace(&change.old, &change.new));
+    scan(&mut board, &text.replace("- [ ] Export", &change.new));
     let card = titled(&mut board, "Export");
-    assert_eq!((&card.id, &card.labels[..]), (&change.card, &labels[..]));
-    assert_eq!(board.more.mine[1], change.card);
+    assert_eq!(
+        (&card.id, &card.labels[..]),
+        (&change.moved[&id], &labels[..])
+    );
+    assert_eq!(board.more.mine[1], change.moved[&id]);
     let advice = advice(&board, "Export");
     assert_eq!(advice.as_deref(), Some("The others need it"));
 }
@@ -235,27 +248,6 @@ fn old_ticks_with_the_same_words_do_not_get_in_the_way() {
 }
 
 #[test]
-fn a_line_is_found_in_a_file_that_is_newer_than_the_board() {
-    let mut board = Board::default();
-    scan(&mut board, "- [ ] Test\n- [ ] Test\n- [ ] Sort\n");
-    let ids: Vec<String> = board.cards.iter().map(|card| card.id.clone()).collect();
-    let lines = |text: &str| {
-        let findings = read("TODO.md", text);
-        let line = |id: &String| board.finding_of(id, &findings)?.file.as_ref()?.line;
-        ids.iter().map(line).collect::<Vec<_>>()
-    };
-    let all = [Some(1), Some(2), Some(3)];
-    assert_eq!(lines("- [ ] Test\n- [ ] Test\n- [ ] Sort\n"), all);
-    // The second line has the id of the first card now.
-    assert_eq!(lines("- [ ] [WIP] Test\n- [ ] Test\n- [x] Sort\n"), all);
-    // One is gone or came: nobody knows which one. The others do not matter.
-    let unclear = [None, None, Some(1)];
-    assert_eq!(lines("- [ ] Sort\n- [ ] Test\n"), unclear);
-    let three = "- [ ] Sort\n- [ ] Test\n- [ ] Test\n- [ ] [api] Test\n";
-    assert_eq!(lines(three), unclear);
-}
-
-#[test]
 fn no_two_cards_have_the_same_id() {
     let mut board = Board::default();
     scan(&mut board, "- [ ] **Name**: note\n- [ ] [WIP] Name: note\n");
@@ -281,48 +273,16 @@ fn no_two_cards_have_the_same_id() {
 }
 
 #[test]
-fn a_reading_that_was_stopped_between_the_two_files_loses_nothing() {
-    let before = board();
-    let mut after = before.clone();
-    let text = "- [ ] Sort\n- [ ] [WIP-api] Export\n- [ ] Print\n";
-    scan(&mut after, text);
-    let (_, rest) = after.split();
-    assert_eq!(rest.board.numbering.moved.len(), 1);
-    // The second file is new, and the first one is still the old one.
-    for (first, _) in [before.split(), after.split()] {
-        let mut both = first.join(rest.clone());
-        scan(&mut both, text);
-        let card = titled(&mut both, "Export").clone();
-        assert_eq!(card.id, titled(&mut after, "Export").id);
-        assert_eq!((card.stage, card.weight()), (Stage::Doing, 2));
-        assert_eq!(card.labels, ["api", "mine"]);
-        assert_eq!((card.more.claims.len(), both.cards.len()), (1, 3));
-        assert_eq!(both.more.mine, after.more.mine);
-        // The last step stays, but only the change that made it can be cut off.
-        let numbering = both.split().1.board.numbering;
-        assert_eq!((numbering.number, numbering.is_new), (1, false));
-    }
-}
-
-#[test]
-fn a_stopped_reading_does_not_mix_up_lines_with_the_same_words() {
-    let mut before = Board::default();
-    scan(&mut before, "- [ ] Test\n- [ ] Test\n");
-    for (card, weight) in before.cards.iter_mut().zip([1, 2]) {
-        card.more.weight = Some(weight);
-    }
-    let mut after = before.clone();
-    // The second card gets the id that the first one had.
-    scan(&mut after, "- [ ] [WIP] Test\n- [ ] Test\n");
-    let (_, rest) = after.split();
-    for (first, _) in [before.split(), after.split()] {
-        let both = first.join(rest.clone());
-        let ids = |board: &Board| {
-            let cards = board.cards.iter();
-            cards
-                .map(|card| (card.id.clone(), card.weight()))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(ids(&both), ids(&after));
+fn an_old_tick_that_gets_a_mark_takes_nothing_from_the_open_line() {
+    let mut board = Board::default();
+    scan(&mut board, "- [x] Test\n- [ ] Test\n");
+    let open = board.cards.iter_mut().find(|card| card.stage.is_open());
+    open.unwrap().more.weight = Some(3);
+    let text = "- [x] [api] Test\n- [ ] Test\n- [x] Old\n";
+    for _ in 0..2 {
+        scan(&mut board, text);
+        let card = titled(&mut board, "Test");
+        assert_eq!((card.stage, card.weight()), (Stage::Planned, 3));
+        assert_eq!(titled(&mut board, "TODO.md").more.finished.len(), 2);
     }
 }

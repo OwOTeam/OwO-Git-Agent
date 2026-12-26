@@ -182,6 +182,7 @@ mod tests {
             open_steps: Vec::new(),
             sources: Vec::new(),
             file: None,
+            seen: None,
             unsorted: false,
             finished: Vec::new(),
             at: "2026-12-24".to_owned(),

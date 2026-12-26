@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import type { Board, Card } from '../src/api/types';
+import type { Board, Card, SeenLine } from '../src/api/types';
 import { cardNow, idNow, type Seen } from '../src/lib/numbering';
 
-const line = (id: string, numbering: number): Seen => ({ id, numbering, file: { path: 'TODO.md', line: 1, done: 0, all: 1 } });
+const line = (id: string, numbering: number): Seen => ({ id, numbering, file: { path: 'TODO.md', line: 1, done: 0, all: 1 }, line: null });
 
 it('an older id leads to the same line or nowhere', () => {
   // Of two lines "Tests", the first one became "[WIP] Tests".
@@ -30,4 +30,19 @@ it('the card is the one on the newer board', () => {
   expect(cardNow(board, line('second', 0))?.title).toBe('two');
   expect(cardNow(board, line('nothing', 0))).toBe(undefined);
   expect(cardNow(null, line('first', 0))).toBe(undefined);
+});
+
+it('after more than one step, only a line with words of its own is found', () => {
+  const text = (text: string, alone: boolean): SeenLine => ({ path: 'TODO.md', file: 'a', line: 1, text, alone });
+  const cards = [
+    { id: 'a', title: 'one', line: text('- [ ] Sort', true) },
+    { id: 'b', title: 'two', line: text('- [ ] Tests', false) },
+  ] as Card[];
+  const board = { numbering: 5, moved: {}, cards } as unknown as Board;
+  const held = (seen: SeenLine) => cardNow(board, { ...line('old', 1), line: seen })?.title;
+  expect(held(text('- [ ] Sort', true))).toBe('one');
+  // There were several then, or there are several now.
+  expect(held(text('- [ ] Sort', false))).toBe(undefined);
+  expect(held(text('- [ ] Tests', true))).toBe(undefined);
+  expect(held({ ...text('- [ ] Sort', true), path: 'PLAN.md' })).toBe(undefined);
 });

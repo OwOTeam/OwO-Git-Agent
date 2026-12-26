@@ -6,8 +6,9 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::TestRepo;
-use owo_git_domain::board::numbering::CardRef;
+use owo_git_domain::board::lines::SeenLine;
 use owo_git_domain::board::{Origin, Reason, Stage};
+use owo_git_domain::leaks::Reach;
 use owo_git_domain::model::Settings;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{BoardView, Workspace};
@@ -67,6 +68,12 @@ fn id_of(board: &BoardView, title: &str) -> String {
     let mut cards = board.cards.iter();
     let shown = cards.find(|shown| shown.card.title == title).unwrap();
     shown.card.id.clone()
+}
+
+fn line_of(board: &BoardView, title: &str) -> SeenLine {
+    let mut cards = board.cards.iter();
+    let shown = cards.find(|shown| shown.card.title == title).unwrap();
+    shown.line.clone().unwrap()
 }
 
 const LIST: &str = "# To do\r\n\r\n- [ ] Export\r\n- [x] Sort\r\n- [ ] [idea] Themes\r\n";
@@ -165,35 +172,37 @@ async fn a_box_is_ticked_in_the_file_and_nothing_else() {
     let it = fixture(&[("TODO.md", LIST)]).await;
     let board = it.scan(None).await;
     let card = id_of(&board, "Export");
-    let seen = || CardRef::new(&card, Some(board.numbering));
+    let line = line_of(&board, "Export");
     // Somebody added a line meanwhile: the box is found again.
     it.repo.write(
         "TODO.md",
         &LIST.replace("- [ ] Export", "- [ ] First\r\n- [ ] Export"),
     );
-    let ticked = it.workspace.tick_card(&it.id, seen(), true).await.unwrap();
+    let ticked = it.workspace.tick_line(&it.id, &line, true).await.unwrap();
     let text = std::fs::read_to_string(it.repo.path.join("TODO.md")).unwrap();
     assert_eq!(
         text,
         LIST.replace("- [ ] Export", "- [ ] First\r\n- [x] Export")
     );
-    assert!(cards(&ticked).contains(&("Export", Stage::Done)));
-    let back = it.workspace.tick_card(&it.id, seen(), false).await.unwrap();
-    assert!(cards(&back).contains(&("Export", Stage::Planned)));
+    assert!(cards(&ticked.board).contains(&("Export", Stage::Done)));
+    let back = it.workspace.tick_line(&it.id, &ticked.line, false).await;
+    let back = back.unwrap();
+    assert!(cards(&back.board).contains(&("Export", Stage::Planned)));
 
     // A card the user moved follows the file as soon as that changes.
     let change = it
         .workspace
         .change_card(&it.id, &card, "Export", "soon", Stage::Doing, false);
     assert!(cards(&change.unwrap()).contains(&("Export", Stage::Doing)));
-    let done = it.workspace.tick_card(&it.id, seen(), true).await.unwrap();
-    assert!(cards(&done).contains(&("Export", Stage::Done)));
+    let done = it.workspace.tick_line(&it.id, &back.line, true).await;
+    let done = done.unwrap();
+    assert!(cards(&done.board).contains(&("Export", Stage::Done)));
 
     // The words are gone, so there is nothing to tick, and the file stays.
     it.repo.write("TODO.md", "- [ ] Import\n");
     let error = it
         .workspace
-        .tick_card(&it.id, seen(), true)
+        .tick_line(&it.id, &done.line, true)
         .await
         .unwrap_err();
     assert_eq!(error.code, "file_changed");
@@ -222,17 +231,29 @@ async fn only_a_box_can_be_ticked() {
             .iter()
             .all(|shown| shown.card.origin == Origin::File)
     );
-    let plan = id_of(&board, "A");
-    let error = it
-        .workspace
-        .tick_card(&it.id, CardRef::new(&plan, Some(0)), true)
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, "bad_request");
-    let error = it
-        .workspace
-        .tick_card(&it.id, CardRef::new("nothing", Some(0)), true)
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, "unknown_card");
+    // Labels go into the heading of a plan, but it has no box.
+    let heading = line_of(&board, "A");
+    assert_eq!((heading.line, &heading.text[..]), (1, "# A"));
+    let refused = it.workspace.tick_line(&it.id, &heading, true).await;
+    assert_eq!(refused.unwrap_err().code, "file_changed");
+    // No other file is written, whatever a request says.
+    it.repo.write("notes.md", "# A\n- [ ] one\n");
+    let other = SeenLine {
+        path: "notes.md".to_owned(),
+        line: 2,
+        text: "- [ ] one".to_owned(),
+        ..heading
+    };
+    let refused = it.workspace.tick_line(&it.id, &other, true).await;
+    assert_eq!(refused.unwrap_err().code, "file_changed");
+    assert_eq!(it.repo.read("notes.md"), "# A\n- [ ] one\n");
+}
+
+#[tokio::test]
+async fn who_can_read_it_depends_on_the_remote() {
+    let it = fixture(&[]).await;
+    let readers = || it.workspace.readers(&it.id);
+    assert_eq!(readers().await.unwrap(), Reach::Local);
+    it.repo.with_remote();
+    assert_eq!(readers().await.unwrap(), Reach::Private);
 }

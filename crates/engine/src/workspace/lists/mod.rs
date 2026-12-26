@@ -4,7 +4,6 @@
 
 mod list;
 
-use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::board::shelf::{Kind, candidates};
 use owo_git_domain::board::writing::{HEADING, Task, loses_note};
 use owo_git_domain::board::{Board, Finding, Origin, Stage};
@@ -14,7 +13,7 @@ use owo_git_domain::status::{ChangeKind, Status};
 use serde::{Deserialize, Serialize};
 
 use super::board::{BoardView, now};
-use super::cards::{check_words, id_in_file, id_now};
+use super::cards::check_words;
 use super::papers::shelf_of;
 use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
@@ -39,9 +38,9 @@ pub struct TaskWish {
     /// Those of them that become one with the line that says the same.
     #[serde(default)]
     pub merge: Vec<String>,
-    /// The number of the board with these ids. It does not come with the body.
-    #[serde(skip)]
-    pub seen: Option<u64>,
+    /// [`TaskPlan::seen`]. Without it, nothing is written.
+    #[serde(default)]
+    pub seen: Option<String>,
 }
 
 /// A list that tasks can be written into.
@@ -93,6 +92,8 @@ pub struct TaskPlan {
     /// What else is not committed in the file, and would be with it.
     pub pending: Vec<FileDiff>,
     pub hinder: Option<Hinder>,
+    /// The file as it is now. Whoever writes says that they have seen this.
+    pub seen: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -136,6 +137,7 @@ impl Workspace {
             line: new.tasks.first().map_or(new.after + 1, |line| *line),
             under: new.under,
             lines: new.lines,
+            seen: list.stamp(),
             same,
             pending: pending(&git, &status, &list.place.path).await?,
             hinder: hinder(&git, &status, &list.place.path).await?,
@@ -166,8 +168,8 @@ impl Workspace {
         let place = place.ok_or_else(|| EngineError::code("bad_request"))?;
         let path = place.path.clone();
         let list = List::open(&git, place).await?;
-        for card in &wish.cards {
-            id_in_file(&board, &CardRef::new(card, wish.seen))?;
+        if wish.seen.as_ref() != Some(&list.stamp()) {
+            return Err(EngineError::new("file_changed", path));
         }
         let (fresh, same) = list.sort_out(tasks(&board, wish)?);
         // The user decides about each of them. A new one came in between.
@@ -273,9 +275,8 @@ fn tasks(board: &Board, wish: &TaskWish) -> Result<Vec<Task>> {
     let title = wish.title.as_deref().map(str::trim).unwrap_or_default();
     let new = (!title.is_empty()).then(|| Task::typed(title, wish.stage));
     let cards = wish.cards.iter().map(|id| {
-        let now = id_now(board, &CardRef::new(id, wish.seen))?;
         let card = board
-            .card(&now)
+            .card(id)
             .ok_or_else(|| EngineError::new("unknown_card", id))?;
         let is_own = card.origin == Origin::Manual && card.stage != Stage::Dropped;
         is_own

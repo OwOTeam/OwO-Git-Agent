@@ -7,6 +7,7 @@ import { placeOf } from '../../lib/places';
 import type { BoardState } from '../../logic/board';
 import { useKit } from '../../parts/kit';
 import { Signs } from './CardLabels';
+import { LostCard } from './LostCard';
 import './board.css';
 
 /** What a field can offer at once without filling the window. */
@@ -164,13 +165,19 @@ export function MarkWindow({ card, state }: { card: Card; state: BoardState }) {
       footer={
         <>
           <Button onClick={close}>{t('common.cancel')}</Button>
-          <Button kind="primary" busy={state.busy === 'labels' || state.busy === 'weight'} onClick={() => void save()}>
+          <Button
+            kind="primary"
+            busy={state.busy === 'labels' || state.busy === 'weight'}
+            disabled={state.markingLost !== null}
+            onClick={() => void save()}
+          >
             {t('common.save')}
           </Button>
         </>
       }
     >
       <div className={names.stack}>
+        <LostCard why={state.markingLost} />
         <p className={names.muted}>{card.title}</p>
         <LabelField labels={labels} known={state.marks.known} onChange={setLabels} />
         <WeightField card={card} weight={weight} labels={labels} onChange={setWeight} />

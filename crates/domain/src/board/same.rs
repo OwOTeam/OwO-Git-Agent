@@ -8,7 +8,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::away::Away;
+use super::lines::SeenLine;
 use super::numbering::Moved;
+use super::paper::tick_box;
 use super::{Board, Card, Finding, Paper, Reason, Stage};
 use crate::diff::fingerprint;
 
@@ -53,17 +55,6 @@ impl Card {
         self.reason == Some(Reason::Ticked) && self.stage_of_line() == Stage::Done
     }
 
-    /// Whether its line had the marks of this one. A tick hides what they say
-    /// about the column.
-    fn had_marks_of(&self, line: &Finding) -> bool {
-        let edit = self.more.labels.as_ref();
-        let labels = edit.map_or(&self.labels, |edit| &edit.found);
-        let is_ticked = [self.reason, line.reason].contains(&Some(Reason::Ticked));
-        *labels == line.labels
-            && self.more.marked == line.weight
-            && (is_ticked || self.stage_of_line() == line.stage)
-    }
-
     /// Keeps what the user did to a card that has to go, because this one has
     /// its id now.
     fn take_over(&mut self, other: Card) {
@@ -87,36 +78,33 @@ impl Board {
     /// Gives each card the id that its line has now, if nothing but the marks
     /// changed. Call it before `leave` and `merge`: they take a card without a
     /// finding for one that is gone.
+    ///
+    /// Of lines with the same words, nobody knows for certain which one is which.
+    /// That is good enough for what the user keeps beside them, but whatever
+    /// writes into a file goes by [`super::lines::SeenLine`].
     pub fn recognise(&mut self, findings: &[Finding]) {
-        let groups = self.groups(findings);
-        let unclear = groups.values().flat_map(|group| group.unclear());
-        let unclear: Moved = unclear.map(|id| (id.to_owned(), None)).collect();
-        let pairs = groups.values().flat_map(|group| group.pairs());
+        let mut moved = BTreeMap::new();
+        let mut unclear = Moved::new();
+        let mut gone: Vec<String> = Vec::new();
+        for group in self.groups(findings).values() {
+            let (pairs, is_certain) = group.pairs();
+            let ids = |card: &&Card| card.id.clone();
+            if !is_certain {
+                unclear.extend(group.cards.iter().map(ids).map(|id| (id, None)));
+            }
+            // One line was taken out, and another one has its id now.
+            let has_line = |card: &&&Card| pairs.iter().any(|(old, _)| *old == card.id);
+            let is_taken = |card: &&&Card| pairs.iter().any(|(_, new)| *new == card.id);
+            let lost = group.cards.iter().filter(|card| !has_line(card));
+            gone.extend(lost.filter(is_taken).map(ids));
+            let new = pairs.iter().filter(|(old, new)| old != new);
+            moved.extend(new.map(|(old, new)| ((*old).to_owned(), (*new).to_owned())));
+        }
+        self.cards.retain(|card| !gone.contains(&card.id));
         // A task from another branch does not take the line of a card.
-        let is_free = |old: &str, new: &str| self.card(old).is_some() || self.card(new).is_none();
-        let moved = pairs.filter(|(old, new)| old != new && is_free(old, new));
-        let moved = moved.map(|(old, new)| (old.to_owned(), new.to_owned()));
-        let moved = moved.collect();
+        moved.retain(|old, new| self.card(old).is_some() || self.card(new).is_none());
         self.more.numbering.step(unclear);
         self.renumber(&moved);
-    }
-
-    /// What a card stands for in these findings, which can be newer than the
-    /// board. `None` if it is gone, or if it is not certain which line it is.
-    pub fn finding_of<'a>(&self, card: &str, findings: &'a [Finding]) -> Option<&'a Finding> {
-        let mut id = card;
-        let words = self.card(card)?.line_words();
-        let groups = words.map(|words| (self.groups(findings), words));
-        let group = groups.and_then(|(mut groups, words)| groups.remove(&words));
-        let pairs = match &group {
-            Some(group) if !group.fits() => return None,
-            Some(group) => group.pairs(),
-            None => Vec::new(),
-        };
-        if let Some((_, new)) = pairs.into_iter().find(|(old, _)| *old == card) {
-            id = new;
-        }
-        findings.iter().find(|finding| finding.id == id)
     }
 
     fn groups<'a>(&'a self, findings: &'a [Finding]) -> BTreeMap<String, Group<'a>> {
@@ -205,52 +193,63 @@ fn line_of(file: Option<&Paper>) -> usize {
     file.and_then(|file| file.line).unwrap_or_default()
 }
 
+/// What a line says behind its box.
+fn marks_of(seen: &Option<SeenLine>) -> Option<&str> {
+    let text = seen.as_ref()?.text.trim();
+    Some(tick_box(text).map_or(text, |(_, words)| words.trim()))
+}
+
 impl<'a> Group<'a> {
-    fn fits(&self) -> bool {
-        self.cards.len() == self.lines.len()
-    }
-
-    /// The ids of cards if nobody can say any more which of the lines they mean.
-    fn unclear(&self) -> Vec<&'a str> {
-        if self.fits() || self.lines.is_empty() {
-            return Vec::new();
+    /// The old and the new id of each line, and whether that is certain.
+    fn pairs(&self) -> (Vec<(&'a str, &'a str)>, bool) {
+        if self.cards.is_empty() {
+            return (self.task_with_another_mark().into_iter().collect(), true);
         }
-        self.cards.iter().map(|card| &card.id[..]).collect()
-    }
-
-    /// The old and the new id of each line that is certainly the same. If it is
-    /// not clear which one belongs to which card, there are none.
-    fn pairs(&self) -> Vec<(&'a str, &'a str)> {
-        let mut lost = self.cards.clone();
-        lost.retain(|card| self.lines.iter().all(|line| line.id != card.id));
-        let mut new = self.lines.clone();
-        new.retain(|line| self.cards.iter().all(|card| card.id != line.id));
-        if lost.is_empty() {
-            return self.task_with_another_mark(new).into_iter().collect();
+        let ids = |(card, line): (&&'a Card, &&'a Finding)| (&card.id[..], &line.id[..]);
+        if self.cards.len() == self.lines.len() {
+            // Of two lines `Test`, the second one gets the id of the first as
+            // soon as that is `[WIP] Test`, so only their order can tell.
+            let in_order = self.cards.iter().zip(&self.lines);
+            let marks = in_order.clone();
+            let marks = marks.map(|(card, line)| (marks_of(&card.more.seen), marks_of(&line.seen)));
+            let (old, mut new): (Vec<_>, Vec<_>) = marks.unzip();
+            let changed = old.iter().zip(&new).filter(|(old, new)| old != new).count();
+            let mut same = 0;
+            for marks in &old {
+                if let Some(at) = new.iter().position(|other| other == marks) {
+                    new.swap_remove(at);
+                    same += 1;
+                }
+            }
+            // If fewer lines had to change in another order, somebody may have
+            // moved them.
+            return (in_order.map(ids).collect(), changed + same == old.len());
         }
-        if !self.fits() {
-            return Vec::new();
-        }
-        // Of two lines `Test`, the second one gets the id of the first as soon as
-        // that is `[WIP] Test`. So they are compared in their order, unless more
-        // lines had to be others then than cards are missing: somebody moved them.
-        let in_order = self.cards.iter().zip(&self.lines);
-        let others = in_order
-            .clone()
-            .filter(|(card, line)| card.id != line.id && !card.had_marks_of(line));
-        let pairs: Vec<(&&Card, &&Finding)> = match others.count() <= lost.len() {
-            true => in_order.collect(),
-            false => lost.iter().zip(&new).collect(),
+        // Some are gone, or there are new ones. What still says the same stays.
+        let text = |seen: &Option<SeenLine>| seen.as_ref().map(|seen| seen.text.clone());
+        let is_one = |line: &&&Finding| {
+            let own = text(&line.seen);
+            let lines = self.lines.iter().filter(|line| text(&line.seen) == own);
+            let cards = self
+                .cards
+                .iter()
+                .filter(|card| text(&card.more.seen) == own);
+            own.is_some() && lines.count() == 1 && cards.count() == 1
         };
-        let ids = pairs.into_iter().map(|(card, line)| (*card, *line));
-        ids.map(|(card, line)| (&card.id[..], &line.id[..]))
-            .collect()
+        let pairs = self.lines.iter().filter(is_one).filter_map(|line| {
+            let own = text(&line.seen);
+            let mut cards = self.cards.iter();
+            let card = cards.find(|card| text(&card.more.seen) == own)?;
+            Some(ids((card, line)))
+        });
+        (pairs.collect(), self.lines.is_empty())
     }
 
     /// The only task of another branch, and the only line that can be it. A task
     /// that was open is rather an open line than one that was ticked long ago.
-    fn task_with_another_mark(&self, mut new: Vec<&'a Finding>) -> Option<(&'a str, &'a str)> {
+    fn task_with_another_mark(&self) -> Option<(&'a str, &'a str)> {
         let [task] = self.away[..] else { return None };
+        let mut new = self.lines.clone();
         if task.found != Stage::Done && new.iter().any(|line| !line.is_done_box()) {
             new.retain(|line| !line.is_done_box());
         }

@@ -7,15 +7,14 @@ use std::path::Path;
 
 use owo_git_domain::blame::Blame;
 use owo_git_domain::board::away::Branches;
-use owo_git_domain::board::numbering::CardRef;
+use owo_git_domain::board::lines::{Labelled, SeenLine, labelled, tick};
 use owo_git_domain::board::shelf::{Candidate, candidates};
-use owo_git_domain::board::{Board, Finding, Listed, paper};
+use owo_git_domain::board::{Finding, Listed, paper};
 use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 
 use super::Workspace;
 use super::board::BoardView;
-use super::cards::{id_in_file, id_now};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 
@@ -28,19 +27,17 @@ const LARGEST: u64 = 512 * 1024;
 /// A line in a file of the project, and the same line with other labels.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LabelChange {
-    pub path: String,
-    /// Counted from one.
-    pub line: usize,
-    pub old: String,
+    /// The line as it is now.
+    pub line: SeenLine,
     pub new: String,
-    /// The id that the card gets by it.
-    pub card: String,
-    /// Every card that gets another id, from the old one to the new one.
-    #[serde(skip)]
-    pub moved: BTreeMap<String, String>,
-    /// What the file says before the change, and the id that the card has there.
-    #[serde(skip)]
-    pub before: (Vec<Finding>, String),
+}
+
+/// The board after a line was written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WrittenLine {
+    pub board: BoardView,
+    /// The line from then on, to take the change back.
+    pub line: SeenLine,
 }
 
 /// The plans and lists of a project, and whether the board reads them.
@@ -129,129 +126,92 @@ pub(super) async fn read_text(file: &Path) -> Result<(String, String)> {
 }
 
 impl Workspace {
-    /// Ticks or clears the box of a card in its file. Nothing else in the file
-    /// changes, and nothing at all if the box is no longer there.
-    pub async fn tick_card(
-        &self,
-        id: &str,
-        card: impl Into<CardRef>,
-        ticked: bool,
-    ) -> Result<BoardView> {
+    /// Ticks or clears a box in a file. Nothing else in the file changes, and
+    /// nothing at all if it is not certain which line the user has seen.
+    pub async fn tick_line(&self, id: &str, seen: &SeenLine, ticked: bool) -> Result<WrittenLine> {
         let id = &self.project_id(id);
-        {
+        let line = {
             let (git, _guard) = self.git_exclusive(id).await?;
             let _papers = self.boards.papers.wait(id).await;
-            // No reading gives the cards other ids before the line is changed.
-            let board = self.load_board(id)?;
-            let card = &id_in_file(&board, &card.into())?;
-            let path = box_of(&board, card)?;
-            let gone = || EngineError::new("file_changed", &path);
-            let file = candidates(std::slice::from_ref(&path)).pop();
-            let (text, _) = read_text(&git.path().join(&path)).await?;
-            let findings = paper::read(&file.ok_or_else(gone)?, &text, |_| String::new());
-            // The file can be newer than the board. If the line above got a mark
-            // since then, this one has its id there.
-            let place = board.finding_of(card, &findings);
-            let line = place.and_then(|finding| finding.file.as_ref()?.line);
-            let line = line.ok_or_else(gone)?;
-            let old = text.lines().nth(line - 1).ok_or_else(gone)?.to_owned();
-            let new = paper::tick(&old, ticked).ok_or_else(gone)?;
-            git.edit_lines(&path, line, &[old], &[new]).await?;
-        }
-        self.scan_board(id, None, None).await
+            let (_, now) = self.find_line(&git, id, seen).await?;
+            let new = tick(&now.text, ticked);
+            let new = new.ok_or_else(|| EngineError::new("file_changed", &now.path))?;
+            write_line(&git, &now, &new).await?
+        };
+        let board = self.scan_board(id, None, None).await?;
+        Ok(WrittenLine { board, line })
     }
 
-    /// What writing labels into the file of a card would change. Nothing is
-    /// written, so that the user can look at it first.
-    pub async fn labels_in_file(
+    /// What writing labels into a line would change. Nothing is written, so that
+    /// the user can look at it first.
+    pub async fn plan_labels(
         &self,
         id: &str,
-        card: impl Into<CardRef>,
+        seen: &SeenLine,
         labels: &[String],
     ) -> Result<LabelChange> {
         let id = &self.project_id(id);
-        let git = self.git(id)?;
-        let board = self.load_board(id)?;
-        let card = id_now(&board, &card.into())?;
-        find_label_change(&git, &board, &card, labels).await
+        let (text, line) = self.find_line(&self.git(id)?, id, seen).await?;
+        let new = label(&text, &line, labels)?.new;
+        Ok(LabelChange { line, new })
     }
 
-    /// Writes the labels into the line that the user has seen as `old`.
+    /// Writes the labels into the line that the user has seen.
     pub async fn write_labels(
         &self,
         id: &str,
-        card: impl Into<CardRef>,
+        seen: &SeenLine,
         labels: &[String],
-        old: &str,
-    ) -> Result<BoardView> {
+    ) -> Result<WrittenLine> {
         let id = &self.project_id(id);
-        {
+        let line = {
             let (git, _guard) = self.git_exclusive(id).await?;
             // A scan in between would find a line that no card belongs to.
             let _papers = self.boards.papers.wait(id).await;
-            let board = self.load_board(id)?;
-            let card = id_in_file(&board, &card.into())?;
-            let change = find_label_change(&git, &board, &card, labels).await?;
-            if change.old != old {
-                return Err(EngineError::new("file_changed", change.path));
-            }
-            let (before, after) = (change.old.clone(), change.new.clone());
-            git.edit_lines(&change.path, change.line, &[before], &[after])
-                .await?;
+            let (text, now) = self.find_line(&git, id, seen).await?;
+            let change = label(&text, &now, labels)?;
+            let line = write_line(&git, &now, &change.new).await?;
             // The words of the line are the name of the card. With other words
             // it would be a new one, and what the user did to it would be gone.
             self.change_board(id, |board| {
-                let (findings, card) = &change.before;
-                board.recognise(findings);
-                board.rename(&change.moved, card, labels);
+                board.recognise(&change.before);
+                board.rename(&change.moved, &change.id, labels);
                 Ok(())
             })?;
+            line
+        };
+        let board = self.scan_board(id, None, None).await?;
+        Ok(WrittenLine { board, line })
+    }
+
+    /// The text of the file, and the line as it is there now.
+    async fn find_line(&self, git: &Git, id: &str, seen: &SeenLine) -> Result<(String, SeenLine)> {
+        // Only files that the board reads.
+        let shelf = self.load_board(id)?.shelf;
+        let is_read = |file: &Listed| file.used && file.path == seen.path;
+        if !shelf.iter().any(is_read) {
+            return Err(EngineError::new("file_changed", &seen.path));
         }
-        self.scan_board(id, None, None).await
+        let text = read_text(&git.path().join(&seen.path)).await;
+        let (text, _) = text.map_err(|_| EngineError::new("file_changed", &seen.path))?;
+        let line = seen.find_in(&text);
+        let line = line.ok_or_else(|| EngineError::new("file_changed", &seen.path))?;
+        let now = SeenLine::written(&seen.path, &text, line, &seen.text);
+        Ok((text, now))
     }
 }
 
-async fn find_label_change(
-    git: &Git,
-    board: &Board,
-    card: &str,
-    labels: &[String],
-) -> Result<LabelChange> {
-    let card = board
-        .card(card)
-        .ok_or_else(|| EngineError::new("unknown_card", card))?;
-    // A card for old ticks stands for many lines.
-    let file = card.file.as_ref();
-    let file = file.filter(|_| card.more.finished.is_empty());
-    let path = &file.ok_or_else(|| EngineError::code("bad_request"))?.path;
-    let gone = || EngineError::new("file_changed", path);
-    let file = candidates(std::slice::from_ref(path)).pop();
-    let file = file.ok_or_else(gone)?;
-    let (text, _) = read_text(&git.path().join(path)).await?;
-    let mut wanted = card.clone();
-    wanted.set_labels(labels);
-    let findings = paper::read(&file, &text, |_| String::new());
-    let now = board.finding_of(&card.id, &findings).ok_or_else(gone)?;
-    let now = now.id.clone();
-    let found = paper::labelled(&file, &text, &now, &wanted.labels);
-    let found = found.ok_or_else(gone)?;
-    Ok(LabelChange {
-        path: path.clone(),
-        line: found.line,
-        old: found.old,
-        new: found.new,
-        card: found.card,
-        moved: found.moved,
-        before: (findings, now),
-    })
+async fn write_line(git: &Git, line: &SeenLine, new: &str) -> Result<SeenLine> {
+    let (old, lines) = ([line.text.clone()], [new.to_owned()]);
+    git.edit_lines(&line.path, line.line, &old, &lines).await?;
+    // It is written now, whatever happens to the file at once.
+    let text = read_text(&git.path().join(&line.path)).await;
+    let text = text.map(|(text, _)| text).unwrap_or_default();
+    Ok(SeenLine::written(&line.path, &text, line.line, new))
 }
 
-/// The file of the box that a card stands for.
-fn box_of(board: &Board, card: &str) -> Result<String> {
-    let card = board
-        .card(card)
-        .ok_or_else(|| EngineError::new("unknown_card", card))?;
-    let file = card.file.as_ref().filter(|file| file.line.is_some());
-    let none = || EngineError::code("bad_request");
-    file.map(|file| file.path.clone()).ok_or_else(none)
+fn label(text: &str, line: &SeenLine, labels: &[String]) -> Result<Labelled> {
+    let file = candidates(std::slice::from_ref(&line.path)).pop();
+    let change = file.and_then(|file| labelled(&file, text, line.line, labels));
+    change.ok_or_else(|| EngineError::new("file_changed", &line.path))
 }

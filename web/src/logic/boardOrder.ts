@@ -18,6 +18,8 @@ export interface Changes {
   board: Board | null;
   change: (name: string, action: () => Promise<Board>) => Promise<boolean>;
   undo: (action: () => Promise<Board>) => Notice['action'];
+  /** Says what went wrong, and reads the board again if it was too old. */
+  refused: (error: unknown) => Promise<void>;
 }
 
 const GROUPED = 'owo-board-groups:';

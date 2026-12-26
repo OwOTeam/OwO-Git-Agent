@@ -44,6 +44,17 @@ export interface KnownTalk {
   at: string;
 }
 
+/** A line of a file as the user saw it. It goes back with whatever writes there. */
+export interface SeenLine {
+  path: string;
+  /** Stands for the whole file. */
+  file: string;
+  line: number;
+  text: string;
+  /** No other line of the file had the same words. */
+  alone: boolean;
+}
+
 export interface Card {
   id: string;
   /** Of the board on which it has this id, see `lib/numbering.ts`. */
@@ -60,6 +71,8 @@ export interface Card {
   sources: CardSource[];
   /** The box in a file of the project, or the whole file if there is no line. */
   file: { path: string; line: number | null; done: number; all: number } | null;
+  /** The line that it stands for. For a plan, that is its heading. */
+  line: SeenLine | null;
   /** Waits above the columns until the user moves it. */
   unsorted: boolean;
   edited: boolean;
@@ -81,14 +94,17 @@ export interface Card {
   workers: CardWorker[];
 }
 
-/** What writing labels into the file of a card changes. */
+/** What writing labels into the line of a card changes. */
 export interface LabelChange {
-  path: string;
-  line: number;
-  old: string;
+  /** The line as it is now. */
+  line: SeenLine;
   new: string;
-  /** The id that the card gets by it. */
-  card: string;
+}
+
+export interface WrittenLine {
+  board: Board;
+  /** The line from then on, to take the change back. */
+  line: SeenLine;
 }
 
 /** A card whose conversation contains the words of a search. */
@@ -130,6 +146,8 @@ export interface TaskWish {
   cards?: string[];
   /** Those that become one with the line that says the same. */
   merge?: string[];
+  /** `seen` of the plan that the user looked at. Without it, nothing is written. */
+  seen?: string;
 }
 
 /** What writing them would change. */
@@ -144,6 +162,8 @@ export interface TaskPlan {
   lines: string[];
   /** What the list has already. `card` is `null` for the new one. */
   same: { card: string | null; there: string; line: number; title: string; loses_note: boolean }[];
+  /** Stands for the file as it is now. */
+  seen: string;
   /** What else is not committed in the file. */
   pending: FileDiff[];
   /** Why the file cannot be committed now. */

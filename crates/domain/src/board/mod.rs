@@ -21,6 +21,7 @@ pub mod insertion;
 pub mod labels;
 pub mod leftover;
 pub mod likeness;
+pub mod lines;
 pub mod lookup;
 pub mod mention;
 pub mod merge;
@@ -46,6 +47,7 @@ pub mod writing;
 
 use std::collections::BTreeMap;
 
+use lines::SeenLine;
 use serde::{Deserialize, Serialize};
 
 pub use more::{BoardMore, CardMore};
@@ -237,6 +239,8 @@ pub struct Finding {
     pub open_steps: Vec<String>,
     pub sources: Vec<Source>,
     pub file: Option<Paper>,
+    /// Its line, for what writes into the file.
+    pub seen: Option<SeenLine>,
     pub unsorted: bool,
     /// What it stands for, if it is the card for the old ticks of a file.
     pub finished: Vec<Entry>,

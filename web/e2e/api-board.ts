@@ -57,21 +57,26 @@ async function useLists(on: On, repo: Repo) {
   const planned = (await on('post', '/board/scan', {}, { files: { 'TODO.md': true } })).data;
   expect(planned.files).toContainEqual({ path: 'TODO.md', used: true });
   const box = planned.cards.find((item: { origin: string }) => item.origin === 'file');
-  const seen = { 'x-board-numbering': String(box.numbering) };
-  expect((await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: true })).data).toMatchObject({ code: '30207_file_changed' });
   expect(box).toMatchObject({ title: 'Write the manual', file: { path: 'TODO.md', line: 1 }, stage: 'planned' });
-  const change = (await on('post', '/board/cards/{card}/labels/preview', { card: box.id }, { labels: ['!api'] })).data;
-  expect(change).toMatchObject({ path: 'TODO.md', line: 1, old: '- [ ] Write the manual', new: '- [ ] [!api] Write the manual' });
-  await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: true }, seen);
+  const { line } = box;
+  const change = (await on('post', '/board/lines/labels/preview', {}, { line, labels: ['!api'] })).data;
+  expect(change).toMatchObject({ line: { line: 1, text: '- [ ] Write the manual' }, new: '- [ ] [!api] Write the manual' });
+  const labelled = (await on('put', '/board/lines/labels', {}, { line, labels: ['!api'] })).data;
+  // What the user saw before is not there any more.
+  expect((await on('put', '/board/lines/tick', {}, { line, ticked: true })).data).toMatchObject({ code: '30207_file_changed' });
+  const back = (await on('put', '/board/lines/labels', {}, { line: labelled.line, labels: [] })).data;
+  const ticked = (await on('put', '/board/lines/tick', {}, { line: back.line, ticked: true })).data;
   expect(repo.read('TODO.md')).toBe('- [x] Write the manual\n');
 
   const wish = { path: 'TODO.md', title: 'Greet in Latin', stage: 'doing' };
   const plan = (await on('post', '/board/tasks/preview', {}, wish)).data;
   expect(plan).toMatchObject({ path: 'TODO.md', line: 2, lines: ['- [ ] Greet in Latin'], same: [] });
   expect(plan.pending).toHaveLength(1);
-  const written = (await on('post', '/board/tasks', {}, wish)).data;
+  expect((await on('post', '/board/tasks', {}, wish)).data.code).toBe('30207_file_changed');
+  const written = (await on('post', '/board/tasks', {}, { ...wish, seen: plan.seen })).data;
   expect(written).toMatchObject({ path: 'TODO.md', cards: [expect.any(String)] });
-  expect((await on('post', '/board/tasks', {}, wish)).data.code).toBe('30821_task_known');
+  const { seen } = (await on('post', '/board/tasks/preview', {}, wish)).data;
+  expect((await on('post', '/board/tasks', {}, { ...wish, seen })).data.code).toBe('30821_task_known');
   expect((await on('get', '/readers')).data).toBe('local');
   const commit = { path: 'TODO.md', message: 'docs: tasks' };
   const forecast = (await on('post', '/forecast', {}, { does: 'commit_file', ...commit })).data;
@@ -82,8 +87,8 @@ async function useLists(on: On, repo: Repo) {
   repo.git('reset', '-q', '--soft', 'HEAD~1');
   repo.git('rm', '-q', '--cached', 'TODO.md');
   rmSync(join(repo.path, 'TODO.md'));
-  const gone = await on('put', '/board/cards/{card}/tick', { card: box.id }, { ticked: false }, seen);
-  expect(gone.status).toBeGreaterThanOrEqual(400);
+  const gone = await on('put', '/board/lines/tick', {}, { line: ticked.line, ticked: false });
+  expect(gone.data).toMatchObject({ code: '30207_file_changed' });
 }
 
 /** Labels, importance, the order of the cards, and what was said in conversations. */

@@ -11,8 +11,7 @@ use owo_git_domain::board::numbering::CardRef;
 const HEADER: &str = "x-board-numbering";
 
 /// The number of the board from the header `X-Board-Numbering`, for ids in the
-/// body. `None` if somebody does not know it: then nothing is written into a
-/// file of the project.
+/// body. `None` if somebody does not know it.
 pub struct SeenBoard(pub Option<u64>);
 
 /// The project and the card in the address, with that number.

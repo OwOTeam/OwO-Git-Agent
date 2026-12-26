@@ -23,18 +23,22 @@ export const onRefusal = (reload: () => Promise<void>) => async (error: unknown)
   throw error;
 };
 
+/** Why a window has no card any more: it is gone, or several can be meant. */
+export type Lost = 'gone' | 'unclear';
+
 /** The card that a window is about, whatever its id is on the next board. */
 export function useHeldCard(board: Board | null) {
   const [held, setHeld] = useState<{ card: Card; key: number } | null>(null);
-  // If nobody can say which card it is, the window stays with what was typed. Saving is refused then.
-  const isUnclear = held && board && idNow(board, held.card) === null;
-  const card = held && (isUnclear ? held.card : cardNow(board, held.card));
+  const card = held && cardNow(board, held.card);
+  const lost: Lost | null = !held || !board || card ? null : idNow(board, held.card) === null ? 'unclear' : 'gone';
   // From one board to the next, the way is known. Over several of them, it is not.
   useEffect(() => {
     if (card && held && card !== held.card) setHeld({ ...held, card });
   }, [card, held]);
   return {
-    card: card ?? undefined,
+    /** The last one that was there, so that a window stays open with what was typed. */
+    card: card ?? held?.card,
+    lost,
     /** Stays the same while the window is open. */
     key: held?.key,
     hold: (id: string | null) => {
