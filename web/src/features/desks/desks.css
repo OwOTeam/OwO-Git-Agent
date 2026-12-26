@@ -21,7 +21,8 @@
 .desk-needs h2 { flex: none; align-self: start; padding-block: 8px; color: var(--p-alarm); font-size: inherit; line-height: 1.35; }
 .desk-needs ol { display: grid; flex: 1; gap: var(--p-gap); min-width: 0; }
 .desk-needs li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-width: 0; }
-/* With “already answered” there are two buttons. */
+.desk-needs__hint { display: block; margin-top: 2px; font-size: var(--p-small); }
+/* With “mark as answered” there are two buttons. */
 .desk-needs li:has(> :nth-child(4)) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .desk-needs li p { min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
 .desk-needs small { color: var(--p-ink); font-size: var(--p-small); white-space: nowrap; }

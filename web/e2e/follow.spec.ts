@@ -86,7 +86,9 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   await expect(typo).toContainText('Asked you, and nothing has been heard since', ASKED);
   expect(await colourOf(typo.locator('.desk__top .tag, .desk__top .badge'))).toBe('orange');
   const wish = needs(page).getByRole('listitem').filter({ hasText: 'Repair a typing error' });
-  await wish.getByRole('button', { name: 'I have answered' }).click();
+  // The button names what it does, and beside it stands what happens then.
+  await expect(wish).toContainText('this reminder goes away');
+  await wish.getByRole('button', { name: 'Mark as answered' }).click();
   await expect(wish).toHaveCount(0);
   await expect(typo).toContainText('Working');
   hook(world, 'Stop');

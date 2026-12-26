@@ -41,6 +41,7 @@ export function Needs({ state, words }: { state: DesksState; words: DeskWords })
             <p>
               <b>{words.nameOf(need.who)}</b> <span data-copyable>{words.need(need)}</span>{' '}
               <small>{t('desks.waits', { time: words.minutes(state.now - need.from) })}</small>
+              {need.why === 'unanswered' && <span className="desk-needs__hint">{t('desks.answered_hint')}</span>}
             </p>
             {need.why === 'unanswered' && <AnsweredButton state={state} who={need.who} since={need.from} />}
             <Button kind={at === 0 ? 'primary' : undefined} label={t('desks.look_at', { name: words.nameOf(need.who) })} onClick={() => open(need.who)}>

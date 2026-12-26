@@ -156,7 +156,7 @@
 | FR-133 | 额度平时收成一行；偏紧（黄）和会提前用完（红）时自己展开成曲线，每个账号一格 | `logic/pace.ts`、`features/paces` | `pace.test`、`paces.spec` |
 | FR-134 | 会提前用完时倒数，每一档只提醒一次，看过就安静；不在工位时用一条提示说 | `logic/pace.ts` 的 `usePaces`、`PaceWarnings` | `paces.spec` |
 | FR-143 | 跟随外部智能体：它们的钩子每一步说一声，本程序算出每个对话现在的状态。写进智能体的设置之前，列出文件和内容 | `domain/follow`、`engine/follow`、`skills/settings_file.rs`、`workspace/following.rs`、`workspace/hooks.rs`、`features/follow` | `domain/follow/tests.rs`、`following.rs`、`hook_switch.rs`、`app/tests/hook.rs`、`follow.spec` |
-| FR-144 | 工位和对话马上显示智能体在做什么、是不是在等你；“已经回答了”由用户点 | `domain/work/desks/now.rs`、`desks/seated.rs`、`logic/follow.ts` | `desks/tests/now.rs`、`followed_desks.rs`、`followed_codex.rs`、`follow.spec` |
+| FR-144 | 工位和对话马上显示智能体在做什么、是不是在等你；答过了由用户点“标为已回答” | `domain/work/desks/now.rs`、`desks/seated.rs`、`logic/follow.ts` | `desks/tests/now.rs`、`followed_desks.rs`、`followed_codex.rs`、`follow.spec` |
 | FR-161 | 工位的立体版：一间能转动的办公室，一队一个办公区，新来的从门口走进来；条件不够时自动换平面版并说明原因 | `lib/floor`、`lib/solid.ts`、`logic/deskView.ts`、`logic/crews.ts`、`features/desks/solid`、`features/desks/DeskViews.tsx` | `floor.test`、`plates.test`、`solid.test`、`desks-solid.spec` |
 | FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。画出来的部分见 FR-163 | `domain/work/desks/lamp.rs`、`domain/follow/live.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`domain/follow/tests.rs`、`followed_desks.rs` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
@@ -1816,7 +1816,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **从本程序派出的任务**读的是同一份设置，也会触发钩子。它在等什么，本程序自己知道，不听钩子的；它要许可时在本程序里答，所以它和它的子代理从不写“问过你”。
 - **按对话编号对上**：Claude Code 的子代理在记录里叫 `对话:编号`，钩子里的 `agent_id` 带不带 `agent-` 都认；Codex 的子代理是自己的编号。这一点来自文档，还没有用真程序核对。
 - **被强行关掉的**不会说一声：记录说对话已经关了，并且 10 秒没有消息，就只看记录。Codex 不说自己关没关，只看得出一小时没动静；它问过你的那一步可能等得更久，所以那一步不因此消失，别的状态会。
-- **“问过你，还没有下文”**（`Doing::AskedYou`）：用户在智能体的终端里答没答，两家都不说，所以不自己变灰。“已经回答了”只改内存里的状态（`Live::answered`），带上看到的时刻，之后新问的不受影响；同一步再问一次又变成等你。
+- **“问过你，还没有下文”**（`Doing::AskedYou`）：用户在智能体的终端里答没答，两家都不说，所以不自己变灰。“标为已回答”（以前写“已经回答了”，看着像状态，不像按钮；所以按钮写动作、不带勾，旁边一句话说明点了会怎样）只改内存里的状态（`Live::answered`），带上看到的时刻，之后新问的不受影响；同一步再问一次又变成等你。
 - **马上知道**：页面看得见、并且项目在跟随时，用 `GET /agents/news?after=` 等着（`engine/follow/news.rs`），有动静就重新读自己显示的内容。每次回答之后都停一秒再等，别的项目在忙时也一样。打开的是工作树时，用 `DesksView.project` 里项目的编号来认。和 `GET /agents/requests?after=` 是同一种做法。没有用一直开着的流：浏览器对一个地址最多开 6 个连接，藏起来的窗口也会占着。消息里只有项目编号，**“页面跟着它走”以后也用它**：收到后再去问这一步是什么。
 - 每 5 秒的读取照旧，等不到消息时最多慢这么久。
 - 项目在跟随时，每个还在做、在排队或在等你的工位写“实时”或“几秒前”；小卡片里不管跟不跟随都写。已经结束的不写。
