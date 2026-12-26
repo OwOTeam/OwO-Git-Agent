@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
-import { agree, expect, open, openView, test, type World } from './world';
+import { agree, expect, open, openView, test, type Repo, type World } from './world';
 
 /** Holds back what the page sends there, and counts it. */
 async function hold(page: Page, address: string | RegExp) {
@@ -56,6 +56,68 @@ test('a button keeps the focus while it is busy and afterwards, and works only o
   await expect.poll(() => fetching.sent).toBe(2);
 });
 
+/** Holds a key down. The computer repeats it until it is let go. */
+async function holdKey(page: Page, key: string, until: () => Promise<unknown>) {
+  await page.keyboard.down(key);
+  await until();
+  for (let time = 0; time < 5; time++) await page.keyboard.down(key);
+}
+
+/** Its server has a commit that is not here. */
+function behind(repo: Repo) {
+  repo.write('menu.txt', 'stew\n');
+  repo.commit('feat: change the soup');
+  repo.git('push', '-q');
+  repo.git('reset', '-q', '--hard', 'HEAD~1');
+  repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+}
+
+test('a key that is held presses once, and never what comes after it', async ({ page, world, ui }) => {
+  const repo = shop(world);
+  behind(repo);
+  await open(page, world, [repo]);
+  const before = repo.git('rev-parse', 'HEAD');
+  const asking = await hold(page, '**/api/v1/projects/*/forecast');
+  asking.letGo();
+  const pull = page.getByRole('button', { name: 'Pull 1', exact: true });
+
+  // In one interface the button that has fetched is the one that pulls now.
+  await page.getByRole('button', { name: 'Fetch', exact: true }).focus();
+  await holdKey(page, 'Enter', () => expect(pull).toBeEnabled());
+  expect(asking.sent).toBe(0);
+  await page.keyboard.up('Enter');
+
+  // The question has the focus on its answer, and nobody has read it yet.
+  await pull.focus();
+  await holdKey(page, 'Enter', () => expect(page.getByRole('dialog')).toBeVisible());
+  await page.keyboard.up('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  expect(asking.sent).toBe(1);
+  expect(repo.git('rev-parse', 'HEAD')).toBe(before);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // The space bar presses when it is let go, and only what it was pressed on.
+  await expect(pull).toBeEnabled();
+  await pull.focus();
+  await holdKey(page, 'Space', async () => undefined);
+  expect(asking.sent).toBe(1);
+  await page.keyboard.up('Space');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  expect(repo.git('rev-parse', 'HEAD')).toBe(before);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  if (ui !== 'glass') return;
+  // A menu that opens has the focus on its first entry, which is no shared button.
+  const fetching = await hold(page, '**/api/v1/projects/*/fetch');
+  await page.getByRole('button', { name: 'More ways to sync' }).focus();
+  await holdKey(page, 'Enter', () => expect(page.getByRole('menuitem').first()).toBeFocused());
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  await page.keyboard.up('Enter');
+  expect(fetching.sent).toBe(0);
+});
+
 test('a button with nothing left to do keeps the focus until one goes on', async ({ page, world }) => {
   const repo = shop(world);
   repo.write('menu.txt', 'soup 4.50\n');
@@ -91,9 +153,15 @@ test('Enter in a form sends it once', async ({ page, world }) => {
   await page.keyboard.press('Enter');
   expect(asking.sent).toBe(1);
   asking.letGo();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  expect(asking.sent).toBe(1);
   await agree(page, 'Create');
   await expect.poll(() => repo.git('branch', '--list', 'fix/prices')).toContain('fix/prices');
+  await expect(page.locator('button[aria-busy=true]')).toHaveCount(0);
+  // One that was only late would have asked again by now.
+  await settled(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(asking.sent).toBe(1);
 });
 
 test('Enter in a window with its button below sends it once', async ({ page, world }) => {

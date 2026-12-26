@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { check, colourOf } from './checks';
+import { check, colourOf, settled } from './checks';
 import { hosted, signedIn } from './hub';
 import { test as base } from './outside';
 import { onPhone } from './phones';
@@ -162,6 +162,41 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   await page.getByRole('dialog').last().getByRole('button', { name: 'Remove', exact: true }).click();
   await page.getByRole('dialog').last().getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByText('Weather was removed')).toBeVisible();
+});
+
+test('two tools one after the other are asked about one by one', async ({ page, world, model }) => {
+  await start(page, world);
+  await useModel(page, model);
+  const line = `python3 '${join(AGENTS, 'mcp')}' new`;
+  const server = { name: 'Weather', reach: { kind: 'program', line }, on: true, allowed: [], secret: 'SECRET_WORD=please' };
+  const added = await call(page, 'POST', '/mcp-servers', server);
+  await call(page, 'POST', `/mcp-servers/${added.id}/test`);
+  await page.reload();
+  model.rounds = ['Berlin', 'Hamburg'].map((city) => [{ name: 'mcp_Weather_weather_now', input: { city } }]);
+  model.reply = 'Sunny.';
+  let answers = 0;
+  await page.route('**/api/v1/chat-questions/*', async (route) => {
+    answers += 1;
+    await route.continue();
+  });
+  await ask(page, 'How is the weather?');
+  const request = page.getByRole('alert').filter({ hasText: 'a tool of Weather' });
+  await expect(request).toContainText('Berlin');
+  const once = request.getByRole('button', { name: 'Allow once' });
+  await once.focus();
+  await page.keyboard.press('Enter');
+  // What is left of the first answer must not become the second one.
+  for (let time = 0; time < 3; time++) await page.keyboard.press('Enter');
+  await expect(request).toContainText('Hamburg');
+  await expect(once).toBeEnabled();
+  await expect(once).not.toBeFocused();
+  await page.keyboard.press('Enter');
+  await settled(page);
+  await expect(request).toContainText('Hamburg');
+  expect(answers).toBe(1);
+  await once.click();
+  await expect(page.getByText('Sunny.').first()).toBeVisible();
+  expect(answers).toBe(2);
 });
 
 test('selected lines are changed by a model, compared, and saved by the user', async ({ page, world, model, ui }) => {

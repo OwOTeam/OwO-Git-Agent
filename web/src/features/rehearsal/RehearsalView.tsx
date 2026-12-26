@@ -29,6 +29,8 @@ export function RehearsalView({ step, agent, busy, onAnswer }: Props) {
   const { Button, Disclose, names } = useKit();
   const { rehearsal, allowed, operation, command } = step;
   const open = allowed === null;
+  /** This answer is on its way. */
+  const gives = (allow: boolean) => busy === `${step.id} ${allow}`;
   const title = t(open ? 'rehearse.wants' : allowed ? 'rehearse.done' : step.unanswered ? 'rehearse.unanswered' : 'rehearse.refused', {
     agent,
     operation: t(`operation_kind.${operation}`),
@@ -48,10 +50,10 @@ export function RehearsalView({ step, agent, busy, onAnswer }: Props) {
       </p>
       {body}
       <div className={names.row}>
-        <Button kind="primary" icon={Check} busy={busy === `${step.id} true`} onClick={() => onAnswer(true)}>
+        <Button kind="primary" icon={Check} busy={gives(true)} disabled={gives(false)} onClick={() => onAnswer(true)}>
           {t('rehearse.go')}
         </Button>
-        <Button icon={X} busy={busy === `${step.id} false`} onClick={() => onAnswer(false)}>
+        <Button icon={X} busy={gives(false)} disabled={gives(true)} onClick={() => onAnswer(false)}>
           {t('rehearse.leave')}
         </Button>
       </div>

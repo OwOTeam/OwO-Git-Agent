@@ -21,7 +21,11 @@ export function Alerts() {
         <Asked key={question.id} question={question} />
       )}
       {consent && (
-        <Alert title={t(consentWords(consent).title, { project: consent.project.name })} onCancel={() => consent.answer(null)}>
+        <Alert
+          key={consent.id}
+          title={t(consentWords(consent).title, { project: consent.project.name })}
+          onCancel={() => consent.answer(null)}
+        >
           <p>{t(consentWords(consent).text, { provider: consent.provider })}</p>
           <ul className="bullets">
             {consentWords(consent).lines.map((line) => (

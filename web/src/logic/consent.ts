@@ -2,6 +2,8 @@ import type { AiPolicy, Project } from '../api/types';
 
 /** Asks whether a cloud may see the code of a project. */
 export interface Consent {
+  /** Two can follow each other, and the second one starts afresh. */
+  id: number;
   project: Project;
   /** The provider, or the agent. */
   provider: string;

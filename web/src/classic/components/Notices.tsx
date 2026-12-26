@@ -73,6 +73,7 @@ export function Notices() {
       )}
       {consent && (
         <Dialog
+          key={consent.id}
           title={t(consentWords(consent).title, { project: consent.project.name })}
           size="small"
           onClose={() => consent.answer(null)}

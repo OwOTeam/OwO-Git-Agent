@@ -9,7 +9,8 @@ import { useAction, useShell } from './shell';
 /** What the model has looked up so far, and what it wants to know. */
 export interface Live {
   used: Used[];
-  asked: { id: string; question: ChatQuestion } | null;
+  /** With the answer, once the user has given one. It stays until the model goes on. */
+  asked: { id: string; question: ChatQuestion; answer?: Consent } | null;
 }
 
 const NOTHING: Live = { used: [], asked: null };
@@ -73,8 +74,12 @@ export function useAssistant(project: Project) {
   };
   const decide = (consent: Consent) => {
     const { asked } = live;
-    if (!asked) return Promise.resolve(false);
-    return run(consent, () => api.post(`/chat-questions/${asked.id}`, { consent }));
+    if (!asked || asked.answer) return Promise.resolve(false);
+    return run(consent, async () => {
+      await api.post(`/chat-questions/${asked.id}`, { consent });
+      // The next question can be here already.
+      setLive((now) => (now.asked?.id === asked.id ? { ...now, asked: { ...now.asked, answer: consent } } : now));
+    });
   };
   const start = () => {
     setCurrent(null);
@@ -140,7 +145,7 @@ export function useAssistant(project: Project) {
     answer,
     live,
     decide,
-    deciding: busy,
+    deciding: live.asked?.answer ?? busy,
     ask,
     stop: () => running.current?.abort(),
     start,

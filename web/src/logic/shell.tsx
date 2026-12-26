@@ -253,6 +253,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
         if (!agent && error.code !== 'ai_consent_needed') throw error;
         const policy = await new Promise<Parameters<Consent['answer']>[0]>((resolve) => {
           const asked: Consent = {
+            id: ++counter.current,
             project,
             provider: error.detail,
             agent,

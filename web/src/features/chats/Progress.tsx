@@ -17,7 +17,13 @@ export function Progress({ assistant }: { assistant: Assistant }) {
     <>
       {/* The question below says more about the last one. */}
       <Looked used={live.asked ? live.used.slice(0, -1) : live.used} live />
-      {live.asked ? <Asked assistant={assistant} /> : <Loading label={t(live.used.length ? 'looked.working' : 'ai.thinking')} />}
+      {live.asked ? (
+        // Each question has buttons of its own. Otherwise the focus would stay on
+        // "Allow once" while the words above it are about another tool.
+        <Asked key={live.asked.id} assistant={assistant} />
+      ) : (
+        <Loading label={t(live.used.length ? 'looked.working' : 'ai.thinking')} />
+      )}
     </>
   );
 }
@@ -27,10 +33,10 @@ function Asked({ assistant }: { assistant: Assistant }) {
   const { Button, names } = useKit();
   const { decide, deciding, live } = assistant;
   const { id, question } = live.asked!;
+  const decided = deciding !== null;
   if (question.kind === 'git') {
     return (
       <RehearsalView
-        key={id}
         step={{ ...question, id, allowed: null, unanswered: false }}
         agent={t('looked.ai')}
         busy={deciding && `${id} ${deciding !== 'no'}`}
@@ -46,13 +52,13 @@ function Asked({ assistant }: { assistant: Assistant }) {
       {question.about && <pre className={names.raw}>{question.about}</pre>}
       <p className={names.muted}>{t('looked.asks_hint')}</p>
       <div className={names.row}>
-        <Button kind="primary" icon={Check} busy={deciding === 'once'} onClick={() => void decide('once')}>
+        <Button kind="primary" icon={Check} busy={deciding === 'once'} disabled={decided} onClick={() => void decide('once')}>
           {t('looked.once')}
         </Button>
-        <Button busy={deciding === 'always'} onClick={() => void decide('always')}>
+        <Button busy={deciding === 'always'} disabled={decided} onClick={() => void decide('always')}>
           {t('looked.always')}
         </Button>
-        <Button icon={X} busy={deciding === 'no'} onClick={() => void decide('no')}>
+        <Button icon={X} busy={deciding === 'no'} disabled={decided} onClick={() => void decide('no')}>
           {t('task.refuse')}
         </Button>
       </div>
