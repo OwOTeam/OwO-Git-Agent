@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
 import { useMotionIsOn } from '../../../lib/appearance';
 import { roughly, sentenceOf, stepCount, stepNumber } from '../../../lib/film';
-import { SHOWN_NAME } from '../../../lib/version';
+import { EDITION, NAME } from '../../../lib/version';
 import { remember, rememberSeen } from '../../../lib/watched';
 import { useTopWindow } from '../../../lib/windows';
 import { useFilm } from '../../../logic/film';
@@ -102,7 +102,9 @@ export function Player({ showing, onSkip }: Props) {
     <div ref={box} className="film-player">
       <header className="film-head">
         <img src="/icon.svg" alt="" width={28} height={28} />
-        <strong>{SHOWN_NAME}</strong>
+        <strong>
+          {NAME} <small>({EDITION})</small>
+        </strong>
         {kind !== 'one' && <span className={names.muted}>{t(kind === 'basic' ? 'film.basics' : 'film.extras')}</span>}
         <Button kind="quiet" icon={X} onClick={onSkip}>
           {t(leaves)}

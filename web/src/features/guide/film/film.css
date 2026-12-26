@@ -12,7 +12,8 @@ html[data-desktop] .film { height: auto; }
 .film-head { display: flex; flex: none; gap: 10px; align-items: center; min-height: 56px; padding: 8px 12px 8px 20px; }
 .film-head > :last-child { margin-inline-start: auto; }
 .film-head > :is(img, span, button) { flex: none; }
-.film-head strong { min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.film-head strong { min-width: 48px; overflow: hidden; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.film-head small { font: inherit; }
 .film-main { container: main / inline-size; display: flex; flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 20px; width: min(100%, 1000px); margin-inline: auto; padding: 0 20px 24px; box-sizing: border-box; }
 
 /* One sentence. Its place is as high as two lines, so that nothing below moves. */
@@ -300,6 +301,8 @@ html[data-desktop] .film { height: auto; }
   .film-head { padding-inline: 12px 4px; }
   .film-main { justify-content: flex-start; gap: 12px; padding: 0 12px 12px; }
   .film-head > span { display: none; }
+  /* On a line of its own, so that it is never cut off */
+  .film-head small { display: block; color: var(--p-muted); font-size: var(--p-small); font-weight: 400; }
   .film-page > div h2 { font-size: var(--p-large); }
   .film-more__head { flex-direction: column; align-items: start; }
   .film-more__head > button { margin-inline-start: -12px; }
