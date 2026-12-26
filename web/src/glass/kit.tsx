@@ -13,6 +13,7 @@ import { useI18n } from '../i18n';
 import type { Reached } from '../lib/transfers';
 import { onTabKeys } from '../lib/tabKeys';
 import { Ring } from '../parts/Ring';
+import { usePress } from '../parts/usePress';
 import { slide } from './motion';
 
 export function Icon({ of: Picture, className = '' }: { of: LucideIcon; className?: string }) {
@@ -30,10 +31,11 @@ interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
 
-export function Btn({ kind, small, glass, icon, ring, busy, disabled, className = '', children, ...rest }: BtnProps) {
+export function Btn({ kind, small, glass, icon, ring, busy, className = '', children, ...rest }: BtnProps) {
+  const press = usePress({ busy, ...rest });
   const classes = ['btn', kind, kind === 'remove' && 'quiet', small && 'small', glass && 'glass', className].filter(Boolean).join(' ');
   return (
-    <button type="button" className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button type="button" className={classes} {...press}>
       {busy ? <Icon of={Loader2} className="spin" /> : ring ? <Ring {...ring} /> : icon && <Icon of={icon} />}
       <span>{children}</span>
     </button>
@@ -44,16 +46,18 @@ interface IconBtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: LucideIcon;
   label: string;
   glass?: boolean;
+  busy?: boolean;
 }
 
 export function IconBtn({ icon, label, glass, className = '', ...rest }: IconBtnProps) {
+  const press = usePress(rest);
   return (
     <button
       type="button"
       className={`icon-btn ${glass ? 'glass' : ''} ${className}`}
       aria-label={label}
       title={label}
-      {...rest}
+      {...press}
     >
       <Icon of={icon} />
     </button>

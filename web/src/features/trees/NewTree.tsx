@@ -47,7 +47,7 @@ export function NewTree({ project, first, onClose }: { project: Project; first?:
         className={names.stack}
         onSubmit={(event) => {
           event.preventDefault();
-          if (state.ready) void state.create();
+          if (state.ready && state.busy === null) void state.create();
         }}
       >
         <Views

@@ -1,0 +1,139 @@
+import type { Page } from '@playwright/test';
+import { check, settled } from './checks';
+import { agree, expect, open, openView, test, type World } from './world';
+
+/** Holds back what the page sends there, and counts it. */
+async function hold(page: Page, address: string | RegExp) {
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  const state = { sent: 0, letGo: () => letGo() };
+  await page.route(address, async (route) => {
+    if (route.request().method() === 'GET') return route.continue();
+    state.sent += 1;
+    await held;
+    await route.continue();
+  });
+  return state;
+}
+
+/** A project with a server that has nothing new. */
+function shop(world: World) {
+  const repo = world.repo('shop');
+  repo.write('menu.txt', 'soup\n');
+  repo.commit('feat: start');
+  const server = world.repo('server');
+  server.git('config', 'core.bare', 'true');
+  repo.git('remote', 'add', 'origin', server.path);
+  repo.git('push', '-q', '-u', 'origin', 'main:main');
+  return repo;
+}
+
+test('a button keeps the focus while it is busy and afterwards, and works only once', async ({ page, world, ui }) => {
+  await open(page, world, [shop(world)]);
+  const fetching = await hold(page, '**/api/v1/projects/*/fetch');
+  const button = page.getByRole('button', { name: 'Fetch', exact: true });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveAttribute('aria-busy', 'true');
+  await expect(button).toBeDisabled();
+  await expect(button).toBeFocused();
+  await settled(page);
+  await check(page, `${ui}-busy-button`);
+
+  // By keyboard and by mouse: it stays where it is, and nothing is sent again.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await button.click({ force: true });
+  await expect(button).toBeFocused();
+  expect(fetching.sent).toBe(1);
+
+  fetching.letGo();
+  await expect(page.getByText('Up to date with the server')).toBeVisible();
+  await expect(button).toBeEnabled();
+  await expect(button).toBeFocused();
+  expect(fetching.sent).toBe(1);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => fetching.sent).toBe(2);
+});
+
+test('a button with nothing left to do keeps the focus until one goes on', async ({ page, world }) => {
+  const repo = shop(world);
+  repo.write('menu.txt', 'soup 4.50\n');
+  repo.git('add', 'menu.txt');
+  repo.write('later.txt', 'later\n');
+  await open(page, world, [repo]);
+  await openView(page, 'Changes');
+  await page.getByLabel('Commit message').fill('feat: raise the price');
+  const button = page.locator('button[type=submit]').filter({ hasText: 'Commit' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await agree(page, 'Commit');
+  await expect(page.getByLabel('Commit message')).toHaveValue('');
+  await expect(button).toBeDisabled();
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Nobody comes back to it by keyboard while there is nothing to commit.
+  await page.keyboard.press('Shift+Tab');
+  await expect(button).not.toBeFocused();
+  await expect(button).toHaveAttribute('disabled', '');
+  expect(repo.git('rev-list', '--count', 'HEAD')).toBe('2');
+});
+
+test('Enter in a form sends it once', async ({ page, world }) => {
+  const repo = shop(world);
+  await open(page, world, [repo]);
+  await openView(page, 'Branches and backups');
+  const asking = await hold(page, '**/api/v1/projects/*/forecast');
+  await page.getByLabel('Name of a new branch starting at main').fill('fix/prices');
+  for (let time = 0; time < 3; time++) await page.keyboard.press('Enter');
+  await expect(page.locator('button[type=submit][aria-busy=true]')).toBeVisible();
+  await page.keyboard.press('Enter');
+  expect(asking.sent).toBe(1);
+  asking.letGo();
+  await agree(page, 'Create');
+  await expect.poll(() => repo.git('branch', '--list', 'fix/prices')).toContain('fix/prices');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Enter in a window with its button below sends it once', async ({ page, world }) => {
+  const repo = shop(world);
+  repo.git('branch', 'fix/prices');
+  await open(page, world, [repo]);
+  await openView(page, 'Branches and backups');
+  await page.getByText('fix/prices', { exact: true }).first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Open in a new worktree' }).click();
+  const making = await hold(page, '**/api/v1/projects/*/trees');
+  const folder = page.getByRole('dialog').getByLabel('Folder');
+  await expect(folder).toHaveValue(/prices/);
+  await folder.focus();
+  for (let time = 0; time < 3; time++) await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Create' })).toHaveAttribute('aria-busy', 'true');
+  expect(making.sent).toBe(1);
+  making.letGo();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(making.sent).toBe(1);
+});
+
+test('the keys for saving save once', async ({ page, world }) => {
+  const repo = shop(world);
+  repo.write('menu.txt', 'stew\n');
+  await open(page, world, [repo]);
+  await openView(page, 'Changes');
+  await page.getByRole('cell', { name: 'stew' }).dblclick();
+  const field = page.getByLabel('Lines of the file');
+  await field.fill('stew 5.20');
+  const saving = await hold(page, '**/api/v1/projects/*/edit');
+  await field.press('ControlOrMeta+Enter');
+  await agree(page, 'Save');
+  await expect(page.locator('.editor button[aria-busy=true]')).toBeVisible();
+  await field.press('ControlOrMeta+Enter');
+  await field.press('ControlOrMeta+s');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(saving.sent).toBe(1);
+  saving.letGo();
+  await expect(field).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(repo.read('menu.txt')).toBe('stew 5.20\n');
+  expect(saving.sent).toBe(1);
+});

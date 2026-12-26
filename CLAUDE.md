@@ -175,6 +175,7 @@ Git 和服务：
 - 用户同意之前会执行的东西只能用允许清单（`domain/trial.rs`、`domain/proposal.rs`），不要改成禁止清单：Git 的长选项能缩写，`--no-dry-run` 能推翻 `--dry-run`。判断一行命令时用 `git_command/shell.rs` 的 `only_git`，不要按空格拆；改了它就跑 `tests/shell_words.rs`，它和真的 bash 对照。改了命令的分类或清单就用 `ROUNDS=3000 SEED=<任意数>` 多跑几次 `tests/harmless.rs`。
 - 滚动条的样子只在 `parts/scrollbars.css`，不要写 `scrollbar-width` 或 `scrollbar-color`（整条不要的用 `scrollbar-width: none`）：标准属性会让那里的规则失效。测试用的浏览器默认没有滚动条，要看它就像 `e2e/bars.spec.ts` 那样启动。
 - 会删掉东西的按钮用 `kind="remove"`（经典界面自己的 `Button` 是 `tone="remove"`），停止或重跑一次运行用 `kind="caution"`（橙色），不要用 `quiet` 或自己加颜色。
+- 按钮在忙的时候写 `busy`，不要自己加 `disabled`：`parts/usePress.ts` 会留住键盘焦点，并挡住再按一次和表单里的 Enter。不经过按钮的入口（快捷键、隐藏的提交按钮）要自己先看 `busy`。样式里写“不能按”时，`:disabled` 和 `[aria-disabled=true]` 一起写。
 - 表示结果的标签（通过、失败、取消……）用 `parts/results.ts` 的 `RESULTS`，不要自己配颜色；测试用 `e2e/checks.ts` 的 `colourOf`。
 - 操作之后的提示用 `notify` 的 `tone` 表示含义：做成了 `ok`，什么都没做或刚开始 `info`，要接着决定 `attention`，失败 `problem`。颜色在 `parts/results.ts` 的 `MESSAGES`。
 - 界面文字默认不能选中（`parts/selection.css`）。显示用户的内容时用已有的 `prose`、`mono`、`raw`，或者写上 `data-copyable`，否则没法复制。

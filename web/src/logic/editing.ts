@@ -64,7 +64,8 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
   const replace = (first: number, old: string[], fresh: string[]) =>
     api.post(`/projects/${project.id}/edit`, { path, first, old, new: fresh });
   const save = async () => {
-    if (!draft) return;
+    // The keys work without the button.
+    if (!draft || busy) return;
     const { first, lines } = draft.original;
     const fresh = toLines(draft.text);
     const agreed = await agree({

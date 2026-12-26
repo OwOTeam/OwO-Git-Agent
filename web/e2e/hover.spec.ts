@@ -6,7 +6,7 @@ import { expect, open, test } from './world';
 /** Puts the mouse on every button that can be seen, and lists those whose words are hard to read then. */
 async function hardToRead(page: Page) {
   const found: string[] = [];
-  const buttons = page.locator('button:enabled:visible');
+  const buttons = page.locator('button:enabled:not([aria-disabled=true]):visible');
   const count = await buttons.count();
   expect(count).toBeGreaterThan(5);
   for (let at = 0; at < count; at++) {

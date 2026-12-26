@@ -158,7 +158,8 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
     await place.save(fileLines(one, one.endsWith('\n')), fileLines(two, one.endsWith('\n')), { old: one, fresh: two });
   };
   const save = () => {
-    if (!draft || draft.text === unify(draft.original)) return Promise.resolve(false);
+    // The keys work without the button.
+    if (busy || !draft || draft.text === unify(draft.original)) return Promise.resolve(false);
     return run('save', async () => {
       if (place.agree && !(await place.agree(draft.text))) return;
       try {

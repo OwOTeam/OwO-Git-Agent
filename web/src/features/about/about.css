@@ -5,8 +5,7 @@
 .about-head > div { min-width: 0; overflow-wrap: anywhere; }
 .about-head :is(h3, h4, p) { margin: 0; }
 .about .about-head h3.about-name { color: inherit; font-size: 1.25rem; font-weight: 600; }
-.about-star[data-starred]:not([data-busy]) svg { fill: currentColor; }
-.about-star[data-busy] svg { animation: spin .9s linear infinite; }
+.about-star[data-starred] svg:not(.spin) { fill: currentColor; }
 .about h4.about-more { margin: 4px 0 0; }
 .about-portrait { border-radius: 50%; object-fit: cover; }
 

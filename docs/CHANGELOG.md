@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 修复
+
+- 用键盘按下“获取”“提交”这类按钮，做完以后焦点还在原处，不用从页面开头重新按 Tab。忙的时候再按、或者再按 Enter，也不会重复提交。
+
 ## [1.0.0] - 2026-12-27
 
 代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。

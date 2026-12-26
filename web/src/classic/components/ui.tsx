@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import type { Reached } from '../../lib/transfers';
 import { Ring } from '../../parts/Ring';
 import { useModal } from '../../parts/useModal';
+import { usePress } from '../../parts/usePress';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
@@ -15,14 +16,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
 
-export function Button({ icon: Icon, ring, tone = 'plain', busy, children, disabled, className = '', ...rest }: ButtonProps) {
+export function Button({ icon: Icon, ring, tone = 'plain', busy, children, className = '', ...rest }: ButtonProps) {
+  const press = usePress({ busy, ...rest });
   return (
     <button
       type="button"
       className={`button button--${tone === 'remove' ? 'quiet button--remove' : tone} ${children ? '' : 'button--icon'} ${className}`}
-      disabled={disabled || busy}
-      aria-busy={busy || undefined}
-      {...rest}
+      {...press}
     >
       {busy ? (
         <Loader2 className="spin" size={16} aria-hidden />

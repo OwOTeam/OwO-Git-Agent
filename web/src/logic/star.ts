@@ -49,8 +49,7 @@ export function useStar() {
   const { busy, give } = useGiving();
   const known = useResource('star', read);
   const starred = known.data?.starred === true;
-  // Twice in a row would take it back again.
-  return { starred, busy, change: () => void (busy || give(!starred, known.reload)) };
+  return { starred, busy, change: () => void give(!starred, known.reload) };
 }
 
 /** The window. Closing it without an answer only puts the question off. */
