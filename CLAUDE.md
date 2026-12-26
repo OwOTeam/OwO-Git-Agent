@@ -197,6 +197,7 @@ Git 和服务：
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - 引导短片的场景只用编好的数据（`features/guide/film/sample.ts`），不发请求，不读项目。它的时间都走 `logic/film.ts`，不要在场景里另设计时器，否则暂停不了。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
+- 一直在动的标记跟着 `lib/beat.ts` 的节拍走，不要另写不停循环的动画：每个都要一直重画，节拍也对不齐。只管这个窗口样子的开关放在 `lib/appearance.ts`，不加进 `Settings`（ADR-0059）。
 - 点按钮打开的菜单用 `parts/Lifted.tsx`，不要自己写 `<div className="menu">`：提示在浏览器的顶层，会把普通元素盖住。
 - 提示固定在右上角，位置只在 `parts/OnTop.tsx` 决定，两套界面一样（所有者指定）。不要让它避开某个按钮，也不要在显示时移动它：新的排在下面，关掉的先留着位置（`lib/notices.ts`）。测试用 `e2e/checks.ts` 的 `inItsPlace`。新的弹窗在关闭按钮上写 `data-close`。
 - 要填本机文件夹的地方用 `features/FolderField.tsx`，不要直接写 `<input>`。添加项目只经过 `logic/adding.ts`：`useAdding` 说清哪些是新的、哪些本来就在列表里；点一下就打开的用 `addToOpen`。

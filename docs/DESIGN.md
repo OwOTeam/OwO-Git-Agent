@@ -159,6 +159,7 @@
 | FR-144 | 工位和对话马上显示智能体在做什么、是不是在等你；“已经回答了”由用户点 | `domain/work/desks/now.rs`、`desks/seated.rs`、`logic/follow.ts` | `desks/tests/now.rs`、`followed_desks.rs`、`followed_codex.rs`、`follow.spec` |
 | FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。侧边栏的灯还没画 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
 | FR-161 | 工位的立体版：一间能转动的办公室，一队一个办公区，新来的从门口走进来；条件不够时自动换平面版并说明原因 | `lib/floor`、`lib/solid.ts`、`logic/deskView.ts`、`logic/crews.ts`、`features/desks/solid`、`features/desks/DeskViews.tsx` | `floor.test`、`plates.test`、`solid.test`、`desks-solid.spec` |
+| FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。画出来的部分见 FR-163 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
 | FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
@@ -176,6 +177,7 @@
 | FR-167 | 在 GitHub 的 MCP 目录里搜索服务器，看过命令再添加，点了才运行；点了才检查新版本 | `domain/mcp_market`、`engine/mcp/market.rs`、`workspace/servers/`、`logic/mcpMarket.ts`、`features/mcp` | `mcp_market.rs`、`mcp_updates.rs`、`mcp_files.rs`（模拟目录）、`mcp.test`、`mcp.spec` |
 | FR-164 | 在别处进行的对话（终端、桌面版、编辑器）也算进用量：单独一组，按天、模型、项目和程序；同一条回答只算一次，从这里派出的任务不重复算；要先得到读取对话的许可，只写走 API 大约多少钱，不算进费用和提醒 | `domain/usage/talks.rs`、`talks/used.rs`、`workspace/talk_usage`、`logic/talkUsage.ts`、`features/usage/Talks` | `usage/talks/tests.rs`、`tests/talk_usage.rs`、`talk-usage.spec` |
 | FR-164 | 在别处进行的对话（终端、桌面版、编辑器）也算进用量：单独一组，按天、模型、项目和程序；同一条回答只算一次，从这里派出的任务不重复算；要先得到读取对话的许可，只写走 API 大约多少钱，不算进费用和提醒 | `domain/usage/talks.rs`、`talks/used.rs`、`workspace/talk_usage`、`logic/talkUsage.ts`、`features/usage/Talks` | `usage/talks/tests.rs`、`tests/talk_usage.rs`、`tests/talk_usage_trouble.rs`、`talk-usage.spec` |
+| FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -1801,7 +1803,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 每 5 秒的读取照旧，等不到消息时最多慢这么久。
 - 项目在跟随时，每个还在做、在排队或在等你的工位写“实时”或“几秒前”；小卡片里不管跟不跟随都写。已经结束的不写。
 
-### 5.106 每个项目一个灯（FR-145，还没有画出来）
+### 5.106 每个项目一个灯（FR-145）
 
 `GET /agents/lamps` 一次回答全部项目，给侧边栏用。规则在 `domain/work/desks/lamp.rs`，从工位的同一份状态得出，所以两处不会说得不一样。
 
@@ -1812,7 +1814,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 | `limit` | 都没有在做，有一个额度用完了 |
 | 没有 | 其余 |
 
-- **不闪**：`since` 是不间断地做了多久，不随每一步变。一轮结束后等几秒再灭，由画灯的一方决定。
+- **不闪**：`since` 是不间断地做了多久，不随每一步变。一轮结束后等一会儿再灭，由画灯的一方决定（5.117）。
 - **额度**：恢复时间取自已有的额度查询（`plans.json`），到点就灭。不知道时，下一次有动静或过一天才灭。
 - **没打开跟随、但允许读取对话的项目**也有灯，慢几秒。只看对话文件的修改时间，10 分钟内变过的才读；每个文件的文件夹只读一次。上次亮着的接着看，因为跑一小时的测试不写记录。
 - 在别处的工作树里干活时，从它的 `.git` 文件找到所属的项目。
@@ -2129,6 +2131,27 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
   | 显卡中断；没有加载成 | 能，选了就再试一次 |
 
 - 没有显卡加速是这样看的：要一个“太慢就不要”的画布，再看显卡名称是不是用处理器画的。程序里没有绕过它的开关；测试从浏览器那边借一块“显卡”（`e2e/graphics.ts`）。
+
+### 5.117 侧边栏里的灯（FR-163）
+
+状态来自 5.106 的 `GET /agents/lamps`，这里只管画。像机场航班牌上“正在登机”的灯：一眼看出哪个项目里有人在干活。
+
+| 地方 | 在做 | 等你决定、额度用完 |
+| --- | --- | --- |
+| 项目那一行 | 图标正下方两盏小灯轮流亮 | 图标右下角的橙色问号、灰色时钟，没有灯 |
+| 经典界面收成窄条 | 图标正下方一盏，慢慢变亮再变暗 | 同上 |
+| 玻璃界面收起后，和两套界面的窄屏 | 展开按钮上一盏，悬停列出是哪几个项目，最多 8 个 | 按钮右下角的标记，盖过灯 |
+| 折叠的分组 | 标题上两盏灯，加项目的个数 | 换成标记，个数是等你的项目数 |
+
+- **位置**：灯在原来空着的地方，不占行，也不挤动名字、分支和改动个数。它是盖在那一行上面的另一个按钮，因为按钮里不能再放按钮。两套界面的图标都是 24px、上下居中、离左边 12px，所以样式只有一份（`features/lamps/lamps.css`）；改图标的大小或位置时一起改。
+- **一个节拍**（`lib/beat.ts`）：每 1.5 秒在 `<html>` 上换一次 `data-beat`，所有的灯都跟着它，后亮的也对得上。两盏灯每拍换一次；一盏灯一拍变亮、一拍变暗，正好 3 秒。没有给每盏灯一个不停的动画：那样每秒要画 60 次，各走各的节拍。
+- **停下来**：没有灯亮着、窗口最小化或切到别的标签页、关掉动效、关掉“小灯闪动”，都没有节拍。没有节拍时灯一直亮着，分支后面写“在做”。窗口只是没有焦点、但还看得见时照常走，因为看着它干活时，焦点多半在终端里。
+- **“小灯闪动”的开关**存在浏览器里（`owo-lamps`），不进 `Settings`：旧版本读不了多一个字段的 `settings.json`（ADR-0059），而它本来就只管这个窗口的样子。
+- **不闪**（`lib/lamps.ts` 的 `litNow`）：一轮结束后灯再留 15 秒，从最后一次看到它在做算起，这时悬停写“刚停下”。下一轮接上了，就像没有停过。等你决定和额度用完不留，用户答完马上就没有。
+- **不重画**：每 5 秒读一次，页面看不见时不读。灯放在 React 之外的 `LampStore` 里，没变的保持同一个对象，每盏灯只订阅自己的项目；一个智能体走一步，两百个项目里只重画那一盏。悬停的那句话里有分钟数，指上去时才算。
+- **读不到**：30 秒没有回答就全部熄灭，因为没有人知道现在是谁在做。
+- **读屏软件**：灯的名称只说项目和状态，不随每一步变。开始、等你决定、结束时各念一次（`aria-live`）；中间的步骤、多一个对话、答完接着做都不念。刚打开页面，或者窗口藏了很久再回来，只显示现状，不念。
+- **点灯去工位**（`logic/openDesks.ts`）：打开那个项目的看板，直接到“工位”，只这一次，不改看板记住的那一页。打开着它的工作目录时留在工作目录里。早就有的冲突和上次打开的文件不抢在前面，之后新出现的冲突照样跳出来。
 
 ### 5.118 在别处进行的对话（FR-164）
 
