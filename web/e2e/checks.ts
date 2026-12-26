@@ -143,7 +143,9 @@ export const settled = (page: Page) =>
       document.getAnimations().some((item) => {
         // Things that turn for ever, such as the sign for "busy", do not count.
         const endless = item.effect?.getTiming().iterations === Infinity;
-        return !endless && item.playState === 'running';
+        // Neither does a lamp: it breathes with the beat of the page.
+        const target = item.effect instanceof KeyframeEffect ? item.effect.target : null;
+        return !endless && !target?.closest('.lamp-dots') && item.playState === 'running';
       });
     for (let still = 0; still < 3; still = moving() ? 0 : still + 1) {
       await new Promise(requestAnimationFrame);
