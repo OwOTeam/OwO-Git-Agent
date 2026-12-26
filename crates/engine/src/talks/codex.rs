@@ -103,31 +103,36 @@ pub fn take(reader: &mut Reader, line: &str, wanted: &[Place]) -> bool {
     may_belong(reader.folder.as_deref(), wanted)
 }
 
-pub fn made(mut reader: Reader, path: &Path) -> (PathBuf, Option<Arc<Talk>>) {
-    let title = title(path, &reader.id);
+/// Without the title, which is not in the file.
+pub fn made(mut reader: Reader) -> (PathBuf, Option<Arc<Talk>>) {
     let folder = reader.folder.take().unwrap_or_default();
-    (folder, reader.finish(title).map(Arc::new))
+    (folder, reader.finish().map(Arc::new))
+}
+
+/// Gives the conversations their titles. Another title changes nothing in the
+/// file of a conversation, so what was remembered about the file cannot say it.
+pub fn named(mut talks: Vec<Talk>, root: Option<&Path>) -> Vec<Talk> {
+    let names = root.map(names).unwrap_or_default();
+    for talk in talks.iter_mut().filter(|talk| talk.agent == Agent::Codex) {
+        talk.title = names.get(&talk.id).cloned().unwrap_or_default();
+    }
+    talks
 }
 
 /// Titles are in a list next to the conversations. The last entry counts.
-fn title(path: &Path, id: &str) -> String {
+fn names(root: &Path) -> HashMap<String, String> {
     #[derive(Deserialize)]
     struct Named {
         id: String,
         #[serde(default)]
         thread_name: String,
     }
-    let root = path
-        .ancestors()
-        .find(|folder| folder.join("session_index.jsonl").is_file());
-    let text = root.and_then(|root| std::fs::read_to_string(root.join("session_index.jsonl")).ok());
-    let names: HashMap<String, String> = text
-        .unwrap_or_default()
+    let text = std::fs::read_to_string(root.join("session_index.jsonl"));
+    let text = text.unwrap_or_default();
+    let names = text
         .lines()
-        .filter_map(|line| serde_json::from_str::<Named>(line).ok())
-        .map(|named| (named.id, named.thread_name))
-        .collect();
-    names.get(id).cloned().unwrap_or_default()
+        .filter_map(|line| serde_json::from_str::<Named>(line).ok());
+    names.map(|named| (named.id, named.thread_name)).collect()
 }
 
 #[derive(Default, Clone)]
@@ -210,11 +215,11 @@ impl Reader {
         }
     }
 
-    fn finish(self, title: String) -> Option<Talk> {
+    fn finish(self) -> Option<Talk> {
         (!self.requests.is_empty()).then_some(Talk {
             agent: Agent::Codex,
             id: self.id,
-            title,
+            title: String::new(),
             model: self.model,
             requests: self.requests,
             offers: Vec::new(),
@@ -307,7 +312,7 @@ mod tests {
             reader.take(serde_json::from_str(&text).unwrap());
         }
         assert_eq!(reader.folder.as_deref(), Some(Path::new("/a")));
-        let talk = reader.finish(String::new()).unwrap();
+        let talk = reader.finish().unwrap();
         let ask = &talk.requests[0];
         assert_eq!(
             (talk.requests.len(), ask.text.as_str(), ask.reply.as_str()),
@@ -327,7 +332,7 @@ mod tests {
             ] {
                 reader.take(serde_json::from_value(line).unwrap());
             }
-            reader.finish(String::new()).unwrap().course.answers
+            reader.finish().unwrap().course.answers
         };
         let done = json!({ "type": "task_complete", "last_agent_message": "Done." });
         let one = answers("Sort the list", done.clone());

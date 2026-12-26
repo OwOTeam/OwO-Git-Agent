@@ -160,7 +160,7 @@ impl Library {
         if !allowed.contains(&Agent::Codex) {
             places.codex = None;
         }
-        let asked = wanted.to_vec();
+        let (asked, names) = (wanted.to_vec(), places.codex.clone());
         let entries = blocking(move || {
             let mut entries = Vec::new();
             if let Some(root) = &places.claude {
@@ -201,12 +201,10 @@ impl Library {
         let belongs = |known: &Known| belongs(&known.folder, wanted, others);
         // The same order every time, whatever was remembered.
         talks.sort_by(|a, b| a.entry.path.cmp(&b.entry.path));
-        Ok(talks
-            .into_iter()
-            .filter(belongs)
-            .filter_map(|known| known.talk)
-            .map(|talk| Talk::clone(&talk))
-            .collect())
+        let talks = talks.into_iter().filter(belongs);
+        let talks = talks.filter_map(|known| known.talk);
+        let talks = talks.map(|talk| Talk::clone(&talk)).collect();
+        blocking(move || codex::named(talks, names.as_deref())).await
     }
 
     /// Where each agent keeps its conversations, and how many files there are.
@@ -333,7 +331,7 @@ impl Read {
                 &entry,
                 codex::Reader::default(),
                 |reader, line| codex::take(reader, line, wanted),
-                |reader| codex::made(reader, &entry.path),
+                codex::made,
             ),
         };
         match result {
