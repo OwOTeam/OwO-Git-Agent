@@ -59,11 +59,14 @@ function spaceAbove(box: HTMLElement) {
   return space ? { row, space, margin: Number.parseFloat(getComputedStyle(row).marginBottom) || 0 } : null;
 }
 
-function move(box: HTMLElement, opens: boolean, from: Look, onEnd?: () => void) {
+function move(box: HTMLElement, opens: boolean, from: Look, onEnd?: () => void): boolean {
   stop(box);
   const content = contentOf(box);
-  const full = content.offsetHeight;
+  // What fills the rest of a column has no height of its own any more as soon as it folds.
+  const fills = box.dataset.fills !== undefined;
+  const full = fills && !opens ? from.height : content.offsetHeight;
   const tooLong = isTooLong(Math.max(full, from.height), content.getElementsByTagName('*').length, innerHeight);
+  if (fills && tooLong) return false;
   const { frames, share } = wayOf(from, opens, full, tooLong);
   const { duration, easing } = timing('--p-unfold');
   // What is shut stays shut until it is out of the page.
@@ -80,15 +83,14 @@ function move(box: HTMLElement, opens: boolean, from: Look, onEnd?: () => void) 
     onEnd?.();
     stop(box);
   };
+  return true;
 }
 
 /** From where it is now to all of it. False: nothing moves, it is simply there. */
 export function unfold(box: HTMLElement): boolean {
   const from = going.has(box) ? lookOf(box) : SHUT;
   stop(box);
-  if (!mayGlide()) return false;
-  move(box, true, from);
-  return true;
+  return mayGlide() && move(box, true, from);
 }
 
 /**
@@ -98,9 +100,7 @@ export function unfold(box: HTMLElement): boolean {
 export function fold(box: HTMLElement, onEnd: () => void, height = box.offsetHeight): boolean {
   const from = { ...lookOf(box), height };
   stop(box);
-  if (!mayGlide()) return false;
-  move(box, false, from, onEnd);
-  return true;
+  return mayGlide() && move(box, false, from, onEnd);
 }
 
 /**

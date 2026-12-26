@@ -1,23 +1,20 @@
-import { Children, Component, createRef, isValidElement, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { Component, createRef, type HTMLAttributes, type RefObject } from 'react';
 import { isMoving } from '../lib/appearance';
 import { mayGlide } from '../lib/byHand';
-import { glide, isExpected, leave, rowsNow, type Rows } from '../lib/flip';
+import { glide, hasMoved, hasOthers, isExpected, leave, REST, rowsNow, type Rows } from '../lib/flip';
 import './moves.css';
 
 interface Props extends HTMLAttributes<HTMLElement> {
   as?: 'ul' | 'ol' | 'div' | 'section';
   /** For whoever needs the element of the list. */
   box?: RefObject<HTMLElement | null>;
-  /** Also when something comes or goes by itself. Only for messages. */
-  always?: boolean;
   /** Rows can go from one list to another of the same name, if they have the same `data-key` in both. */
   flock?: string;
+  /** Also when something comes or goes by itself. Only for messages. */
+  always?: boolean;
   /** Puts new rows in their places, where the browser does not do that alone. */
   arrange?: () => void;
 }
-
-/** The keys of the rows, in their order. */
-const orderOf = (children: ReactNode) => Children.toArray(children).map((row) => (isValidElement(row) ? row.key : '')).join('\n');
 
 /**
  * A list whose rows slide to their new places when a click adds, removes or
@@ -26,46 +23,48 @@ const orderOf = (children: ReactNode) => Children.toArray(children).map((row) =>
  */
 export class Gliding extends Component<Props> {
   own = createRef<HTMLElement>();
-  end = () => {};
+  now = REST;
 
-  get isMoving() {
-    return this.props.always ? isMoving() : mayGlide();
-  }
-
+  /** The list, if its rows may move at this moment. */
   get list(): HTMLElement | null {
+    if (!(this.props.always ? isMoving() : mayGlide())) return null;
     const list = (this.props.box ?? this.own).current;
     // The films of the guide move the same rows by themselves.
     return list?.closest('.film-moving') ? null : list;
   }
 
-  override getSnapshotBeforeUpdate(last: Props): Rows | null {
-    if (!this.isMoving || orderOf(last.children) === orderOf(this.props.children)) return null;
-    const before = this.list && rowsNow(this.list);
-    if (before && this.props.flock) leave(this.props.flock, before);
-    return before;
+  override getSnapshotBeforeUpdate(): Rows | null {
+    return this.list && rowsNow(this.list);
   }
 
   override componentDidMount() {
-    const { flock } = this.props;
+    const { flock, arrange } = this.props;
     // The first row of a list, which has just been in another one
-    if (this.list && flock && isExpected(flock) && mayGlide()) {
-      this.props.arrange?.();
-      this.end = glide(this.list, null, flock);
-    }
+    if (!flock || !isExpected(flock) || !this.list) return;
+    arrange?.();
+    this.now = glide(this.list, null, flock);
   }
 
   override componentDidUpdate(_: Props, __: unknown, before: Rows | null) {
-    if (!before || !this.list) return;
-    this.end();
-    this.props.arrange?.();
-    this.end = glide(this.list, before, this.props.flock);
+    const { list } = this;
+    if (!before || !list) return;
+    const { flock, arrange } = this.props;
+    if (!hasOthers(list, before)) {
+      // Nothing came or went, so what is on its way may arrive.
+      if (this.now.isOn()) return;
+      arrange?.();
+      if (!hasMoved(list, before)) return;
+    }
+    this.now.end();
+    arrange?.();
+    this.now = glide(list, before, flock);
   }
 
   override componentWillUnmount() {
     const { flock } = this.props;
-    const before = flock && mayGlide() && this.list ? rowsNow(this.list) : null;
+    const before = flock && this.list ? rowsNow(this.list) : null;
     if (before) leave(flock!, before);
-    this.end();
+    this.now.end();
   }
 
   override render() {

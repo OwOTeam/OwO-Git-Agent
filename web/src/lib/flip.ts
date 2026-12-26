@@ -89,6 +89,8 @@ const MOST_GHOSTS = 12;
 export interface Rows {
   /** By the row itself, which React keeps as long as its key is the same. */
   boxes: Map<HTMLElement, DOMRect>;
+  /** Of the list. */
+  top: number;
   height: number;
 }
 
@@ -97,7 +99,7 @@ const rowsOf = (list: HTMLElement) => [...list.children].filter((row): row is HT
 export function rowsNow(list: HTMLElement): Rows | null {
   const rows = rowsOf(list);
   if (rows.length > MOST_ROWS) return null;
-  return { boxes: new Map(rows.map((row) => [row, row.getBoundingClientRect()])), height: list.offsetHeight };
+  return { boxes: new Map(rows.map((row) => [row, row.getBoundingClientRect()])), top: list.getBoundingClientRect().top, height: list.offsetHeight };
 }
 
 /** Rows that went from one list to another in the same moment, by the name of the lists and `data-key`. */
@@ -116,10 +118,30 @@ export const isExpected = (flock: string) => flocks.has(flock);
 
 const isSeen = (box: DOMRect) => box.bottom > 0 && box.top < innerHeight && box.height > 0;
 
-/** Lets the rows slide to their new places. Returns a function that ends everything at once. */
-export function glide(list: HTMLElement, before: Rows | null, flock?: string): () => void {
+export interface Glide {
+  isOn: () => boolean;
+  /** Ends everything at once. */
+  end: () => void;
+}
+
+export const REST: Glide = { isOn: () => false, end: () => {} };
+
+/** Whether the list has other rows than before, or the same in another order. */
+export function hasOthers(list: HTMLElement, { boxes }: Rows): boolean {
+  const [old, now] = [[...boxes.keys()], rowsOf(list)];
+  return old.length !== now.length || now.some((row, at) => row !== old[at]);
+}
+
+/** The same rows, but one of them has another height, so that those below it have moved. */
+export function hasMoved(list: HTMLElement, { boxes, top }: Rows): boolean {
+  const start = list.getBoundingClientRect().top;
+  return [...boxes].some(([row, box]) => Math.abs(row.getBoundingClientRect().top - start - (box.top - top)) > 1);
+}
+
+/** Lets the rows slide to their new places. */
+export function glide(list: HTMLElement, before: Rows | null, flock?: string): Glide {
   const rows = rowsOf(list);
-  if (rows.length > MOST_ROWS) return () => {};
+  if (rows.length > MOST_ROWS) return REST;
   const how = timing('--p-glide');
   const running: Animation[] = [];
   const ghosts: HTMLElement[] = [];
@@ -160,10 +182,13 @@ export function glide(list: HTMLElement, before: Rows | null, flock?: string): (
       animate(ghost, [{ opacity: 1 }, { opacity: 0 }], { fill: 'forwards' }).onfinish = () => ghost.remove();
     }
   }
-  return () => {
-    for (const animation of running) animation.cancel();
-    for (const ghost of ghosts) ghost.remove();
-    delete list.dataset.gliding;
+  return {
+    isOn: () => running.some((animation) => animation.playState === 'running'),
+    end: () => {
+      for (const animation of running) animation.cancel();
+      for (const ghost of ghosts) ghost.remove();
+      delete list.dataset.gliding;
+    },
   };
 }
 
