@@ -2,6 +2,7 @@
 //! started, and the settings files lie in a temporary folder.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::follow::{Deed, File, Now, Seen, Step};
@@ -17,7 +18,7 @@ use super::talks::{Fixture, ago, find};
 pub struct World {
     pub home: tempfile::TempDir,
     pub repo: TestRepo,
-    pub workspace: Workspace,
+    pub workspace: Arc<Workspace>,
     pub id: String,
 }
 
@@ -29,7 +30,7 @@ pub fn now() -> i64 {
 /// The conversations may be read, and one project is followed.
 pub async fn world() -> World {
     let home = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = Arc::new(Workspace::open(Home::isolated_in(home.path())).unwrap());
     let mut settings = workspace.settings();
     settings.read_claude = Some(true);
     workspace.save_settings(settings).unwrap();

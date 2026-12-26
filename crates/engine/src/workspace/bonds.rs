@@ -34,8 +34,7 @@ pub struct Timeline {
 }
 
 impl Workspace {
-    /// When the conversations were at work, and when two of them clashed.
-    pub async fn timeline(&self, id: &str, lately: Lately) -> Result<Timeline> {
+    pub(super) async fn read_timeline(&self, id: &str, lately: Lately) -> Result<Timeline> {
         let played = self.lately_at_work(id, lately).await?.played;
         let reaches = reaches(&played, &self.load_board(id)?);
         let title = |row: &Row| {

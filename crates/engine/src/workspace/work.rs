@@ -131,8 +131,7 @@ pub struct WorkPage {
 }
 
 impl Workspace {
-    /// Who worked in the project lately.
-    pub async fn work(&self, id: &str, lately: Lately) -> Result<WorkView> {
+    pub(super) async fn read_work(&self, id: &str, lately: Lately) -> Result<WorkView> {
         let found = self.lately_at_work(id, lately).await?;
         let AtWork {
             played,
@@ -162,9 +161,7 @@ impl Workspace {
         })
     }
 
-    /// What one of them did, up to `limit` acts. With `since`, only what
-    /// happened or ended later, and what still runs.
-    pub async fn work_of(
+    pub(super) async fn read_work_of(
         &self,
         id: &str,
         agent: Agent,
@@ -268,6 +265,9 @@ impl Workspace {
         let id = &self.project_id(id);
         let roots = work_trees(self.folders_of(id, look).await?, &records);
         let mut played = scene(&records, &roots, now_seconds());
+        drop(records);
+        // Others wait for the same thread, and this was the longest step.
+        tokio::task::yield_now().await;
         if look == Look::Whole {
             check_commits(&self.git(id)?, &mut played).await?;
         }

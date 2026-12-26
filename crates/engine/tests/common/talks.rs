@@ -1,6 +1,7 @@
 //! A project with invented conversations of agents.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use owo_git_domain::board::Agent;
@@ -19,14 +20,14 @@ use super::TestRepo;
 pub struct Fixture {
     pub repo: TestRepo,
     pub home: TempDir,
-    pub workspace: Workspace,
+    pub workspace: Arc<Workspace>,
     pub id: String,
 }
 
 pub async fn fixture() -> Fixture {
     let repo = TestRepo::new();
     let home = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = Arc::new(Workspace::open(Home::isolated_in(home.path())).unwrap());
     let settings = Settings {
         read_claude: Some(true),
         read_codex: Some(true),

@@ -18,6 +18,7 @@ mod dropped;
 mod fetching;
 mod following;
 mod forecast;
+mod from_records;
 mod github;
 mod hooks;
 mod hosting;
@@ -138,6 +139,7 @@ pub use crate::transfer::{Large, Load, Outcome as TransferOutcome, Peer};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::ledger::Ledger;
+use crate::one_thread::OneThread;
 use crate::queue::Line;
 use crate::store::{
     Home, Registry, SecretStore, new_entry, read_json, read_settings, write_settings,
@@ -168,6 +170,8 @@ pub struct Workspace {
     skill_lock: tokio::sync::Mutex<()>,
     boards: board::Boards,
     seen: desks::LastSeen,
+    /// Where the records of agents are put together, see `from_records.rs`.
+    records: OneThread,
     /// Program that opens conversations in the Claude app.
     claude: std::path::PathBuf,
     terminals: terminals::Terminals,
@@ -217,6 +221,7 @@ impl Workspace {
             skill_lock: tokio::sync::Mutex::default(),
             boards: board::Boards::new(&home),
             seen: desks::LastSeen::default(),
+            records: OneThread::default(),
             claude: talk::locate_claude(),
             terminals: terminals::Terminals::default(),
             ledger: Ledger::open(&home)?,

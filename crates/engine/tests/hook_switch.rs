@@ -6,6 +6,7 @@
 mod common;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use common::follow::{World, world};
 use owo_git_domain::board::Agent;
@@ -20,7 +21,8 @@ async fn world_with_agents() -> World {
     let agents = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents");
     let home = Home::isolated_in(world.home.path());
     let workspace = Workspace::open(home).unwrap();
-    world.workspace = workspace.with_agents(&agents.join("claude"), &agents.join("codex"));
+    let workspace = workspace.with_agents(&agents.join("claude"), &agents.join("codex"));
+    world.workspace = Arc::new(workspace);
     world
 }
 
@@ -166,7 +168,8 @@ async fn the_hook_is_found_where_the_settings_were_before() {
 async fn an_agent_that_is_not_here_cannot_be_connected() {
     let mut world = world_with_agents().await;
     let nowhere = Path::new("/no/agent");
-    world.workspace = world.workspace.with_agents(nowhere, nowhere);
+    let workspace = Arc::into_inner(world.workspace).unwrap();
+    world.workspace = Arc::new(workspace.with_agents(nowhere, nowhere));
     let hook = world.hook(Agent::Claude).await;
     assert_eq!(
         (hook.installed, hook.obstacle),

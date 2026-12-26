@@ -98,8 +98,7 @@ pub struct DeskPage {
 }
 
 impl Workspace {
-    /// Everybody who was at work since a moment.
-    pub async fn desks(&self, id: &str, since: &str) -> Result<DesksView> {
+    pub(super) async fn read_desks(&self, id: &str, since: &str) -> Result<DesksView> {
         let since = seconds(since).ok_or_else(|| EngineError::new("bad_request", "since"))?;
         // The commands of a week say how long one usually takes.
         let played = Arc::new(self.at_desks(id, Look::Whole).await?);
@@ -150,8 +149,13 @@ impl Workspace {
         })
     }
 
-    /// What was said at one of them since a moment.
-    pub async fn desk(&self, id: &str, agent: Agent, actor: &str, since: &str) -> Result<DeskPage> {
+    pub(super) async fn read_desk(
+        &self,
+        id: &str,
+        agent: Agent,
+        actor: &str,
+        since: &str,
+    ) -> Result<DeskPage> {
         let from = seconds(since).ok_or_else(|| EngineError::new("bad_request", "since"))?;
         // The page has just asked for all desks. The card shows the same.
         let played = match self.seen.get(id, &self.allowed_agents()) {

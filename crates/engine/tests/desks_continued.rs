@@ -3,6 +3,8 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::talks::{Fixture, ago, answer, begin, find, fixture, notice, result, user};
 use owo_git_domain::board::Agent;
 use owo_git_domain::work::desks::State;
@@ -210,7 +212,7 @@ async fn a_fork_has_a_desk_of_its_own() {
 /// remembers what it has read, and one that starts now does not.
 async fn both_say(it: &Fixture, step: &str) -> DesksView {
     let since = ago(300);
-    let fresh = Workspace::open(Home::isolated_in(it.home.path())).unwrap();
+    let fresh = Arc::new(Workspace::open(Home::isolated_in(it.home.path())).unwrap());
     let mut answers = Vec::new();
     for workspace in [&it.workspace, &fresh] {
         let view = workspace.desks(&it.id, &since).await.unwrap();

@@ -29,8 +29,7 @@ pub struct ProjectLamp {
 }
 
 impl Workspace {
-    /// Projects without a lamp are not in here.
-    pub async fn lamps(&self) -> Result<Vec<ProjectLamp>> {
+    pub(super) async fn read_lamps(&self) -> Result<Vec<ProjectLamp>> {
         let mut wanted = self.unfinished_projects();
         // A test of an hour writes nothing, and its project stays lit.
         wanted.extend(lock(&self.following.lit).iter().cloned());
