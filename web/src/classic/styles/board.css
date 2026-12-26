@@ -9,7 +9,6 @@
 .board__hits .muted { font-size: var(--font-size-label); }
 .board__notes { display: grid; gap: var(--space-sm); }
 .board__notes:empty { display: none; }
-.board__notes .callout { max-width: 760px; }
 .board__hint { font-size: var(--font-size-label); }
 .board__columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-md); align-items: start; }
 .board__column { display: grid; gap: var(--space-sm); min-width: 0; padding: var(--space-sm); border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-surface-container-highest); }

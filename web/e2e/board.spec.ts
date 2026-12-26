@@ -117,6 +117,10 @@ test('a model tidies up and can be undone', async ({ page, world, model }) => {
   });
   await page.getByRole('button', { name: 'Tidy up with AI' }).click();
   await expect(page.getByText('Sign-in is under way.')).toBeVisible();
+  // It takes the whole width, like the columns below it.
+  const width = (element: Element) => element.getBoundingClientRect().width;
+  const above = page.locator('.claim').filter({ hasText: 'Sign-in is under way.' });
+  await expect.poll(async () => Math.round((await above.evaluate(width)) - (await page.locator('.finder').evaluate(width)))).toBe(0);
   await expect(card(page, 'Planned', 'Finish the user list')).toContainText('AI, please check');
   expect(model.requests.at(-1)).toContain('Sort the user list by last login');
   await page.getByRole('button', { name: 'Undo AI changes' }).click();

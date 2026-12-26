@@ -1,7 +1,7 @@
 /* 项目看板。没有左右之分，所以占满整宽；栏数由区域宽度决定，不看窗口宽度 */
 .app .body:has(>.left :is(.board,.actors,.desks)){grid-template-columns:minmax(0,1fr)} .left .pane.stack:has(.board,.actors,.desks){grid-template-columns:minmax(0,1fr)}
 .board{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr);container:board/inline-size}
-.board-head{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)} .board-head>:not(.row){max-width:var(--measure)} .board-head>.stack{gap:var(--s2)} .board-head .btn.small{margin-top:var(--s2)}
+.board-head{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)} /* 只有输入框限制宽度，提示的卡片占满整行 */ .board-head>:first-child{max-width:var(--measure)} .board-head>.stack{gap:var(--s2)} .board-head .btn.small{margin-top:var(--s2)}
 /* 栏是浅灰的区域，卡片是白的，和右栏里的卡片一致 */
 .lanes{display:grid;gap:var(--s3);align-items:start;grid-template-columns:repeat(5,minmax(0,1fr))}
 .lane-box{display:grid;gap:var(--s2);justify-items:start;min-width:0;padding:var(--s3);border-radius:var(--r2);background:var(--group)} .lane-box[data-over]{background:var(--act-soft)} .lane-box>:is(h2,p){padding-inline:var(--s1)} .lane-box h2{font-size:var(--f3)}
