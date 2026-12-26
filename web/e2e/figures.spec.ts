@@ -250,9 +250,10 @@ test('a text cannot run anything, fetch anything or stop the page', async ({ pag
 test('a wide diagram shrinks as long as one can read it, then it is moved', async ({ page, world, ui }) => {
   await show(page, world, `# Plan\n\n${block('mermaid', FLOW)}`);
   const sight = page.locator('.figure .sight');
-  for (const width of widths([1800, 1360, 320])) {
+  for (const width of widths([1800, 1360, 640, 320])) {
     await page.setViewportSize({ width, height: 860 });
-    if (ui === 'glass' && width < 1024) await page.getByRole('button', { name: /notes\.md$/ }).first().click();
+    // A narrow window of the glass interface goes back to the list, once.
+    if (ui === 'glass' && width === 640) await page.getByRole('button', { name: /notes\.md$/ }).first().click();
     await page.mouse.move(0, 0);
     await sight.scrollIntoViewIfNeeded();
     await settled(page);
