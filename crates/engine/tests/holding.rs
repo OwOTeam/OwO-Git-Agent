@@ -7,7 +7,7 @@ mod common;
 
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::TestRepo;
 use owo_git_domain::board::Agent;
@@ -22,6 +22,9 @@ use owo_git_engine::workspace::{Decided, RequestAnswer, RequestView, VisitsChang
 use tokio::task::JoinHandle;
 
 type Told = JoinHandle<Result<Answer, EngineError>>;
+
+/// For previews on a busy computer. Without it, a line waits for ten minutes.
+const PATIENCE: Duration = Duration::from_secs(20);
 
 struct World {
     repo: TestRepo,
@@ -76,19 +79,28 @@ impl World {
         self.runs_in(&self.repo.path, line)
     }
 
-    /// The only question, as soon as it is shown for this time.
-    async fn shown(&self, round: u32) -> RequestView {
-        for _ in 0..1000 {
+    /// The questions, as soon as they are like this. `missing` is said if that never happens.
+    async fn until(
+        &self,
+        missing: &str,
+        wanted: impl Fn(&[RequestView]) -> bool,
+    ) -> Vec<RequestView> {
+        let start = Instant::now();
+        loop {
             let now = self.workspace.requests(None).await.requests;
-            if let [request] = &now[..]
-                && request.round >= round
-                && !request.working
-            {
-                return request.clone();
+            if wanted(&now) {
+                return now;
             }
+            assert!(start.elapsed() < PATIENCE, "{missing}");
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        panic!("no question");
+    }
+
+    /// The only question, as soon as it is shown for this time.
+    async fn shown(&self, round: u32) -> RequestView {
+        let is_it = |request: &RequestView| request.round >= round && !request.working;
+        let only = |now: &[RequestView]| matches!(now, [request] if is_it(request));
+        self.until("no question", only).await.remove(0)
     }
 
     fn decide(&self, about: &RequestView, decision: Decided, reason: &str) -> &'static str {
@@ -119,8 +131,13 @@ impl World {
     }
 }
 
+async fn ended(told: Told) -> Result<Answer, EngineError> {
+    let told = tokio::time::timeout(PATIENCE, told).await;
+    told.expect("the line still waits").unwrap()
+}
+
 async fn verdict(told: Told) -> Verdict {
-    told.await.unwrap().unwrap().verdict
+    ended(told).await.unwrap().verdict
 }
 
 const COMMIT: &str = "git add -A && git commit -m 'fix: x'";
@@ -144,7 +161,7 @@ async fn the_agent_goes_on_only_after_a_yes() {
     assert_eq!(world.ended(), Some(Ending::Waiting));
     assert!(!told.is_finished());
     assert_eq!(world.decide(&request, Decided::Agree, ""), "ok");
-    let answer = told.await.unwrap().unwrap();
+    let answer = ended(told).await.unwrap();
     assert_eq!(answer.verdict, Verdict::Go);
     assert_eq!(answer.proof, world.gate().unwrap().answer);
     // The agent runs it, and not this program.
@@ -350,7 +367,7 @@ async fn the_end_of_the_program_is_no_answer() {
     assert!(!told.is_finished());
     // The hook lets the line run then, and says so the next time.
     world.workspace.close_requests();
-    let error = told.await.unwrap().err().unwrap();
+    let error = ended(told).await.err().unwrap();
     assert_ne!(error.code, "signed_out");
     assert_eq!(world.ended(), Some(Ending::Missed));
     assert_eq!(world.decide(&request, Decided::Agree, ""), "request_over");
@@ -362,25 +379,14 @@ async fn several_helpers_wait_at_the_same_time() {
     let world = world().await;
     let waiting: Vec<Told> = (0..7).map(|_| world.runs(COMMIT)).collect();
     for left in (0..7).rev() {
-        let request = loop {
-            let now = world.workspace.requests(None).await.requests;
-            if let Some(request) = now.into_iter().find(|request| request.round > 0) {
-                break request;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        };
+        let is_shown = |request: &RequestView| request.round > 0;
+        let missing = format!("the question before the last {left} never comes");
+        let now = world.until(&missing, |now| now.iter().any(is_shown)).await;
+        let request = now.into_iter().find(is_shown).unwrap();
         assert_eq!(world.decide(&request, Decided::Agree, ""), "ok", "{left}");
-        // Until this one is gone from the list.
-        while world
-            .workspace
-            .requests(None)
-            .await
-            .requests
-            .iter()
-            .any(|other| other.id == request.id)
-        {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        let is_gone = |now: &[RequestView]| now.iter().all(|other| other.id != request.id);
+        let missing = format!("the question before the last {left} never goes");
+        world.until(&missing, is_gone).await;
     }
     for told in waiting {
         assert_eq!(verdict(told).await, Verdict::Go);
