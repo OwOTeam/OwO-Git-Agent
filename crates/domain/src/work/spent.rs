@@ -20,6 +20,10 @@ pub struct Spent {
     /// The record does not say how long something is kept. It counts as five
     /// minutes, which is the default.
     pub estimated: bool,
+    /// The price in the list does not hold: it was answered faster or cheaper
+    /// than usual, or nobody says whether it was.
+    #[serde(skip)]
+    pub unpriced: bool,
 }
 
 impl Spent {
@@ -30,6 +34,13 @@ impl Spent {
         self.cache_short += other.cache_short;
         self.cache_long += other.cache_long;
         self.estimated |= other.estimated;
+        self.unpriced |= other.unpriced;
+    }
+
+    /// Not a single token.
+    pub fn is_nothing(&self) -> bool {
+        let read = self.input + self.cache_read;
+        read + self.output + self.cache_short + self.cache_long == 0
     }
 
     /// The numbers of one answer grow while it is written, and every record
@@ -42,12 +53,17 @@ impl Spent {
             cache_short: self.cache_short.max(other.cache_short),
             cache_long: self.cache_long.max(other.cache_long),
             estimated: self.estimated || other.estimated,
+            unpriced: self.unpriced || other.unpriced,
         }
     }
 
     /// At the published price of one answer, in billionths of a dollar. `None`
-    /// for a model without one: it is unknown and not free.
+    /// for a model or a speed without one: it is unknown and not free. Whoever
+    /// shows what an answer costs asks here, so that all of them say the same.
     pub fn cost(&self, agent: Agent, model: &str, at: i64) -> Option<u64> {
+        if self.unpriced {
+            return None;
+        }
         let provider = match agent {
             Agent::Claude => "anthropic",
             Agent::Codex => "openai",
@@ -101,5 +117,11 @@ mod tests {
         };
         assert_eq!(spent.cost(Agent::Claude, "claude-new", 0), None);
         assert_eq!(spent.cost(Agent::Codex, "claude-opus-5-6", 0), None);
+        let known = |spent: Spent| spent.cost(Agent::Claude, "claude-opus-5-6", 0).is_some();
+        let fast = Spent {
+            unpriced: true,
+            ..spent
+        };
+        assert_eq!((known(spent), known(fast)), (true, false));
     }
 }

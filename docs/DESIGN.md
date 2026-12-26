@@ -182,7 +182,7 @@
 | FR-173 | 外部智能体要用 Git 改东西时先停下，用户看过预演再放行；每个项目一个开关，默认关；没开着时放行，下次打开列出漏看的 | `domain/git_command/inline`、`domain/hold.rs`、`engine/hold`、`follow/entry/hold.rs`、`workspace/holding.rs`、`workspace/consents.rs`、`workspace/requests/deciding.rs`、`logic/holding.tsx`、`features/holding` | `inline/tests.rs`、`shell_words.rs`、`tests/holding.rs`、`hook_switch.rs`、`app/tests/hold.rs`、`hold.spec` |
 | FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec`、`lamps-news.spec` |
 | FR-174 | 一个项目从头到尾用了多少 token：外面的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次；总数和四种（新读取、写入缓存、输出、从缓存重读）写在一起，能按月、模型、智能体看，也能打开用得最多的十个对话；查得到的写“至少”，没有记录的时间另外估算或写“未知”；数过的一直留着；走 API 约多少钱单独一行 | `domain/usage/project.rs`、`domain/usage/earlier.rs`、`domain/usage/talks/in_project.rs`、`workspace/talk_usage/project.rs`、`logic/projectTokens.ts`、`features/usage/ProjectTokens` | `usage/project/tests.rs`、`usage/earlier.rs`、`tests/project_tokens.rs`、`tokens.test`、`project-tokens.spec` |
-| FR-177 | 用量不多算：任务的对话在终端里接着说过以后，每一轮仍然只算自己的，终端里的那部分算在“外面的对话”。每一天按当天的时差分，夏天的不会因为冬天查看就差一天 | `agents/claude/count.rs`、`agents/claude/turn.rs`、`domain/usage/talks.rs`、`domain/zone.rs`、`engine/zone.rs`、`lib/calendar.ts` 的 `clock` | `count.rs`、`usage/talks/tests.rs`、`usage/project/tests.rs`、`tests/usage_agents.rs`、`tests/talk_usage.rs`、`zone.rs`（两处）、`tests/project_tokens.rs`、`calendar.test`、`talk-usage.spec` |
+| FR-177 | 用量算得准：任务的对话在终端里接着说过以后，每一轮仍然只算自己的，终端里的那部分算在“外面的对话”。每一天按当天的时差分，夏天的不会因为冬天查看就差一天。看板上的对话和“外面的对话”对同一条回答给出同样的金额，不知道速度的都是“未知” | `agents/claude/count.rs`、`agents/claude/turn.rs`、`domain/usage/talks.rs`、`domain/zone.rs`、`engine/zone.rs`、`lib/calendar.ts` 的 `clock`、`domain/work/spent.rs`、`talks/thread.rs` | `count.rs`、`usage/talks/tests.rs`、`usage/project/tests.rs`、`tests/usage_agents.rs`、`tests/talk_usage.rs`、`zone.rs`（两处）、`tests/project_tokens.rs`、`calendar.test`、`talk-usage.spec`、`work/totals.rs`、`thread.rs`、`conversations.spec` |
 | FR-172 | 点了以后不硬切：展开、收起、增删、换位置和切换都有平滑的过渡，下面的内容跟着移；打字、按键移动、拖动和自己刷新的不动；关掉动效时马上到位，内容一样 | `lib/byHand.ts`、`lib/unfold.ts`、`lib/flip.ts`、`lib/arrive.ts`、`parts/Unfold.tsx`、`parts/Gliding.tsx`、`parts/useBrings.ts` | `smooth.test`、`smooth.spec` |
 | FR-176 | 看得出一个对话做没做完：不写标记也从记录里看出最后一轮是做完了、等你回答、还差几步、被停下还是失败，和工位说的一样；橙色只给现在轮到你的，关了或一天没动静的收起来；看不出来的照实写 | `domain/work/desks/mark.rs`、`outcome.rs`、`workspace/desks/seated.rs`、`workspace/work.rs`、`lib/outcome.ts`、`logic/outcome.ts`、`features/board/Presence.tsx`、`Tip.tsx`、`parts/useCard.ts` | `desks/tests/marks.rs`、`desks/tests/outcome.rs`、`tests/talk_outcome.rs`、`outcome.test`、`talk-outcome.spec` |
 
@@ -1239,6 +1239,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **同一件事只算一次**（`settle`）：记录里会重复，按编号合成一条，用量取最大的那次。复制出来的对话带着同样的回答，合计时也只算一次（`totals.rs`）。
 - **命令只留智能体自己写的说明**，不留命令本身，因为里面可能有密钥。只有在后台跑的留一份遮过密钥的，点开才看，见 5.62。
 - **用量分五个数**（`spent.rs`）：输入、输出、缓存读取、存 5 分钟的缓存写入、存 1 小时的缓存写入。存 1 小时按输入的两倍计价，5 分钟是 1.25 倍，加在一起就算不出费用。没有价格的模型写“未知”，不当作 0。
+- **一条回答有没有价格，看板和“外面的对话”只问一处**（FR-177）：`Spent::cost`。加速、打折和不知道是哪种速度的，`unpriced` 为真，没有金额。读记录的两条路各走各的，但 Claude Code 的都用 `log/claude.rs` 的 `spent`，Codex 的都用 `talks/thread.rs` 的 `Thread`，它记住对话是谁的、有没有明写 `default` 速度。Codex 的对话多半是“未知”，用量下面写明原因。Codex 只报告对话有多满、一个 token 都没有的，不是回答，不算“价格未知”。
 - **派活的线**（`links.rs`）：派出的一方和新对话的第一条消息里有同一段说明。去掉空白后比前 300 个字，少于 40 个字的不比，新对话要在派活之后才开始；对上零个或几个都不连。正在跑的子代理也这样认：结果出来之前，记录里没有它的编号。没人接的提议不算派活，写“其他”。
 - **复制的线**：两个对话有同样的回答，较新的那个指向较旧的里相同最多的一个。复制出来的只算它自己后来做的，前面那段归原来的对话，否则同一次改动会算两遍。
 - **消息发给了谁**（`names.rs`）：记录里写的是桌面程序的编号，不是对话编号。同一条消息两边都有，由此知道那个编号是谁；派活的结果里也写着。认不出就空着，不把编号显示出来。
@@ -2771,7 +2772,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 排队只管加了前缀的命令和任务后的检查。智能体的命令有自己的时间限制（Claude Code 默认两分钟，到时转到后台继续），等待也算在里面。队伍没有在 Windows 和 macOS 上实际运行过，只做了编译检查。
 - 任务只保护所在的仓库。权限放得越宽，智能体能碰到的其他东西越多；陌生的仓库用“计划”或“手动”。
 - 费用只是估算：价格写在程序里，服务商改价后要更新程序或自己填写；不知道中国节假日，所以 DeepSeek 在节假日会算贵；中途停止的请求通常没有用量。安装这个版本之前的请求没有记录。
-- 在别处进行的对话（5.118）：只数得到记录还在的，Claude Code 平时只保留 30 天。在终端里接着任务的对话说的，要等任务再运行一轮，才算进任务的用量。日期按查看时的时差分，夏令时的另一半年里，午夜前后一小时的回答会落到旁边那天，账本也一样。收到的 token 用记录里写的数；官方文档说 SDK 消息里的这个数只是占位，记录里是不是也这样，还没有核对。Codex 的 `source` 和 `originator` 按公开的源码区分桌面版、编辑器和终端，没有用真实的记录核对；分不清的写“记录里没写”。自己填的价格不用在这里。
+- 在别处进行的对话（5.118）：只数得到记录还在的，Claude Code 平时只保留 30 天。在终端里接着 Codex 任务的对话说的，要等任务再运行一轮，才算进任务的用量。这台电脑认不出页面传来的时区名时，日期按现在的时差分，夏令时的另一半年里会差一小时，账本也一样。收到的 token 用记录里写的数；官方文档说 SDK 消息里的这个数只是占位，记录里是不是也这样，还没有核对。Codex 的 `source` 和 `originator` 按公开的源码区分桌面版、编辑器和终端，没有用真实的记录核对；分不清的写“记录里没写”。自己填的价格不用在这里。
 - 一个项目的 token 总数（5.127）：只有打开那张卡片或“用量”时才读记录，30 天都没有打开过，中间被 Claude Code 删掉的就数不到。估算按有提交的天数算，只能看量级：没有用智能体的提交、用了却没有提交的日子都会让它偏。
 - 单个文件的差异最多显示 6000 行，没有行内差异。
 - 差异只含改动附近的几行，从多行注释或多行文字中间开始时，前几行的颜色可能不对。没写语言、也没有明显特征的代码块按原样显示。

@@ -79,11 +79,13 @@
 
 - **在终端里接着任务的对话说过以后，任务的用量不再多算。** 以前之后的每一轮都会把终端里用掉的再加一遍。现在每一轮只算自己的，终端里用掉的算在“外面的对话”。只影响 Claude Code。
 - **用量的日期在夏令时的另一半年不再差一天。** 例如冬天查看时，7 月 1 日 0:30 用掉的以前算到 6 月 30 日。“用量”的日历、某一天和项目的总数都改了。
+- **看板上的对话不再给出猜的金额。** Codex 的记录多半不写用了哪种速度，每种速度价格不同；以前看板按普通速度估算，“外面的对话”却写“未知”。现在两处都写“未知”并说明原因，明写普通速度的才有金额。Claude Code 用加速档的回答也一样。
 
 ### English summary
 
 - After you went on with a task of Claude Code in a terminal, every later round of the task counted that part again. Now each round counts only its own, and what you used in the terminal is under “Elsewhere”.
 - Usage has the right day in the other half of the year, too. Seen in winter, something from half past midnight on July 1 was counted for June 30.
+- A conversation of Codex on the board has an amount only if its speed is known, as under “Elsewhere”. Before, the board guessed the usual speed.
 
 ### 修复
 

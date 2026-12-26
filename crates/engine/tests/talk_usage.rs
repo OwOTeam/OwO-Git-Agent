@@ -5,6 +5,7 @@ mod common;
 
 use std::path::Path;
 
+use common::talks::{place_of, user};
 use common::used::{
     DAY, Fixture, OPUS, WORDS, allow, codex_speed, codex_talk, fixture, line, midnight, text,
     through,
@@ -13,7 +14,7 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::usage::talks::Program;
 use owo_git_domain::zone::Zone;
-use owo_git_engine::workspace::{Span, TalkUsageView};
+use owo_git_engine::workspace::{Lately, Span, TalkUsageView};
 use serde_json::json;
 
 #[tokio::test]
@@ -301,6 +302,53 @@ async fn codex_has_a_price_only_at_a_known_speed() {
     let total = it.week().await.total;
     assert_eq!((total.requests, total.unpriced), (3, 2));
     assert_eq!(total.cost, 10 * 5000 + 30_000);
+}
+
+/// The board shows the same conversations, and says the same of each.
+#[tokio::test]
+async fn the_board_knows_no_price_that_the_usage_does_not() {
+    let it = fixture().await;
+    let speeds = [("a", None), ("b", Some("default")), ("c", Some("priority"))];
+    for (at, (talk, speed)) in (1..).zip(speeds) {
+        let folder = json!({ "cwd": it.repo.path });
+        let mut lines = codex_talk(talk, Some(folder.clone()), &[(10, at)]);
+        lines[1]["payload"]["cwd"] = folder["cwd"].clone();
+        // With the same words, one would be taken for a copy of the other.
+        lines[2]["payload"]["content"][0]["text"] = json!(format!("Round list {talk}"));
+        lines.insert(2, codex_speed(talk, speed));
+        it.codex(talk, &lines);
+    }
+    let place = place_of(&it.repo.path);
+    for (at, talk, speed) in [(4400, "d", "fast"), (4500, "e", "standard")] {
+        let mut asked = user(at, json!(format!("Round list {talk}")));
+        asked["cwd"] = json!(it.repo.path);
+        let mut said = line(talk, midnight(), 1000);
+        said["message"]["usage"]["speed"] = json!(speed);
+        let file = place.join(format!("{talk}.jsonl"));
+        it.write(file, &text(&[asked, said]));
+    }
+
+    let total = it.week().await.total;
+    let work = it.workspace.work(&it.id, Lately::Week).await.unwrap();
+    let mut costs: Vec<_> = work
+        .actors
+        .iter()
+        .map(|view| (&*view.actor.id, view.totals.cost, view.totals.unpriced))
+        .collect();
+    costs.sort();
+    let known = |cost| (Some(cost), 0);
+    let (codex, claude) = (known(10 * 5000 + 2 * 30_000), known(20_060_000));
+    let expected = [
+        ("a", (None, 1)),
+        ("b", codex),
+        ("c", (None, 1)),
+        ("d", (None, 1)),
+        ("e", claude),
+    ];
+    let expected = expected.map(|(talk, (cost, unpriced))| (talk, cost, unpriced));
+    assert_eq!(costs, expected);
+    let sum: u64 = costs.iter().filter_map(|(_, cost, _)| *cost).sum();
+    assert_eq!((total.requests, total.cost, total.unpriced), (5, sum, 3));
 }
 
 #[tokio::test]

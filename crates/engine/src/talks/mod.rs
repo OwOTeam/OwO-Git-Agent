@@ -17,6 +17,7 @@ mod places;
 mod removal;
 mod said;
 mod tasks;
+mod thread;
 mod transcript;
 mod unused;
 mod used;

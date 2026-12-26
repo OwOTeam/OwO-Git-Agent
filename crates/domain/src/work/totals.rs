@@ -57,6 +57,10 @@ pub fn totals(agent: Agent, acts: &[Arc<Act>], endings: &[Ending]) -> Totals {
     }
     for (spent, model, at) in answers.into_values() {
         found.spent.get_or_insert_default().add(spent);
+        // Codex also reports how full a conversation is. That is not an answer.
+        if spent.is_nothing() {
+            continue;
+        }
         match spent.cost(agent, model, seconds(at).unwrap_or(0)) {
             Some(cost) => *found.cost.get_or_insert_default() += cost,
             None => found.unpriced += 1,
@@ -162,6 +166,27 @@ mod tests {
         assert_eq!(steps("5", Closing::Stopped), Some((2, 3)));
         // It ended before this list was made.
         assert_eq!(steps("1", said()), Some((2, 3)));
+    }
+
+    #[test]
+    fn without_a_price_the_amount_is_unknown_and_not_nothing() {
+        let told = |unpriced: [bool; 2]| {
+            let answers = unpriced.map(|unpriced| {
+                let mut act = answer(&format!("{unpriced}"), "gpt-5.5", 1000);
+                act.spent.as_mut().unwrap().unpriced = unpriced;
+                Arc::new(act)
+            });
+            let mut full = answer("full", "gpt-5.5", 0);
+            full.spent.as_mut().unwrap().unpriced = true;
+            let [one, other] = answers;
+            let acts = [one, other, Arc::new(full)];
+            let found = totals(Agent::Codex, &acts, &[]);
+            (found.cost, found.unpriced)
+        };
+        // The same id twice is the same answer.
+        assert_eq!(told([true, true]), (None, 1));
+        assert_eq!(told([false, true]), (Some(30_000_000), 1));
+        assert_eq!(told([false, false]), (Some(30_000_000), 0));
     }
 
     #[test]

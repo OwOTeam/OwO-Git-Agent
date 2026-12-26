@@ -82,16 +82,25 @@ export function talkFile(world: World, repo: Repo, id: string, title: string, tu
   return file;
 }
 
+/** What a conversation of Codex used, and at which speed somebody let it go on. */
+export interface CodexUsed {
+  output: number;
+  speed?: string;
+}
+
 /** Leaves a conversation where Codex would. It has no title of its own. */
-export function codexTalk(world: World, repo: Repo, id: string, said: Pick<Talk, 'request' | 'reply' | 'day' | 'model'>) {
-  const { request, reply, day = '2026-12-10', model } = said;
+export function codexTalk(world: World, repo: Repo, id: string, said: Pick<Talk, 'request' | 'reply' | 'day' | 'model'> & { used?: CodexUsed }) {
+  const { request, reply, day = '2026-12-10', model, used } = said;
   const cwd = realpathSync(repo.path);
   const event = (type: string, payload: object) => ({ timestamp: `${day}T10:00:00Z`, type, payload });
   const message = (role: string, text: string) => event('response_item', { type: 'message', role, content: [{ type: 'input_text', text }] });
+  const count = ({ output }: CodexUsed) => ({ input_tokens: 1000, cached_input_tokens: 0, output_tokens: output });
   const lines = [
     event('session_meta', { id, cwd }),
     ...(model ? [event('turn_context', { cwd, model })] : []),
+    ...(used?.speed ? [event('event_msg', { type: 'thread_settings_applied', thread_id: id, thread_settings: { service_tier: used.speed } })] : []),
     message('user', request),
+    ...(used ? [event('event_msg', { type: 'token_count', info: { total_token_usage: count(used), last_token_usage: count(used) } })] : []),
     ...(reply ? [message('assistant', reply), event('event_msg', { type: 'task_complete' })] : []),
   ];
   const folder = join(world.folder, 'home/agents/codex/sessions', ...day.split('-'));

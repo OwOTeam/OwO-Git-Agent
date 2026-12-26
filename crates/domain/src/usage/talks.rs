@@ -144,6 +144,7 @@ impl Answer {
             cache_short,
             cache_long,
             estimated: false,
+            unpriced: held.unpriced,
         };
         let cost = spent.cost(agent, &held.model, self.1);
         let tokens = Tokens {
@@ -152,7 +153,7 @@ impl Answer {
             cache_write: cache_short + cache_long,
             output,
         };
-        (tokens, cost.filter(|_| !held.unpriced))
+        (tokens, cost)
     }
 }
 

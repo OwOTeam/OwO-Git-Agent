@@ -225,6 +225,7 @@ function Usage({ page: { actor } }: { page: WorkPage }) {
         <Fact name={t('usage.total_output')}>{number(spent.output)}</Fact>
       </dl>
       {cost !== null && unpriced > 0 && <p className={names.muted}>{t('talks.unpriced', { count: unpriced })}</p>}
+      {unpriced > 0 && actor.agent === 'codex' && <p className={names.muted}>{t('usage.talks_speed')}</p>}
       {cost !== null && spent.estimated && <p className={names.muted}>{t('talks.estimated')}</p>}
       <p className={names.muted}>{t('talks.usage_note')}</p>
     </Card>
