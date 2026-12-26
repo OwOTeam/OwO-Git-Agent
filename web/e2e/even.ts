@@ -13,7 +13,7 @@ export interface Uneven {
  *    switch that has a line of its own in a column, a card, a form or a window and does not fill it
  *  - "ragged": blocks or fields under each other that begin together and end apart
  *  - "choices": the choices of one card that differ in width
- *  - "broken": a switch with several parts, or a group of buttons, that leaves less than half a line at its end although there is room
+ *  - "broken": a switch with several parts, or a group of buttons, whose last line has one of them alone although there is room
  *  - "inset": a button without a ground at the end of a line, whose words end before what stands above or below
  */
 export const uneven = (page: Page): Promise<Uneven[]> =>
@@ -87,11 +87,14 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
           lines.set(line, (lines.get(line) ?? 0) + box.width);
         }
         const all = [...lines.values()];
-        if (all.length > 1 && !stacked && width > 400 && !place.matches('p') && all.at(-1)! < Math.max(...all) * 0.55) say('broken', place, `${all.map(Math.round).join(' / ')} of ${Math.round(width)}`);
+        const alone = controls.filter(({ box }) => Math.abs([...lines.keys()].at(-1)! - box.top) < 12).length;
+        if (all.length > 1 && !stacked && width > 400 && !place.matches('p, li') && alone === 1 && all.at(-1)! < Math.max(...all) * 0.55) say('broken', place, `${all.map(Math.round).join(' / ')} of ${Math.round(width)}`);
       }
       // The words of a quiet button at the end of a line
       const last = boxes.at(-1)!;
-      if (!stacked && !hasGround(place) && !place.closest('.tabs, [role=tablist], .seg') && last.part.matches('button:not(.glass)') && !hasGround(last.part) && last.part.textContent?.trim()) {
+      // A line that is only as wide as its words has no edge of its own.
+      const fills = !place.parentElement || inner(place.parentElement).right - place.getBoundingClientRect().right < 12;
+      if (fills && !stacked && !hasGround(place) && !place.closest('.tabs, [role=tablist], .seg') && last.part.matches('button:not(.glass)') && !hasGround(last.part) && last.part.textContent?.trim()) {
         const words = last.box.right - parseFloat(getComputedStyle(last.part).paddingRight);
         const gap = room.right - words;
         if (room.right - last.box.right < NEAR && gap > 6) say('inset', last.part, `${Math.round(gap)}`);

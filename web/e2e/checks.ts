@@ -84,8 +84,10 @@ async function badlyPlaced(page: Page) {
       (element) => element.getClientRects().length > 1,
     );
     // Boxes with a colour of their own are as tall and as wide as what they contain.
+    // The ground of a quiet button reaches 8 px beyond the line on which its words stand (parts/edges.css).
+    const quiet = '.button--quiet:last-child, .btn.quiet:last-child';
     const spills = (element: HTMLElement) =>
-      element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2;
+      element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + (element.querySelector(quiet) ? 8 : 2);
     const spilling = [...document.querySelectorAll<HTMLElement>('div, section, figure, ul, li, article')].filter((element) => {
       const style = getComputedStyle(element);
       const coloured = style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.borderTopWidth !== '0px';

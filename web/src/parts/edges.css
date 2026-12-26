@@ -14,5 +14,5 @@
 .split__list > .seg { align-self: stretch; }
 @media (max-width: 760px) { .seg:not(.glass) { justify-self: stretch; } }
 
-/* Buttons at the foot of a window fill a narrow one instead of leaving one of them alone in the last line. */
-@media (max-width: 480px) { :is(.dialog__footer > .button, .window-f > .btn) { flex: 1 1 auto; } }
+/* In a narrow window the buttons at the top of the page and at the foot of a dialog fill their lines instead of leaving one of them alone. */
+@media (max-width: 480px) { :is(.topbar__actions > .button, .dialog__footer > .button, .window-f > .btn) { flex: 1 1 auto; } }
