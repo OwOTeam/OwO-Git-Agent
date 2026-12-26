@@ -15,6 +15,7 @@ pub mod git;
 pub mod github;
 pub mod gpg;
 pub mod hidden;
+pub mod hold;
 mod journal;
 mod keyed;
 pub mod language;

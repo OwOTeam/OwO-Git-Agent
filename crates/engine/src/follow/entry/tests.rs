@@ -3,9 +3,13 @@ use super::*;
 const PROGRAM: &str = "/home/o'neil/my programs/owo-git-agent";
 const BOTH: [Agent; 2] = [Agent::Claude, Agent::Codex];
 
+fn step(agent: Agent) -> Hook {
+    Hook::new(agent, Purpose::Step)
+}
+
 fn edited(before: &Value, agent: Agent, program: Option<&str>) -> Value {
     let mut content = before.as_object().unwrap().clone();
-    edit(&mut content, agent, program.map(Path::new)).unwrap();
+    edit(&mut content, step(agent), program.map(Path::new)).unwrap();
     Value::Object(content)
 }
 
@@ -26,7 +30,7 @@ fn comes_last_and_goes_again_without_a_trace() {
             json!({ "hooks": { "PreToolUse": [own(), own()], "Stop": [own()] }, "z": [1.5, null] }),
         ] {
             let after = added(&before, agent);
-            for event in events(agent) {
+            for event in step(agent).events() {
                 let groups = after["hooks"][*event].as_array().unwrap();
                 assert!(is_ours(&groups.last().unwrap()["hooks"][0]), "{event}");
                 let ours = handlers(&after["hooks"][*event]).filter(|one| is_ours(one));
@@ -106,7 +110,7 @@ fn a_strange_file_is_not_written() {
     ] {
         let file = folder.path().join("settings.json");
         std::fs::write(&file, text).unwrap();
-        let error = set(Agent::Claude, folder.path(), Some(program)).unwrap_err();
+        let error = set(step(Agent::Claude), folder.path(), Some(program)).unwrap_err();
         assert_eq!(error.code, "skill_settings_unreadable", "{text}");
         assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
     }
@@ -131,9 +135,9 @@ fn everything_else_in_the_file_stays_letter_by_letter() {
         ] {
             let file = folder.path().join(name);
             std::fs::write(&file, text).unwrap();
-            set(agent, folder.path(), Some(program)).unwrap();
+            set(step(agent), folder.path(), Some(program)).unwrap();
             assert_eq!(
-                look(agent, folder.path(), program).unwrap().state,
+                look(step(agent), folder.path(), program).unwrap().state,
                 HookState::On
             );
             let changed = std::fs::read_to_string(&file).unwrap();
@@ -142,7 +146,7 @@ fn everything_else_in_the_file_stays_letter_by_letter() {
             for line in others.map(|line| line.trim_end_matches(['}', ']'])) {
                 assert!(changed.contains(line), "{line} is not in {changed}");
             }
-            set(agent, folder.path(), None).unwrap();
+            set(step(agent), folder.path(), None).unwrap();
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
     }
@@ -154,11 +158,11 @@ fn a_file_without_a_hook_of_ours_need_not_be_understood() {
     let file = folder.path().join("settings.json");
     let text = "{ // a remark\n}";
     std::fs::write(&file, text).unwrap();
-    set(Agent::Claude, folder.path(), None).unwrap();
+    set(step(Agent::Claude), folder.path(), None).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
     // But then somebody has to look at it.
     std::fs::write(&file, "{ // agent-step\n}").unwrap();
-    let error = set(Agent::Claude, folder.path(), None).unwrap_err();
+    let error = set(step(Agent::Claude), folder.path(), None).unwrap_err();
     assert_eq!(error.code, "skill_settings_unreadable");
 }
 
@@ -168,12 +172,12 @@ fn says_how_the_entry_stands() {
     let folder = tempfile::tempdir().unwrap();
     let place = folder.path();
     let program = Path::new(PROGRAM);
-    let state = |program| look(Agent::Claude, place, program).unwrap();
+    let state = |program| look(step(Agent::Claude), place, program).unwrap();
     assert_eq!(state(program).state, HookState::Off);
     // Nothing to take out, so there is no file either.
-    set(Agent::Claude, place, None).unwrap();
+    set(step(Agent::Claude), place, None).unwrap();
     assert!(!place.join("settings.json").exists());
-    set(Agent::Claude, place, Some(program)).unwrap();
+    set(step(Agent::Claude), place, Some(program)).unwrap();
     assert_eq!(state(program).state, HookState::On);
     assert_eq!(
         state(Path::new("/new/owo-git-agent")).state,
@@ -199,7 +203,7 @@ fn a_link_stays_a_link() {
     );
     std::fs::write(&real, "{}").unwrap();
     std::os::unix::fs::symlink(&real, &link).unwrap();
-    set(Agent::Claude, folder.path(), Some(Path::new(PROGRAM))).unwrap();
+    set(step(Agent::Claude), folder.path(), Some(Path::new(PROGRAM))).unwrap();
     assert!(link.symlink_metadata().unwrap().is_symlink());
     assert!(
         std::fs::read_to_string(&real)
@@ -216,12 +220,12 @@ fn codex_gets_no_second_place_for_hooks() {
     let config = place.join("config.toml");
     let hook = "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"a\"\n";
     std::fs::write(&config, hook).unwrap();
-    let error = set(Agent::Codex, place, Some(Path::new(PROGRAM))).unwrap_err();
+    let error = set(step(Agent::Codex), place, Some(Path::new(PROGRAM))).unwrap_err();
     assert_eq!(error.code, "hooks_elsewhere");
     assert!(!place.join("hooks.json").exists());
     // What Codex notes there about the hooks is none itself.
     std::fs::write(&config, "[hooks.state.\"/a:stop:0:0\"]\nenabled = true\n").unwrap();
-    set(Agent::Codex, place, Some(Path::new(PROGRAM))).unwrap();
+    set(step(Agent::Codex), place, Some(Path::new(PROGRAM))).unwrap();
     assert!(place.join("hooks.json").exists());
 }
 

@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use crate::git_command::Operation;
+use crate::git_command::{Operation, Parts, parts};
 use crate::model::Language;
 
 /// Nobody has to sit in front of the screen, but an answer that comes much
@@ -13,6 +13,8 @@ const LONGEST: u64 = 600;
 const USUAL: u64 = 60;
 /// The agent has to hear that nobody answered before it gives up by itself.
 const MARGIN: u64 = 10;
+/// How long a command is held for the user in the terminal of an agent.
+pub const HELD: u64 = LONGEST;
 
 /// What an agent is set to, so that a request can wait as long as possible.
 pub const WANTED_LIMIT: u64 = LONGEST;
@@ -40,17 +42,23 @@ pub enum Warning {
 }
 
 pub fn warnings(operation: Operation, args: &[String]) -> Vec<Warning> {
-    let words = args.get(1..).unwrap_or_default();
+    let words = parts(args).map_or(&[][..], |Parts { rest, .. }| rest);
     let has = |options: &[&str]| words.iter().any(|word| options.contains(&word.as_str()));
     let begins = |start: &str| words.iter().any(|word| word.starts_with(start));
+    let forces = begins("--force")
+        || words.iter().any(|word| {
+            let letters = word.strip_prefix('-').unwrap_or_default();
+            letters.contains('f') && letters.bytes().all(|byte| byte.is_ascii_alphabetic())
+        });
     let mut found = Vec::new();
     let mut warn = |applies: bool, warning| found.extend(applies.then_some(warning));
     match operation {
         Operation::Push => {
             warn(true, Warning::Published);
-            warn(begins("--force"), Warning::Overwrites);
+            let overwrites = forces || begins("+") || has(&["--mirror"]);
+            warn(overwrites, Warning::Overwrites);
             warn(
-                has(&["--delete", "-d"]) || begins(":"),
+                has(&["--delete", "-d", "--prune", "--mirror"]) || begins(":"),
                 Warning::DeletesThere,
             );
         }
@@ -58,6 +66,11 @@ pub fn warnings(operation: Operation, args: &[String]) -> Vec<Warning> {
         Operation::Restore => {
             let only_staged = has(&["--staged", "-S"]) && !has(&["--worktree", "-W"]);
             warn(!only_staged, Warning::Discards);
+        }
+        Operation::Clean => warn(true, Warning::Discards),
+        Operation::Switch => {
+            let discards = forces || has(&["--discard-changes"]);
+            warn(discards, Warning::Discards);
         }
         Operation::Branch => warn(has(&["-D"]), Warning::Discards),
         Operation::Tag => warn(has(&["-d", "--delete"]), Warning::Final),
@@ -68,16 +81,15 @@ pub fn warnings(operation: Operation, args: &[String]) -> Vec<Warning> {
 }
 
 /// What the system shows if there is no window. It can be read on a locked
-/// screen, so it names the kind of command and not the command.
+/// screen, so it names the kind of command and not the command. `kind` is
+/// something like `git push`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
     pub title: String,
     pub text: String,
 }
 
-pub fn notice(name: Option<&str>, project: &str, command: &str, language: Language) -> Notice {
-    let kind: Vec<&str> = command.split(' ').take(2).collect();
-    let kind = kind.join(" ");
+pub fn notice(name: Option<&str>, project: &str, kind: &str, language: Language) -> Notice {
     let (nameless, asks, open) = match language {
         Language::Chinese => ("一个智能体", "在等你同意", "打开 OwO! Git Agent 来决定。"),
         Language::German => (
@@ -109,6 +121,11 @@ pub enum Ending {
     /// The user has not decided yet, or it is being carried out.
     Waiting,
     Done,
+    /// The user agreed, and the agent carries it out in its own terminal. How
+    /// that ends is not known here.
+    Allowed,
+    /// It ran without a question, because something here did not work.
+    Missed,
     /// The user agreed, but Git could not do it.
     Failed,
     Refused,
@@ -137,8 +154,7 @@ mod tests {
 
     #[test]
     fn says_little_on_a_locked_screen() {
-        let command = "git commit -m 'a secret plan'";
-        let said = notice(Some("Codex"), "shop", command, Language::English);
+        let said = notice(Some("Codex"), "shop", "git commit", Language::English);
         assert_eq!(said.title, "Codex is waiting for your consent");
         assert_eq!(
             said.text,
@@ -160,6 +176,13 @@ mod tests {
             ("push --force-with-lease=main:abc", &[Published, Overwrites]),
             ("push origin --delete old", &[Published, DeletesThere]),
             ("push origin :old", &[Published, DeletesThere]),
+            ("push -uf origin main", &[Published, Overwrites]),
+            ("-C web push origin +main", &[Published, Overwrites]),
+            ("push --mirror", &[Published, Overwrites, DeletesThere]),
+            ("clean -fd", &[Discards]),
+            ("switch -f main", &[Discards]),
+            ("switch topic", &[]),
+            ("push --follow-tags", &[Published]),
             ("commit -m push", &[]),
             ("merge topic", &[]),
             ("reset --hard HEAD~1", &[Discards]),

@@ -276,6 +276,18 @@ pub(super) fn base_command(path: Option<&Path>) -> Command {
     command
 }
 
+/// What a short name stands for that the user has defined. `places` are options
+/// that say where. Waits, because the program of a hook has no runtime.
+pub(crate) fn short_name(folder: &Path, places: &[&str], name: &str) -> Option<String> {
+    let mut command = base_command(Some(folder));
+    let command = command.as_std_mut();
+    let name = format!("alias.{name}");
+    let output = command.args(places).args(["config", "--get", &name]);
+    let output = output.output().ok()?;
+    let meaning = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    (!meaning.is_empty()).then_some(meaning)
+}
+
 /// Version of the installed Git, such as `2.56.1`.
 pub async fn git_version() -> Result<String> {
     let mut command = base_command(None);

@@ -72,6 +72,7 @@ pub use rehearse::{About, ONLY_IN_A_FOLDER, Reach, Wish, is_apart};
 pub use rewrite::{ResetMode, Unpublished};
 pub use rules::{Affected, NewRule, RuleChoice, RuleTrial};
 pub use run::git_version;
+pub(crate) use run::short_name;
 pub use search::compare_texts;
 pub use small::SmallFiles;
 pub use snapshot::Beginning;

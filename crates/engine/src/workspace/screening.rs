@@ -157,10 +157,10 @@ impl Workspace {
         }
     }
 
-    /// What a command of an agent or a model would commit or push. The user sees
-    /// it with the question about the command.
-    pub(super) async fn traces(&self, id: &str, git: &Git, wish: &Wish) -> Option<Traces> {
-        let found = match git.screen_wish(wish).await {
+    /// What commands of an agent or a model would commit or push. The user sees
+    /// it with the question about them.
+    pub(super) async fn traces(&self, id: &str, git: &Git, wishes: &[Wish]) -> Option<Traces> {
+        let found = match git.screen_wishes(wishes).await {
             Ok(report) => self.screening(id, report).await,
             Err(error) => Err(error),
         };

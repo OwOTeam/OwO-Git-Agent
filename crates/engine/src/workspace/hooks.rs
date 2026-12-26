@@ -1,5 +1,6 @@
-//! The switch for the hook in the settings of an agent (ADR-0060). Whatever is
-//! written there is shown to the user before, word by word.
+//! The switches for the hooks in the settings of an agent: the one that says the
+//! steps (ADR-0060), and the one that holds commands of Git (ADR-0072). Whatever
+//! is written there is shown to the user before, word by word.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -9,10 +10,12 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::follow::{is_new_enough, oldest, version_in};
 use serde::Serialize;
 
-use super::following::hooked_files;
+use super::consents::Consents;
+use super::following::FOLLOWED;
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
-use crate::follow::{HookState, HookView, entries, file_of, look, refuse, set};
+use crate::follow::{Hook, HookState, HookView, Purpose, entries, file_of, look, refuse, set};
+use crate::hold::HELD;
 use crate::store::Home;
 use crate::talks::folder_of;
 
@@ -26,6 +29,9 @@ const FRESH: Duration = Duration::from_secs(60);
 pub struct HooksView {
     pub agents: Vec<HookView>,
     pub projects: Vec<FollowedProject>,
+    /// The hooks that hold commands, and where the user wants that.
+    pub holds: Vec<HookView>,
+    pub held: Vec<FollowedProject>,
 }
 
 /// Everything for the page where a hook is switched on.
@@ -42,6 +48,14 @@ pub struct AgentHook {
     pub entries: String,
     /// Name of the error why it cannot be switched on.
     pub obstacle: Option<&'static str>,
+    /// The other hook, which holds commands. It goes into the same file.
+    pub hold: HoldHook,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HoldHook {
+    pub state: HookState,
+    pub entries: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -53,18 +67,28 @@ pub struct FollowedProject {
 impl Workspace {
     /// `program` is this program, which the hook leads to.
     pub fn agent_hooks(&self, program: &Path) -> Result<HooksView> {
-        let agents = AGENTS.into_iter();
-        let agents = agents.map(|agent| self.hook_view(agent, program).map(|(view, _)| view));
-        let followed = self.repos().into_iter();
-        let followed = followed.filter(|repo| self.is_followed(&repo.id));
+        let views = |purpose| {
+            let agents = AGENTS.into_iter();
+            let views = agents.map(|agent| {
+                let view = self.hook_view(Hook::new(agent, purpose), program);
+                view.map(|(view, _)| view)
+            });
+            views.collect::<Result<Vec<_>>>()
+        };
+        let projects = |consents: &Consents| {
+            let repos = self.repos().into_iter();
+            let chosen = repos.filter(|repo| consents.has(&repo.id));
+            let named = chosen.map(|repo| FollowedProject {
+                id: repo.id,
+                name: repo.name,
+            });
+            named.collect()
+        };
         Ok(HooksView {
-            agents: agents.collect::<Result<_>>()?,
-            projects: followed
-                .map(|repo| FollowedProject {
-                    id: repo.id,
-                    name: repo.name,
-                })
-                .collect(),
+            agents: views(Purpose::Step)?,
+            projects: projects(&self.following.consents),
+            holds: views(Purpose::Hold)?,
+            held: projects(&self.holding.consents),
         })
     }
 
@@ -78,8 +102,9 @@ impl Workspace {
     }
 
     /// The error says why the file cannot be read.
-    fn hook_view(&self, agent: Agent, program: &Path) -> Result<(HookView, Result<()>)> {
-        let known = look(agent, &settings_folder(&self.home, agent)?, program);
+    fn hook_view(&self, hook: Hook, program: &Path) -> Result<(HookView, Result<()>)> {
+        let agent = hook.agent;
+        let known = look(hook, &settings_folder(&self.home, agent)?, program);
         Ok(known.map_or_else(
             |error| {
                 let view = HookView {
@@ -96,7 +121,9 @@ impl Workspace {
 
     async fn agent_hook(&self, agent: Agent, program: &Path) -> Result<AgentHook> {
         let version = self.version_lately(agent).await;
-        let (hook, readable) = self.hook_view(agent, program)?;
+        let step = Hook::new(agent, Purpose::Step);
+        let hold = Hook::new(agent, Purpose::Hold);
+        let (hook, readable) = self.hook_view(step, program)?;
         // What the user cannot change comes first.
         let obstacle = refuse(agent, &settings_folder(&self.home, agent)?).and(readable);
         let obstacle = obstacle.and_then(|()| too_old(agent, &version)).err();
@@ -106,14 +133,38 @@ impl Workspace {
             installed: !version.as_ref().is_err_and(is_missing),
             version: version.ok().flatten(),
             oldest: oldest(agent),
-            entries: entries(agent, program),
+            entries: entries(step, program),
             obstacle: obstacle.map(|error| error.code),
+            hold: HoldHook {
+                state: self.hook_view(hold, program)?.0.state,
+                entries: entries(hold, program),
+            },
         })
     }
 
     /// Puts the hook into the settings of the agent, or takes it out if there
     /// is no `program`. The user has seen what is written and agreed to it.
     pub async fn set_agent_hook(&self, agent: Agent, program: Option<&Path>) -> Result<()> {
+        self.set_hook(Hook::new(agent, Purpose::Step), program)
+            .await?;
+        if program.is_none() {
+            self.stop_hearing(agent);
+        }
+        Ok(())
+    }
+
+    /// The same for the hook that holds commands.
+    pub async fn set_hold_hook(&self, agent: Agent, program: Option<&Path>) -> Result<()> {
+        self.set_hook(Hook::new(agent, Purpose::Hold), program)
+            .await
+    }
+
+    async fn set_hook(&self, hook: Hook, program: Option<&Path>) -> Result<()> {
+        let (agent, purpose) = (hook.agent, hook.purpose);
+        let consents = match purpose {
+            Purpose::Step => &self.following.consents,
+            Purpose::Hold => &self.holding.consents,
+        };
         if program.is_some() {
             too_old(agent, &self.version_of(agent).await)?;
         }
@@ -122,16 +173,20 @@ impl Workspace {
         if program.is_some() {
             refuse(agent, &folder)?;
             // First, so that nothing can stay behind that nobody remembers.
-            self.following.note_hook(&file_of(agent, &folder), true)?;
-            set(agent, &folder, program)?;
+            consents.note_hook(&file_of(agent, &folder), true)?;
+            set(hook, &folder, program)?;
         } else {
-            for folder in places(agent, Some(folder), &self.following.hooked()) {
-                set(agent, &folder, None)?;
-                self.following.note_hook(&file_of(agent, &folder), false)?;
+            for folder in places(agent, Some(folder), &consents.hooked()) {
+                set(hook, &folder, None)?;
+                consents.note_hook(&file_of(agent, &folder), false)?;
             }
-            self.stop_hearing(agent);
         }
-        tracing::info!(?agent, on = program.is_some(), "hook of an agent changed");
+        tracing::info!(
+            ?agent,
+            ?purpose,
+            on = program.is_some(),
+            "hook of an agent changed"
+        );
         Ok(())
     }
 
@@ -170,14 +225,18 @@ fn too_old(agent: Agent, version: &Result<Option<String>>) -> Result<()> {
 /// For the removal of this program. Returns the folders with an entry that could
 /// not be taken out. What stays behind there does nothing.
 pub fn remove_hooks(home: &Home) -> Vec<PathBuf> {
-    let hooked = hooked_files(home);
-    let mut left = Vec::new();
-    for agent in AGENTS {
-        let mut folders = places(agent, settings_folder(home, agent).ok(), &hooked);
-        folders.retain(|folder| set(agent, folder, None).is_err());
-        left.extend(folders);
+    let mut left = BTreeSet::new();
+    for (purpose, file) in [(Purpose::Step, FOLLOWED), (Purpose::Hold, HELD)] {
+        // Without the list, the usual place is still looked at.
+        let hooked = Consents::open(home, file).map(|consents| consents.hooked());
+        let hooked = hooked.unwrap_or_default();
+        for agent in AGENTS {
+            let mut folders = places(agent, settings_folder(home, agent).ok(), &hooked);
+            folders.retain(|folder| set(Hook::new(agent, purpose), folder, None).is_err());
+            left.extend(folders);
+        }
     }
-    left
+    left.into_iter().collect()
 }
 
 /// Every folder in which the hook of an agent can be. Variables move the

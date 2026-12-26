@@ -146,7 +146,7 @@ impl Updater {
         let typed = *self.typed.lock().unwrap_or_else(PoisonError::into_inner);
         let text = typed.is_some_and(|at| at.elapsed() < TYPED);
         named([
-            ("git", !self.running.work.is_empty()),
+            ("git", self.has_git_to_finish()),
             ("answers", !self.running.answers.is_empty()),
             ("tasks", self.workspace.has_running_tasks()),
             ("terminals", self.workspace.has_running_terminals()),
@@ -292,12 +292,18 @@ impl Updater {
     fn reasons(&self) -> Vec<&'static str> {
         let quiet = self.state().quiet;
         named([
-            ("git", !self.running.work.is_empty()),
+            ("git", self.has_git_to_finish()),
             ("answers", !self.running.answers.is_empty()),
             ("tasks", self.workspace.has_running_tasks()),
             ("terminals", self.workspace.has_running_terminals()),
             ("page", quiet && !self.is_unused()),
         ])
+    }
+
+    /// Also a line that waits for the user in the terminal of an agent: it would
+    /// run without an answer.
+    fn has_git_to_finish(&self) -> bool {
+        !self.running.work.is_empty() || self.workspace.holds_a_line()
     }
 
     fn is_unused(&self) -> bool {

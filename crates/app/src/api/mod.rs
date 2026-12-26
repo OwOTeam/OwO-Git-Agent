@@ -13,6 +13,7 @@ mod following;
 mod forecast;
 mod github;
 mod history;
+mod holding;
 mod hosting;
 mod ignore;
 mod integration;
@@ -160,6 +161,7 @@ pub fn router(app: App) -> Router {
         .merge(github::routes())
         .merge(keepsake::routes())
         .merge(hosting::routes())
+        .merge(holding::routes())
         .merge(ignore::routes())
         .merge(takeover::routes())
         .merge(trees::routes())
@@ -180,8 +182,9 @@ pub fn router(app: App) -> Router {
         .route("/session", post(sign_in))
         // Checks the token itself, as agents have one of their own.
         .merge(mcp::routes())
-        // The hooks of agents have another key again, which opens only this.
+        // The hooks of agents have other keys again, which open only this.
         .merge(following::steps())
+        .merge(holding::holds())
         .merge(private)
         .fallback(async || ApiError(EngineError::code("unknown_address")));
     Router::new()
@@ -200,10 +203,12 @@ pub fn router(app: App) -> Router {
 /// killed in the middle of a commit or rebase.
 ///
 /// The tools for agents outside only look at something, or wait for the user
-/// before Git gets a task of its own. If the agent goes, they have to end.
+/// before Git gets a task of its own. If the agent goes, they have to end. So
+/// does a line that a hook holds.
 async fn finish_changes(State(app): State<App>, request: Request, next: Next) -> Response {
-    let is_tool = request.uri().path().ends_with("/mcp") && app.access.accepts(request.headers());
-    if request.method() == Method::GET || is_tool {
+    let path = request.uri().path();
+    let is_tool = path.ends_with("/mcp") && app.access.accepts(request.headers());
+    if request.method() == Method::GET || is_tool || path == holding::HOLDS {
         return next.run(request).await;
     }
     match app.work.spawn(next.run(request).in_current_span()).await {

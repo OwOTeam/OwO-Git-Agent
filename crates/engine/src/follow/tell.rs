@@ -28,15 +28,18 @@ pub fn answer_hook(options: &[OsString]) -> bool {
         return false;
     }
     let mut message = std::io::stdin().lock();
-    let agents = [Agent::Claude, Agent::Codex].into_iter();
-    let mut agents =
-        agents.filter(|agent| options.get(1).is_some_and(|name| name == name_of(*agent)));
-    if let (Some(agent), Ok(home)) = (agents.next(), Home::locate()) {
+    if let (Some(agent), Ok(home)) = (agent_named(options.get(1)), Home::locate()) {
         let _ = tell(agent, &home, &mut message);
     }
     // The agent must not write into a closed pipe.
     let _ = copy(&mut message, &mut sink());
     true
+}
+
+/// The agent whose hook has called the program.
+pub(crate) fn agent_named(name: Option<&OsString>) -> Option<Agent> {
+    let mut agents = [Agent::Claude, Agent::Codex].into_iter();
+    agents.find(|agent| name.is_some_and(|name| name == name_of(*agent)))
 }
 
 /// `None` if nobody listens, or if there is nothing to say.

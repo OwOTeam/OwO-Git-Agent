@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
-use crate::keyed::new_key;
+use crate::keyed::{new_key, same};
 use crate::store::{Home, read_json, write_json};
 
 const FILE: &str = "ear.json";
@@ -40,11 +40,8 @@ impl Ear {
         read_json(&file(home)).ok()?
     }
 
-    /// Takes as long for a wrong key as for the right one.
     pub fn accepts(&self, key: &str) -> bool {
-        let pairs = self.key.bytes().zip(key.bytes());
-        let differences = pairs.fold(0, |found, (a, b)| found | (a ^ b));
-        self.key.len() == key.len() && differences == 0
+        same(&self.key, key)
     }
 
     /// Another service may listen by now, and that one stays.

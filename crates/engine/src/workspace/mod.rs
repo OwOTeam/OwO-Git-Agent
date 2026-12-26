@@ -12,6 +12,7 @@ mod cards;
 mod chatgpt;
 mod chats;
 mod connect;
+mod consents;
 mod credit;
 mod desks;
 mod dropped;
@@ -21,6 +22,7 @@ mod forecast;
 mod forgetting;
 mod from_records;
 mod github;
+mod holding;
 mod hooks;
 mod hosting;
 mod keepsake;
@@ -89,7 +91,8 @@ pub use dropped::Place;
 pub use following::Heard;
 pub use forecast::{Forecast, Plan, RulesAfter, RulesAhead, Target, Told};
 pub use github::{AccountSource, GitHubState, ProjectStanding};
-pub use hooks::{AgentHook, FollowedProject, HooksView, remove_hooks};
+pub use holding::MissedView;
+pub use hooks::{AgentHook, FollowedProject, HoldHook, HooksView, remove_hooks};
 pub use hosting::{NewRemote, Published};
 pub use keepsake::{KeepsakeView, Thanks};
 pub use kept_rules::KeptRules;
@@ -197,6 +200,7 @@ pub struct Workspace {
     pub queue: Line,
     outside: visits::Outside,
     following: following::Following,
+    holding: holding::Holding,
     requests: requests::Requests,
     pictures: crate::pictures::OnlinePictures,
     keepsake: keepsake::Keepsake,
@@ -241,6 +245,7 @@ impl Workspace {
             queue: Line::of(&home),
             outside: visits::Outside::open(&home)?,
             following: following::Following::open(&home)?,
+            holding: holding::Holding::open(&home)?,
             requests: requests::Requests::default(),
             pictures: crate::pictures::OnlinePictures::new(None),
             keepsake: keepsake::Keepsake::new(&home),
@@ -292,6 +297,7 @@ impl Workspace {
     pub fn remove(&self, id: &str) -> Result<RepoEntry> {
         let removed = lock(&self.registry).remove(id)?;
         self.set_followed(&removed.id, false)?;
+        self.set_held(&removed.id, false)?;
         Ok(removed)
     }
 

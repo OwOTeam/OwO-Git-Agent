@@ -23,6 +23,7 @@ pub mod git_command;
 pub mod git_folder;
 pub mod hidden;
 pub mod history;
+pub mod hold;
 pub mod ignore;
 pub mod labels;
 pub mod leaks;

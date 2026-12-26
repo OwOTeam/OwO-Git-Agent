@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::super::Workspace;
 use super::super::lookups::MOST_CHARS;
-use super::super::proposals::{Carried, Proposal};
+use super::super::proposals::{Carried, Hand, Proposal};
 use super::super::servers::Offer;
 use super::super::tools::{TOOLS, explain};
 use super::super::usage::Source;
@@ -241,7 +241,7 @@ impl Turn<'_> {
         // stop Git in the middle.
         let work = self.workspace.changes.spawn(async move {
             workspace
-                .carry_out_proposal(&project, &proposal, &seen)
+                .carry_out_proposal(&project, &proposal, &seen, Hand::This)
                 .await
         });
         let result = work.await;
@@ -249,7 +249,7 @@ impl Turn<'_> {
         let carried =
             result.map_err(|error| EngineError::new("git_failed", error.to_string()))??;
         Ok(match carried {
-            Carried::Changed => {
+            Carried::Changed | Carried::Ready => {
                 let text = "The project changed while the user was deciding. Look again.";
                 (Ending::Failed, text.to_owned())
             }

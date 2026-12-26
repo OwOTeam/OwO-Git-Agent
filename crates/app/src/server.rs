@@ -42,6 +42,9 @@ impl Server {
         if let Err(error) = workspace.listen(port) {
             tracing::warn!(code = error.code, "agents outside are not heard");
         }
+        if let Err(error) = workspace.open_gate(port) {
+            tracing::warn!(code = error.code, "commands of agents outside are not held");
+        }
         let app = App::new(Arc::clone(&workspace), access, port);
         Ok(Server {
             listener,
@@ -73,6 +76,7 @@ impl Server {
             };
             tracing::info!(reason, "stopping");
             workspace.stop_listening();
+            workspace.close_gate();
             workspace.close_all_terminals();
             workspace.stop_all_tasks();
             workspace.drop_questions();

@@ -24,6 +24,13 @@ pub(crate) fn digest(key: &[u8], parts: &[impl AsRef<[u8]>]) -> String {
     hex(&code.finalize().into_bytes()[..16])
 }
 
+/// Takes as long for a wrong key as for the right one.
+pub(crate) fn same(left: &str, right: &str) -> bool {
+    let pairs = left.bytes().zip(right.bytes());
+    let differences = pairs.fold(0, |found, (a, b)| found | (a ^ b));
+    left.len() == right.len() && differences == 0
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

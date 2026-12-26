@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 use clap::Parser;
 use owo_git_engine::follow::answer_hook;
+use owo_git_engine::hold::answer_hold;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::Workspace;
 use owo_git_engine::{EngineError, Result};
@@ -40,7 +41,7 @@ use server::Server;
 /// comes before anything else is prepared, and is not among the commands.
 fn main() -> ExitCode {
     let options: Vec<OsString> = std::env::args_os().skip(1).collect();
-    if !guard::is_called_git() && answer_hook(&options) {
+    if !guard::is_called_git() && (answer_hook(&options) || answer_hold(&options)) {
         return ExitCode::SUCCESS;
     }
     run()

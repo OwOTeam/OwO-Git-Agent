@@ -2,6 +2,7 @@
 //! will happen, and decides.
 
 use std::borrow::Cow;
+use std::slice::from_ref;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -84,7 +85,7 @@ impl Workspace {
         // Secrets are a reason to ask even if the user does not want to be asked
         // about this kind of command.
         let secrets = if here {
-            self.traces(&live.project(), &git, &wish).await
+            self.traces(&live.project(), &git, from_ref(&wish)).await
         } else {
             None
         };
@@ -142,7 +143,7 @@ impl Workspace {
                         None => {
                             let secrets = match known.take() {
                                 Some(secrets) => secrets,
-                                None => self.traces(&project, git, wish).await,
+                                None => self.traces(&project, git, from_ref(wish)).await,
                             };
                             let basis = look(secrets.clone()).await?;
                             let rehearsal = git.rehearse_wish(wish).await?;
@@ -174,7 +175,7 @@ impl Workspace {
                 return Ok(verdict(false));
             }
             let secrets = match here {
-                true => self.traces(&project, git, wish).await,
+                true => self.traces(&project, git, from_ref(wish)).await,
                 false => None,
             };
             if !here || shown == Some(look(secrets).await?) {

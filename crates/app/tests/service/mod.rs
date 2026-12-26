@@ -1,0 +1,138 @@
+//! The program as the hook of an agent, and as the service it talks to.
+
+use std::io::Write;
+use std::net::TcpListener;
+use std::path::Path;
+use std::process::{Child, Command, Output, Stdio};
+use std::time::{Duration, Instant};
+
+use reqwest::{Method, RequestBuilder};
+use serde_json::{Value, json};
+
+pub fn programs() -> [&'static str; 2] {
+    // The second one is for Windows, and does the same without the first one.
+    [
+        env!("CARGO_BIN_EXE_owo-git-agent"),
+        env!("CARGO_BIN_EXE_owo-git-agent-start"),
+    ]
+}
+
+/// Starts the program as an agent does it.
+pub fn hook(program: &str, home: &Path, args: [&str; 2], message: &str) -> Child {
+    let mut child = Command::new(program)
+        .args(args)
+        .env("OWO_GIT_AGENT_HOME", home)
+        // These tests may run in a task themselves.
+        .env_remove("OWO_GIT_AGENT_TASK_URL")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // It would fail here if the program did not read all of it.
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(message.as_bytes())
+        .unwrap();
+    child
+}
+
+pub fn is_silent(output: &Output) -> bool {
+    output.status.success() && output.stdout.is_empty() && output.stderr.is_empty()
+}
+
+pub fn wait_for<T>(what: &str, mut look: impl FnMut() -> Option<T>) -> T {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(30) {
+        if let Some(found) = look() {
+            return found;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("{what}");
+}
+
+pub struct Service {
+    child: Child,
+    pub port: u16,
+    pub token: String,
+    client: reqwest::Client,
+}
+
+impl Drop for Service {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Service {
+    pub fn start(home: &Path) -> Self {
+        let port = {
+            let free = TcpListener::bind("127.0.0.1:0").unwrap();
+            free.local_addr().unwrap().port()
+        };
+        let child = Command::new(programs()[0])
+            .args(["serve", "--port", &port.to_string()])
+            .env("OWO_GIT_AGENT_HOME", home)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut service = Service {
+            child,
+            port,
+            token: String::new(),
+            client: reqwest::Client::builder().no_proxy().build().unwrap(),
+        };
+        service.token = wait_for("the token", || {
+            std::fs::read_to_string(home.join("token")).ok()
+        });
+        wait_for("the service", || {
+            std::net::TcpStream::connect(("127.0.0.1", port)).ok()
+        });
+        service
+    }
+
+    /// Status and content of the answer.
+    pub async fn ask(&self, key: &str, method: Method, path: &str, body: &Value) -> (u16, Value) {
+        let request = self.request(key, method, path).json(body);
+        Self::answer(request).await
+    }
+
+    pub async fn read(&self, key: &str, path: &str) -> (u16, Value) {
+        Self::answer(self.request(key, Method::GET, path)).await
+    }
+
+    fn request(&self, key: &str, method: Method, path: &str) -> RequestBuilder {
+        let url = format!("http://127.0.0.1:{}/api/v1{path}", self.port);
+        self.client.request(method, url).bearer_auth(key)
+    }
+
+    async fn answer(request: RequestBuilder) -> (u16, Value) {
+        let answer = request.send().await.unwrap();
+        let status = answer.status().as_u16();
+        (status, answer.json().await.unwrap_or_default())
+    }
+
+    /// Adds an empty project and returns its id.
+    pub async fn add_project(&self, folder: &Path) -> String {
+        let made = Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(folder)
+            .status();
+        assert!(made.unwrap().success());
+        let paths = json!({ "paths": [folder] });
+        let added = self.ask(&self.token, Method::POST, "/projects", &paths);
+        let (_, added) = added.await;
+        added[0]["repo"]["id"].as_str().unwrap().to_owned()
+    }
+
+    pub async fn quit(mut self) {
+        let end = Self::answer(self.request(&self.token, Method::POST, "/quit")).await;
+        assert_eq!(end.0, 204);
+        wait_for("the end", || self.child.try_wait().unwrap());
+    }
+}

@@ -15,20 +15,21 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::follow::{Deed, Happened, Live, PATIENCE, Seen, Step, Who};
 use owo_git_domain::work::places::placed;
 use owo_git_domain::work::scene::Played;
-use serde::{Deserialize, Serialize};
 
+use super::consents::Consents;
 use super::{Workspace, lock};
 use crate::error::Result;
 use crate::follow::{Ear, News, NewsView, now};
-use crate::store::{Home, read_json, write_json};
+use crate::store::Home;
 use crate::true_path::real;
 
+/// In which projects, and in which files the hook is. Older versions read it.
+pub(super) const FOLLOWED: &str = "followed.json";
 /// Agents begin new work trees while they work.
 const FRESH: Duration = Duration::from_secs(30);
 
 pub(super) struct Following {
-    file: PathBuf,
-    rules: Mutex<Rules>,
+    pub(super) consents: Consents,
     /// Only in memory. After a restart, the records say what was before.
     live: Mutex<Live>,
     ear: Mutex<Hearing>,
@@ -38,16 +39,6 @@ pub(super) struct Following {
     pub(super) lit: Mutex<BTreeSet<String>>,
     /// What each agent said about its version, and when.
     pub(super) versions: Mutex<Vec<(Agent, Instant, Option<String>)>>,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-struct Rules {
-    /// Ids of the projects. Nobody is followed until the user wants it.
-    projects: BTreeSet<String>,
-    /// Files that a hook was written to. The variables that move the settings
-    /// of an agent can be other ones when it is taken out again.
-    hooks: BTreeSet<PathBuf>,
 }
 
 #[derive(Default)]
@@ -79,57 +70,20 @@ pub enum Heard {
 impl Following {
     pub fn open(home: &Home) -> Result<Self> {
         Ok(Following {
-            rules: Mutex::new(read_json(&file_in(home))?.unwrap_or_default()),
+            consents: Consents::open(home, FOLLOWED)?,
             live: Mutex::default(),
             ear: Mutex::default(),
             roots: tokio::sync::Mutex::default(),
             news: Arc::default(),
             lit: Mutex::default(),
             versions: Mutex::default(),
-            file: file_in(home),
         })
     }
-
-    /// Saved first: a consent that was taken back must not come again.
-    fn change(&self, change: impl FnOnce(&mut Rules)) -> Result<()> {
-        let mut rules = lock(&self.rules);
-        let mut new = rules.clone();
-        change(&mut new);
-        write_json(&self.file, &new)?;
-        *rules = new;
-        Ok(())
-    }
-
-    pub fn hooked(&self) -> BTreeSet<PathBuf> {
-        lock(&self.rules).hooks.clone()
-    }
-
-    pub fn note_hook(&self, file: &Path, is_there: bool) -> Result<()> {
-        if lock(&self.rules).hooks.contains(file) == is_there {
-            return Ok(());
-        }
-        self.change(|rules| {
-            match is_there {
-                true => rules.hooks.insert(file.to_path_buf()),
-                false => rules.hooks.remove(file),
-            };
-        })
-    }
-}
-
-fn file_in(home: &Home) -> PathBuf {
-    home.config.join("followed.json")
-}
-
-/// The same without a service, for the removal of this program.
-pub(super) fn hooked_files(home: &Home) -> BTreeSet<PathBuf> {
-    let rules: Option<Rules> = read_json(&file_in(home)).ok().flatten();
-    rules.unwrap_or_default().hooks
 }
 
 impl Workspace {
     pub fn is_followed(&self, id: &str) -> bool {
-        lock(&self.following.rules).projects.contains(id)
+        self.following.consents.has(id)
     }
 
     /// The user wants to see what outside agents do in a project, or not any
@@ -142,14 +96,7 @@ impl Workspace {
     }
 
     pub(super) fn set_followed(&self, id: &str, on: bool) -> Result<()> {
-        if self.is_followed(id) != on {
-            self.following.change(|rules| {
-                match on {
-                    true => rules.projects.insert(id.to_owned()),
-                    false => rules.projects.remove(id),
-                };
-            })?;
-        }
+        self.following.consents.set(id, on)?;
         if !on {
             lock(&self.following.live).forget(id);
         }
@@ -159,19 +106,9 @@ impl Workspace {
 
     /// The service listens on this port from now on.
     pub fn listen(&self, port: u16) -> Result<()> {
-        self.forget_unknown()?;
+        self.following.consents.keep_only(&self.repos())?;
         lock(&self.following.ear).port = Some(port);
         self.listen_if_wanted()
-    }
-
-    /// Nobody can see or take back a consent for something that is no project.
-    fn forget_unknown(&self) -> Result<()> {
-        let known: BTreeSet<String> = self.repos().into_iter().map(|repo| repo.id).collect();
-        if lock(&self.following.rules).projects.is_subset(&known) {
-            return Ok(());
-        }
-        self.following
-            .change(|rules| rules.projects.retain(|id| known.contains(id)))
     }
 
     /// The service ends.
@@ -188,7 +125,7 @@ impl Workspace {
     fn listen_if_wanted(&self) -> Result<()> {
         // Two switches at once: whoever comes last here decides.
         let mut hearing = lock(&self.following.ear);
-        let is_wanted = !lock(&self.following.rules).projects.is_empty();
+        let is_wanted = !self.following.consents.is_empty();
         match (hearing.port, &hearing.ear) {
             (Some(port), None) if is_wanted => {
                 hearing.ear = Some(Ear::open(&self.home, port)?);

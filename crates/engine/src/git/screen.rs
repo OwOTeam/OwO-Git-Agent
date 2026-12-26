@@ -146,6 +146,20 @@ impl Git {
         }
     }
 
+    /// The same for several commands, one after the other. What an earlier one
+    /// adds is not staged yet, so a commit after it is taken for all changes.
+    pub async fn screen_wishes(&self, wishes: &[Wish]) -> Result<Report> {
+        let mut all = Report::default();
+        for (at, wish) in wishes.iter().enumerate() {
+            let commits = parts(&wish.args).is_some_and(|parts| parts.name == "commit");
+            all.join(match commits && at > 0 {
+                true => self.screen_folder("").await?,
+                false => self.screen_wish(wish).await?,
+            });
+        }
+        Ok(all)
+    }
+
     async fn screen_commit(&self, rest: &[String]) -> Result<Report> {
         let has = |option: &str| rest.iter().any(|word| word == option);
         let read = trial::read("commit", rest);

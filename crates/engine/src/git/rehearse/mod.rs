@@ -30,6 +30,7 @@ use owo_git_domain::trial;
 use super::Git;
 use super::run::Network;
 use crate::error::Result;
+use stage::Stage;
 
 /// Writing more files than this takes longer than anybody wants to wait.
 const MOST_FILES: usize = 30_000;
@@ -64,6 +65,15 @@ const OUT_OF_SIGHT: [&str; 11] = [
     "worktree",
 ];
 
+/// What became of a command in the copy.
+enum Tried {
+    Fine,
+    /// In the words of Git. It can also have stopped halfway.
+    Fails(String),
+    /// It has changed how Git works there, so nobody can rely on the rest.
+    Strange,
+}
+
 /// A command as an agent gave it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wish {
@@ -91,6 +101,16 @@ impl Wish {
 impl Git {
     /// `None` if the command is not about this folder of the project.
     pub async fn rehearse_wish(&self, wish: &Wish) -> Result<Option<Rehearsal>> {
+        let found = self.rehearse_row(std::slice::from_ref(wish)).await?;
+        Ok(found.map(|(rehearsal, _)| rehearsal))
+    }
+
+    /// Several commands, one after the other in the same copy. Says how many of
+    /// them are shown: not those after one that cannot be tried out there.
+    pub async fn rehearse_row(&self, wishes: &[Wish]) -> Result<Option<(Rehearsal, usize)>> {
+        let Some((wish, others)) = wishes.split_first() else {
+            return Ok(None);
+        };
         let Some(Parts { name, rest, .. }) = parts(&wish.args) else {
             return Ok(None);
         };
@@ -101,16 +121,16 @@ impl Git {
         let before = self.moment().await?;
         let still = |why: &str| Git::still(&before, Some(why));
         if let Some(why) = self.why_not_tried(wish, &inside).await? {
-            return Ok(Some(still(why)));
+            return Ok(Some((still(why), 0)));
         }
         let operation = effect(&wish.args);
-        let others = trial::read(name, rest).map_or(Vec::new(), |read| read.words);
+        let words = trial::read(name, rest).map_or(Vec::new(), |read| read.words);
         match operation {
             Effect::Does(Operation::Push) => {
-                return Ok(Some(self.rehearse_push(rest, before).await?));
+                return Ok(Some((self.rehearse_push(rest, before).await?, 1)));
             }
             Effect::Does(Operation::Fetch) => {
-                return Ok(Some(self.rehearse_fetch(rest, before).await?));
+                return Ok(Some((self.rehearse_fetch(rest, before).await?, 1)));
             }
             _ => {}
         }
@@ -123,47 +143,102 @@ impl Git {
         if operation == Effect::Does(Operation::Pull) {
             let (now, fails) = self.fetched(&[], None, &before).await?;
             if fails.is_some() {
-                return Ok(Some(Rehearsal {
-                    fails: fails.map(|refused| refused.detail),
-                    ..Git::still(&before, None)
-                }));
+                let fails = fails.map(|refused| refused.detail);
+                let still = Git::still(&before, None);
+                return Ok(Some((Rehearsal { fails, ..still }, 1)));
             }
             start.pointers = now.pointers;
         }
         let Some(stage) = self.stage_for_trial(&start).await? else {
-            return Ok(Some(still("too_large")));
+            return Ok(Some((still("too_large"), 0)));
         };
-        let (name, rest) = without_contact(name, rest, &others);
+        let (name, rest) = without_contact(name, rest, &words);
+        let mut tried = self
+            .try_in(&stage, (name, &rest), &inside, &wish.input)
+            .await?;
+        let mut shown = 1;
+        for next in others {
+            // The shell does not go on after a failure either.
+            let (Tried::Fine, Some(parts)) = (&tried, parts(&next.args)) else {
+                break;
+            };
+            let Some(inside) = self.follows(next).await? else {
+                break;
+            };
+            let words = (parts.name, parts.rest);
+            tried = self.try_in(&stage, words, &inside, &next.input).await?;
+            shown += 1;
+        }
+        if matches!(tried, Tried::Strange) {
+            return Ok(Some((still("unfamiliar"), 0)));
+        }
+        let after = stage.git.moment().await?;
+        let mut rehearsal = self.outcome(stage, &before, after).await?;
+        rehearsal = ignored::with_deleted(rehearsal, deleted);
+        if let Tried::Fails(why) = tried
+            && rehearsal.conflicts.is_empty()
+        {
+            rehearsal.fails = Some(why);
+        }
+        Ok(Some((rehearsal, shown)))
+    }
+
+    /// Runs one command in the copy.
+    async fn try_in(
+        &self,
+        stage: &Stage,
+        (name, rest): (&str, &[String]),
+        inside: &Path,
+        input: &[u8],
+    ) -> Result<Tried> {
         let here = self.path().to_string_lossy();
         let there = stage.path();
         let translate = |word: &String| word.replace(here.as_ref(), &there);
         let mut args = vec![name.to_owned()];
         args.extend(rest.iter().map(translate));
 
-        let at = stage.git.below(&inside);
+        let at = stage.git.below(inside);
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let quiet = [("GIT_LITERAL_PATHSPECS", "0")];
         let since = stage.visited().await?.len();
         let sealed = stage.git.seal().await?;
         let output = at
-            .execute(&words, Some(&wish.input), &quiet, Network::None)
+            .execute(&words, Some(input), &quiet, Network::None)
             .await?;
         if sealed.is_none() || stage.git.seal().await? != sealed {
             tracing::warn!("a rehearsal has changed how Git works in its copy");
-            return Ok(Some(still("unfamiliar")));
+            return Ok(Tried::Strange);
         }
-        self.spare_from(&stage, name, since).await?;
+        self.spare_from(stage, name, since).await?;
         if name == "rm" {
-            self.lost_with_rm(&stage.git, &rest).await?.refuse()?;
+            self.lost_with_rm(&stage.git, rest).await?.refuse()?;
         }
-        let after = stage.git.moment().await?;
-        let mut rehearsal = self.outcome(stage, &before, after).await?;
-        rehearsal = ignored::with_deleted(rehearsal, deleted);
-        if !output.status.success() && rehearsal.conflicts.is_empty() {
-            let failure = super::run::failure(&output);
-            rehearsal.fails = Some(failure.detail.replace(&there, &here));
+        Ok(match output.status.success() {
+            true => Tried::Fine,
+            false => {
+                let failure = super::run::failure(&output);
+                Tried::Fails(failure.detail.replace(&there, &here))
+            }
+        })
+    }
+
+    /// Where a command runs, if it can be tried out after others. Not if it talks
+    /// to a remote, which knows nothing of the copy, or deletes files that the
+    /// copy does not have.
+    async fn follows(&self, wish: &Wish) -> Result<Option<PathBuf>> {
+        use Operation::{Clean, Fetch, Pull, Push};
+        let alone = [Clean, Fetch, Pull, Push].map(Effect::Does);
+        if alone.contains(&effect(&wish.args)) {
+            return Ok(None);
         }
-        Ok(Some(rehearsal))
+        let Some(inside) = self.inside_of(wish).await else {
+            return Ok(None);
+        };
+        if self.why_not_tried(wish, &inside).await?.is_some() {
+            return Ok(None);
+        }
+        self.spare_apart(&inside, wish).await?;
+        Ok(Some(inside))
     }
 
     /// Why a command is not tried out, as a word for the interface. `inside` is

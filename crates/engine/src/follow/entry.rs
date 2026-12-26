@@ -1,6 +1,9 @@
-//! The entry of this program among the hooks of an agent: one short command,
-//! the same for each event. The file belongs to the user. Whatever else is in
-//! it stays letter by letter, and a file that is not understood is not written.
+//! The entries of this program among the hooks of an agent: one short command
+//! for the steps, the same for each event, and another one that holds commands
+//! of Git. The file belongs to the user. Whatever else is in it stays letter by
+//! letter, and a file that is not understood is not written.
+
+pub(super) mod hold;
 
 use std::path::{Path, PathBuf};
 
@@ -51,6 +54,65 @@ const CODEX: &[&str] = &[
     "SessionEnd",
 ];
 
+/// What a hook is for. Each is switched on and off without the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    /// Says each step (ADR-0060).
+    Step,
+    /// Holds commands that change something with Git (ADR-0072).
+    Hold,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Hook {
+    pub agent: Agent,
+    pub purpose: Purpose,
+}
+
+impl Hook {
+    pub fn new(agent: Agent, purpose: Purpose) -> Self {
+        Hook { agent, purpose }
+    }
+
+    /// The word that is in all entries of this kind.
+    fn verb(self) -> &'static str {
+        match self.purpose {
+            Purpose::Step => VERB,
+            Purpose::Hold => hold::VERB,
+        }
+    }
+
+    fn events(self) -> &'static [&'static str] {
+        match (self.purpose, self.agent) {
+            (Purpose::Hold, _) => hold::EVENTS,
+            (Purpose::Step, Agent::Claude) => CLAUDE,
+            (Purpose::Step, Agent::Codex) => CODEX,
+        }
+    }
+
+    fn handler(self, event: &str, program: &Path) -> Value {
+        match self.purpose {
+            Purpose::Step => handler(self.agent, event, program),
+            Purpose::Hold => hold::handler(self.agent, program),
+        }
+    }
+
+    fn group(self, handler: Value) -> Value {
+        match self.purpose {
+            Purpose::Step => json!({ "hooks": [handler] }),
+            Purpose::Hold => json!({ "matcher": hold::matcher(self.agent), "hooks": [handler] }),
+        }
+    }
+
+    /// Whatever program it leads to: the user may have moved it.
+    fn is_ours(self, handler: &Value) -> bool {
+        match self.purpose {
+            Purpose::Step => is_ours(handler),
+            Purpose::Hold => hold::is_ours(handler),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HookState {
@@ -70,17 +132,20 @@ pub struct HookView {
 }
 
 /// `folder` is where the agent keeps its settings, `program` is this program.
-pub(crate) fn look(agent: Agent, folder: &Path, program: &Path) -> Result<HookView> {
+pub(crate) fn look(hook: Hook, folder: &Path, program: &Path) -> Result<HookView> {
+    let agent = hook.agent;
     let file = file_of(agent, folder);
     let content = parse(&file, &read(&file)?.unwrap_or_default())?;
     let hooks = content.get("hooks").unwrap_or(&Value::Null);
     let has = |event: &&&str| {
-        let wanted = handler(agent, event, program);
+        let wanted = hook.handler(event, program);
         handlers(&hooks[**event]).any(|known| *known == wanted)
     };
     let groups = hooks.as_object().into_iter().flat_map(Map::values);
-    let ours = groups.flat_map(handlers).filter(|known| is_ours(known));
-    let events = events(agent);
+    let ours = groups
+        .flat_map(handlers)
+        .filter(|known| hook.is_ours(known));
+    let events = hook.events();
     let state = match (ours.count(), events.iter().filter(has).count()) {
         (0, _) => HookState::Off,
         (all, good) if all == good && good == events.len() => HookState::On,
@@ -105,26 +170,26 @@ pub(crate) fn refuse(agent: Agent, folder: &Path) -> Result<()> {
 }
 
 /// What `set` adds to the file, for the user to read before.
-pub(crate) fn entries(agent: Agent, program: &Path) -> String {
+pub(crate) fn entries(hook: Hook, program: &Path) -> String {
     let mut content = Map::new();
-    let text = edit(&mut content, agent, Some(program)).and_then(|()| patched("", &content));
+    let text = edit(&mut content, hook, Some(program)).and_then(|()| patched("", &content));
     text.unwrap_or_default().trim_end().to_owned()
 }
 
 /// Puts the entry in, brings an older one up to date, or takes it out.
-pub(crate) fn set(agent: Agent, folder: &Path, program: Option<&Path>) -> Result<()> {
+pub(crate) fn set(hook: Hook, folder: &Path, program: Option<&Path>) -> Result<()> {
     if program.is_some() {
-        refuse(agent, folder)?;
+        refuse(hook.agent, folder)?;
     }
-    let file = file_of(agent, folder);
+    let file = file_of(hook.agent, folder);
     rewrite(&file, |before| {
         // There is nothing to take out, even if the rest cannot be read.
-        if program.is_none() && !before.contains(VERB) {
+        if program.is_none() && !before.contains(hook.verb()) {
             return Ok(None);
         }
         let mut content = parse(&file, before)?;
         let old = content.clone();
-        edit(&mut content, agent, program).ok_or_else(|| unreadable(&file))?;
+        edit(&mut content, hook, program).ok_or_else(|| unreadable(&file))?;
         if content == old {
             return Ok(None);
         }
@@ -138,13 +203,6 @@ pub(crate) fn file_of(agent: Agent, folder: &Path) -> PathBuf {
         Agent::Claude => "settings.json",
         Agent::Codex => "hooks.json",
     })
-}
-
-fn events(agent: Agent) -> &'static [&'static str] {
-    match agent {
-        Agent::Claude => CLAUDE,
-        Agent::Codex => CODEX,
-    }
 }
 
 /// Codex warns at each start if there are hooks in both of its files.
@@ -235,16 +293,16 @@ fn handlers(groups: &Value) -> impl Iterator<Item = &Value> {
 }
 
 /// `None` if something has another shape than expected.
-fn edit(content: &mut Map<String, Value>, agent: Agent, program: Option<&Path>) -> Option<()> {
+fn edit(content: &mut Map<String, Value>, hook: Hook, program: Option<&Path>) -> Option<()> {
     if program.is_none() && !content.contains_key("hooks") {
         return Some(());
     }
     let hooks = content.entry("hooks").or_insert_with(|| json!({}));
     let hooks = hooks.as_object_mut()?;
-    let events = events(agent);
+    let events = hook.events();
     let wanted = |event: &str| {
         let program = program.filter(|_| events.contains(&event));
-        program.map(|program| handler(agent, event, program))
+        program.map(|program| hook.handler(event, program))
     };
     if program.is_some() {
         for event in events {
@@ -259,7 +317,7 @@ fn edit(content: &mut Map<String, Value>, agent: Agent, program: Option<&Path>) 
             wanted.is_none().then_some(())?;
             continue;
         };
-        if settle(groups, agent, wanted) && groups.is_empty() {
+        if settle(groups, hook, wanted) && groups.is_empty() {
             emptied.push(event.clone());
         }
     }
@@ -278,30 +336,33 @@ fn edit(content: &mut Map<String, Value>, agent: Agent, program: Option<&Path>) 
 /// Codex remembers what the user has agreed to by its place in the list. So
 /// ours comes last, is changed in its place, and leaves an empty group behind
 /// if others follow.
-fn settle(groups: &mut Vec<Value>, agent: Agent, mut wanted: Option<Value>) -> bool {
+fn settle(groups: &mut Vec<Value>, hook: Hook, mut wanted: Option<Value>) -> bool {
+    let empty = json!({ "hooks": [] });
     let mut has_removed = false;
     for index in (0..groups.len()).rev() {
         let list = groups[index].get_mut("hooks").and_then(Value::as_array_mut);
-        let Some(list) = list.filter(|list| list.iter().any(is_ours)) else {
+        let Some(list) = list.filter(|list| list.iter().any(|one| hook.is_ours(one))) else {
             continue;
         };
-        list.retain_mut(|known| match is_ours(known) {
+        list.retain_mut(|known| match hook.is_ours(known) {
             false => true,
             true => wanted.take().map(|wanted| *known = wanted).is_some(),
         });
         if list.is_empty() {
             has_removed = true;
             let is_last = index + 1 == groups.len();
-            if is_last || agent == Agent::Claude {
+            if is_last || hook.agent == Agent::Claude {
                 groups.remove(index);
+            } else if hook.purpose == Purpose::Hold {
+                // Without its matcher, so that it is found again.
+                groups[index].clone_from(&empty);
             }
         }
     }
     if let Some(wanted) = wanted {
-        let group = json!({ "hooks": [wanted] });
-        let empty = json!({ "hooks": [] });
+        let group = hook.group(wanted);
         let gap = groups.iter().position(|group| *group == empty);
-        match gap.filter(|_| agent == Agent::Codex) {
+        match gap.filter(|_| hook.agent == Agent::Codex) {
             Some(gap) => groups[gap] = group,
             None => groups.push(group),
         }

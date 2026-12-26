@@ -199,7 +199,7 @@ impl Workspace {
             rules.shown = change.shown.unwrap_or(rules.shown);
         })?;
         if change.paused == Some(true) {
-            self.requests.withdraw_all();
+            self.requests.withdraw_requests();
         }
         Ok(self.visits())
     }

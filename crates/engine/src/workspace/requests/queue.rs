@@ -18,6 +18,8 @@ use crate::error::{EngineError, Result};
 
 /// More questions than this at once are no help to anybody.
 const MOST_OPEN: usize = 5;
+/// Of lines that a hook holds. Behind each of them, an agent stands still.
+const MOST_HELD: usize = 30;
 const MOST_AGREED: usize = 50;
 const LOOK_AT_THE_CLOCK: Duration = Duration::from_secs(2);
 /// A window that can be seen asks every few seconds.
@@ -95,7 +97,8 @@ impl Requests {
         result
     }
 
-    /// Only one of an agent, and not too many together.
+    /// Only one of an agent, and not too many together. Lines that are held can
+    /// come from several helpers of one agent.
     pub(super) fn insert(
         &self,
         view: RequestView,
@@ -104,8 +107,15 @@ impl Requests {
     ) -> Result<Waiting<'_>> {
         let id = view.id.clone();
         self.change(|open| {
-            let own = |request: &Open| request.connection == connection;
-            if open.len() >= MOST_OPEN || open.iter().any(own) {
+            let same = open.iter().filter(|other| other.view.held == view.held);
+            let (count, own) = same.fold((0, false), |(count, own), other| {
+                (count + 1, own || other.connection == connection)
+            });
+            let is_full = match view.held {
+                true => count >= MOST_HELD,
+                false => count >= MOST_OPEN || own,
+            };
+            if is_full {
                 return Err(EngineError::code("too_many_requests"));
             }
             open.push(Open {
@@ -123,13 +133,17 @@ impl Requests {
         })
     }
 
+    pub(in crate::workspace) fn holds_a_line(&self) -> bool {
+        lock(&self.open).iter().any(|request| request.view.held)
+    }
+
     pub(super) fn is_closed(&self) -> bool {
         self.is_closed.load(Ordering::Relaxed)
     }
 
     pub(super) fn close(&self) {
         self.is_closed.store(true, Ordering::Relaxed);
-        self.withdraw_all();
+        self.withdraw(|_| true);
     }
 
     pub(super) fn note_agreed(&self, id: &str) {
@@ -154,10 +168,16 @@ impl Requests {
         looked || self.news.receiver_count() > 0
     }
 
-    /// Nobody can agree any more.
-    pub(in crate::workspace) fn withdraw_all(&self) {
+    /// Agents get nothing from this program any more. What they run themselves
+    /// still waits.
+    pub(in crate::workspace) fn withdraw_requests(&self) {
+        self.withdraw(|view| !view.held);
+    }
+
+    /// Nobody can agree to these any more.
+    fn withdraw(&self, which: impl Fn(&RequestView) -> bool) {
         self.change(|open| {
-            for request in open {
+            for request in open.iter_mut().filter(|open| which(&open.view)) {
                 if let Some(answer) = request.answer.take() {
                     let _ = answer.send(Decision::Withdrawn);
                 }
@@ -188,6 +208,7 @@ impl Waiting<'_> {
             let request = open.iter_mut().find(|request| request.view.id == self.id)?;
             request.answer = Some(sender);
             request.view.rehearsal.clone_from(&seen.rehearsal);
+            request.view.unseen.clone_from(&seen.unseen);
             request.view.round += 1;
             request.view.branch.clone_from(&seen.branch);
             request.view.changed = changed;

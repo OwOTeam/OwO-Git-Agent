@@ -45,6 +45,15 @@ pub struct Report {
 }
 
 impl Report {
+    /// With what was found somewhere else.
+    pub fn join(&mut self, other: Report) {
+        self.more += other.more;
+        self.unread.extend(other.unread);
+        for found in other.found {
+            self.add(found);
+        }
+    }
+
     fn add(&mut self, found: Found) {
         if self.found.len() < MOST {
             self.found.push(found);

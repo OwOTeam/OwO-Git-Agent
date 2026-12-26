@@ -1,10 +1,12 @@
-//! One Git command that a model or an agent wants. It is checked, the user
-//! sees what it will do, and then this program carries it out.
+//! A Git command that a model or an agent wants. It is checked, the user sees
+//! what it will do, and then this program carries it out. Or the agent does, in
+//! its own terminal: then it can be a line with several commands.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use owo_git_domain::git_command::{Operation, written};
+use owo_git_domain::git_command::{Operation, parts, written};
 use owo_git_domain::hidden::revealed;
+use owo_git_domain::hold::weightiest;
 use owo_git_domain::prompt::limit;
 use owo_git_domain::proposal::{self, IN_GIT_FOLDER};
 use owo_git_domain::redact::Masked;
@@ -13,13 +15,24 @@ use serde_json::json;
 
 use super::Workspace;
 use super::lookups::MOST_CHARS;
-use crate::error::Result;
+use crate::error::{EngineError, Result};
 use crate::git::{Git, Reach, Wish};
+
+/// One command of it.
+#[derive(Clone)]
+pub(super) struct Step {
+    pub operation: Operation,
+    pub wish: Wish,
+    /// Nobody knows what the shell makes of it otherwise.
+    pub certain: bool,
+}
 
 #[derive(Clone)]
 pub(super) struct Proposal {
+    /// The one that matters most.
     pub operation: Operation,
-    wish: Wish,
+    /// One after the other. There is at least one.
+    steps: Vec<Step>,
     git: Git,
 }
 
@@ -32,11 +45,23 @@ pub(super) struct Seen {
     pub branch: Option<String>,
     /// `None` if the user does not want to see it.
     pub rehearsal: Option<Box<Rehearsal>>,
+    /// Commands that come after what the rehearsal shows.
+    pub unseen: Vec<String>,
+}
+
+/// Who runs the command after the user has agreed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Hand {
+    This,
+    /// The agent, as soon as it hears of the yes.
+    Agent,
 }
 
 pub(super) enum Carried {
     /// It would do something else now than what the user has agreed to.
     Changed,
+    /// Everything is saved, and the agent can go on.
+    Ready,
     Ended {
         fine: bool,
         /// For whoever asked.
@@ -68,7 +93,7 @@ impl Proposal {
         if let Some(why) = why {
             return Ok(Err(why.to_owned()));
         }
-        Ok(Ok(Proposal {
+        let step = Step {
             operation: git.operation_of(&args, operation).await,
             wish: Wish {
                 args,
@@ -76,89 +101,153 @@ impl Proposal {
                 input: Vec::new(),
                 editor: false,
             },
-            git,
-        }))
+            certain: true,
+        };
+        Ok(Ok(Proposal::of(git, vec![step])))
     }
 
-    pub fn args(&self) -> &[String] {
-        &self.wish.args
+    /// Commands that an agent is about to run itself. `git` is the folder of the
+    /// project that all of them are about.
+    pub fn of(git: Git, steps: Vec<Step>) -> Proposal {
+        let operations: Vec<Operation> = steps.iter().map(|step| step.operation).collect();
+        Proposal {
+            operation: weightiest(&operations),
+            steps,
+            git,
+        }
+    }
+
+    pub fn git(&self) -> &Git {
+        &self.git
+    }
+
+    pub fn steps(&self) -> &[Step] {
+        &self.steps
     }
 
     pub fn written(&self) -> String {
-        written(&self.wish.args)
+        let written = self.steps.iter().map(|step| written(&step.wish.args));
+        written.collect::<Vec<_>>().join("\n")
     }
 
-    /// The folder it runs in, from the top. Empty for the top itself.
+    /// Only the name, such as `git push`. It can be read on a locked screen.
+    pub fn brief(&self) -> String {
+        let is_it = |step: &&Step| step.operation == self.operation;
+        let step = self.steps.iter().rfind(is_it);
+        let name = step.and_then(|step| parts(&step.wish.args));
+        // What a short name stands for can be a whole line.
+        let name = name.map(|parts| parts.name);
+        let name = name.filter(|name| name.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'));
+        name.map_or_else(|| "git".to_owned(), |name| format!("git {name}"))
+    }
+
+    /// The folder it begins in, from the top. Empty for the top itself.
     pub fn place(&self) -> String {
-        let inside = self.wish.folder.strip_prefix(self.git.path());
+        let folder = self.steps.first().map(|step| &step.wish.folder);
+        let inside = folder.map_or(Path::new(""), PathBuf::as_path);
+        let inside = inside.strip_prefix(self.git.path());
         inside
             .map(|inside| inside.to_string_lossy().replace('\\', "/"))
             .unwrap_or_default()
     }
 }
 
+impl Proposal {
+    fn wishes(&self) -> Vec<Wish> {
+        self.steps.iter().map(|step| step.wish.clone()).collect()
+    }
+
+    /// Everything the commands depend on. What a later one finds, an earlier one
+    /// has made, so together they depend on all there is.
+    async fn basis(&self) -> Result<String> {
+        if let [step] = &self.steps[..]
+            && step.certain
+        {
+            return self.git.basis(step.operation, &step.wish.args).await;
+        }
+        let mut all = String::new();
+        for step in &self.steps {
+            all += &self.git.basis(Operation::Other, &step.wish.args).await?;
+        }
+        Ok(all)
+    }
+
+    /// Says how many of the commands it shows.
+    async fn rehearse(&self) -> Result<(Rehearsal, usize)> {
+        let certain = self.steps.iter().take_while(|step| step.certain);
+        let wishes: Vec<Wish> = certain.map(|step| step.wish.clone()).collect();
+        if wishes.is_empty() {
+            let still = Git::still(&self.git.moment().await?, Some("line"));
+            return Ok((still, 0));
+        }
+        let found = self.git.rehearse_row(&wishes).await?;
+        // In a submodule, for example.
+        let elsewhere = || Rehearsal {
+            unknown: Some("elsewhere".to_owned()),
+            ..Rehearsal::default()
+        };
+        Ok(found.unwrap_or_else(|| (elsewhere(), 0)))
+    }
+}
+
 impl Workspace {
     /// What the user sees before deciding.
     pub(super) async fn show_proposal(&self, project: &str, proposal: &Proposal) -> Result<Seen> {
-        let Proposal {
-            operation,
-            wish,
-            git,
-        } = proposal;
+        let git = &proposal.git;
         // First, so that a change in the meantime counts as one.
-        let basis = git.basis(*operation, &wish.args).await?;
-        let secrets = self.traces(project, git, wish).await;
+        let basis = proposal.basis().await?;
+        let secrets = self.traces(project, git, &proposal.wishes()).await;
         // If nobody can say what it does, the user hears that in any case.
-        let is_shown = self.settings().rehearse.wants(*operation)
-            || secrets.is_some()
-            || git.folder_of(wish).await.is_none()
-            || !git.passes_unseen(wish).await?;
-        let rehearsal = if is_shown {
-            let rehearsal = git.rehearse_wish(wish).await?;
-            // In a submodule, for example.
-            let elsewhere = || Rehearsal {
-                unknown: Some("elsewhere".to_owned()),
-                ..Rehearsal::default()
-            };
+        let mut is_shown = secrets.is_some();
+        for step in &proposal.steps {
+            is_shown = is_shown
+                || !step.certain
+                || self.settings().rehearse.wants(step.operation)
+                || git.folder_of(&step.wish).await.is_none()
+                || !git.passes_unseen(&step.wish).await?;
+        }
+        let (rehearsal, unseen) = if is_shown {
+            let (rehearsal, shown) = proposal.rehearse().await?;
             let rehearsal = Rehearsal {
                 secrets: secrets.clone(),
-                ..rehearsal.unwrap_or_else(elsewhere)
+                ..rehearsal
             };
-            Some(Box::new(rehearsal.revealed()))
+            // If nothing can be shown, that goes for all of them.
+            let unseen = proposal.steps.iter().skip(shown).filter(|_| shown > 0);
+            let unseen = unseen.map(|step| written(&step.wish.args)).collect();
+            (Some(Box::new(rehearsal.revealed())), unseen)
         } else {
-            None
+            (None, Vec::new())
         };
         Ok(Seen {
             basis,
             secrets,
             branch: git.status().await?.branch.map(|branch| revealed(&branch)),
             rehearsal,
+            unseen,
         })
     }
 
     /// Only call it after the user has agreed, and in a task of its own:
-    /// nothing may stop Git in the middle.
+    /// nothing may stop Git in the middle. For the hand of the agent, it only
+    /// looks again and saves what the commands take away.
     pub(super) async fn carry_out_proposal(
         &self,
         project: &str,
         proposal: &Proposal,
         seen: &Seen,
+        hand: Hand,
     ) -> Result<Carried> {
-        let Proposal {
-            operation,
-            wish,
-            git,
-        } = proposal;
-        let contact = matches!(
-            operation,
-            Operation::Fetch | Operation::Pull | Operation::Push
-        );
-        let _remote = if contact {
+        let Proposal { steps, git, .. } = proposal;
+        let is = |step: &Step, operations: &[Operation]| operations.contains(&step.operation);
+        let contacts = [Operation::Fetch, Operation::Pull, Operation::Push];
+        let _remote = if steps.iter().any(|step| is(step, &contacts)) {
             Some(self.lock_remote(project).await)
         } else {
             None
         };
-        let _own = if matches!(operation, Operation::Fetch | Operation::Push) {
+        let only_there = [Operation::Fetch, Operation::Push];
+        let _own = if steps.iter().all(|step| is(step, &only_there)) {
             None
         } else {
             Some(self.lock_changes(project).await)
@@ -167,12 +256,27 @@ impl Workspace {
         self.repo(project)?;
         // Others go on working while the user decides. Secrets are looked for
         // again, whatever the settings say about the preview.
-        let basis = git.basis(*operation, &wish.args).await?;
-        if basis != seen.basis || self.traces(project, git, wish).await != seen.secrets {
+        let secrets = self.traces(project, git, &proposal.wishes()).await;
+        if proposal.basis().await? != seen.basis || secrets != seen.secrets {
             return Ok(Carried::Changed);
         }
-        git.spares_apart(wish).await?;
-        git.keep_before(*operation, &wish.words()).await?;
+        for step in steps {
+            git.spares_apart(&step.wish).await?;
+        }
+        for step in steps {
+            git.keep_before(step.operation, &step.wish.words()).await?;
+            if !step.certain {
+                // It can take away something else than what its words say.
+                git.keep_before(Operation::Other, &step.wish.words())
+                    .await?;
+            }
+        }
+        if hand == Hand::Agent {
+            return Ok(Carried::Ready);
+        }
+        let [Step { wish, .. }] = &steps[..] else {
+            return Err(EngineError::new("bad_request", "args"));
+        };
         let (fine, said) = git.carry_out(&wish.folder, &wish.args).await?;
         let after = git.status().await?;
         let answer = json!({

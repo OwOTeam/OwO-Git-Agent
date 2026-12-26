@@ -8,7 +8,7 @@
 //! Nobody sees what the program prints then, so this one shows why it failed, in
 //! the language of the system.
 //!
-//! The hook of an agent leads here as well (ADR-0060). Then this one does all of
+//! The hooks of an agent lead here as well (ADR-0060, ADR-0072). Then this one does all of
 //! it alone: at each step, a second program would cost time for nothing.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -20,6 +20,7 @@ use owo_git_domain::model::Language;
 use owo_git_domain::opening::{ended_at_once, not_started, told};
 use owo_git_engine::follow::answer_hook;
 use owo_git_engine::hidden::hide;
+use owo_git_engine::hold::answer_hold;
 
 const TITLE: &str = "OwO! Git Agent (Community)";
 /// A sign for a warning, and in front of all other windows. This is a message
@@ -37,7 +38,7 @@ $text = switch -Wildcard ($PSUICulture) {
 /// Waits for the other one, so that the pointer shows that something happens.
 fn main() -> ExitCode {
     let options: Vec<OsString> = std::env::args_os().skip(1).collect();
-    if answer_hook(&options) {
+    if answer_hook(&options) || answer_hold(&options) {
         return ExitCode::SUCCESS;
     }
     let Err([english, chinese, german]) = start(&options) else {

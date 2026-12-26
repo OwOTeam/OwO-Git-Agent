@@ -90,6 +90,54 @@ async fn the_hook_goes_into_the_settings_of_the_agent_and_out_again() {
 }
 
 #[tokio::test]
+async fn the_hook_that_holds_commands_has_a_switch_of_its_own() {
+    let world = world_with_agents().await;
+    let program = Some(Path::new(PROGRAM));
+    let home = Home::isolated_in(world.home.path());
+    for (agent, file) in [
+        (Agent::Claude, "agents/claude/settings.json"),
+        (Agent::Codex, "agents/codex/hooks.json"),
+    ] {
+        let file = world.home.path().join(file);
+        let before = world.hook(agent).await.hold;
+        assert_eq!(before.state, HookState::Off);
+        world.workspace.set_hold_hook(agent, program).await.unwrap();
+        // The user has seen exactly this.
+        let alone = std::fs::read_to_string(&file).unwrap();
+        assert_eq!(alone.trim_end(), before.entries);
+        assert!(alone.contains("agent-hold") && !alone.contains("agent-step"));
+        let kept = || std::fs::read_to_string(home.config.join("held.json")).unwrap();
+        assert!(kept().contains(file.to_str().unwrap()));
+        assert!(!world.remembered().contains(file.to_str().unwrap()));
+        let states = async || {
+            let hook = world.hook(agent).await;
+            (hook.hook.state, hook.hold.state)
+        };
+        assert_eq!(states().await, (HookState::Off, HookState::On));
+        // Neither takes the other one with it.
+        world.connect(agent).await.unwrap();
+        assert_eq!(states().await, (HookState::On, HookState::On));
+        world.workspace.set_agent_hook(agent, None).await.unwrap();
+        assert_eq!(states().await, (HookState::Off, HookState::On));
+        world.connect(agent).await.unwrap();
+        world.workspace.set_hold_hook(agent, None).await.unwrap();
+        assert_eq!(states().await, (HookState::On, HookState::Off));
+        assert!(!kept().contains(file.to_str().unwrap()));
+        world.workspace.set_hold_hook(agent, program).await.unwrap();
+    }
+    world.workspace.hold(&world.id, true).unwrap();
+    let view = world.workspace.agent_hooks(Path::new(PROGRAM)).unwrap();
+    assert!(view.holds.iter().all(|hook| hook.state == HookState::On));
+    assert_eq!(view.held[0].id, world.id);
+    // Both go with the program.
+    assert!(remove_hooks(&home).is_empty());
+    for file in ["agents/claude/settings.json", "agents/codex/hooks.json"] {
+        let text = std::fs::read_to_string(world.home.path().join(file)).unwrap();
+        assert!(!text.contains("owo-git-agent"), "{text}");
+    }
+}
+
+#[tokio::test]
 async fn nothing_is_written_if_it_cannot_work() {
     let world = world_with_agents().await;
     world.write("version-claude", "2.1.334 (Claude Code)");
@@ -103,6 +151,10 @@ async fn nothing_is_written_if_it_cannot_work() {
         world.connect(Agent::Claude).await,
         Err("hook_agent_too_old")
     );
+    let hold = world
+        .workspace
+        .set_hold_hook(Agent::Claude, Some(Path::new(PROGRAM)));
+    assert_eq!(hold.await.unwrap_err().code, "hook_agent_too_old");
     world.write("version-claude", "something else");
     assert_eq!(
         world.connect(Agent::Claude).await,
