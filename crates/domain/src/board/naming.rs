@@ -111,7 +111,7 @@ fn describe(card: &Card, talks: &[Talk], number: usize) -> String {
         one_line(&card.title, REQUEST_CHARS)
     );
     let source = card.sources.first();
-    let talk = source.and_then(|source| talks.iter().find(|talk| talk.id == source.talk));
+    let talk = source.and_then(|source| talks.iter().find(|talk| talk.is(&source.talk)));
     if card.origin == Origin::Leftover {
         let quote = source.map_or("", |source| &source.quote);
         text.push_str(&format!(
@@ -174,7 +174,7 @@ pub fn proposals(reply: NamingReply, naming: &Naming, board: &Board) -> Vec<Name
 #[cfg(test)]
 mod tests {
     use super::super::find::{Context, find};
-    use super::super::{Agent, Ask, Course};
+    use super::super::{Agent, Ask, Course, Kin};
     use super::*;
 
     fn talk(id: &str, title: &str, reply: &str) -> Talk {
@@ -192,6 +192,7 @@ mod tests {
             offers: Vec::new(),
             updated_at: "2026-12-10".to_owned(),
             course: Course::default(),
+            kin: Kin::default(),
         }
     }
 

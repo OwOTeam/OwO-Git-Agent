@@ -111,7 +111,7 @@ impl super::Findings {
 #[cfg(test)]
 mod tests {
     use super::super::find::{Context, find};
-    use super::super::{Agent, Ask, Board, Course, Stage, Talk};
+    use super::super::{Agent, Ask, Board, Course, Kin, Stage, Talk};
 
     const REPLY: &str = "好了。\n\n还没做的：\n- **深色模式的图标，以后再说**：等设计稿\n";
 
@@ -130,6 +130,7 @@ mod tests {
             offers: Vec::new(),
             updated_at: "2026-12-10".to_owned(),
             course: Course::default(),
+            kin: Kin::default(),
         };
         board.merge(find(&[talk], &Context::default()), Some(1), "2026-12-24");
     }

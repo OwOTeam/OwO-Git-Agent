@@ -6,6 +6,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use owo_git_domain::board::transcript::Said;
+use owo_git_domain::board::trash::all_of;
 use owo_git_domain::board::{Above, Agent, Card, Origin, Source, Talk};
 use serde::Serialize;
 use tokio::process::Command;
@@ -150,7 +151,7 @@ impl Workspace {
             }
             said
         } else {
-            library.transcript(agent, talk).await?
+            library.transcript(&known).await?
         };
         let total = messages.len();
         let end = before.unwrap_or(total).min(total);
@@ -173,13 +174,13 @@ impl Workspace {
         let wanted: Vec<String> = words.iter().map(|word| word.to_lowercase()).collect();
         let mut board = self.load_board(id)?;
         // Only what the user lets this program read.
-        let known = self.talks(id, Look::Whole, &mut board.above).await?;
+        let known = all_of(self.talks(id, Look::Whole, &mut board.above).await?);
         let shown = board.cards.iter().filter(|card| !board.is_covered(card));
         let shown: Vec<&Card> = shown
             .filter(|card| matches!(card.origin, Origin::Talk | Origin::Model))
             .collect();
         let of = |talk: &Talk| {
-            let is_source = |source: &Source| source.agent == talk.agent && source.talk == talk.id;
+            let is_source = |source: &Source| source.agent == talk.agent && talk.is(&source.talk);
             let cards = shown.iter();
             cards
                 .filter(|card| card.sources.iter().any(is_source))
@@ -203,17 +204,18 @@ impl Workspace {
         Ok(found)
     }
 
-    /// Only conversations about this project can be read, never any file.
+    /// Only conversations about this project can be read, never any file. Any of
+    /// its files leads to the whole conversation.
     async fn find_talk(&self, id: &str, agent: Agent, talk: &str) -> Result<Talk> {
         // Including the folder above, whether or not the board uses it.
         let mut above = Above {
             wanted: Some(true),
             ..Above::default()
         };
-        let talks = self.talks(id, Look::Whole, &mut above).await?;
+        let talks = all_of(self.talks(id, Look::Whole, &mut above).await?);
+        let mut talks = talks.into_iter().filter(|known| known.agent == agent);
         talks
-            .into_iter()
-            .find(|known| known.agent == agent && known.id == talk)
+            .find(|known| known.is(talk))
             .ok_or_else(|| EngineError::new("unknown_talk", talk))
     }
 
@@ -222,7 +224,8 @@ impl Workspace {
         if agent != Agent::Claude {
             return Err(EngineError::new("bad_request", "only Claude has an app"));
         }
-        self.find_talk(id, agent, talk).await?;
+        // It goes on where it was held last.
+        let talk = &self.find_talk(id, agent, talk).await?.id;
         // Claude looks for conversations by the folder it is started in. A
         // work tree may be gone, and then the project is the best guess.
         let held = self.boards.library.folder(agent, talk)?;

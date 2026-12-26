@@ -197,7 +197,7 @@ impl Library {
         let read = move || {
             let mut all = helpers(&known.entry.path, &of, &logs).into_iter();
             let (entry, found) = all.find(|(_, found)| found.id == wanted)?;
-            Some((found.title, transcript::read(&entry.path, agent, true)))
+            Some((found.title, transcript::of_helper(&entry.path, agent)))
         };
         let (title, said) = blocking(read).await?.ok_or_else(unknown)?;
         Ok((title, said?))

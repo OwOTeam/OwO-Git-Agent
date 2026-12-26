@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use owo_git_domain::board::trash::Trashed;
+use owo_git_domain::board::trash::{Cause, Trashed};
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::apart::{Job, Tally, Took, jobs, tally, took};
@@ -243,14 +243,24 @@ impl Workspace {
         })
     }
 
-    /// The conversations that came to something, and the others.
+    /// The files of the conversations that came to something, and the other
+    /// conversations.
     pub(super) async fn talks_at_work(
         &self,
         id: &str,
         look: Look,
     ) -> Result<(Vec<Talk>, Vec<Trashed>)> {
         let mut board = self.load_board(id)?;
-        let (mut talks, trash) = self.sorted_talks(id, look, &mut board).await?;
+        let mut talks = self.talks(id, look, &mut board.above).await?;
+        let mut trash = self.sort_out(id, talks.clone(), &board)?.1;
+        // What was sent again in other words was work all the same.
+        trash.retain(|item| item.cause != Cause::Resent);
+        let gone: BTreeSet<&String> = trash
+            .iter()
+            .flat_map(|item| item.files.iter().map(|file| &file.talk))
+            .collect();
+        // A command alone says nothing about the project.
+        talks.retain(|talk| !gone.contains(&talk.id) && !talk.requests.is_empty());
         // A conversation that was moved has two files. The newer one counts.
         talks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         let mut known = BTreeSet::new();

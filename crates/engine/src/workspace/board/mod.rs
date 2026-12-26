@@ -13,7 +13,6 @@ use owo_git_domain::board::numbering::Moved;
 use owo_git_domain::board::order::Rule;
 use owo_git_domain::board::question::question;
 use owo_git_domain::board::summary::SummaryReply;
-use owo_git_domain::board::trash::Trashed;
 use owo_git_domain::board::{Board, Card, Listed, Overview};
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
@@ -44,7 +43,7 @@ use away::away_view;
 pub use claims::ClaimWish;
 use files::{read_board, write_board};
 pub use names::NamingCost;
-pub use trash::{RemovedTalks, SeenTalk};
+pub use trash::{RemovedTalks, SeenTalk, TrashNews, TrashedView};
 
 /// Open work without news for this long is resting.
 const RESTING_AFTER: i64 = 3 * 86_400;
@@ -94,7 +93,9 @@ pub struct BoardView {
     pub files: Vec<Listed>,
     pub order: OrderView,
     /// Conversations that came to nothing.
-    pub trash: Vec<Trashed>,
+    pub trash: Vec<TrashedView>,
+    /// Those that came there since the user was told.
+    pub trash_news: TrashNews,
     /// Tasks in files of other branches, by branch and file.
     pub away: Vec<AwayView>,
     /// Grows when cards get other ids. Whoever names a card says which number
@@ -138,7 +139,8 @@ impl BoardView {
             talks: board.talks,
             overview: board.overview.clone(),
             files: board.shelf.clone(),
-            trash: board.more.trash.clone(),
+            trash: board.more.trash.iter().map(TrashedView::from).collect(),
+            trash_news: TrashNews::of(board),
             away: away_view(&board.more.away),
             numbering: board.more.numbering.number,
             moved: board.more.numbering.moved.clone(),
@@ -223,8 +225,9 @@ impl Workspace {
             board.above = folder;
             board.files.extend(wanted);
             board.shelf = shelf;
-            board.more.trash = trash;
+            board.throw_away(trash);
             if decided {
+                board.join_talks(&findings.open, &talks);
                 board.know(&talks);
             }
             board.recognise(&findings.open, &branches);

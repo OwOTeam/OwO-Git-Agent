@@ -14,6 +14,7 @@ mod log;
 mod opened;
 mod places;
 mod removal;
+mod said;
 mod tasks;
 mod transcript;
 mod used;
@@ -26,8 +27,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
-use owo_git_domain::board::mention::mention;
-use owo_git_domain::board::transcript::Said;
 use owo_git_domain::board::{Agent, Talk};
 use ruzstd::decoding::StreamingDecoder;
 use serde::Serialize;
@@ -230,39 +229,6 @@ impl Library {
             ]
         })
         .await
-    }
-
-    /// Everything said in a conversation that was found before.
-    pub async fn transcript(&self, agent: Agent, id: &str) -> Result<Vec<Said>> {
-        let path = self.latest(agent, id)?.entry.path;
-        Ok(blocking(move || transcript::read(&path, agent, false)).await??)
-    }
-
-    /// The conversations in which all of `wanted` was said, with the words around
-    /// one place. `wanted` is in small letters.
-    pub async fn search<'a>(
-        &self,
-        talks: &'a [Talk],
-        wanted: Vec<String>,
-    ) -> Result<Vec<(&'a Talk, String)>> {
-        let wanted = Arc::new(wanted);
-        let mut found = Vec::new();
-        for group in talks.chunks(PARALLEL_FILES) {
-            let mut tasks = Vec::new();
-            for talk in group {
-                let path = self.latest(talk.agent, &talk.id)?.entry.path;
-                let (agent, wanted) = (talk.agent, wanted.clone());
-                let search = move || mention(&transcript::read(&path, agent, false).ok()?, &wanted);
-                tasks.push((talk, tokio::task::spawn_blocking(search)));
-            }
-            for (talk, task) in tasks {
-                // One damaged or vanished file does not stop the others.
-                if let Ok(Some(quote)) = task.await {
-                    found.push((talk, quote));
-                }
-            }
-        }
-        Ok(found)
     }
 
     /// Where a conversation that was found before was held.

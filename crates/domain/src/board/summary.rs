@@ -176,6 +176,7 @@ impl Board {
 
 #[cfg(test)]
 mod tests {
+    use super::super::kin::Kin;
     use super::super::question::question;
     use super::super::trash::Course;
     use super::super::{Agent, Ask, Findings, Talk};
@@ -198,6 +199,7 @@ mod tests {
             offers: Vec::new(),
             updated_at: day.to_owned(),
             course: Course::default(),
+            kin: Kin::default(),
         }
     }
 

@@ -3,8 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use owo_git_domain::board::kin::{Kin, Mark};
 use owo_git_domain::board::trash::{Cause, Course};
 use owo_git_domain::board::{Agent, Ask, Offer, Talk};
+use owo_git_domain::work::goes_on::Kind;
 use serde_json::Value;
 
 use super::lines::{Content, Line, Message, is_useful};
@@ -119,11 +121,24 @@ impl Reader {
         match line.kind.as_str() {
             "user" => {
                 let kind = line.origin["kind"].as_str();
+                let text = message.content.text();
+                let is_letter = words::letter(&text).is_some();
+                let count = self.requests.len();
                 if kind.is_none_or(|kind| kind == "human") {
-                    self.request(message.content, line.timestamp, line.compact);
+                    self.request(&text, &line.timestamp, line.compact);
+                }
+                let is_asked = is_letter || (self.requests.len() > count && !line.compact);
+                if is_asked {
+                    self.mark(line.uuid, line.timestamp, Kind::Asked, false);
                 }
             }
             "assistant" => {
+                if line.failed || !message.is_synthetic() {
+                    let id = message.id.clone().or(line.uuid);
+                    let done = !line.failed;
+                    let changes = message.may_change();
+                    self.mark(id, line.timestamp.clone(), Kind::Answered { done }, changes);
+                }
                 if line.failed || message.is_synthetic() {
                     self.course.trouble = Some(trouble);
                 } else {
@@ -137,15 +152,27 @@ impl Reader {
         }
     }
 
-    fn request(&mut self, content: Content, at: String, compact: bool) {
-        let text = match content {
-            Content::Text(text) => text,
-            Content::Blocks(blocks) => {
-                let texts = blocks.into_iter().filter_map(|block| block.text);
-                texts.collect::<Vec<_>>().join("\n")
-            }
-        };
-        let (text, summary) = match words::claude(&text, compact) {
+    /// Notes who said something and when, to find copies of it in other files.
+    fn mark(&mut self, id: Option<String>, at: String, kind: Kind, changes: bool) {
+        let id = id.unwrap_or_else(|| at.clone());
+        let trail = Arc::make_mut(&mut self.course.trail);
+        // An answer has a line for each of its parts.
+        if let Some(last) = trail.last_mut().filter(|last| last.id == id) {
+            last.changes |= changes;
+            last.until = at;
+            return;
+        }
+        trail.push(Mark {
+            id,
+            until: at.clone(),
+            at,
+            kind,
+            changes,
+        });
+    }
+
+    fn request(&mut self, text: &str, at: &str, compact: bool) {
+        let (text, summary) = match words::claude(text, compact) {
             Words::User(text) => (text, false),
             // Later on, the work on the last request just continues.
             Words::Summary(text) if self.requests.is_empty() => (text, true),
@@ -166,7 +193,7 @@ impl Reader {
             self.tasks = TaskList::default();
         }
         self.requests.push(Ask {
-            at,
+            at: at.to_owned(),
             text,
             summary,
             ..Ask::default()
@@ -250,139 +277,10 @@ impl Reader {
             offers: self.offers,
             updated_at: self.updated_at,
             course: self.course,
+            kin: Kin::default(),
         })
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn talk(lines: &[Value]) -> Talk {
-        let mut reader = Reader::default();
-        for line in lines {
-            let text = line.to_string();
-            assert!(is_useful(&text), "{text}");
-            reader.take(serde_json::from_str(&text).unwrap());
-        }
-        reader.finish("x").unwrap()
-    }
-
-    fn user(at: &str, text: &str) -> Value {
-        json!({ "parentUuid": null, "type": "user", "timestamp": at, "cwd": "/a", "message": { "content": text } })
-    }
-
-    fn assistant(at: &str, stop: &str, blocks: Value) -> Value {
-        json!({ "parentUuid": null, "type": "assistant", "timestamp": at,
-            "message": { "content": blocks, "stop_reason": stop } })
-    }
-
-    fn plan(input: Value) -> Value {
-        json!([{ "type": "tool_use", "name": "mcp__ccd_turn__update_plan", "input": input }])
-    }
-
-    fn steps(ask: &Ask) -> Vec<(&str, bool)> {
-        let steps = ask.steps.iter();
-        steps.map(|step| (step.text.as_str(), step.done)).collect()
-    }
-
-    #[test]
-    fn reads_requests_closing_words_and_the_title() {
-        let talk = talk(&[
-            user("1", "fix it"),
-            assistant(
-                "2",
-                "tool_use",
-                json!([{ "type": "text", "text": "Looking" }]),
-            ),
-            assistant(
-                "3",
-                "end_turn",
-                json!([{ "type": "text", "text": "Fixed" }]),
-            ),
-            json!({ "type": "ai-title", "aiTitle": "Guess" }),
-            json!({ "type": "custom-title", "customTitle": "[done] Fix" }),
-            user("4", "<task-notification>x</task-notification>"),
-            user("5", "thanks"),
-        ]);
-        assert_eq!(
-            (talk.title.as_str(), talk.updated_at.as_str()),
-            ("[done] Fix", "5")
-        );
-        let requests = talk
-            .requests
-            .iter()
-            .map(|ask| (ask.text.as_str(), ask.reply.as_str()));
-        assert_eq!(
-            requests.collect::<Vec<_>>(),
-            [("fix it", "Fixed"), ("thanks", "")]
-        );
-    }
-
-    #[test]
-    fn names_the_model_that_answered_last() {
-        let answer = |model: &str| json!({ "type": "assistant", "timestamp": "2", "message": { "model": model } });
-        let mut side = answer("claude-haiku-5-5");
-        side["isSidechain"] = json!(true);
-        let lines = [user("1", "go"), answer("claude-opus-5-6"), side];
-        let failed = [answer("<synthetic>")];
-        assert_eq!(
-            talk(&[&lines[..], &failed].concat()).model,
-            "claude-opus-5-6"
-        );
-        assert_eq!(talk(&lines[..1]).model, "");
-    }
-
-    #[test]
-    fn follows_the_task_list() {
-        let items = json!({ "items": [
-            { "content": "a", "status": "in_progress" }, { "content": "b", "status": "pending" }] });
-        let start = [user("1", "go"), assistant("2", "tool_use", plan(items))];
-        let open = talk(&start);
-        assert_eq!(steps(&open.requests[0]), [("a", false), ("b", false)]);
-        let next = assistant("3", "tool_use", plan(json!({ "advance": true })));
-        let end = assistant("4", "end_turn", json!([{ "type": "text", "text": "ok" }]));
-        // The last step still runs when the answer ends, and counts as done.
-        let done = talk(&[&start[..], &[next, end.clone()]].concat());
-        assert_eq!(steps(&done.requests[0]), [("a", true), ("b", true)]);
-        let left = talk(&[&start[..], std::slice::from_ref(&end)].concat());
-        assert_eq!(steps(&left.requests[0]), [("a", false), ("b", false)]);
-        // An answer of two lines ends twice, and the next request has no list.
-        let next = assistant("3", "tool_use", plan(json!({ "advance": true })));
-        let thought = assistant("4", "end_turn", json!([{ "type": "thinking" }]));
-        let more = [next, thought, end.clone(), user("5", "thanks"), end];
-        let both = talk(&[&start[..], &more].concat());
-        assert_eq!(steps(&both.requests[0]), [("a", true), ("b", true)]);
-        assert_eq!(steps(&both.requests[1]), []);
-    }
-
-    #[test]
-    fn keeps_proposals_but_not_tasks_the_user_ordered() {
-        let offer = |kind: &str| {
-            json!([{ "type": "tool_use", "name": "mcp__ccd_session__start_session",
-            "input": { "title": kind, "initiation": kind, "background": "why" } }])
-        };
-        let talk = talk(&[
-            user("1", "go"),
-            assistant("2", "tool_use", offer("own_initiative")),
-            assistant("3", "tool_use", offer("user_asked")),
-        ]);
-        assert_eq!(talk.offers.len(), 1);
-        assert_eq!(talk.offers[0].note, "why");
-    }
-
-    #[test]
-    fn skips_the_bulk_of_a_file() {
-        for line in [
-            r#"{"type":"api-request-blob","message":"x"}"#,
-            r#"{"parentUuid":"1","message":{"content":[{"type":"tool_result","content":"x"}]}}"#,
-        ] {
-            assert!(!is_useful(line), "{line}");
-        }
-        assert_eq!(
-            folder_name(Path::new("/home/me/my_app.x")),
-            "-home-me-my-app-x"
-        );
-    }
-}
+mod tests;

@@ -93,17 +93,18 @@ impl Board {
         let Numbering { number, moved, .. } = &self.more.numbering;
         let id = Some(card.id.clone());
         let known = self.card(&card.id);
-        // Only the ids of lines ever belong to something else.
+        let is_last = card.seen.and_then(|seen| seen.checked_add(1)) == Some(*number);
+        // Only the ids of lines ever belong to something else. An id of a
+        // conversation can do that once: when two that parted get a card each.
         if known.is_some_and(|known| !known.is_line()) {
-            return id;
+            let moved = moved.get(&card.id).filter(|_| is_last);
+            return moved.cloned().flatten().or(id);
         }
         let words = known.and_then(Card::line_words);
         let is_same = |other: &&Card| other.line_words() == words;
         match card.seen {
             None if words.is_some() && self.cards.iter().filter(is_same).count() > 1 => None,
-            Some(seen) if seen.checked_add(1) == Some(*number) => {
-                moved.get(&card.id).cloned().unwrap_or(id)
-            }
+            Some(_) if is_last => moved.get(&card.id).cloned().unwrap_or(id),
             Some(seen) if seen != *number => None,
             _ => id,
         }

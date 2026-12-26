@@ -32,8 +32,9 @@ pub fn find(talks: &[Talk], context: &Context) -> Findings {
     findings
 }
 
-/// Conversations about the same thing: continued or copied ones carry the same
-/// title. Without a title, the first request decides.
+/// Conversations about the same thing carry the same title. Without a title, the
+/// first request decides. Two that parted have the same one, too, and stay two:
+/// the newer one keeps the others with this title.
 fn topics(talks: &[Talk]) -> Vec<Vec<&Talk>> {
     let mut topics: BTreeMap<String, Vec<&Talk>> = BTreeMap::new();
     for talk in talks {
@@ -48,7 +49,40 @@ fn topics(talks: &[Talk]) -> Vec<Vec<&Talk>> {
         };
         topics.entry(key).or_default().push(talk);
     }
-    topics.into_values().collect()
+    let mut all = Vec::new();
+    for topic in topics.into_values() {
+        let is_left = |talk: &&Talk| {
+            let fork = talk.kin.fork.as_ref();
+            fork.is_some_and(|fork| topic.iter().any(|other| other.id == fork.talk))
+        };
+        let (left, others): (Vec<&Talk>, Vec<&Talk>) = topic.iter().copied().partition(is_left);
+        all.extend(left.into_iter().map(|talk| vec![talk]));
+        all.push(others);
+    }
+    all.retain(|topic| !topic.is_empty());
+    all
+}
+
+/// From the first request, so that neither another title nor a new file gives
+/// a conversation another card. One that began with a copy of another one has
+/// its first request, too.
+fn id_of(topic: &[&Talk], first: &Ask) -> String {
+    let mut own = topic.iter().filter(|talk| {
+        let mut requests = talk.requests.iter();
+        requests.any(|ask| ask.at == first.at && ask.text == first.text)
+    });
+    let forked = match own.any(|talk| talk.kin.forked_at.is_none()) {
+        true => None,
+        false => topic
+            .iter()
+            .filter_map(|talk| talk.kin.forked_at.as_ref())
+            .max(),
+    };
+    let words = match forked {
+        Some(at) => format!("fork {} {} {at}", first.at, first.text),
+        None => format!("talk {} {}", first.at, first.text),
+    };
+    fingerprint(words.as_bytes())
 }
 
 /// What to show for a conversation, and what version 0.1.0 called it.
@@ -81,8 +115,7 @@ fn topic_finding(topic: &[&Talk], context: &Context) -> (Finding, String) {
     let former = former_title(titles[0].name, &begins.text);
     let title = headline(&name.unwrap_or_else(|| former.clone()));
     let finding = Finding {
-        // From the first request, so that renaming keeps the card.
-        id: fingerprint(format!("talk {} {}", first.at, first.text).as_bytes()),
+        id: id_of(topic, &first),
         note: story(&title, begins, &latest.requests),
         title,
         stage,
@@ -168,7 +201,7 @@ pub(super) fn source(talk: &Talk, at: &str, quote: &str) -> Source {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Agent, Course, Offer, Step};
+    use super::super::{Agent, Course, Kin, Offer, Step};
     use super::*;
 
     fn ask(at: &str, text: &str, reply: &str) -> Ask {
@@ -190,6 +223,7 @@ mod tests {
             updated_at: requests.last().unwrap_or(&ask("01", "", "")).at.clone(),
             requests,
             course: Course::default(),
+            kin: Kin::default(),
             offers: Vec::new(),
         }
     }

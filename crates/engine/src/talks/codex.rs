@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use owo_git_domain::board::kin::Kin;
 use owo_git_domain::board::trash::{Cause, Course};
 use owo_git_domain::board::{Agent, Ask, Talk};
 use serde::Deserialize;
@@ -233,6 +234,7 @@ impl Reader {
             offers: Vec::new(),
             updated_at: self.updated_at,
             course: self.course,
+            kin: Kin::default(),
         })
     }
 }

@@ -345,11 +345,13 @@
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup`、`/mentions`、`/talks`、`/work`、`/timeline`、`/desks`、名为 `preview` 的、`/lines/…`、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, numbering, moved, kept_in }`，卡片按 `order.rule` 排好。
+除 `/lookup`、`/mentions`、`/talks`、`/work`、`/timeline`、`/desks`、名为 `preview` 的、`/lines/…`、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, trash_news, away, numbering, moved, kept_in }`，卡片按 `order.rule` 排好。
 
 `labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
 
-`trash` 是分拣出去的对话：`[{ agent, talk, title, opening, cause, newer?, at, bytes }]`。`cause` 是 `limit`、`login`、`failed`、`interrupted`、`command`、`unanswered` 或 `copy`；只有 `copy` 带 `newer`，它是取代这个对话的编号。
+`trash` 是分拣出去的对话：`[{ agent, talk, title, opening, cause, newer?, at, bytes, files }]`。`cause` 是 `limit`、`login`、`failed`、`interrupted`、`command`、`unanswered`、`copy`（内容在新的一份里都有）或 `resent`（改写后重发了，旧的那份后来没再用，也没改过文件）；只有后两种带 `newer`，它是取代这个对话的编号。`files` 是它的每一个文件，最早的在前：`[{ talk, bytes }]`。`trash_news` 是用户还没听说过的：`{ talks, bytes }`，说过以后用 `PUT /trash/told` 清掉。
+
+一个对话可以有好几个文件：在 Claude Code 里接着说，有时会另开一个，把前面的抄过去。它只算一个对话，编号是最新那个文件的；用旧文件的编号来问也找得到它。卡片的 `fork` 是从它抄了开头、后来各走各路的另一个对话 `{ agent, talk, title, at, quote }`，没有就是 `null`。
 
 `workers` 是谁在做这张卡片，最近的在前：`[{ agent, talk, task, title, model, at, claimed }]`。`claimed` 为真表示是指定的，可以取消；`task` 是本程序里的任务；`talk` 在智能体开始之前为 `null`；`model` 读不到时为 `null`。
 
@@ -373,7 +375,7 @@
 
 从卡片开始任务时（带 `card` 的 `POST /projects/{id}/tasks`）说不准是哪一张，任务不会开始，返回 `file_changed`；卡片已经不在时照样开始。
 
-`moved` 是最近一次换编号的对照，从旧编号到新编号，`null` 表示说不准。不是文件里一行的卡片，编号从不变，不受这些限制；`/names` 只管来自对话的卡片，所以不用带。
+`moved` 是最近一次换编号的对照，从旧编号到新编号，`null` 表示说不准。不是文件里一行的卡片，编号不变，不受这些限制；`/names` 只管来自对话的卡片，所以不用带。例外只有一种：旧看板里同一个对话有几张卡片，合成一张时，去掉的编号在 `moved` 里指向留下的那张。
 
 | 方法与路径 | 内容 |
 | --- | --- |
@@ -398,12 +400,13 @@
 | `POST /tasks` | 同样的内容加上预览里的 `seen`（那时文件的指纹），写进文件，返回 `{ board, path, branch, cards }`。没带 `seen` 或文件变了时返回 `file_changed`。`path` 必须是预览里 `places` 的一个。`merge` 是同意合并的卡片；文件里已经有同一件事而没同意时返回 `task_known`，超过看板能逐条读取的数量时返回 `list_full`，文件都不变 |
 | `POST /files/commit` | `{ path, message, accepted? }` → `{ id }`：只提交这一个待办或计划文件，不推送。支持 `X-Rehearsed`。不在任何分支上时返回 `git_detached` |
 | `PUT /trash` | `{ talks, back }`，把垃圾桶里的对话放回看板，以后不再自动收走；`back` 为假时重新按规则判断 |
-| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, refused, files_stay }]`。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
+| `PUT /trash/told` | `{ talks }`，用户已经知道这些对话进了垃圾桶，不再放进 `trash_news`。别的都不改 |
+| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, pieces, refused, files_stay }]`。`pieces` 是文件个数：一个对话的几个文件一起删，有一个不能删就都留下。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
 | `POST /trash/delete` | `{ talks: [{ talk, bytes }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，和现在的对不上就不删 |
 | `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
 | `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |
 | `GET /talks` | 上次读取时这个项目有哪些对话，最近的在前：`[{ agent, talk, title, model?, at }]`。不重新读取 |
-| `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。只能读和这个项目有关的对话。子代理的 `talk` 是 `对话编号:自己的编号`，和 `/work` 里一样 |
+| `GET /talks/{agent}/{talk}?before&limit` | 一个对话的消息 `{ title, updated_at, messages, first, total }`，从最后往前。有几个文件时连着给，抄过去的部分只出现一次；从新文件开始的那条消息带 `new_file: true`。只能读和这个项目有关的对话。子代理的 `talk` 是 `对话编号:自己的编号`，和 `/work` 里一样 |
 | `POST /talks/{agent}/{talk}/open` | 在 Claude 应用里打开，仅限 `claude` |
 | `GET /work?lately` | 谁在这个项目里做过事，最近的在前：`{ actors, bonds, week, older, trashed }`。`week` 是最近 7 天开始的后台命令每一类用了多久，格式和下面的 `took` 相同，几个对话同时跑的也只算一次。`bonds` 是两个对话之间推出来的关系，撞车的在前：`[{ between, clash, files, apart, branch, cards }]`，`files` 是在同一个文件夹里都改过的，`apart` 是各在自己的工作树里改的，`cards` 是卡片编号。`lately` 是 `now`（一小时内有动静的）、`week`（默认，最近 7 天）或 `all`；`older` 是没列出来的更早的个数；`trashed` 是垃圾桶里的个数。只读允许读取的对话 |
 | `GET /work/{agent}/{actor}?since&limit` | 其中一个做了什么：`{ actor, goal, steps, files, commits, jobs, took, acts, total }`。`files` 是 `[{ path, elsewhere }]`，在别的工作树里改的，`elsewhere` 写着那个文件夹，否则是 `null`；`commits` 是 `[{ id, subject }]`，`subject` 是提交说明的第一行。`jobs` 是后台命令，在跑的在前，其余最近的在前，最多 200 条：`[{ id, note, category, waits, command, from, to, end, seconds }]`，`command` 已经遮住密钥；`took` 是每一类有几条、用了多少秒：`[{ category, count, running, seconds, added, waits, unclear }]`，`seconds` 把同时跑的只算一次，`added` 是各条相加。`acts` 按时间排，只给最近的 `limit` 条（默认 500，最多 5000），`total` 是全部条数。带 `since` 时只要那之后发生或结束的，以及还在跑的 |

@@ -8,16 +8,21 @@
 //! are what the user decides about the cards. [`trash`] keeps conversations
 //! away that came to nothing. [`writing`] puts tasks into a file of the project,
 //! and [`away`] remembers those on other branches. [`claim`] says who works on
-//! what, and [`same`] recognises the card of a line whose marks changed.
+//! what, and [`same`] recognises the card of a line whose marks changed. [`kin`]
+//! puts the files of one conversation together, and [`joined`] its cards.
+//! [`beyond`] is what version 1.0.0 does not know.
 
 mod advice;
 pub mod away;
+pub mod beyond;
 pub mod claim;
 pub mod find;
 mod finished;
 mod given;
 mod heading;
 pub mod insertion;
+mod joined;
+pub mod kin;
 pub mod labels;
 pub mod leftover;
 pub mod likeness;
@@ -47,6 +52,8 @@ pub mod writing;
 
 use std::collections::BTreeMap;
 
+use beyond::Beyond;
+use kin::Kin;
 use lines::SeenLine;
 use serde::{Deserialize, Serialize};
 
@@ -75,6 +82,7 @@ pub struct Talk {
     pub offers: Vec<Offer>,
     pub updated_at: String,
     pub course: Course,
+    pub kin: Kin,
 }
 
 impl Talk {
@@ -324,6 +332,9 @@ pub struct Board {
     /// Not part of the first file, like that of a card.
     #[serde(skip)]
     pub more: BoardMore,
+    /// Not part of the second file either: version 1.0.0 would refuse it.
+    #[serde(skip)]
+    pub beyond: Beyond,
 }
 
 /// A file the board can read, and whether it does.

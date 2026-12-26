@@ -100,6 +100,8 @@ impl Workspace {
             let claims = &mut card.more.claims;
             claims.retain(|claim| claim.talk.is_some() || claim.task.is_some());
         }
+        // A task only knows the conversation that it has begun.
+        board.name_newest();
     }
 }
 

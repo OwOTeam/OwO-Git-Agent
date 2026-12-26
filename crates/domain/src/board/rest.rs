@@ -1,6 +1,7 @@
 //! Splits a board into two files. The first one looks as version 0.1.0 wrote
 //! it, because that version refuses a file with anything it does not know, and
-//! somebody can go back to it. The second one has the rest. See ADR-0033.
+//! somebody can go back to it. The second one has the rest that version 1.0.0
+//! knows, see ADR-0033, and [`super::beyond`] what is newer.
 
 use std::collections::BTreeMap;
 
@@ -65,6 +66,9 @@ impl Board {
             board: std::mem::take(&mut first.more),
             ..Rest::default()
         };
+        for item in &mut rest.board.trash {
+            item.cause = item.cause.known();
+        }
         for card in &mut first.cards {
             let real = |stage: Stage| (nearest(stage) != stage).then_some(stage);
             let own = RestOfCard {

@@ -55,6 +55,7 @@ mod tests {
             at: String::new(),
             text: (*text).to_owned(),
             tools: Vec::new(),
+            new_file: false,
         });
         said.collect()
     }

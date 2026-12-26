@@ -127,7 +127,22 @@ impl Board {
         }
     }
 
+    /// A conversation that went on in a new file is still the same one.
+    pub(super) fn follow_claims(&self, card: &mut Card) {
+        for mut claim in std::mem::take(&mut card.more.claims) {
+            if let Some(talk) = &mut claim.talk {
+                *talk = self.newest_file(talk).to_owned();
+            }
+            let mut known = card.more.claims.iter_mut();
+            match known.find(|known| known.is(claim.talk.as_deref(), None)) {
+                Some(known) => known.task = known.task.take().or(claim.task),
+                None => card.claim(claim),
+            }
+        }
+    }
+
     pub fn known_talk(&self, agent: Agent, talk: &str) -> Option<&Known> {
+        let talk = self.newest_file(talk);
         let mut all = self.more.talks.iter();
         all.find(|known| known.agent == agent && known.talk == talk)
     }
@@ -189,7 +204,7 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use super::super::find::{Context, find};
-    use super::super::{Ask, Course, Origin, Stage};
+    use super::super::{Ask, Course, Kin, Origin, Stage};
     use super::*;
 
     const NOW: &str = "2026-12-25T00:00:00Z";
@@ -209,6 +224,7 @@ mod tests {
             offers: Vec::new(),
             updated_at: at,
             course: Course::default(),
+            kin: Kin::default(),
         }
     }
 

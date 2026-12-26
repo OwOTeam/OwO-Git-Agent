@@ -37,17 +37,22 @@ pub enum Refusal {
     Failed,
 }
 
-/// What deleting a conversation does.
+/// What deleting a conversation does. All of its files go, or none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Removal {
     pub talk: String,
     /// Of everything that goes.
     pub bytes: u64,
+    /// How many files the conversation has.
+    pub pieces: usize,
     pub refused: Option<Refusal>,
     /// Attached files stay, because another conversation uses them.
     pub files_stay: bool,
     #[serde(skip)]
     agent: Option<Agent>,
+    /// The ids of its files.
+    #[serde(skip)]
+    ids: Vec<String>,
     #[serde(skip)]
     files: Vec<Entry>,
     #[serde(skip)]
@@ -55,13 +60,20 @@ pub struct Removal {
 }
 
 impl Removal {
+    fn with(mut self, ids: Vec<String>) -> Self {
+        self.ids = ids;
+        self
+    }
+
     pub fn refused(talk: &str, why: Refusal) -> Self {
         Removal {
             talk: talk.to_owned(),
             bytes: 0,
+            pieces: 0,
             refused: Some(why),
             files_stay: false,
             agent: None,
+            ids: Vec::new(),
             files: Vec::new(),
             folders: Vec::new(),
         }
@@ -77,25 +89,35 @@ impl Library {
     }
 
     /// What deleting these conversations of a project would do. Changes nothing.
-    /// `wanted` are the folders of the project, and `others` the projects around
-    /// it.
+    /// Each has the ids of its files, the newest last. `wanted` are the folders of
+    /// the project, and `others` the projects around it.
     pub async fn plan_removal(
         &self,
-        talks: Vec<(Agent, String)>,
+        talks: Vec<(Agent, Vec<String>)>,
         wanted: &[Place],
         others: &[PathBuf],
     ) -> Result<Vec<Removal>> {
-        let plan = talks.into_iter().map(|(agent, talk)| {
-            let files = self.files_of(agent, &talk);
+        let plan = talks.into_iter().map(|(agent, ids)| {
+            let files = ids.iter().map(|id| self.files_of(agent, id));
+            let is_whole = files.clone().all(|files| !files.is_empty());
+            let files: Vec<Known> = files.flatten().collect();
             // Files are found by the id alone, and one that was moved can lie in
             // two projects. The user only sees this one.
             let is_own = |known: &Known| known.whole && belongs(&known.folder, wanted, others);
+            let refused = match files.iter().all(is_own) {
+                false => Some(Refusal::Elsewhere),
+                // One of them is gone, so this is not what the user saw.
+                true => (!is_whole).then_some(Refusal::Changed),
+            };
+            let talk = ids.last().map(String::as_str).unwrap_or_default();
             Removal {
                 agent: Some(agent),
-                refused: (!files.iter().all(is_own)).then_some(Refusal::Elsewhere),
+                refused,
+                pieces: ids.len(),
                 files: files.into_iter().map(|known| known.entry).collect(),
-                ..Removal::refused(&talk, Refusal::Failed)
+                ..Removal::refused(talk, Refusal::Failed)
             }
+            .with(ids)
         });
         let mut plan: Vec<Removal> = plan.collect();
         let places = self.places.clone();
@@ -168,8 +190,9 @@ fn check(places: &Places, removal: &Removal, now: SystemTime) -> Option<Refusal>
         let age = file.changed.and_then(|at| now.duration_since(at).ok());
         age.is_none_or(|age| age < limit)
     };
-    let going =
-        removal.files.iter().any(is_recent) || Opened::read(root).state(&removal.talk).is_some();
+    let opened = Opened::read(root);
+    let mut ids = removal.ids.iter();
+    let going = removal.files.iter().any(is_recent) || ids.any(|id| opened.state(id).is_some());
     going.then_some(Refusal::Running)
 }
 
@@ -198,8 +221,9 @@ fn attach(plan: &mut [Removal], nearby: &[PathBuf]) {
     };
     let wanted: Vec<String> = plan
         .iter()
-        .filter(|removal| removal.refused.is_none() && !folders(removal).is_empty())
-        .map(|removal| removal.talk.clone())
+        .filter(|removal| removal.refused.is_none())
+        .flat_map(folders)
+        .map(|folder| name_of(&folder))
         .collect();
     let used = mentioned(&wanted, nearby, &going);
     for removal in plan.iter_mut() {
@@ -207,15 +231,20 @@ fn attach(plan: &mut [Removal], nearby: &[PathBuf]) {
         if removal.refused.is_some() {
             continue;
         }
-        let own = folders(removal);
-        if used.contains(&removal.talk) {
-            removal.files_stay = !own.is_empty();
-            continue;
-        }
-        let sizes = own.iter().flat_map(|folder| attached(folder));
+        let (stay, go): (Vec<PathBuf>, Vec<PathBuf>) = folders(removal)
+            .into_iter()
+            .partition(|folder| used.contains(&name_of(folder)));
+        removal.files_stay = !stay.is_empty();
+        let sizes = go.iter().flat_map(|folder| attached(folder));
         removal.bytes += sizes.map(|folder| size_of(&folder)).sum::<u64>();
-        removal.folders = own;
+        removal.folders = go;
     }
+}
+
+/// The id of a conversation, from the folder of what is attached to it.
+fn name_of(folder: &Path) -> String {
+    let name = folder.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
 }
 
 /// The parts of the folder of a conversation that belong to it for sure.
@@ -306,12 +335,15 @@ fn delete(removal: &mut Removal) {
         removal.refused = Some(Refusal::Changed);
         return;
     }
-    for file in &removal.files {
-        if let Err(error) = std::fs::remove_file(&file.path) {
-            tracing::warn!(talk = removal.talk, %error, "conversation not deleted");
-            removal.refused = Some(Refusal::Failed);
-            return;
-        }
+    let files: Vec<&Path> = removal
+        .files
+        .iter()
+        .map(|file| file.path.as_path())
+        .collect();
+    if let Err(error) = delete_all(&files) {
+        tracing::warn!(talk = removal.talk, %error, "conversation not deleted");
+        removal.refused = Some(Refusal::Failed);
+        return;
     }
     for folder in &removal.folders {
         let parts = attached(folder).try_for_each(std::fs::remove_dir_all);
@@ -322,6 +354,29 @@ fn delete(removal: &mut Removal) {
             removal.files_stay = true;
         }
     }
+}
+
+/// All of them or none. What cannot be renamed cannot be deleted either, for
+/// example because a program on Windows has it open, and a name can be given
+/// back.
+fn delete_all(files: &[&Path]) -> io::Result<()> {
+    if let [file] = files {
+        return std::fs::remove_file(file);
+    }
+    let aside = |file: &Path| file.with_extension("jsonl.deleted");
+    let mut moved: Vec<&Path> = Vec::new();
+    for file in files {
+        if let Err(error) = std::fs::rename(file, aside(file)) {
+            for file in moved {
+                std::fs::rename(aside(file), file)?;
+            }
+            return Err(error);
+        }
+        moved.push(file);
+    }
+    files
+        .iter()
+        .try_for_each(|file| std::fs::remove_file(aside(file)))
 }
 
 fn ignore_full(error: io::Error) -> io::Result<()> {

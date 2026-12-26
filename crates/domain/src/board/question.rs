@@ -113,7 +113,7 @@ pub fn question(
         .collect();
     let mut newest: Vec<&Talk> = talks
         .iter()
-        .filter(|talk| !talk.requests.is_empty() && !away.contains(&talk.id.as_str()))
+        .filter(|talk| !talk.requests.is_empty() && !away.iter().any(|id| talk.is(id)))
         .collect();
     newest.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     let mut room = max_chars.saturating_sub(user.chars().count());

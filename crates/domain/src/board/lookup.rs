@@ -6,7 +6,7 @@ use super::claim::Worker;
 use super::likeness::{Likeness, Parts, parts};
 use super::lines::SeenLine;
 use super::wording::REACHED;
-use super::{Agent, Board, Card, Entry, Stage, Talk, shorten};
+use super::{Agent, Board, Card, Entry, Source, Stage, Talk, shorten};
 
 /// Good enough to be shown next to a card.
 const ALIKE: f64 = 0.6;
@@ -47,6 +47,9 @@ pub struct Shown {
     pub advice: Option<String>,
     /// The conversations it comes from or was given to, the latest first.
     pub workers: Vec<Worker>,
+    /// The conversation that began with a copy of the one of this card, and
+    /// went its own way.
+    pub fork: Option<Source>,
 }
 
 /// An earlier card or request that resembles what the user types.
@@ -103,6 +106,7 @@ impl Board {
             renamed: card.is_renamed(),
             advice: advice(card),
             workers: self.workers(card),
+            fork: self.fork_of(card),
         });
         shown.collect()
     }
@@ -177,7 +181,7 @@ pub fn lookup(text: &str, board: &Board, talks: &[Talk]) -> Vec<Hit> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Ask, Course};
+    use super::super::{Ask, Course, Kin};
     use super::*;
 
     fn board(cards: &[(&str, Stage)]) -> Board {
@@ -218,6 +222,7 @@ mod tests {
             offers: Vec::new(),
             updated_at: "2026-12-05".to_owned(),
             course: Course::default(),
+            kin: Kin::default(),
         };
         let board = board(&[("暗色主题", Stage::Done)]);
         let hits = lookup(

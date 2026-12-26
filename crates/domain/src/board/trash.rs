@@ -3,10 +3,12 @@
 //! Their files stay until the user deletes them, see ADR-0034.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use super::find::{QUOTE_CHARS, TITLE_CHARS};
+use super::kin::{Mark, once, whole};
 use super::{Agent, Board, Origin, Talk, shorten, title};
 
 /// How a conversation went, besides the words.
@@ -18,6 +20,9 @@ pub struct Course {
     pub trouble: Option<Cause>,
     /// The first command of a conversation without any request.
     pub command: String,
+    /// Every request and answer in the order of the file. Only Claude Code
+    /// copies them into other files, so it is empty for the others.
+    pub trail: Arc<Vec<Mark>>,
 }
 
 /// Why a conversation is in the trash.
@@ -38,6 +43,17 @@ pub enum Cause {
     Unanswered,
     /// A newer conversation has all its answers.
     Copy,
+    /// The user changed a message and sent it again, which began a new one.
+    /// Nothing in the project comes from the old one after that. Version 1.0.0
+    /// does not know this word, so its files say `Copy`, see [`super::beyond`].
+    Resent,
+}
+
+/// One file of a conversation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Piece {
+    pub talk: String,
+    pub bytes: u64,
 }
 
 /// A conversation in the trash.
@@ -54,74 +70,138 @@ pub struct Trashed {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub newer: Option<String>,
     pub at: String,
-    /// Size of its file.
+    /// Size of all its files.
     pub bytes: u64,
+    /// The files, the oldest first. All of them go, or none.
+    #[serde(skip)]
+    pub files: Vec<Piece>,
 }
 
 /// What must not end up in the trash.
 #[derive(Debug, Clone, Default)]
 pub struct Spared {
-    /// Conversations the user put back, or that this program works with.
+    /// Conversations that this program works with.
     pub talks: BTreeSet<String>,
+    /// Conversations the user put back.
+    pub put_back: BTreeSet<String>,
     /// These stay without an answer, too: the user did something to their card.
     pub unanswered: BTreeSet<String>,
+    /// The cards that the user did something to stand for these. They stay,
+    /// even if the user sent a message again and went on with another one.
+    pub changed: BTreeSet<String>,
     /// Whatever happened later may still go on.
     pub active_since: String,
 }
 
-/// The conversations that are worth reading, and those that are not.
-pub fn sort_out(talks: Vec<Talk>, spared: &Spared) -> (Vec<Talk>, Vec<Trashed>) {
-    let newer = newer_copies(&talks);
-    let mut causes: BTreeMap<String, Option<(Cause, Option<String>)>> = BTreeMap::new();
-    for (talk, copy) in talks.iter().zip(newer) {
-        let cause = cause(talk, copy, spared);
-        // A conversation that was moved has two files. Both have to agree.
-        causes
-            .entry(talk.id.clone())
-            .and_modify(|known| {
-                if cause.is_none() {
-                    *known = None;
-                }
-            })
-            .or_insert(cause);
+impl Spared {
+    fn holds(&self, talk: &Talk) -> bool {
+        let is_wanted = |id: &String| self.talks.contains(id) || self.put_back.contains(id);
+        talk.files().any(is_wanted) || talk.updated_at > self.active_since
     }
+}
+
+/// The conversations that are worth reading, and those that are not. Each one
+/// is there once, with all its files.
+pub fn sort_out(talks: Vec<Talk>, spared: &Spared) -> (Vec<Talk>, Vec<Trashed>) {
+    let ((apart, files), mut trash) = split_copies(once(talks), spared);
     let mut kept = Vec::new();
-    let mut trash: Vec<Trashed> = Vec::new();
-    for talk in talks {
-        let Some((cause, newer)) = causes[&talk.id].clone() else {
+    for talk in whole(files).into_iter().chain(apart) {
+        match cause(&talk, spared) {
+            Some((cause, newer)) => trash.push(Trashed::new(talk, cause, newer)),
             // A command alone says nothing about the project.
-            if !talk.requests.is_empty() {
-                kept.push(talk);
-            }
-            continue;
-        };
-        if !trash.iter().any(|known| known.talk == talk.id) {
-            trash.push(Trashed {
-                agent: talk.agent,
-                title: shorten(&talk.title, TITLE_CHARS),
-                opening: shorten(talk.opening(), QUOTE_CHARS),
-                cause,
-                newer,
-                at: talk.updated_at,
-                bytes: 0,
-                talk: talk.id,
-            });
+            None if talk.requests.is_empty() => {}
+            None => kept.push(talk),
         }
     }
+    lead_to_the_last(&mut trash);
     trash.sort_by(|a, b| b.at.cmp(&a.at));
     (kept, trash)
 }
 
-fn cause(talk: &Talk, copy: Option<&Talk>, spared: &Spared) -> Option<(Cause, Option<String>)> {
-    if spared.talks.contains(&talk.id) || talk.updated_at > spared.active_since {
+/// Those that are completely in a newer one: some the user put back, and the
+/// others in the trash. In between are the files that are not.
+type Split = ((Vec<Talk>, Vec<Talk>), Vec<Trashed>);
+
+fn split_copies(talks: Vec<Talk>, spared: &Spared) -> Split {
+    let copies = newer_copies(&talks).into_iter();
+    let copies: Vec<Option<String>> = copies.map(|newer| Some(newer?.id.clone())).collect();
+    let (mut apart, mut files, mut trash) = (Vec::new(), Vec::new(), Vec::new());
+    for (mut talk, copy) in talks.into_iter().zip(copies) {
+        if copy.is_none() {
+            files.push(talk);
+        } else if spared.put_back.contains(&talk.id) {
+            // The user wants to see it, although the newer one says the same.
+            talk.kin.forked_at = Some(talk.updated_at.clone());
+            apart.push(talk);
+        } else if spared.holds(&talk) {
+            files.push(talk);
+        } else {
+            trash.push(Trashed::new(talk, Cause::Copy, copy));
+        }
+    }
+    ((apart, files), trash)
+}
+
+/// Every conversation, whatever became of it. A complete copy of an older one
+/// is there for itself, as in the trash.
+pub fn all_of(talks: Vec<Talk>) -> Vec<Talk> {
+    let ids = talks.iter().map(|talk| talk.id.clone()).collect();
+    let spared = Spared {
+        put_back: ids,
+        ..Spared::default()
+    };
+    let (copies, files) = split_copies(once(talks), &spared).0;
+    whole(files).into_iter().chain(copies).collect()
+}
+
+impl Trashed {
+    fn new(talk: Talk, cause: Cause, newer: Option<String>) -> Self {
+        let piece = |talk: &String| Piece {
+            talk: talk.clone(),
+            bytes: 0,
+        };
+        Trashed {
+            agent: talk.agent,
+            title: shorten(&talk.title, TITLE_CHARS),
+            opening: shorten(talk.opening(), QUOTE_CHARS),
+            cause,
+            newer,
+            files: talk.files().map(piece).collect(),
+            at: talk.updated_at,
+            bytes: 0,
+            talk: talk.id,
+        }
+    }
+}
+
+/// Who changed a message three times wants to see the last one, and not another
+/// one in the trash.
+fn lead_to_the_last(trash: &mut [Trashed]) {
+    let resent = trash.iter().filter(|item| item.cause == Cause::Resent);
+    let next = resent.filter_map(|item| Some((item.talk.clone(), item.newer.clone()?)));
+    let next: BTreeMap<String, String> = next.collect();
+    for item in trash.iter_mut() {
+        for _ in 0..next.len() {
+            let Some(last) = item.newer.as_ref().and_then(|newer| next.get(newer)) else {
+                break;
+            };
+            item.newer = Some(last.clone());
+        }
+    }
+}
+
+fn cause(talk: &Talk, spared: &Spared) -> Option<(Cause, Option<String>)> {
+    if spared.holds(talk) {
         return None;
     }
-    if let Some(copy) = copy {
-        return Some((Cause::Copy, Some(copy.id.clone())));
+    let touched = |known: &BTreeSet<String>| talk.files().any(|id| known.contains(id));
+    let instead = talk.kin.fork.as_ref().filter(|fork| fork.instead);
+    if let Some(fork) = instead.filter(|_| !touched(&spared.changed)) {
+        return Some((Cause::Resent, Some(fork.talk.clone())));
     }
     // Whoever writes a mark into the title still needs it.
     let marked = title::read(&talk.title).state.is_some();
-    if !talk.course.answers.is_empty() || marked || spared.unanswered.contains(&talk.id) {
+    if !talk.course.answers.is_empty() || marked || touched(&spared.unanswered) {
         return None;
     }
     let without_words = if talk.requests.is_empty() {
@@ -172,6 +252,14 @@ impl Board {
             .collect()
     }
 
+    /// The conversations that those cards are called after.
+    pub fn talks_of_changed_cards(&self) -> BTreeSet<String> {
+        let kept = self.cards.iter().filter(|card| card.is_kept());
+        let own = kept.filter(|card| card.origin == Origin::Talk);
+        own.filter_map(|card| card.sources.first().map(|source| source.talk.clone()))
+            .collect()
+    }
+
     /// The user wants to see these on the board, whatever the rules say. With
     /// `false`, the rules decide again.
     pub fn put_talks_back(&mut self, talks: &[String], back: bool) {
@@ -187,145 +275,4 @@ impl Board {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::{Ask, Card, Source, Stage};
-    use super::*;
-
-    fn talk(id: &str, day: u8, answers: &[&str]) -> Talk {
-        let ask = Ask {
-            at: format!("2026-12-{day:02}"),
-            text: format!("ask {id}"),
-            ..Ask::default()
-        };
-        Talk {
-            agent: Agent::Claude,
-            model: String::new(),
-            id: id.to_owned(),
-            title: String::new(),
-            requests: vec![ask],
-            offers: Vec::new(),
-            updated_at: format!("2026-12-{day:02}"),
-            course: Course {
-                answers: answers.iter().map(|&answer| answer.to_owned()).collect(),
-                ..Course::default()
-            },
-        }
-    }
-
-    fn spared() -> Spared {
-        Spared {
-            active_since: "2026-12-20".to_owned(),
-            ..Spared::default()
-        }
-    }
-
-    fn sorted(talks: &[Talk], spared: &Spared) -> (Vec<String>, Vec<(String, Cause)>) {
-        let (kept, trash) = sort_out(talks.to_vec(), spared);
-        let kept = kept.into_iter().map(|talk| talk.id).collect();
-        let trash = trash.into_iter().map(|item| (item.talk, item.cause));
-        (kept, trash.collect())
-    }
-
-    #[test]
-    fn what_nobody_answered_goes_and_says_why() {
-        let mut limit = talk("limit", 3, &[]);
-        limit.course.trouble = Some(Cause::Limit);
-        let mut command = talk("command", 2, &[]);
-        command.requests.clear();
-        command.course.command = "/model".to_owned();
-        let talks = [
-            limit,
-            command,
-            talk("silent", 1, &[]),
-            talk("good", 1, &["1"]),
-        ];
-        let (kept, trash) = sort_out(talks.to_vec(), &spared());
-        assert_eq!(kept.len(), 1);
-        let short = trash.iter().map(|item| (item.opening.as_str(), item.cause));
-        let short: Vec<_> = short.collect();
-        assert_eq!(
-            short,
-            [
-                ("ask limit", Cause::Limit),
-                ("/model", Cause::Command),
-                ("ask silent", Cause::Unanswered)
-            ]
-        );
-    }
-
-    #[test]
-    fn nothing_that_still_matters_goes() {
-        // It was used up later, after some work.
-        let mut later = talk("later", 1, &["1"]);
-        later.course.trouble = Some(Cause::Limit);
-        // Somebody may be waiting for the first answer.
-        let running = talk("running", 21, &[]);
-        let mut marked = talk("marked", 1, &[]);
-        marked.title = "[WIP] Sign-in".to_owned();
-        let back = talk("back", 1, &[]);
-        let mut spared = spared();
-        spared.talks.insert("back".to_owned());
-        spared.unanswered.insert("touched".to_owned());
-        let talks = [later, running, marked, back, talk("touched", 1, &[])];
-        let (kept, trash) = sorted(&talks, &spared);
-        assert_eq!(kept, ["later", "running", "marked", "back", "touched"]);
-        assert_eq!(trash, []);
-    }
-
-    #[test]
-    fn an_old_copy_goes_unless_it_knows_more() {
-        let talks = [
-            talk("old", 1, &["1", "2"]),
-            talk("own way", 2, &["1", "3"]),
-            talk("new", 4, &["1", "2", "4"]),
-        ];
-        let (kept, trash) = sorted(&talks, &spared());
-        assert_eq!(kept, ["own way", "new"]);
-        assert_eq!(trash, [("old".to_owned(), Cause::Copy)]);
-        let (_, trash) = sort_out(talks.to_vec(), &spared());
-        assert_eq!(trash[0].newer.as_deref(), Some("new"));
-        // The newer one has less, because its first answers were enough.
-        let talks = [talk("long", 1, &["1", "2"]), talk("short", 2, &["1"])];
-        assert_eq!(sorted(&talks, &spared()).1, []);
-        // Of two that are the same, the last one stays, whatever comes first.
-        let same = [talk("b", 1, &["1"]), talk("a", 1, &["1"])];
-        assert_eq!(sorted(&same, &spared()).0, ["b"]);
-        let mut other = same.clone();
-        other[1].agent = Agent::Codex;
-        assert_eq!(sorted(&other, &spared()).0, ["b", "a"]);
-    }
-
-    #[test]
-    fn both_files_of_a_conversation_have_to_agree() {
-        let talks = [talk("moved", 1, &[]), talk("moved", 2, &["1"])];
-        assert_eq!(sorted(&talks, &spared()).0, ["moved", "moved"]);
-        let talks = [talk("moved", 1, &[]), talk("moved", 2, &[])];
-        assert_eq!(sorted(&talks, &spared()).1.len(), 1);
-    }
-
-    #[test]
-    fn a_card_the_user_changed_keeps_its_conversation() {
-        let mut board = Board::default();
-        for (id, edited) in [("a", true), ("b", false)] {
-            let mut card = Card::manual(id.to_owned(), "Card", "", Stage::Doing, "2026-12-01");
-            card.origin = Origin::Talk;
-            card.edited = edited;
-            card.sources = vec![Source {
-                agent: Agent::Claude,
-                talk: format!("talk {id}"),
-                title: String::new(),
-                at: String::new(),
-                quote: String::new(),
-            }];
-            board.cards.push(card);
-        }
-        let kept: Vec<_> = board.talks_of_kept_cards().into_iter().collect();
-        assert_eq!(kept, ["talk a"]);
-        let ids = ["silent".to_owned(), "made up".to_owned()];
-        board.more.trash = sort_out(vec![talk("silent", 1, &[])], &spared()).1;
-        board.put_talks_back(&ids, true);
-        assert_eq!(board.more.put_back.iter().collect::<Vec<_>>(), ["silent"]);
-        board.put_talks_back(&ids, false);
-        assert!(board.more.put_back.is_empty());
-    }
-}
+mod tests;

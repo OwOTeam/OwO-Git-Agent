@@ -13,6 +13,7 @@ use super::{App, Json, Reply, reply};
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/projects/{id}/board/trash", put(put_back))
+        .route("/projects/{id}/board/trash/told", put(told))
         .route("/projects/{id}/board/trash/preview", post(preview))
         .route("/projects/{id}/board/trash/delete", post(delete))
 }
@@ -38,6 +39,15 @@ async fn put_back(
 #[serde(deny_unknown_fields)]
 struct Chosen {
     talks: Vec<String>,
+}
+
+/// The user has heard that these are in the trash. It changes nothing else.
+async fn told(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(body): Json<Chosen>,
+) -> Reply<BoardView> {
+    reply(app.workspace.tell_trash(&id, &body.talks)?)
 }
 
 async fn preview(

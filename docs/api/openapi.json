@@ -6147,6 +6147,60 @@
     }
    }
   },
+  "/projects/{id}/board/trash/told": {
+   "put": {
+    "summary": "The user has heard that these are in the trash",
+    "operationId": "putProjectsIdBoardTrashTold",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "talks"
+        ],
+        "properties": {
+         "talks": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids of conversations in the trash"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/trash/preview": {
    "post": {
     "summary": "What deleting these conversations would do",
@@ -19729,7 +19783,8 @@
      "own_weight",
      "renamed",
      "advice",
-     "workers"
+     "workers",
+     "fork"
     ],
     "properties": {
      "id": {
@@ -19963,6 +20018,17 @@
       "items": {
        "$ref": "#/components/schemas/CardWorker"
       }
+     },
+     "fork": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/CardSource"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The conversation that began with a copy of the one of this card, and went its own way"
      }
     }
    },
@@ -20065,6 +20131,7 @@
      "files",
      "order",
      "trash",
+     "trash_news",
      "away",
      "numbering",
      "moved",
@@ -20202,6 +20269,29 @@
       },
       "description": "Conversations that came to nothing, newest first"
      },
+     "trash_news": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "talks",
+       "bytes"
+      ],
+      "description": "What the program put into the trash since the user was told",
+      "properties": {
+       "talks": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Their ids"
+       },
+       "bytes": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Of all their files"
+       }
+      }
+     },
      "away": {
       "type": "array",
       "description": "Cards of lines that are only on other branches: tasks that were written there, and lines whose cards the user changed. They are not on the board now",
@@ -20258,7 +20348,8 @@
      "opening",
      "cause",
      "at",
-     "bytes"
+     "bytes",
+     "files"
     ],
     "properties": {
      "agent": {
@@ -20287,12 +20378,13 @@
        "interrupted",
        "command",
        "unanswered",
-       "copy"
+       "copy",
+       "resent"
       ]
      },
      "newer": {
       "type": "string",
-      "description": "The conversation that took its place, only for a copy"
+      "description": "The conversation that took its place, only for copy and resent"
      },
      "at": {
       "type": "string",
@@ -20302,6 +20394,28 @@
       "type": "integer",
       "minimum": 0,
       "description": "Of the conversation itself"
+     },
+     "files": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Its files, the oldest first. The conversation has the id of the newest",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "talk",
+        "bytes"
+       ],
+       "properties": {
+        "talk": {
+         "type": "string"
+        },
+        "bytes": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      }
      }
     }
    },
@@ -20311,6 +20425,7 @@
     "required": [
      "talk",
      "bytes",
+     "pieces",
      "refused",
      "files_stay"
     ],
@@ -20322,6 +20437,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Of everything that goes"
+     },
+     "pieces": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many files the conversation has. All of them go, or none"
      },
      "refused": {
       "type": [
@@ -20668,6 +20788,10 @@
            }
           }
          }
+        },
+        "new_file": {
+         "type": "boolean",
+         "description": "The conversation went on in another file here. Missing if it did not"
         }
        }
       }

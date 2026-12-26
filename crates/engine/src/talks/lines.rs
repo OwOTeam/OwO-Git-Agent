@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use owo_git_domain::board::trash::Cause;
 use owo_git_domain::diff::fingerprint;
+use owo_git_domain::work::changes::may_change;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -12,6 +13,8 @@ use serde_json::Value;
 pub(super) struct Line {
     #[serde(rename = "type")]
     pub kind: String,
+    #[serde(default)]
+    pub uuid: Option<String>,
     #[serde(default)]
     pub timestamp: String,
     #[serde(default)]
@@ -42,7 +45,7 @@ pub(super) struct Line {
 #[derive(Deserialize)]
 pub(super) struct Message {
     #[serde(default)]
-    id: Option<String>,
+    pub id: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
     #[serde(default)]
@@ -56,6 +59,19 @@ pub(super) struct Message {
 pub(super) enum Content {
     Text(String),
     Blocks(Vec<Block>),
+}
+
+impl Content {
+    /// Everything that was written, without the results of tools.
+    pub fn text(&self) -> String {
+        match self {
+            Content::Text(text) => text.clone(),
+            Content::Blocks(blocks) => {
+                let texts = blocks.iter().filter_map(|block| block.text.as_deref());
+                texts.collect::<Vec<_>>().join("\n")
+            }
+        }
+    }
 }
 
 impl Default for Content {
@@ -107,6 +123,21 @@ impl Message {
     /// Words that the program put in place of an answer.
     pub fn is_synthetic(&self) -> bool {
         self.model.as_deref() == Some("<synthetic>")
+    }
+
+    /// Whether a tool in it may have changed a file or made a commit.
+    pub fn may_change(&self) -> bool {
+        let Content::Blocks(blocks) = &self.content else {
+            return false;
+        };
+        blocks.iter().any(|block| {
+            let command = block
+                .input
+                .as_ref()
+                .and_then(|input| input["command"].as_str());
+            let tool = block.name.as_deref().unwrap_or_default();
+            block.kind == "tool_use" && may_change(tool, command.unwrap_or_default())
+        })
     }
 
     /// What a message has in common with its copy in another conversation. Nothing
