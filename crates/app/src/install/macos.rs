@@ -151,6 +151,8 @@ mod tests {
         let bundle = install(&program, &folders).unwrap();
         assert!(!old.exists() && bundle.ends_with("Applications/OwO! Git Agent (Community).app"));
         let starts = std::fs::read_to_string(&entry).unwrap();
+        // This test also runs on Windows.
+        let starts = starts.replace('\\', "/");
         assert!(starts.contains("(Community).app/Contents/MacOS/owo-git-agent</string>"));
         let info = std::fs::read_to_string(bundle.join("Contents/Info.plist")).unwrap();
         assert!(info.contains("<key>CFBundleExecutable</key>\n  <string>owo-git-agent</string>"));

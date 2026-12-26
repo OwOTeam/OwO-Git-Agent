@@ -27,7 +27,9 @@ export class Repo {
   git(...args: string[]) {
     // Independent of the settings of whoever runs the tests, such as signing.
     // Looking must not lock the index, or the program finds it in use.
-    const env = { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_OPTIONAL_LOCKS: '0' };
+    // Without a name, Git takes the one of the account, but not on every computer.
+    const guess = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true' };
+    const env = { ...process.env, ...guess, GIT_CONFIG_GLOBAL: devNull, GIT_OPTIONAL_LOCKS: '0' };
     return execFileSync('git', args, { cwd: this.path, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
   }
 

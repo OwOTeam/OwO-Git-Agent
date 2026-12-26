@@ -286,7 +286,7 @@ mod in_a_shell {
             is_silent(run(shell, &program, &message));
             for (script, expected) in [
                 (
-                    "echo loud; echo loud >&2; echo \"$@\" >\"$HEARD\"; wc -c >>\"$HEARD\"",
+                    "echo loud; echo loud >&2; echo \"$@\" >\"$HEARD\"; wc -c | tr -d ' ' >>\"$HEARD\"",
                     "codex",
                 ),
                 ("exit 2", ""),

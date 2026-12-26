@@ -263,7 +263,8 @@ mod tests {
         let edit = json!({ "file_path": "/p/src/a.rs" });
         assert_eq!(began(Agent::Claude, "Edit", edit), Deed::Edits { files });
         let patch = "*** Begin Patch\n*** Update File: src/a.rs\n@@\n*** Add File: /q/b\n";
-        let files = vec![file("/p/src/a.rs"), file("/q/b")];
+        let inside = std::path::Path::new("/p").join("src/a.rs");
+        let files = vec![file(&inside.to_string_lossy()), file("/q/b")];
         assert_eq!(
             began(Agent::Codex, "apply_patch", json!({ "command": patch })),
             Deed::Edits { files }

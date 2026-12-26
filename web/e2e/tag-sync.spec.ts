@@ -26,7 +26,7 @@ function shop(world: World) {
   repo.git('tag', 'v1.2');
   repo.git('clone', '-q', '--bare', '.', remote);
   repo.git('remote', 'add', 'origin', remote);
-  repo.git('--git-dir', remote, 'tag', 'v2.0', repo.git('--git-dir', remote, 'commit-tree', '-m', 'feat: theirs', 'HEAD^{tree}'));
+  repo.git('--git-dir', remote, 'tag', 'v2.0', repo.git('--git-dir', remote, '-c', 'user.name=Bea', '-c', 'user.email=bea@example.com', 'commit-tree', '-m', 'feat: theirs', 'HEAD^{tree}'));
   repo.write('a.txt', '2\n');
   repo.commit('feat: second');
   repo.git('tag', '-d', 'v0.9');
