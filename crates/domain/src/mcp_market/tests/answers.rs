@@ -216,8 +216,9 @@ fn reads_a_long_text_of_braces_in_no_time() {
         let far = read(&entry(Vec::new(), vec![remote(&long)])).unwrap();
         assert_eq!(far.refusal, Some(Refusal::BadAddress));
     }
-    // With a time that grows with the square, this takes many minutes.
-    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+    // With a time that grows with the square, this takes many minutes. A busy
+    // computer has needed 27 seconds.
+    assert!(started.elapsed().as_secs() < 90, "{:?}", started.elapsed());
 
     let mut form = form::Form::default();
     let mixed = Input {
