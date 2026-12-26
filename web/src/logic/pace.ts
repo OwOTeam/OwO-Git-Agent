@@ -14,6 +14,8 @@ import { useShell } from './shell';
 const SEEN = 'owo-pace-seen';
 const TOLD = 'owo-pace-told';
 const levels = (name: string) => JSON.parse(localStorage.getItem(name) ?? '{}') as Levels;
+/** Alarms that need no message any more, because the user has read them. */
+const read = (alarms: Pressure[]) => localStorage.setItem(TOLD, JSON.stringify({ ...levels(TOLD), ...levelsOf(alarms) }));
 
 /** Milliseconds. A page that has just been opened gets its row a little later than the numbers. */
 const ROW_COMES = 1_500;
@@ -108,7 +110,11 @@ export function usePaces() {
   useEffect(() => {
     if (isRead) choose((kept = calmer(kept, worst)));
   }, [isRead, worst]);
-  const toggle = () => choose((kept = { isOpen: !isOpen, worst, known: levelsOf(pressures) }));
+  const toggle = () => {
+    // The message waits a moment. Whoever closes the row before that has read what it would say.
+    if (isOpen) read(places.flatMap(alarmsOf));
+    choose((kept = { isOpen: !isOpen, worst, known: levelsOf(pressures) }));
+  };
   return { plans: data, places, worst, unseen, hush, isOpen, toggle, showUse: () => openSettings('usage') };
 }
 

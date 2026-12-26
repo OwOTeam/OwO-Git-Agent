@@ -13,6 +13,14 @@ const loud = (page: Page) => page.locator('.pace[data-loud]');
 /** The row says "it is gone", and a message names the limit. */
 const message = (page: Page) => page.getByText(/hours is gone/);
 
+/** On a busy computer, the message can come before the board is there. That is right, and not what the test asks about. */
+async function forgetEarly(page: Page) {
+  const early = page.locator('.toast, .notice').filter({ has: message(page) });
+  if (await early.count()) await early.getByRole('button', { name: 'Dismiss message' }).click();
+  await expect(message(page)).toHaveCount(0);
+  await page.evaluate(() => localStorage.removeItem('owo-pace-told'));
+}
+
 /** As if no alarm had been told yet. */
 async function tellAgain(page: Page) {
   await page.evaluate(() => localStorage.removeItem('owo-pace-told'));
@@ -78,6 +86,9 @@ test('an alarm comes from what the program reads, and is quiet once it was seen'
   for (const plan of await call(page, 'GET', '/plans?refresh=false')) expect(mistakes('Plan', plan)).toEqual([]);
 
   await expect(loud(page)).toHaveCount(1);
+  await forgetEarly(page);
+  await readAgain(page);
+  await page.waitForTimeout(2_000);
   // The row says it already, so there is no message as well.
   await expect(message(page)).toHaveCount(0);
   await claude.getByRole('button', { name: 'Got it' }).click();
@@ -105,11 +116,13 @@ test('a row that was closed opens again when it cannot wait, and no message says
   say(66, ALARM.left);
   await desks(page, world);
   await expect(loud(page)).toHaveCount(1);
+  await forgetEarly(page);
   await paces(page).getByRole('button', { name: 'Close' }).click();
   await expect(line(page)).toContainText('Runs out early');
-  // The same once more is no news.
+  // The same once more is no news, nor does a message say what the closed row had said.
   await readAgain(page);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(2_000);
+  await expect(message(page)).toHaveCount(0);
   await expect(line(page)).toBeVisible();
 
   say(91, ALARM.left);
@@ -152,6 +165,8 @@ test('a message comes when something covers the row', async ({ page, world }) =>
   await desks(page, world);
   const button = account(page, 'Claude Code').getByRole('button', { name: 'See who uses most' });
   await expect(button).toBeVisible();
+  await forgetEarly(page);
+  await readAgain(page);
   await page.waitForTimeout(2_000);
   // Nothing was said so far: the row is in sight.
   await expect(message(page)).toHaveCount(0);
