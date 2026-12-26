@@ -17,7 +17,7 @@ use crate::visits::tidy;
 use crate::work::category::Category;
 pub(crate) use live::SLACK;
 pub use live::{Live, Now, PATIENCE, Seen};
-pub use version::{is_new_enough, oldest, version_in};
+pub use version::{is_new_enough, oldest, records_commands, version_in};
 
 /// Longer ids are none.
 const LONGEST_ID: usize = 200;

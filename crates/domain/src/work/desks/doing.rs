@@ -33,9 +33,12 @@ pub fn doing(what: &What) -> Option<Doing> {
         What::Planned { .. } => Doing::Plans,
         What::Other { name } => match &name[..] {
             "Read" | "Grep" | "Glob" | "LS" | "NotebookRead" => Doing::Reads,
-            "WebSearch" | "WebFetch" => Doing::LooksUp,
-            // They only look after something that has its own place.
-            "TaskOutput" | "BashOutput" | "TaskStop" | "KillShell" => return None,
+            "WebSearch" | "WebFetch" | "web__run" => Doing::LooksUp,
+            // They only look after something that has its own place. The last two
+            // are from Codex.
+            "TaskOutput" | "BashOutput" | "TaskStop" | "KillShell" | "write_stdin" | "wait" => {
+                return None;
+            }
             // Nobody took it.
             "proposal" => return None,
             _ => Doing::Uses { tool: name.clone() },

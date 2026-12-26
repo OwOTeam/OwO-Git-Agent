@@ -1,6 +1,8 @@
 //! Reads one conversation completely, to show it. The formats are internal to
 //! the agents and can change, so whatever is not understood is skipped.
 
+mod codex;
+
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -11,6 +13,7 @@ use serde_json::Value;
 
 use super::each_line_of;
 use super::words::{self, Words};
+use codex::Tools;
 
 /// The file of a helper. Everything in it is marked as beside the conversation,
 /// and in other files such lines are left out.
@@ -50,7 +53,11 @@ fn read(
     helps: bool,
     mut is_wanted: impl FnMut(&Value) -> bool,
 ) -> std::io::Result<()> {
+    let mut tools = Tools::default();
     each_line_of(path, |line| {
+        if agent == Agent::Codex && tools.finished(talk, line) {
+            return true;
+        }
         // Results of tools are nearly all of a file and are not shown.
         let bulk = line.contains("\"type\":\"tool_result\"") || line.contains("_call_output\"");
         if !bulk
@@ -59,7 +66,7 @@ fn read(
         {
             match agent {
                 Agent::Claude => claude(talk, &event, helps),
-                Agent::Codex => codex(talk, &event),
+                Agent::Codex => tools.take(talk, &event),
             }
         }
         true
@@ -134,25 +141,6 @@ fn claude(talk: &mut Transcript, event: &Value, helps: bool) {
     }
 }
 
-fn codex(talk: &mut Transcript, event: &Value) {
-    let at = event["timestamp"].as_str().unwrap_or_default();
-    let payload = &event["payload"];
-    match (payload["type"].as_str(), payload["role"].as_str()) {
-        (Some("message"), Some("user")) => {
-            if let Some(text) = super::codex::request(&texts(&payload["content"])) {
-                talk.say(Role::User, at, &text);
-            }
-        }
-        (Some("message"), Some("assistant")) => {
-            talk.say(Role::Agent, at, &texts(&payload["content"]));
-        }
-        (Some("function_call" | "custom_tool_call"), _) => {
-            talk.use_tool(at, payload["name"].as_str().unwrap_or_default());
-        }
-        _ => {}
-    }
-}
-
 fn texts(content: &Value) -> String {
     let blocks = content.as_array().map(Vec::as_slice).unwrap_or_default();
     let texts = blocks.iter().filter_map(|block| block["text"].as_str());
@@ -180,6 +168,45 @@ mod tests {
         let short: Vec<_> = said.iter().map(|said| said.text.as_str()).collect();
         assert_eq!(short, ["fix it", "Looking\n\nDone"]);
         assert_eq!(said[1].tools[0].name, "Bash");
+    }
+
+    #[test]
+    fn counts_the_tools_of_a_script_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("x.jsonl");
+        let read = |lines: &[&str]| {
+            std::fs::write(&file, lines.join("\n")).unwrap();
+            let said = whole(std::slice::from_ref(&file), Agent::Codex).unwrap();
+            let tools = said.into_iter().flat_map(|said| said.tools);
+            tools
+                .map(|tool| (tool.name, tool.count))
+                .collect::<Vec<_>>()
+        };
+        let named = |all: &[(&str, u32)]| {
+            let all = all.iter().map(|(name, count)| ((*name).to_owned(), *count));
+            all.collect::<Vec<_>>()
+        };
+        let new = r#"{"type":"session_meta","timestamp":"2026-12-27T10:00:00.000Z","payload":{"id":"x","cli_version":"0.180.0","history_mode":"paginated"}}"#;
+        let old = r#"{"type":"session_meta","timestamp":"2026-12-27T10:00:00.000Z","payload":{"id":"x","cli_version":"0.155.0","history_mode":"paginated"}}"#;
+        let script = r#"{"type":"response_item","timestamp":"2026-12-27T10:00:01.000Z","payload":{"type":"custom_tool_call","name":"exec","call_id":"c1","input":"await tools.exec_command({cmd: \"ls\"}); await tools.mcp__a__find({}); await tools.view_image({});"}}"#;
+        let wait = r#"{"type":"response_item","timestamp":"2026-12-27T10:00:02.000Z","payload":{"type":"function_call","name":"wait","call_id":"c2","arguments":"{\"cell_id\":\"1\"}"}}"#;
+        let ran = r#"{"type":"event_msg","timestamp":"2026-12-27T10:00:03.000Z","payload":{"type":"item_completed","started_at_ms":1,"completed_at_ms":2,"item":{"type":"CommandExecution","id":"exec-1","command":["/bin/bash","-lc","ls"],"status":"completed","exit_code":0}}}"#;
+        let found = r#"{"type":"event_msg","timestamp":"2026-12-27T10:00:03.000Z","payload":{"type":"item_completed","completed_at_ms":2,"item":{"type":"McpToolCall","id":"exec-2","server":"a","tool":"find","arguments":{},"status":"completed"}}}"#;
+        let direct = r#"{"type":"response_item","timestamp":"2026-12-27T10:00:04.000Z","payload":{"type":"function_call","name":"exec_command","call_id":"exec-1","arguments":"{}"}}"#;
+
+        let once = named(&[("view_image", 1), ("exec_command", 1), ("find", 1)]);
+        assert_eq!(read(&[new, script, wait, ran, found]), once);
+        // A loop can run it more often than it stands there.
+        let more = ran.replace("exec-1", "exec-3");
+        let twice = named(&[("view_image", 1), ("exec_command", 2), ("find", 1)]);
+        assert_eq!(read(&[new, script, ran, &more, found]), twice);
+        // An older version only has the script.
+        let before = named(&[("exec_command", 1), ("view_image", 1), ("find", 1)]);
+        assert_eq!(read(&[old, script, found]), before);
+        // It went on with a newer one.
+        assert_eq!(read(&[old, script, ran, found]), before);
+        // Without a script, the call and its end have the same id.
+        assert_eq!(read(&[new, direct, ran]), named(&[("exec_command", 1)]));
     }
 
     #[test]

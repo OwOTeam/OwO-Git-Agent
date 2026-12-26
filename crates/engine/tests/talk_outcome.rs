@@ -191,6 +191,59 @@ async fn codex_says_as_much_as_its_record_does() {
     assert_eq!(came(&work, "size"), (Doing::Asked { text }, true));
 }
 
+/// Codex says that it is done with its turn, and a command of it still runs.
+#[tokio::test]
+async fn codex_is_at_work_as_long_as_its_command_runs() {
+    let it = fixture().await;
+    let event = |at: i64, kind: &str, payload: Value| json!({ "timestamp": ago(at), "type": kind, "payload": payload });
+    let message = |at: i64, role: &str, text: &str| {
+        let content = json!([{ "type": "input_text", "text": text }]);
+        let payload = json!({ "type": "message", "role": role, "content": content });
+        event(at, "response_item", payload)
+    };
+    let lines = |id: &str, at: i64| {
+        let call = format!("{id}1");
+        let arguments = json!({ "cmd": "cargo test" }).to_string();
+        let runs = json!({ "type": "function_call", "name": "exec_command", "call_id": call, "arguments": arguments });
+        let said = "Chunk ID: 1f\nWall time: 10.0000 seconds\nProcess running with session ID 7\nOutput:\n";
+        let answer = json!({ "type": "function_call_output", "call_id": call, "output": said });
+        vec![
+            event(at, "session_meta", json!({ "id": id, "cwd": it.repo.path })),
+            message(at, "user", "Test the list"),
+            event(at - 1, "response_item", runs),
+            event(at - 2, "response_item", answer),
+            message(at - 3, "assistant", &format!("The tests of {id} run.")),
+            event(at - 3, "event_msg", json!({ "type": "task_complete" })),
+        ]
+    };
+    let millis = |at: i64| owo_git_domain::time::seconds(&ago(at)).unwrap() * 1000;
+    let over = json!({
+        "type": "CommandExecution", "id": "ended1", "process_id": "7", "status": "completed",
+        "command": ["/bin/bash", "-lc", "cargo test"], "exit_code": 0,
+    });
+    let over = json!({ "type": "item_completed", "item": over, "started_at_ms": millis(139), "completed_at_ms": millis(20) });
+    let mut ended = lines("ended", 140);
+    ended.push(event(20, "event_msg", over));
+    for (id, lines) in [
+        ("runs", lines("runs", 40)),
+        ("lost", lines("lost", 100)),
+        ("ended", ended),
+    ] {
+        let file = format!("codex/sessions/2026/12/25/rollout-{id}.jsonl");
+        it.write(Path::new(&file), &lines);
+    }
+
+    let work = it.both_agree().await;
+    let beside = |talk: &str| find(&work, talk).beside;
+    assert_eq!(find(&work, "runs").outcome, None);
+    assert_eq!(beside("runs").running, 1);
+    // An hour without a word, and nobody can say whether it goes on.
+    assert_eq!(came(&work, "lost"), (Doing::Finished, false));
+    assert_eq!((beside("lost").running, beside("lost").unclear), (0, 1));
+    assert_eq!(came(&work, "ended"), (Doing::Finished, false));
+    assert_eq!(beside("ended").done, 1);
+}
+
 #[tokio::test]
 async fn whoever_waits_for_one_in_the_archive_is_at_work() {
     let it = fixture().await;

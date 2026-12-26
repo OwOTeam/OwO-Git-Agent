@@ -68,19 +68,14 @@ export function RunningMark({ count }: { count: number }) {
 }
 
 /** Commands in the background: how long each kind took, and then one after the other. */
-export function Background({ page: { actor, jobs, took } }: { page: WorkPage }) {
+export function Background({ page: { jobs, took, jobs_unsaid } }: { page: WorkPage }) {
   const { t } = useI18n();
   const { Button, Card, names } = useKit();
   const [all, showAll] = useState(false);
   useClock(jobs.some((job) => job.end === 'running'));
   const count = took.reduce((sum, one) => sum + one.count, 0);
-  if (!count) {
-    return actor.agent === 'codex' ? (
-      <Card title={t('talks.jobs')}>
-        <p className={names.muted}>{t('talks.jobs_codex')}</p>
-      </Card>
-    ) : null;
-  }
+  const more = jobs_unsaid && <p className={names.muted}>{t('talks.jobs_codex')}</p>;
+  if (!count) return more ? <Card title={t('talks.jobs')}>{more}</Card> : null;
   const shown = all ? jobs : jobs.slice(0, FIRST);
   return (
     <Card title={t('talks.jobs_title', { count })}>
@@ -96,6 +91,7 @@ export function Background({ page: { actor, jobs, took } }: { page: WorkPage }) 
         </Button>
       )}
       {all && count > jobs.length && <p className={names.muted}>{t('talks.jobs_most', { count: MOST })}</p>}
+      {more}
     </Card>
   );
 }

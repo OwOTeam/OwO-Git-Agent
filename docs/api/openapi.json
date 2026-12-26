@@ -30465,6 +30465,7 @@
      "commits",
      "jobs",
      "took",
+     "jobs_unsaid",
      "acts",
      "total"
     ],
@@ -30553,6 +30554,10 @@
       "items": {
        "$ref": "#/components/schemas/JobTime"
       }
+     },
+     "jobs_unsaid": {
+      "type": "boolean",
+      "description": "There can be more: Codex before 0.162 does not say of each command whether it was in the background"
      },
      "acts": {
       "type": "array",
@@ -34390,7 +34395,8 @@
      "task",
      "said",
      "letters",
-     "commits"
+     "commits",
+     "jobs_unsaid"
     ],
     "properties": {
      "task": {
@@ -34442,6 +34448,10 @@
         }
        }
       }
+     },
+     "jobs_unsaid": {
+      "type": "boolean",
+      "description": "Codex before 0.162 does not say of each command whether it was in the background"
      }
     }
    },

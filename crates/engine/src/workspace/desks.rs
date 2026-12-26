@@ -95,6 +95,9 @@ pub struct DeskPage {
     /// The words of the events, by their ids.
     pub letters: BTreeMap<String, String>,
     pub commits: Vec<NamedCommit>,
+    /// Of some commands the record of an older version does not say whether
+    /// they were in the background.
+    pub jobs_unsaid: bool,
 }
 
 impl Workspace {
@@ -212,6 +215,7 @@ impl Workspace {
             said,
             letters,
             commits: commits.collect(),
+            jobs_unsaid: own.unsaid,
         })
     }
 }

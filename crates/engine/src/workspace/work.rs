@@ -129,6 +129,9 @@ pub struct WorkPage {
     pub jobs: Vec<Job>,
     /// How long all of them took.
     pub took: Vec<Took>,
+    /// There can be more: of some commands the record of an older version does
+    /// not say whether they were in the background.
+    pub jobs_unsaid: bool,
     /// The latest ones, in the order of time.
     pub acts: Vec<Arc<Act>>,
     /// How many there are, with those that were left out.
@@ -216,6 +219,7 @@ impl Workspace {
             commits,
             jobs,
             took,
+            jobs_unsaid: played.unsaid,
             acts,
             total,
         })

@@ -6,6 +6,7 @@
 //! The formats are internal to the agents. Whatever is not understood is left
 //! out, and nothing that was said gets into the log of this program.
 
+mod acts;
 pub(super) mod claude;
 pub(super) mod codex;
 pub(super) mod tools;
@@ -20,13 +21,13 @@ use owo_git_domain::board::transcript::Said;
 use owo_git_domain::work::presence::Open;
 use owo_git_domain::work::quotes::{Quote, question, quoted};
 use owo_git_domain::work::record::{Closing, Ending, Log, Words};
-use owo_git_domain::work::{Act, End, What};
 use serde_json::Value;
 
 use super::follow::Kept;
 use super::opened::Opened;
 use super::{Entry, Library, PARALLEL_FILES, blocking, entry, transcript};
 use crate::error::{EngineError, Result};
+use acts::Acts;
 
 /// What was read so far.
 #[derive(Default)]
@@ -245,74 +246,6 @@ pub(super) fn collect(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) {
             collect(&path, depth - 1, found);
         } else if kind.is_file() && path.extension().is_some_and(|ending| ending == "jsonl") {
             found.push(path);
-        }
-    }
-}
-
-/// The acts of one file. A record has one line for the beginning of a tool and
-/// another one for its end.
-///
-/// Whoever reads on in the file later has the same acts as the log that is made
-/// now. One that ends meanwhile is copied then, and the log keeps its own.
-#[derive(Default, Clone)]
-struct Acts {
-    actor: Arc<str>,
-    all: Vec<Arc<Act>>,
-    calls: HashMap<String, usize>,
-}
-
-impl Acts {
-    fn of_actor(actor: &str) -> Self {
-        Acts {
-            actor: actor.into(),
-            ..Acts::default()
-        }
-    }
-
-    /// Something without a duration.
-    fn note(&mut self, id: String, at: &str, what: What) {
-        self.all.push(Arc::new(Act {
-            id,
-            actor: self.actor.clone(),
-            from: at.to_owned(),
-            to: Some(at.to_owned()),
-            what,
-            end: End::Done,
-            spent: None,
-        }));
-    }
-
-    /// The one that was noted last.
-    fn last(&mut self) -> Option<&mut Act> {
-        self.all.last_mut().map(Arc::make_mut)
-    }
-
-    /// A tool that begins. Records can say it twice.
-    fn begin(&mut self, call: &str, at: &str, what: What) {
-        if self.calls.contains_key(call) {
-            return;
-        }
-        self.calls.insert(call.to_owned(), self.all.len());
-        self.note(call.to_owned(), at, what);
-        if let Some(act) = self.last() {
-            (act.to, act.end) = (None, End::Running);
-        }
-    }
-
-    fn shared(&mut self, call: &str) -> Option<&mut Arc<Act>> {
-        let index = self.calls.get(call)?;
-        self.all.get_mut(*index)
-    }
-
-    fn of(&mut self, call: &str) -> Option<&mut Act> {
-        self.shared(call).map(Arc::make_mut)
-    }
-
-    /// The first end counts. Whatever follows is only told again.
-    fn end(&mut self, call: &str, at: &str, end: End) {
-        let running = self.shared(call).filter(|act| act.end == End::Running);
-        if let Some(act) = running.map(Arc::make_mut) {
-            (act.to, act.end) = (Some(at.to_owned()), end);
         }
     }
 }

@@ -62,6 +62,36 @@ export function shop(world: World) {
   return repo;
 }
 
+/**
+ * Codex calls its commands from a script. From 0.162 on, it also writes down
+ * each one that is over. The first one here went on in the background.
+ */
+export function scripts(world: World, repo: Repo, id: string, request: string, version: string, tells: boolean) {
+  const event = (at: number, type: string, payload: object) => ({ timestamp: ago(at), type, payload });
+  const runs = (from: number, to: number, id: string, command: string) => {
+    const input = `const r = await tools.exec_command(${JSON.stringify({ cmd: command })});\ntext(r.output);\n`;
+    const said = ['Script completed\nWall time 10.0 seconds\nOutput:\n', 'ok'].map((text) => ({ type: 'input_text', text }));
+    return [
+      event(from, 'response_item', { type: 'custom_tool_call', name: 'exec', call_id: id, input }),
+      event(to, 'response_item', { type: 'custom_tool_call_output', call_id: id, output: said }),
+    ];
+  };
+  const over = (from: number, to: number, id: string, command: string) => {
+    const item = { type: 'CommandExecution', id, process_id: id, command: ['/bin/bash', '-lc', command], status: 'completed', exit_code: 0 };
+    const [started_at_ms, completed_at_ms] = [from, to].map((at) => Date.parse(ago(at)));
+    return event(to, 'event_msg', { type: 'item_completed', item, started_at_ms, completed_at_ms });
+  };
+  const cwd = realpathSync(repo.path);
+  const asked = { type: 'message', role: 'user', content: [{ type: 'input_text', text: request }] };
+  write(join(world.folder, 'home/agents/codex/sessions', ...ago(30).slice(0, 10).split('-'), `rollout-${id}.jsonl`), [
+    event(30, 'session_meta', { id, cwd, cli_version: version, history_mode: 'paginated' }),
+    event(30, 'response_item', asked),
+    ...runs(29, 28.5, `${id}1`, 'npm run dev'),
+    ...runs(28, 27, `${id}2`, 'npm test'),
+    ...(tells ? [over(28, 27.01, `exec-${id}2`, 'npm test'), over(29, 25, `exec-${id}1`, 'npm run dev')] : []),
+  ]);
+}
+
 export function write(file: string, lines: object[]) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
