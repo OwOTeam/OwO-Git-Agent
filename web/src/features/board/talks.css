@@ -1,8 +1,7 @@
 /* The conversations behind the cards. Both interfaces share it */
 .board-parts { justify-self: start; width: fit-content; max-width: 100%; min-width: 0; }
 .actors { display: grid; gap: calc(var(--p-gap) * 2); align-content: start; min-width: 0; }
-.actors__head { display: flex; flex-wrap: wrap; gap: 4px calc(var(--p-gap) * 2); align-items: center; justify-content: space-between; min-width: 0; }
-.actors__head > p { flex: 1 1 18rem; margin: 0; }
+.actors__text { margin: 0; }
 .actors__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: calc(var(--p-gap) * 3) calc(var(--p-gap) * 3); align-items: start; }
 .actors__groups:empty { display: none; }
 .actors__group { display: grid; gap: var(--p-gap); min-width: 0; }

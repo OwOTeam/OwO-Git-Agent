@@ -8,7 +8,6 @@ import type { BoardState } from '../../logic/board';
 import { useDesks } from '../../logic/desks';
 import { useDeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
-import { ReadFrom } from '../board/TalkSources';
 import { ProjectFollow } from '../follow/ProjectFollow';
 import { Paces } from '../paces/Paces';
 import { DeskBox } from './DeskBox';
@@ -88,7 +87,6 @@ export default function Desks({ project, state: board }: { project: Project; sta
             <Views label={t('desks.team')} value={lead!.id} options={leads.map((desk) => ({ id: desk.id, label: words.name(desk) }))} onChange={state.choose} />
           </div>
         )}
-        <ReadFrom state={board.sources} />
       </div>
       <Paces />
       {/* Also above old desks: they say what goes on now, and that is not known then. */}

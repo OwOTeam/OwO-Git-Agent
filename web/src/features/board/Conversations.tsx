@@ -21,7 +21,6 @@ import { Conversation } from './Conversation';
 import { Features } from './Features';
 import { BesideLine, Week } from './Background';
 import { Presence } from './Presence';
-import { ReadFrom } from './TalkSources';
 import { TalkTiles } from './TalkTiles';
 import { TrashButton } from './Trash';
 import './talks.css';
@@ -55,10 +54,7 @@ export function Conversations({ project, state }: { project: Project; state: Boa
   const { opened, open } = state.parts;
   return (
     <div className="actors">
-      <div className="actors__head">
-        <p className={names.muted}>{t(all ? 'talks.text_all' : 'talks.text')}</p>
-        <ReadFrom state={state.sources} />
-      </div>
+      <p className={`actors__text ${names.muted}`}>{t(all ? 'talks.text_all' : 'talks.text')}</p>
       {view && <Week times={view.week} />}
       {groups.length > 0 && (
         <div className="actors__ways">

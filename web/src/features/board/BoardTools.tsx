@@ -11,7 +11,7 @@ import { ReadFrom } from './TalkSources';
 import { TrashButton } from './Trash';
 import './board.css';
 
-/** The first line: the parts of the board, and at its end what the cards were read from. */
+/** The first line: the parts of the board, and at its end, in the same place for all of them, what they were read from. */
 export function BoardLine({ state }: { state: BoardState }) {
   const { t, ago } = useI18n();
   const { names } = useKit();
@@ -19,16 +19,16 @@ export function BoardLine({ state }: { state: BoardState }) {
   return (
     <div className="board-line">
       <PartSwitch state={state} />
-      {state.parts.part === 'cards' && (
-        <div className="board-line__read">
+      <div className="board-line__read">
+        {state.parts.part === 'cards' && (
           <span className={names.muted} role="status">
             {state.busy === 'scan'
               ? t('board.scanning')
               : board.scanned_at && state.sources.read.length > 0 && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
           </span>
-          <ReadFrom state={state.sources} />
-        </div>
-      )}
+        )}
+        <ReadFrom state={state.sources} />
+      </div>
     </div>
   );
 }
