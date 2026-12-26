@@ -64,12 +64,13 @@ pub(super) fn is_name(text: &str) -> bool {
     text.starts_with(|first: char| first.is_ascii_alphabetic() || first == '@')
 }
 
-/// `@scope/name@^3` in its two parts. The first letter ends no name.
+/// `@scope/name@^3` in its two parts. The first letter ends no name, and what
+/// comes before the `@` in an address is none either.
 pub fn split(text: &str) -> (&str, &str) {
     let mut letters = text.char_indices().skip(1);
     match letters.find(|(_, letter)| *letter == '@') {
-        Some((at, _)) => (&text[..at], &text[at + 1..]),
-        None => (text, ""),
+        Some((at, _)) if !text[..at].contains("//") => (&text[..at], &text[at + 1..]),
+        _ => (text, ""),
     }
 }
 
