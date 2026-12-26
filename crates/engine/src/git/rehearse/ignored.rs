@@ -84,7 +84,13 @@ impl Git {
         let hidden = copy.run(&hidden).await?;
         let hidden = String::from_utf8_lossy(&hidden).into_owned();
         let names = hidden.split('\0').filter(|name| !name.is_empty());
-        all.extend(copy.as_written(names.map(str::to_owned).collect()).await?);
+        let mut names: Vec<String> = names.map(str::to_owned).collect();
+        // Git says nothing about files that a command puts into the folder of a
+        // submodule, as `restore --source` does.
+        for submodule in copy.noted_submodules().await? {
+            names.extend(files_in(copy.path(), submodule.path));
+        }
+        all.extend(copy.as_written(names).await?);
         self.refuse_writing(&mine, all).await
     }
 
@@ -146,6 +152,24 @@ impl Git {
         let all = self.ignored_files().await?;
         Ok(all.into_iter().filter(goes).collect())
     }
+}
+
+/// What is in the folder of a submodule. A copy begins with an empty one.
+fn files_in(copy: &Path, submodule: String) -> Vec<String> {
+    let (mut found, mut waiting) = (Vec::new(), vec![submodule]);
+    while let Some(folder) = waiting.pop() {
+        let Ok(entries) = std::fs::read_dir(copy.join(&folder)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = format!("{folder}/{}", entry.file_name().to_string_lossy());
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => waiting.push(path),
+                _ => found.push(path),
+            }
+        }
+    }
+    found
 }
 
 /// `-q` would keep Git from naming anything. After `e` comes a pattern.
