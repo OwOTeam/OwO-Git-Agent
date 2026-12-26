@@ -17,7 +17,7 @@ import { useKit } from '../../parts/kit';
 import { Background, Branches } from './Background';
 import { Related } from './Bonds';
 import { MoreOf } from './MoreOf';
-import { Presence } from './Presence';
+import { Presence, Reason } from './Presence';
 import { Thing, Things } from './Things';
 import './talks.css';
 
@@ -168,6 +168,7 @@ function Facts({ page: { actor }, project, state, talks }: Omit<Props, 'id' | 'm
             {[AGENT_NAMES[actor.agent], actor.model && modelName(actor.model)].filter(Boolean).join(' · ')}
             <Presence actor={actor} />
           </span>
+          <Reason actor={actor} full />
         </Fact>
         {actor.doing && <Fact name={t('talks.doing')}>{actor.doing}</Fact>}
         <Fact name={t('talks.began')}>{dateTime(actor.began_at)}</Fact>

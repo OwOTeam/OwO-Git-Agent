@@ -9,20 +9,22 @@ interface Props {
   icon: LucideIcon;
   onOpen?: () => void;
   note?: ReactNode;
+  /** Ids of what explains the button. */
+  describedBy?: string;
   children: ReactNode;
   /** A list of its own, one step further in. */
   below?: ReactNode;
 }
 
 /** Something that came of the work, and leads to where it is. */
-export function Thing({ icon: Icon, onOpen, note, children, below }: Props) {
+export function Thing({ icon: Icon, onOpen, note, describedBy, children, below }: Props) {
   const { names } = useKit();
   return (
     <li>
       <span className="actor-thing__line">
         <Icon size={16} aria-hidden />
         {onOpen ? (
-          <button type="button" className="actor-thing" onClick={onOpen}>
+          <button type="button" className="actor-thing" aria-describedby={describedBy} onClick={onOpen}>
             {children}
           </button>
         ) : (

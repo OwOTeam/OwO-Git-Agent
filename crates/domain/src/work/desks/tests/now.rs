@@ -59,6 +59,7 @@ fn beside(latest: i64) -> Known {
         latest,
         presence: Presence::Busy,
         task: OwnTask::None,
+        mark: Mark::None,
         now: 300,
     }
 }
@@ -228,6 +229,24 @@ fn each_state_of_a_hook_has_its_place_at_the_desks() {
     let (why, what) = (Why::Limit, String::new());
     let broke = Now::Broke { why: Reason::Limit };
     assert_eq!(last(broke), (State::Failed, Doing::Broke { why, what }));
+}
+
+/// The hook is faster than the records, and must not say something else first.
+#[test]
+fn a_hook_knows_the_marks_as_well() {
+    let rests = |mark| {
+        let mut spells = known();
+        let known = Known {
+            mark,
+            ..beside(200)
+        };
+        let now = Now::Rests { background: 0 };
+        assert!(follow(&mut spells, &seen(now, 220, 220), &known));
+        let last = spells.pop().unwrap();
+        (last.state, last.doing)
+    };
+    assert_eq!(rests(Mark::Done), (State::Done, Doing::Finished));
+    assert_eq!(rests(Mark::GoesOn), (State::Halted, Doing::Unfinished));
 }
 
 #[test]

@@ -16,13 +16,21 @@ use crate::error::Result;
 
 /// What the conversations of a while did, and how many others there are.
 pub(super) struct AtWork {
-    pub played: Vec<Played>,
-    /// Those in the archive, with their helpers.
-    pub put_away: Vec<Played>,
+    /// Those in the archive are at the end, with their helpers. They are in no
+    /// list, but somebody can wait for one of them.
+    pub everybody: Vec<Played>,
+    /// So many are not in the archive.
+    pub shown: usize,
     pub older: usize,
     pub trashed: usize,
     /// Conversations in the archive, whenever they were held.
     pub archived: usize,
+}
+
+impl AtWork {
+    pub fn shown(&self) -> &[Played] {
+        &self.everybody[..self.shown]
+    }
 }
 
 /// The conversations that came to something, and the others.
@@ -86,11 +94,12 @@ impl Workspace {
         let older = older
             .iter()
             .filter(|talk| !archive.files.contains(&talk.id));
-        let played = self.play(id, Look::Whole, records).await?;
-        let (put_away, played) = played.into_iter().partition(|one| archive.holds(one));
+        let mut everybody = self.play(id, Look::Whole, records).await?;
+        // The order stays otherwise.
+        everybody.sort_by_cached_key(|one| archive.holds(one));
         Ok(AtWork {
-            played,
-            put_away,
+            shown: everybody.partition_point(|one| !archive.holds(one)),
+            everybody,
             older: older.count(),
             trashed: found.trash.len(),
             archived: archive.talks,

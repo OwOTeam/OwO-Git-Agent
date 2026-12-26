@@ -22,7 +22,7 @@ fn a_helper_ends_with_its_call() {
             },
             stays: &scene.stays,
             wants_permission: false,
-            is_marked_done: false,
+            mark: Mark::None,
             now: at(100),
         };
         spells(&seat).pop().unwrap()

@@ -24,15 +24,26 @@
 .actor__about { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .actor:hover { background: var(--p-hover); }
 .actor__top { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
-.actor > .actor__top { justify-content: space-between; }
-.actor__name { flex: 1 1 12rem; min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; color: var(--p-ink); font: inherit; font-size: 1rem; font-weight: 600; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+/* The label and the menu stay together. Where the name leaves them no room, they fill a line of their own */
+.actor__state { display: flex; flex: 1 1 auto; gap: var(--p-gap); align-items: center; justify-content: space-between; min-width: 0; max-width: 100%; }
+.actor__name { flex: 999 1 12rem; min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; color: var(--p-ink); font: inherit; font-size: 1rem; font-weight: 600; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
 .actor__name::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .actor__name:focus-visible { outline: 0; }
 .actor:has(.actor__name:focus-visible) { outline: 3px solid var(--p-accent); outline-offset: -3px; }
 .actor__doing { color: var(--p-ink); }
+/* The question, or what went wrong. All of it is in the details */
+.actor__why { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--p-ink); }
+.actor__why[data-full] { display: block; margin-top: 4px; font-size: var(--p-small); }
+/* A label that explains itself. It lies above the button that covers the line, and a click on it goes to that button */
+.tip, .tip-label { display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.tip { position: relative; }
+.actor .tip, .talk-node .tip { cursor: pointer; }
+/* In a narrow box, a long label takes a second line instead of leaving the box */
+:is(.tip, .tip-label, .actor-page .facts) :is(.tag, .badge) { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; }
+.tip__aloud { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hover-card.tip__words { min-width: 0; padding: 8px 12px; font-size: var(--p-small); font-weight: 400; line-height: 1.45; text-align: start; white-space: normal; overflow-wrap: anywhere; cursor: auto; }
 /* Above the button that covers the line */
 .actor .actor__more { position: relative; display: inline-flex; margin-block: -6px; margin-inline-end: -6px; }
-.actor-tiles > .actor > .actor__top { justify-content: space-between; }
 /* What is put away */
 .talk-archive { min-width: 0; }
 .talk-archive__inside { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); padding-block: var(--p-gap); }
@@ -49,6 +60,9 @@
 .actor-things > li { min-width: 0; }
 .actor-thing__line { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
 .actor-thing__line > svg { flex: none; align-self: start; margin-top: 4px; color: var(--p-muted); }
+/* A label has the baseline of what comes first in it. That is its picture, so it stood 2px above the words beside it. Now its words come first, and it looks the same */
+.actor-thing__line :is(.tag, .badge) { flex-direction: row-reverse; }
+.actor-thing__line :is(.tag, .badge) > svg { order: 1; }
 /* What a helper sent out stands below it, with a line that leads there */
 .actor-things .actor-things { margin: 6px 0 0 7px; padding-inline-start: 16px; border-inline-start: 1px solid var(--p-line); }
 .actor-thing { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 24px); min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }

@@ -35,8 +35,9 @@ pub struct Timeline {
 
 impl Workspace {
     pub(super) async fn read_timeline(&self, id: &str, lately: Lately) -> Result<Timeline> {
-        let played = self.lately_at_work(id, lately).await?.played;
-        let reaches = reaches(&played, &self.load_board(id)?);
+        let found = self.lately_at_work(id, lately).await?;
+        let played = found.shown();
+        let reaches = reaches(played, &self.load_board(id)?);
         let title = |row: &Row| {
             let mut all = played.iter().map(|one| &one.actor);
             let actor = all.find(|one| one.agent == row.who.agent && one.id == row.who.id);

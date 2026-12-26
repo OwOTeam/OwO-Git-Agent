@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { WorkActor } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { talkName } from '../../logic/cardWords';
@@ -8,7 +9,7 @@ import { BesideLine } from './Background';
 import { ClashLines } from './Bonds';
 import { Features } from './Features';
 import { MoreOf } from './MoreOf';
-import { Presence } from './Presence';
+import { describedBy, Presence, Reason } from './Presence';
 import './talks.css';
 
 interface Props {
@@ -34,15 +35,17 @@ function Tile({ actor, talks, menu, onOpen }: { actor: WorkActor; talks: Convers
   const { names } = useKit();
   const line = useActorLine();
   const about = talks.about(actor);
+  const id = useId();
   return (
     <li className="actor" onContextMenu={menu.has(actor) ? (event) => menu.show(event, actor) : undefined}>
-      <button type="button" className="actor__name" onClick={onOpen}>
+      <button type="button" className="actor__name" aria-describedby={describedBy(id)} onClick={onOpen}>
         {talkName(actor, t)}
       </button>
-      <span className="actor__top">
-        <Presence actor={actor} />
+      <span className="actor__state">
+        <Presence actor={actor} id={id} roomy />
         <MoreOf actor={actor} menu={menu} />
       </span>
+      <Reason actor={actor} id={id} />
       {about && <p className="actor__about">{about}</p>}
       {actor.doing && <span className="actor__doing">{t('talks.now', { what: actor.doing })}</span>}
       <ClashLines actor={actor} talks={talks} />

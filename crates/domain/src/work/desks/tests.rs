@@ -73,7 +73,7 @@ struct Scene {
     presence: Presence,
     stays: BTreeMap<String, Stay>,
     now: i64,
-    marked: bool,
+    mark: Mark,
     permission: bool,
     /// What sent it, if it is a helper.
     call: Option<Act>,
@@ -110,7 +110,7 @@ impl Scene {
             presence,
             stays: BTreeMap::new(),
             now: 3600,
-            marked: false,
+            mark: Mark::None,
             permission: false,
             call: None,
         }
@@ -127,7 +127,7 @@ impl Scene {
             presence: self.presence,
             stays: &self.stays,
             wants_permission: self.permission,
-            is_marked_done: self.marked,
+            mark: self.mark,
             now: at(self.now),
         })
     }
@@ -162,5 +162,7 @@ fn broke(why: Why, what: &str) -> (State, Doing) {
 }
 
 mod around;
+mod marks;
 mod now;
+mod outcome;
 mod table;

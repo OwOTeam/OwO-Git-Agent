@@ -259,7 +259,8 @@ async fn a_look_that_goes_on_says_the_same_as_a_fresh_start() {
     old.extend(shared.clone());
     it.claude("old", TITLE, &old);
     let view = both_say(&it, "the second build passed").await;
-    assert_eq!(state(&view, "old"), State::Done);
+    // Nothing is left but the mark in its title.
+    assert_eq!(state(&view, "old"), State::Halted);
 
     // It goes on in a second record.
     let mut new = shared.to_vec();

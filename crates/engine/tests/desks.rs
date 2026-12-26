@@ -184,7 +184,8 @@ async fn a_team_sits_around_the_one_that_leads() {
         last(&view, "lead"),
         (State::Working, Doing::Watches { count: 1 })
     );
-    assert_eq!(last(&view, "export"), (State::Done, Doing::Finished));
+    // It has said its words, but its title says that the work goes on.
+    assert_eq!(last(&view, "export"), (State::Halted, Doing::Unfinished));
     assert_eq!(at(&view, "export").branch.as_deref(), Some("export"));
     let edits = Doing::Edits {
         path: "page.rs".to_owned(),

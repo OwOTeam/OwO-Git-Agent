@@ -26,7 +26,7 @@ use serde::Serialize;
 
 use around::chosen;
 pub use seated::Followed;
-use seated::Seated;
+pub(super) use seated::Seated;
 pub(super) use seen::LastSeen;
 
 use super::Workspace;

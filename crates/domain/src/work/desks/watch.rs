@@ -36,10 +36,10 @@ pub fn watch(own: Vec<Spell>, others: &[&[Spell]]) -> Vec<Spell> {
         _ => made.push(spell),
     };
     for spell in own {
-        // A question, or steps that are left, can wait. What failed can not.
+        // A question, or something that is left, can wait. What failed can not.
         if !matches!(
             spell.doing,
-            Doing::Finished | Doing::Asked { .. } | Doing::Left { .. }
+            Doing::Finished | Doing::Asked { .. } | Doing::Left { .. } | Doing::Unfinished
         ) {
             add(spell);
             continue;

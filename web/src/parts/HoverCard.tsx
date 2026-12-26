@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { pageTop, showOnTop } from '../lib/windows';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCard } from './useCard';
 
-const MARGIN = 8;
 /** Milliseconds. Passing over it opens nothing, and there is time to reach the card. */
 const OPEN = 150;
 const CLOSE = 250;
@@ -26,30 +25,8 @@ export function HoverCard({ link, label, children }: { link: ReactNode; label: s
   };
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  useLayoutEffect(() => {
-    const box = card.current;
-    if (!open || !box) return;
-    // In the top layer, so a narrow column does not cut it off.
-    showOnTop(box);
-    const { left, top, bottom } = area.current!.getBoundingClientRect();
-    const below = bottom + MARGIN + box.offsetHeight + MARGIN <= innerHeight;
-    box.style.left = `${Math.max(MARGIN, Math.min(left, innerWidth - box.offsetWidth - MARGIN))}px`;
-    box.style.top = `${Math.max(pageTop() + MARGIN, below ? bottom + MARGIN : top - MARGIN - box.offsetHeight)}px`;
-    const close = (event: Event) => {
-      const target = event.target;
-      // Text that runs through scrolls, too, and nobody moved anything.
-      if (target instanceof HTMLElement && target.dataset.marquee !== undefined) return;
-      if (event.type === 'resize' || !(target instanceof Node) || !area.current?.contains(target)) setOpen(false);
-    };
-    addEventListener('pointerdown', close, true);
-    addEventListener('scroll', close, true);
-    addEventListener('resize', close);
-    return () => {
-      removeEventListener('pointerdown', close, true);
-      removeEventListener('scroll', close, true);
-      removeEventListener('resize', close);
-    };
-  }, [open]);
+  const shut = useCallback(() => setOpen(false), []);
+  useCard(open, area, card, shut);
 
   const onKeys = (event: KeyboardEvent) => {
     if (!open || event.key !== 'Escape') return;

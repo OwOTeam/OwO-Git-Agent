@@ -10,9 +10,9 @@ export type DeskState = 'working' | 'in_line' | 'your_turn' | 'done' | 'halted' 
 /** Why something failed, as far as the records say so. */
 export type DeskWhy = 'limit' | 'login' | 'space' | 'service' | 'unknown';
 
-/** Empty texts mean that the agent said nothing about it. */
+/** Empty texts mean that the agent said nothing about it. `unfinished`: only a mark in its title, such as `[WIP]`, says that the work goes on. */
 export type DeskDoing =
-  | { kind: 'thinks' | 'reads' | 'looks_up' | 'plans' | 'shows_plan' | 'wants_permission' | 'cut_off' | 'finished' | 'stopped' }
+  | { kind: 'thinks' | 'reads' | 'looks_up' | 'plans' | 'shows_plan' | 'wants_permission' | 'cut_off' | 'finished' | 'unfinished' | 'stopped' }
   /** It asked in its own terminal. Whether the user has answered is not known. */
   | { kind: 'asked_you'; about: DeskDoing }
   | { kind: 'edits'; path: string }

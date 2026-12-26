@@ -1,4 +1,5 @@
 import { MessageSquare, TriangleAlert } from 'lucide-react';
+import { useId } from 'react';
 import type { WorkActor, WorkBond } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isSame, type ActorId } from '../../lib/actors';
@@ -89,6 +90,7 @@ interface Props {
 export function BondWindow({ bond, state, talks, onOpen, onClose }: Props) {
   const { t } = useI18n();
   const { Window, names } = useKit();
+  const list = useId();
   const ends = bond.between.flatMap((end) => talks.actors.filter((actor) => isSame(actor, end)));
   return (
     <Window title={t('talks.bond')} onClose={onClose}>
@@ -96,7 +98,13 @@ export function BondWindow({ bond, state, talks, onOpen, onClose }: Props) {
         {bond.clash && <ClashTag />}
         <Things>
           {ends.map((actor) => (
-            <Thing key={`${actor.agent} ${actor.id}`} icon={MessageSquare} onOpen={() => onOpen(actor)} note={<Presence actor={actor} />}>
+            <Thing
+              key={`${actor.agent} ${actor.id}`}
+              icon={MessageSquare}
+              onOpen={() => onOpen(actor)}
+              describedBy={`${list}${actor.id}`}
+              note={<Presence actor={actor} id={`${list}${actor.id}`} />}
+            >
               {talkName(actor, t)}
             </Thing>
           ))}
