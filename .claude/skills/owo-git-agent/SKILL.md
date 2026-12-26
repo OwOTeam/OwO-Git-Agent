@@ -58,7 +58,7 @@ description: >-
 - **花钱的事写清楚**：云端模型每次都记用量和费用。查不到的写“未知”，不写 0。
 - **显示不了就说原因**：写出大小、类型或怎么处理，不留空白，也不反复刷新。
 - **看板的标记只用英文**，例如 `[WIP]`、`[done]`、`[TODO]`，和对话标题的写法一致。
-- **三个系统、三种语言、两套界面**都要能用。只有一处能用的，算没做完。
+- **三个系统、三种语言、两套界面**都要能用。只有一处能用的，算没做完。安装包先只有 Windows 和 Linux 的，macOS 只保证能编译。
 
 ## 测试
 
@@ -69,7 +69,7 @@ description: >-
 | 写的过程中 | 只做静态检查，攒几处一起跑：`cargo check --workspace --tests`、`npm --prefix web run typecheck`、`scripts/check_*.py` |
 | 一批改动全部做完 | `scripts/check.sh --quick` 一次。没过的先全部读完、一起改好，再只跑那几项：`cargo test -p owo-git-engine --test <名字>`、`npm --prefix web run e2e -- e2e/<文件>.spec.ts --project glass` |
 | 合并到 main 前 | `scripts/check.sh` 一次，跑完再改了代码就重跑受影响的部分 |
-| 推送后 | 远程 CI，只为 Windows、macOS 和干净的环境 |
+| 推送后 | 远程 CI，只为 Windows 和干净的环境；macOS 手动才跑 |
 
 改过界面就截图自己看：两套、深浅各一次，宽度取 320、860、1360。
 

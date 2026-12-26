@@ -93,12 +93,13 @@
 - 标题栏写着版本和构建号，例如 `v1.0.0 (build 202612260030)`：版本号相同时，看它就知道装的是哪一次。“设置 → 关于”和 `owo-git-agent --version` 还写出代号和是哪个提交。
 - “设置 → 关于”里可以给本程序加星：登录了 GitHub 点一下就行，没登录会带你去仓库页面。用过一阵后会问一次；登录后查到加过星的不问，也可以选“不再提示”。
 - 从 GitHub 下载的是社区版（Community），每次打开时会提示只能用于个人学习和研究、不可商用。
-- 每天自动检查一次新版本，告诉你更新了什么；打开“自动更新”后不再询问，等没人在用时自己装好。更新后第一次打开会说明多了什么。只安装有作者签名的版本，启动不了就换回原来的。macOS 上只提醒。
+- 每天自动检查一次新版本，告诉你更新了什么；打开“自动更新”后不再询问，等没人在用时自己装好。更新后第一次打开会说明多了什么。只安装有作者签名的版本，启动不了就换回原来的。
 - 数据留在这台电脑上；你选用云端模型时，才会把相关内容发给它。没有统计和跟踪。源代码公开；社区版只能用于个人学习和研究，不可商用。
 
 ### 还没有验证的
 
-- 在 Linux 上开发和日常使用。Windows 11 上实际试过安装、打开、签名密钥和任务栏，其他功能只有自动测试；macOS 上只有自动测试装过、启动过。两个系统上都没有系统认可的签名。
+- 安装包有 Windows 和 Linux 的，macOS 以后再提供。
+- 在 Linux 上开发和日常使用。Windows 11 上实际试过安装、打开、签名密钥和任务栏，其他功能只有自动测试。Windows 上没有系统认可的签名，第一次打开时会提醒来源不明。
 - Claude、OpenAI、DeepSeek 等云端模型只用模拟的服务器测试过，ChatGPT 用真实账号登录成功过，还没有核对过提问和额度；“问 AI”用本地模型实际试过。Claude Code 还没有用真实账号跑过完整的任务。
 - 新建、合并和发布等会改动 GitHub 的操作，只用模拟的 GitHub 测试过。
 - 完整的限制见[设计文档](https://github.com/OwOTeam/OwO-Git-Agent/blob/main/docs/DESIGN.md)第 9 节。
@@ -119,4 +120,4 @@
 - **A queue** for heavy commands, so that several agents do not build at the same time.
 - Your data stays on your computer. Only if you choose a cloud model does it get what the question needs. No tracking. The source code is public; the Community edition is for personal study and research, not for commercial use.
 
-Used every day on Linux. On Windows 11, a person has tried installing, opening, signing keys and the taskbar; everything else there, and all of macOS, is only covered by automatic tests. The program is not signed for these systems, so they warn you at the first start.
+There are packages for Windows and Linux; macOS will follow later. Used every day on Linux. On Windows 11, a person has tried installing, opening, signing keys and the taskbar; everything else there is only covered by automatic tests. The program is not signed for Windows, so it warns you at the first start.

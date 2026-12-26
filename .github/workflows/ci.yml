@@ -1,10 +1,12 @@
 # Every push and pull request: all checks on Linux, and the tests, the build
-# and the installation on Windows and macOS.
+# and the installation on Windows. macOS only runs when somebody asks for it,
+# because there are no packages for it yet.
 #
-# One run takes six computers for up to twenty minutes. So collect the work of
+# One run takes seven computers for up to twenty-five minutes. So collect the work of
 # all conversations, run `scripts/check.sh` here, and push once. To repair one
 # system, run only that one:
 #   gh workflow run ci.yml --ref <branch> -f only=windows-2025
+#   gh workflow run ci.yml --ref <branch> -f only=macos-15
 name: CI
 on:
   push:
@@ -16,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: One system, for repairing it
+        description: One system, for repairing it. All means Linux and Windows
         type: choice
         options: [all, linux, windows-2025, macos-15]
         default: all
@@ -84,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((inputs.only || 'all') == 'all' && '["windows-2025", "macos-15"]' || format('["{0}"]', inputs.only)) }}
+        os: ${{ fromJSON((inputs.only || 'all') == 'all' && '["windows-2025"]' || format('["{0}"]', inputs.only)) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

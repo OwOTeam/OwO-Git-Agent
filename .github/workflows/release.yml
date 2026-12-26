@@ -1,5 +1,5 @@
-# A tag such as v0.2.0 builds the program for all systems and prepares a draft
-# release with checksums. The owner signs it with `scripts/sign_release.sh`, reads
+# A tag such as v0.2.0 builds the program for Linux and Windows and prepares a
+# draft release with checksums. The owner signs it with `scripts/sign_release.sh`, reads
 # it and publishes it. Without the signature no installed program updates to it.
 name: Release
 on:
@@ -46,8 +46,9 @@ jobs:
           # The older image keeps the program usable on older Linux systems.
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
           - { os: windows-2025, target: x86_64-pc-windows-msvc }
-          - { os: macos-15, target: aarch64-apple-darwin }
-          - { os: macos-15, target: x86_64-apple-darwin }
+          # Not for macOS yet: nobody has tried it there, and without a paid
+          # signature the system stops it. The rest is ready for these two:
+          # { os: macos-15, target: aarch64-apple-darwin }, { os: macos-15, target: x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: { run: { shell: bash } }
