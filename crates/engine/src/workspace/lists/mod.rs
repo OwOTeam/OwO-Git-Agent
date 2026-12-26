@@ -188,7 +188,7 @@ impl Workspace {
                 (Some(undo), written)
             }
         };
-        let Written { found, moved } = written;
+        let Written { found, moved, all } = written;
         let merged = same.into_iter().map(|(task, one)| {
             let id = moved.get(&one.id).unwrap_or(&one.id).clone();
             (task, Finding { id, ..one.clone() })
@@ -206,6 +206,7 @@ impl Workspace {
             for (task, finding) in settled {
                 board.settle(&task, finding, branch.as_deref(), &now());
             }
+            board.follow_lines(&all);
             Ok(())
         });
         let saved = match (saved, undo) {

@@ -139,6 +139,18 @@ fn letters(text: &str) -> String {
 }
 
 impl Board {
+    /// This program has written a list, and every card has the id of its line
+    /// there. Without the new places, lines with the same words would change
+    /// their cards at the next scan, which goes by their order.
+    pub fn follow_lines(&mut self, findings: &[Finding]) {
+        for card in &mut self.cards {
+            if let Some(line) = findings.iter().find(|one| one.id == card.id) {
+                card.file.clone_from(&line.file);
+                card.more.seen.clone_from(&line.seen);
+            }
+        }
+    }
+
     /// A task stands in a file now. Its card there takes over what the user
     /// decided, and the one it had before goes.
     pub fn settle(&mut self, task: &Task, finding: Finding, branch: Option<&str>, now: &str) {

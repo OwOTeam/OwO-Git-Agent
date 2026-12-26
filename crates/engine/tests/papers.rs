@@ -251,7 +251,7 @@ async fn only_a_box_can_be_ticked() {
 
 #[tokio::test]
 async fn who_can_read_it_depends_on_the_remote() {
-    let it = fixture(&[]).await;
+    let it = fixture(&[("TODO.md", LIST)]).await;
     let readers = || it.workspace.readers(&it.id);
     assert_eq!(readers().await.unwrap(), Reach::Local);
     it.repo.with_remote();

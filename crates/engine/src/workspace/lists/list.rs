@@ -29,6 +29,8 @@ pub(super) struct Written {
     pub(super) found: Vec<Finding>,
     /// Lines with the same words as a new one can get another id.
     pub(super) moved: BTreeMap<String, String>,
+    /// Everything that the list says now.
+    pub(super) all: Vec<Finding>,
 }
 
 /// The lines that were just written, to take them out again.
@@ -126,6 +128,7 @@ impl List {
         Some(Written {
             found: written(&findings, &new.tasks)?,
             moved: moved(&self.findings, &findings, new),
+            all: findings,
         })
     }
 }
