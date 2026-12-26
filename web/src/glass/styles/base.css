@@ -81,8 +81,8 @@ input:is([type=checkbox],[type=radio]):not(.switch){appearance:none;display:grid
 .km{position:absolute;left:var(--s3);top:var(--s3);display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r1);background:color-mix(in srgb,var(--k) 12%,transparent);color:var(--k)} .km .i{width:1.125rem;height:1.125rem;stroke-width:2} [data-kind=miss]>.km{background:none;border:1.5px dashed var(--strong);color:var(--ink)}
 [data-kind]>strong{color:var(--k);font-size:var(--f2)}
 
-/* 关闭动效。伪元素要单独列出，写在 :is() 里不起作用 */
-[data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
+/* 关闭动效。伪元素要单独列出，写在 :is() 里不起作用。只把时长写短，仍会画出开头那一帧（整页空白一下），所以延迟是负的：一开始就已经放完 */
+[data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after{animation-duration:.01ms!important;animation-delay:-1ms!important;animation-iteration-count:1!important;transition:none!important}
 [data-glass=off] *,[data-glass=off] *::before,[data-glass=off] *::after{backdrop-filter:none!important}
 /* 高对比度主题会去掉底色，要有边框才看得出按钮和面板的边界 */
 @media (forced-colors:active){.btn,.icon-btn,.seg,.tag,.card,.menu,.glass{border:1px solid ButtonBorder} .btn.primary{border-width:2px} /* 底色和渐变会被去掉：圆点和横线改用系统颜色，下拉框换回系统的箭头，只靠底色的状态加外框 */ input:is([type=radio]:checked,[type=checkbox]:not(.switch):indeterminate)::before{background:CanvasText} select{appearance:auto;padding-right:var(--s2)!important;background-image:none!important} :is(.btn,.icon-btn)[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px} [aria-invalid=true]{border-width:3px} .menu button:is(:hover,:focus-visible){outline:2px solid Highlight;outline-offset:-3px} .seg :is([aria-pressed=true],[aria-selected=true]),[aria-current]{outline:2px solid;outline-offset:-3px} [data-kind]:not([data-kind=miss]),.km{border:1px solid} [data-kind=miss]>.km{border-style:dashed}}
