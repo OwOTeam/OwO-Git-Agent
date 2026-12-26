@@ -3,6 +3,7 @@ import { later } from '../lib/later';
 import { useResource } from '../lib/useResource';
 
 export const REPOSITORY = 'https://github.com/OwOTeam/OwO-Git-Agent';
+export const DONATE = 'https://buymeacoffee.com/hanskijay';
 
 /** What the developer shows on their own page on GitHub. Only that belongs here. */
 export const DEVELOPER = {

@@ -168,6 +168,7 @@
 | FR-140 | 模型和档位分三层：这一次、项目、全局，近的优先，并写明用的是哪一层；用不了时停下来说明，不换成别的 | `domain/agent_model.rs` 的 `decide` 和 `was_replaced`、`agents/claude/turn.rs`、`agents/codex/reading.rs`、`lib/agentModels.ts`、`lib/newest.ts`、`store/more.rs` | `tests/agent_models.rs`、`tests/older_files.rs`、`agentModels.test`、`agent-models.spec` |
 | FR-141 | 写明 Claude Code 的套餐；套餐以外的 credits 写还剩多少或已用多少，用完会怎样；用 credits 付的按 API 价格计费 | `domain/plan.rs`、`agents/codex/limits.rs`、`agents/*/count.rs`、`logic/plans.tsx`、`features/usage/Plans.tsx` | `plan.rs`、`limits.rs`、`count.rs`、`tests/usage_agents.rs`、`agent-models.spec` |
 | FR-148 | 别人只改了文件里那一行的标记，还是原来那张卡片：标签、重要程度、指定的对话、AI 建议和手动排的位置都在；Codex 的对话改了名，下次读取就看得到。只写进用户看到的那一行，说不准就不写。把状态写进标题和文件还没做 | `domain/board/same.rs`、`domain/board/lines.rs`、`domain/board/numbering.rs`、`domain/board/away.rs`、`domain/board/title.rs`、`talks/codex.rs` | `same.rs`、`away.rs`、`finished.rs`、`lines/tests.rs`、`tests/same_cards.rs`、`tests/two_windows.rs`、`tests/board_files.rs` |
+| FR-162 | 给本程序加星：“关于”页一个按钮，登录后点一下就行；没登录时请用户去 GitHub 加星，并给出捐赠链接；用过一阵后自己问一次 | `github/star.rs`、`workspace/github.rs`、`logic/star.ts`、`lib/deeds.ts`、`features/about/Star.tsx` | `star.rs`（模拟 GitHub）、`deeds.test`、`star.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -875,11 +876,16 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.48 “关于”页（FR-81）
 
-- 在设置的最后一栏。全部内容随程序分发，打开时不联网；头像也是打包进来的图片。
+- 在设置的最后一栏。全部内容随程序分发，打开时不联网；头像也是打包进来的图片。唯一的例外：登录了 GitHub 时，打开这一页会问一次有没有给本程序加过星。
 - 开发者一栏只写其 GitHub 公开主页上有的内容（`logic/about.ts` 的 `DEVELOPER`）。那里改了，这里要手动跟着改。
 - 第三方组件的清单由 `scripts/third_party.py` 从 `Cargo.lock` 和两份 `package-lock.json` 生成，包括名称、版本、许可和仓库地址，不含只用于测试的。`check.sh` 会比对，升级依赖后忘了重新生成就不通过。技术栈里的版本也从这份清单读取。
 - 许可证全文直接读仓库根目录的 `LICENSE`，只有一份。
 - 版权声明的原文仍在 `THIRD_PARTY.md`，清单不能代替它。
+- **加星**（FR-162）：
+  - 加星在 GitHub 上人人看得见，所以只由用户点击触发，智能体和“问 AI”没有这个工具。接口里不能写别的仓库，只能是本程序自己的。
+  - 登录后点一下就加，再点一次取消。没有登录、登录失效，或者令牌没有权限时（GitHub 对没有权限的令牌回答 404），打开一个窗口：去 GitHub 加星的链接、捐赠链接，以及登录后能一键加星。
+  - **自己问一次**（`StarPrompt`）：成功做过 50 件事以后问一次。已经加过星的不问，没有登录的无法知道，所以有“已经加过了”。选了它、“不再提示”、去了 GitHub 或加了星，以后都不再问；只是关掉的，再做 500 件事后问第二次。不盖在别的弹窗上，用户正在打字时也等着；首次引导开着时不问。
+  - 次数和回答记在窗口自己的存储里（`lib/deeds.ts`），不发送，也不写进设置文件：旧版本遇到不认识的设置会读不了整个文件。代价是窗口和浏览器各问一次。
 
 ### 5.49 给使用者的通用技能包（FR-82）
 

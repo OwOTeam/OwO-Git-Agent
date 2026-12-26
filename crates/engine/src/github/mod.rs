@@ -15,6 +15,7 @@ mod ruleset_body;
 mod ruleset_change;
 mod rulesets;
 mod standing;
+mod star;
 mod tag_rules;
 
 use std::time::Duration;

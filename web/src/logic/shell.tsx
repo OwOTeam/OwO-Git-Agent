@@ -9,6 +9,7 @@ import { inTurn } from '../lib/inTurn';
 import { changed, type Change } from '../lib/newest';
 import { oneByOne } from '../lib/oneByOne';
 import { announceUsage } from '../lib/changed';
+import { countDeed } from '../lib/deeds';
 import { tellOutside } from '../lib/desktop';
 import type { Consent } from './consent';
 
@@ -354,6 +355,7 @@ export function useAction() {
       setBusy(name);
       try {
         await action();
+        countDeed();
         // It worked now, so nobody should read that it did not.
         const failure = failures.current.get(name);
         if (failure !== undefined) dismiss(failure);

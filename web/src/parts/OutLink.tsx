@@ -1,4 +1,4 @@
-import { ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ExternalLink, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { GitHubMark } from './GitHubMark';
 import { useKit } from './kit';
@@ -9,6 +9,16 @@ export function OutLink({ href, icon: Icon = ArrowUpRight, children }: { href: s
     <a className="out-link" href={href} target="_blank" rel="noreferrer">
       <span>{children}</span>
       <Icon size={14} aria-hidden />
+    </a>
+  );
+}
+
+/** The first thing to do in a window, when it is done on another page. */
+export function LinkButton({ href, icon: Icon = ExternalLink, onOpen, children }: { href: string; icon?: LucideIcon; onOpen?: () => void; children: ReactNode }) {
+  return (
+    <a className="link-button" href={href} target="_blank" rel="noreferrer" onClick={onOpen}>
+      <Icon size={16} aria-hidden />
+      <span>{children}</span>
     </a>
   );
 }

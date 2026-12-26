@@ -225,6 +225,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const published = await api.call('post', '/projects/{id}/github', { id: added.data[1].repo.id }, place);
   expect(published.data).toMatchObject({ pushed: false, url: 'https://github.com/ann/spare' });
   await api.call('get', '/github/owners');
+  await api.call('put', '/github/star');
+  expect((await api.call('get', '/github/star')).data).toEqual({ starred: true });
+  await api.call('delete', '/github/star');
   outside.standings['ann/shop'] = { isPrivate: false, owner: { __typename: 'User', login: 'ann' } };
   const standings = await api.call('get', '/projects/standings');
   expect(standings.data).toEqual([{ id, owner: 'ann', name: 'shop', private: false, relation: 'own', fork_of: null }]);

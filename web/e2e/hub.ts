@@ -32,6 +32,9 @@ export class Hub {
   /** What is different about the repository. */
   details: Record<string, unknown> = {};
   readonly rules = new HubRules();
+  /** For this program. A token without the right hears that there is nothing. */
+  starred = false;
+  mayStar = true;
 
   answer(call: string, body: string, url: string): Reply | undefined {
     this.calls.push(`${call} ${body.length < 2000 ? body : ''}`);
@@ -40,6 +43,10 @@ export class Hub {
       return {
         body: `${TIME.replace('Z', '.0000000Z')} ##[group]Run npm test\n${'a line of the log\n'.repeat(60)}\u001b[31mexpected 1, received 2\u001b[0m\n##[error]Process completed with exit code 1.\n`,
       };
+    }
+    if (address === '/user/starred/OwOTeam/OwO-Git-Agent') {
+      if (method !== 'GET' && this.mayStar) this.starred = method === 'PUT';
+      return { status: method === 'GET' ? (this.starred ? 204 : 404) : this.mayStar ? 204 : 404 };
     }
     if (address.startsWith('/user/orgs')) return { body: [{ login: 'club' }] };
     if (call === 'POST /user/repos') {

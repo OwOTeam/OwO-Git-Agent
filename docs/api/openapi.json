@@ -5280,6 +5280,64 @@
     }
    }
   },
+  "/github/star": {
+   "get": {
+    "summary": "Whether the user has given this program a star",
+    "operationId": "getGithubStar",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "starred"
+         ],
+         "properties": {
+          "starred": {
+           "type": [
+            "boolean",
+            "null"
+           ],
+           "description": "`null` without a sign-in. Then nobody is asked."
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Give this program a star",
+    "operationId": "putGithubStar",
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Take the star back",
+    "operationId": "deleteGithubStar",
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/skills": {
    "get": {
     "summary": "Skills of the agents on this computer, for all projects or one",

@@ -3,6 +3,7 @@ import type { Before, Screening } from '../api/secrets';
 import type { Submodule } from '../api/submodules';
 import type { TreeStart } from '../api/trees';
 import type { CardSource, Project } from '../api/types';
+import type { StarProblem } from './star';
 
 /** A window for something that is not needed all the time. */
 export type Tool =
@@ -49,6 +50,8 @@ export type Tool =
   | { kind: 'queue' }
   /** Which agents outside of the program use it. For all projects. */
   | { kind: 'visits' }
+  /** Asks for a star for this program. `byItself` if nobody has clicked for it. */
+  | { kind: 'star'; problem: StarProblem | null; byItself: boolean }
   /** One of them wants a Git command, and somebody has to decide. */
   | { kind: 'request'; id: string };
 

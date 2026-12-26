@@ -4,6 +4,7 @@ import { FULL_VERSION, NAME } from '../../lib/version';
 import { DEVELOPER, REPOSITORY, useAbout, type Component } from '../../logic/about';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
+import { Star } from './Star';
 import portrait from './developer.jpg';
 import './about.css';
 
@@ -24,6 +25,7 @@ export function About() {
           </div>
         </div>
         <p>{t('about.intro')}</p>
+        <Star />
         <Facts>
           <Fact label={t('about.repository')}>
             <OutLink href={REPOSITORY}>{short}</OutLink>

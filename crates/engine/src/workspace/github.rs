@@ -10,9 +10,10 @@ use tokio::task::AbortHandle;
 use super::{PARALLEL_CHECKS, Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
-use crate::github::{API, Account, AccountKey, Gh, GitHub, LoginCode, Standing, Verdict};
+use crate::github::{API, Account, AccountKey, Gh, GitHub, LoginCode, Place, Standing, Verdict};
 use crate::gpg::Gpg;
 use crate::store::Home;
+use crate::update::REPOSITORY;
 
 /// Name of the token in the keyring.
 const TOKEN: &str = "github";
@@ -75,6 +76,12 @@ pub struct ProjectStanding {
     pub id: String,
     #[serde(flatten)]
     pub standing: Standing,
+}
+
+/// Where this program lives on GitHub.
+fn own_place() -> Place {
+    let (owner, name) = REPOSITORY.split_once('/').unwrap_or_default();
+    (owner.to_owned(), name.to_owned())
 }
 
 impl Access {
@@ -248,6 +255,23 @@ impl Workspace {
         let public_key = gpg.public_key(fingerprint).await?;
         client.add_key("OwO! Git Agent", &public_key).await?;
         client.keys().await
+    }
+
+    /// Whether the user has given this program a star. `None` without a
+    /// sign-in, and then nobody is asked.
+    pub async fn star(&self) -> Result<Option<bool>> {
+        match self.github_client().await {
+            Ok(client) => client.has_star(&own_place()).await.map(Some),
+            Err(error) if error.code == "github_signed_out" => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Everybody can see on GitHub who has given a star, so only a click of the
+    /// user leads here.
+    pub async fn set_star(&self, on: bool) -> Result<()> {
+        let client = self.github_client().await?;
+        client.set_star(&own_place(), on).await
     }
 
     /// Public or private, and whose, for every project that is on GitHub.

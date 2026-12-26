@@ -2,6 +2,7 @@ import { useI18n } from '../../i18n';
 import { useTools } from '../../logic/tools';
 import { useFamily } from '../../logic/trees';
 import { useKit } from '../../parts/kit';
+import { StarWindow } from '../about/Star';
 import { TalkConsent } from '../board/TalkSources';
 import { ModelWindow } from '../chats/ModelPicker';
 import { IgnoreFile } from '../ignore/IgnoreFile';
@@ -40,6 +41,7 @@ export function Tools() {
   if (tool.kind === 'consent') return <TalkConsent onClose={close} />;
   if (tool.kind === 'queue') return <QueueWindow onClose={close} />;
   if (tool.kind === 'visits') return <VisitsWindow onClose={close} />;
+  if (tool.kind === 'star') return <StarWindow problem={tool.problem} byItself={tool.byItself} />;
   if (tool.kind === 'request') return <RequestWindow key={tool.id} id={tool.id} onClose={close} />;
   const { project } = tool;
   switch (tool.kind) {

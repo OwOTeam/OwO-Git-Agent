@@ -25,6 +25,7 @@ import { ShellProvider, useShell } from './shell';
 import { TransfersProvider } from './transfers';
 import { RequestOffer, RequestsProvider } from './requests';
 import { PackOffer } from './skillPack';
+import { StarPrompt } from './star';
 import { TakeoverProvider } from './takeover';
 import { ToolsProvider, useTools } from './tools';
 import { FamilyProvider } from './trees';
@@ -194,6 +195,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                           {desktop && <DesktopLink workspace={workspace} />}
                           <PackOffer project={project} />
                           <RequestOffer />
+                          <StarPrompt />
                           <OpenFileProvider value={workspace.openFile}>
                             <LargeViewProvider>
                               <TakeoverProvider>

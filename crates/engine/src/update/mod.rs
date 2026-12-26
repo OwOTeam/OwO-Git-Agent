@@ -20,7 +20,8 @@ use crate::error::{EngineError, Result};
 use crate::github::API;
 use crate::store::Home;
 
-const REPOSITORY: &str = "OwOTeam/OwO-Git-Agent";
+/// Of this program.
+pub const REPOSITORY: &str = "OwOTeam/OwO-Git-Agent";
 /// The other half is with the owner of the project, and not at GitHub.
 const KEY: &str = include_str!("release.pub");
 

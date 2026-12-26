@@ -1,8 +1,9 @@
-import { BadgeCheck, Check, Copy, ExternalLink, KeyRound, LogIn, TriangleAlert } from 'lucide-react';
+import { BadgeCheck, Check, Copy, KeyRound, LogIn, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { usePublicKey, useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
+import { LinkButton } from '../parts/OutLink';
 import { KeySteps, MissingTool, TokenSteps } from './GitHubSetup';
 
 /** One key, two switches and one account: everything for a green label. */
@@ -192,9 +193,7 @@ export function Account({ state }: { state: State }) {
           <p>{t('github.enter_code')}</p>
           <p className="login-code">{login.code}</p>
           <div className={names.row}>
-            <a className="link-button" href={login.url} target="_blank" rel="noreferrer">
-              <ExternalLink size={16} aria-hidden /> {t('github.open_page')}
-            </a>
+            <LinkButton href={login.url}>{t('github.open_page')}</LinkButton>
             <Button kind="quiet" busy={busy === 'cancel'} onClick={state.cancelSignIn}>
               {t('common.cancel')}
             </Button>
