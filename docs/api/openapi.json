@@ -20319,7 +20319,8 @@
      "groups",
      "others",
      "bare",
-     "cut"
+     "cut",
+     "left_out"
     ],
     "properties": {
      "groups": {
@@ -20366,7 +20367,12 @@
      },
      "cut": {
       "type": "boolean",
-      "description": "There are more manifests than are read"
+      "description": "There are more manifests than are read, or finding them took too long"
+     },
+     "left_out": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Groups that are not in here because there are more than 200. The ones in the outer folders are kept"
      }
     }
    },
@@ -20502,7 +20508,7 @@
      },
      "probable": {
       "type": "boolean",
-      "description": "The lock file does not have what the project asks for in the same words, so this is only the most likely entry"
+      "description": "The lock file does not have what the project asks for, so this is only the most likely entry"
      },
      "pinned": {
       "type": "boolean",
