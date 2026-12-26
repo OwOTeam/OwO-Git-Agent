@@ -3,7 +3,7 @@ import { api, toApiError } from '../api/client';
 import type { Loss } from '../api/submodules';
 import type { AgentModel, Card, IgnoredFiles, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
-import { inherited } from '../lib/agentModels';
+import { inherited, lacksName } from '../lib/agentModels';
 import { announce, announceUsage } from '../lib/changed';
 import { useKept } from '../lib/kept';
 import { sameContent, useResource } from '../lib/useResource';
@@ -15,7 +15,7 @@ import { useAction, useShell } from './shell';
 export const isActive = (state: TaskState) => state === 'working' || state === 'asking';
 export const isClosed = (state: TaskState) => state === 'accepted' || state === 'discarded';
 
-type Choice = Omit<NewTask, 'text' | 'check' | 'card' | 'model'>;
+type Choice = Omit<NewTask, 'text' | 'check' | 'card' | 'model' | 'seen_model'>;
 
 /**
  * What was chosen last in a project. Pushing, and an agent that asks for
@@ -32,7 +32,7 @@ const remembered = (project: Project, agent: Choice['agent']): Choice => {
 
 /** The tasks of a project, and the one that is shown. */
 export function useTasks(project: Project) {
-  const { changeProject, permit, settings } = useShell();
+  const { changeProject, permit, settings, reloadSettings, reloadProjects } = useShell();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/tasks`;
   const list = useResource(base, () => api.get<TaskSummary[]>(base), 3000, sameContent);
@@ -68,11 +68,26 @@ export function useTasks(project: Project) {
   useHandover(project.id, take);
   /** The check is switched on, and nobody has said which. A plan is not checked. */
   const lacksCheck = checks && choice.permission !== 'plan' && !check.command.trim();
+  const lacksModel = lacksName(model);
+  /** The model without a choice for this task. */
+  const nextModel = inherited(choice.agent, project.agent_models, settings.agent_models);
   const begin = () =>
     run('begin', async () => {
-      if (lacksCheck) return;
+      if (lacksCheck || lacksModel) return;
       const wanted = checks && check.command.trim() ? check : null;
-      const task = await permit(project, () => api.post<Task>(base, { ...choice, model, text, check: wanted, card: draft.card?.id ?? null }));
+      const wish: NewTask = {
+        ...choice,
+        model,
+        seen_model: model ? null : nextModel.model,
+        text,
+        check: wanted,
+        card: draft.card?.id ?? null,
+      };
+      const task = await permit(project, () => api.post<Task>(base, wish)).catch(async (error) => {
+        // Another window has decided something else. It is shown before anybody starts again.
+        if (toApiError(error).code === 'agent_model_changed') await Promise.all([reloadSettings(), reloadProjects()]);
+        throw error;
+      });
       if (!task) return;
       // From here on it exists. What follows can fail, but nobody should have a
       // reason to start it a second time.
@@ -120,8 +135,8 @@ export function useTasks(project: Project) {
     change,
     model,
     setModel,
-    /** The model without a choice for this task. */
-    nextModel: inherited(choice.agent, project.agent_models, settings.agent_models),
+    nextModel,
+    lacksModel,
     checks,
     setChecks,
     check,
@@ -153,7 +168,7 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   const active = state !== undefined && isActive(state);
   useEffect(() => setPace(active || state === undefined ? 1000 : 5000), [active, state]);
   const [words, setWords] = useKept(`words:${id}`, '');
-  /** Another model for what is said next. */
+  /** Another model for what is said next. Null goes on with the one so far. */
   const [model, setModel] = useState<AgentModel | null>(null);
   const check = useSecretCheck();
 
@@ -322,6 +337,7 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
     setModel,
     say: () =>
       act('say', async () => {
+        if (lacksName(model)) return;
         if (model) await api.put<Task>(`${base}/model`, model);
         if (!(await permit(project, () => api.post<Task>(`${base}/say`, { text: words })))) return;
         setWords('');

@@ -16050,7 +16050,7 @@
   "/agents/{agent}/models": {
    "get": {
     "summary": "Which models an agent offers, and what it takes by itself",
-    "description": "Starts the agent for a moment, but no model hears of it. The answer is remembered for ten minutes",
+    "description": "Starts the agent for a moment, but no model hears of it. The answer is remembered for ten minutes, a failure is not. For a project that does not allow agents: `agent_consent_needed`",
     "operationId": "getAgentsAgentModels",
     "parameters": [
      {
@@ -16322,7 +16322,7 @@
      },
      "agent_models": {
       "$ref": "#/components/schemas/AgentModels",
-      "description": "Models for tasks in this project"
+      "description": "Models for tasks here. Missing if the settings decide"
      }
     }
    },
@@ -17668,8 +17668,7 @@
      "offer_skill_pack",
      "online_pictures",
      "notify_leaks",
-     "check_history",
-     "agent_models"
+     "check_history"
     ],
     "properties": {
      "interface": {
@@ -17817,7 +17816,7 @@
      },
      "agent_models": {
       "$ref": "#/components/schemas/AgentModels",
-      "description": "Models for tasks, where a project does not say anything else"
+      "description": "Models for tasks, where a project does not say anything else. Missing if nothing is set"
      }
     }
    },
@@ -22691,6 +22690,17 @@
        }
       ],
       "description": "Only for this task. Null: the project decides, then the settings, then the agent"
+     },
+     "seen_model": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AgentModel"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What was on screen as decided by the project, the settings or the agent, if `model` is null. If something else counts by now, the task does not begin: `agent_model_changed`"
      },
      "text": {
       "type": "string"
@@ -31504,6 +31514,7 @@
      "installed",
      "models",
      "own",
+     "effort",
      "error"
     ],
     "properties": {
@@ -31564,6 +31575,13 @@
      "own": {
       "$ref": "#/components/schemas/AgentModel",
       "description": "What the agent takes by itself. Null where nobody knows"
+     },
+     "effort": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The level in the settings of the agent. It counts for every model that is chosen without one"
      },
      "error": {
       "type": [

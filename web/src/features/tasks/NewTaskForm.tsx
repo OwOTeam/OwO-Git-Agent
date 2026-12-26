@@ -46,7 +46,7 @@ export function NewTaskForm({ state }: { state: TasksState }) {
       {(model || kept.own) && (
         <div className={names.row}>
           {model && (
-            <Button busy={kept.busy} onClick={() => void kept.save(model).then(() => setModel(null))}>
+            <Button busy={kept.busy} disabled={state.lacksModel} onClick={() => void kept.save(model).then(() => setModel(null))}>
               {t('model.keep')}
             </Button>
           )}
@@ -112,11 +112,12 @@ export function NewTaskForm({ state }: { state: TasksState }) {
         </>
       )}
       <div className={names.row}>
-        <Button type="submit" kind="primary" busy={state.busy} disabled={!text.trim() || state.lacksCheck}>
+        <Button type="submit" kind="primary" busy={state.busy} disabled={!text.trim() || state.lacksCheck || state.lacksModel}>
           {t('task.begin')}
         </Button>
         {all.length > 0 && <Button onClick={() => state.setWriting(false)}>{t('common.cancel')}</Button>}
         {state.lacksCheck && <span className={names.muted}>{t('check.missing')}</span>}
+        {state.lacksModel && <span className={names.muted}>{t('model.name_missing')}</span>}
       </div>
     </form>
   );

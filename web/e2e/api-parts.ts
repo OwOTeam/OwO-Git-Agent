@@ -48,7 +48,7 @@ export async function useTasks(api: Client, on: On, id: string) {
   const project = (await api.call('get', '/projects')).data.projects.find((item: { id: string }) => item.id === id);
   await api.call('put', '/projects/{id}', { id }, { ...project, agent_policy: 'allow' });
   const begin = async (text: string) => {
-    const body = { agent: 'codex', permission: 'manual', tree: false, push: false, model: null, text, check: { command: 'true', rounds: 0 } };
+    const body = { agent: 'codex', permission: 'manual', tree: false, push: false, model: null, seen_model: null, text, check: { command: 'true', rounds: 0 } };
     return (await on('post', '/tasks', {}, body)).data.id as string;
   };
   const until = async (task: string, state: string) => {
@@ -65,6 +65,7 @@ export async function useTasks(api: Client, on: On, id: string) {
   await until(task, 'ready');
   const changes = await on('get', '/tasks/{task}/changes', { task });
   await on('get', '/tasks/{task}/diff', { task, now: changes.data.now, path: changes.data.files[0].path });
+  await on('put', '/tasks/{task}/model', { task }, { model: 'gpt-5.5', effort: 'high' });
   await on('post', '/tasks/{task}/say', { task }, { text: 'wait for me' });
   await on('post', '/tasks/{task}/stop', { task });
   await until(task, 'stopped');
@@ -79,6 +80,8 @@ export async function useTasks(api: Client, on: On, id: string) {
   await on('get', '/tasks');
   await api.call('get', '/plans', { refresh: 'true' });
   await api.call('put', '/plans/{agent}', { agent: 'codex' }, { watched: true, threshold: 10 });
+  const offers = await api.call('get', '/agents/{agent}/models', { agent: 'codex', project: id, refresh: 'false' });
+  expect(offers.data).toMatchObject({ own: { model: 'gpt-5.5', effort: 'medium' }, effort: null, error: null });
   await api.call('get', '/agents/tools');
   await api.call('put', '/agents/{agent}/tools', { agent: 'codex' });
   await api.call('put', '/agents/{agent}/tools/limit', { agent: 'codex' });

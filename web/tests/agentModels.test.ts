@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import type { AgentOffers } from '../api/agentModels';
-import { effortsOf, inherited, isAsChosen, modelText, NO_MODEL } from './agentModels';
+import type { AgentModels, AgentOffers } from '../src/api/agentModels';
+import { effortsOf, inherited, isAsChosen, lacksName, modelText, NO_MODEL, withModel } from '../src/lib/agentModels';
+import { changed } from '../src/lib/newest';
 
 const offers: AgentOffers = {
   agent: 'claude',
@@ -10,6 +11,7 @@ const offers: AgentOffers = {
     { model: 'old', name: 'Old', means: null, efforts: [], effort: null },
   ],
   own: { model: 'claude-opus-5-6', effort: 'low' },
+  effort: null,
   error: null,
 };
 
@@ -19,6 +21,29 @@ test('the nearest level counts, for both parts together', () => {
   expect(inherited('claude', { ...none, claude: mine }, { ...none, claude: usual })).toEqual({ model: mine, level: 'project' });
   expect(inherited('claude', none, { ...none, claude: usual }).level).toBe('settings');
   expect(inherited('codex', none, { ...none, claude: usual })).toEqual({ model: NO_MODEL, level: 'agent' });
+  // The service leaves them out as long as nobody has decided anything.
+  expect(inherited('codex', undefined, undefined)).toEqual({ model: NO_MODEL, level: 'agent' });
+});
+
+test('a choice for one agent keeps what another window has decided for the other', () => {
+  const [mine, theirs] = [{ model: 'a', effort: null }, { model: 'b', effort: 'high' }];
+  // This window has read the settings before the other one saved.
+  const newest: { theme: string; agent_models: AgentModels } = { theme: 'dark', agent_models: { claude: null, codex: theirs } };
+  const saved = changed(newest, (now) => ({ agent_models: withModel(now.agent_models, 'claude', mine) }));
+  expect(saved).toEqual({ theme: 'dark', agent_models: { claude: mine, codex: theirs } });
+  expect(changed(newest, { theme: 'light' })).toEqual({ ...newest, theme: 'light' });
+  expect(withModel(undefined, 'codex', mine)).toEqual({ claude: null, codex: mine });
+});
+
+test('a name that nobody has typed is not a choice', () => {
+  expect(lacksName({ model: '', effort: null })).toBe(true);
+  expect([lacksName(null), lacksName(NO_MODEL), lacksName({ model: 'a', effort: null })]).toEqual([false, false, false]);
+  expect(effortsOf('claude', offers, { model: '', effort: null })).toEqual({ efforts: ['low', 'medium', 'high', 'xhigh', 'max'], usual: null });
+});
+
+test('a level in the settings of the agent counts for every model', () => {
+  const set = { ...offers, effort: 'max', own: { model: 'claude-opus-5-6', effort: 'max' } };
+  for (const model of ['opus', 'x', null]) expect(effortsOf('claude', set, { model, effort: null }).usual).toBe('max');
 });
 
 test('the levels are those of the model that will work', () => {

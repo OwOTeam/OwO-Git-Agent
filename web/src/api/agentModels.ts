@@ -4,6 +4,7 @@ import type { Agent } from './types';
 
 /** Both belong together. Without a value, the agent decides that part. */
 export interface AgentModel {
+  // An empty name is only on screen: somebody wants to type one, and has not yet.
   /** A short name such as `opus`, or a full one. */
   model: string | null;
   /** How hard it thinks, such as `high`. */
@@ -30,6 +31,8 @@ export interface AgentOffers {
   models: AgentOffer[];
   /** What the agent takes without a choice. Null where nobody knows. */
   own: AgentModel;
+  /** The level in the settings of the agent. It counts for every model that is chosen without one. */
+  effort: string | null;
   /** Why there is no list. A name can be typed all the same. */
   error: string | null;
 }

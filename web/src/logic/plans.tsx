@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from '../api/client';
 import type { AgentModel, Plan, PlanWindow } from '../api/types';
 import { useI18n } from '../i18n';
+import { lacksName, withModel } from '../lib/agentModels';
 import { useUsageChanged } from '../lib/changed';
 import { minorUnits, planKind, planNews } from '../lib/plans';
 import { sameContent, useResource, type Resource } from '../lib/useResource';
@@ -140,7 +141,7 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
   const { reload } = usePlans();
   const { busy, run } = useAction();
   const [threshold, setThreshold] = useState(plan.watched ? plan.threshold : 0);
-  const [model, setModel] = useState<AgentModel | null>(settings.agent_models[plan.agent]);
+  const [model, setModel] = useState<AgentModel | null>(settings.agent_models?.[plan.agent] ?? null);
   return {
     threshold,
     setThreshold,
@@ -149,8 +150,9 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
     busy: busy !== null,
     save: () =>
       run('save', async () => {
-        const before = settings.agent_models;
-        if (!sameContent(model, before[plan.agent])) await saveSettings({ agent_models: { ...before, [plan.agent]: model } });
+        if (lacksName(model)) return;
+        const before = settings.agent_models?.[plan.agent] ?? null;
+        if (!sameContent(model, before)) await saveSettings((now) => ({ agent_models: withModel(now.agent_models, plan.agent, model) }));
         const watched = threshold > 0;
         await api.put(`/plans/${plan.agent}`, { watched, threshold: watched ? threshold : null });
         await reload();

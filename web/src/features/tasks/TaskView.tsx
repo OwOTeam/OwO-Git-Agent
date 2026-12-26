@@ -6,7 +6,7 @@ import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/ta
 import { useState } from 'react';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS } from '../../parts/results';
-import { isAsChosen } from '../../lib/agentModels';
+import { isAsChosen, lacksName } from '../../lib/agentModels';
 import { Answer } from '../chats/Answer';
 import { ChangedFiles } from '../files/ChangedFiles';
 import { CheckWaits } from '../queue/CheckWaits';
@@ -251,7 +251,9 @@ function Say({ project, task, control }: { project: Project; task: Task; control
   const { t } = useI18n();
   const { Button, Disclose, Field, names } = useKit();
   const { model, setModel } = control;
-  const before = { model: task.model, effort: task.effort ?? null };
+  // The list comes from the agent, which is not started for somebody who only looks.
+  const [chooses, setChooses] = useState(false);
+  const before = { model: task.model ?? task.works?.model ?? null, effort: task.effort ?? task.works?.effort ?? null };
   return (
     <form
       className={names.stack}
@@ -263,19 +265,17 @@ function Say({ project, task, control }: { project: Project; task: Task; control
       <Field label={t('task.say')}>
         <textarea className={names.input} rows={3} value={control.words} onChange={(event) => control.setWords(event.target.value)} />
       </Field>
-      <Disclose summary={t('model.change')}>
-        <ModelFields
-          agent={task.agent}
-          project={project}
-          value={model ?? before}
-          onChange={(next) => setModel(next ?? { model: null, effort: null })}
-        />
+      <Disclose summary={t('model.change')} onOpen={() => setChooses(true)}>
+        {chooses && (
+          <ModelFields agent={task.agent} project={project} value={model} next={{ model: before, level: 'before' }} onChange={setModel} />
+        )}
         <p className={names.muted}>{t('model.change_costs')}</p>
       </Disclose>
       <div className={names.row}>
-        <Button type="submit" icon={Send} busy={control.busy === 'say'} disabled={!control.words.trim()}>
+        <Button type="submit" icon={Send} busy={control.busy === 'say'} disabled={!control.words.trim() || lacksName(model)}>
           {t('task.send')}
         </Button>
+        {lacksName(model) && <span className={names.muted}>{t('model.name_missing')}</span>}
       </div>
     </form>
   );

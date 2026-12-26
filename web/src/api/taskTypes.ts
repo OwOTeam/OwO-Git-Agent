@@ -34,6 +34,8 @@ export interface NewTask {
   push: boolean;
   /** Null: the project and the settings decide. */
   model: AgentModel | null;
+  /** What they decide, as it was on screen. The service refuses if that has changed. */
+  seen_model: AgentModel | null;
   text: string;
   check: TaskCheck | null;
   /** The card of the board that it is about. */

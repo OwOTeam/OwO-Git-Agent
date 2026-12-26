@@ -43,8 +43,8 @@ export interface Project {
   chat_model: ModelChoice | null;
   /** Runs after a task of an agent. */
   check: TaskCheck | null;
-  /** Models of the agents here. Null: the settings decide. */
-  agent_models: AgentModels;
+  /** Models of the agents here. Missing: the settings decide. */
+  agent_models?: AgentModels;
 }
 
 export interface ModelChoice {
@@ -319,8 +319,8 @@ export interface Settings {
   default_provider: string | null;
   /** Offered first for a task. */
   default_agent: 'claude' | 'codex' | null;
-  /** Where a project does not say anything else. */
-  agent_models: AgentModels;
+  /** Where a project does not say anything else. Missing: nothing is decided. */
+  agent_models?: AgentModels;
   /** Shows what an agent will do with Git, and asks before it happens. */
   rehearse: Rehearsing;
   /** Ask before every action in the view of changes. */

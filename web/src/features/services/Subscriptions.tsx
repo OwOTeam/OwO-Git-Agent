@@ -2,6 +2,7 @@ import { Copy, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Plan } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { lacksName } from '../../lib/agentModels';
 import { toClipboard } from '../../lib/clipboard';
 import { useCreditsText, useKindName, usePlanForm, usePlans, useRefreshPlans, useWindowName } from '../../logic/plans';
 import { useAgentTools } from '../../logic/agentTools';
@@ -80,9 +81,12 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
       title={plan.name}
       onClose={onClose}
       footer={
-        <Button kind="primary" busy={form.busy} onClick={() => void form.save()}>
-          {t('common.save')}
-        </Button>
+        <>
+          {lacksName(form.model) && <span className={names.muted}>{t('model.name_missing')}</span>}
+          <Button kind="primary" busy={form.busy} disabled={lacksName(form.model)} onClick={() => void form.save()}>
+            {t('common.save')}
+          </Button>
+        </>
       }
     >
       {!plan.signed_in && !plan.gateway && !plan.error && (

@@ -6,6 +6,7 @@ import type { AssistEvent, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
 import { timeFor, withNew, without, type Notice } from '../lib/notices';
 import { inTurn } from '../lib/inTurn';
+import { changed, type Change } from '../lib/newest';
 import { oneByOne } from '../lib/oneByOne';
 import { announceUsage } from '../lib/changed';
 import { tellOutside } from '../lib/desktop';
@@ -47,7 +48,9 @@ export type SettingsSection = (typeof SECTIONS)[number];
 
 export interface Shell {
   settings: Settings;
-  saveSettings: (change: Partial<Settings>) => Promise<void>;
+  saveSettings: (change: Change<Settings>) => Promise<void>;
+  /** After another window has changed something that matters now. */
+  reloadSettings: () => Promise<void>;
   notices: Notice[];
   /** Returns the number to dismiss it with. */
   notify: (notice: Omit<Notice, 'id'>) => number;
@@ -62,7 +65,7 @@ export interface Shell {
   ask: (question: Question) => Promise<Answer | null>;
   question: (Question & { id: number; answer: (answer: Answer | null) => void }) | null;
   /** Saves something about a project, and shows it everywhere. */
-  changeProject: (project: Project, change: Partial<Project>) => Promise<void>;
+  changeProject: (project: Project, change: Change<Project>) => Promise<void>;
   /** For something about a project that the service has saved by itself. */
   reloadProjects: () => Promise<void>;
   /** Asks whether a cloud model may see the code of a project. */
@@ -232,7 +235,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
         // A further folder has the settings of its project, and is not on the list itself.
         const all = [...projects, ...trees.map((tree) => tree.project)];
         const now = all.find(({ id }) => id === project.id) ?? project;
-        await api.put(`/projects/${project.id}`, { ...now, ...change });
+        await api.put(`/projects/${project.id}`, changed(now, change));
       });
       await onProjectChanged();
     },
@@ -278,14 +281,15 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   );
 
   const saveSettings = useCallback(
-    async (change: Partial<Settings>) => {
+    async (change: Change<Settings>) => {
       // Visible at once. If saving fails, the old value comes back.
-      onSettings({ ...settings, ...change });
+      const next = changed(settings, change);
+      onSettings(next);
       try {
         // Another window may have changed something else, such as a permission.
-        await inTurn(async () => api.put<Settings>('/settings', { ...(await api.get<Settings>('/settings')), ...change }));
+        await inTurn(async () => api.put<Settings>('/settings', changed(await api.get<Settings>('/settings'), change)));
         // The styles of both interfaces must not be loaded at the same time.
-        if ((change.interface ?? settings.interface) !== settings.interface) location.reload();
+        if (next.interface !== settings.interface) location.reload();
       } catch (error) {
         onSettings(settings);
         fail(error);
@@ -293,11 +297,13 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
     },
     [fail, onSettings, settings],
   );
+  const reloadSettings = useCallback(() => inTurn(async () => onSettings(await api.get<Settings>('/settings'))), [onSettings]);
 
   const value = useMemo<Shell>(
     () => ({
       settings,
       saveSettings,
+      reloadSettings,
       notices,
       notify,
       dismiss,
@@ -317,6 +323,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
     [
       settings,
       saveSettings,
+      reloadSettings,
       notices,
       notify,
       dismiss,
