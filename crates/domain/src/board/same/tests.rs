@@ -148,7 +148,11 @@ fn lines_with_the_same_words_keep_their_own_cards_or_get_new_ones() {
             vec![1, 2],
         ),
         // The first one is gone, and the other one says the same as before.
-        ("- [ ] Test\n- [x] Test\n", "- [x] Test\n", vec![2]),
+        (
+            "- [ ] Test\n- [ ] [WIP] Test\n",
+            "- [ ] [WIP] Test\n",
+            vec![2],
+        ),
         (marked, "- [ ] [web] Test\n", vec![2]),
         // Nobody knows which one is gone, or which one is new.
         (same, "- [ ] [WIP] Test\n", vec![0]),

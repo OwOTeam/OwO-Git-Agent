@@ -148,7 +148,9 @@ fn a_click_changes_the_line_that_was_seen_or_nothing() {
             edit(&mut after, &mut dice, &mut people);
         }
         let (old, now) = (text(&before), text(&after));
-        for (line, seen) in before.iter().zip(seen(&old)) {
+        let all = seen(&old);
+        assert_eq!(all.len(), before.len());
+        for (line, seen) in before.iter().zip(all) {
             let Some(number) = seen.find_in(&now) else {
                 refused += 1;
                 continue;
