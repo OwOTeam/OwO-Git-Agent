@@ -1,5 +1,9 @@
 //! Versions of this program and the files of a release.
 
+/// What a version is called besides its number. Only for people: nothing
+/// compares it. `web/package.json` has the same, see `check_versions.py`.
+pub const CODE_NAME: &str = "Big Bang";
+
 /// Major, minor and patch. A preview such as `0.2.0-beta` is not one, so it is
 /// never offered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

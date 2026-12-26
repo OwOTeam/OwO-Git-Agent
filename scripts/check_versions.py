@@ -4,6 +4,7 @@
     python3 scripts/check_versions.py               compare all places
     python3 scripts/check_versions.py --tag v1.2.3  and the name of a tag
     python3 scripts/check_versions.py --notes       print the notes of this version
+    python3 scripts/check_versions.py --name        print its code name
 """
 
 import argparse
@@ -37,6 +38,7 @@ def main() -> int:
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("--tag")
     options.add_argument("--notes", action="store_true")
+    options.add_argument("--name", action="store_true")
     args = options.parse_args()
     # The program takes its version from Cargo.toml, so that one leads.
     version = first(r'^version = "([^"]+)"', "Cargo.toml")
@@ -61,6 +63,14 @@ def main() -> int:
         ),
         "README.md": first(r"当前版本 (\d+\.\d+\.\d+)", "README.md"),
     }
+    name = first(r'^pub const CODE_NAME: &str = "([^"]+)"', "crates/domain/src/release.rs")
+    shown = json.loads(text("web/package.json"))["codename"]
+    if name != shown:
+        print(f"web/package.json: {shown}, but crates/domain/src/release.rs says {name}", file=sys.stderr)
+        return 1
+    if args.name:
+        print(name)
+        return 0
     if args.tag:
         places["tag"] = args.tag.removeprefix("v")
     wrong = {place: found for place, found in places.items() if found != version}

@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "OwO! Git Agent",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Local interface of the service. All times are UTC."
  },
  "servers": [

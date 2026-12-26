@@ -37,7 +37,7 @@ CI 上失败、本机通过的，多半是这几种：路径分隔符和换行�
 
 1. `next` 没有未提交的改动再编译，否则构建编号后面会多一个 `+`，分不清是哪一版。
 2. 先备份 `~/.config/owo-git-agent` 和 `~/.local/share/owo-git-agent`，再 `cargo build --release --locked`，然后在 `next` 的工作树里运行 `./target/release/owo-git-agent install --shell desktop/out/shell`。
-3. 核对正在运行的是新的那个，再告诉所有者构建编号（`owo-git-agent --version`，例如 `0.1.0 (build 202612251733-415ceec9)`）、这一版多了什么、怎么试。窗口可能开在别的窗口后面。
+3. 核对正在运行的是新的那个，再告诉所有者构建编号（`owo-git-agent --version`，例如 `1.0.0 Big Bang (build 202612251733-415ceec9)`）、这一版多了什么、怎么试。窗口可能开在别的窗口后面。
 4. 从智能体的命令里启动服务要用 `systemd-run --user`，否则命令一结束，服务也跟着没了。
 
 ## 版本号

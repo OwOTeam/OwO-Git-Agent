@@ -11,7 +11,7 @@ license: CC-BY-NC-SA-4.0
 compatibility: Needs nothing. The tools named here exist only while OwO! Git Agent is open and connected.
 metadata:
   author: OwOTeam
-  version: "0.1.0"
+  version: "1.0.0"
   checksum: none
 ---
 

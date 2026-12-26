@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use axum::body::Body;
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
-use owo_git_domain::release::own;
+use owo_git_domain::release::{CODE_NAME, own};
 use rust_embed::RustEmbed;
 
 #[derive(RustEmbed)]
@@ -23,9 +23,10 @@ pub fn build() -> &'static str {
     &BUILD
 }
 
-/// Such as `0.1.0 (build 202612251708-6f8c721c)`.
+/// Such as `1.0.0 Big Bang (build 202612251708-6f8c721c)`.
 pub fn version() -> &'static str {
-    static VERSION: LazyLock<String> = LazyLock::new(|| format!("{} (build {})", own(), build()));
+    static VERSION: LazyLock<String> =
+        LazyLock::new(|| format!("{} {CODE_NAME} (build {})", own(), build()));
     &VERSION
 }
 

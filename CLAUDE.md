@@ -199,7 +199,7 @@ Git 和服务：
 - 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。换个视图也要保留的，用 `lib/kept.ts` 的 `useKept`，它会自己登记。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 - 改项目设置只用 `changeProject`，改全局设置只用 `saveSettings`，并且只传改了的字段：它们先读最新的再写。整条写回会把别的窗口刚收回的许可又写成允许。字段里面还分几份时（例如 `agent_models`），传一个从最新的值算出改动的函数。
-- 0.1.0 会读的文件（`Settings`、`RepoEntry`、`Plan`、`Task`、看板、对话）不能直接加字段：它遇到不认识的就打不开，而更新失败会自动退回它。新内容写进第二个文件（`store/more.rs`、ADR-0059），并加进 `tests/older_files.rs`。
+- 已经发布的版本会读的文件（`Settings`、`RepoEntry`、`Plan`、`Task`、看板、对话和里面的预演）不能直接加字段：旧版本遇到不认识的就打不开，而更新失败会自动退回它。结构从 1.0.0 起固定（ADR-0061）。新内容写进第二个文件（`store/more.rs`、ADR-0059），并加进 `tests/older_files.rs`。
 - 会写文件的新 Git 操作，在备份之前先调用 `Git::spare`，说明会写哪些文件，否则 Git 会默默盖掉被忽略的 `.env`。同时在 `tests/spare.rs` 加一条。
 - 改写项目里已有的文件只用 `Git::write_file`，不要用 `tokio::fs::write`：它先清空再写，硬盘满了原文就没了。
 
@@ -220,7 +220,7 @@ Git 和服务：
 | 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.49 |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
-| 版本 | `Cargo.toml` 为准，运行 `scripts/check_versions.py` |
+| 版本、代号 | 版本以 `Cargo.toml` 为准，代号以 `domain/release.rs` 的 `CODE_NAME` 为准，运行 `scripts/check_versions.py` |
 | 更新、安装、发布的压缩包 | `app/tests/update.rs`（真的替换一次）、`scripts/windows/no-consoles.ps1`（只在 CI 的 Windows 上运行）、`domain/release.rs` 与 `release.yml` 的文件名、`docs/DESIGN.md` 5.37、ADR-0022 |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
 | `ui-ux-design` 有更新 | `web/src/classic/styles/tokens.css`、`scripts/check_classic.py` |

@@ -1879,7 +1879,7 @@ dependencies = [
 
 [[package]]
 name = "owo-git-agent"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "clap",
@@ -1907,14 +1907,14 @@ dependencies = [
 
 [[package]]
 name = "owo-git-domain"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "owo-git-engine"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anthropic",
  "async-trait",
