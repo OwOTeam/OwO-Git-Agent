@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { effortsOf, findOffer, lacksName, modelText, NO_MODEL, type ModelLevel } from '../../lib/agentModels';
 import { useOffers } from '../../logic/agentModels';
 import { AGENT_NAMES } from '../../logic/agents';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 
 const [FOLLOW, OWN, TYPED] = ['', ' own', ' typed'];
@@ -63,7 +64,7 @@ export function ModelFields({
     means && now.model !== means && t('model.means', { model: means }),
   ].filter(Boolean);
   return (
-    <div className="model-fields">
+    <Gliding as="div" className="model-fields">
       <Field label={t('model.model')} hint={hints.join(' · ') || undefined}>
         <select className={names.input} value={chosen} onChange={(event) => choose(event.target.value)}>
           {follows && (
@@ -110,6 +111,6 @@ export function ModelFields({
       </Field>
       {!allowed && <p className={names.muted}>{t('model.list_later', { agent: name })}</p>}
       {(error || offers?.error) && <p className={names.muted}>{t('model.no_offers', { agent: name })}</p>}
-    </div>
+    </Gliding>
   );
 }

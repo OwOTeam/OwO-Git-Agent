@@ -9,6 +9,7 @@ import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { DiffView } from '../components/DiffView';
 import { Button, Empty, Loading, Problem } from '../components/ui';
+import { Unfold } from '../../parts/Unfold';
 
 interface Props {
   project: Project;
@@ -107,7 +108,7 @@ function CommitBox({ project, status, refresh }: Props) {
         />
         {t('commit.amend')}
       </label>
-      {form.amendsPublished && <p className="warning-text">{t('commit.amend_published')}</p>}
+      <Unfold>{form.amendsPublished && <p className="warning-text">{t('commit.amend_published')}</p>}</Unfold>
       {form.blocked && <p className="warning-text">{form.blocked}</p>}
       <UnsignedHint project={project} />
       <div className="inline">

@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import type { BoardState } from '../../logic/board';
 import { useMoving, type Storing } from '../../logic/storing';
 import { useKit } from '../../parts/kit';
+import { Unfold } from '../../parts/Unfold';
 import './board.css';
 
 /** Whether a new card stays in this program or goes into a file of the project. */
@@ -25,12 +26,16 @@ export function StorePick({ state, className }: { state: BoardState; className: 
 
 /** Below the field: which file, which branch, and the very lines. */
 export function StorePanel({ state }: { state: BoardState }) {
+  const { Problem } = useKit();
+  const { inFile, capture } = state.storing;
+  const { plan, error, reload } = capture;
+  return <Unfold>{!inFile ? null : plan ? <Panel state={state} plan={plan} /> : error ? <Problem error={error} onRetry={reload} /> : null}</Unfold>;
+}
+
+function Panel({ state, plan }: { state: BoardState; plan: TaskPlan }) {
   const { t } = useI18n();
-  const { Button, Problem } = useKit();
+  const { Button } = useKit();
   const { storing, typed } = state;
-  const { plan, error, reload } = storing.capture;
-  if (!storing.inFile) return null;
-  if (!plan) return error ? <Problem error={error} onRetry={reload} /> : null;
   const [same] = plan.same;
   const title = typed.trim();
   return (
@@ -123,28 +128,30 @@ function Committing({ storing, plan, words }: { storing: Storing; plan: TaskPlan
           {t('storing.commit_now')}
         </label>
       )}
-      {commit && !hinder && !isOpen && (
-        <>
-          <Field label={t('storing.message')}>
-            <input
-              className={names.input}
-              value={message ?? words}
-              placeholder={t('storing.message_empty')}
-              onChange={(event) => storing.setMessage(event.target.value)}
-            />
-          </Field>
-          {pending.length > 0 && (
-            <>
-              <Note>{t('storing.pending')}</Note>
-              <Disclose summary={t('storing.pending_show')}>
-                {pending.map((diff, index) => (
-                  <Diff key={index} diff={diff} />
-                ))}
-              </Disclose>
-            </>
-          )}
-        </>
-      )}
+      <Unfold className={names.stack}>
+        {commit && !hinder && !isOpen && (
+          <>
+            <Field label={t('storing.message')}>
+              <input
+                className={names.input}
+                value={message ?? words}
+                placeholder={t('storing.message_empty')}
+                onChange={(event) => storing.setMessage(event.target.value)}
+              />
+            </Field>
+            {pending.length > 0 && (
+              <>
+                <Note>{t('storing.pending')}</Note>
+                <Disclose summary={t('storing.pending_show')}>
+                  {pending.map((diff, index) => (
+                    <Diff key={index} diff={diff} />
+                  ))}
+                </Disclose>
+              </>
+            )}
+          </>
+        )}
+      </Unfold>
       {(isOpen || !hinder) && readers === 'public' && (
         <p className="store__public">
           <Globe size={16} aria-hidden /> <span>{t('storing.public')}</span>

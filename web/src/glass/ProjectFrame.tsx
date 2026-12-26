@@ -33,6 +33,7 @@ import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/proje
 import { useTools } from '../logic/tools';
 import { useFamily } from '../logic/trees';
 import { StandingTags, StandingWords } from '../parts/Standing';
+import { useBrings } from '../parts/useBrings';
 import { Bar } from './Bar';
 import { Columns } from './Columns';
 import { FrameProvider } from './frame';
@@ -81,6 +82,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
   /** Which side is visible where only one fits. */
   const [see, setSee] = useState<'left' | 'right'>('left');
   const { status, data, refresh, tab, tabs } = state;
+  const brings = useBrings(`${tab} ${typing} ${asking}`);
 
   const { source, setTab, setSource } = state;
   // A pull that needs a decision leads to the branch it is about.
@@ -110,7 +112,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
   const common = data && { project, status: data, refresh };
 
   return (
-    <div className="work" data-see={see}>
+    <div className="work" data-see={see} onClickCapture={brings}>
       <div className="stage">
         <Toolbar
           inert={covered}

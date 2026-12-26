@@ -3,6 +3,7 @@ import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useIgnoreFile } from '../../logic/ignore';
 import { useKit } from '../../parts/kit';
+import { Unfold } from '../../parts/Unfold';
 import { Groups } from '../Groups';
 import './ignore.css';
 
@@ -49,17 +50,19 @@ export function IgnoreFile({ project, path, onClose }: { project: Project; path:
             </fieldset>
           )}
           {/* A list that opens, so that the window stays as it is with many folders. */}
-          {rule.scope === 'folder' && folders.length > 1 && (
-            <Field label={t('ignore.which_folder')}>
-              <select className={names.input} value={rule.folder!} onChange={(event) => state.setFolder(event.target.value)}>
-                {folders.map((one) => (
-                  <option key={one.folder} value={one.folder!}>
-                    {one.folder}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
+          <Unfold>
+            {rule.scope === 'folder' && folders.length > 1 && (
+              <Field label={t('ignore.which_folder')}>
+                <select className={names.input} value={rule.folder!} onChange={(event) => state.setFolder(event.target.value)}>
+                  {folders.map((one) => (
+                    <option key={one.folder} value={one.folder!}>
+                      {one.folder}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </Unfold>
           <Field label={t('ignore.where')} hint={t(`ignore.${place.place}_text`)}>
             <select className={names.input} value={state.index} onChange={(event) => state.setIndex(Number(event.target.value))}>
               {choices.data!.map((one, index) => (

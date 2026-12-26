@@ -3,7 +3,8 @@ import { around, fadeNew, fadeNext, type Around } from '../lib/arrive';
 
 /**
  * For a switch: what it brings into the page fades in. `value` is what it shows
- * now. The result belongs on the element around its buttons, as `onClickCapture`.
+ * now. The result belongs on the element around its buttons, or on the whole
+ * area, as `onClickCapture`.
  */
 export function useBrings(value: unknown) {
   const before = useRef<Around | null>(null);

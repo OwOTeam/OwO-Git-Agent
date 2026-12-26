@@ -10,6 +10,7 @@ import { AGENT_NAMES } from '../../logic/agents';
 import type { BoardState } from '../../logic/board';
 import { placeName } from '../../logic/cardWords';
 import { useKit } from '../../parts/kit';
+import { Unfold } from '../../parts/Unfold';
 import { FoundInTrash } from './Trash';
 import './board.css';
 
@@ -139,32 +140,34 @@ export function FindCards({ state }: { state: BoardState }) {
           </Button>
         )}
       </div>
-      {(conditions.length > 0 || words.length > 0 || finder.inTalks) && (
-        <div className="finder__more">
-          {conditions.map((condition) => {
-            const label = `${t(`board.kind_${condition.kind}`)}: ${nameOf(condition, t)}`;
-            return (
-              <button
-                key={`${condition.kind}:${condition.value}`}
-                type="button"
-                className="finder__chip"
-                aria-label={t('board.find_drop', { label })}
-                title={t('board.find_drop', { label })}
-                onClick={() => finder.drop(condition)}
-              >
-                <span>{label}</span>
-                <X size={14} aria-hidden />
-              </button>
-            );
-          })}
-          {board!.talks > 0 && (words.length > 0 || finder.inTalks) && (
-            <label className={names.check}>
-              <input type="checkbox" checked={finder.inTalks} onChange={(event) => finder.setInTalks(event.target.checked)} />
-              {t('board.find_talks')}
-            </label>
-          )}
-        </div>
-      )}
+      <Unfold>
+        {(conditions.length > 0 || words.length > 0 || finder.inTalks) && (
+          <div className="finder__more">
+            {conditions.map((condition) => {
+              const label = `${t(`board.kind_${condition.kind}`)}: ${nameOf(condition, t)}`;
+              return (
+                <button
+                  key={`${condition.kind}:${condition.value}`}
+                  type="button"
+                  className="finder__chip"
+                  aria-label={t('board.find_drop', { label })}
+                  title={t('board.find_drop', { label })}
+                  onClick={() => finder.drop(condition)}
+                >
+                  <span>{label}</span>
+                  <X size={14} aria-hidden />
+                </button>
+              );
+            })}
+            {board!.talks > 0 && (words.length > 0 || finder.inTalks) && (
+              <label className={names.check}>
+                <input type="checkbox" checked={finder.inTalks} onChange={(event) => finder.setInTalks(event.target.checked)} />
+                {t('board.find_talks')}
+              </label>
+            )}
+          </div>
+        )}
+      </Unfold>
       <p className={`finder__count ${names.muted}`} role="status">
         {finder.reading ? t('board.find_reading') : found && t('board.found', { count: found.size, all: board!.cards.length })}
       </p>

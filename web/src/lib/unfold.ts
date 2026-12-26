@@ -53,8 +53,8 @@ export function stop(box: HTMLElement) {
 function spaceAbove(box: HTMLElement) {
   const row = box.previousElementSibling;
   if (!box.parentElement || !(row instanceof HTMLElement)) return null;
-  const { display, flexDirection, rowGap } = getComputedStyle(box.parentElement);
-  const isColumn = display.endsWith('grid') || (display.endsWith('flex') && flexDirection.startsWith('column'));
+  const { display, flexDirection, gridTemplateColumns, rowGap } = getComputedStyle(box.parentElement);
+  const isColumn = display.endsWith('grid') ? !gridTemplateColumns.trim().includes(' ') : display.endsWith('flex') && flexDirection.startsWith('column');
   const space = isColumn ? Number.parseFloat(rowGap) || 0 : 0;
   return space ? { row, space, margin: Number.parseFloat(getComputedStyle(row).marginBottom) || 0 } : null;
 }
@@ -91,9 +91,12 @@ export function unfold(box: HTMLElement): boolean {
   return true;
 }
 
-/** `onEnd` takes it out of the page. False: nothing moves, and the caller does that right away. */
-export function fold(box: HTMLElement, onEnd: () => void): boolean {
-  const from = lookOf(box);
+/**
+ * `onEnd` takes it out of the page. False: nothing moves, and the caller does
+ * that right away. `height` is what it had before the page around it changed.
+ */
+export function fold(box: HTMLElement, onEnd: () => void, height = box.offsetHeight): boolean {
+  const from = { ...lookOf(box), height };
   stop(box);
   if (!mayGlide()) return false;
   move(box, false, from, onEnd);

@@ -7,6 +7,7 @@ import type { Conversations } from '../../logic/conversations';
 import { useSheet } from '../../logic/sheet';
 import { ARRANGEMENTS, useTalkMap, type Arrangement } from '../../logic/talkMap';
 import { useKit } from '../../parts/kit';
+import { useBrings } from '../../parts/useBrings';
 import { BondWindow } from './Bonds';
 import { FreeMap } from './FreeMap';
 import { MapLines } from './MapLines';
@@ -34,6 +35,8 @@ export default function TalkMap({ project, state, talks }: Props) {
   const { area, sheet, scale, smaller, larger, fit, handlers } = useSheet();
   const map = useTalkMap(project, state, talks);
   const { arrangement, lines, bond } = map;
+  // The lines are measured, so nothing here may slide. What a click unfolds fades in.
+  const brings = useBrings(map);
   const gap = lines.length ? WIDE_GAP : GAP;
   const note = arrangement === 'shared' ? 'talks.map_shared' : lines.some(({ kind }) => kind !== 'known') ? 'talks.map_lines' : 'talks.map_solid';
   return (
@@ -55,7 +58,7 @@ export default function TalkMap({ project, state, talks }: Props) {
         </Button>
       </div>
       <div className="talk-map__area" ref={area} role="region" aria-label={t('talks.way_map')} tabIndex={0} {...handlers}>
-        <div className="talk-map__sheet" ref={sheet} style={{ zoom: scale, '--map-gap': `${gap}px` } as CSSProperties}>
+        <div className="talk-map__sheet" ref={sheet} onClickCapture={brings} style={{ zoom: scale, '--map-gap': `${gap}px` } as CSSProperties}>
           {arrangement === 'tree' && <TreeMap project={project} map={map} />}
           {arrangement === 'shared' && <SharedMap state={state} map={map} />}
           {arrangement === 'free' && <FreeMap map={map} />}

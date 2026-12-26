@@ -8,6 +8,7 @@ import type { FilesView } from '../../logic/changedTree';
 import { useChangeLists, type ChangePart } from '../../logic/changeLists';
 import type { useChanges } from '../../logic/changes';
 import { useKit } from '../../parts/kit';
+import { Unfold } from '../../parts/Unfold';
 import { ChangedFolders } from './ChangedFolders';
 import { FilesViews } from './FilesViews';
 
@@ -66,20 +67,23 @@ function Part({ part, view, onSelect, all }: PartProps) {
         <Conflicts count={part.conflicts} />
         {files.length > 0 && all}
       </div>
-      {open && !files.length && <p className={names.none}>{t('changes.none')}</p>}
-      {open && files.length > 0 && view === 'list' && (
-        <Files {...shared} selected={selected} actions={(file) => <Actions part={part} files={[file]} path={file.path} />} />
-      )}
-      {open && files.length > 0 && view === 'folders' && (
-        <ChangedFolders
-          {...shared}
-          folders={folders}
-          folderMenu={part.folderMenu}
-          actions={(file, tabIndex) => <Actions part={part} files={[file]} path={file.path} tabIndex={tabIndex} />}
-          folderActions={(path, tabIndex) => <Actions part={part} files={filesIn(path, files)} path={path} folder tabIndex={tabIndex} />}
-          folderMark={(path) => <Conflicts count={part.conflictsAt.get(path) ?? 0} />}
-        />
-      )}
+      <Unfold className="change-part__in">
+        {open &&
+          (!files.length ? (
+            <p className={names.none}>{t('changes.none')}</p>
+          ) : view === 'list' ? (
+            <Files {...shared} flock="changes" selected={selected} actions={(file) => <Actions part={part} files={[file]} path={file.path} />} />
+          ) : (
+            <ChangedFolders
+              {...shared}
+              folders={folders}
+              folderMenu={part.folderMenu}
+              actions={(file, tabIndex) => <Actions part={part} files={[file]} path={file.path} tabIndex={tabIndex} />}
+              folderActions={(path, tabIndex) => <Actions part={part} files={filesIn(path, files)} path={path} folder tabIndex={tabIndex} />}
+              folderMark={(path) => <Conflicts count={part.conflictsAt.get(path) ?? 0} />}
+            />
+          ))}
+      </Unfold>
     </section>
   );
 }

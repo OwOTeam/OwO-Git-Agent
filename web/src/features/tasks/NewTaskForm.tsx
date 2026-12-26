@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
 import type { TasksState } from '../../logic/tasks';
 import { useKit } from '../../parts/kit';
+import { Unfold } from '../../parts/Unfold';
 import { useProjectModel } from '../../logic/agentModels';
 import { ModelFields } from './ModelFields';
 
@@ -43,20 +44,22 @@ export function NewTaskForm({ state }: { state: TasksState }) {
         />
       </Choice>
       <ModelFields key={choice.agent} agent={choice.agent} project={state.project} value={model} next={state.nextModel} onChange={setModel} />
-      {(model || kept.own) && (
-        <div className={names.row}>
-          {model && (
-            <Button busy={kept.busy} disabled={state.lacksModel} onClick={() => void kept.save(model).then(() => setModel(null))}>
-              {t('model.keep')}
-            </Button>
-          )}
-          {!model && kept.own && (
-            <Button busy={kept.busy} onClick={() => void kept.save(null)}>
-              {t('model.forget')}
-            </Button>
-          )}
-        </div>
-      )}
+      <Unfold>
+        {(model || kept.own) && (
+          <div className={names.row}>
+            {model && (
+              <Button busy={kept.busy} disabled={state.lacksModel} onClick={() => void kept.save(model).then(() => setModel(null))}>
+                {t('model.keep')}
+              </Button>
+            )}
+            {!model && kept.own && (
+              <Button busy={kept.busy} onClick={() => void kept.save(null)}>
+                {t('model.forget')}
+              </Button>
+            )}
+          </div>
+        )}
+      </Unfold>
       <Choice label={t('task.permission')} hint={t(`task.permission_${choice.permission}_hint`)}>
         <Views
           label={t('task.permission')}
@@ -65,7 +68,7 @@ export function NewTaskForm({ state }: { state: TasksState }) {
           onChange={(id) => change({ permission: id as TaskPermission })}
         />
       </Choice>
-      {choice.permission === 'full' && <Note>{t('task.full_warning')}</Note>}
+      <Unfold>{choice.permission === 'full' && <Note>{t('task.full_warning')}</Note>}</Unfold>
       <div className="check-hint">
         <label className={names.check}>
           <input type="checkbox" checked={choice.tree} onChange={(event) => change({ tree: event.target.checked })} />
@@ -77,40 +80,44 @@ export function NewTaskForm({ state }: { state: TasksState }) {
         <input type="checkbox" checked={choice.push} onChange={(event) => change({ push: event.target.checked })} />
         {t('task.push')}
       </label>
-      {choice.permission !== 'plan' && (
-        <>
-          <label className={names.check}>
-            <input type="checkbox" checked={state.checks} onChange={(event) => state.setChecks(event.target.checked)} />
-            {t('check.switch')}
-          </label>
-          {state.checks && (
-            <div className="task-check">
-              <Field label={t('check.command')} hint={t('check.command_hint')}>
-                <input
-                  className={names.input}
-                  value={check.command}
-                  spellCheck={false}
-                  placeholder="npm test"
-                  onChange={(event) => state.setCheck({ ...check, command: event.target.value })}
-                />
-              </Field>
-              <Field label={t('check.rounds')}>
-                <select
-                  className={names.input}
-                  value={check.rounds}
-                  onChange={(event) => state.setCheck({ ...check, rounds: Number(event.target.value) })}
-                >
-                  {[0, 1, 2, 3, 5].map((count) => (
-                    <option key={count} value={count}>
-                      {count ? t('check.times', { count }) : t('check.never')}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          )}
-        </>
-      )}
+      <Unfold className={names.stack}>
+        {choice.permission !== 'plan' && (
+          <>
+            <label className={names.check}>
+              <input type="checkbox" checked={state.checks} onChange={(event) => state.setChecks(event.target.checked)} />
+              {t('check.switch')}
+            </label>
+            <Unfold>
+              {state.checks && (
+                <div className="task-check">
+                  <Field label={t('check.command')} hint={t('check.command_hint')}>
+                    <input
+                      className={names.input}
+                      value={check.command}
+                      spellCheck={false}
+                      placeholder="npm test"
+                      onChange={(event) => state.setCheck({ ...check, command: event.target.value })}
+                    />
+                  </Field>
+                  <Field label={t('check.rounds')}>
+                    <select
+                      className={names.input}
+                      value={check.rounds}
+                      onChange={(event) => state.setCheck({ ...check, rounds: Number(event.target.value) })}
+                    >
+                      {[0, 1, 2, 3, 5].map((count) => (
+                        <option key={count} value={count}>
+                          {count ? t('check.times', { count }) : t('check.never')}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+              )}
+            </Unfold>
+          </>
+        )}
+      </Unfold>
       <div className={names.row}>
         <Button type="submit" kind="primary" busy={state.busy} disabled={!text.trim() || state.lacksCheck || state.lacksModel}>
           {t('task.begin')}

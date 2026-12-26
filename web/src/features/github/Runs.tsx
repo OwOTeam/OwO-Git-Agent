@@ -8,6 +8,7 @@ import type { HubProps } from '../../logic/hosting';
 import { isOver, useRun, useRuns, type RunsState } from '../../logic/runs';
 import { useKit } from '../../parts/kit';
 import { GitHubLink } from '../../parts/OutLink';
+import { Unfold } from '../../parts/Unfold';
 import type { SectionProps } from './GitHubView';
 import { PagedList, StateTag, useDuration } from './parts';
 
@@ -155,19 +156,21 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
         {state.jobs.map((job) => (
           <li key={job.id}>
             <JobRow job={job} open={job === state.job} time={duration(job.started_at, job.completed_at)} onToggle={() => state.toggle(job)} />
-            {job === state.job && (
-              <div className="job-body">
-                <ol className="steps">
-                  {job.steps.map((step) => (
-                    <li key={step.number}>
-                      <span>{step.name}</span>
-                      <StateTag state={step.state} />
-                    </li>
-                  ))}
-                </ol>
-                {state.log ? <Log log={state.log} /> : <p className={names.muted}>{t('run.log_later')}</p>}
-              </div>
-            )}
+            <Unfold>
+              {job === state.job && (
+                <div className="job-body">
+                  <ol className="steps">
+                    {job.steps.map((step) => (
+                      <li key={step.number}>
+                        <span>{step.name}</span>
+                        <StateTag state={step.state} />
+                      </li>
+                    ))}
+                  </ol>
+                  {state.log ? <Log log={state.log} /> : <p className={names.muted}>{t('run.log_later')}</p>}
+                </div>
+              )}
+            </Unfold>
           </li>
         ))}
       </ul>

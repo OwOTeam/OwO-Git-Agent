@@ -5,6 +5,10 @@
 :where(.unfold > div) { display: flow-root; min-width: 0; }
 /* Only while it moves, and only up and down: the ring around something that has the focus stays whole. */
 .unfold[data-gliding] { overflow-x: visible; overflow-y: clip; }
+/* It takes the room that is left. While it moves, its height counts, and what is above gives way step by step. */
+.unfold[data-fills], .unfold[data-fills] > div { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+:is(.side-files, .sidebar__files):has(> .unfold[data-gliding]) { flex: none; min-height: 0; }
+
 /* All `<details>` have the same arrow. It turns with the part. */
 :where(.folds) > summary { display: flex; gap: var(--p-gap); align-items: center; list-style: none; }
 .folds > summary::-webkit-details-marker { display: none; }

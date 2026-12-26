@@ -4,6 +4,8 @@ import { buttonOf, fold, follow, stop, unfold } from '../lib/unfold';
 import './moves.css';
 
 interface UnfoldProps {
+  /** It takes the room that is left there, such as the files below the list of projects, and scrolls by itself. */
+  fills?: boolean;
   /** Of the element around what is in it, for example for the space between several parts. */
   className?: string;
   /** What can be seen. `false` or `null` folds it, and until it is shut it shows what it had before. */
@@ -15,7 +17,7 @@ interface UnfoldProps {
  * click, so that what is below does not jump. Folded, it is not in the page at
  * all. The button that does it has `aria-expanded`.
  */
-export function Unfold({ className, children }: UnfoldProps) {
+export function Unfold({ fills, className, children }: UnfoldProps) {
   const isOpen = children !== null && children !== undefined && children !== false;
   const box = useRef<HTMLDivElement>(null);
   const last = useRef(children);
@@ -26,17 +28,18 @@ export function Unfold({ className, children }: UnfoldProps) {
   // Asked before the page changes: what shuts takes the focus with it.
   const hadFocus = box.current?.contains(document.activeElement) ?? false;
   const was = useRef(isOpen);
+  const height = was.current && !isOpen ? box.current?.offsetHeight : undefined;
   useLayoutEffect(() => {
     if (was.current === isOpen || !box.current) return;
     was.current = isOpen;
     if (isOpen) return void unfold(box.current);
     if (hadFocus) buttonOf(box.current)?.focus();
-    if (!fold(box.current, () => flushSync(() => setThere(false)))) setThere(false);
+    if (!fold(box.current, () => flushSync(() => setThere(false)), height)) setThere(false);
   }, [isOpen]);
-  useLayoutEffect(() => (isThere && box.current ? follow(box.current) : undefined), [isThere]);
+  useLayoutEffect(() => (isThere && !fills && box.current ? follow(box.current) : undefined), [isThere, fills]);
   if (!isOpen && !isThere) return null;
   return (
-    <div ref={box} className="unfold" inert={!isOpen}>
+    <div ref={box} className="unfold" data-fills={fills || undefined} inert={!isOpen}>
       <div className={className}>{last.current}</div>
     </div>
   );

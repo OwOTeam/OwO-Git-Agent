@@ -6,6 +6,7 @@ import { useShell } from '../logic/shell';
 import { useProjectSigning } from '../logic/signing';
 import type { Tags } from '../logic/tags';
 import { useKit } from '../parts/kit';
+import { Unfold } from '../parts/Unfold';
 
 /** Creates a tag and says before that, not after, if it will be unsigned. */
 export function TagForm({ state }: { state: Tags }) {
@@ -47,26 +48,30 @@ export function TagForm({ state }: { state: Tags }) {
         />
         {t('tag.sign')}
       </label>
-      {state.sign && state.canBecomeDefault && (
-        <label className={names.check}>
-          <input
-            type="checkbox"
-            checked={state.always}
-            onChange={(event) => state.setAlways(event.target.checked)}
-          />
-          {t('tag.always_sign')}
-        </label>
-      )}
-      {loaded && !state.sign && (
-        <Note>
-          {t('tag.unsigned_text')}{' '}
-          {!state.ready && (
-            <Button kind="quiet" onClick={() => openSettings('signing')}>
-              {t('signing.open')}
-            </Button>
-          )}
-        </Note>
-      )}
+      <Unfold>
+        {state.sign && state.canBecomeDefault && (
+          <label className={names.check}>
+            <input
+              type="checkbox"
+              checked={state.always}
+              onChange={(event) => state.setAlways(event.target.checked)}
+            />
+            {t('tag.always_sign')}
+          </label>
+        )}
+      </Unfold>
+      <Unfold>
+        {loaded && !state.sign && (
+          <Note>
+            {t('tag.unsigned_text')}{' '}
+            {!state.ready && (
+              <Button kind="quiet" onClick={() => openSettings('signing')}>
+                {t('signing.open')}
+              </Button>
+            )}
+          </Note>
+        )}
+      </Unfold>
       <div className={names.row}>
         <Button type="submit" busy={state.busy === 'create'} disabled={!state.name.trim() || !loaded}>
           {t(state.sign ? 'tag.create_signed' : 'tag.create')}

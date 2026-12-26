@@ -4,6 +4,7 @@ import type { Package, PackageKind } from '../../api/packages';
 import { useI18n } from '../../i18n';
 import { MANAGERS, nextStep, sentences, systemNames } from '../../lib/packages';
 import { useKit } from '../../parts/kit';
+import { Unfold } from '../../parts/Unfold';
 
 const STEP = 100;
 
@@ -93,7 +94,7 @@ function Line({ one, noLicences, open, onToggle, children }: LineProps) {
           {one.script && <Tag icon={SquareTerminal}>{t('packages.script')}</Tag>}
         </span>
       </button>
-      {open && children}
+      <Unfold>{open && children}</Unfold>
     </li>
   );
 }

@@ -86,10 +86,11 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
   const home = useFamily().home(project);
   const typing = terminals.has(project.id);
   const row = useTabRow(tab);
+  const brings = useBrings(`${tab} ${typing} ${assistant}`);
   const over = useMedia('(max-width: 1180px)') && assistant && !covered;
   useCover(over, '.assistant', '[data-tour=ask]', () => setAssistant(false));
   return (
-    <div className={`project ${assistant ? 'project--assistant' : ''}`} inert={covered}>
+    <div className={`project ${assistant ? 'project--assistant' : ''}`} inert={covered} onClickCapture={brings}>
       {/* On a phone the assistant covers all of it. Elsewhere a part stays in sight, and in use. */}
       <div className="project__main" inert={assistant && phone}>
         <header className="topbar">
@@ -130,7 +131,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
         {data?.operation && <OperationBar project={project} status={data} refresh={refresh} />}
         {/* Along the top on wide screens, along the bottom on phones. */}
         <div ref={row} className="tabs tabs--main">
-          <div className="tab-set" role="tablist" aria-label={project.name} onKeyDown={onTabKeys} onClickCapture={useBrings(tab)}>
+          <div className="tab-set" role="tablist" aria-label={project.name} onKeyDown={onTabKeys}>
           {first.map((name) => {
             const Icon = ICONS[name];
             const count = state.count(name);

@@ -7,6 +7,7 @@ import { branchNames, ruleTable } from '../../lib/ruleTable';
 import { ruleWords } from '../../lib/ruleWords';
 import { MOST_APPROVALS, useRuleChange, type RuleChange, type RuleJob } from '../../logic/ruleChange';
 import { useKit } from '../../parts/kit';
+import { Unfold } from '../../parts/Unfold';
 import './ruleTable.css';
 
 interface Props {
@@ -106,18 +107,20 @@ function Fill({ state }: { state: RuleChange }) {
         {tick(t('rule_change.pick_force_push'), asked.no_force_push, (on) => wish({ no_force_push: on }), t('rule_change.pick_force_push_hint'))}
         {tick(t('rule_change.pick_delete'), asked.no_deletion, (on) => wish({ no_deletion: on }))}
         {tick(t('rule_change.pick_pull'), asked.pull_request, (on) => wish(on ? { pull_request: true } : { pull_request: false, approvals: 0, conversations: false }), t('rule_change.pick_pull_hint'))}
-        {asked.pull_request && (
-          <div className="rule-pick__more">
-            <Field label={t('rule_change.pick_approvals')}>
-              <select className={`${names.input} rule-pick__number`} value={asked.approvals} onChange={(event) => wish({ approvals: Number(event.target.value) })}>
-                {Array.from({ length: MOST_APPROVALS + 1 }, (_, count) => (
-                  <option key={count}>{count}</option>
-                ))}
-              </select>
-            </Field>
-            {tick(t('rule_change.pick_conversations'), asked.conversations, (on) => wish({ conversations: on }))}
-          </div>
-        )}
+        <Unfold>
+          {asked.pull_request && (
+            <div className="rule-pick__more">
+              <Field label={t('rule_change.pick_approvals')}>
+                <select className={`${names.input} rule-pick__number`} value={asked.approvals} onChange={(event) => wish({ approvals: Number(event.target.value) })}>
+                  {Array.from({ length: MOST_APPROVALS + 1 }, (_, count) => (
+                    <option key={count}>{count}</option>
+                  ))}
+                </select>
+              </Field>
+              {tick(t('rule_change.pick_conversations'), asked.conversations, (on) => wish({ conversations: on }))}
+            </div>
+          )}
+        </Unfold>
         {tick(t('rule_change.pick_signatures'), asked.signatures, (on) => wish({ signatures: on }), t('rule_change.pick_signatures_hint'))}
         {tick(t('rule_change.pick_merge_commits'), asked.no_merge_commits, (on) => wish({ no_merge_commits: on }))}
       </fieldset>

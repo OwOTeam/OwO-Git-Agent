@@ -10,6 +10,7 @@ import { UnsignedHint } from '../../features/TagParts';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
 import { Btn, Empty, Loading, Problem } from '../kit';
+import { Unfold } from '../../parts/Unfold';
 import { Diff, type PaneProps } from './shared';
 
 export function ChangesPane({ project, status, refresh, banner }: PaneProps & { banner?: ReactNode }) {
@@ -112,7 +113,7 @@ function CommitForm({ project, status, refresh }: PaneProps) {
           if (event.key === 'Enter' && hasCommandKey(event)) void form.commit();
         }}
       />
-      {form.amendsPublished && <p className="small alarm-ink">{t('commit.amend_published')}</p>}
+      <Unfold>{form.amendsPublished && <p className="small alarm-ink">{t('commit.amend_published')}</p>}</Unfold>
       {form.blocked && <p className="small alarm-ink">{form.blocked}</p>}
       <UnsignedHint project={project} />
       <div className="row">

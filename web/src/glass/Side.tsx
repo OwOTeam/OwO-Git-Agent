@@ -29,6 +29,7 @@ import { Gliding } from '../parts/Gliding';
 import { ProjectStates } from '../parts/ProjectStates';
 import { inset } from '../parts/inset';
 import { StandingMark } from '../parts/Standing';
+import { Unfold } from '../parts/Unfold';
 import { ProjectLogo } from '../features/pictures';
 import { Icon, IconBtn } from './kit';
 
@@ -154,7 +155,7 @@ export function Side({
                   {!open && <GroupLamp projects={group.projects} />}
                 </button>
               </h2>
-              {open && <Gliding flock="projects">{group.projects.map(row)}</Gliding>}
+              <Unfold>{open && <Gliding flock="projects">{group.projects.map(row)}</Gliding>}</Unfold>
             </section>
           );
         })}
@@ -169,7 +170,7 @@ export function Side({
               <span>{t('tree.title', { project: project.name })}</span>
             </button>
           </h2>
-          {tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} />}
+          <Unfold fills>{tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} />}</Unfold>
         </section>
       )}
       <VisitNotice />
