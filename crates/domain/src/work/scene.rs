@@ -30,6 +30,8 @@ pub struct Played {
     pub endings: Vec<Ending>,
     /// Calls that failed because the disk is full.
     pub full: BTreeSet<String>,
+    /// Of some commands nobody knows whether they were in the background.
+    pub unsaid: bool,
     pub words: Arc<Words>,
     /// The words up to this moment belong to the conversation it was copied
     /// from. Empty if all of them are its own.
@@ -124,6 +126,7 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
                 all.filter(|one| one.at > copied_until).cloned().collect()
             },
             full: record.log.full.clone(),
+            unsaid: record.log.unsaid,
             words: record.log.words.clone(),
             copied_until,
         });

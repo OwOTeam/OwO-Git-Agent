@@ -19,6 +19,16 @@ pub fn oldest(agent: Agent) -> String {
     format!("{major}.{minor}.{patch}")
 }
 
+/// Since then, the records of Codex have a line for every command that is over.
+/// Before, a script only said what was meant to run (checked on 2026-12-27).
+const COMMANDS: Version = (0, 162, 0);
+
+/// `false` as well if the version is not known.
+pub fn records_commands(codex: &str) -> bool {
+    let version = version_in(codex).and_then(|version| read(&version));
+    version.is_some_and(|version| version >= COMMANDS)
+}
+
 /// Agents print other words around it, such as `codex-cli 0.180.0`. What follows
 /// the numbers of a test version does not count.
 pub fn version_in(said: &str) -> Option<String> {

@@ -382,4 +382,9 @@ fn versions_that_cannot_be_followed_are_known() {
         (oldest(Agent::Claude), oldest(Agent::Codex)),
         ("2.1.335".into(), "0.150.0".into())
     );
+    let known = ["0.161.0", "0.162.0-alpha.1", "0.162.0", "1.0.0", ""];
+    assert_eq!(
+        known.map(records_commands),
+        [false, true, true, true, false]
+    );
 }

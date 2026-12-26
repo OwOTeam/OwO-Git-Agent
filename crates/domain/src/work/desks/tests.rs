@@ -102,6 +102,7 @@ impl Scene {
             end: None,
             endings,
             full: Default::default(),
+            unsaid: false,
             words: Arc::default(),
             copied_until: String::new(),
         };

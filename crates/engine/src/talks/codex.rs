@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::lines::signed;
+use super::log::codex::calls::follow_plan;
 use super::removal::restored;
 use super::tasks::TaskList;
 use super::words::own_words;
@@ -69,6 +70,8 @@ struct Payload {
     content: Value,
     name: Option<String>,
     arguments: Option<String>,
+    /// Of a tool that takes a text, such as a script.
+    input: Option<String>,
     last_agent_message: Option<String>,
     /// Of a tool, the same in a copy of the conversation.
     call_id: Option<String>,
@@ -209,11 +212,21 @@ impl Reader {
             }
             (Some("function_call"), _) if payload.name.as_deref() == Some("update_plan") => {
                 self.tasks.replace(&payload.arguments.unwrap_or_default());
-                if let Some(last) = self.requests.last_mut() {
-                    last.steps = self.tasks.steps();
+                self.planned();
+            }
+            (Some("custom_tool_call"), _) if payload.name.as_deref() == Some("exec") => {
+                let script = payload.input.unwrap_or_default();
+                if follow_plan(&mut self.tasks, &script) {
+                    self.planned();
                 }
             }
             _ => {}
+        }
+    }
+
+    fn planned(&mut self) {
+        if let Some(last) = self.requests.last_mut() {
+            last.steps = self.tasks.steps();
         }
     }
 
@@ -316,6 +329,29 @@ mod tests {
         );
         let done: Vec<bool> = ask.steps.iter().map(|step| step.done).collect();
         assert_eq!(done, [true, false]);
+    }
+
+    #[test]
+    fn a_script_can_write_down_the_plan() {
+        let script = "const r = await tools.exec_command({cmd: \"ls\"});\n\
+            await tools.update_plan({plan: [{step: \"a\", status: \"completed\"}, \
+            {step: \"b\", status: \"pending\"}]});";
+        let call =
+            |source: &str| json!({ "type": "custom_tool_call", "name": "exec", "input": source });
+        let mut reader = Reader::default();
+        for line in [
+            event("1", "response_item", message("user", "fix it")),
+            event("2", "response_item", call(script)),
+            event("3", "response_item", call("text(\"update_plan\")")),
+        ] {
+            let text = line.to_string();
+            assert!(is_useful(&text), "{text}");
+            reader.take(serde_json::from_str(&text).unwrap());
+        }
+        let talk = reader.finish().unwrap();
+        let steps = talk.requests[0].steps.iter();
+        let steps: Vec<_> = steps.map(|step| (&step.text[..], step.done)).collect();
+        assert_eq!(steps, [("a", true), ("b", false)]);
     }
 
     #[test]

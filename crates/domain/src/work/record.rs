@@ -73,6 +73,9 @@ pub struct Log {
     pub full: BTreeSet<String>,
     /// Seconds after which a call in the background is ended in any case.
     pub limits: BTreeMap<String, i64>,
+    /// There were commands of which the record does not say how they went on.
+    /// Any of them can have been in the background.
+    pub unsaid: bool,
     pub words: Arc<Words>,
 }
 

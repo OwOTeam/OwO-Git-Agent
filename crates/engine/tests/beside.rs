@@ -3,7 +3,9 @@
 
 mod common;
 
-use common::talks::{answer, begin, find, fixture, notice, result, user};
+use std::path::Path;
+
+use common::talks::{ago, answer, begin, find, fixture, notice, result, user};
 use owo_git_domain::board::Agent;
 use owo_git_domain::work::End;
 use owo_git_domain::work::apart::Tally;
@@ -75,6 +77,103 @@ async fn lists_what_runs_in_the_background() {
         .iter()
         .find(|one| one.category == Category::Service);
     assert_eq!(service.map(|one| (one.seconds, one.unclear)), Some((0, 1)));
+}
+
+/// Its newer versions call their tools from a script, and write down whatever is
+/// over. Older ones only have the script.
+#[tokio::test]
+async fn lists_what_codex_left_running() {
+    let it = fixture().await;
+    let event = |at: i64, kind: &str, payload: Value| json!({ "timestamp": ago(at), "type": kind, "payload": payload });
+    let meta = |id: &str, version: &str| {
+        let meta = json!({ "id": id, "cwd": it.repo.path, "cli_version": version, "history_mode": "paginated" });
+        event(40, "session_meta", meta)
+    };
+    let ask = json!({ "type": "message", "role": "user", "content": [{ "type": "input_text", "text": "Test it" }] });
+    let ask = event(40, "response_item", ask);
+    let script = |at: i64, id: &str, source: &str| {
+        let call =
+            json!({ "type": "custom_tool_call", "name": "exec", "call_id": id, "input": source });
+        event(at, "response_item", call)
+    };
+    let runs = |at: i64, id: &str, command: &str| {
+        script(
+            at,
+            id,
+            &format!("await tools.exec_command({{\"cmd\":\"{command}\"}});"),
+        )
+    };
+    let answers = |at: i64, id: &str| {
+        let output = json!([{ "type": "input_text", "text": "Script completed\nWall time 10.0 seconds\nOutput:\n" }]);
+        let answer = json!({ "type": "custom_tool_call_output", "call_id": id, "output": output });
+        event(at, "response_item", answer)
+    };
+    let over = |from: i64, to: i64, item: Value| {
+        let time = |at: i64| owo_git_domain::time::seconds(&ago(at)).unwrap() * 1000;
+        let (from, end) = (time(from), time(to));
+        let over = json!({ "type": "item_completed", "started_at_ms": from, "completed_at_ms": end, "item": item });
+        event(to, "event_msg", over)
+    };
+    let test = json!({
+        "type": "CommandExecution", "id": "exec-1", "process_id": "6", "status": "failed", "exit_code": 101,
+        "command": ["/bin/bash", "-lc", "API_TOKEN=tomato-soup cargo test"],
+    });
+    let file = it.repo.path.join("src/a.rs");
+    let change = json!({
+        "type": "FileChange", "id": "exec-3", "status": "completed",
+        "changes": { file.to_string_lossy(): { "type": "add", "content": "" } },
+    });
+    let running = json!({ "command_sessions": { "sessions": { "7": { "status": "Running" } } } });
+    it.write(
+        Path::new("codex/sessions/2026/12/25/rollout-x.jsonl"),
+        &[
+            meta("x", "0.180.0"),
+            ask.clone(),
+            runs(30, "c1", "API_TOKEN=tomato-soup cargo test"),
+            answers(29, "c1"),
+            over(30, 20, test),
+            runs(11, "c2", "npm run dev"),
+            answers(10, "c2"),
+            event(
+                10,
+                "world_state",
+                json!({ "full": false, "state": running }),
+            ),
+            script(8, "c3", "await tools.apply_patch(patch);"),
+            over(8, 8, change),
+            answers(8, "c3"),
+        ],
+    );
+    it.write(
+        Path::new("codex/sessions/2026/12/25/rollout-y.jsonl"),
+        &[
+            meta("y", "0.155.0"),
+            ask,
+            runs(30, "c1", "cargo test"),
+            answers(29, "c1"),
+        ],
+    );
+
+    let work = it.work().await;
+    let beside = find(&work, "x").beside;
+    assert_eq!((beside.running, beside.failed), (1, 1));
+    let files = find(&work, "x").totals.files.iter();
+    assert_eq!(files.collect::<Vec<_>>(), ["src/a.rs"]);
+    let read = |talk: &'static str| it.workspace.work_of(&it.id, Agent::Codex, talk, None, 100);
+    let page = read("x").await.unwrap();
+    let jobs = page.jobs.iter();
+    let jobs: Vec<_> = jobs
+        .map(|job| (job.category, job.end, job.seconds))
+        .collect();
+    let wanted = [
+        (Category::Service, End::Running, None),
+        (Category::Test, End::Failed, Some(600)),
+    ];
+    assert_eq!(jobs, wanted);
+    assert!(!page.jobs_unsaid);
+    assert!(!serde_json::to_string(&page).unwrap().contains("tomato"));
+    let page = read("y").await.unwrap();
+    assert!(page.jobs.is_empty() && page.jobs_unsaid);
 }
 
 #[tokio::test]
