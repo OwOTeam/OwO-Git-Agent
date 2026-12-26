@@ -215,9 +215,9 @@ test('the desks have the switch as well', async ({ page, world }) => {
 });
 
 const WORDS = {
-  en: { settings: 'Settings', section: 'AI services', connect: 'Connect Codex for questions…', write: 'Write it and connect', title: 'Ask me before agents outside use Git', add: 'Add a project', on: 'Asks you first', knob: 'Ask before Git', missed: 'Git ran without asking you' },
-  'zh-CN': { settings: '设置', section: 'AI 服务', connect: '接上 Codex 的提问…', write: '写入并接上', title: '外部的智能体用 Git 之前先问我', add: '添加项目', on: '会先问你', knob: '用 Git 之前先问我', missed: '没问你就运行了的 Git' },
-  de: { settings: 'Einstellungen', section: 'KI-Dienste', connect: 'Codex für Rückfragen verbinden …', write: 'Schreiben und verbinden', title: 'Mich fragen, bevor Agenten außerhalb Git nutzen', add: 'Projekt hinzufügen', on: 'Fragt dich zuerst', knob: 'Vor Git fragen', missed: 'Git lief, ohne dich zu fragen' },
+  en: { projects: 'Show projects', settings: 'Settings', section: 'AI services', connect: 'Connect Codex for questions…', write: 'Write it and connect', title: 'Ask me before agents outside use Git', add: 'Add a project', on: 'Asks you first', knob: 'Ask before Git', missed: 'Git ran without asking you' },
+  'zh-CN': { projects: '显示项目列表', settings: '设置', section: 'AI 服务', connect: '接上 Codex 的提问…', write: '写入并接上', title: '外部的智能体用 Git 之前先问我', add: '添加项目', on: '会先问你', knob: '用 Git 之前先问我', missed: '没问你就运行了的 Git' },
+  de: { projects: 'Projekte anzeigen', settings: 'Einstellungen', section: 'KI-Dienste', connect: 'Codex für Rückfragen verbinden …', write: 'Schreiben und verbinden', title: 'Mich fragen, bevor Agenten außerhalb Git nutzen', add: 'Projekt hinzufügen', on: 'Fragt dich zuerst', knob: 'Vor Git fragen', missed: 'Git lief, ohne dich zu fragen' },
 };
 
 for (const [language, theme] of [
@@ -257,6 +257,8 @@ for (const [language, theme] of [
     again.stop();
     await expect(dialog).toHaveCount(0, { timeout: 10_000 });
 
+    // The list of projects has made room when the window was narrow, and only comes back when it is asked for.
+    if (ui === 'glass') await page.getByRole('button', { name: words.projects }).click();
     await page.getByRole('button', { name: words.settings, exact: true }).first().click();
     await page.getByRole('tab', { name: words.section }).click();
     await page.getByRole('button', { name: words.connect }).click();
