@@ -1,12 +1,14 @@
 //! Letters that nobody can see, or that change how the text around them looks.
 //! What somebody decides about must not contain any without a sign.
 
-/// Letters without a shape. Some of them turn the direction of the text.
+/// Letters without a shape. Some of them turn the direction of the text, and
+/// the ones of Korean and Braille only look like a space.
 pub fn is_hidden(letter: char) -> bool {
     matches!(
         letter,
         '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
             | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}'
+            | '\u{115f}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{ffa0}'
     )
 }
 
@@ -40,6 +42,7 @@ mod tests {
             revealed("a\u{200b}\r\u{1b}[1m"),
             "a⟨U+200B⟩⟨U+000D⟩⟨U+001B⟩[1m"
         );
+        assert_eq!(revealed("a\u{3164}b\u{2800}"), "a⟨U+3164⟩b⟨U+2800⟩");
         for plain in ["fix: x\n\n\tmore", "é 长 ß 🙂", ""] {
             assert_eq!(revealed(plain), plain);
         }

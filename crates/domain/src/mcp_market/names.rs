@@ -1,8 +1,6 @@
 //! Names that end up in a command, a variable or a header. Each kind has an
 //! allow list: what does not fit is refused, not repaired.
 
-use crate::packages::version::Version;
-
 const LONGEST: usize = 214;
 
 fn made_of(text: &str, others: &str) -> bool {
@@ -41,15 +39,64 @@ pub fn is_pypi(name: &str) -> bool {
     made_of(name, ".-_") && begins_well(name) && ends_well
 }
 
-/// Three numbers with an optional ending: a range or `latest` is not a version.
+fn is_number(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|c| c.is_ascii_digit())
+}
+
+/// Exactly the grammar of <https://semver.org>. What npm does not take for a
+/// version, it takes for a tag, and its owner can move that. npm also refuses
+/// numbers that JavaScript cannot count to.
 pub fn is_npm_version(version: &str) -> bool {
-    made_of(version, ".-+") && begins_well(version) && Version::parse(version).is_some()
+    const MOST: u64 = (1 << 53) - 1;
+    let short = |number: &str| is_number(number) && (number == "0" || !number.starts_with('0'));
+    let counts = |number: &str| short(number) && number.parse().is_ok_and(|it: u64| it <= MOST);
+    let word = |part: &str| made_of(part, "-");
+    let (rest, build) = match version.split_once('+') {
+        Some((rest, build)) => (rest, Some(build)),
+        None => (version, None),
+    };
+    let (numbers, before) = match rest.split_once('-') {
+        Some((numbers, before)) => (numbers, Some(before)),
+        None => (rest, None),
+    };
+    let numbers: Vec<&str> = numbers.split('.').collect();
+    version.len() <= LONGEST
+        && numbers.len() == 3
+        && numbers.into_iter().all(counts)
+        && before.is_none_or(|before| {
+            let fits = |part: &str| word(part) && (!is_number(part) || short(part));
+            before.split('.').all(fits)
+        })
+        && build.is_none_or(|build| build.split('.').all(word))
 }
 
 /// Python counts in more ways than npm, for example `2025.10` or `1.0rc1`.
+/// This is the form in which versions are published:
+/// <https://packaging.python.org/en/latest/specifications/version-specifiers/>.
 pub fn is_pypi_version(version: &str) -> bool {
-    let starts = version.starts_with(|c: char| c.is_ascii_digit());
-    starts && version.contains('.') && made_of(version, ".+!") && !version.ends_with('.')
+    let (rest, own) = match version.split_once('+') {
+        Some((rest, own)) => (rest, Some(own)),
+        None => (version, None),
+    };
+    let rest = match rest.split_once('!') {
+        Some((epoch, rest)) if is_number(epoch) => rest,
+        Some(_) => return false,
+        None => rest,
+    };
+    // Each ending at most once, and in this order. A missing one is fine.
+    let without = |text: &str, names: &[&str]| -> Option<String> {
+        let Some((start, number)) = names.iter().find_map(|name| text.rsplit_once(name)) else {
+            return Some(text.to_owned());
+        };
+        is_number(number).then(|| start.to_owned())
+    };
+    let release = without(rest, &[".dev"])
+        .and_then(|rest| without(&rest, &[".post"]))
+        .and_then(|rest| without(&rest, &["rc", "a", "b"]));
+    let own_fits = |own: &str| own.split('.').all(|part| made_of(part, ""));
+    version.len() <= LONGEST
+        && release.is_some_and(|it| it.contains('.') && it.split('.').all(is_number))
+        && own.is_none_or(own_fits)
 }
 
 /// An image of a container, taken apart.
@@ -75,7 +122,9 @@ pub fn image(text: &str) -> Option<Image<'_>> {
         None => (rest, None),
     };
     let parts: Vec<&str> = name.split('/').collect();
-    let named = parts.len() > 1 && (parts[0].contains('.') || parts[0].contains(':'));
+    // As Docker decides it: `localhost/box` is on this computer.
+    let is_host = |part: &str| part.contains(['.', ':']) || part == "localhost";
+    let named = parts.len() > 1 && is_host(parts[0]);
     let host = if named { parts[0] } else { "docker.io" };
     let path = &parts[usize::from(named)..];
     let fits = !path.is_empty()
