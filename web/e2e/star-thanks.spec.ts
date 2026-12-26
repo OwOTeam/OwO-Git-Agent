@@ -197,24 +197,26 @@ test('screen readers hear one sentence, once', async ({ page, world, outside }) 
   expect(heard.filter((one) => /star/i.test(one))).toEqual([sentence]);
 });
 
-test('it fits in every language and in a narrow window', async ({ page, world, outside, ui }) => {
+test('it fits in every language and on a phone', async ({ page, world, outside, ui }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await begin(page, world, outside);
   const settings = await call(page, 'GET', '/settings');
   const names = { 'zh-CN': ['设置', '关于', '在 GitHub 上加星', '谢谢你！你是第 128 颗星'], de: ['Einstellungen', 'Über', 'Stern auf GitHub geben', 'Danke dir!Du bist Stern Nummer 128'] } as const;
-  await page.setViewportSize({ width: 860, height: 700 });
   for (const [language, [button, tab, star, said]] of Object.entries(names)) {
     await call(page, 'DELETE', '/github/star');
     rmSync(join(world.folder, 'home', 'star.json'), { force: true });
     await call(page, 'PUT', '/settings', { ...settings, language });
+    // On a phone, the way to the settings is another one.
+    await page.setViewportSize({ width: 1360, height: 860 });
     await page.reload();
     await page.getByRole('button', { name: button, exact: true }).first().click();
     await page.getByRole('tab', { name: tab }).click();
+    await page.setViewportSize({ width: 320, height: 700 });
     await page.getByRole('button', { name: star }).click();
     await expect(words(page)).toHaveText(said);
     await holdAt(page, 2500);
     const { x, width } = (await words(page).boundingBox())!;
-    expect(x + width).toBeLessThan(860);
+    expect(x + width).toBeLessThan(320);
     await check(page, `${ui}-thanks-${language}`);
   }
 });
