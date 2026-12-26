@@ -199,3 +199,23 @@ test('shows the plan and the credits beside it', async ({ page, world, ui }) => 
   await expect(limits.getByText('Credits beside it: 1,240 left')).toBeVisible();
   await check(page, `${ui}-models-credits`);
 });
+
+test('says why Claude Code shows no limits when only the desktop app is signed in', async ({ page, world, ui }) => {
+  await start(page, world);
+  await page.route(/\/api\/v1\/plans(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const plans = await response.json();
+    for (const plan of plans) {
+      if (plan.agent === 'claude') Object.assign(plan, { signed_in: false, subscription: false, kind: null, windows: [], credits: null, checked_at: 1, error: null });
+    }
+    await route.fulfill({ response, json: plans });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'AI services' }).click();
+  const row = page.getByRole('list', { name: 'Subscriptions' }).getByRole('listitem').filter({ hasText: 'Claude Code' });
+  await expect(row).toContainText('signing in to the desktop app does not count for it');
+  await check(page, `${ui}-plan-signed-out`);
+  await row.getByRole('button', { name: 'Set up' }).click();
+  await expect(page.getByRole('dialog').last()).toContainText('claude auth login');
+});

@@ -3278,6 +3278,7 @@
   "plan.warn_low": "{{name}} 快用完了，只剩 {{left}}%",
   "plan.warn_empty": "{{name}} 已经用完",
   "plan.signed_out": "没有登录",
+  "plan.signed_out_claude": "命令行版没有登录。额度要向它查，桌面版的登录对它不起作用。",
   "plan.signed_out_text": "登录后就能用你的订阅。",
   "plan.failed_text": "这次没读到，过一会儿再试。",
   "plan.missing_text": "这台电脑上没有安装。",

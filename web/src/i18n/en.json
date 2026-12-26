@@ -3278,6 +3278,7 @@
   "plan.warn_low": "{{name}}: only {{left}}% left",
   "plan.warn_empty": "{{name}} is used up",
   "plan.signed_out": "Signed out",
+  "plan.signed_out_claude": "The command line is not signed in. It is what knows the limits, and signing in to the desktop app does not count for it.",
   "plan.signed_out_text": "Sign in to use your subscription.",
   "plan.failed_text": "It did not answer. Try again in a moment.",
   "plan.missing_text": "Not installed on this computer.",

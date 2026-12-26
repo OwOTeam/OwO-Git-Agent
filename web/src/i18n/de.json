@@ -3278,6 +3278,7 @@
   "plan.warn_low": "{{name}}: nur noch {{left}} %",
   "plan.warn_empty": "{{name}} ist aufgebraucht",
   "plan.signed_out": "Abgemeldet",
+  "plan.signed_out_claude": "Die Kommandozeile ist nicht angemeldet. Nur sie kennt die Limits, und die Anmeldung in der Desktop-App gilt für sie nicht.",
   "plan.signed_out_text": "Melde dich an, um dein Abo zu nutzen.",
   "plan.failed_text": "Keine Antwort. Versuch es gleich noch einmal.",
   "plan.missing_text": "Auf diesem Computer nicht installiert.",

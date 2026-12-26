@@ -33,6 +33,8 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
       <ul className="usage-list" aria-label={t('services.subscriptions')}>
         {plans.data?.map((plan) => {
           const missing = !plan.installed ? 'missing' : busy ? 'asking' : plan.gateway ? 'gateway' : plan.error ? (plan.windows.length ? null : 'failed') : !plan.signed_in ? 'signed_out' : null;
+          // The desktop app of Claude has a sign-in of its own. People have one and wonder about the other.
+          const why = missing === 'signed_out' && plan.agent === 'claude' ? 'plan.signed_out_claude' : `plan.${missing}_text`;
           const kind = !busy && kindOf(plan);
           const left = plan.windows.map((window) => t('plan.left_in', { name: nameOf(window), left: window.left }));
           return (
@@ -44,7 +46,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
                   {plan.installed && !plan.signed_in && !plan.error && !busy && !plan.gateway && <Tag tone="warning">{t('plan.signed_out')}</Tag>}
                 </span>
                 <span className={names.muted}>
-                  {missing ? t(`plan.${missing}_text`) : left.length ? left.join(' · ') : t(plan.subscription ? 'plan.no_limits' : 'plan.with_key')}
+                  {missing ? t(why) : left.length ? left.join(' · ') : t(plan.subscription ? 'plan.no_limits' : 'plan.with_key')}
                 </span>
                 {!missing && plan.credits && <span className={names.muted}>{creditsOf(plan)}</span>}
               </span>
