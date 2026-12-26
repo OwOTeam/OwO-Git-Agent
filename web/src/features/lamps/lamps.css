@@ -10,7 +10,8 @@
 .lamp > .lamp-mark { position: absolute; top: 0; left: 17px; }
 
 .lamp-dots { display: flex; gap: 4px; border-radius: 3px; }
-.lamp-dots > i { width: 6px; height: 6px; border-radius: 50%; background: var(--p-accent); transition: opacity .3s; }
+/* The blue of words: on dark ground, the one of buttons is hard to see in something so small. */
+.lamp-dots > i { width: 6px; height: 6px; border-radius: 50%; background: var(--p-accent-ink); transition: opacity .3s; }
 :is([data-beat='a'] .lamp-dots > i + i, [data-beat='b'] .lamp-dots:not([data-one]) > i:first-child) { opacity: .25; }
 /* It breathes in for one beat and out for the next: 3 seconds. */
 .lamp-dots[data-one] > i { transition: opacity 1.5s ease-in-out; }
