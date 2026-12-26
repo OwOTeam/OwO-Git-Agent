@@ -7,11 +7,12 @@ mod common;
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::used::{DAY, allow, codex_talk, fixture, line, midnight};
+use common::used::{DAY, allow, codex_speed, codex_talk, fixture, line, midnight};
 use owo_git_domain::board::Agent;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::zone::Zone;
 use owo_git_engine::workspace::Span;
+use serde_json::{Value, json};
 
 /// So many records that reading them takes a while, also on a fast computer.
 const MANY: u64 = 3000;
@@ -206,4 +207,36 @@ mod slow {
         assert_eq!((view.agents, view.total.output), (vec![Agent::Codex], 2));
         assert!(!it.data().join("claude").exists());
     }
+}
+
+/// Conversations that have parted can reach the same sums.
+#[tokio::test]
+async fn branches_of_codex_with_the_same_sums_are_two() {
+    let it = fixture().await;
+    let common = codex_talk("a", None, &[(100, 5)]);
+    // What it says after that, and the sums go on.
+    let next = codex_talk("a", None, &[(100, 5), (10, 1), (10, 1)]).split_off(common.len());
+    // Each answer is told twice.
+    let (one, two) = next.split_at(2);
+    // Copied, and then on its own. Codex writes a line in between.
+    let branch = |talk: &str, of: &str, begun: &[Value], own: &[Value]| {
+        let mut all = codex_talk(talk, Some(json!({ "forked_from_id": of })), &[]);
+        all.truncate(1);
+        all.extend_from_slice(begun);
+        all.push(codex_speed(talk, None));
+        all.extend_from_slice(own);
+        all
+    };
+    let first = [&common, one, two].concat();
+    let second = branch("b", "a", &common, one);
+    let third = branch("c", "b", &second, two);
+    it.codex("a", &first);
+    assert_eq!(it.sums().await, (3, 7));
+    it.codex("b", &second);
+    assert_eq!(it.sums().await, (4, 8));
+    it.codex("c", &third);
+    assert_eq!(it.sums().await, (5, 9));
+    // All of them once more, in one go.
+    std::fs::remove_dir_all(it.data()).unwrap();
+    assert_eq!(it.again().sums().await, (5, 9));
 }
