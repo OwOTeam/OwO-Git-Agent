@@ -44,6 +44,31 @@ async fn what_still_moves_may_take_its_time() {
     assert_eq!(has(&remote), repo.head());
 }
 
+/// But not if nobody has asked for it: nobody sees it, and whoever wants to
+/// push has to wait until it is over.
+#[tokio::test]
+async fn automatic_fetching_ends_although_something_still_comes() {
+    let repo = TestRepo::new();
+    let remote = behind(&repo, "--rate 400000");
+    let other = repo.path.with_file_name("other");
+    let (from, to) = (remote.to_str().unwrap(), other.to_str().unwrap());
+    repo.git(&["clone", "-q", from, to]);
+    let other = TestRepo::at(&other);
+    other.git(&["config", "user.name", "Test"]);
+    other.git(&["config", "user.email", "test@example.com"]);
+    other.git(&["config", "commit.gpgsign", "false"]);
+    commit_large(&other, "video.bin", 6 * MEGABYTE);
+    other.git(&["push", "-q"]);
+    let git = repo.engine().patient_for(Duration::from_secs(3));
+    let start = Instant::now();
+    let error = git.fetch(true).await.unwrap_err();
+    assert_eq!(error.code, "git_timeout");
+    assert!(start.elapsed() < Duration::from_secs(6));
+    // Whoever has asked for it gets everything.
+    git.fetch(false).await.unwrap();
+    assert!(start.elapsed() > Duration::from_secs(10));
+}
+
 /// Such as when the program ends: nobody is there to say that it has arrived.
 #[tokio::test]
 async fn what_is_given_up_ends_with_everything() {

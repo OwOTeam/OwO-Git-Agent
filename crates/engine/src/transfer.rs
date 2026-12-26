@@ -54,6 +54,10 @@ pub struct End {
     pub at: Instant,
     pub outcome: Outcome,
     pub error: Option<EngineError>,
+    /// What had come from the remote, or gone to it, at which it ended early.
+    pub bytes: Option<u64>,
+    /// Everything has come from so many others, and that stays.
+    pub updated: usize,
 }
 
 /// How much of a push was handed over.
@@ -87,6 +91,10 @@ pub struct State {
     moved: u64,
     /// From this one.
     moving: Option<u64>,
+    /// The remotes from which everything has come.
+    updated: usize,
+    /// How much had come from the first one that failed.
+    failed_at: Option<u64>,
     sent: Handed,
     arrived: bool,
     /// Files of the user change, and nothing may cut that off.
@@ -118,6 +126,8 @@ impl Transfer {
                 end: None,
                 moved: 0,
                 moving: None,
+                updated: 0,
+                failed_at: None,
                 sent: Handed::Nothing,
                 arrived: false,
                 settled: false,
@@ -144,6 +154,26 @@ impl Transfer {
         let mut state = self.lock();
         state.moved += state.moving.take().unwrap_or(0);
         state.peer = Some(peer);
+    }
+
+    /// Everything has come from the remote it met last.
+    pub fn is_updated(&self) {
+        self.lock().updated += 1;
+    }
+
+    /// The others are still asked. What the user reads is about the first one.
+    pub fn has_failed(&self) {
+        let mut state = self.lock();
+        let moving = state.moving.unwrap_or(0);
+        state.failed_at.get_or_insert(moving);
+    }
+
+    /// With a hook, connecting belongs to what it does.
+    pub fn connects(&self) {
+        let mut state = self.lock();
+        if state.step != Step::Hook {
+            state.enter(Step::Connecting);
+        }
     }
 
     pub fn carries(&self, load: Load) {
@@ -210,10 +240,18 @@ impl Transfer {
                 _ => Outcome::Failed,
             },
         };
+        let bytes = match outcome {
+            Outcome::Done | Outcome::Arrived => None,
+            Outcome::Stopped => state.moving,
+            Outcome::Failed | Outcome::Unknown => state.failed_at.or(state.moving),
+        };
+        let updated = state.updated;
         state.end.get_or_insert(End {
             at: Instant::now(),
             outcome,
             error: result.as_ref().err().cloned(),
+            bytes: bytes.filter(|bytes| *bytes > 0),
+            updated,
         });
     }
 
@@ -292,72 +330,4 @@ pub fn stopped() -> EngineError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn receiving(bytes: u64) -> Progress {
-        Progress {
-            work: Work::Receiving,
-            done: 1,
-            total: Some(2),
-            bytes: Some(bytes),
-            speed: None,
-        }
-    }
-
-    fn peer(number: usize) -> Peer {
-        Peer {
-            name: format!("remote-{number}"),
-            github: false,
-            number,
-            count: 2,
-        }
-    }
-
-    #[test]
-    fn counts_what_came_from_all_remotes() {
-        let transfer = Transfer::new(Kind::Fetch);
-        assert_eq!(transfer.state().bytes(), None);
-        transfer.meets(peer(1));
-        transfer.hear(receiving(100));
-        transfer.hear(receiving(300));
-        transfer.meets(peer(2));
-        transfer.at(Step::Connecting);
-        let state = transfer.state();
-        assert_eq!((state.bytes(), state.progress), (Some(300), None));
-        transfer.hear(receiving(50));
-        assert_eq!(transfer.state().bytes(), Some(350));
-    }
-
-    #[test]
-    fn either_stops_or_settles() {
-        let transfer = Transfer::new(Kind::Pull);
-        assert!(transfer.can_stop());
-        assert!(transfer.settle(Step::Files).is_ok());
-        assert!(!transfer.can_stop() && !transfer.stop() && transfer.go_on().is_ok());
-
-        let transfer = Transfer::new(Kind::Pull);
-        assert!(transfer.stop() && transfer.stop());
-        assert_eq!(transfer.settle(Step::Files), Err(stopped()));
-    }
-
-    #[test]
-    fn says_how_it_ended() {
-        let failed = |code| Err(EngineError::code(code));
-        for (result, arrived, outcome) in [
-            (Ok(()), false, Outcome::Done),
-            (Ok(()), true, Outcome::Arrived),
-            (failed("transfer_stopped"), false, Outcome::Stopped),
-            (failed("push_unconfirmed"), false, Outcome::Unknown),
-            (failed("git_network"), false, Outcome::Failed),
-        ] {
-            let transfer = Transfer::new(Kind::Push);
-            if arrived {
-                transfer.has_arrived();
-            }
-            transfer.finish(&result);
-            assert_eq!(transfer.state().end.unwrap().outcome, outcome);
-            assert!(!transfer.stop());
-        }
-    }
-}
+mod tests;

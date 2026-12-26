@@ -35,6 +35,9 @@ impl Git {
         let transfer = transfer.unwrap_or_else(|| Arc::new(Transfer::new(Kind::Push)));
         let git = self.clone().reporting_to(&transfer);
         let alone = self.alone_on_push().await?;
+        if watched.is_some() && self.runs_hook_before_push().await {
+            git.tell(Step::Hook);
+        }
         let mut args = vec!["push", "--progress"];
         args.extend(alone.iter().chain(words).map(String::as_str));
         let (error, output) = match git.execute(&args, None, &[], Network::Foreground).await {

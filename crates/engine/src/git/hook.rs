@@ -54,6 +54,19 @@ impl Git {
         Ok(Hook { state, path })
     }
 
+    /// Whether something in the project looks at a push before it goes out. It
+    /// can take minutes and say nothing. Git LFS does its work there, too.
+    pub(super) async fn runs_hook_before_push(&self) -> bool {
+        let place = ["rev-parse", "--git-path", "hooks/pre-push"];
+        let place = self.line(&place).await.unwrap_or_default();
+        if !place.is_empty() && can_run(&self.path().join(place)) {
+            return true;
+        }
+        // Newer versions of Git also have them among the settings.
+        let named = ["config", "--get-regexp", r"^hook\..*\.event$", "^pre-push$"];
+        self.run(&named).await.is_ok()
+    }
+
     /// Writes the hook or takes it away. A hook of somebody else stays.
     pub async fn set_hook(&self, program: Option<&Path>) -> Result<Hook> {
         let hook = self.hook().await?;
@@ -84,6 +97,18 @@ impl Git {
         }
         self.hook().await
     }
+}
+
+/// Git leaves out a file that may not be run. On Windows there is no such mark.
+fn can_run(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(path).map(|file| file.permissions().mode());
+        mode.is_ok_and(|mode| mode & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    path.is_file()
 }
 
 fn is_ours(text: &[u8]) -> bool {

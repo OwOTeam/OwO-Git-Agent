@@ -78,6 +78,10 @@ pub struct EndView {
     pub error: Option<&'static str>,
     /// In the words of Git.
     pub detail: String,
+    /// Only from or to the remote at which it ended early.
+    pub bytes: Option<u64>,
+    /// Remotes from which everything has come. That stays.
+    pub updated: usize,
 }
 
 /// Belongs to whoever carries it out. If that is given up, the entry goes.
@@ -186,6 +190,8 @@ fn view(entry: &Entry) -> TransferView {
         end: state.end.map(|end| EndView {
             outcome: end.outcome,
             ago: end.at.elapsed().as_secs(),
+            bytes: end.bytes,
+            updated: end.updated,
             error: end.error.as_ref().map(|error| error.code),
             detail: end.error.map(|error| error.detail).unwrap_or_default(),
         }),

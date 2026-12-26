@@ -16,6 +16,8 @@ pub mod talks;
 #[cfg(unix)]
 pub mod task_folder;
 pub mod trees;
+#[cfg(unix)]
+pub mod underway;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

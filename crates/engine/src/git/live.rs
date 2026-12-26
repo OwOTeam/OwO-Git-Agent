@@ -36,8 +36,8 @@ pub(super) async fn listen(
 ) -> Result<Output> {
     let (mut answers, mut words) = (child.stdout.take(), child.stderr.take());
     let mut running = Running(Some(child));
-    let mut ear = Ear::new(transfer);
-    let mut stdout = Vec::new();
+    // A hook can say on both how far it is.
+    let (mut ear, mut other) = (Ear::new(transfer), Ear::new(transfer));
     let (mut answer, mut word) = (vec![0; 16 * 1024], vec![0; 16 * 1024]);
     let mut heard = Instant::now();
     let status = loop {
@@ -51,7 +51,7 @@ pub(super) async fn listen(
             },
             count = next(&mut answers, &mut answer), if !over => match count? {
                 0 => answers = None,
-                count => stdout.extend(&answer[..count]),
+                count => other.hear(&answer[..count]),
             },
             status = running.wait(), if over => break status?,
             () = wish(transfer) => {
@@ -67,7 +67,7 @@ pub(super) async fn listen(
     };
     Ok(Output {
         status,
-        stdout,
+        stdout: other.words(),
         stderr: ear.words(),
     })
 }
@@ -95,6 +95,8 @@ struct Ear<'a> {
     transfer: Option<&'a Transfer>,
     /// The beginning of a line.
     line: Vec<u8>,
+    /// The line before, if the next one takes its place.
+    before: Option<Vec<u8>>,
     words: Vec<u8>,
 }
 
@@ -103,6 +105,7 @@ impl<'a> Ear<'a> {
         Ear {
             transfer,
             line: Vec::new(),
+            before: None,
             words: Vec::new(),
         }
     }
@@ -122,16 +125,29 @@ impl<'a> Ear<'a> {
 
     fn take_line(&mut self, goes_on: bool) {
         let line = std::mem::take(&mut self.line);
-        let said = read(&String::from_utf8_lossy(&line), goes_on);
-        match (said, self.transfer) {
-            (Line::Words, _) => {
-                self.words.extend(line);
-                self.words.push(b'\n');
+        if let Some(before) = self.before.take()
+            && !goes_on
+            && is_empty(&line)
+        {
+            // It ended with both signs, so nothing takes its place. If it was
+            // taken for a number that goes on, it is told now.
+            if meaning(&before, true) != Line::Words && meaning(&before, false) == Line::Words {
+                self.keep(&before);
             }
+            return;
+        }
+        match (meaning(&line, goes_on), self.transfer) {
+            (Line::Words, _) => self.keep(&line),
             (Line::Progress(progress), Some(transfer)) => transfer.hear(progress),
             (Line::AllSent, Some(transfer)) => transfer.all_sent(),
             _ => {}
         }
+        self.before = goes_on.then_some(line);
+    }
+
+    fn keep(&mut self, line: &[u8]) {
+        self.words.extend(line);
+        self.words.push(b'\n');
     }
 
     fn words(mut self) -> Vec<u8> {
@@ -140,6 +156,17 @@ impl<'a> Ear<'a> {
         }
         self.words
     }
+}
+
+fn meaning(line: &[u8], goes_on: bool) -> Line {
+    read(&String::from_utf8_lossy(line), goes_on)
+}
+
+/// Git makes two lines of `a\r\n` from the server: `remote: a\r` and
+/// `remote: \n`.
+fn is_empty(line: &[u8]) -> bool {
+    let told = line.strip_prefix(b"remote:").unwrap_or(line);
+    told.trim_ascii().is_empty()
 }
 
 /// Ends the command with everything it has started, also if nobody waits for
@@ -203,5 +230,22 @@ mod tests {
         assert_eq!(transfer.state().step, Step::Server);
         let words = String::from_utf8(ear.words()).unwrap();
         assert_eq!(words, "remote: \u{67e5}\nerror: failed\n");
+    }
+
+    /// Written down from Git 2.56.1, with a hook on the server that was
+    /// written on Windows, and one here.
+    #[test]
+    fn both_signs_together_end_one_line() {
+        let transfer = Transfer::new(Kind::Push);
+        let mut ear = Ear::new(Some(&transfer));
+        ear.hear(b"remote: Errors found: 5        \rremote: \nremote: next        \rremote: \n");
+        ear.hear(b"Coverage: 72% (720/1000)\r\n\r\nTests: 3\r");
+        ear.hear(b"\nCompressing objects: 100% (3/3)\rCompressing objects: 100% (3/3), done.\n");
+        let words = String::from_utf8(ear.words()).unwrap();
+        assert_eq!(
+            words,
+            "remote: Errors found: 5        \nremote: next        \n\
+             Coverage: 72% (720/1000)\n\nTests: 3\n"
+        );
     }
 }

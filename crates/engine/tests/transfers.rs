@@ -9,89 +9,22 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use common::TestRepo;
-use common::slow::{behind, commit_large, has, line, write_hook};
+use common::slow::{commit_large, has, line, write_hook};
+use common::underway::Fixture;
 use owo_git_domain::transfer::{Kind, Step};
-use owo_git_engine::git::PushMode;
-use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Plan, TransferOutcome as Outcome, TransferView, Workspace};
-use tempfile::TempDir;
-use tokio::task::JoinHandle;
+use owo_git_engine::workspace::{Plan, TransferOutcome as Outcome};
 
 const MEGABYTE: usize = 1024 * 1024;
 
-struct Fixture {
-    repo: TestRepo,
-    remote: PathBuf,
-    workspace: Arc<Workspace>,
-    id: String,
-    _home: TempDir,
-}
-
-type Running = JoinHandle<owo_git_engine::error::Result<()>>;
-
-impl Fixture {
-    async fn new(options: &str) -> Self {
-        let repo = TestRepo::new();
-        let remote = behind(&repo, options);
-        let home = tempfile::tempdir().unwrap();
-        let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
-        let id = workspace.add(&repo.path).await.unwrap().id;
-        Fixture {
-            repo,
-            remote,
-            workspace: Arc::new(workspace),
-            id,
-            _home: home,
-        }
-    }
-
-    /// As the window does it: the operation runs, and somebody else asks.
-    fn push(&self) -> Running {
-        let (workspace, id) = (Arc::clone(&self.workspace), self.id.clone());
-        tokio::spawn(async move { workspace.push(&id, PushMode::Normal, &[], None).await })
-    }
-
-    fn fetch(&self, background: bool) -> Running {
-        let (workspace, id) = (Arc::clone(&self.workspace), self.id.clone());
-        tokio::spawn(async move { workspace.fetch(&id, background).await })
-    }
-
-    fn last(&self) -> Option<TransferView> {
-        self.workspace.transfers().pop()
-    }
-
-    async fn until(&self, wanted: impl Fn(&TransferView) -> bool) -> TransferView {
-        let start = Instant::now();
-        loop {
-            if let Some(view) = self.last().filter(&wanted) {
-                return view;
-            }
-            let late = start.elapsed() > Duration::from_secs(30);
-            assert!(!late, "it did not come so far: {:?}", self.last());
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    }
-
-    async fn stop_when(&self, wanted: impl Fn(&TransferView) -> bool) {
-        let view = self.until(wanted).await;
-        assert!(view.can_stop);
-        self.workspace.stop_transfer(view.id).unwrap();
-    }
-
-    fn colleague_adds(&self, bytes: usize) {
-        let other = self.repo.path.with_file_name("large");
-        let args = ["clone", "-q", self.remote.to_str().unwrap()];
-        self.repo
-            .git(&[&args[..], &[other.to_str().unwrap()]].concat());
-        let other = TestRepo::at(other);
-        for (name, value) in [("user.name", "Test"), ("user.email", "test@example.com")] {
-            other.git(&["config", name, value]);
-        }
-        other.git(&["config", "commit.gpgsign", "false"]);
-        commit_large(&other, "video.bin", bytes);
-        other.git(&["push", "-q"]);
-    }
+/// A further remote, asked after `origin` and through the same line.
+fn second_remote(test: &Fixture) -> PathBuf {
+    let second = test.repo.path.with_file_name("second.git");
+    let from = test.remote.to_str().unwrap();
+    let args = ["clone", "-q", "--bare", from, second.to_str().unwrap()];
+    test.repo.git(&args);
+    let address = format!("ssh://server{}", second.display());
+    test.repo.git(&["remote", "add", "second", &address]);
+    second
 }
 
 /// The server looks at everything for this long before it takes it.
@@ -302,6 +235,94 @@ async fn fetching_can_be_watched_and_stopped() {
     test.fetch(false).await.unwrap().unwrap();
     assert!(test.last().unwrap().bytes.unwrap() >= 4 * MEGABYTE as u64);
     assert_ne!(test.repo.git(&["rev-parse", "origin/main"]), known);
+}
+
+/// What came from the first remote stays, and is no part of what was lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_remote_counts_for_itself() {
+    let test = Fixture::new("--rate 2000000").await;
+    let known = test.repo.git(&["rev-parse", "origin/main"]);
+    let second = second_remote(&test);
+    test.colleague_adds(2 * MEGABYTE);
+    test.somebody_adds(&second, "other", 4 * MEGABYTE);
+    let first = 2 * MEGABYTE as u64;
+    let running = test.fetch(false);
+    test.stop_when(|view| {
+        let at = view.remote.as_ref().map(|remote| remote.number);
+        at == Some(2) && view.bytes > Some(first + 1_000_000)
+    })
+    .await;
+    assert_eq!(running.await.unwrap().unwrap_err().code, "transfer_stopped");
+    let view = test.last().unwrap();
+    let end = view.end.unwrap();
+    assert_eq!((end.outcome, end.updated), (Outcome::Stopped, 1));
+    assert!(end.bytes.unwrap() < view.bytes.unwrap() - first + 100_000);
+    assert_ne!(test.repo.git(&["rev-parse", "origin/main"]), known);
+
+    // Now the second one is gone, and nothing has come from it.
+    std::fs::rename(&second, second.with_extension("moved")).unwrap();
+    test.somebody_adds(&test.remote, "again", MEGABYTE);
+    test.fetch(false).await.unwrap().unwrap_err();
+    let view = test.last().unwrap();
+    assert!(view.bytes >= Some(MEGABYTE as u64));
+    let end = view.end.unwrap();
+    assert_eq!(
+        (end.outcome, end.bytes, end.updated),
+        (Outcome::Failed, None, 1)
+    );
+}
+
+/// A check of the project can take minutes and say nothing. That is not the
+/// fault of the network. Git LFS counts there, but only if it is asked to.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_before_the_push_is_called_so() {
+    let test = Fixture::new("").await;
+    let hooks = test.repo.path.with_file_name("hooks");
+    write_hook(
+        &hooks.join("pre-push"),
+        "sleep 2\n\
+         [ \"$GIT_LFS_FORCE_PROGRESS\" = 1 ] || exit 1\n\
+         printf 'Uploading LFS objects:  50%% (1/2), 5.0 MB | 1.0 MB/s\\r'\n\
+         sleep 2",
+    );
+    let hooks = hooks.to_str().unwrap();
+    test.repo.git(&["config", "core.hooksPath", hooks]);
+    test.repo.write("notes.txt", "small\n");
+    test.repo.commit("add notes");
+    let running = test.push();
+    test.until(|view| view.step == Step::Hook && view.silent >= 1)
+        .await;
+    test.until(|view| view.step == Step::Hook && (view.done, view.total) == (Some(1), Some(2)))
+        .await;
+    running.await.unwrap().unwrap();
+    assert_eq!(has(&test.remote), test.repo.head());
+}
+
+/// An address can take the place of a remote, and it can contain a password.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_address_is_shown_without_its_password() {
+    let test = Fixture::new("").await;
+    let place = test.remote.display();
+    let address = format!("ssh://ann:never-show@server{place}");
+    test.repo
+        .git(&["config", "branch.main.pushRemote", &address]);
+    test.repo.write("notes.txt", "small\n");
+    test.repo.commit("add notes");
+    test.push().await.unwrap().unwrap();
+    assert_eq!(has(&test.remote), test.repo.head());
+    let view = test.last().unwrap();
+    let shown = format!("ssh://ann@server{place}");
+    assert_eq!(view.remote.unwrap().name, shown);
+    // Nobody knows here what is there already.
+    assert_eq!(view.load, None);
+
+    test.repo
+        .git(&["config", "--unset", "branch.main.pushRemote"]);
+    let other = "https://bob:never-show@example.com/b.git";
+    test.repo.git(&["config", "remote.pushDefault", other]);
+    let (remote, branch) = test.repo.engine().push_goal().await.unwrap();
+    assert_eq!(remote, "https://bob@example.com/b.git");
+    assert_eq!(branch, "main");
 }
 
 #[tokio::test(flavor = "multi_thread")]

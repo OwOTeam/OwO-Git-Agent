@@ -6,7 +6,6 @@ use std::process::{Output, Stdio};
 use std::time::{Duration, Instant};
 
 use owo_git_domain::failure::{classify, refused_by_github};
-use owo_git_domain::transfer::Step;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 
@@ -18,8 +17,10 @@ use crate::hidden::hide;
 /// For what stays on this computer, the whole time. With a remote, the time
 /// without any sign of life: a large history over a slow line can take hours.
 const TIMEOUT: Duration = Duration::from_secs(600);
-/// Nobody waits for these, and the next try comes soon.
-const BACKGROUND_TIMEOUT: Duration = Duration::from_secs(120);
+/// Nobody waits for these, and the next try comes soon. The whole time.
+pub(super) const BACKGROUND_TIMEOUT: Duration = Duration::from_secs(120);
+
+const LFS_TELLS: &str = "GIT_LFS_FORCE_PROGRESS";
 
 /// How a command may talk to a remote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,7 +99,9 @@ impl Git {
         if network != Network::None {
             self.prepare_network(&mut command, network).await;
             alone(&mut command);
-            self.tell(Step::Connecting);
+            if let Some(transfer) = &self.transfer {
+                transfer.connects();
+            }
         }
         let child = start(&mut command, input)?;
         let started = Instant::now();
@@ -111,7 +114,14 @@ impl Git {
             }
         } else {
             let limit = self.patience.unwrap_or(limit);
-            listen(child, limit, self.transfer.as_deref()).await
+            let heard = listen(child, limit, self.transfer.as_deref());
+            match network {
+                // Given up, it ends with everything it has started.
+                Network::Background => tokio::time::timeout(limit, heard)
+                    .await
+                    .unwrap_or_else(|_| Err(EngineError::code("git_timeout"))),
+                _ => heard.await,
+            }
         };
         let milliseconds = started.elapsed().as_millis() as u64;
         let exit = result.as_ref().ok().and_then(|output| output.status.code());
@@ -171,6 +181,11 @@ impl Git {
                 .is_ok_and(|output| output.status.success());
         if !configured {
             command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
+        }
+        // Without a terminal, Git LFS says nothing until a file is there. That
+        // can take longer than anybody waits for a sign of life.
+        if std::env::var_os(LFS_TELLS).is_none() {
+            command.env(LFS_TELLS, "1");
         }
         if network == Network::Background {
             command.env("GCM_INTERACTIVE", "never");

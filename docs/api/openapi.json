@@ -29651,6 +29651,7 @@
        "checking",
        "saving",
        "connecting",
+       "hook",
        "packing",
        "uploading",
        "downloading",
@@ -29825,7 +29826,9 @@
      "outcome",
      "ago",
      "error",
-     "detail"
+     "detail",
+     "bytes",
+     "updated"
     ],
     "properties": {
      "outcome": {
@@ -29854,6 +29857,19 @@
      "detail": {
       "type": "string",
       "description": "In the words of Git"
+     },
+     "bytes": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "description": "Only from or to the remote at which it ended early. Null if nothing had come from there"
+     },
+     "updated": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Remotes from which everything has come. That stays"
      }
     }
    },

@@ -8,7 +8,7 @@ use owo_git_domain::failure::classify;
 use owo_git_domain::remote::Remote;
 
 use super::Git;
-use super::run::Network;
+use super::run::{BACKGROUND_TIMEOUT, Network};
 use crate::error::{EngineError, Result};
 use crate::transfer::Peer;
 
@@ -19,11 +19,19 @@ impl Git {
     /// One after the other, because `git fetch --all` does not say how far it
     /// is. If one fails, the others are still asked.
     pub async fn fetch(&self, background: bool) -> Result<()> {
-        let network = if background {
-            Network::Background
-        } else {
-            Network::Foreground
-        };
+        if !background {
+            return self.fetch_all(Network::Foreground).await;
+        }
+        // For all of them together, also while something still comes: nobody
+        // sees it or can stop it, and whoever wants to push has to wait. What
+        // is given up ends with everything that Git has started.
+        let limit = self.patience.unwrap_or(BACKGROUND_TIMEOUT);
+        let all = self.fetch_all(Network::Background);
+        let ended = tokio::time::timeout(limit, all).await;
+        ended.unwrap_or_else(|_| Err(EngineError::new("git_timeout", "fetch")))
+    }
+
+    async fn fetch_all(&self, network: Network) -> Result<()> {
         let remotes = self.remotes_to_fetch().await?;
         let count = remotes.len();
         let mut failed: Option<EngineError> = None;
@@ -36,15 +44,19 @@ impl Git {
                     count,
                 });
             }
-            let Err(mut error) = self.fetch_from(&remote.name, at > 0, network).await else {
+            let result = self.fetch_from(&remote.name, at > 0, network).await;
+            let Err(mut error) = result else {
+                if let Some(transfer) = &self.transfer {
+                    transfer.is_updated();
+                }
                 continue;
             };
             if error.code == "transfer_stopped" {
                 return Err(error);
             }
-            // The user may be waiting for the remote, and the next try comes
-            // soon.
-            let gives_up = background && error.code == "git_timeout";
+            if let Some(transfer) = &self.transfer {
+                transfer.has_failed();
+            }
             if count > 1 {
                 let name = &remote.name;
                 // As Git itself says it.
@@ -53,9 +65,6 @@ impl Git {
             match &mut failed {
                 Some(first) => first.detail += &format!("\n{}", error.detail),
                 None => failed = Some(error),
-            }
-            if gives_up {
-                break;
             }
         }
         failed.map_or(Ok(()), Err)
