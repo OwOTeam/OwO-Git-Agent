@@ -5916,6 +5916,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -6291,6 +6294,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -6332,6 +6338,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -6979,6 +6988,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -7050,6 +7062,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "responses": {
@@ -7089,6 +7104,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "responses": {
@@ -7128,6 +7146,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -7186,6 +7207,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -7255,6 +7279,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -7344,6 +7371,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -7408,6 +7438,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -7488,6 +7521,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -13791,6 +13827,9 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -16186,6 +16225,16 @@
     "description": "`seen` of the forecast or preview the user agreed to. If the project is in another state by now, nothing happens and `git_state_changed` is the answer",
     "schema": {
      "type": "string"
+    }
+   },
+   "SeenBoard": {
+    "name": "X-Board-Numbering",
+    "in": "header",
+    "required": false,
+    "description": "`numbering` of the board from which the ids of cards in this request are. If the cards got other ids since then, the program finds the same card for one step and answers `file_changed` for more. Without it, ids count as they are, and what would write into a file of the project answers `file_changed`",
+    "schema": {
+     "type": "integer",
+     "minimum": 0
     }
    }
   },
@@ -19036,6 +19085,7 @@
     "additionalProperties": false,
     "required": [
      "id",
+     "numbering",
      "title",
      "note",
      "stage",
@@ -19062,6 +19112,11 @@
     "properties": {
      "id": {
       "type": "string"
+     },
+     "numbering": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The number of the board on which it has this id. Requests about the card send it as `X-Board-Numbering`"
      },
      "title": {
       "type": "string"
@@ -19378,6 +19433,7 @@
      "order",
      "trash",
      "away",
+     "numbering",
      "moved",
      "kept_in"
     ],
@@ -19538,12 +19594,20 @@
        }
       }
      },
+     "numbering": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Grows with a change that gives cards other ids, and only then. Requests that name a card send it as `X-Board-Numbering`"
+     },
      "moved": {
       "type": "object",
       "additionalProperties": {
-       "type": "string"
+       "type": [
+        "string",
+        "null"
+       ]
       },
-      "description": "Cards that have another id than before this change, by the old one. Empty most of the time"
+      "description": "The last step: the ids that mean another card since the number before, by the old one. `null` if nobody can say which card it is now"
      },
      "kept_in": {
       "type": "string",

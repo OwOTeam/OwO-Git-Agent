@@ -342,7 +342,7 @@
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup`、`/mentions`、`/talks`、`/work`、`/timeline`、`/desks`、名为 `preview` 的、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, moved, kept_in }`，卡片按 `order.rule` 排好。
+除 `/lookup`、`/mentions`、`/talks`、`/work`、`/timeline`、`/desks`、名为 `preview` 的、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, numbering, moved, kept_in }`，卡片按 `order.rule` 排好。
 
 `labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
 
@@ -354,7 +354,15 @@
 
 `acts` 里每条是一件事：`{ id, actor, from, to, kind, …, end, spent }`。`kind` 和它带的内容：`asked { by }`、`answered { model }`、`edited { folder, path }`、`ran { note, background }`、`committed { commit, branch }`、`started { title, whom }`、`told { whom }`、`called { server, tool }`、`loaded { skill }`、`planned { done, all }`、`other { name }`。`end` 是 `running`、`done`、`failed`、`stopped` 或 `unclear`（有开始，不知道怎么结束的）。命令只有智能体自己写的说明，没有原文。`spent` 只有回答才有：`{ input, output, cache_read, cache_short, cache_long, estimated }`，`cache_short` 和 `cache_long` 是存 5 分钟和 1 小时的缓存写入。
 
-`away` 是只在别的分支上的卡片，包括写进文件的任务和你改过的行：`[{ branch, path, count }]`，它们现在不在 `cards` 里。`moved` 是这一次换了编号的卡片，从旧编号到新编号，平时是空的；拿着旧编号的窗口要接着用（例如撤销勾选）时先查它。`kept_in` 是本程序保存看板的文件。
+`away` 是只在别的分支上的卡片，包括写进文件的任务和你改过的行：`[{ branch, path, count }]`，它们现在不在 `cards` 里。`kept_in` 是本程序保存看板的文件。
+
+**点名一张卡片时带上 `X-Board-Numbering`**：文件里一行的卡片，编号会随标记变，旧编号还可能到了文字相同的另一行。所以看板有一个数 `numbering`，只在有卡片换了编号时加一；每张卡片也带着它。凡是写了卡片编号的请求（`/cards/{card}…`、`/order`、`/tasks`、`/tasks/preview`，以及带 `card` 的 `POST /projects/{id}/tasks`），请求头都带上看到这个编号时的数。
+
+- 后来又换过一次编号：程序认得出，照样改到用户看到的那一张。
+- 换过不止一次，或者说不准是哪一行：返回 `file_changed`，什么也不改。重新读取看板后再决定。
+- 不带请求头：编号按现在的算，但会写进项目文件的一律返回 `file_changed`（`/tick`、带 `line` 的 `/labels`、带 `cards` 的 `/tasks`）。
+
+`moved` 是最近一次换编号的对照，从旧编号到新编号，`null` 表示说不准。不是文件里一行的卡片，编号从不变，不受这些限制；`/names` 只管来自对话的卡片，所以不用带。
 
 | 方法与路径 | 内容 |
 | --- | --- |
