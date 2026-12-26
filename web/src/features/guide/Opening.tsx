@@ -1,5 +1,5 @@
 import { PartyPopper } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { SHOWN_NAME } from '../../lib/version';
 import { DEVELOPER, REPOSITORY } from '../../logic/about';
@@ -7,17 +7,30 @@ import { useEdition, useWhatIsNew } from '../../logic/opening';
 import { useUpdate } from '../../logic/update';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
-import { Prose } from '../preview/Prose';
+import { Notes } from '../Notes';
 import { Guide } from './Guide';
 
+type Props = ComponentProps<typeof Guide> & {
+  /** What else asks by itself. It waits until the windows before it are closed. */
+  children?: ReactNode;
+};
+
 /** What comes up by itself when the program is opened, one after the other. */
-export function Opening(guide: ComponentProps<typeof Guide>) {
+export function Opening({ children, ...guide }: Props) {
   const edition = useEdition();
   const { updated, closeUpdated } = useUpdate();
   if (!edition.isSeen) return <Edition onClose={edition.see} />;
   if (updated) return <Updated version={updated} onClose={closeUpdated} />;
-  return <Guide {...guide} />;
+  return (
+    <>
+      <Guide {...guide} />
+      {children}
+    </>
+  );
 }
+
+/** Read aloud together with the title. */
+const RULE = 'edition-rule';
 
 /** Everybody has to know it before they use the program, each time. */
 function Edition({ onClose }: { onClose: () => void }) {
@@ -27,6 +40,7 @@ function Edition({ onClose }: { onClose: () => void }) {
   return (
     <Window
       title={SHOWN_NAME}
+      describedBy={RULE}
       stays
       onClose={onClose}
       footer={
@@ -36,7 +50,7 @@ function Edition({ onClose }: { onClose: () => void }) {
       }
     >
       <div className={names.stack}>
-        <p>
+        <p id={RULE}>
           <strong>{t('edition.rule')}</strong>
         </p>
         <p>{t('edition.text')}</p>
@@ -71,7 +85,7 @@ function Updated({ version, onClose }: { version: string; onClose: () => void })
           <span>{t('update.done', { version })}</span>
         </p>
         {loading && <Loading />}
-        {notes ? <Prose text={notes} /> : !loading && <OutLink href={`${REPOSITORY}/releases/tag/v${version}`}>{t('update.notes')}</OutLink>}
+        {notes ? <Notes text={notes} /> : !loading && <OutLink href={`${REPOSITORY}/releases/tag/v${version}`}>{t('update.notes')}</OutLink>}
       </div>
     </Window>
   );

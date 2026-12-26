@@ -25,7 +25,7 @@ esac; done
 # Bash 3.2 of macOS calls an empty list unset, hence the long way to write it.
 if [[ $remove == 1 ]]; then
   if [[ "$(uname)" == Darwin ]]; then
-    program="$HOME/Applications/OwO! Git Agent.app/Contents/MacOS/owo-git-agent"
+    program="$HOME/Applications/OwO! Git Agent (Community).app/Contents/MacOS/owo-git-agent"
   else
     program="$HOME/.local/bin/owo-git-agent"
   fi

@@ -49,7 +49,7 @@ fn says_that_git_is_missing_and_where_to_get_it() {
 
     let shown = opened(folder.path(), port, &[], nowhere);
     assert!(
-        shown.starts_with("OwO! Git Agent\nGit is not installed"),
+        shown.starts_with("OwO! Git Agent (Community)\nGit is not installed"),
         "{shown}"
     );
     assert!(shown.contains("https://git-scm.com/downloads"), "{shown}");

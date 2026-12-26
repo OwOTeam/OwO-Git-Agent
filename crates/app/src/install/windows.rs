@@ -38,7 +38,14 @@ const STARTS: &str = "$name = $env:OWO_NAME + '.lnk'; \
     'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder').$name; \
     if ($there -and -not ($choice -and ($choice[0] % 2))) { 'on' } else { 'off' }";
 
-/// The choice in the task manager stays as it is.
+/// The same for a shortcut that is about to get its new name.
+const KEEP_CHOICE: &str = "$old = $env:OWO_OLD_NAME + '.lnk'; \
+    $key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder'; \
+    $known = Get-ItemProperty -ErrorAction SilentlyContinue -Path $key; \
+    if ($known -and ($known.PSObject.Properties.Name -contains $old)) { \
+    New-ItemProperty -Force -Path $key -Name ($env:OWO_NAME + '.lnk') -PropertyType Binary -Value ([byte[]]$known.$old) | Out-Null; \
+    Remove-ItemProperty -Path $key -Name $old }";
+
 const HAS_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
     (Test-Path -LiteralPath (Join-Path $menu ($env:OWO_NAME + '.lnk'))) -or (Test-Path -LiteralPath (Join-Path $menu ($env:OWO_OLD_NAME + '.lnk')))";
 
@@ -66,8 +73,10 @@ pub fn install(from: &Path, folders: &Folders) -> Result<PathBuf> {
     }
     write(&picture, icon::ico(icon::PNG_256))?;
     powershell(MAKE_SHORTCUT, MENU, &program, "open")?;
-    // One from an older version leads past the starter.
+    // One from an older version leads past the starter. Whether the task
+    // manager has turned it off stays as it is.
     if powershell(HAS_SHORTCUT, START, &program, "")?.trim() == "True" {
+        powershell(KEEP_CHOICE, START, &program, "")?;
         powershell(MAKE_SHORTCUT, START, &program, &COMMAND.join(" "))?;
     }
     Ok(program)

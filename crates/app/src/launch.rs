@@ -39,7 +39,7 @@ pub async fn open(port: u16, options: &OpenOptions) -> Result<()> {
             tracing::error!(code = error.code, detail = error.detail, "not opened");
         } else if cfg!(unix) && !std::io::stderr().is_terminal() {
             let text = crate::in_words(error);
-            Speaker::of(&home).say(install::NAME, &text).await;
+            Speaker::of(&home).say(install::SHOWN, &text).await;
         }
     }
     drop(log);

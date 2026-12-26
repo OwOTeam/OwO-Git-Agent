@@ -80,6 +80,8 @@ pub enum Stage {
 pub struct UpdateView {
     #[serde(flatten)]
     news: UpdateNews,
+    /// Whether this program can ever install a version by itself.
+    replaces_itself: bool,
     /// Otherwise there is only the page to download from.
     can_install: bool,
     progress: Option<Stage>,
@@ -156,6 +158,7 @@ impl Updater {
         let news = self.workspace.update_news();
         let state = self.state();
         UpdateView {
+            replaces_itself: self.replaces_itself(),
             can_install: news.found.as_ref().is_some_and(|found| self.can(found)),
             news,
             progress: state.stage.clone(),
@@ -173,12 +176,15 @@ impl Updater {
 
     /// Only an installed program knows which files belong to it. On macOS, an
     /// unsigned program that replaces itself would be stopped by the system.
-    fn can(&self, found: &Release) -> bool {
+    fn replaces_itself(&self) -> bool {
         let source = self.workspace.update_source();
-        found.archive.is_some()
-            && source.is_some_and(|source| source.has_key())
+        source.is_some_and(|source| source.has_key())
             && cfg!(not(target_os = "macos"))
             && install::is_installed()
+    }
+
+    fn can(&self, found: &Release) -> bool {
+        found.archive.is_some() && self.replaces_itself()
     }
 
     /// Starts, and returns at once. If it already waits quietly, it does not

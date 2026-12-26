@@ -1,4 +1,5 @@
 import { app, Menu } from 'electron';
+import { NAME } from './name';
 
 /**
  * Only macOS shows a menu. Elsewhere it is invisible and there for its keys:
@@ -23,14 +24,14 @@ export function setMenu(quit: () => void) {
       ...(mac
         ? [
             {
-              label: app.name,
+              label: NAME,
               submenu: [
                 { role: 'about' },
                 { type: 'separator' },
                 { role: 'hide' },
                 { role: 'hideOthers' },
                 { type: 'separator' },
-                { label: `Quit ${app.name}`, accelerator: 'Command+Q', click: quit },
+                { label: `Quit ${NAME}`, accelerator: 'Command+Q', click: quit },
               ] as Electron.MenuItemConstructorOptions[],
             },
           ]

@@ -67,7 +67,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /update` | 正在运行的版本、上次检查的时间、发现的新版本 `found`、上次安装的结果 `result`、能否自动安装 `can_install`、进度 `progress` 和没装成的原因 `problem` |
+| `GET /update` | 正在运行的版本、上次检查的时间、发现的新版本 `found`、上次安装的结果 `result`、这个程序能不能自己更新 `replaces_itself`（macOS 上不能）、能否自动安装 `found`：`can_install`、进度 `progress` 和没装成的原因 `problem` |
 | `POST /update/check` | 马上问一次 GitHub，返回同上 |
 | `POST /update/seen` | 用户已经看到新版本或安装结果，不再提醒 |
 | `POST /update/install` | 开始下载，等没有任务后替换并重启；马上返回，进度从 `GET /update` 读取。不能安装时返回 `update_not_possible` |

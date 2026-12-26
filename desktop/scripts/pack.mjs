@@ -4,6 +4,7 @@
  */
 import { flipFuses, FuseV1Options, FuseVersion } from '@electron/fuses';
 import { packager } from '@electron/packager';
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,13 +38,14 @@ const [built] = await packager({
   // At run time it needs nothing but Electron.
   ignore: [/^\/(src|tests|scripts|out|dist-tests|node_modules)(\/|$)/, /^\/(tsconfig|package-lock|README)/],
   win32metadata: { CompanyName: about.author, ProductName: shown, FileDescription: shown },
-  extendInfo: mac ? { CFBundleDisplayName: shown } : undefined,
   quiet: true,
 });
 
 const program = mac
   ? join(built, `${about.productName}.app`)
   : join(built, process.platform === 'win32' ? 'owo-git-agent-window.exe' : 'owo-git-agent-window');
+// The packager always writes the name of the file there. Before the next step, because that signs it.
+if (mac) execFileSync('plutil', ['-replace', 'CFBundleDisplayName', '-string', shown, join(program, 'Contents/Info.plist')]);
 // Without these, anybody could use the shell to run other code under its name.
 await flipFuses(program, {
   version: FuseVersion.V1,

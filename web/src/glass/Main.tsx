@@ -196,7 +196,6 @@ export function Main({ workspace }: { workspace: Workspace }) {
       {dialog === 'switch' && (
         <Spot projects={projects} onSelect={workspace.select} onClose={() => setDialog(null)} />
       )}
-      {logoQuestion && !dialog && !panel && !guide.page && !takeover.current && <LogoAlert question={logoQuestion} />}
       {/* What it opens, such as the check for secrets, lies above it and so comes after it. */}
       <Takeover workspace={workspace} />
       <Tools />
@@ -208,7 +207,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
             void workspace.refresh();
             workspace.select(added[0]!.id);
           }}
-        />
+        >
+          {logoQuestion && !dialog && !panel && !guide.page && !takeover.current && <LogoAlert question={logoQuestion} />}
+        </Opening>
       )}
       <Alerts />
       <ContextMenu />

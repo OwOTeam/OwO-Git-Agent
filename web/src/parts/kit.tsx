@@ -53,6 +53,8 @@ export interface Kit {
     wide?: boolean;
     /** A click beside it does not close it: it warns, came up by itself, or is at work. */
     stays?: boolean;
+    /** The `id` of what is read aloud together with the title. */
+    describedBy?: string;
     /** A label at the end of the line of the title. */
     mark?: ReactNode;
     onClose: () => void;

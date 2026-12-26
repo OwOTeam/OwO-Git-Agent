@@ -96,14 +96,14 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 | 系统 | 程序位置 | 菜单 |
 | --- | --- | --- |
 | Linux | `~/.local/bin/owo-git-agent`，窗口在 `~/.local/lib/owo-git-agent/` | 应用菜单 |
-| macOS | `~/Applications/OwO! Git Agent.app` | 启动台、聚焦搜索 |
+| macOS | `~/Applications/OwO! Git Agent (Community).app` | 启动台、聚焦搜索 |
 | Windows | `%LOCALAPPDATA%\Programs\OwO! Git Agent\` | 开始菜单 |
 
 卸载时运行上表位置里的程序，后面加上 `uninstall`：
 
 ```bash
-~/.local/bin/owo-git-agent uninstall                                                # Linux
-~/Applications/OwO\!\ Git\ Agent.app/Contents/MacOS/owo-git-agent uninstall          # macOS
+~/.local/bin/owo-git-agent uninstall                                                        # Linux
+~/Applications/OwO\!\ Git\ Agent\ \(Community\).app/Contents/MacOS/owo-git-agent uninstall   # macOS
 ```
 
 ```powershell

@@ -130,7 +130,6 @@ export function Main({ workspace }: { workspace: Workspace }) {
         />
       )}
       {section && <SettingsDialog section={section} onSection={openSettings} onClose={() => openSettings(null)} />}
-      {logoQuestion && !dialog && !edited && !section && !guide.page && !takeover.current && <LogoDialog question={logoQuestion} />}
       {/* What it opens, such as the check for secrets, lies above it and so comes after it. */}
       <Takeover workspace={workspace} />
       <Tools />
@@ -142,7 +141,9 @@ export function Main({ workspace }: { workspace: Workspace }) {
             void workspace.refresh();
             workspace.select(added[0]!.id);
           }}
-        />
+        >
+          {logoQuestion && !dialog && !edited && !section && !guide.page && !takeover.current && <LogoDialog question={logoQuestion} />}
+        </Opening>
       )}
       <Notices />
       <ContextMenu />

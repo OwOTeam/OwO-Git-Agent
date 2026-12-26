@@ -10,8 +10,12 @@ const SEEN = 'owo-edition-seen';
 export function useEdition() {
   const [isSeen, setSeen] = useState(() => sessionStorage.getItem(SEEN) !== null);
   const see = () => {
-    sessionStorage.setItem(SEEN, '');
     setSeen(true);
+    try {
+      sessionStorage.setItem(SEEN, '');
+    } catch {
+      // Full. Then it comes again after the page was loaded again.
+    }
   };
   return { isSeen, see };
 }

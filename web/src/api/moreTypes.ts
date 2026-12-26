@@ -272,7 +272,9 @@ export interface Update {
   told: boolean;
   /** How the last installation went. */
   result: { version: string; succeeded: boolean; seen: boolean } | null;
-  /** Otherwise it has to be downloaded by hand. */
+  /** Whether this program can ever do that: installed, and not on macOS. */
+  replaces_itself: boolean;
+  /** `found`, that is. Otherwise it has to be downloaded by hand. */
   can_install: boolean;
   progress: UpdateProgress | null;
   /** Why the last try ended before anything was replaced. */

@@ -47,18 +47,20 @@ interface DialogProps {
   size?: 'small' | 'medium' | 'wide' | 'large';
   /** A click beside it does not close it: it warns, came up by itself, or is at work. */
   stays?: boolean;
+  /** The `id` of what is read aloud together with the title. */
+  describedBy?: string;
   /** A label at the end of the line of the title. */
   mark?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-export function Dialog({ title, onClose, size = 'medium', stays, mark, footer, children }: DialogProps) {
+export function Dialog({ title, onClose, size = 'medium', stays, describedBy, mark, footer, children }: DialogProps) {
   const { t } = useI18n();
   const heading = useId();
   const modal = useModal({ onClose, stays, saves: Boolean(footer) });
   return (
-    <dialog {...modal} className={`dialog dialog--${size}`} aria-labelledby={heading}>
+    <dialog {...modal} className={`dialog dialog--${size}`} aria-labelledby={heading} aria-describedby={describedBy}>
       <header className="dialog__header">
         <h2 id={heading}>{title}</h2>
         {mark}

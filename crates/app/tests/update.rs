@@ -36,6 +36,7 @@ async fn a_click_installs_the_new_version() {
 
     let state = world.call("POST", "/update/check", json!({}), true).await;
     assert_eq!(state["found"]["version"], later());
+    assert_eq!(state["replaces_itself"], true, "{state}");
     assert_eq!(state["can_install"], true, "{state}");
     world.call("POST", "/update/install", json!({}), true).await;
     world

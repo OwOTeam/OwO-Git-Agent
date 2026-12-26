@@ -9,7 +9,7 @@ import { useAction, useShell } from '../logic/shell';
 import { useUpdate } from '../logic/update';
 import { useKit } from '../parts/kit';
 import { OutLink } from '../parts/OutLink';
-import { Prose } from './preview/Prose';
+import { Notes } from './Notes';
 
 /** How the program starts, and how it gets newer. */
 export function UpdateSettings() {
@@ -44,13 +44,14 @@ export function UpdateSettings() {
         />
       </Choice>
       {/* Turning it on also turns on looking for new versions. */}
-      <Choice label={t('update.installs')} hint={t('update.installs_hint')}>
+      <Choice label={t('update.installs')} hint={t(update.replaces_itself ? 'update.installs_hint' : 'update.by_hand')}>
         <input
           type="checkbox"
           role="switch"
           className="switch"
           aria-label={t('update.installs')}
-          checked={updates === 'auto'}
+          disabled={!update.replaces_itself}
+          checked={updates === 'auto' && update.replaces_itself}
           onChange={({ target }) => void saveSettings({ updates: target.checked ? 'auto' : 'ask' })}
         />
       </Choice>
@@ -87,7 +88,7 @@ function Found({ found, update }: { found: NewVersion; update: Update }) {
       {/* After the button, because it can be long. */}
       {notes && (
         <Disclose summary={t('update.notes')} open>
-          <Prose text={notes} />
+          <Notes text={notes} />
         </Disclose>
       )}
     </div>

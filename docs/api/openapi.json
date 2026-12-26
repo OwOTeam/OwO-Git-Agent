@@ -24250,6 +24250,7 @@
      "found",
      "told",
      "result",
+     "replaces_itself",
      "can_install",
      "progress",
      "problem"
@@ -24308,6 +24309,10 @@
         "type": "null"
        }
       ]
+     },
+     "replaces_itself": {
+      "type": "boolean",
+      "description": "This program can install new versions by itself. Not on macOS, and not if it was only built or copied"
      },
      "can_install": {
       "type": "boolean",

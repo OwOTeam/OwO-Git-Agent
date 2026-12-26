@@ -39,6 +39,23 @@ test.describe('at the start', () => {
     await expect(edition(page)).toBeVisible();
   });
 
+  test('comes before the question about the logo', async ({ page, world }) => {
+    const repo = small(world);
+    for (const [name, colour] of Object.entries({ logo: 'teal', favicon: 'orange' })) {
+      const box = `<rect width="10" height="10" fill="${colour}"/>`;
+      repo.write(`web/${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${box}</svg>`);
+    }
+    repo.commit('feat: logos');
+    const known = page.waitForResponse((response) => response.url().endsWith('/logo'));
+    await open(page, world, [repo]);
+    await known;
+    await expect(edition(page)).toBeVisible();
+    await expect(edition(page)).toHaveAccessibleDescription(/not for commercial use/);
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+    await edition(page).getByRole('button', { name: 'Got it' }).click();
+    await expect(page.getByRole('dialog', { name: 'Which one is the logo of shop?' })).toBeVisible();
+  });
+
   for (const language of ['zh-CN', 'de'] as const) {
     test(`fits everywhere in ${language}`, async ({ page, world, ui }) => {
       const repo = small(world);
@@ -74,6 +91,9 @@ test('a window that had an older version says what is new', async ({ page, world
   await expect(done).not.toContainText(/[\u4e00-\u9fff]/);
   await settled(page);
   await check(page, `${ui}-updated`);
+  // It stays new until somebody has closed the window about it.
+  await page.reload();
+  await expect(done).toBeVisible();
   await done.getByRole('button', { name: 'Start' }).click();
   await expect(done).toHaveCount(0);
   await page.reload();

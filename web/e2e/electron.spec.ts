@@ -11,15 +11,12 @@ test.skip(!process.env.OWO_SHELL_TEST, 'needs a screen');
 test.skip(({ ui }) => ui !== 'glass', 'does not depend on the interface');
 
 async function launch(world: World, link: string, ...more: string[]): Promise<ElectronApplication> {
-  const app = await _electron.launch({
+  return _electron.launch({
     executablePath: PROGRAM,
     // The page follows the language of the system.
     env: { ...(process.env as Record<string, string>), LANGUAGE: 'en_US', LC_ALL: 'en_US.UTF-8' },
     args: [SHELL, `--link=${link}`, `--data=${join(world.folder, 'window')}`, ...more],
   });
-  // As in the other tests, which edition it is would be in the way.
-  await app.context().addInitScript(() => sessionStorage.setItem('owo-edition-seen', ''));
-  return app;
 }
 
 /** How the window's program ends, without anything watching it. */
@@ -111,6 +108,8 @@ test('the user picks a folder in the window of the system, and the page learns o
   }, join(world.projects, 'group'));
   const asked = () => app.evaluate(() => (globalThis as unknown as { asked: object[] }).asked);
 
+  // Which edition this is comes first, also here.
+  await page.getByRole('dialog', { name: 'OwO! Git Agent (Community)' }).getByRole('button', { name: 'Got it' }).click();
   await page.getByRole('main').getByRole('button', { name: 'Add projects' }).click();
   const field = page.getByRole('dialog').getByRole('textbox', { name: 'Folder' });
   const choose = page.getByRole('dialog').getByRole('button', { name: 'Choose folder' });

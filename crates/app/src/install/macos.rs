@@ -3,21 +3,27 @@
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::release::own;
-use owo_git_engine::{EngineError, Result};
+use owo_git_engine::Result;
 
 use super::autostart::{COMMAND, write_or_remove};
-use super::{Folders, NAME, SHOWN, icon, replace_program, write};
+use super::{Folders, NAME, SHOWN, icon, remove_folder, replace_program, write};
 
 /// Other programs that lie next to this one.
 pub const BESIDE: [&str; 0] = [];
 
 const IDENTIFIER: &str = "team.owo.git-agent";
 
+/// The Finder and Spotlight show the name of the bundle itself. It can have the
+/// edition in it, because the program does not update itself here.
 fn bundle(folders: &Folders) -> PathBuf {
+    in_applications(folders, SHOWN)
+}
+
+fn in_applications(folders: &Folders, name: &str) -> PathBuf {
     folders
         .home
         .join("Applications")
-        .join(format!("{NAME}.app"))
+        .join(format!("{name}.app"))
 }
 
 pub fn program(folders: &Folders) -> PathBuf {
@@ -33,16 +39,18 @@ pub fn install(program: &Path, folders: &Folders) -> Result<PathBuf> {
         icon::icns(icon::PNG_512),
     )?;
     write(&contents.join("Info.plist"), info(own()))?;
+    // Of a build before the first release. What starts it with the system leads there.
+    remove_folder(&in_applications(folders, NAME))?;
+    let entry = start_entry(&folders.home, Path::new(""));
+    if starts(&entry)? {
+        set_start(&entry, Some(&self::program(folders)))?;
+    }
     Ok(bundle)
 }
 
 pub fn uninstall(folders: &Folders) -> Result<()> {
-    match std::fs::remove_dir_all(bundle(folders)) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            Err(EngineError::new("install_failed", error.to_string()))
-        }
-        _ => Ok(()),
-    }
+    remove_folder(&in_applications(folders, NAME))?;
+    remove_folder(&bundle(folders))
 }
 
 /// Read by the system at the next sign-in.
@@ -135,7 +143,15 @@ mod tests {
         };
         let program = folder.path().join("built");
         std::fs::write(&program, "program").unwrap();
+        // One from before the first release, which starts with the system.
+        let old = in_applications(&folders, NAME);
+        std::fs::create_dir_all(&old).unwrap();
+        let entry = start_entry(folder.path(), Path::new(""));
+        set_start(&entry, Some(&old.join("Contents/MacOS/owo-git-agent"))).unwrap();
         let bundle = install(&program, &folders).unwrap();
+        assert!(!old.exists() && bundle.ends_with("Applications/OwO! Git Agent (Community).app"));
+        let starts = std::fs::read_to_string(&entry).unwrap();
+        assert!(starts.contains("(Community).app/Contents/MacOS/owo-git-agent</string>"));
         let info = std::fs::read_to_string(bundle.join("Contents/Info.plist")).unwrap();
         assert!(info.contains("<key>CFBundleExecutable</key>\n  <string>owo-git-agent</string>"));
         assert_eq!(info.matches("<key>").count(), 9);

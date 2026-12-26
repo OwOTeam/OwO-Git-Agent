@@ -37,6 +37,7 @@ class Installed {
     },
     told: true,
     result: null,
+    replaces_itself: true,
     can_install: true,
     progress: null,
     problem: null,
@@ -72,6 +73,9 @@ test('tells once of a new version, and where to get it', async ({ page, world, o
   await expect(page.getByRole('link', { name: 'Go to the download' })).toHaveAttribute('href', /releases\/tag\/v9\.1\.0$/);
   await expect(page.getByRole('button', { name: 'Update and restart' })).toBeHidden();
   await expect(page.getByLabel('Start when I sign in')).toBeHidden();
+  const installs = page.getByRole('switch', { name: 'Update by itself' });
+  await expect(installs).toBeDisabled();
+  await expect(page.getByText('On this computer you download and install it yourself.').first()).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'The history opens faster' })).toBeVisible();
 
   await expect.poll(async () => (await call(page, 'GET', '/update')).told).toBe(true);
@@ -140,10 +144,13 @@ test('installs a new version and comes back with it', async ({ page, world }) =>
   await expect(done.getByText('Updated to 9.1.0')).toBeVisible();
   // Not in the change log of this build, so it leads to the page of the release.
   await expect(done.getByRole('link', { name: 'What is new' })).toHaveAttribute('href', /releases\/tag\/v9\.1\.0$/);
+  // Nobody may have looked at it yet, for example in the tray. Only closing it counts.
+  expect(installed.now.result?.seen).toBe(false);
+  await page.reload();
   await done.getByRole('button', { name: 'Start' }).click();
   await expect(done).toHaveCount(0);
   await expect(settings(page)).toHaveAccessibleName('Settings');
-  expect(installed.now.result?.seen).toBe(true);
+  await expect.poll(() => installed.now.result?.seen).toBe(true);
 });
 
 test('says that an update did not work, and keeps what is typed', async ({ page, world }) => {
@@ -215,7 +222,8 @@ for (const look of LOOKS) {
     await check(page, `${ui}-updates-${name}-1-mark`);
     await settings(page).click();
     await page.getByRole('progressbar').or(page.locator('.update-found')).first().scrollIntoViewIfNeeded();
-    await page.locator('.update-found summary').click();
+    // What is new lies open. In German it is told in English.
+    await expect(page.locator('.update-found').getByRole('listitem').first()).toBeVisible();
     await check(page, `${ui}-updates-${name}-2-found`);
     await expect(page.getByRole('switch', { name: /^(Start when I sign in|开机后|Beim Anmelden)/ })).toBeVisible();
     expect(await crowded(page)).toEqual([]);

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
 import type { Update } from '../api/types';
 import { useI18n } from '../i18n';
@@ -62,11 +62,21 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   // Also after an installation by hand, which the service does not know of.
   const [updated, setUpdated] = useState(() => (wasOlder(version) ? version : null));
   useEffect(() => {
-    if (update && !isOutdated(update.version)) rememberVersion(version);
-  }, [update]);
-  useNews(update, reload, setUpdated);
+    // Not before somebody has closed the window about it: a page in the tray is seen by nobody.
+    if (update && !updated && !isOutdated(update.version)) rememberVersion(version);
+  }, [update, updated]);
+  const closed = useRef<string | null>(null);
+  const sawResult = useCallback(() => void api.post('/update/seen').then(reload, () => undefined), [reload]);
+  // The service can answer only after the window was closed.
+  const tellUpdated = useCallback((now: string) => (closed.current === now ? sawResult() : setUpdated(now)), [sawResult]);
+  useNews(update, reload, tellUpdated);
   useNewPage(update);
 
+  const closeUpdated = () => {
+    closed.current = updated;
+    setUpdated(null);
+    if (update?.result && !update.result.seen) sawResult();
+  };
   const found = update?.found;
   const act = (name: string, work: () => Promise<unknown>) => void run(name, work).finally(reload);
   const install = async () => {
@@ -84,7 +94,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     update,
     fresh: found?.version ?? null,
     updated,
-    closeUpdated: () => setUpdated(null),
+    closeUpdated,
     busy,
     check: () => act('check', () => api.post('/update/check')),
     install: () => void install(),
@@ -119,6 +129,8 @@ function useNews(update: Update | undefined, reload: () => Promise<void>, onUpda
         action: { label: t('update.look'), run: () => openSettings('general') },
       });
     }
+    // The window about it says so when it is closed.
+    if (over?.succeeded) return;
     void api
       .post('/update/seen')
       .then(reload)

@@ -14,4 +14,10 @@ export function wasOlder(version: string): boolean {
   return last !== null && isNewer(version, last);
 }
 
-export const rememberVersion = (version: string) => localStorage.setItem(KEY, version);
+export function rememberVersion(version: string) {
+  try {
+    localStorage.setItem(KEY, version);
+  } catch {
+    // Full. Then it tells about the update once more, which is better than nothing working.
+  }
+}

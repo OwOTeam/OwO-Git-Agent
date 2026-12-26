@@ -11,6 +11,8 @@ interface Props {
   middle?: boolean;
   /** A click beside it does not close it: it warns, came up by itself, or is at work. */
   stays?: boolean;
+  /** The `id` of what is read aloud together with the title. */
+  describedBy?: string;
   /** A label at the end of the line of the title. */
   mark?: ReactNode;
   onClose: () => void;
@@ -19,7 +21,7 @@ interface Props {
 }
 
 /** In the middle of the screen. The head and the buttons stay, the rest scrolls. */
-export function Window({ title, wide, middle, stays, mark, onClose, footer, children }: Props) {
+export function Window({ title, wide, middle, stays, describedBy, mark, onClose, footer, children }: Props) {
   const { t } = useI18n();
   const modal = useModal({ onClose, stays, saves: Boolean(footer) });
   const heading = useId();
@@ -28,6 +30,7 @@ export function Window({ title, wide, middle, stays, mark, onClose, footer, chil
       {...modal}
       className={`alert window glass thick raised ${wide ? 'wide-window' : middle ? 'middle-window' : ''}`}
       aria-labelledby={heading}
+      aria-describedby={describedBy}
     >
       <header className="window-h">
         <h2 id={heading} tabIndex={-1}>
