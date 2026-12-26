@@ -1,3 +1,4 @@
+import type { DeskDoing } from './desks';
 import type { Agent } from './types';
 
 /** The hook of this program in the settings of an agent (ADR-0060). */
@@ -33,4 +34,23 @@ export interface Hooks {
 export interface FollowNews {
   number: number;
   projects: string[];
+}
+
+/** The first that fits counts: somebody waits for the user, somebody works, or nobody does because the quota is used up. */
+export type Light = 'waits' | 'works' | 'limit';
+
+/** What goes on in one project. A quiet one has no lamp. */
+export interface ProjectLamp {
+  project: string;
+  light: Light;
+  /** Who waits longest, or has worked longest without a break. */
+  agent: Agent;
+  id: string;
+  doing: DeskDoing;
+  /** Without a break since then, whatever the steps were. Seconds since 1970. */
+  since: number;
+  /** So many others have the same light. */
+  others: number;
+  /** When the quota is there again, if that is known. */
+  back_at: number | null;
 }

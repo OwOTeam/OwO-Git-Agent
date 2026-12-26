@@ -15,6 +15,7 @@ import { windowTitle } from '../lib/version';
 import { Crash } from './Crash';
 import { DesktopLink } from './desktop';
 import { GuideProvider } from './guide';
+import { LampsProvider } from './lamps';
 import { OpenFileProvider } from './openFile';
 import { PaceWarnings } from './pace';
 import { PlanProvider } from './plans';
@@ -194,17 +195,19 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                       <PaceWarnings />
                       <RequestsProvider>
                         <VisitsProvider>
-                          {desktop && <DesktopLink workspace={workspace} />}
-                          <PackOffer project={project} />
-                          <RequestOffer />
-                          <StarPrompt />
-                          <OpenFileProvider value={workspace.openFile}>
-                            <LargeViewProvider>
-                              <TakeoverProvider>
-                                <Main workspace={workspace} />
-                              </TakeoverProvider>
-                            </LargeViewProvider>
-                          </OpenFileProvider>
+                          <LampsProvider projects={projects}>
+                            {desktop && <DesktopLink workspace={workspace} />}
+                            <PackOffer project={project} />
+                            <RequestOffer />
+                            <StarPrompt />
+                            <OpenFileProvider value={workspace.openFile}>
+                              <LargeViewProvider>
+                                <TakeoverProvider>
+                                  <Main workspace={workspace} />
+                                </TakeoverProvider>
+                              </LargeViewProvider>
+                            </OpenFileProvider>
+                          </LampsProvider>
                         </VisitsProvider>
                       </RequestsProvider>
                     </PlanProvider>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Agent, Card, Project, WorkActor, WorkPage, WorkView } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
@@ -9,6 +9,7 @@ import { sameContent, useResource } from '../lib/useResource';
 import type { BoardState } from './board';
 import { tiesOf } from './bonds';
 import { talkName } from './cardWords';
+import { showsDesks, useOpenDesks, wantsDesks } from './openDesks';
 
 /** A new look at who is at work. Only files that changed are read again. */
 const FRESH = 10_000;
@@ -43,12 +44,23 @@ export type BoardPart = (typeof PARTS)[number];
 
 /** Whether the board shows its cards, the conversations behind them or their desks, and which one is open. */
 export function useBoardParts(project: Project) {
-  const [part, setPart] = useState<BoardPart>(() => PARTS.find((one) => one === localStorage.getItem(SHOWN + project.id)) ?? 'cards');
+  const [part, setPart] = useState<BoardPart>(() =>
+    wantsDesks(project.id) ? 'desks' : (PARTS.find((one) => one === localStorage.getItem(SHOWN + project.id)) ?? 'cards'),
+  );
   const [opened, open] = useState<ActorId | null>(null);
   const show = (next: BoardPart) => {
     localStorage.setItem(SHOWN + project.id, next);
     setPart(next);
   };
+  // As with `visit`, the next visit begins where the user chose to.
+  useEffect(() => showsDesks(project.id), [project.id]);
+  useOpenDesks(
+    project.id,
+    useCallback(() => {
+      setPart('desks');
+      showsDesks(project.id);
+    }, [project.id]),
+  );
   return {
     part,
     show,

@@ -7,6 +7,7 @@ import { announce, useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
 import { useGoToCommit } from './goto';
 import { useHandover } from './handover';
+import { useOpenDesks, wantsDesks } from './openDesks';
 import { useOpenTab } from './openTab';
 import { useFetchOf, usePullOf } from './pull';
 import { usePush } from './push';
@@ -48,7 +49,11 @@ export function useProject(
   const send = usePush(project);
   const { busy, run } = useAction();
   const words = useTransferWords();
-  const [chosen, setTab] = useState<Tab>('changes');
+  // Tasks and the board belong to the project, whichever of its folders is open.
+  const home = useFamily().home(project).id;
+  /** Somebody clicked the lamp of a project that was not open. What has been there before does not come in between. */
+  const [came] = useState(() => (wantsDesks(home) ? { fileAt: file?.at } : null));
+  const [chosen, setTab] = useState<Tab>(came ? 'board' : 'changes');
   /** Branch whose merge or rebase is being considered. */
   const [source, setSource] = useState<string | null>(null);
   const base = `/projects/${project.id}`;
@@ -72,19 +77,22 @@ export function useProject(
   const conflicts = data?.conflicts.length ?? 0;
   const hasConflicts = conflicts > 0;
   // Conflicts come to the front when they appear, wherever the user is.
+  const isKnown = data !== undefined;
+  const keepsTab = useRef(came !== null);
   useEffect(() => {
-    if (hasConflicts) setTab('conflicts');
-  }, [hasConflicts]);
-  // Tasks and the board belong to the project, whichever of its folders is open.
-  const home = useFamily().home(project).id;
+    if (!isKnown) return;
+    if (hasConflicts && !keepsTab.current) setTab('conflicts');
+    keepsTab.current = false;
+  }, [hasConflicts, isKnown]);
   useHandover(home, useCallback(() => setTab('tasks'), []));
   useGoToCommit(home, useCallback(() => setTab('history'), []));
   useOpenTab(project.id, setTab);
+  useOpenDesks(home, useCallback(() => setTab('board'), []));
   // A file that is chosen in the tree is what the user wants to see.
   const fileAt = file?.at;
   useEffect(() => {
-    if (fileAt !== undefined) setTab('file');
-  }, [fileAt]);
+    if (fileAt !== undefined && fileAt !== came?.fileAt) setTab('file');
+  }, [fileAt, came]);
   const gone = (chosen === 'conflicts' && !hasConflicts) || (chosen === 'file' && !file);
   const tab: Tab = gone ? 'changes' : chosen;
   const tabs: Tab[] = [
