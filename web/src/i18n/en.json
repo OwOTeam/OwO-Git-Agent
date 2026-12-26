@@ -926,6 +926,7 @@
   "github.signed_in": "Signed in as {{account}}",
   "github.enter_code": "Open the page of GitHub and enter this code there:",
   "github.open_page": "Open GitHub",
+  "github.copy_code": "Copy code",
   "github.waiting": "Waiting for GitHub…",
   "github.no_gh": "Signing in needs the command line tool of GitHub, and it was not found. Or use a token below.",
   "github.install_with": "Copy this into a terminal to install it:",

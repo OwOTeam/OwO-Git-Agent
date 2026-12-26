@@ -153,16 +153,21 @@ fn locate(program: &str, paths: &OsStr, places: &[PathBuf]) -> PathBuf {
         .to_owned()
 }
 
-/// MATCHED: `! First copy your one-time code: ABCD-1234`.
+/// By its form, not by the words around it, because these change:
+/// `! First copy your one-time code: ABCD-1234` in version 2.46 of `gh`, and
+/// `! One-time code (ABCD-1234) copied to clipboard` in 2.108. A code that is
+/// not found ends the sign-in, although GitHub would accept it.
 fn find_code(line: &str) -> Option<String> {
-    let (_, code) = line.split_once("one-time code: ")?;
-    let code = code.trim();
-    let valid = code.len() == 9
-        && code.bytes().enumerate().all(|(index, byte)| match index {
-            4 => byte == b'-',
-            _ => byte.is_ascii_alphanumeric(),
-        });
-    valid.then(|| code.to_owned())
+    let is_part = |part: &str| {
+        let known = |byte: u8| byte.is_ascii_uppercase() || byte.is_ascii_digit();
+        part.len() == 4 && part.bytes().all(known)
+    };
+    line.split(|letter: char| !letter.is_ascii_alphanumeric() && letter != '-')
+        .find(|word| {
+            word.split_once('-')
+                .is_some_and(|(first, second)| is_part(first) && is_part(second))
+        })
+        .map(str::to_owned)
 }
 
 #[cfg(test)]
@@ -173,10 +178,22 @@ mod tests {
 
     #[test]
     fn finds_the_code() {
-        let line = "! First copy your one-time code: AB12-CD34";
-        assert_eq!(find_code(line).as_deref(), Some("AB12-CD34"));
-        assert_eq!(find_code("one-time code: <script>"), None);
-        assert_eq!(find_code("Open this URL to continue"), None);
+        for line in [
+            "! First copy your one-time code: AB12-CD34",
+            "! One-time code (AB12-CD34) copied to clipboard",
+            "  AB12-CD34\r",
+        ] {
+            assert_eq!(find_code(line).as_deref(), Some("AB12-CD34"), "{line}");
+        }
+        for line in [
+            "",
+            "one-time code: <script>",
+            "Open this URL to continue in your web browser: https://github.com/login/device",
+            "one-time code: AB12-CD345",
+            "one-time code: AB12-CD34-EF56",
+        ] {
+            assert_eq!(find_code(line), None, "{line}");
+        }
     }
     #[test]
     fn knows_where_the_installers_put_it() {

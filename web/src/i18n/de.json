@@ -926,6 +926,7 @@
   "github.signed_in": "Angemeldet als {{account}}",
   "github.enter_code": "Öffne die Seite von GitHub und gib dort diesen Code ein:",
   "github.open_page": "GitHub öffnen",
+  "github.copy_code": "Code kopieren",
   "github.waiting": "Warten auf GitHub …",
   "github.no_gh": "Die Anmeldung braucht das Kommandozeilenprogramm von GitHub, und das wurde nicht gefunden. Oder nimm unten ein Token.",
   "github.install_with": "Kopiere das in ein Terminal, um es zu installieren:",

@@ -1,6 +1,7 @@
 import { BadgeCheck, Check, Copy, KeyRound, LogIn, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import { useCopy } from '../logic/copy';
 import { usePublicKey, useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
 import { LinkButton } from '../parts/OutLink';
@@ -145,6 +146,7 @@ function Keys({ state }: { state: State }) {
 /** Signing in to GitHub, and what is known about the account. */
 export function Account({ state }: { state: State }) {
   const { t, explain } = useI18n();
+  const copy = useCopy();
   const { Button, Card, Disclose, Field, Loading, Note, Problem, Tag, names } = useKit();
   const [token, setToken] = useState('');
   const { github, key, busy } = state;
@@ -194,6 +196,9 @@ export function Account({ state }: { state: State }) {
           <p className="login-code">{login.code}</p>
           <div className={names.row}>
             <LinkButton href={login.url}>{t('github.open_page')}</LinkButton>
+            <Button icon={Copy} onClick={() => void copy(login.code)}>
+              {t('github.copy_code')}
+            </Button>
             <Button kind="quiet" busy={busy === 'cancel'} onClick={state.cancelSignIn}>
               {t('common.cancel')}
             </Button>

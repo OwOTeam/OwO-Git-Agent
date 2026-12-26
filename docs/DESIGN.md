@@ -460,6 +460,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 ADR-0013。
 
 - **找 `gh`**（`github/login.rs`）：先看 `PATH`，再看安装程序放它的位置：Windows 的 `%ProgramFiles%\GitHub CLI` 和 `%LOCALAPPDATA%\Microsoft\WinGet\Links`，macOS 的 Homebrew。正在运行的程序不知道 `PATH` 变了，从程序坞启动的 `PATH` 又很短。
+- **认出一次性代码**（`find_code`）：只看代码自己的样子（`XXXX-XXXX`，大写字母和数字），不看前后的话，因为 `gh` 换过说法。认不出来就会关掉 `gh`，那样用户在 GitHub 页面输了代码也配不上。页面显示代码、“复制代码”和“打开 GitHub”，等用户做完自己更新。
 - **没有 `gh` 时**（`features/GitHubSetup.tsx`）给出官网、这个系统的安装命令和“再找一次”，程序自己不安装。令牌用经典的：链接里的 `scopes` 会替用户勾好 `repo` 和 `workflow`；`write:gpg_key` 只有要在这里管理签名公钥的人才需要，由用户自己勾。安装命令按服务所在的系统给（`GET /github` 的 `system`），不看浏览器的：页面可能开在另一台电脑上。GitHub 的文档只写了 `scopes`（见“使用容器注册表”一页），没有写经典令牌的 `description`，所以名字由用户自己起。
 - **手动添加公钥**（`KeySteps`）：链接直接打开 GitHub 添加 GPG 公钥的表单（`settings/gpg/new`），不经过有 SSH 和 GPG 两栏的那一页；仍然写明是哪一栏，给自己去找的人看。没有登录时再写一句：加好以后仍显示没有登录，因为登录后才查得到账号里有哪些公钥。公钥在打开设置时就取好，点了马上能写进剪贴板；用户先切走的，`toClipboard` 等他们回来再写。
 - `gh` 给出的令牌在内存里保留 60 秒，否则每次刷新列表都要启动一次 `gh`。登录、登出、换令牌时立即失效。

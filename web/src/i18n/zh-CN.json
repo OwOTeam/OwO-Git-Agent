@@ -926,6 +926,7 @@
   "github.signed_in": "已登录：{{account}}",
   "github.enter_code": "打开 GitHub 页面，输入这个代码：",
   "github.open_page": "打开 GitHub",
+  "github.copy_code": "复制代码",
   "github.waiting": "正在等待 GitHub…",
   "github.no_gh": "登录需要 GitHub 的命令行工具，没有找到它。也可以在下面使用令牌。",
   "github.install_with": "复制到终端里运行，就能装好：",
