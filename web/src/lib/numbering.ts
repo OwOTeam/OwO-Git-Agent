@@ -24,3 +24,18 @@ export function cardNow(board: Board | null | undefined, card: Seen): Card | und
   if (known || !line?.alone) return known;
   return board.cards.find((one) => one.line?.alone && one.line.path === line.path && one.line.text === line.text);
 }
+
+/** Why a window has no card any more: it is gone, or several can be meant. */
+export type Lost = 'gone' | 'unclear';
+
+/**
+ * The card that somebody holds in a window or in the hand. If other lines had
+ * the same words and the file has changed, nobody knows whether the line that
+ * its id leads to is still the one that was seen.
+ */
+export function heldCard(board: Board, held: Card): { card: Card; lost: null } | { card: null; lost: Lost } {
+  const card = cardNow(board, held);
+  const { line } = held;
+  if (card && (!line || line.alone || line.file === card.line?.file)) return { card, lost: null };
+  return { card: null, lost: card || idNow(board, held) === null ? 'unclear' : 'gone' };
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import type { Board, Card } from '../api/types';
-import { cardNow, idNow, seenBoard, type Seen } from '../lib/numbering';
+import { heldCard, seenBoard, type Seen } from '../lib/numbering';
 
 /**
  * Every request about a card goes through here. It says on which board the user
@@ -23,14 +23,10 @@ export const onRefusal = (reload: () => Promise<void>) => async (error: unknown)
   throw error;
 };
 
-/** Why a window has no card any more: it is gone, or several can be meant. */
-export type Lost = 'gone' | 'unclear';
-
 /** The card that a window is about, whatever its id is on the next board. */
 export function useHeldCard(board: Board | null) {
   const [held, setHeld] = useState<{ card: Card; key: number } | null>(null);
-  const card = held && cardNow(board, held.card);
-  const lost: Lost | null = !held || !board || card ? null : idNow(board, held.card) === null ? 'unclear' : 'gone';
+  const { card, lost } = held && board ? heldCard(board, held.card) : { card: null, lost: null };
   // From one board to the next, the way is known. Over several of them, it is not.
   useEffect(() => {
     if (card && held && card !== held.card) setHeld({ ...held, card });

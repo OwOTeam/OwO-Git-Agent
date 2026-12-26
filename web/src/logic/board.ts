@@ -5,7 +5,7 @@ import { useI18n } from '../i18n';
 import { sameLabels } from '../lib/cardLabels';
 import { useTalksChanged } from '../lib/changed';
 import type { Beside } from '../lib/dropPlace';
-import { cardNow } from '../lib/numbering';
+import { cardNow, heldCard } from '../lib/numbering';
 import { placeOf, refusalOf, STAGES, type Place } from '../lib/places';
 import { useResource } from '../lib/useResource';
 import { useFinder } from './boardFinder';
@@ -203,7 +203,8 @@ export function useBoard(project: Project) {
     const now = cardNow(current.current, card) ?? card;
     const typedIn = hasWords ? now.labels.filter((label) => !card.labels.includes(label)) : [];
     if (hasWeight && !(await marks.weigh(now, draft.weight))) return false;
-    return !hasMarks || marks.label(now, [...draft.labels, ...typedIn]);
+    // Its line is the one that this window has shown, or what was written there.
+    return !hasMarks || marks.label({ ...now, line: lines.latest(card.line) }, [...draft.labels, ...typedIn]);
   };
   const remove = async (card: Card) => {
     if (!(await change('remove', () => cards.remove(card)))) return;
@@ -333,7 +334,7 @@ export function useBoard(project: Project) {
       // The board can be another one than when it was picked up.
       const picked = held.current?.id === id ? held.current : board?.cards.find((item) => item.id === id);
       release();
-      const card = picked && cardNow(board, picked);
+      const card = picked && board && heldCard(board, picked).card;
       if (!card) return void notify({ tone: 'info', title: t('board.move_lost') });
       if (refusalOf(card, place)) return;
       if (placeOf(card) !== place && !(await save(card, { ...card, stage: place }))) return;

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Board, Card, SeenLine } from '../src/api/types';
-import { cardNow, idNow, type Seen } from '../src/lib/numbering';
+import { cardNow, heldCard, idNow, type Seen } from '../src/lib/numbering';
 
 const line = (id: string, numbering: number): Seen => ({ id, numbering, file: { path: 'TODO.md', line: 1, done: 0, all: 1 }, line: null });
 
@@ -45,4 +45,18 @@ it('after more than one step, only a line with words of its own is found', () =>
   expect(held(text('- [ ] Sort', false))).toBe(undefined);
   expect(held(text('- [ ] Tests', true))).toBe(undefined);
   expect(held({ ...text('- [ ] Sort', true), path: 'PLAN.md' })).toBe(undefined);
+});
+
+it('a window never goes over to another line with the same words', () => {
+  // Two sections have it. The first one was deleted, and a new one came at the end.
+  const card = (id: string, file: string, line: number, alone: boolean) =>
+    ({ ...lineCard, id, line: { path: 'TODO.md', file, line, text: '- [ ] Tests', alone } }) as Card;
+  const lineCard = { numbering: 0, file: { path: 'TODO.md', line: 4, done: 0, all: 1 } };
+  const board = (cards: Card[]) => ({ numbering: 0, moved: {}, cards }) as unknown as Board;
+  const held = card('second', 'before', 4, false);
+  expect(heldCard(board([card('second', 'after', 4, false)]), held)).toEqual({ card: null, lost: 'unclear' });
+  expect(heldCard(board([]), held)).toEqual({ card: null, lost: 'gone' });
+  // In the same file, it is the same line. With words of its own, it is, too.
+  expect(heldCard(board([card('second', 'before', 4, false)]), held).lost).toBe(null);
+  expect(heldCard(board([card('second', 'after', 2, true)]), card('second', 'before', 4, true)).card?.line?.line).toBe(2);
 });
