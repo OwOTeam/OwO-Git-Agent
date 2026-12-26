@@ -12,6 +12,7 @@ pub mod line;
 pub mod links;
 pub mod names;
 pub mod places;
+mod plan;
 pub mod presence;
 mod programs;
 pub mod quotes;

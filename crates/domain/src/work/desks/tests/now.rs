@@ -346,3 +346,16 @@ fn a_project_has_the_light_of_whoever_needs_the_user_most() {
     assert!(lamp(&[place("c", broke)], 50 + 86_399).is_some());
     assert_eq!(lamp(&[place("c", broke)], 50 + 86_400), None);
 }
+
+#[test]
+fn the_list_ends_with_the_last_words_and_a_new_request_forgets_it() {
+    let mut spells = known();
+    spells[1].steps = Some((2, 3));
+    let rests = seen(Now::Rests { background: 0 }, 250, 250);
+    let (spells, _) = followed(spells, &rests, 200);
+    let last = spells.last().unwrap();
+    assert_eq!((last.steps, &last.step), (Some((3, 3)), &None));
+    let (spells, _) = followed(spells, &seen(Now::Thinks, 280, 280), 200);
+    let last = spells.last().unwrap();
+    assert_eq!((last.state, last.steps), (State::Working, None));
+}

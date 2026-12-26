@@ -161,7 +161,10 @@ impl Reader {
             }
             _ => return,
         };
-        self.keep_steps(false);
+        // A list that is done belongs to what was wanted before.
+        if self.tasks.is_done() {
+            self.tasks = TaskList::default();
+        }
         self.requests.push(Ask {
             at,
             text,
@@ -196,7 +199,10 @@ impl Reader {
                 String::new()
             };
         }
-        self.keep_steps(ended);
+        if ended {
+            self.tasks.end();
+        }
+        self.keep_steps();
     }
 
     fn tool(&mut self, name: &str, input: &Value, at: &str) {
@@ -222,13 +228,9 @@ impl Reader {
     }
 
     /// Notes the task list at the current request.
-    fn keep_steps(&mut self, ended: bool) {
-        let steps = self.tasks.steps(ended);
-        if ended && steps.iter().all(|step| step.done) {
-            self.tasks = TaskList::default();
-        }
+    fn keep_steps(&mut self) {
         if let Some(last) = self.requests.last_mut() {
-            last.steps = steps;
+            last.steps = self.tasks.steps();
         }
     }
 
@@ -344,8 +346,15 @@ mod tests {
         // The last step still runs when the answer ends, and counts as done.
         let done = talk(&[&start[..], &[next, end.clone()]].concat());
         assert_eq!(steps(&done.requests[0]), [("a", true), ("b", true)]);
-        let left = talk(&[&start[..], &[end]].concat());
+        let left = talk(&[&start[..], &[end.clone()]].concat());
         assert_eq!(steps(&left.requests[0]), [("a", false), ("b", false)]);
+        // An answer of two lines ends twice, and the next request has no list.
+        let next = assistant("3", "tool_use", plan(json!({ "advance": true })));
+        let thought = assistant("4", "end_turn", json!([{ "type": "thinking" }]));
+        let more = [next, thought, end.clone(), user("5", "thanks"), end];
+        let both = talk(&[&start[..], &more].concat());
+        assert_eq!(steps(&both.requests[0]), [("a", true), ("b", true)]);
+        assert_eq!(steps(&both.requests[1]), []);
     }
 
     #[test]

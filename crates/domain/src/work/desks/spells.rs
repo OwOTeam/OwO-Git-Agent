@@ -8,6 +8,7 @@ use super::turns::{Turn, turns};
 use super::{Doing, LOST, SILENT, Seat, Spell, State, Why};
 use crate::board::trash::Cause;
 use crate::time::seconds;
+use crate::work::plan::Plan;
 use crate::work::presence::Presence;
 use crate::work::record::Closing;
 use crate::work::{Act, End, What};
@@ -15,9 +16,6 @@ use crate::work::{Act, End, What};
 /// So many seconds an action has to last to be kept once it is over. The time
 /// line could not show it anyway.
 const SHORT: i64 = 60;
-
-/// The task list at one moment.
-type Plan = Option<(usize, usize, Option<String>)>;
 
 /// Everything one actor did, without a gap from its first sign of life on.
 pub fn spells(seat: &Seat) -> Vec<Spell> {
@@ -35,7 +33,7 @@ pub fn spells(seat: &Seat) -> Vec<Spell> {
     for (at, turn) in turns.iter().enumerate() {
         let next = turns.get(at + 1).map(|next| next.from);
         // A list that is done belongs to what was wanted before.
-        if made.plan.as_ref().is_some_and(is_finished) {
+        if made.plan.as_ref().is_some_and(|plan| plan.left() == 0) {
             made.plan = None;
         }
         made.work(turn, next);
@@ -51,7 +49,7 @@ struct Making<'a> {
     beside: &'a [Beside<'a>],
     /// When something beside it ended or had its turn in the line, in order.
     changes: &'a [i64],
-    plan: Plan,
+    plan: Option<Plan>,
     spells: Vec<Spell>,
     signs: Signs,
 }
@@ -102,7 +100,7 @@ impl Making<'_> {
             return;
         }
         let (step, steps) = match &self.plan {
-            Some((done, all, step)) => (step.clone(), Some((*done, *all))),
+            Some(plan) => (plan.step.clone(), Some((plan.done, plan.all))),
             None => (None, None),
         };
         self.spells.push(Spell {
@@ -124,8 +122,8 @@ impl Making<'_> {
             let from = seconds(&act.from).unwrap_or(turn.from);
             let until = turn.acts.get(at + 1).and_then(|next| seconds(&next.from));
             let until = until.or(end);
-            if let What::Planned { done, all, step } = &act.what {
-                self.plan = Some((*done, *all, step.clone()));
+            if let Some(plan) = Plan::of(&act.what) {
+                self.plan = Some(plan);
             }
             now = doing(&act.what).unwrap_or(now);
             self.signs.follow(act, from);
@@ -207,6 +205,11 @@ impl Making<'_> {
     /// From its last words until it goes on.
     fn rest(&mut self, turn: &Turn, from: i64, how: &Closing, next: Option<i64>) {
         let over = next.unwrap_or(self.seat.now);
+        // A helper whose call failed has not said that it is done.
+        let has_failed = self.seat.call.is_some_and(|call| call.end == End::Failed);
+        if matches!(how, Closing::Said { .. }) && !has_failed {
+            self.plan = self.plan.take().map(Plan::at_rest);
+        }
         // Something ends, and from then on it is another picture.
         let first = self.changes.partition_point(|at| *at <= from);
         let later = self.changes[first..].iter().copied();
@@ -289,7 +292,7 @@ impl Making<'_> {
             return broke(Why::Unknown, "");
         }
         let is_marked = self.seat.is_marked_done && is_last;
-        let left = self.plan.as_ref().map_or(0, left);
+        let left = self.plan.as_ref().map_or(0, Plan::left);
         if let Some(failed) = self.failed(turn, at).filter(|_| !is_marked) {
             let ended = failed.to.as_deref().and_then(seconds).unwrap_or(at);
             if left > 0 || ended >= rests_from {
@@ -352,18 +355,6 @@ fn name_of(what: &What) -> &str {
         What::Started { title, .. } => title,
         _ => "",
     }
-}
-
-/// Agents leave the last step open when they finish.
-fn left((done, all, step): &(usize, usize, Option<String>)) -> usize {
-    match all.saturating_sub(*done) {
-        1 if step.is_some() => 0,
-        left => left,
-    }
-}
-
-fn is_finished(plan: &(usize, usize, Option<String>)) -> bool {
-    left(plan) == 0
 }
 
 /// Joins what is the same, and leaves out what was over in a moment. What goes

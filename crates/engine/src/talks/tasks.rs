@@ -2,6 +2,7 @@
 //! different tools for it.
 
 use owo_git_domain::board::Step;
+use owo_git_domain::work::What;
 use serde_json::Value;
 
 #[derive(Default, Clone)]
@@ -36,6 +37,12 @@ impl TaskList {
             "update_plan" => self.update(input),
             _ => {}
         }
+    }
+
+    /// Codex always names the whole list.
+    pub fn replace(&mut self, arguments: &str) {
+        let input: Value = serde_json::from_str(arguments).unwrap_or_default();
+        self.0 = tasks(&input["plan"]);
     }
 
     /// The whole list, or only what changed in it.
@@ -86,14 +93,36 @@ impl TaskList {
         running.map(|task| &task.text[..])
     }
 
-    /// The list as it stands. `ended` says that the agent gave its answer.
-    pub fn steps(&self, ended: bool) -> Vec<Step> {
-        let count = |state: State| self.0.iter().filter(|task| task.state == state).count();
-        // Agents leave the last task running when they finish.
-        let finished = ended && count(State::Pending) == 0 && count(State::Running) == 1;
+    /// The agent has said its last words. It leaves the last task running when
+    /// it finishes, and its program ticks it without a word in the records.
+    pub fn end(&mut self) {
+        let mut open = self.0.iter_mut().filter(|task| task.state != State::Done);
+        if let (Some(last), None) = (open.next(), open.next())
+            && last.state == State::Running
+        {
+            last.state = State::Done;
+        }
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.0.iter().all(|task| task.state == State::Done)
+    }
+
+    /// The list as something that the agent did.
+    pub fn planned(&self) -> What {
+        let done = self.0.iter().filter(|task| task.state == State::Done);
+        What::Planned {
+            done: done.count(),
+            all: self.0.len(),
+            step: self.running().map(str::to_owned),
+        }
+    }
+
+    /// The list as it stands.
+    pub fn steps(&self) -> Vec<Step> {
         let steps = self.0.iter().map(|task| Step {
             text: task.text.clone(),
-            done: task.state == State::Done || finished,
+            done: task.state == State::Done,
         });
         steps.collect()
     }
@@ -143,22 +172,27 @@ mod tests {
             "TaskUpdate",
             &json!({ "taskId": "1", "status": "completed" }),
         );
-        let done = |list: &TaskList, ended| {
-            list.steps(ended)
-                .iter()
-                .map(|step| step.done)
-                .collect::<Vec<_>>()
+        let done = |list: &TaskList| {
+            let steps = list.steps();
+            steps.iter().map(|step| step.done).collect::<Vec<_>>()
         };
-        assert_eq!(done(&list, false), [true, false]);
+        assert_eq!(done(&list), [true, false]);
+        // Nobody has begun the second one, so the answer does not end it.
+        list.end();
+        assert_eq!(done(&list), [true, false]);
         list.follow("update_plan", &json!({ "done": [2] }));
-        assert_eq!(done(&list, false), [true, true]);
+        assert_eq!(done(&list), [true, true]);
         list.follow(
             "TodoWrite",
             &json!({ "todos": [{ "content": "c", "status": "in_progress" }] }),
         );
-        assert_eq!(done(&list, false), [false]);
-        assert_eq!(done(&list, true), [true]);
+        assert_eq!(done(&list), [false]);
         list.follow("Bash", &json!({ "command": "ls" }));
-        assert_eq!(list.steps(false).len(), 1);
+        assert_eq!(done(&list), [false]);
+        // One answer can fill several lines, and all of them say that it ends.
+        for _ in 0..2 {
+            list.end();
+            assert_eq!((done(&list), list.running()), (vec![true], None));
+        }
     }
 }

@@ -367,7 +367,7 @@ fn view(played: &Played, followed: &[(Agent, String, Followed)]) -> ActorView {
         going,
         end: played.end,
         beside: tally(&played.acts),
-        totals: totals(actor.agent, &played.acts),
+        totals: totals(actor.agent, &played.acts, &played.endings),
         actor: actor.clone(),
         before: played.before.clone(),
         hook: followed

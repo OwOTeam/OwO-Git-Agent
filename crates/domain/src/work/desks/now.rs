@@ -5,6 +5,7 @@
 use super::{Doing, Spell, State};
 use crate::board::Agent;
 use crate::follow::{Deed, Now, Reason, SLACK, Seen, Who};
+use crate::work::plan::Plan;
 use crate::work::presence::Presence;
 
 use super::Why;
@@ -102,6 +103,9 @@ pub fn follow(spells: &mut Vec<Spell>, seen: &Seen, known: &Known) -> bool {
     if !spells.last().is_some_and(is_same) {
         put(spells, seen.since, state, doing);
     }
+    if let (Now::Rests { .. }, Some(last)) = (&seen.now, spells.last_mut()) {
+        rest(last);
+    }
     true
 }
 
@@ -159,7 +163,9 @@ fn is_same(known: &Doing, new: &Doing) -> bool {
 /// stays as it was, even if the hook tells of something that began before: then
 /// only the message about its end is missing.
 fn put(spells: &mut Vec<Spell>, since: i64, state: State, doing: Doing) {
-    let last = spells.last();
+    // A new request forgets a list that is done.
+    let is_over = |last: &&Spell| is_end(last) && last.steps.is_some_and(|(done, all)| done == all);
+    let last = spells.last().filter(|last| !is_over(last));
     let step = last.and_then(|last| last.step.clone());
     let steps = last.and_then(|last| last.steps);
     spells.pop_if(|last| last.to.is_none() && last.from >= since);
@@ -175,6 +181,15 @@ fn put(spells: &mut Vec<Spell>, since: i64, state: State, doing: Doing) {
         step,
         steps,
     });
+}
+
+/// It has said its last words, and its list ends with them.
+fn rest(spell: &mut Spell) {
+    let step = spell.step.take();
+    let plan = spell.steps.map(|(done, all)| Plan { done, all, step });
+    if let Some(plan) = plan.map(Plan::at_rest) {
+        (spell.step, spell.steps) = (plan.step, Some((plan.done, plan.all)));
+    }
 }
 
 fn doing(deed: &Deed) -> Doing {

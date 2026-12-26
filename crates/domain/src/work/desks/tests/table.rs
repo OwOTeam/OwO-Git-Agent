@@ -258,6 +258,27 @@ fn done_is_only_what_leaves_nothing_open() {
 }
 
 #[test]
+fn the_last_step_ends_with_the_answer() {
+    let last = |done, how: Closing| {
+        let acts = vec![planned(0, done, Some("Test")), edited(30)];
+        let spells = Scene::new(Presence::Idle, acts, vec![ended(60, how)]).spells();
+        assert_eq!(spells[0].steps, Some((done, 3)));
+        let last = spells.last().unwrap();
+        (last.steps, last.step.is_some())
+    };
+    let said = |question: Option<&str>| {
+        let question = question.map(str::to_owned);
+        Closing::Said { question }
+    };
+    assert_eq!(last(2, said(None)), (Some((3, 3)), false));
+    assert_eq!(last(2, said(Some("Go on?"))), (Some((3, 3)), false));
+    assert_eq!(last(1, said(None)), (Some((1, 3)), true));
+    // Nobody has said that it is done.
+    assert_eq!(last(2, Closing::Stopped), (Some((2, 3)), true));
+    assert_eq!(last(2, Closing::Broke(Cause::Limit)), (Some((2, 3)), true));
+}
+
+#[test]
 fn an_answer_in_several_lines_ends_once() {
     let text = "Go on?".to_owned();
     let question = Some(text.clone());

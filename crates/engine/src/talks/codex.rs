@@ -6,11 +6,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use owo_git_domain::board::trash::{Cause, Course};
-use owo_git_domain::board::{Agent, Ask, Step, Talk};
+use owo_git_domain::board::{Agent, Ask, Talk};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::lines::signed;
+use super::tasks::TaskList;
 use super::words::own_words;
 use super::{Entry, Place, entry, may_belong};
 
@@ -142,6 +143,7 @@ pub struct Reader {
     requests: Vec<Ask>,
     /// The latest words of the agent, in case the turn ends without them.
     words: String,
+    tasks: TaskList,
     updated_at: String,
     model: String,
     course: Course,
@@ -194,13 +196,19 @@ impl Reader {
                 let words = std::mem::take(&mut self.words);
                 let words = payload.last_agent_message.unwrap_or(words);
                 self.answered(&words);
+                self.tasks.end();
                 if let Some(last) = self.requests.last_mut() {
                     last.reply = words;
+                    // The list can be from an earlier request.
+                    if !last.steps.is_empty() {
+                        last.steps = self.tasks.steps();
+                    }
                 }
             }
             (Some("function_call"), _) if payload.name.as_deref() == Some("update_plan") => {
+                self.tasks.replace(&payload.arguments.unwrap_or_default());
                 if let Some(last) = self.requests.last_mut() {
-                    last.steps = steps(&payload.arguments.unwrap_or_default());
+                    last.steps = self.tasks.steps();
                 }
             }
             _ => {}
@@ -251,21 +259,6 @@ pub(super) fn request(text: &str) -> Option<String> {
         None => text,
     };
     own_words(text)
-}
-
-fn steps(arguments: &str) -> Vec<Step> {
-    let plan: Value = serde_json::from_str(arguments).unwrap_or_default();
-    let steps = plan["plan"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    let steps = steps.iter().filter_map(|step| {
-        Some(Step {
-            text: step["step"].as_str()?.to_owned(),
-            done: step["status"].as_str() == Some("completed"),
-        })
-    });
-    steps.collect()
 }
 
 #[cfg(test)]
@@ -320,6 +313,27 @@ mod tests {
         );
         let done: Vec<bool> = ask.steps.iter().map(|step| step.done).collect();
         assert_eq!(done, [true, false]);
+    }
+
+    #[test]
+    fn the_last_step_ends_with_the_answer() {
+        let plan = json!({ "plan": [
+            { "step": "a", "status": "completed" }, { "step": "b", "status": "in_progress" }] });
+        let call = json!({ "type": "function_call", "name": "update_plan", "arguments": plan.to_string() });
+        let open = |end: &str| {
+            let mut reader = Reader::default();
+            for line in [
+                event("1", "response_item", message("user", "fix it")),
+                event("2", "response_item", call.clone()),
+                event("3", "event_msg", json!({ "type": end })),
+            ] {
+                reader.take(serde_json::from_value(line).unwrap());
+            }
+            let talk = reader.finish().unwrap();
+            let steps = talk.requests[0].steps.iter();
+            steps.filter(|step| !step.done).count()
+        };
+        assert_eq!((open("task_complete"), open("turn_aborted")), (0, 1));
     }
 
     #[test]

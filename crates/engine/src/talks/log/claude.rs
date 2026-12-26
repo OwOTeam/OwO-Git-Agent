@@ -169,6 +169,7 @@ impl Reader {
         }
         if message["stop_reason"].as_str() == Some("end_turn") {
             self.course.close(at, &text);
+            self.tasks.end();
         }
     }
 
@@ -184,10 +185,7 @@ impl Reader {
         let short = name.rsplit("__").next().unwrap_or(name);
         if TaskList::knows(short) {
             self.tasks.follow(short, input);
-            let steps = self.tasks.steps(false);
-            let done = steps.iter().filter(|step| step.done).count();
-            let (all, step) = (steps.len(), self.tasks.running().map(str::to_owned));
-            self.acts.begin(id, at, What::Planned { done, all, step });
+            self.acts.begin(id, at, self.tasks.planned());
             return;
         }
         let actor = self.actor.clone();

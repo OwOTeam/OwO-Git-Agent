@@ -113,6 +113,7 @@ impl Reader {
                 let latest = std::mem::take(&mut self.latest);
                 let last = payload["last_agent_message"].as_str().unwrap_or(&latest);
                 self.course.close(at, last);
+                self.tasks.end();
             }
             "turn_aborted" => self.course.end(at, Closing::Stopped),
             "error" => {
@@ -173,15 +174,11 @@ impl Reader {
         }
         let name = payload["name"].as_str().unwrap_or_default();
         let input = payload["arguments"].as_str().unwrap_or_default();
-        let input: Value = serde_json::from_str(input).unwrap_or_default();
         if name == "update_plan" {
-            let items = serde_json::json!({ "items": input["plan"] });
-            self.tasks.follow(name, &items);
-            let steps = self.tasks.steps(false);
-            let done = steps.iter().filter(|step| step.done).count();
-            let (all, step) = (steps.len(), self.tasks.running().map(str::to_owned));
-            return self.acts.begin(id, at, What::Planned { done, all, step });
+            self.tasks.replace(input);
+            return self.acts.begin(id, at, self.tasks.planned());
         }
+        let input: Value = serde_json::from_str(input).unwrap_or_default();
         let command = [
             &input["command"],
             &input["cmd"],

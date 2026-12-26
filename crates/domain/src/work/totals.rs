@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
+use super::plan::Plan;
+use super::record::{Closing, Ending};
 use super::spent::Spent;
 use super::{Act, End, What};
 use crate::board::Agent;
@@ -27,8 +29,11 @@ pub struct Totals {
 
 /// `acts` in the order of time. An answer that stands in several conversations,
 /// because one is a copy of the other, was paid once.
-pub fn totals<'a>(agent: Agent, acts: impl IntoIterator<Item = &'a Act>) -> Totals {
-    let mut found = Totals::default();
+pub fn totals(agent: Agent, acts: &[Act], endings: &[Ending]) -> Totals {
+    let mut found = Totals {
+        steps: steps(acts, endings),
+        ..Totals::default()
+    };
     let mut answers: BTreeMap<&str, (&Spent, &str, &str)> = BTreeMap::new();
     for act in acts {
         match &act.what {
@@ -41,7 +46,6 @@ pub fn totals<'a>(agent: Agent, acts: impl IntoIterator<Item = &'a Act>) -> Tota
             What::Committed { commit, .. } if !found.commits.contains(commit) => {
                 found.commits.push(commit.clone());
             }
-            What::Planned { done, all, .. } => found.steps = Some((*done, *all)),
             What::Answered { model } => {
                 if let Some(spent) = &act.spent {
                     answers.insert(&act.id, (spent, model, &act.from));
@@ -58,6 +62,17 @@ pub fn totals<'a>(agent: Agent, acts: impl IntoIterator<Item = &'a Act>) -> Tota
         }
     }
     found
+}
+
+/// The list as it stands. Whatever the agent does later without a new one, this
+/// one ended with its last words.
+fn steps(acts: &[Act], endings: &[Ending]) -> Option<(usize, usize)> {
+    let mut lists = acts.iter().rev();
+    let (at, plan) = lists.find_map(|act| Some((&act.from, Plan::of(&act.what)?)))?;
+    let mut later = endings.iter().rev().take_while(|ending| ending.at >= *at);
+    let has_said = later.any(|ending| matches!(ending.how, Closing::Said { .. }));
+    let plan = if has_said { plan.at_rest() } else { plan };
+    Some((plan.done, plan.all))
 }
 
 #[cfg(test)]
@@ -119,11 +134,31 @@ mod tests {
             plan(1),
             plan(2),
         ];
-        let found = totals(Agent::Claude, &acts);
+        let found = totals(Agent::Claude, &acts, &[]);
         assert_eq!(found.files.len(), 1);
         assert_eq!(found.commits, ["1a2b3c4"]);
         assert_eq!(found.steps, Some((2, 3)));
         assert_eq!((found.spent, found.cost, found.unpriced), (None, None, 0));
+    }
+
+    #[test]
+    fn the_last_step_ends_with_the_answer() {
+        let step = Some("Test".to_owned());
+        let what = What::Planned {
+            done: 2,
+            all: 3,
+            step,
+        };
+        let acts = [act("p", "3", what), act("q", "7", What::Asked { by: None })];
+        let steps = |at: &str, how| {
+            let at = at.to_owned();
+            totals(Agent::Claude, &acts, &[Ending { at, how }]).steps
+        };
+        let said = || Closing::Said { question: None };
+        assert_eq!(steps("5", said()), Some((3, 3)));
+        assert_eq!(steps("5", Closing::Stopped), Some((2, 3)));
+        // It ended before this list was made.
+        assert_eq!(steps("1", said()), Some((2, 3)));
     }
 
     #[test]
@@ -133,7 +168,7 @@ mod tests {
             answer("m1", "claude-opus-5-6", 1000),
             answer("m2", "claude-new", 10),
         ];
-        let found = totals(Agent::Claude, &acts);
+        let found = totals(Agent::Claude, &acts, &[]);
         assert_eq!(found.spent.map(|spent| spent.output), Some(1010));
         assert_eq!((found.cost, found.unpriced), (Some(20_000_000), 1));
     }
