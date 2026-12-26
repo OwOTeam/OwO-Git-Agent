@@ -19,6 +19,9 @@ pub struct CommitCount {
     pub shallow: bool,
 }
 
+/// Points in time in seconds, shared with whoever asked before.
+type Times = Arc<Vec<i64>>;
+
 /// What was counted last, each with the state of the history it belongs to.
 #[derive(Default)]
 pub(super) struct Counts {
@@ -30,7 +33,7 @@ pub(super) struct Counts {
     /// instead of counting them again.
     people_locks: Named,
     /// When the user committed something, by project.
-    own: Mutex<HashMap<String, (String, Arc<Vec<i64>>)>>,
+    own: Mutex<HashMap<String, (String, Times)>>,
 }
 
 /// Something that changes when a branch moves, or when the older commits of a
@@ -74,7 +77,7 @@ impl Workspace {
 
     /// When the user committed something in a project, on any branch, in
     /// seconds. Nothing if Git does not know who the user is.
-    pub(super) async fn own_commits(&self, id: &str) -> Result<Arc<Vec<i64>>> {
+    pub(super) async fn own_commits(&self, id: &str) -> Result<Times> {
         let git = self.git(id)?;
         let email = git.config("user.email").await?.unwrap_or_default();
         let (tips, _) = state(&git, true).await?;
