@@ -2,8 +2,9 @@
 //! where npm puts the packages, such as `node_modules/a/node_modules/b`.
 
 use std::collections::HashMap;
+use std::iter::once;
 
-use super::files::{folder_of, join};
+use super::files::around;
 use super::package_json::Manifest;
 use super::{Ask, List, Origin, Package, Systems};
 
@@ -30,17 +31,21 @@ pub struct Locked {
 pub fn list(locked: Vec<Locked>, manifests: &[Manifest]) -> List {
     let mut list = List::default();
     let mut asked: HashMap<usize, Vec<&Ask>> = HashMap::new();
-    let places = locked.iter().enumerate();
-    let places: HashMap<&str, usize> = places.map(|(at, one)| (one.place.as_str(), at)).collect();
+    let places = places(&locked);
     for manifest in manifests {
+        // Node looks beside the part of the project, then folder by folder
+        // further up. Which folders have packages is the same for every wish.
+        let folders = once(manifest.folder.as_str()).chain(around(&manifest.folder));
+        let folders: Vec<_> = folders.filter_map(|folder| places.get(folder)).collect();
         for ask in &manifest.asks {
-            match find(&places, &manifest.folder, &ask.key) {
-                Some(at) => asked.entry(at).or_default().push(ask),
+            let found = folders.iter().find_map(|names| names.get(&*ask.key));
+            match found {
+                Some(at) => asked.entry(*at).or_default().push(ask),
                 None => list.add_unlocked(ask),
             }
         }
     }
-    for (at, one) in locked.into_iter().enumerate() {
+    for (at, one) in locked.iter().enumerate() {
         // The first entry is the project itself. A link leads to an entry that
         // is counted on its own.
         if one.place.is_empty() || one.link {
@@ -50,38 +55,30 @@ pub fn list(locked: Vec<Locked>, manifests: &[Manifest]) -> List {
             list.own += 1;
             continue;
         };
-        let mut package = Package {
-            name: one.name.unwrap_or_else(|| name.to_owned()),
-            version: one.version,
-            licence: one.licence,
-            direct: false,
-            only_dev: Some(one.dev),
-            script: Some(one.script),
-            asked: Vec::new(),
-            aliases: Vec::new(),
-            origin: one.origin,
-            systems: one.systems,
-        };
+        let name = one.name.as_deref().unwrap_or(name);
+        let mut package = Package::named(name, one.version.as_deref());
+        package.licence.clone_from(&one.licence);
+        package.only_dev = Some(one.dev);
+        package.script = Some(one.script);
+        package.origin = one.origin;
+        package.systems = one.systems.clone();
         package.asked_by(asked.get(&at).map_or(&[], Vec::as_slice));
         list.add(package);
     }
     list
 }
 
-/// Looks for a package as Node does: beside the part of the project, then
-/// folder by folder further up.
-fn find(places: &HashMap<&str, usize>, folder: &str, name: &str) -> Option<usize> {
-    let mut folder = folder;
-    loop {
-        let place = join(folder, &format!("{FOLDER}{name}"));
-        if let Some(at) = places.get(place.as_str()) {
-            return Some(*at);
+/// Folder by folder, the names of the packages in its `node_modules` with the
+/// number of the entry.
+fn places(locked: &[Locked]) -> HashMap<&str, HashMap<&str, usize>> {
+    let mut places: HashMap<&str, HashMap<&str, usize>> = HashMap::new();
+    for (at, one) in locked.iter().enumerate() {
+        if let Some((folder, name)) = one.place.rsplit_once(FOLDER) {
+            let folder = folder.strip_suffix('/').unwrap_or(folder);
+            places.entry(folder).or_default().insert(name, at);
         }
-        if folder.is_empty() {
-            return None;
-        }
-        folder = folder_of(folder);
     }
+    places
 }
 
 #[cfg(test)]
@@ -169,6 +166,18 @@ mod tests {
             .map(|one| one.version.clone().unwrap())
             .collect();
         assert_eq!(versions, ["2.0.0", "2.1.0"]);
+    }
+
+    #[test]
+    fn a_part_that_is_very_deep_is_not_slow() {
+        // Looking for each of the names in each of the folders would mean
+        // forty million paths with up to four thousand letters.
+        let folder = vec!["a"; 2000].join("/");
+        let asks = (0..20_000).map(|at| ask(&format!("p{at}"), "1", false));
+        let manifests = [manifest(&folder, asks.collect())];
+        let entries = vec![locked("node_modules/p7", "1.0.0")];
+        let packages = list(entries, &manifests).sorted();
+        assert_eq!(packages.len(), 20_001);
     }
 
     #[test]

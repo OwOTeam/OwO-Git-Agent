@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use owo_git_domain::packages::files::{
-    CARGO_LOCK, GO_SUM, GO_WORK, PACKAGE_JSON_LOCKS, PUBSPEC_LOCK, Paper as Known, Writer,
+    CARGO_LOCK, GO_SUM, GO_WORK, PACKAGE_JSON_LOCKS, PUBSPEC_LOCK, Paper as Known, Writer, around,
     folder_of, join, paper,
 };
 use owo_git_domain::packages::{Kind, Other, Overview};
@@ -20,8 +20,6 @@ const MOST_FILES: usize = 20_000;
 /// Manifests that are read, the ones further up first.
 const MOST_MANIFESTS: usize = 500;
 const MOST_NAMED: usize = 20;
-/// Folders around a module of Go that are searched for its workspace.
-const DEEPEST_MODULE: usize = 40;
 const MOST_PACKAGES: usize = 20_000;
 
 const LARGEST_MANIFEST: u64 = 1_000_000;
@@ -101,16 +99,9 @@ fn sort_out(paths: &[String]) -> (Vec<(Kind, &str)>, Vec<Other>) {
     (manifests, others.into_values().collect())
 }
 
-/// Whether a file is in one of the folders, at any depth.
+/// Whether a file is in one of the folders, or further down.
 fn is_inside(path: &str, folders: &HashSet<&str>) -> bool {
-    let mut folder = folder_of(path);
-    while !folder.is_empty() {
-        if folders.contains(folder) {
-            return true;
-        }
-        folder = folder_of(folder);
-    }
-    false
+    around(path).any(|folder| !folder.is_empty() && folders.contains(folder))
 }
 
 /// Reads the manifests and what is beside them, also what Git ignores.
@@ -168,12 +159,10 @@ async fn read_all(git: &Git, manifests: &[(Kind, &str)]) -> Vec<Found> {
 fn folders_of_modules(manifests: &[(Kind, &str)]) -> BTreeSet<String> {
     let mut folders = BTreeSet::new();
     for (_, path) in manifests.iter().filter(|(kind, _)| *kind == Kind::Go) {
-        let mut folder = folder_of(path);
-        for _ in 0..DEEPEST_MODULE {
-            if !folders.insert(folder.to_owned()) || folder.is_empty() {
+        for folder in around(path) {
+            if !folders.insert(folder.to_owned()) {
                 break;
             }
-            folder = folder_of(folder);
         }
     }
     folders

@@ -20,8 +20,8 @@ fn part(name: &str, needs: &[&str]) -> Locked {
 
 fn ask(key: &str, wanted: &str) -> Ask {
     Ask {
-        key: key.to_owned(),
-        wanted: Some(wanted.to_owned()),
+        key: key.into(),
+        wanted: Some(wanted.into()),
         ..Ask::default()
     }
 }
@@ -35,7 +35,7 @@ fn dev(key: &str, wanted: &str) -> Ask {
 
 fn manifest(package: &str, asks: Vec<Ask>) -> Manifest {
     Manifest {
-        package: Some(package.to_owned()),
+        package: Some(package.into()),
         asks,
     }
 }
@@ -203,7 +203,7 @@ fn takes_from_the_workspace_what_a_part_leaves_open() {
         },
         ask("itoa", "7"),
     ];
-    inherit(&mut asks, &shared);
+    inherit(&mut asks, &by_key(&shared));
     assert_eq!(
         (asks[0].name(), asks[0].wanted.as_deref()),
         ("serde_json", Some("1.0.157"))
@@ -256,6 +256,22 @@ fn a_file_made_to_be_slow_is_not() {
     let asks = (0..2_000).map(|_| ask("a", "1")).collect();
     let list = list(&locked, &[manifest("shop", asks)], true);
     assert_eq!(list.sorted().len(), 20_000);
+}
+
+#[test]
+fn many_manifests_with_one_name_are_not_slow() {
+    // Going through all needs for every manifest would be 50 million steps.
+    let names: Vec<String> = (0..100_000).map(|at| format!("p{at}")).collect();
+    let needs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let locked = [part("shop", &needs), other("p7", "1.0.0", &[])];
+    let manifests: Vec<Manifest> = (0..500)
+        .map(|_| manifest("shop", vec![ask("p7", "1")]))
+        .collect();
+    let packages = list(&locked, &manifests, true).sorted();
+    assert_eq!((packages.len(), packages[0].direct), (1, true));
+    // A requirement with thousands of conditions says nothing.
+    let long = vec![">=0"; 5000].join(",");
+    assert!(fits(">=0, <2", "1.0.0") && !fits(&long, "1.0.0"));
 }
 
 #[test]

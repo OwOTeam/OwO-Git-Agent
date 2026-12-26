@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::version::fits;
-use super::{Ask, List, Origin, Package, Systems};
+use super::{Ask, List, Origin, Package, Text, cut};
 
 /// Versions of one package that are looked at. Real projects have a few.
 const MOST_VERSIONS: usize = 20;
@@ -14,6 +14,7 @@ const MOST_VERSIONS: usize = 20;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Locked {
     pub name: String,
+    /// Not longer than `cut` makes it, as it is compared with many wishes.
     pub version: String,
     /// Missing for the parts of the project itself.
     pub source: Option<String>,
@@ -34,7 +35,7 @@ impl Need {
         let mut words = text.splitn(3, ' ').map(str::to_owned);
         Need {
             name: words.next().unwrap_or_default(),
-            version: words.next(),
+            version: words.next().map(|version| cut(&version).to_owned()),
             source: words
                 .next()
                 .map(|source| source.trim_matches(['(', ')']).to_owned()),
@@ -46,18 +47,20 @@ impl Need {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Manifest {
     /// The name of the part. A manifest can also be there only for the others.
-    pub package: Option<String>,
+    pub package: Option<Text>,
     pub asks: Vec<Ask>,
 }
 
+/// What the parts of a workspace share, by its name there. It is made once for
+/// all of them.
+pub fn by_key(shared: &[Ask]) -> HashMap<&str, &Ask> {
+    shared.iter().map(|ask| (&*ask.key, ask)).collect()
+}
+
 /// `serde = { workspace = true }` gets the rest from the workspace.
-pub fn inherit(asks: &mut [Ask], workspace: &[Ask]) {
-    let shared: HashMap<&str, &Ask> = workspace
-        .iter()
-        .map(|ask| (ask.key.as_str(), ask))
-        .collect();
+pub fn inherit(asks: &mut [Ask], shared: &HashMap<&str, &Ask>) {
     for ask in asks.iter_mut().filter(|ask| ask.inherits) {
-        if let Some(shared) = shared.get(ask.key.as_str()) {
+        if let Some(shared) = shared.get(&*ask.key) {
             ask.package.clone_from(&shared.package);
             ask.wanted.clone_from(&shared.wanted);
             ask.own = shared.own;
@@ -72,6 +75,8 @@ pub fn list(locked: &[Locked], manifests: &[Manifest], complete: bool) -> List {
     let mut list = List::default();
     let mut asked: HashMap<usize, Vec<&Ask>> = HashMap::new();
     let mut parts = HashSet::new();
+    // Several manifests can have the same name.
+    let mut needs_of: HashMap<usize, HashMap<&str, Vec<usize>>> = HashMap::new();
     // Where the ways into the packages of others begin.
     let (mut for_use, mut for_dev) = (Vec::new(), Vec::new());
     for manifest in manifests {
@@ -80,9 +85,15 @@ pub fn list(locked: &[Locked], manifests: &[Manifest], complete: bool) -> List {
             .as_deref()
             .and_then(|name| graph.part(name));
         parts.extend(part);
-        let needs = part.map(|at| graph.needs_by_name(at)).unwrap_or_default();
+        if let Some(at) = part {
+            needs_of
+                .entry(at)
+                .or_insert_with(|| graph.needs_by_name(at));
+        }
+        let needs = part.and_then(|at| needs_of.get(&at));
         for ask in &manifest.asks {
-            let known = needs.get(ask.name()).map_or(&[][..], Vec::as_slice);
+            let known = needs.and_then(|needs| needs.get(ask.name()));
+            let known = known.map_or(&[][..], Vec::as_slice);
             let found = graph.chosen(known, ask);
             if found.is_empty() {
                 list.add_unlocked(ask);
@@ -115,18 +126,9 @@ pub fn list(locked: &[Locked], manifests: &[Manifest], complete: bool) -> List {
         } else {
             None
         };
-        let mut package = Package {
-            name: one.name.clone(),
-            version: Some(one.version.clone()),
-            licence: None,
-            direct: false,
-            only_dev,
-            script: None,
-            asked: Vec::new(),
-            aliases: Vec::new(),
-            origin: origin(source),
-            systems: Systems::default(),
-        };
+        let mut package = Package::named(&one.name, Some(&one.version));
+        package.only_dev = only_dev;
+        package.origin = origin(source);
         package.asked_by(asked.get(&at).map_or(&[], Vec::as_slice));
         list.add(package);
     }

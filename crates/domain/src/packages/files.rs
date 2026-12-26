@@ -1,5 +1,7 @@
 //! Which files of a project say something about packages.
 
+use std::iter::successors;
+
 use super::Kind;
 
 /// Who wrote a lock file.
@@ -99,6 +101,19 @@ pub fn folder_of(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(folder, _)| folder)
 }
 
+/// Folders around another one that are looked at. No real project goes that
+/// deep, but a path can have two thousand names.
+const DEEPEST: usize = 60;
+
+/// The folders around a folder or a file, the nearest one first and the
+/// project itself, which is empty, last.
+pub fn around(path: &str) -> impl Iterator<Item = &str> {
+    let all = successors(Some(path), |path| {
+        Some(folder_of(path)).filter(|_| !path.is_empty())
+    });
+    all.skip(1).take(DEEPEST)
+}
+
 pub fn join(folder: &str, name: &str) -> String {
     if folder.is_empty() {
         name.to_owned()
@@ -184,6 +199,10 @@ mod tests {
             (join("", "c"), join("a/b", "c")),
             ("c".into(), "a/b/c".into())
         );
+        let all = |path| around(path).collect::<Vec<_>>();
+        assert_eq!(all("a/b/c"), ["a/b", "a", ""]);
+        assert!(all("").is_empty());
+        assert_eq!(all(&"a/".repeat(2000)).len(), DEEPEST);
         assert_eq!(below("a", "a/b/c"), Some("b/c"));
         assert_eq!(below("a", "a"), Some(""));
         assert_eq!(below("", "a"), Some("a"));

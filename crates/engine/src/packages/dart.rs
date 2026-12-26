@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use owo_git_domain::packages::dart::{Locked, Manifest, Reason, list};
-use owo_git_domain::packages::{Ask, Kind, List, Origin, Trouble};
+use owo_git_domain::packages::{Ask, Kind, List, Origin, Trouble, text};
 
 use super::yaml::{self, Yaml};
 use super::{Draft, Found, Lock, Paper, above, text_of, unreadable, unsupported};
@@ -148,8 +148,8 @@ fn ask(name: &str, about: &Yaml, dev: bool) -> Ask {
     // An address does not belong here. It could hold a password.
     let wanted = wanted.filter(|wanted| !wanted.is_empty() && !wanted.contains([':', '/']));
     Ask {
-        key: name.to_owned(),
-        wanted: wanted.map(str::to_owned),
+        key: text(name),
+        wanted: wanted.map(text),
         dev,
         own: *about.get("path") != Yaml::Nothing,
         sdk: *about.get("sdk") != Yaml::Nothing,

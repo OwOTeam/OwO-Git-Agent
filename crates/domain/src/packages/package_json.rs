@@ -3,10 +3,14 @@
 
 use std::collections::HashSet;
 
-use super::{Ask, List, Origin};
+use super::{Ask, List, Origin, text};
 
 /// Patterns in the field `workspaces` that are looked at. Real ones have a few.
 const MOST_PATTERNS: usize = 200;
+/// Longer ones fit nothing, and so do folders that are deeper than this. Every
+/// part of a pattern is compared with every part of a path.
+const LONGEST_PATTERN: usize = 300;
+const DEEPEST: usize = 60;
 
 /// What one part of the project asks for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -21,7 +25,7 @@ pub struct Manifest {
 /// One line of a manifest.
 pub fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
     let mut ask = Ask {
-        key: name.to_owned(),
+        key: text(name),
         dev,
         ..Ask::default()
     };
@@ -30,7 +34,7 @@ pub fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
     if let Some(real) = wanted.strip_prefix("npm:") {
         if is_name(real) {
             let (package, version) = split(real);
-            ask.package = Some(package.to_owned());
+            ask.package = Some(text(package));
             wanted = version;
         } else {
             wanted = real;
@@ -40,7 +44,7 @@ pub fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
     ask.own = here.iter().any(|start| wanted.starts_with(start));
     // Everything with such a sign is an address or a folder.
     if !wanted.is_empty() && !wanted.contains([':', '/']) {
-        ask.wanted = Some(wanted.to_owned());
+        ask.wanted = Some(text(wanted));
     }
     ask
 }
@@ -111,7 +115,10 @@ pub fn is_part(patterns: &[String], folder: &str) -> bool {
 /// Goes through the pattern once and notes all places in the path where it can
 /// be, so that many `**` cannot make it slow.
 fn fits(pattern: &str, path: &str) -> bool {
-    let names: Vec<&str> = path.split('/').collect();
+    let names: Vec<&str> = path.split('/').take(DEEPEST + 1).collect();
+    if pattern.len() > LONGEST_PATTERN || names.len() > DEEPEST {
+        return false;
+    }
     let mut at = vec![false; names.len() + 1];
     at[0] = true;
     for word in pattern.split('/') {
@@ -159,10 +166,7 @@ mod tests {
         );
         assert!(version.dev && !version.own);
         let renamed = ask("old", "npm:@scope/lodash@^3", false);
-        assert_eq!(
-            (renamed.key.as_str(), renamed.name()),
-            ("old", "@scope/lodash")
-        );
+        assert_eq!((&*renamed.key, renamed.name()), ("old", "@scope/lodash"));
         assert_eq!(renamed.wanted.as_deref(), Some("^3"));
         assert_eq!(ask("old", "npm:lodash", false).wanted, None);
         // Yarn writes it like this for the package itself.
@@ -227,8 +231,11 @@ mod tests {
         assert!(!is(&["packages/*", "!packages/old"], "packages/old"));
         assert!(!is(&[], "packages/till"));
         // Would take for ever if every way were tried on its own.
-        let slow = "**/a/".repeat(60);
-        assert!(!is(&[&slow], &"a/".repeat(200)));
+        let slow = "**/a/".repeat(59);
+        assert!(!is(&[&slow], &"a/".repeat(50)));
+        // And these are not looked at in the first place.
+        assert!(!is(&["**"], &"a/".repeat(DEEPEST)));
+        assert!(!is(&[&"**/".repeat(LONGEST_PATTERN)], "a"));
     }
 
     #[test]

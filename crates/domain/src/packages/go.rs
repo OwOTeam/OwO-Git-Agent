@@ -7,7 +7,7 @@ use std::iter::successors;
 
 use super::files::folder_of;
 use super::version::Version;
-use super::{Ask, List, Package};
+use super::{Ask, List, Package, text};
 
 /// Folders of a tool that are looked at. Real paths have fewer than ten.
 const DEEPEST_TOOL: usize = 30;
@@ -168,9 +168,9 @@ struct Chosen<'a> {
 
 fn ask(path: &str, name: &str, wanted: Option<&str>) -> Ask {
     Ask {
-        key: path.to_owned(),
-        package: Some(name.to_owned()),
-        wanted: wanted.map(str::to_owned),
+        key: text(path),
+        package: Some(text(name)),
+        wanted: wanted.map(text),
         ..Ask::default()
     }
 }

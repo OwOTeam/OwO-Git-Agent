@@ -16,6 +16,7 @@ pub mod version;
 pub mod yarn;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -26,6 +27,22 @@ use version::Version;
 const LONGEST: usize = 300;
 /// Parts of one project that ask for a package in different ways.
 const MOST_ASKED: usize = 10;
+
+/// Text from a file that many entries can share. A copy is only a pointer to
+/// it, as with a string in Go. Every copy of a `String` takes memory of its own.
+pub type Text = Arc<str>;
+
+/// As much of a text as can matter. Whatever is read goes through here before
+/// it is kept, as one long text can belong to thousands of entries. It has one
+/// letter more than is shown, so that `List` still sees that something is gone.
+pub fn cut(text: &str) -> &str {
+    let end = text.char_indices().nth(LONGEST + 1);
+    end.map_or(text, |(end, _)| &text[..end])
+}
+
+pub fn text(from: &str) -> Text {
+    cut(from).into()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -77,12 +94,12 @@ pub struct Package {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ask {
     /// The name in the manifest.
-    pub key: String,
+    pub key: Text,
     /// The name of the package, if the manifest calls it something else.
-    pub package: Option<String>,
+    pub package: Option<Text>,
     /// `None` for what is not a version. An address could hold a password, so
     /// it is not kept.
-    pub wanted: Option<String>,
+    pub wanted: Option<Text>,
     pub dev: bool,
     /// Code of the project itself, or of another folder on this computer.
     pub own: bool,
@@ -90,7 +107,7 @@ pub struct Ask {
     pub inherits: bool,
     /// Dart: a part of Flutter or of Dart itself.
     pub sdk: bool,
-    pub systems: Systems,
+    pub systems: Arc<Systems>,
 }
 
 impl Ask {
@@ -246,12 +263,12 @@ impl Package {
             if let Some(wanted) = &ask.wanted {
                 put(&mut self.asked, wanted);
             }
-            if ask.key != self.name {
+            if *ask.key != *self.name {
                 put(&mut self.aliases, &ask.key);
             }
             asks_for = Some(match asks_for {
                 Some(systems) => systems.or(&ask.systems),
-                None => ask.systems.clone(),
+                None => Systems::clone(&ask.systems),
             });
         }
         if let Some(systems) = asks_for {

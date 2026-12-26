@@ -112,8 +112,8 @@ mod tests {
 
     fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
         Ask {
-            key: name.to_owned(),
-            wanted: Some(wanted.to_owned()),
+            key: name.into(),
+            wanted: Some(wanted.into()),
             dev,
             ..Ask::default()
         }

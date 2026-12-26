@@ -98,7 +98,7 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
     let parts = names(manifests);
     for manifest in manifests {
         for ask in &manifest.asks {
-            let wish = wishes.get(&(manifest.folder.as_str(), ask.key.as_str()));
+            let wish = wishes.get(&(manifest.folder.as_str(), &*ask.key));
             // A folder of the project has no entry.
             if wish.is_some_and(|wish| wish.chosen.starts_with("link:")) {
                 continue;

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use super::*;
 
 fn package(name: &str, version: &str) -> Package {
@@ -59,4 +61,20 @@ fn very_long_names_are_cut() {
             .as_deref()
             .is_some_and(|text| text.ends_with('…'))
     );
+}
+
+#[test]
+fn a_long_text_is_cut_before_it_is_copied() {
+    let long = "名".repeat(5000);
+    assert_eq!(cut(&long).chars().count(), LONGEST + 1);
+    let short = "名".repeat(LONGEST);
+    assert_eq!(cut(&short), short);
+    // `List` still says that something is missing.
+    let mut list = List::default();
+    list.add(package(cut(&long), "1"));
+    assert_eq!(list.sorted()[0].name, format!("{short}…"));
+    // A copy takes no more memory than a pointer.
+    let one = package_json::ask("a", &long, false);
+    let copy = one.wanted.clone();
+    assert!(Arc::ptr_eq(&one.wanted.unwrap(), &copy.unwrap()));
 }

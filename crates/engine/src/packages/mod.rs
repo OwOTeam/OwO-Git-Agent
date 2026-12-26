@@ -14,7 +14,7 @@ mod pnpm;
 mod yaml;
 mod yarn;
 
-use owo_git_domain::packages::files::folder_of;
+use owo_git_domain::packages::files::around;
 use owo_git_domain::packages::{Group, Kind, List, Trouble};
 
 use crate::error::EngineError;
@@ -161,14 +161,7 @@ fn line_at(bytes: &[u8], place: usize) -> usize {
 
 /// The nearest folder further up that `is_wanted` says yes to.
 fn above(folder: &str, is_wanted: impl Fn(&str) -> bool) -> Option<&str> {
-    let mut folder = folder;
-    while !folder.is_empty() {
-        folder = folder_of(folder);
-        if is_wanted(folder) {
-            return Some(folder);
-        }
-    }
-    None
+    around(folder).find(|folder| is_wanted(folder))
 }
 
 #[cfg(test)]

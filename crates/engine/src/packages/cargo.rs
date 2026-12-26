@@ -2,9 +2,10 @@
 //! packages in the same way.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
-use owo_git_domain::packages::cargo::{Locked, Manifest, Need, inherit, list};
-use owo_git_domain::packages::{Ask, Kind, Systems, Trouble};
+use owo_git_domain::packages::cargo::{Locked, Manifest, Need, by_key, inherit, list};
+use owo_git_domain::packages::{Ask, Kind, Systems, Text, Trouble, cut, text};
 use toml_edit::{Document, Item, TableLike, TomlError};
 
 use super::depth::is_too_deep;
@@ -42,7 +43,7 @@ pub(super) fn drafts(found: Vec<Found>) -> Vec<Draft> {
     let places = roots.iter().enumerate();
     let places: HashMap<String, usize> =
         places.map(|(at, root)| (root.folder.clone(), at)).collect();
-    let known: Vec<Option<HashSet<String>>> = roots.iter().map(parts_in_lock).collect();
+    let known: Vec<Option<HashSet<Text>>> = roots.iter().map(parts_in_lock).collect();
     let mut inner: Vec<Vec<Part>> = roots.iter().map(|_| Vec::new()).collect();
     let mut alone = Vec::new();
     for part in others {
@@ -77,9 +78,13 @@ fn share(parts: &mut [Part]) {
         .iter()
         .filter_map(|part| Some((part.folder.clone(), part.shared.clone()?)))
         .collect();
+    let shared: HashMap<&str, HashMap<&str, &Ask>> = shared
+        .iter()
+        .map(|(folder, asks)| (folder.as_str(), by_key(asks)))
+        .collect();
     for part in parts {
         let own = shared
-            .contains_key(&part.folder)
+            .contains_key(part.folder.as_str())
             .then_some(part.folder.as_str());
         let from = own.or_else(|| above(&part.folder, |folder| shared.contains_key(folder)));
         let from = from.and_then(|folder| shared.get(folder));
@@ -90,14 +95,14 @@ fn share(parts: &mut [Part]) {
 }
 
 /// The names of the parts of the project that a lock file has.
-fn parts_in_lock(root: &Part) -> Option<HashSet<String>> {
+fn parts_in_lock(root: &Part) -> Option<HashSet<Text>> {
     let (_, locked) = root.lock.as_ref()?;
     let own = locked
         .as_ref()
         .ok()?
         .iter()
         .filter(|one| one.source.is_none());
-    Some(own.map(|one| one.name.clone()).collect())
+    Some(own.map(|one| text(&one.name)).collect())
 }
 
 fn read(found: Found) -> Part {
@@ -177,29 +182,29 @@ fn parse<'a>(paper: &Paper, text: &'a str) -> Result<Document<&'a str>, Trouble>
 }
 
 fn read_manifest(paper: &Paper) -> Result<(Manifest, Option<Vec<Ask>>), Trouble> {
-    let text = text_of(paper, MARKS, MOST_MARKS)?;
-    let document = parse(paper, text)?;
+    let document = parse(paper, text_of(paper, MARKS, MOST_MARKS)?)?;
     let file = document.as_table();
     let mut asks = Vec::new();
-    read_asks(file, &Systems::default(), &mut asks);
+    read_asks(file, &Arc::default(), &mut asks);
     if let Some(targets) = table(file.get("target")) {
         for (condition, target) in targets.iter() {
             if let Some(target) = target.as_table_like() {
-                read_asks(target, &Systems::of_cargo(condition), &mut asks);
+                read_asks(target, &Arc::new(Systems::of_cargo(condition)), &mut asks);
             }
         }
     }
     let package = table(file.get("package")).and_then(|about| text_in(about, "name"));
+    let package = package.map(text);
     let shared = table(file.get("workspace")).map(|workspace| {
         let mut asks = Vec::new();
-        read_asks(workspace, &Systems::default(), &mut asks);
+        read_asks(workspace, &Arc::default(), &mut asks);
         asks
     });
     Ok((Manifest { package, asks }, shared))
 }
 
 /// The tables of one manifest, or of one condition in it.
-fn read_asks(from: &dyn TableLike, systems: &Systems, asks: &mut Vec<Ask>) {
+fn read_asks(from: &dyn TableLike, systems: &Arc<Systems>, asks: &mut Vec<Ask>) {
     for (field, dev) in [
         ("dependencies", false),
         ("build-dependencies", false),
@@ -209,15 +214,15 @@ fn read_asks(from: &dyn TableLike, systems: &Systems, asks: &mut Vec<Ask>) {
     ] {
         for (key, item) in table(from.get(field)).iter().flat_map(|table| table.iter()) {
             let mut ask = Ask {
-                key: key.to_owned(),
-                wanted: item.as_str().map(str::to_owned),
+                key: text(key),
+                wanted: item.as_str().map(text),
                 dev,
-                systems: systems.clone(),
+                systems: Arc::clone(systems),
                 ..Ask::default()
             };
             if let Some(more) = item.as_table_like() {
-                ask.wanted = text_in(more, "version");
-                ask.package = text_in(more, "package");
+                ask.wanted = text_in(more, "version").map(text);
+                ask.package = text_in(more, "package").map(text);
                 ask.own = more.contains_key("path");
                 ask.inherits = more.get("workspace").and_then(Item::as_bool) == Some(true);
             }
@@ -230,8 +235,8 @@ fn table(item: Option<&Item>) -> Option<&dyn TableLike> {
     item.and_then(Item::as_table_like)
 }
 
-fn text_in(table: &dyn TableLike, key: &str) -> Option<String> {
-    table.get(key).and_then(Item::as_str).map(str::to_owned)
+fn text_in<'a>(table: &'a dyn TableLike, key: &str) -> Option<&'a str> {
+    table.get(key).and_then(Item::as_str)
 }
 
 fn read_lock(paper: &Paper) -> Result<Vec<Locked>, Trouble> {
@@ -256,10 +261,11 @@ fn read_lock(paper: &Paper) -> Result<Vec<Locked>, Trouble> {
         let missing = || unreadable(&paper.path, line_at(text.as_bytes(), line));
         let needs = entry.get("dependencies").and_then(Item::as_array);
         let needs = needs.iter().flat_map(|needs| needs.iter());
+        let version = text_in(entry, "version").ok_or_else(missing)?;
         locked.push(Locked {
-            name: text_in(entry, "name").ok_or_else(missing)?,
-            version: text_in(entry, "version").ok_or_else(missing)?,
-            source: text_in(entry, "source"),
+            name: text_in(entry, "name").ok_or_else(missing)?.to_owned(),
+            version: cut(version).to_owned(),
+            source: text_in(entry, "source").map(str::to_owned),
             needs: needs
                 .filter_map(|need| need.as_str())
                 .map(Need::parse)
@@ -267,4 +273,41 @@ fn read_lock(paper: &Paper) -> Result<Vec<Locked>, Trouble> {
         });
     }
     Ok(locked)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// One long text can stand for thousands of packages. With a copy for each
+    /// of them, a file of one megabyte would take many gigabytes.
+    #[test]
+    fn long_texts_are_cut_and_shared() {
+        let long = "x".repeat(5000);
+        let manifest = format!(
+            "[workspace.dependencies]\na = {{ version = \"{long}\", package = \"{long}\" }}\n\
+             [target.'cfg(target_os = \"{long}\")'.dependencies]\n\
+             a.workspace = true\nb = \"1\"\n"
+        );
+        let paper = Paper {
+            path: "Cargo.toml".into(),
+            bytes: Ok(manifest.into_bytes()),
+        };
+        let (mut manifest, shared) = read_manifest(&paper).unwrap();
+        let shared = shared.unwrap();
+        inherit(&mut manifest.asks, &by_key(&shared));
+        let [a, b] = &manifest.asks[..] else {
+            panic!("{manifest:?}");
+        };
+        assert!(Arc::ptr_eq(&a.systems, &b.systems));
+        assert!(a.systems.only.iter().all(|name| name.len() < 100));
+        for (one, other) in [
+            (&a.wanted, &shared[0].wanted),
+            (&a.package, &shared[0].package),
+        ] {
+            let (one, other) = (one.as_ref().unwrap(), other.as_ref().unwrap());
+            assert!(Arc::ptr_eq(one, other) && one.len() < 400);
+        }
+    }
 }

@@ -8,6 +8,9 @@ use serde::Serialize;
 const DEEPEST: usize = 20;
 /// Whoever names more systems than this says nothing any more.
 const MOST: usize = 12;
+/// Longer names are cut, as they are noted for every package. Real ones have
+/// about ten letters.
+const LONGEST: usize = 40;
 
 /// The systems a package can be used on. Everywhere, if both are empty. At most
 /// one of them has something in it.
@@ -20,7 +23,7 @@ pub struct Systems {
 impl Systems {
     fn only(name: &str) -> Self {
         Systems {
-            only: BTreeSet::from([name.to_owned()]),
+            only: BTreeSet::from([cut(name)]),
             except: BTreeSet::new(),
         }
     }
@@ -138,9 +141,13 @@ fn plain_name(name: &str) -> String {
     match name {
         "win32" => "windows",
         "darwin" => "macos",
-        name => name,
+        name => return cut(name),
     }
     .to_owned()
+}
+
+fn cut(name: &str) -> String {
+    name.chars().take(LONGEST).collect()
 }
 
 /// What a condition says about systems.
@@ -308,6 +315,11 @@ mod tests {
         let any = many.iter().map(|name| format!("target_os = \"{name}\""));
         let any = any.collect::<Vec<_>>().join(", ");
         assert_eq!(words(&Systems::of_cargo(&format!("cfg(any({any}))"))), "");
+        // One long name could stand in front of thousands of packages.
+        let long = "x".repeat(5000);
+        assert_eq!(of(&[&long]).len(), LONGEST);
+        let condition = format!("cfg(target_os = \"{long}\")");
+        assert_eq!(words(&Systems::of_cargo(&condition)).len(), LONGEST);
     }
 
     #[test]

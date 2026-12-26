@@ -67,12 +67,18 @@ impl PartialOrd for Version {
     }
 }
 
+/// Conditions of one requirement that are looked at. Real ones have two.
+const MOST_CONDITIONS: usize = 10;
+
 /// Whether Cargo could take this version for a requirement such as `1.2`,
 /// `~0.4` or `>=1, <3`. `false` also for what cannot be understood.
 pub fn fits(wanted: &str, version: &str) -> bool {
     let Some(version) = Version::parse(version) else {
         return false;
     };
+    if wanted.split(',').nth(MOST_CONDITIONS).is_some() {
+        return false;
+    }
     wanted
         .split(',')
         .all(|one| fits_one(one.trim(), &version).unwrap_or(false))
