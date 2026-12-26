@@ -2424,7 +2424,7 @@
   "board_help.without_left": "Unter „Noch offen“ oder „Nächste Schritte“ genannt oder von dir verschoben: Ideen.",
   "board_help.talks": "Sehen, was die Gespräche tun",
   "board_help.talks_ways": "Wechsle oben zu „Gespräche“: wie weit jedes ist, welche Dateien es geändert hat und was im Hintergrund läuft. Als Liste, Kacheln, Beziehungen oder Zeitachse.",
-  "board_help.talks_desks": "Wechsle zu „Arbeitsplätze“: Wer leitet, sitzt in der Mitte, und wen er geschickt hat, sitzt darum herum. Orange und eine Nummer heißen nur, dass etwas für dich ist. Zieh unten an der Zeit und sieh jeden Moment von heute.",
+  "board_help.talks_desks": "Wechsle zu „Arbeitsplätze“: Wer leitet, sitzt in der Mitte, und wen er geschickt hat, sitzt darum herum. Orange und eine Nummer heißen nur, dass etwas für dich ist. Als Büro in 3D oder flach, wie du magst: In 3D hat jedes Team seinen eigenen Bereich, und du drehst es durch Ziehen. Zieh unten an der Zeit und sieh jeden Moment von heute.",
   "board_help.talks_clash": "Orange heißt, dass zwei Gespräche im selben Ordner dasselbe ändern. Lass eines warten oder gib ihm einen eigenen Arbeitsordner (Worktree).",
   "board_help.talks_who": "Auf jeder Karte steht, wer daran arbeitet. Mit einem Rechtsklick gibst du eine Aufgabe an ein Gespräch.",
   "board_help.agent": "Den Agenten helfen lassen",

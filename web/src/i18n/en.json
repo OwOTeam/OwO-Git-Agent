@@ -2424,7 +2424,7 @@
   "board_help.without_left": "Listed under “Not done yet” or “Next steps”, or put off by you: ideas.",
   "board_help.talks": "See what the conversations do",
   "board_help.talks_ways": "Switch to “Conversations” at the top: how far each one is, which files it changed, and what runs in the background. As a list, tiles, a map or a timeline.",
-  "board_help.talks_desks": "Switch to “Desks”: whoever leads sits in the middle, with those it sent around it. Orange and a number only mean that something is for you. Drag the time below to see any moment of today.",
+  "board_help.talks_desks": "Switch to “Desks”: whoever leads sits in the middle, with those it sent around it. Orange and a number only mean that something is for you. As an office in 3D or flat, as you like: in 3D, each team has an area of its own, and you turn it by dragging. Drag the time below to see any moment of today.",
   "board_help.talks_clash": "Orange means that two conversations are changing the same in one folder. Let one of them wait, or give it a working folder (worktree) of its own.",
   "board_help.talks_who": "Each card says who works on it. With a right-click, you give a task to a conversation.",
   "board_help.agent": "Let the agent help",

@@ -158,6 +158,7 @@
 | FR-143 | 跟随外部智能体：它们的钩子每一步说一声，本程序算出每个对话现在的状态。写进智能体的设置之前，列出文件和内容 | `domain/follow`、`engine/follow`、`skills/settings_file.rs`、`workspace/following.rs`、`workspace/hooks.rs`、`features/follow` | `domain/follow/tests.rs`、`following.rs`、`hook_switch.rs`、`app/tests/hook.rs`、`follow.spec` |
 | FR-144 | 工位和对话马上显示智能体在做什么、是不是在等你；“已经回答了”由用户点 | `domain/work/desks/now.rs`、`desks/seated.rs`、`logic/follow.ts` | `desks/tests/now.rs`、`followed_desks.rs`、`followed_codex.rs`、`follow.spec` |
 | FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。侧边栏的灯还没画 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
+| FR-161 | 工位的立体版：一间能转动的办公室，一队一个办公区，新来的从门口走进来；条件不够时自动换平面版并说明原因 | `lib/floor`、`lib/solid.ts`、`logic/deskView.ts`、`logic/crews.ts`、`features/desks/solid`、`features/desks/DeskViews.tsx` | `floor.test`、`solid.test`、`desks-solid.spec` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
 | FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
@@ -1675,7 +1676,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.93 工位：谁在做什么（FR-129）
 
-看板最上面切换到“工位”。样子见[工位的说明](plans/2026-12-25-desks-design.md)，现在是平面版和额度那一行（5.96、5.97）；立体版、暂停和说话在后面几步。取舍见 [ADR-0054](adr/0054-desks-are-computed-from-time.md)。
+看板最上面切换到“工位”。样子见[工位的说明](plans/2026-12-25-desks-design.md)，现在有平面版、立体版（5.116）和额度那一行（5.96、5.97）；暂停和说话在后面几步。取舍见 [ADR-0054](adr/0054-desks-are-computed-from-time.md)。
 
 - **一个对话或子代理一个工位**。数据是 5.61 的同一份记录，没有另外读一遍。`GET /board/desks?since=…` 给出每个工位的一段段时间（`Spell`：从何时到何时、什么状态、在做什么、第几步），页面只按时刻去查。
 - **接续过的对话还是一个工位**（`domain/work/whole.rs`）：对话很长时，Claude Code 会另开一份记录接着写，开头抄一段上一份最后的消息，旧的那份不再更新（2026-12-26 查证）。记录里没有公开的说明，所以只看两份里有没有编号相同的回答：
@@ -2093,6 +2094,40 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **存到一半停下**（`rest.rs`、`workspace/board/files.rs`）：第二个文件先写，里面记着它属于哪一份第一个文件（指纹 `first`），并把自己上一次的内容整个留着，只留一次（`before`）。读取时指纹对得上就用新的；对不上、却和 `before` 的对得上，说明第一个文件没写成，用上一次的，等于这次没有保存过。两个都对不上是旧版本写过第一个文件，按卡片编号合起来。
 - **会丢或跟错，并且不提示的**：在当前分支上读到那一行不见了，就当作删掉了，用户加的东西跟着去掉，所以储藏改动、读取一次、再取回来，东西不会回来；同一组里几行同时改了标记又换了先后，按先后猜，可能跟到另一行。
 - 文字也改了的，算另一件事。
+
+### 5.116 工位的立体版：一间办公室（FR-161）
+
+和平面版是同一份数据、同样的字和编号，换掉的只是画的那一层。为什么用 three.js，见 [ADR-0064](adr/0064-three-js-for-the-office.md)。
+
+```
+ lib/desks 的 lookAt、events ─► logic/crews（哪几队有办公区、谁坐哪）
+                                   │ 一份 Cast：此刻的样子
+ lib/floor（普通计算，有单元测试） ◄── features/desks/solid/stage.ts ─► three.js 的画布
+   office 平面图   ways 走廊       │
+   comings 人在哪  moves 信和积木   └─► 名牌：页面上的按钮，跟着桌子移动
+   camera 从哪看   plates 名牌放哪
+```
+
+- **画面由时刻算出来**（ADR-0054）。人在门口、在路上还是坐着，只有一个答案：`comings.ts` 的 `placeOf`。所以拖动和回放一天，看得到大家陆续来上班。以后多一个去处，就多一个走廊上的点和一种答案。
+- **平面图**（`office.ts`）：一队时整间办公室都是它的；两队并排；三四队两行两列。每队带队的加 6 个人，其余收进“还有几个”。再多的队，和一小时没有动静的队，是靠墙的小房间，写着人数和各种状态有几个；点开就给它一个办公区，满 4 个时换掉最久没动静的。单独干活的坐在单独的桌子。留着一块空地给以后用（`spare`）。
+- **位子给了就不挪**：`seated` 对每个办公区各算一次，办公区自己也是（`teams.ts`）。
+- **来上班**：打开页面时已经在的直接坐着。之后新来的约 2 秒走到位子，灯和屏幕再亮；几个一起来就排着进，都在 5 秒内。新的一队先铺开地面。让出位子的从门口离开。真实的往来按收到的时刻播放，每件约 1 到 3 秒，不占记录里的时间。刚派出来的人自己带着活走进来，不再另外飞一封信给空椅子。
+- **小人**是一个接口（`figures/figure.ts`）：场景只叫它坐、走、挥手，不问是哪一种。表情是几个数（`mood.ts`），不是图片。形象是自己画的，不用官方标志。
+- **名牌是页面上的按钮**，不画进画布，所以 Tab、读屏软件和放大的字照常。画里才看得出来的，例如第几步，名牌里另写一份给读屏软件。它们互相不挡，也尽量不挡脸：先放头顶，再试旁边、桌子前面和更高处；有一点好处不换位置，免得转动时跳来跳去。只有一队并且宽 1000 以上，或走近一队时，名牌有第二行“正在做什么”；几队同时在画面里时只写名字和状态，指上去再显示。各种队数和宽度下互不遮挡由 `floor.test` 检查。
+- **画布里没有项目和对话的文字**，只有程序名。
+- **操作**：拖动或方向键转，加减号缩放，0 看全部；滚轮照常滚动页面，按住 Ctrl 或点过画面以后才缩放；手机上一根手指滚动页面，两根转动和缩放。点牌子走近那一队，再点一次回来。点小人等于点名牌，只有一处判断点中了谁（`plates.ts` 的 `hitAt`）。
+- **颜色**只来自变量 `--m-*` 和角色色，两套界面、深浅、高对比度各有一组，换主题时重读。灯光的强度让朝上的面正好是变量的颜色。
+- **省电**（`clockwork.ts`）：小动作每秒 30 次，转动和走动时跟满；没有东西在动、看不见、停在过去的某一刻或关掉动效时，一次都不画。一分钟没人碰，小动作也停。
+- **画得省**：同一种形状和材质一次交给显卡（`stock.ts`）。4 队 20 人约 75 次绘制（含影子）、11 万个三角形；上限是 150 次和 15 万，由 `desks-solid.spec` 检查。
+- **自动换平面版**（`solid.ts` 的 `viewOf`），旁边写一句原因：
+
+  | 原因 | 还能选立体吗 |
+  | --- | --- |
+  | 不到 800 宽；没有显卡加速 | 不能 |
+  | 动效关着；转动时太慢 | 能，选了就听用户的 |
+  | 显卡中断；没有加载成 | 能，选了就再试一次 |
+
+- 没有显卡加速是这样看的：要一个“太慢就不要”的画布，再看显卡名称是不是用处理器画的。程序里没有绕过它的开关；测试从浏览器那边借一块“显卡”（`e2e/graphics.ts`）。
 
 ### 5.118 在别处进行的对话（FR-164）
 

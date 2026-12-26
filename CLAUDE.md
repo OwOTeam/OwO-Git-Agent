@@ -168,6 +168,8 @@ Git 和服务：
 - 分支和标签的名称用 `parts/Labels.tsx` 显示，不要自己写。经典界面换行显示全名，玻璃界面只占一行并滚动，由 `e2e/names.spec.ts` 检查。其他可能放不下的文字要有 `text-overflow: ellipsis`，滚动显示是自动的。
 - 页面和窗口外壳之间的操作写在 `desktop/src/bridge.ts`、`desktop/src/preload.ts` 和 `web/src/lib/desktop.ts` 三处，由 `bridge.test` 比对。不要给页面加能读文件或启动程序的操作，也不要用 `--no-sandbox`。
 - 玻璃界面的页面只用 `glass/Columns.tsx` 的 `Columns` 或 `Whole`（各处通过 Kit 的 `Panes` 和 `Page`），不要自己写 `<main>`，否则“问 AI”打不开。新增页面时加进 `e2e/ask-everywhere.spec.ts` 的清单。
+- 工位的立体版（`features/desks/solid`）：只有这个文件夹能引用 `three`，站哪里、走到哪、从哪看都写在 `lib/floor`，不引用它。样子只由时刻算出来，不要存“走到一半”的状态。画布里不写项目和对话里的文字。不要用 `PMREMGenerator` 和环境贴图：没有好显卡时页面会停住好几秒。每帧都会变的数值不要当作形状的尺寸，每个新尺寸都会留下一份形状。
+- 测试的浏览器没有显卡，工位默认是平面版。要测立体版，用 `e2e/graphics.ts` 的 `SOFTWARE` 和 `lendGraphics`；不要在程序里加绕过检查的开关。
 - 页面顶部的 36px 在桌面窗口里属于标题栏。要占满窗口的元素放在 `#root` 里；高度用 `--page-height`，不要用 `100vh` 或 `100dvh`，否则弹窗会盖住标题栏。
 - 选择项目的下拉框用 `features/ProjectSelect.tsx`，不要另写 `<select>`。列表由页面画的下拉框（`appearance: base-select`）打开时，点别处和 Esc 只关列表：自己监听这两样的地方先问 `lib/windows.ts` 的 `listIsOpen`。
 - 带建议的输入框用 `parts/PickField.tsx`，不要用 `<datalist>`：它在桌面窗口里不能滚动，长列表的后半截选不到。
