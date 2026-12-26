@@ -7,6 +7,7 @@ use owo_git_domain::rehearsal::Moment;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::git::run::Network;
+use crate::git::snapshot::copy_index;
 
 /// Settings of the project that change the result and start nothing.
 const SETTINGS: [&str; 12] = [
@@ -112,7 +113,7 @@ impl Git {
         copy.run(&["checkout-index", "--all", "--force"]).await?;
         let index = of("index").await?;
         if index.is_file() {
-            tokio::fs::copy(index, git.join("index")).await?;
+            copy_index(&index, &git.join("index"))?;
         } else {
             copy.run(&["read-tree", "--empty"]).await?;
         }

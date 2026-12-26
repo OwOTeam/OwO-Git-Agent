@@ -85,6 +85,7 @@ Git 和服务：
 - 联网的 Git 命令只经过 `Git::execute`，推送只经过 `Git::deliver`：前者读进度、超时后连它启动的程序一起结束，后者在中断后先问服务器收到没有。只结束 `git`，`ssh` 会接着传，“超时”的推送照样送到。
 - 要整组结束的程序用 `engine/tree.rs` 的 `Ending`，不要只用 `kill_on_drop`。
 - `GIT_LITERAL_PATHSPECS` 只在命令含 `--` 时设置。全局设置会让 `git stash --include-untracked` 漏掉文件。
+- 复制 Git 的索引只用 `git/snapshot.rs` 的 `copy_index`，它把时间一起带上。副本的时间一变新，Git 就不再复查同一秒内改过、大小没变的文件，快照会漏掉它们。
 - Git 报告的是文件夹的真实位置。拿它和自己记的路径比较之前，两边都先 `canonicalize`，否则路径里有链接时（macOS 的临时文件夹就是）会认不出来。
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
 - 改动仓库的接口必须用 `git_exclusive`；访问远程用 `git_with_remote` 或 `lock_remote`，否则卡住的服务器会挡住提交。锁按仓库分，同一个仓库的几个 worktree 共用一把（`workspace/locks.rs`），不要按项目编号另建锁。
