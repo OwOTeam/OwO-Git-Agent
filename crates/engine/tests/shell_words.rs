@@ -54,6 +54,13 @@ const PIECES: [&str; 40] = [
 /// The same numbers every time, so that a failure can be repeated.
 struct Dice(u64);
 
+/// `ROUNDS` and `SEED` compare more lines, and other ones.
+fn game(seed: u64) -> (usize, Dice) {
+    let read = |name: &str| std::env::var(name).ok().map(|text| text.parse().unwrap());
+    let rounds = read("ROUNDS").unwrap_or(1_500);
+    (rounds as usize, Dice(read("SEED").unwrap_or(seed)))
+}
+
 impl Dice {
     fn roll(&mut self, sides: usize) -> usize {
         self.0 = self
@@ -77,9 +84,9 @@ fn a_shell_reads_the_same_words() {
     let work = folder.path().join("work");
     std::fs::create_dir(&work).unwrap();
 
-    let mut dice = Dice(20_261_224);
+    let (rounds, mut dice) = game(20_261_224);
     let mut compared = 0;
-    for _ in 0..400_000 {
+    for _ in 0..rounds * 270 {
         let length = 2 + dice.roll(9);
         let mut line: String = (0..length)
             .map(|_| PIECES[dice.roll(PIECES.len())])
@@ -111,11 +118,11 @@ fn a_shell_reads_the_same_words() {
         );
         assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0, "{line:?}");
         compared += 1;
-        if compared == 1_500 {
+        if compared == rounds {
             break;
         }
     }
-    assert!(compared > 500, "only {compared}");
+    assert!(compared > rounds / 3, "only {compared}");
 }
 
 /// What agents write around their commands.
@@ -176,6 +183,15 @@ const LINES: [&str; 54] = [
     "true",
 ];
 
+const NOT_OPEN: &str = ": Bad file descriptor\n";
+
+/// Whether only found commands ran, whole and in their order. Some can be missing.
+fn is_part_of(ran: &str, expected: &str) -> bool {
+    let mut found = expected.split_inclusive('\u{1}');
+    let mut ran = ran.split_inclusive('\u{1}');
+    ran.all(|command| found.any(|known| known == command))
+}
+
 /// The hook says "yes" to the agent for a line in which nothing else was found.
 /// So a shell must run exactly these commands, and nothing beside them.
 #[test]
@@ -192,9 +208,9 @@ fn a_shell_runs_nothing_but_the_commands_that_were_found() {
     std::os::unix::fs::symlink("/bin/bash", programs.join("bash")).unwrap();
     std::os::unix::fs::symlink("/bin/cat", programs.join("cat")).unwrap();
 
-    let mut dice = Dice(20_261_226);
+    let (rounds, mut dice) = game(20_261_226);
     let mut compared = 0;
-    for _ in 0..2_000_000 {
+    for _ in 0..rounds * 1_340 {
         let length = 2 + dice.roll(12);
         let mut line: String = (0..length).map(|_| LINES[dice.roll(LINES.len())]).collect();
         if dice.roll(2) == 0 {
@@ -233,12 +249,15 @@ fn a_shell_runs_nothing_but_the_commands_that_were_found() {
         // A line that the shell refuses runs only its beginning, or nothing.
         let is_whole = output.status.success();
         let is_right = ran == expected || (!is_whole && expected.starts_with(&ran));
-        assert!(is_right, "{line:?}\n{expected:?}\n{ran:?}");
+        // `2>&12` makes the shell leave out one command, and go on with the next.
+        let said = String::from_utf8_lossy(&output.stderr);
+        let is_right = is_right || (said.contains(NOT_OPEN) && is_part_of(&ran, &expected));
+        assert!(is_right, "{line:?}\n{expected:?}\n{ran:?}\n{said}");
         assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0, "{line:?}");
         compared += 1;
-        if compared == 1_500 {
+        if compared == rounds {
             break;
         }
     }
-    assert!(compared > 500, "only {compared}");
+    assert!(compared > rounds / 3, "only {compared}");
 }
