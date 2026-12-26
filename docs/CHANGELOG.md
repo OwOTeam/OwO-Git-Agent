@@ -11,6 +11,19 @@
   - 查得到的写“至少”。更早、已经没有记录的部分，按你有提交的天数另外估算，太少就写“未知”。
   - 数过的会留下，Claude Code 以后删掉记录也不变小。只留数字，没有对话内容；关掉读取许可时照旧删掉。
   - 走 API 约多少钱单独一行，用订阅不会这样收费。
+- **外部的智能体用 Git 之前先问你。** 你自己终端里的 Claude Code 或 Codex 要提交、合并、推送时先停下来，你在这里看过完整的命令和预演，同意了它才接着运行；不同意可以写一句理由，它看得到。
+  - 默认关。在“设置 → AI 服务”里接上智能体、选项目；看板的“工位”里也能开关。写进智能体的设置之前，先列出改哪个文件、加什么。
+  - 最多等 10 分钟，没回答算不同意。只是查看的命令不用等。
+  - 本程序没开着时命令照常运行，下次打开时列出漏看了哪几条。
+  - 这是提醒，不是保险：脚本里夹带的 Git、换一种写法的命令会绕过去。
+
+### English summary
+
+- Agents in your own terminal can ask you before they change something with Git. Claude Code or Codex stops, you see the whole command and its preview here, and it goes on only after your yes. A “no” can carry a sentence for the agent. It is off until you connect an agent and choose projects under Settings → AI services.
+- It waits for up to 10 minutes, and no answer counts as “no”. While this program is closed, commands run as before, and the next time you open it you see which ones. This is a reminder, not a lock: Git inside scripts gets past it.
+
+### 新增
+
 - **给本程序加星以后有一个小惊喜。** 星星从按钮上跳起来，被标志里的猫头鹰接住，它会告诉你是第几颗（查不到就不写）。随时能接着点别的，按 Esc 跳过；关掉动效时直接显示最后的画面。只放一次。
 - 之后立体办公室的墙上挂着你的星星，门上坐着戴星星帽的猫头鹰。不想看到它们，在“设置 → 关于”里收起来。
 - 没登录 GitHub、在网页上加了星的，回来点“已经加过了”也一样。

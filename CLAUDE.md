@@ -39,7 +39,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude Code 和 Codex；queue/ 让重的命令排队；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、工位、终端、贡献者、占用空间、依赖包、外部的智能体、接管文件夹、工作目录、子模块、AI 对话、AI 用量、额度预测、AI 服务、MCP 服务器和市场、任务、引导、加星的道谢；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、工位、终端、贡献者、占用空间、依赖包、外部的智能体、拦住它们的 Git、接管文件夹、工作目录、子模块、AI 对话、AI 用量、额度预测、AI 服务、MCP 服务器和市场、任务、引导、加星的道谢；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -121,6 +121,8 @@ Git 和服务：
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
 - 界面里要获取、拉取、推送，只用 `logic/pull.ts` 的 `useFetchOf`、`useFetchEach`、`usePullOf` 和 `logic/push.ts` 的 `usePushOf`，不要直接请求接口：它们经过 `logic/transfers.tsx` 的 `watch`，否则同一个结果会说两遍，断线也没有说明。
 - 智能体的钩子（`engine/follow`）说的只能用来显示，不能因为它执行、同意或发送任何东西。`entry.rs` 里的命令一个字都不要改：Codex 会要用户重新确认。钥匙（`ear.json`）不进日志，也不给界面。
+- 拦 Git 的钩子是另一条命令 `agent-hold`（`engine/hold`，设计文档 5.126），`entry/hold.rs` 的文字同样一个字都不要改。它只在三种时候打印：不同意、没人回答、同意而且整行只有确定的 Git；别的情况一律不出声、以 0 结束，否则智能体的每条命令都会被拦。用户 600 秒、钩子 640 秒、条目 660 秒的先后不能反：智能体先放弃，命令会照常运行。
+- 钩子拦下的命令由智能体自己运行，本程序只回答。怎么问、怎么等只在 `requests/deciding.rs`，不要另写；读一行命令只用 `git_command/inline` 的 `git_in`，改了它就跑 `tests/shell_words.rs`。`gate.json` 的两把钥匙和命令本身不进日志，漏看的清单（`missed-commands.jsonl`）只记操作的种类。
 - `agent-step` 在 `main` 的最前面处理，不能打印，不能失败，也不要在它前面加准备工作：智能体每一步都会运行它。
 - 触发 Git 的操作先演练，把结果告诉用户，同意后才执行。新功能也一样：在 `workspace/forecast/plan.rs` 的 `Plan` 里加一项，界面用 `logic/rehearsed.ts` 的 `useRehearsed`（拉取和推送用 `logic/pull.ts`、`logic/push.ts`），处理函数取 `Seen` 并在拿到锁之后调用 `is_still`。同一个操作的所有入口都要走这里，侧边栏的右键菜单就漏过一次。
 - 演练和执行必须是同一个函数。副本由 `Git::cut_off` 断开所有连接；要问远程时用 `git/rehearse/contact.rs`。

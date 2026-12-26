@@ -327,17 +327,22 @@
 | `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份。`windows[].pace` 说撑不撑得到重置：`mood` 是哪一档，`readings` 是这一期的读数，`at_reset` 是重置时约百分之几，`runs_out_at` 是几点用完；看不出来时 `why` 写原因。`runs_out_at` 已过又没有新读数时，下一次请求会多读一次，同一期只有一次。读不全时 `error` 是 `agent_failed`，`windows` 留着上次的。`credits` 是套餐用完后付费的：Codex 给个数 `left`，Claude Code 给最小货币单位的 `spent` 和 `cap`；没有或不清楚时是 `null` |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体装了没有（`installed`）、有没有接上本程序的工具；接上；断开。`waits` 是它等用户回答的秒数，`is_hasty` 表示时限太短、可以延长 |
 | `PUT /agents/{agent}/tools/limit` | 让智能体等到用户回答：在它的设置里，只给我们自己的那一条写明时限。写完读不出来时恢复原样 |
-| `GET /agents/hooks` | 跟随外部智能体（设计文档 5.104）：`{ agents, projects }`。每个智能体有 `state`（`off`、`on`、`outdated`）、`silenced`（用户关掉了全部钩子）和 `file`。`projects` 是正在跟随的项目。只读文件，马上回答 |
-| `GET /agents/hooks/setup` | 接上之前要给用户看的，每个智能体一项：上面那几样，再加 `installed`、`version`、`oldest`（最旧能用的版本）、`entries`（会往 `file` 里写什么，一字不差）、`obstacle`（不能接上的错误名）。要启动两个智能体问版本，可能要等一会儿；答案留一分钟 |
+| `GET /agents/hooks` | 跟随外部智能体（设计文档 5.104）：`{ agents, projects, holds, held }`。每个智能体有 `state`（`off`、`on`、`outdated`）、`silenced`（用户关掉了全部钩子）和 `file`。`projects` 是正在跟随的项目。`holds` 和 `held` 是拦 Git 的那个钩子和要先问的项目（5.126）。只读文件，马上回答 |
+| `GET /agents/hooks/setup` | 接上之前要给用户看的，每个智能体一项：上面那几样，再加 `installed`、`version`、`oldest`（最旧能用的版本）、`entries`（会往 `file` 里写什么，一字不差）、`obstacle`（不能接上的错误名）和 `hold`（另一个钩子的 `state` 和 `entries`）。要启动两个智能体问版本，可能要等一会儿；答案留一分钟 |
 | `PUT /agents/{agent}/hook` | `{ on }`：把钩子写进它的设置，或者去掉。版本太旧返回 `20995_hook_agent_too_old`，读不懂的文件不写，写的时候一直被别人改就返回 `30207_file_changed` |
 | `PUT /projects/{id}/follow` | `{ on }`：跟随这个项目里的智能体，或者停止。`id` 是工作树时，算它的项目 |
 | `GET /agents/news?after` | 哪些项目里的智能体刚走了一步：`{ number, projects }`。带上上次的 `number` 时，有新的才回答，最长等 25 秒。只说哪里有动静，不说是什么 |
 | `GET /agents/lamps` | 每个有动静的项目一个灯：`waits`、`works` 或 `limit`，是谁、在做什么、从何时起、另有几个、额度何时恢复。安静的项目不在里面 |
 | `POST /agents/steps` | 只给钩子用，只认 `ear.json` 里的那把钥匙，界面的令牌不行。收到的只用来显示 |
+| `PUT /agents/{agent}/hold` | `{ on }`：另一个钩子，会改东西的 Git 命令先等用户（设计文档 5.126）。规则和 `/hook` 一样，写的内容是 `hold.entries` |
+| `PUT /projects/{id}/hold` | `{ on }`：在这个项目里先问用户，或者不再问。`id` 是工作树时，算它的项目 |
+| `POST /agents/holds` | 只给那个钩子用，只认 `gate.json` 里的钥匙。用户决定以后才回答，最长 10 分钟；断开就不等了。`verdict` 是 `go`、`no`（附给智能体的 `reason`）或 `free`（没有要问的项目）；`proof` 证明回答的是本程序。这里不运行任何命令 |
+| `GET /agents/missed` | 没问就运行了的：本程序没开着或没能回答的时候，由钩子记下。只有时间、智能体、项目和操作的种类，没有命令 |
+| `POST /agents/missed/seen` | `{ until }`：用户看过了到这一刻为止的，用最新一条的 `seconds`。之后来的留着 |
 | `GET`、`PUT /agents/visits` | 用户自己开的智能体用过哪些工具，最近的在前，只在内存里；`PUT` 用 `{ paused?, shown? }` 暂停它们、关掉提示，重启后仍然有效。`name` 是智能体自己报的，没有核实过；`refused` 是拒绝它的错误名；申请 Git 操作的另有 `operation` 和 `ended`。`stopped` 是不能再申请的 |
 | `POST /agents/visits/allow` | `{ project, name }`：让这个智能体在这个项目里再申请 |
-| `GET /agents/requests?after=` | 正在等用户决定的 Git 操作，附预演。带上次的 `version` 时，有变化才回答，最长 25 秒 |
-| `POST /agents/requests/{id}` | `{ decision, round, reason? }`，`decision` 是 `agree`、`no` 或 `never`。`round` 是看到的那一次；内容已经换了得到 `git_outdated_view`，智能体已经不等了得到 `request_over`，另一个窗口先同意了得到 `request_agreed`。回答后马上返回，结局看 `/agents/visits` |
+| `GET /agents/requests?after=` | 正在等用户决定的 Git 操作，附预演。`held` 表示是钩子拦下的，同意后由智能体自己运行，`command` 是整行；`others` 表示这一行还会启动别的程序，`unseen` 是预演里没有的后续命令。带上次的 `version` 时，有变化才回答，最长 25 秒 |
+| `POST /agents/requests/{id}` | `{ decision, round, reason? }`，`decision` 是 `agree`、`no` 或 `never`（钩子拦下的不能用）。`round` 是看到的那一次；内容已经换了得到 `git_outdated_view`，智能体已经不等了得到 `request_over`，另一个窗口先同意了得到 `request_agreed`。回答后马上返回，结局看 `/agents/visits` |
 | `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。暂停时用工具一律得到 `isError` 和原因。`request_git` 会等用户决定，最多 10 分钟；断开连接就收回申请 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
 

@@ -179,6 +179,7 @@
 | FR-169 | 同一个对话分成几个文件时，处处都算一个：一张卡片，从头读到尾，整个一起删；回答在新的一份里都读得到的旧对话收进垃圾桶，别的分叉留在看板并写明从哪里分出去；删除会让别的对话丢掉开头时先写明；垃圾桶里有新的，看板上面说一次 | `domain/work/goes_on.rs`、`domain/work/changes.rs`、`domain/board/kin.rs`、`replaced.rs`、`joined.rs`、`beyond.rs`、`talks/removal/`、`talks/said.rs`、`features/board/Fork`、`features/board/TrashNews` | `goes_on.rs`、`kin/tests.rs`、`replaced/tests.rs`、`joined/tests.rs`、`tests/whole_talks.rs`、`tests/last_words.rs`、`numbering.test`、`whole-talks.spec` |
 | FR-170 | 归档和删除分开：归档的对话单独一处，平时收起，只读，能找能取出，桌面版归档的也算；任何对话都能移到垃圾桶，文件不动，放回来和原来一样；垃圾桶分成“你删掉的”和“程序收走的”，各有全选；又接着用的自己回到看板 | `domain/board/binned.rs`、`archived.rs`、`talks/app.rs`、`workspace/at_work.rs`、`workspace/board/archive.rs`、`workspace/board/trash.rs`、`logic/talkArchive.ts`、`logic/talkMenu.ts`、`features/board/TalkArchive`、`features/board/MoreOf` | `binned/tests.rs`、`archived.rs`、`app.rs`、`tests/put_away.rs`、`trashGroups.test`、`put-away.spec` |
 | FR-171 | 服务少占内存：开着“工位”页，内存一直在 400 MB 以下；几天没打开的项目不再占内存，回答和以前一个字不差 | `domain/work`（`Arc<Act>`）、`engine/one_thread.rs`、`workspace/from_records.rs`、`workspace/forgetting.rs`、`talks/unused.rs`、`desks/seen.rs` | `work/scene/tests.rs`、`work/whole/tests.rs`、`one_thread/tests.rs`、`talks/follow/tests.rs`、`shared_records.rs`、`scripts/measure_memory.py` |
+| FR-173 | 外部智能体要用 Git 改东西时先停下，用户看过预演再放行；每个项目一个开关，默认关；没开着时放行，下次打开列出漏看的 | `domain/git_command/inline`、`domain/hold.rs`、`engine/hold`、`follow/entry/hold.rs`、`workspace/holding.rs`、`workspace/consents.rs`、`workspace/requests/deciding.rs`、`logic/holding.tsx`、`features/holding` | `inline/tests.rs`、`shell_words.rs`、`tests/holding.rs`、`hook_switch.rs`、`app/tests/hold.rs`、`hold.spec` |
 | FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec`、`lamps-news.spec` |
 | FR-174 | 一个项目从头到尾用了多少 token：外面的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次；总数和四种（新读取、写入缓存、输出、从缓存重读）写在一起，能按月、模型、智能体看，也能打开用得最多的十个对话；查得到的写“至少”，没有记录的时间另外估算或写“未知”；数过的一直留着；走 API 约多少钱单独一行 | `domain/usage/project.rs`、`domain/usage/earlier.rs`、`domain/usage/talks/in_project.rs`、`workspace/talk_usage/project.rs`、`logic/projectTokens.ts`、`features/usage/ProjectTokens` | `usage/project/tests.rs`、`usage/earlier.rs`、`tests/project_tokens.rs`、`tokens.test`、`project-tokens.spec` |
 | FR-172 | 点了以后不硬切：展开、收起、增删、换位置和切换都有平滑的过渡，下面的内容跟着移；打字、按键移动、拖动和自己刷新的不动；关掉动效时马上到位，内容一样 | `lib/byHand.ts`、`lib/unfold.ts`、`lib/flip.ts`、`lib/arrive.ts`、`parts/Unfold.tsx`、`parts/Gliding.tsx`、`parts/useBrings.ts` | `smooth.test`、`smooth.spec` |
@@ -1900,7 +1901,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
                                           │不是：重新预演，再问              └─ 不同意、超时、断开、暂停：什么都不做
 ```
 
-- **共用的一段**在 `workspace/proposals.rs`：检查、显示、核对、执行。“问 AI”的提议也走这里。
+- **共用的一段**在 `workspace/proposals.rs`：检查、显示、核对、执行。“问 AI”的提议也走这里。怎么问、怎么等在 `requests/deciding.rs`，钩子拦下的命令（5.126）也用它。
 - **还是不是看过的那样**：和任务、“问 AI”用同一个办法，比较命令所依赖的东西（5.43 的 `basis.rs`），执行前也重新查密钥。预演按设置关掉时一样。不一样就重新预演，再问一次；无关的文件变了不算。
 - **先到的算数**（`requests/queue.rs`）：同意、不同意、超时、断开、暂停在同一把锁里决定，每个申请只有一个结局。界面回答时带上 `round`，也就是第几次显示的内容；已经换过的不算。两个窗口都点了，后一个得到“已经在另一个窗口执行”（`request_agreed`）。
 - **时限按墙上的钟算**（`Deadline`）：电脑睡眠时程序自己的钟会停，所以两个钟哪个先到算哪个。
@@ -2465,6 +2466,36 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 `smooth.spec` 用 `e2e/frames.ts` 逐帧记下位置：有动效时必须经过中间值，上下两部分之间始终没有缝；没有动效时一个中间值都不能有。
 
+### 5.126 拦住外部智能体的 Git 命令（FR-173）
+
+取舍和核对过的事实见 [ADR-0072](adr/0072-hold-git-of-agents-outside.md)。
+
+```
+ 智能体 ─每条终端命令─► owo-git-agent agent-hold
+                         │ 任务里？没有项目要问？没有会改东西的 Git？ ─► 不出声，照常运行
+                         ▼
+                 POST /agents/holds ─► 是不是要问的项目 ─► 查密钥、预演、弹窗（5.77 的同一套）
+                         │                                        │
+ 智能体自己运行 ◄── 同意 ┤◄── 留备份 ◄── 还是看过的那样？ ◄───────┘
+ 不运行，看到理由 ◄── 不同意、没人回答
+ 照常运行，记一笔 ◄── 服务不在、出错
+```
+
+- **读一行命令**（`domain/git_command/inline`）：像 shell 那样逐字读一遍，找出每个 Git 命令、它前面的 `cd`、它的输入，和它是不是**确定**：没有变量、通配符，也不在循环或 `||` 后面。`alone` 表示整行没有别的东西。它和 `shell.rs` 的 `only_git` 不同：那里读不准就整行不认，这里要尽量找出来。PowerShell 的规则不一样，找得到，但都算不确定。`tests/shell_words.rs` 拿它和真的 bash 对照。
+- **短名称**（`alias`）由钩子程序问 Git；以 `!` 开头的是另一行命令，算不确定。
+- **钩子程序**（`engine/hold/program.rs`）：在 `main` 的最前面，不启动 tokio。先看消息里有没有 `git` 三个字母，再读命令，都不联系服务。只在三种时候打印：不同意、服务开着但 640 秒没有回答、同意而且整行只有确定的 Git（只对 Claude Code）。两个钟哪个先到算哪个，和 5.77 一样。
+- **条目**（`follow/entry/hold.rs`）：`PreToolUse` 里单独一组，只管终端工具。外面那层 `sh` 总是以 0 结束：旧版本的程序不认识这个词，会以 2 结束，而 2 会拦下每一条命令。文字以后不能改，测试里钉住了。
+- **门**（`engine/hold/gate.rs`）：`gate.json` 有端口和两把钥匙，只有服务开着、并且有项目要问时才在。钩子出示一把，服务的回答带着另一把，不对就不算。
+- **一行里有几个命令**：同一个文件夹里会改东西的收成一份 `Proposal`，在同一个副本里接着预演（`rehearse_row`）。停在第一个失败的、不确定的、要联系远程的、`clean` 或没法预演的，后面的列在“预演里没有”。标题用影响最大的那个（`weightiest`）。`git add` 后面的提交按全部改动查密钥。
+- **还是不是看过的那样**：只有一个命令时和 5.77 一样；几个命令时后面的依赖前面的结果，所以比较全部内容。
+- **备份**：同意以后、放行之前。不确定的按“什么都可能丢”来备份。会丢掉没有备份的东西就拒绝，和申请时一样。
+- **同意和运行之间**：本程序放行后马上松开锁，看不到智能体什么时候真的运行。界面 3 秒后重新读一次。
+- **共用的一段**在 `workspace/requests/deciding.rs`：显示、等待、核对、再问、记结局。`Hand` 说明由谁运行。不受“暂停”影响，因为那是停用本程序的工具；不能“别再问”；同时最多 30 个，因为子代理会一起来。
+- **在哪些项目**（`workspace/holding.rs`）：同意存在 `held.json`，和跟随的 `followed.json` 是同一种文件（`consents.rs`）。工作树算它的项目；项目里的另一个仓库、子模块要自己的开关。移除项目就收回。
+- **漏看的**（`engine/hold/missed.rs`）：钩子程序往 `missed-commands.jsonl` 添一行：时间、哪个智能体、哪个项目、哪几种操作，没有命令。最多 64 KB。打开时等别的窗口关掉再列出（`MissedOffer`），看过就删，期间新来的留着。
+- **正在等的时候不更新**：重启会让那一行不经同意就运行，所以算“还有 Git 没做完”。
+- **退回 1.0.0 之前**（Windows）：先在设置里断开。旧的 `owo-git-agent-start.exe` 不认识 `agent-hold`，会弹窗。
+
 ### 5.127 一个项目从头到尾用了多少 token（FR-174）
 
 取舍见 [ADR-0073](adr/0073-add-up-what-a-project-has-used.md)。看板 → 对话的最上面有一张卡片：先是总数，下面一条分成四段，每段的名称、数量和占比写在旁边。
@@ -2539,6 +2570,9 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `outside-agents.json` | 外部的智能体是不是暂停了、要不要提示（5.74），哪个智能体在哪个项目不能再申请（5.77）。它们做过什么、正在等的申请只在内存里 |
 | `followed.json` | 在哪些项目里跟随外部智能体（5.104）。它们在做什么只在内存里 |
 | `ear.json` | 在数据文件夹里：服务的端口，和钩子用的钥匙（5.104）。每次启动都换，退出时删掉 |
+| `held.json` | 在哪些项目里先问再让外部智能体用 Git（5.126），和写过哪些设置文件 |
+| `gate.json` | 在数据文件夹里：服务的端口和两把钥匙（5.126）。没有项目要问、或服务没开着时没有这个文件 |
+| `missed-commands.jsonl` | 在数据文件夹里：没问就运行了的 Git（5.126），一行一条，不含命令。看过就删 |
 | `chatgpt.json` | 这台电脑在 OpenAI 那边的编号，上次登录的账号。没有令牌 |
 | `star.json` | 有没有给本程序加星、谢过没有、办公室里的星星收起来没有（5.128） |
 | `prices.json` | 自己填的模型价格 |
@@ -2688,6 +2722,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - MCP 市场：GitHub 没有写明桌面程序可不可以直接查它的目录，可能要停用。目录里前 100 个中约四分之一不能直接添加。检查地址时只看写法，不查一个公开的名字是不是指到局域网。Docker 的标签可以被发布者换掉。还没有从真的目录里添加并运行过一个服务器。
 - 外部智能体的名字是它自己报的，没法核实。清单只看得到通过 `owo-git-agent mcp` 做的事。“暂停”挡住的是这些工具，挡不住它在自己的终端里直接读文件或运行 Git。任务里的 Codex 会不会把环境变量传给用户自己接上的 MCP 服务器没有验证过；不传的话，同一个任务也会出现在清单里。
 - 申请 Git 操作（5.77）只用替身试过。没有用真的 Claude Code 和 Codex 跑过。时限按文档和 Codex 的源码核对过（5.77 末尾）；Claude Code 超时或被停掉后会不会发“取消”，官方没有写。例如申请超过 2 分钟转到后台，用户在 `/tasks` 里停掉它，弹窗可能还开着，这时点同意仍然会执行。以前接上、又没有写明时限的 Claude Code，如果用户把它的时限调到 10 分钟以下，也会比我们先放弃。`timeout` 能写进去、能读回来，用真的 `claude mcp` 命令在临时的设置文件夹里试过；它是不是真的等那么久没有试。Codex 的确认方式设成 `writes` 时会问两次：先由它自己问，再是我们的弹窗，因为这个工具不是只读的。按名字停掉的智能体改名就能绕过。没有窗口时的系统通知点了打不开申请。
+- 拦住外部智能体的 Git（5.126）是提醒，不是保险：脚本里夹带的、用变量或别的写法拼出来的、没有接上钩子的智能体、关掉了全部钩子的都绕得过去。钩子能不能拦、等多久，用真的 Claude Code 2.1.358 和 Codex 0.180.0 加本地假模型在 Linux 上试过；接上本程序以后的整个过程还没有跑过，macOS 和 Windows 也没有。Codex 在 Windows 上不支持。Codex 改到沙箱外重跑同一条命令时会再问一次。
 - 智能体任务只在 Linux 上实际运行过。Codex 用真实账号试过手动模式；Claude Code 用真程序加本地假模型试过四种模式，它的自动审查、额度和真实账号都没有验证。
 - 历史里的密钥只查本机有的内容：远程上已经删除的分支、没有获取的提交、别人的 fork、GitHub 的拉取请求和 wiki 都查不到。没有窗口时的系统通知只在 Linux 上试过，Windows 和 macOS 的没有实际运行过。
 - 自己的操作在演练和执行之间，如果只是一个本来就改过的文件又变了，不会重新演练。文件太多的项目不演练，只有普通的确认框。

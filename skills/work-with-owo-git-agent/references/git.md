@@ -61,6 +61,15 @@ plain Git.
 
 What was refused here must not be done in your own terminal either.
 
+## When a Git command of your own is held
+
+The user can choose that Git commands which change something wait in your terminal until they have seen a preview. You
+do nothing for this: run Git as usual, and give the user up to ten minutes. If the command is blocked, the reason says
+whether they said no or nobody answered. Follow it as in the table above, and do not try another spelling, a script or
+another tool for the same thing.
+
+Plain commands are easier to preview: words instead of variables and loops, and a push on a line of its own.
+
 ## Push, CI and releases
 
 - Push only when the user says so. Collect finished work and push once: every push starts CI.
