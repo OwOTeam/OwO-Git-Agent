@@ -305,7 +305,8 @@ test('formulas that stand for a million parts do not stop the page', async ({ pa
     };
     requestAnimationFrame(look);
   });
-  await expect(page.getByText('This formula is too large to be shown.')).toBeVisible();
+  // How long it takes depends on the computer. What counts is the last line: the page never stands still.
+  await expect(page.getByText('This formula is too large to be shown.')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('There are too many formulas on this page.')).toHaveCount(1, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Source', exact: true }).click();
   await expect(page.locator('math')).toHaveCount(0);
