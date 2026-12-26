@@ -99,7 +99,8 @@ test('a project joins a group from the list', async ({ page, world, ui }) => {
   const field = page.getByRole('combobox', { name: 'Group' });
   await field.click();
   const list = page.getByRole('listbox', { name: 'Choices' });
-  await expect(list.getByRole('option')).toHaveText(['Customers', 'Tools']);
+  // In the order of the sidebar, its own group too.
+  await expect(list.getByRole('option')).toHaveText(['Tools', 'Customers', 'projects']);
   await check(page, `${ui}-group-list`);
   await list.getByRole('option', { name: 'Tools' }).click();
   await expect(field).toHaveValue('Tools');
