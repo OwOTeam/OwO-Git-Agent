@@ -1,6 +1,6 @@
 import type { Desk } from '../../api/desks';
 import { useI18n } from '../../i18n';
-import { stateSince } from '../../lib/desks';
+import { isGoingOn, stateSince } from '../../lib/desks';
 import { useDeskPage, type DesksState } from '../../logic/desks';
 import type { DeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
@@ -31,7 +31,7 @@ export function CardBody({ desk, state, words }: Props) {
       <p className="desk-card__line">
         <StateTag state={now} />
         {since !== null && <span className={names.muted}>{t('desks.since', { time: words.time(since), span: words.minutes(at - since) })}</span>}
-        {state.replay.at === null && <span className={names.muted}>{t(desk.live ? 'desks.live' : 'desks.late')}</span>}
+        {state.replay.at === null && isGoingOn(now) && <span className={names.muted}>{t(desk.live ? 'desks.live' : 'desks.late')}</span>}
       </p>
       <div className="desk-card__doing">
         <p data-copyable>{doing}</p>

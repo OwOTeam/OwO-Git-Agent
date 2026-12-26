@@ -58,7 +58,7 @@ test('nothing is written before the user has seen it, and all of it goes again',
   expect(existsSync(settingsOf(world))).toBe(false);
 
   await claude.getByRole('button', { name: 'Connect Claude Code…' }).click();
-  const { agents } = await call(page, 'GET', '/agents/hooks');
+  const agents = await call(page, 'GET', '/agents/hooks/setup');
   await asked.getByRole('button', { name: 'Write it and connect' }).click();
   await expect(asked).toBeHidden();
   await expect(claude).toContainText('Connected');
@@ -91,9 +91,10 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   await expect(typo).toContainText('Working');
   hook(world, 'Stop');
   await expect(typo).toContainText('Done', { timeout: 4_000 });
-
-  await follow(page, 'Follow live', false);
+  // From then on it does not matter how old the news are.
+  await expect(typo).not.toContainText('Live');
   await expect(typo).not.toContainText('Updated seconds ago');
+  await follow(page, 'Follow live', false);
 });
 
 test('the list of agents outside names who tells something, and ends it', async ({ page, world }) => {

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Desk } from '../../api/desks';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { isGoingOn } from '../../lib/desks';
 import type { BoardState } from '../../logic/board';
 import { useDesks } from '../../logic/desks';
 import { useDeskWords } from '../../logic/deskWords';
@@ -66,7 +67,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
         words={words}
         doing={words.now(look.spell, at)}
         sender={desk.chief && desk.chief !== lead?.id ? words.nameOf(desk.chief) : ''}
-        age={view?.followed && state.replay.at === null ? t(desk.live ? 'desks.live' : 'desks.late') : ''}
+        age={view?.followed && state.replay.at === null && isGoingOn(look.state) ? t(desk.live ? 'desks.live' : 'desks.late') : ''}
         tint={tint}
         isLead={desk === lead}
         isAlone={desk !== lead && !isTeam}

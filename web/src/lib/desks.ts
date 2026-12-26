@@ -63,6 +63,9 @@ export function itemsAt(desk: Desk, at: number): ItemLook[] {
 /** What only the user can do at a moment. Whoever waits longest comes first. */
 export const needsAt = (needs: DeskNeed[], at: number) => needs.filter((need) => holds(need, at));
 
+/** Only then it matters how old the news about a desk are. */
+export const isGoingOn = (state: SeatState) => state === 'working' || state === 'in_line' || state === 'your_turn';
+
 export const eventsUntil = (events: DeskEvent[], at: number) => events.filter((event) => event.at <= at);
 
 /** A desk that several things are wanted from has the number of the first one. */

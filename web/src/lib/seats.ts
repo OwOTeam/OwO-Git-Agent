@@ -1,5 +1,5 @@
 import type { Desk } from '../api/desks';
-import type { DeskLook } from './desks';
+import { isGoingOn, type DeskLook } from './desks';
 
 /** Around the one that leads. More of them cannot be told apart by their colours. */
 export const SEATS = 6;
@@ -40,7 +40,7 @@ export function around(desks: Desk[], lead: Desk | null, leads: Desk[]): Desk[] 
 /** Who needs the user comes first, then who is at work or has failed. Those that ended give way. */
 function rank({ state, need }: DeskLook) {
   if (need !== null) return 0;
-  return state === 'failed' || state === 'working' || state === 'in_line' || state === 'your_turn' ? 1 : 2;
+  return state === 'failed' || isGoingOn(state) ? 1 : 2;
 }
 
 /**

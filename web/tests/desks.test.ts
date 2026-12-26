@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Desk, DeskEvent, DeskItem, DeskNeed, DeskSpell, DeskState } from '../src/api/desks';
-import { dayBefore, eventsUntil, itemsAt, lookAt, needsAt, rangeOf, spellAt, stateSince, underWay, type DeskLook } from '../src/lib/desks';
+import { dayBefore, eventsUntil, isGoingOn, itemsAt, lookAt, needsAt, rangeOf, spellAt, stateSince, underWay, type DeskLook } from '../src/lib/desks';
 import { endOf, partsOf, ticksIn, tracksOf } from '../src/lib/deskTimes';
 import { around, leadsOf, seated, SEATS } from '../src/lib/seats';
 import { wire } from '../src/lib/wires';
@@ -48,6 +48,11 @@ test('a moment looks the same from both directions', () => {
   // The end belongs to what comes next.
   expect(spellAt(one.spells, 200)?.state).toBe('in_line');
   expect(lookAt(one, [], 50)).toEqual({ state: 'absent', spell: null, items: [], lined: [], need: null });
+});
+
+test('how old the news are is only said about somebody who is at it', () => {
+  const states = ['working', 'in_line', 'your_turn', 'done', 'halted', 'failed', 'unclear', 'absent'] as const;
+  expect(states.filter(isGoingOn)).toEqual(['working', 'in_line', 'your_turn']);
 });
 
 test('every item has a result of its own, and it does not know the future', () => {
