@@ -2,7 +2,7 @@
 //! yet, without touching the index or a branch. An agent then works in the
 //! folder, and the difference to the snapshot is what it did.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use owo_git_domain::diff::{FileDiff, parse_diff};
 use owo_git_domain::status::FileChange;
@@ -31,6 +31,18 @@ pub struct Beginning {
 struct Different {
     kind: char,
     path: String,
+}
+
+/// Copies the index together with its time. Git reads a file again that is as
+/// old as the index, because it may have changed within the same second. With
+/// a newer index it would not, and miss a change that keeps the size.
+pub(super) fn copy_index(from: &Path, to: &Path) -> Result<()> {
+    let mut own = std::fs::File::open(from)?;
+    let time = own.metadata()?.modified()?;
+    let mut copy = std::fs::File::create(to)?;
+    std::io::copy(&mut own, &mut copy)?;
+    copy.set_modified(time)?;
+    Ok(())
 }
 
 impl Git {
@@ -74,7 +86,7 @@ impl Git {
         let own = self.line(&["rev-parse", "--git-path", "index"]).await?;
         let own = self.path().join(own);
         if own.is_file() {
-            tokio::fs::copy(&own, &index).await?;
+            copy_index(&own, &index)?;
         }
         let index = index.to_string_lossy().into_owned();
         let env = [("GIT_INDEX_FILE", index.as_str())];

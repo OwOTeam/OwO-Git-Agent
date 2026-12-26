@@ -64,6 +64,34 @@ async fn everything_an_agent_did_can_be_taken_back() {
     );
 }
 
+/// Git only notes seconds. If a file is as old as the index, it reads the file
+/// again, because it may have changed within that second.
+#[tokio::test]
+async fn a_change_of_the_same_size_within_a_second_is_taken_back() {
+    let repo = TestRepo::new();
+    repo.git(&["config", "core.trustctime", "false"]);
+    let then = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    let make_old = |file: &str| {
+        let path = repo.path.join(file);
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(then).unwrap();
+    };
+    make_old("file.txt");
+    repo.git(&["add", "file.txt"]);
+    make_old(".git/index");
+    let git = repo.engine();
+    let beginning = git.begin("t").await.unwrap();
+
+    repo.write("file.txt", "a\nX\nc\n");
+    make_old("file.txt");
+    git.take_back(&beginning).await.unwrap();
+
+    assert_eq!(repo.read("file.txt"), "a\nb\nc\n");
+    let backup = &git.backups().await.unwrap()[0].commit;
+    let kept = repo.git(&["show", &format!("{backup}:file.txt")]);
+    assert_eq!(kept, "a\nX\nc");
+}
+
 #[tokio::test]
 async fn refuses_when_another_branch_is_checked_out() {
     let repo = busy();
