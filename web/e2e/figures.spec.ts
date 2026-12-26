@@ -248,7 +248,9 @@ test('a text cannot run anything, fetch anything or stop the page', async ({ pag
 });
 
 test('a wide diagram shrinks as long as one can read it, then it is moved', async ({ page, world, ui }) => {
-  await show(page, world, `# Plan\n\n${block('mermaid', FLOW)}`);
+  // Wide enough to be moved in a narrow window that is no phone, too.
+  const wide = `${FLOW}\n  C --> E[Test it] --> F[Write it down] --> G(Publish it)`;
+  await show(page, world, `# Plan\n\n${block('mermaid', wide)}`);
   const sight = page.locator('.figure .sight');
   for (const width of widths([1800, 1360, 640, 320])) {
     await page.setViewportSize({ width, height: 860 });
