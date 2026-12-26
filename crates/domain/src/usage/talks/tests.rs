@@ -37,7 +37,7 @@ fn told(answers: &Answers, agent: Agent, tasks: &[&str], offset: i64) -> TalkRep
         agent,
         from: THURSDAY - 7 * 86_400,
         to: THURSDAY + 7 * 86_400,
-        offset,
+        zone: &Zone::fixed(offset),
         tasks: &tasks,
     };
     let mut report = TalkReport::default();
@@ -245,7 +245,7 @@ fn a_project_that_was_known_stays() {
             agent: Agent::Claude,
             from: 0,
             to: i64::MAX,
-            offset: 0,
+            zone: &Zone::default(),
             tasks: &BTreeSet::new(),
         };
         let mut report = TalkReport::default();

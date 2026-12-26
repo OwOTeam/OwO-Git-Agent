@@ -16,12 +16,13 @@ use owo_git_domain::prices::PRICES_CHECKED;
 use owo_git_domain::time::day_start;
 use owo_git_domain::usage::Sum;
 use owo_git_domain::usage::talks::{Held, Program, TalkReport, Wanted};
+use owo_git_domain::zone::Zone;
 pub use project::{ModelTokens, MonthTokens, ProjectTokens, SpenderTokens, TalkTokens};
 use serde::Serialize;
 use tokio::sync::watch;
 
 use super::lamps::owner;
-use super::usage::{DAY, DayUsage, MOST_DAYS, ProjectUsage, check_offset, day};
+use super::usage::{DAY, DayUsage, MOST_DAYS, ProjectUsage, day};
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
@@ -178,18 +179,18 @@ impl TalkUsage {
 impl Workspace {
     /// What conversations outside of this program used. The first time, the
     /// answer comes before everything is read, and says so.
-    pub async fn talk_usage(self: &Arc<Self>, span: Span, offset: i64) -> Result<TalkUsageView> {
-        check_offset(offset)?;
-        let (first, last) = days_of(&span, offset)?;
+    /// `zone` is the clock of the user.
+    pub async fn talk_usage(self: &Arc<Self>, span: Span, zone: Zone) -> Result<TalkUsageView> {
+        let (first, last) = days_of(&span, &zone)?;
         let agents = self.allowed_agents();
         self.forget_refused_talks();
         if agents.is_empty() {
-            return Ok(self.told(agents, Vec::new(), (first, last), offset));
+            return Ok(self.told(agents, Vec::new(), (first, last), &zone));
         }
         self.count_talks(&agents).await;
         let folders = self.folders_of_projects().await;
         let workspace = Arc::clone(self);
-        let told = move || workspace.told(agents, folders, (first, last), offset);
+        let told = move || workspace.told(agents, folders, (first, last), &zone);
         let told = tokio::task::spawn_blocking(told).await;
         told.map_err(|error| EngineError::new("io_failed", error.to_string()))
     }
@@ -222,7 +223,7 @@ impl Workspace {
         agents: Vec<Agent>,
         folders: Vec<(PathBuf, String)>,
         (first, last): (i64, i64),
-        offset: i64,
+        zone: &Zone,
     ) -> TalkUsageView {
         let usage = &self.talk_usage;
         let (reading, failed, unread) = usage.standing(&agents);
@@ -239,9 +240,9 @@ impl Workspace {
             }
             let wanted = Wanted {
                 agent: *agent,
-                from: first - offset * 60,
-                to: last + DAY - offset * 60,
-                offset,
+                from: zone.begins(first),
+                to: zone.begins(last + DAY),
+                zone,
                 tasks: &tasks,
             };
             shelf.answers.tell(&wanted, project, &mut report);
@@ -290,12 +291,12 @@ impl Workspace {
     }
 }
 
-/// The beginnings of the first and of the last day, as if in London.
-fn days_of(span: &Span, offset: i64) -> Result<(i64, i64)> {
+/// The first and the last day, as `Zone` counts them.
+fn days_of(span: &Span, zone: &Zone) -> Result<(i64, i64)> {
     let wrong = |name: &str| EngineError::new("bad_request", name);
     match span {
         Span::Days(days) if (1..=MOST_DAYS).contains(days) => {
-            let today = (now() + offset * 60).div_euclid(DAY) * DAY;
+            let today = zone.midnight(now());
             Ok((today - (days - 1) * DAY, today))
         }
         Span::Days(_) => Err(wrong("days")),

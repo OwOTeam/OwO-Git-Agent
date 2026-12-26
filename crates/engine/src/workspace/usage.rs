@@ -3,6 +3,7 @@
 use owo_git_domain::prices::{PRICES_CHECKED, Price, official_price};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::usage::{Feature, Paid, Sum, Tokens, Which, report};
+use owo_git_domain::zone::Zone;
 use serde::{Deserialize, Serialize};
 
 use super::Workspace;
@@ -154,30 +155,29 @@ impl Workspace {
     }
 
     /// The last days up to today, either of the models or of the agents, which
-    /// have accounts of their own. `offset` is the distance of the clock of the
-    /// user from UTC, in minutes.
-    pub fn usage(&self, days: i64, offset: i64, agents: bool) -> Result<UsageView> {
-        check_offset(offset)?;
+    /// have accounts of their own. `zone` is the clock of the user.
+    pub fn usage(&self, days: i64, zone: &Zone, agents: bool) -> Result<UsageView> {
         if !(1..=MOST_DAYS).contains(&days) {
             return Err(EngineError::new("bad_request", "days"));
         }
-        let today = (now() + offset * 60).div_euclid(DAY) * DAY;
-        self.usage_between(today - (days - 1) * DAY, today, offset, agents)
+        let today = zone.midnight(now());
+        self.usage_between(today - (days - 1) * DAY, today, zone, agents)
     }
 
-    /// From the beginning of one day to the end of another.
+    /// From the beginning of one day to the end of another, both as `Zone` counts
+    /// them.
     pub(super) fn usage_between(
         &self,
         first: i64,
         last: i64,
-        offset: i64,
+        zone: &Zone,
         agents: bool,
     ) -> Result<UsageView> {
-        let shift = offset * 60;
-        let mut records = self.ledger.records(first - shift, last + DAY - shift)?;
+        let (from, to) = (zone.begins(first), zone.begins(last + DAY));
+        let mut records = self.ledger.records(from, to)?;
         records.retain(|record| (record.feature == Feature::Task) == agents);
         let own = |provider: &str, model: &str| self.ledger.own_price(provider, model);
-        let sums = report(records, offset, own);
+        let sums = report(records, zone, own);
         let models = sums.models.into_iter().map(|(which, (sum, pace))| {
             let Which {
                 provider,
@@ -255,12 +255,7 @@ impl Workspace {
     }
 }
 
-pub(super) fn check_offset(minutes: i64) -> Result<()> {
-    let fits = (-24 * 60..=24 * 60).contains(&minutes);
-    fits.then_some(())
-        .ok_or_else(|| EngineError::new("bad_request", "offset"))
-}
-
+/// The name of a day as `Zone` counts them.
 pub(super) fn day(at: i64) -> String {
     rfc3339(at)[..10].to_owned()
 }

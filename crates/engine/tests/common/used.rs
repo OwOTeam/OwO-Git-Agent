@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use owo_git_domain::model::Settings;
 use owo_git_domain::time::rfc3339;
+use owo_git_domain::zone::Zone;
 use owo_git_engine::ledger::now;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{ProjectTokens, Span, TalkUsageView, Workspace};
@@ -111,15 +112,15 @@ impl Fixture {
     }
 
     /// Once everything is read. What was read a moment ago is not read again.
-    pub async fn told(&self, span: Span, offset: i64) -> TalkUsageView {
+    pub async fn told(&self, span: Span, zone: Zone) -> TalkUsageView {
         tokio::time::sleep(Duration::from_millis(1100)).await;
-        self.told_soon(span, offset).await
+        self.told_soon(span, zone).await
     }
 
     /// The same, but also right after another look.
-    pub async fn told_soon(&self, span: Span, offset: i64) -> TalkUsageView {
+    pub async fn told_soon(&self, span: Span, zone: Zone) -> TalkUsageView {
         for _ in 0..500 {
-            let view = self.workspace.talk_usage(span.clone(), offset);
+            let view = self.workspace.talk_usage(span.clone(), zone.clone());
             let view = view.await.unwrap();
             if view.reading.is_none() {
                 return view;
@@ -130,7 +131,7 @@ impl Fixture {
     }
 
     pub async fn week(&self) -> TalkUsageView {
-        self.told(Span::Days(7), 0).await
+        self.told(Span::Days(7), Zone::default()).await
     }
 
     /// Requests, and tokens that came back.
@@ -144,7 +145,11 @@ impl Fixture {
         // What was read a moment ago is not read again.
         tokio::time::sleep(Duration::from_millis(1100)).await;
         for _ in 0..500 {
-            let view = self.workspace.project_tokens(&self.id, 0).await.unwrap();
+            let view = self
+                .workspace
+                .project_tokens(&self.id, Zone::default())
+                .await
+                .unwrap();
             if view.reading.is_none() {
                 return view;
             }

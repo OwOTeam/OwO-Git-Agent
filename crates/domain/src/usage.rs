@@ -11,7 +11,7 @@ use std::ops::AddAssign;
 use serde::{Deserialize, Serialize};
 
 use crate::prices::Price;
-use crate::time::rfc3339;
+use crate::zone::Zone;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -233,11 +233,11 @@ pub struct Report {
     pub failures: BTreeMap<(String, String, String), u64>,
 }
 
-/// `offset` is the distance of the clock of the user from UTC in minutes. A
-/// price that was entered later counts for what had none.
+/// `zone` is the clock of the user. A price that was entered later counts for
+/// what had none.
 pub fn report(
     records: impl IntoIterator<Item = Record>,
-    offset: i64,
+    zone: &Zone,
     later: impl Fn(&str, &str) -> Option<Price>,
 ) -> Report {
     let mut report = Report::default();
@@ -254,7 +254,7 @@ pub fn report(
             Some(price.cost(&record.tokens?))
         });
         let tokens = record.tokens.unwrap_or_default();
-        let day = rfc3339(record.at + offset * 60)[..10].to_owned();
+        let day = zone.day(record.at);
         let which = Which {
             provider: record.provider.clone(),
             model: record.model.clone(),

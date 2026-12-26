@@ -12,6 +12,7 @@ use common::used::{
 use owo_git_domain::board::Agent;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::usage::talks::Program;
+use owo_git_domain::zone::Zone;
 use owo_git_engine::workspace::{Span, TalkUsageView};
 use serde_json::json;
 
@@ -179,7 +180,7 @@ async fn days_begin_at_midnight_of_the_user() {
     it.claude("a", &lines);
     let day = |at: i64| rfc3339(at)[..10].to_owned();
     let output = async |at: i64, offset| {
-        let view = it.told(Span::Day(day(at)), offset).await;
+        let view = it.told(Span::Day(day(at)), Zone::fixed(offset)).await;
         assert_eq!((&view.from, &view.to), (&day(at), &day(at)));
         view.total.output
     };
@@ -196,7 +197,12 @@ async fn days_begin_at_midnight_of_the_user() {
         Span::Days(401),
         Span::Day("yesterday".to_owned()),
     ] {
-        assert!(it.workspace.talk_usage(span, 0).await.is_err());
+        assert!(
+            it.workspace
+                .talk_usage(span, Zone::default())
+                .await
+                .is_err()
+        );
     }
 }
 
@@ -218,7 +224,7 @@ async fn the_ledger_never_hears_of_it() {
     assert_eq!((total.requests, total.unpriced), (3, 2));
 
     for agents in [false, true] {
-        let ledger = it.workspace.usage(7, 0, agents).unwrap();
+        let ledger = it.workspace.usage(7, &Zone::default(), agents).unwrap();
         assert_eq!((ledger.total.requests, ledger.total.cost), (0, 0));
     }
     assert!(!it.home.path().join("usage").exists());

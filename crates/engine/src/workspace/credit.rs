@@ -5,10 +5,11 @@ use std::collections::BTreeMap;
 use owo_git_domain::credit::movement;
 use owo_git_domain::time::day_start;
 use owo_git_domain::usage::MAIN_KEY;
+use owo_git_domain::zone::Zone;
 use serde::Serialize;
 
 use super::quota::{DOLLAR, account};
-use super::usage::{DAY, UsageView, check_offset};
+use super::usage::{DAY, UsageView};
 use super::{Workspace, keys::FoundKey};
 use crate::ai::{PROVIDERS, ProviderSpec};
 use crate::error::{EngineError, Result};
@@ -38,13 +39,13 @@ pub struct DayCredit {
 }
 
 impl Workspace {
-    /// `day` is such as `2026-12-24`, for a clock that is `offset` minutes ahead
-    /// of UTC. Agents have a subscription, so there is no credit to show.
-    pub async fn usage_day(&self, day: &str, offset: i64, agents: bool) -> Result<DayView> {
-        check_offset(offset)?;
+    /// `day` is such as `2026-12-24`, by the clock of the user. Agents have a
+    /// subscription, so there is no credit to show.
+    pub async fn usage_day(&self, day: &str, zone: &Zone, agents: bool) -> Result<DayView> {
         let start = day_start(day).ok_or_else(|| EngineError::new("bad_request", "day"))?;
-        let from = start - offset * 60;
-        let usage = self.usage_between(start, start, offset, agents)?;
+        // Not always 24 hours.
+        let whole = (zone.begins(start), zone.begins(start + DAY));
+        let usage = self.usage_between(start, start, zone, agents)?;
         if agents {
             let credit = Vec::new();
             return Ok(DayView { usage, credit });
@@ -54,14 +55,14 @@ impl Workspace {
         for spec in PROVIDERS {
             let keys = self.keys(spec).await;
             if keys.is_empty() {
-                credit.extend(self.estimated(spec, None, from)?);
+                credit.extend(self.estimated(spec, None, whole)?);
             }
             for key in &keys {
-                credit.extend(self.estimated(spec, Some(key), from)?);
+                credit.extend(self.estimated(spec, Some(key), whole)?);
                 names.insert((spec.id.to_owned(), key.id.clone()), key.alias.clone());
             }
         }
-        credit.extend(self.reported(&names, from)?);
+        credit.extend(self.reported(&names, whole)?);
         credit.sort_by(|one, other| one.name.cmp(&other.name));
         Ok(DayView { usage, credit })
     }
@@ -70,11 +71,11 @@ impl Workspace {
     fn reported(
         &self,
         names: &BTreeMap<(String, String), String>,
-        from: i64,
+        (from, to): (i64, i64),
     ) -> Result<Vec<DayCredit>> {
         let mut purses: BTreeMap<_, Vec<_>> = BTreeMap::new();
         // What changed over several days does not belong to the last of them.
-        for seen in self.quotas.history(from - DAY, from + DAY)? {
+        for seen in self.quotas.history(from - DAY, to)? {
             let purse = ((seen.provider, seen.key), seen.currency);
             purses
                 .entry(purse)
@@ -83,7 +84,7 @@ impl Workspace {
         }
         let mut found = Vec::new();
         for ((owner, currency), seen) in purses {
-            let Some(moved) = movement(&seen, from, from + DAY) else {
+            let Some(moved) = movement(&seen, from, to) else {
                 continue;
             };
             let (provider, key) = owner.clone();
@@ -117,14 +118,13 @@ impl Workspace {
         &self,
         spec: &ProviderSpec,
         key: Option<&FoundKey>,
-        from: i64,
+        (from, to): (i64, i64),
     ) -> Result<Option<DayCredit>> {
         let id = key.map_or(MAIN_KEY, |key| &key.id);
         let quota = self.quotas.get(&account(spec.id, id));
         let Some(start) = quota.start else {
             return Ok(None);
         };
-        let to = from + DAY;
         if quota.off || quota.since >= to || self.quotas.is_reported(spec.id, id) {
             return Ok(None);
         }

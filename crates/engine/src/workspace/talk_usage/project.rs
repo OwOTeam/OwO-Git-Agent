@@ -13,11 +13,11 @@ use owo_git_domain::usage::earlier::{Earlier, earlier};
 use owo_git_domain::usage::project::{Amount, Spender, TalkSum, Whole};
 use owo_git_domain::usage::talks::{Held, Own};
 use owo_git_domain::work::whole::Files;
+use owo_git_domain::zone::Zone;
 use serde::Serialize;
 
 use super::super::at_work::TalksAtWork;
 use super::super::trees::Look;
-use super::super::usage::{check_offset, day};
 use super::super::{Workspace, lock};
 use super::Progress;
 use super::shelf::FAR;
@@ -150,15 +150,13 @@ struct Asked {
     names: Names,
     /// When the user committed something.
     commits: Arc<Vec<i64>>,
-    offset: i64,
+    zone: Zone,
 }
 
 impl Workspace {
     /// How many tokens a project has used. The first time, the answer comes
-    /// before everything is read, and says so. `offset` is the distance of the
-    /// clock of the user from UTC, in minutes.
-    pub async fn project_tokens(self: &Arc<Self>, id: &str, offset: i64) -> Result<ProjectTokens> {
-        check_offset(offset)?;
+    /// before everything is read, and says so. `zone` is the clock of the user.
+    pub async fn project_tokens(self: &Arc<Self>, id: &str, zone: Zone) -> Result<ProjectTokens> {
         let project = self.project(id)?.id;
         let agents = self.allowed_agents();
         self.forget_refused_talks();
@@ -182,7 +180,7 @@ impl Workspace {
             agents,
             names,
             commits,
-            offset,
+            zone,
         };
         let workspace = Arc::clone(self);
         let told = tokio::task::spawn_blocking(move || workspace.tokens_of(asked)).await;
@@ -190,10 +188,10 @@ impl Workspace {
     }
 
     fn tokens_of(&self, asked: Asked) -> Result<ProjectTokens> {
-        let Asked { names, offset, .. } = &asked;
+        let Asked { names, zone, .. } = &asked;
         let usage = &self.talk_usage;
         let (reading, failed, unread) = usage.standing(&asked.agents);
-        let mut whole = Whole::new(*offset);
+        let mut whole = Whole::new(zone.clone());
         let tasks = usage.tasks();
         let owners = usage.owners(&asked.folders);
         let is_own = |held: &Held| {
@@ -214,10 +212,10 @@ impl Workspace {
         }
         self.add_ledger(&asked.project, &mut whole)?;
 
-        let today = day(now() + offset * 60);
+        let today = zone.day(now());
         let is_complete = reading.is_none() && failed.is_empty();
         let first = whole.recorded.as_deref().filter(|_| is_complete);
-        let committed = asked.commits.iter().map(|at| day(at + offset * 60));
+        let committed = asked.commits.iter().map(|at| zone.day(*at));
         let committed: BTreeSet<String> = committed.collect();
         let earlier = first.and_then(|first| earlier(&committed, &whole.days, first, &today));
 

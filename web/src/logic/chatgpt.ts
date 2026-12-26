@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { ChatGpt, Provider, Usage, UsageSum } from '../api/types';
 import { useI18n } from '../i18n';
+import { clock } from '../lib/calendar';
 import { announceUsage } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
@@ -61,8 +62,7 @@ export function useChatGpt(onChanged: () => Promise<unknown>) {
 
 /** What the questions of this program took from the plan. */
 export function useChatGptUse() {
-  const offset = -new Date().getTimezoneOffset();
-  const load = (days: number) => api.get<Usage>('/usage', { days, offset, agents: false });
+  const load = (days: number) => api.get<Usage>('/usage', { days, ...clock(), agents: false });
   const today = useResource('chatgpt-use:1', () => load(1));
   const week = useResource('chatgpt-use:7', () => load(7));
   return { today: today.data && ofChatGpt(today.data), week: week.data && ofChatGpt(week.data) };

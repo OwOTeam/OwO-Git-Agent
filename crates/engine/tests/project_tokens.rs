@@ -11,10 +11,12 @@ use common::used::{
     DAY, Fixture, WORDS, allow, codex_talk, fixture, line, midnight, text, through,
 };
 use owo_git_domain::board::Agent;
-use owo_git_domain::time::rfc3339;
+use owo_git_domain::time::{rfc3339, seconds};
 use owo_git_domain::usage::Tokens;
 use owo_git_domain::usage::project::{Amount, Spender};
-use owo_git_engine::workspace::ProjectTokens;
+use owo_git_domain::zone::Zone;
+use owo_git_engine::workspace::{ProjectTokens, Span};
+use owo_git_engine::zone::zone;
 use serde_json::{Value, json};
 
 /// Of each line: ten new, a hundred from the cache.
@@ -147,8 +149,12 @@ async fn without_permission_only_the_ledger_is_known() {
         .save_settings(allow(Some(false), None))
         .unwrap();
     assert_eq!(all(&it.whole().await), 10);
-    assert!(it.workspace.project_tokens("unknown", 0).await.is_err());
-    assert!(it.workspace.project_tokens(&it.id, 9999).await.is_err());
+    assert!(
+        it.workspace
+            .project_tokens("unknown", Zone::default())
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -166,6 +172,37 @@ async fn nothing_found_is_not_the_same_as_nothing_used() {
     std::fs::write(file, format!("{line}\n")).unwrap();
     let total = it.whole().await.total;
     assert_eq!((total.requests, total.untold), (1, 1));
+}
+
+/// The user looks back in winter, when their clock is one hour ahead of UTC. In
+/// summer, it was two hours ahead.
+#[tokio::test]
+async fn a_night_in_summer_has_the_day_of_its_own_clock() {
+    let it = fixture().await;
+    let berlin = zone(Some("Europe/Berlin"), 60).unwrap();
+    // Half past midnight on the first of July.
+    let at = seconds("2026-06-30T22:30:00Z").unwrap();
+    it.claude("a", &[line("m1", at, 5)]);
+    it.spend("claude-code", "task", at, [1, 2, 3, 4]);
+    for (day, requests) in [("2026-06-30", 0), ("2026-07-01", 1), ("2026-07-02", 0)] {
+        let ledger = it.workspace.usage_day(day, &berlin, true).await.unwrap();
+        let talks = it.told(Span::Day(day.to_owned()), berlin.clone()).await;
+        for (total, days) in [
+            (ledger.usage.total, ledger.usage.days),
+            (talks.total, talks.days),
+        ] {
+            assert_eq!(total.requests, requests, "{day}");
+            let days: Vec<String> = days.into_iter().map(|item| item.day).collect();
+            assert_eq!(days, vec![day; requests as usize]);
+        }
+    }
+    let whole = it.workspace.project_tokens(&it.id, berlin).await.unwrap();
+    assert_eq!((whole.reading.is_none(), whole.total.requests), (true, 2));
+    assert_eq!(whole.since.as_deref(), Some("2026-07-01"));
+    assert_eq!(
+        (whole.months.len(), &*whole.months[0].month),
+        (1, "2026-07")
+    );
 }
 
 /// Empty commits of the user on these days.

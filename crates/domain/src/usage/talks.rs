@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 use super::{Sum, Tokens};
 use crate::board::Agent;
 use crate::diff::fingerprint;
-use crate::time::rfc3339;
 use crate::work::spent::Spent;
+use crate::zone::Zone;
 
 /// What a conversation was held with, as far as its record says so.
 #[derive(
@@ -189,8 +189,8 @@ pub struct Wanted<'a> {
     /// Seconds. The end does not belong to it.
     pub from: i64,
     pub to: i64,
-    /// Minutes the clock of the user is ahead of UTC.
-    pub offset: i64,
+    /// The clock of the user.
+    pub zone: &'a Zone,
     /// Conversations of tasks of this program. The ledger has what they used.
     pub tasks: &'a BTreeSet<String>,
 }
@@ -286,7 +286,7 @@ impl Answers {
             }
             let held = &self.held[first.1];
             let (tokens, cost) = answer.measured(wanted.agent, held);
-            let day = rfc3339(at + wanted.offset * 60)[..10].to_owned();
+            let day = wanted.zone.day(at);
             let model = (wanted.agent, held.model.clone());
             let program = (wanted.agent, held.program);
             let project = owners[first.1].clone();

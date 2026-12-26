@@ -150,13 +150,13 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   expect(quotas.data).toMatchObject([{ provider: 'deepseek', reported: true, left: 50e9, level: 'ok' }]);
   const low = { key: 'main', currency: 'CNY', watched: true, start: null, threshold: 60e9, restart: false };
   expect((await api.call('put', '/providers/{id}/quota', { id: 'deepseek' }, low)).data.level).toBe('low');
-  const usage = await api.call('get', '/usage', { days: '7', offset: '60' });
+  const usage = await api.call('get', '/usage', { days: '7', offset: '60', zone: 'Europe/Berlin' });
   expect(usage.data.total).toMatchObject({ cost: 0, unpriced: 0 });
   expect(usage.data.projects).toContainEqual(expect.objectContaining({ id, requests: 5, output: 50 }));
-  const day = (await api.call('get', '/usage/day', { day: usage.data.to, offset: '60' })).data;
+  const day = (await api.call('get', '/usage/day', { day: usage.data.to, offset: '60', zone: 'Europe/Berlin' })).data;
   expect(day.usage).toMatchObject({ from: usage.data.to, total: usage.data.total });
   // `talk-usage.spec` has the rest.
-  const talks = await api.call('get', '/usage/talks', { days: '7', offset: '60' });
+  const talks = await api.call('get', '/usage/talks', { days: '7', offset: '60', zone: 'Europe/Berlin' });
   expect(talks.data).toMatchObject({ agents: ['claude', 'codex'], to: usage.data.to });
   expect(day.credit).toMatchObject([{ provider: 'deepseek', reported: true, after: 50e9, used: 0 }]);
   // The model gets the whole conversation, not only the last question.
@@ -252,7 +252,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/blame', { path: 'kept.txt' });
   await on('get', '/reflog');
   await on('get', '/contributors');
-  await on('get', '/tokens', { offset: '60' });
+  await on('get', '/tokens', { offset: '60', zone: 'Europe/Berlin' });
   await on('get', '/storage');
   await on('get', '/storage/folder', { path: '' });
   await on('get', '/packages');

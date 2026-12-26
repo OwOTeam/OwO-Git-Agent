@@ -5,6 +5,7 @@ mod common;
 
 use common::server::{FakeServer, stream_of};
 use owo_git_domain::prices::Price;
+use owo_git_domain::zone::Zone;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{ProviderChange, UsageView, Workspace};
 use serde_json::json;
@@ -40,7 +41,10 @@ impl World {
             .await
             .unwrap();
         let error = self.workspace.test_provider(provider).await.unwrap_err();
-        (error.code, self.workspace.usage(1, 0, false).unwrap())
+        (
+            error.code,
+            self.workspace.usage(1, &Zone::default(), false).unwrap(),
+        )
     }
 }
 

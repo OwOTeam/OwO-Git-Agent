@@ -182,7 +182,7 @@
 | FR-173 | 外部智能体要用 Git 改东西时先停下，用户看过预演再放行；每个项目一个开关，默认关；没开着时放行，下次打开列出漏看的 | `domain/git_command/inline`、`domain/hold.rs`、`engine/hold`、`follow/entry/hold.rs`、`workspace/holding.rs`、`workspace/consents.rs`、`workspace/requests/deciding.rs`、`logic/holding.tsx`、`features/holding` | `inline/tests.rs`、`shell_words.rs`、`tests/holding.rs`、`hook_switch.rs`、`app/tests/hold.rs`、`hold.spec` |
 | FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec`、`lamps-news.spec` |
 | FR-174 | 一个项目从头到尾用了多少 token：外面的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次；总数和四种（新读取、写入缓存、输出、从缓存重读）写在一起，能按月、模型、智能体看，也能打开用得最多的十个对话；查得到的写“至少”，没有记录的时间另外估算或写“未知”；数过的一直留着；走 API 约多少钱单独一行 | `domain/usage/project.rs`、`domain/usage/earlier.rs`、`domain/usage/talks/in_project.rs`、`workspace/talk_usage/project.rs`、`logic/projectTokens.ts`、`features/usage/ProjectTokens` | `usage/project/tests.rs`、`usage/earlier.rs`、`tests/project_tokens.rs`、`tokens.test`、`project-tokens.spec` |
-| FR-177 | 用量不多算：任务的对话在终端里接着说过以后，每一轮仍然只算自己的，终端里的那部分算在“外面的对话” | `agents/claude/count.rs`、`agents/claude/turn.rs`、`domain/usage/talks.rs` | `count.rs`、`usage/talks/tests.rs`、`usage/project/tests.rs`、`tests/usage_agents.rs`、`tests/talk_usage.rs` |
+| FR-177 | 用量不多算：任务的对话在终端里接着说过以后，每一轮仍然只算自己的，终端里的那部分算在“外面的对话”。每一天按当天的时差分，夏天的不会因为冬天查看就差一天 | `agents/claude/count.rs`、`agents/claude/turn.rs`、`domain/usage/talks.rs`、`domain/zone.rs`、`engine/zone.rs`、`lib/calendar.ts` 的 `clock` | `count.rs`、`usage/talks/tests.rs`、`usage/project/tests.rs`、`tests/usage_agents.rs`、`tests/talk_usage.rs`、`zone.rs`（两处）、`tests/project_tokens.rs`、`calendar.test`、`talk-usage.spec` |
 | FR-172 | 点了以后不硬切：展开、收起、增删、换位置和切换都有平滑的过渡，下面的内容跟着移；打字、按键移动、拖动和自己刷新的不动；关掉动效时马上到位，内容一样 | `lib/byHand.ts`、`lib/unfold.ts`、`lib/flip.ts`、`lib/arrive.ts`、`parts/Unfold.tsx`、`parts/Gliding.tsx`、`parts/useBrings.ts` | `smooth.test`、`smooth.spec` |
 | FR-176 | 看得出一个对话做没做完：不写标记也从记录里看出最后一轮是做完了、等你回答、还差几步、被停下还是失败，和工位说的一样；橙色只给现在轮到你的，关了或一天没动静的收起来；看不出来的照实写 | `domain/work/desks/mark.rs`、`outcome.rs`、`workspace/desks/seated.rs`、`workspace/work.rs`、`lib/outcome.ts`、`logic/outcome.ts`、`features/board/Presence.tsx`、`Tip.tsx`、`parts/useCard.ts` | `desks/tests/marks.rs`、`desks/tests/outcome.rs`、`tests/talk_outcome.rs`、`outcome.test`、`talk-outcome.spec` |
 
@@ -2192,7 +2192,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - Codex 的输入包含从缓存读的和写进缓存的，拆开算，因为价格不同。
 - Codex 的记录没有回答的编号，用对话的编号加上累计的三个数字（`total_token_usage`）：额度变化时同一条会重复写，抄过来的开头也一样。抄来的部分按原来的对话编号。
 - 编号只留 64 位的摘要。同一个编号只算一次：token 取大的，时间取早的，归给开始得最早的那个对话。先读哪一份，结果都一样。
-- 日期按用户的时区分，和账本相同：服务只存时间，查看时再分天。
+- 日期按用户的时区分，和账本相同：服务只存时间，查看时再分天。**每一天用它当天的时差**（FR-177，ADR-0075）：页面传时区名和现在的时差，`engine/zone.rs` 查出这个时区什么时候改过时钟，`domain/zone.rs` 决定一个时刻是哪一天、一天从哪一刻开始。认不出名字时，全年用现在的时差。夏令时开始和结束的那两天是 23 和 25 小时；有的地方在午夜改时钟，那天从 1 点开始。
 
 **怎样和任务分开**
 
@@ -2540,7 +2540,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 | 本机的模型 | 0 |
 | 其他服务商 | 记下的金额，或自己填的价格；都没有就是未知 |
 
-**接口**：`GET /projects/{id}/tokens?offset`，日期按用户的时区分。读记录的方法、频率和许可都和 5.118 相同，页面在还读着时每 2 秒问一次，平时每分钟一次。
+**接口**：`GET /projects/{id}/tokens?offset&zone`，日期按用户的时区、用当天的时差分（5.118）。读记录的方法、频率和许可都和 5.118 相同，页面在还读着时每 2 秒问一次，平时每分钟一次。
 
 **测试**：记录都是编的。`tests/project_tokens.rs` 查同一条回答在几份记录里、读两次、重新启动、任务和 worktree 删掉以后、记录删掉以后、900 天以前的、没有许可和收回许可、四种相加等于总数和每一张表、估算和“未知”、对话的名称。`project-tokens.spec` 在两套界面里查同样的事，还有三种语言和窄屏。
 

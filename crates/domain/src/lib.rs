@@ -71,3 +71,4 @@ pub mod words;
 pub mod work;
 pub mod workflow;
 pub mod worktree;
+pub mod zone;

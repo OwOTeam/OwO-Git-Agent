@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { addDays, calendarDays, dayForKey, daysShown, monthMarks, today } from '../src/lib/calendar';
+import { describe, expect, it, vi } from 'vitest';
+import { addDays, calendarDays, clock, dayForKey, daysShown, monthMarks, today } from '../src/lib/calendar';
 
 const sum = { requests: 1, input: 10, cached: 0, output: 5, cost: 7, unpriced: 0 };
 const on = (day: string, cost: number) => ({ ...sum, day, cost });
@@ -20,6 +20,20 @@ describe('calendar', () => {
   it('knows what day it is where the user is', () => {
     const late = Date.UTC(2026, 11, 24, 23, 30);
     expect([today(0, late), today(60, late), today(-480, late)]).toEqual(['2026-12-24', '2026-12-25', '2026-12-24']);
+  });
+
+  it('names the clock of the user, which is another one in summer', () => {
+    vi.stubEnv('TZ', 'Europe/Berlin');
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(Date.UTC(2026, 11, 24));
+      expect(clock()).toEqual({ offset: 60, zone: 'Europe/Berlin' });
+      vi.setSystemTime(Date.UTC(2026, 6, 1));
+      expect(clock()).toEqual({ offset: 120, zone: 'Europe/Berlin' });
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('compares days with each other, so that one expensive day does not hide the rest', () => {

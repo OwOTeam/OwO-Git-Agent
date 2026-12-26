@@ -3464,7 +3464,16 @@
       "schema": {
        "type": "integer"
       },
-      "description": "Minutes the clock of the user is ahead of UTC"
+      "description": "Minutes the clock of the user is ahead of UTC now. Counts for all days if `zone` is missing or not known"
+     },
+     {
+      "name": "zone",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Time zone of the user, such as `Europe/Berlin`. Then every day begins at the midnight it had there"
      },
      {
       "name": "agents",
@@ -3515,7 +3524,16 @@
       "schema": {
        "type": "integer"
       },
-      "description": "Minutes the clock of the user is ahead of UTC"
+      "description": "Minutes the clock of the user is ahead of UTC now. Counts for all days if `zone` is missing or not known"
+     },
+     {
+      "name": "zone",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Time zone of the user, such as `Europe/Berlin`. Then every day begins at the midnight it had there"
      },
      {
       "name": "agents",
@@ -3623,7 +3641,16 @@
       "schema": {
        "type": "integer"
       },
-      "description": "Minutes the clock of the user is ahead of UTC"
+      "description": "Minutes the clock of the user is ahead of UTC now. Counts for all days if `zone` is missing or not known"
+     },
+     {
+      "name": "zone",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Time zone of the user, such as `Europe/Berlin`. Then every day begins at the midnight it had there"
      }
     ],
     "responses": {
@@ -3663,7 +3690,16 @@
       "schema": {
        "type": "integer"
       },
-      "description": "Minutes the clock of the user is ahead of UTC"
+      "description": "Minutes the clock of the user is ahead of UTC now. Counts for all days if `zone` is missing or not known"
+     },
+     {
+      "name": "zone",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Time zone of the user, such as `Europe/Berlin`. Then every day begins at the midnight it had there"
      }
     ],
     "responses": {

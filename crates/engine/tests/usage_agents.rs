@@ -14,6 +14,7 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::model::AgentPolicy;
 use owo_git_domain::task::{Permission, State};
 use owo_git_domain::usage::Paid;
+use owo_git_domain::zone::Zone;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{NewTask, Task, UsageView, Workspace};
 use serde_json::json;
@@ -103,7 +104,7 @@ impl Fixture {
     }
 
     fn usage(&self) -> UsageView {
-        self.workspace.usage(1, 0, true).unwrap()
+        self.workspace.usage(1, &Zone::default(), true).unwrap()
     }
 }
 
