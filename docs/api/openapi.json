@@ -20450,11 +20450,11 @@
         },
         "code": {
          "type": "string",
-         "description": "Name of an error, such as `packages_unreadable`, `packages_unsupported`, `packages_no_lock`, `packages_incomplete` for an old `go.mod`, `packages_lock_unused` for one of several lock files, `packages_part_missing` for a part that a `go.work` names, `packages_too_many` if all lock files together are too large, `bad_path` for a link, or `too_large`"
+         "description": "Name of an error, such as `packages_unreadable`, `packages_unsupported`, `packages_no_lock`, `packages_incomplete` for an old `go.mod`, `packages_lock_unused` for one of several lock files if nobody says which one counts, `packages_lock_beside` for one that does not count, `packages_lock_missing` if the package manager in `package.json` has no lock file, `packages_part_missing` for a part that a `go.work` names, `packages_too_many` if all lock files together are too large, `packages_tangled` if a file takes too much work, `bad_path` for a link, or `too_large`"
         },
         "detail": {
          "type": "string",
-         "description": "The line for `packages_unreadable`, what wrote the file for `packages_unsupported`, the file that was used instead for `packages_lock_unused`, the folder for `packages_part_missing`"
+         "description": "The line for `packages_unreadable`, what wrote the file for `packages_unsupported`, the file that was used instead for `packages_lock_unused` and `packages_lock_beside`, the package manager for `packages_lock_missing`, the folder for `packages_part_missing`"
         }
        }
       }
@@ -20470,6 +20470,7 @@
      "version",
      "licence",
      "direct",
+     "probable",
      "pinned",
      "only_dev",
      "script",
@@ -20498,6 +20499,10 @@
      "direct": {
       "type": "boolean",
       "description": "The project asks for it itself"
+     },
+     "probable": {
+      "type": "boolean",
+      "description": "The lock file does not have what the project asks for in the same words, so this is only the most likely entry"
      },
      "pinned": {
       "type": "boolean",

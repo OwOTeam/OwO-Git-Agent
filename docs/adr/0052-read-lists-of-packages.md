@@ -22,6 +22,8 @@
 
 - **为 YAML 加一个库 `saphyr-parser`**（MIT 或 Apache-2.0，只多带来 `arraydeque`）。`pnpm-lock.yaml`、Yarn 2 起的 `yarn.lock`、`pubspec.lock` 和手写的 `pubspec.yaml` 都是 YAML，原有的库里没有能读的。自己写一个只认其中一部分的，会读不懂别人手写的正常文件。
 - **只用它找出一个个值**，不用同一作者的 `saphyr`：组成什么、最多几层由 `engine/packages/yaml.rs` 决定，代表另一个值的写法一律不收。
+- **全部读取共用一个工作量预算**，步数、留下的字节和时间都有上限（`domain/packages/budget.rs`）。逐个写法加上限试过两次，每次都还能找到新的写法。库也只能通过它拿到文字。做法见设计文档 5.90。
+- **读 `.yarnrc.yml`，但只取 `catalog` 和 `catalogs`**。没有它，Yarn 里写着 `catalog:` 的包对不上锁文件。里面可能有令牌，所以其他内容读过就丢，不进日志、错误和接口。
 - `yarn.lock` 第 1 版和 `go.mod` 是自己的格式，规则很少，各自读。
 - 不读 Go 在本机的模块缓存和 Dart 的包缓存，理由和上面“不读装好的包”相同。所以许可和“谁带进来的”仍是“未知”。
 
