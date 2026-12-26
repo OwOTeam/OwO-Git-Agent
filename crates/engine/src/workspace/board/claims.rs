@@ -1,6 +1,7 @@
 //! Who works on a card: conversations the user picks, and tasks that begin from it.
 
 use owo_git_domain::board::claim::{Claim, Known};
+use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::board::{Agent, Board};
 use serde::Deserialize;
 
@@ -28,7 +29,12 @@ impl Workspace {
         Ok(self.load_board(id)?.more.talks)
     }
 
-    pub fn claim_card(&self, id: &str, card: &str, wish: &ClaimWish) -> Result<BoardView> {
+    pub fn claim_card(
+        &self,
+        id: &str,
+        card: impl Into<CardRef>,
+        wish: &ClaimWish,
+    ) -> Result<BoardView> {
         let (talk, task) = (wish.talk.as_deref(), wish.task.as_deref());
         // Before the board is locked, because it reads the file of the task.
         let begun = match task.filter(|_| wish.claimed) {
@@ -37,7 +43,7 @@ impl Workspace {
         };
         self.change_board(id, |board| {
             if !wish.claimed {
-                find_card(board, card)?.unclaim(talk, task);
+                find_card(board, card.into())?.unclaim(talk, task);
                 return Ok(());
             }
             let claim = match (begun, talk) {
@@ -49,7 +55,7 @@ impl Workspace {
                 }
                 (None, None) => return Err(EngineError::code("bad_request")),
             };
-            let card = find_card(board, card)?;
+            let card = find_card(board, card.into())?;
             if !card.can_be_claimed() {
                 return Err(EngineError::code("bad_request"));
             }
@@ -59,7 +65,7 @@ impl Workspace {
     }
 
     /// The task has begun already, so a card that is gone must not stop it.
-    pub(in super::super) fn claim_for_task(&self, id: &str, card: &str, task: &Task) {
+    pub(in super::super) fn claim_for_task(&self, id: &str, card: CardRef, task: &Task) {
         let wish = ClaimWish {
             agent: task.agent,
             talk: None,

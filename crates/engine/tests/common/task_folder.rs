@@ -51,6 +51,7 @@ impl Fixture {
             text: "make it".to_owned(),
             check: None,
             card: None,
+            seen_board: None,
         };
         let task = self.workspace.begin_task(&self.id, new).await.unwrap();
         for _ in 0..1500 {

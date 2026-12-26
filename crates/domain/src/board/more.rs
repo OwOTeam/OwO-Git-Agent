@@ -1,7 +1,7 @@
 //! What the board knows beyond version 0.1.0. It is saved in the second file,
 //! see ADR-0033.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +9,7 @@ use super::Entry;
 use super::away::Away;
 use super::claim::{Claim, Known};
 use super::labels::LabelEdit;
+use super::numbering::Numbering;
 use super::order::{Rule, Suggestion};
 use super::trash::Trashed;
 
@@ -75,23 +76,9 @@ pub struct BoardMore {
     /// The conversations of the last scan, the latest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub talks: Vec<Known>,
-    /// The ids that cards had when the board was read, and those they have now.
-    /// It goes into the second file as [`super::rest::Rest::moved`].
-    #[serde(skip)]
-    pub moved: BTreeMap<String, String>,
-}
-
-impl BoardMore {
-    pub(super) fn remember_ids(&mut self, mut moved: BTreeMap<String, String>) {
-        for now in self.moved.values_mut() {
-            if let Some(new) = moved.remove(now) {
-                *now = new;
-            }
-        }
-        for (old, new) in moved {
-            self.moved.entry(old).or_insert(new);
-        }
-    }
+    /// How often cards got other ids, and which ones the last time.
+    #[serde(skip_serializing_if = "is_default")]
+    pub numbering: Numbering,
 }
 
 /// Keeps empty things out of the file.

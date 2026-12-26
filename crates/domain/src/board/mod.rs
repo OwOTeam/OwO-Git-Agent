@@ -26,6 +26,7 @@ pub mod mention;
 pub mod merge;
 mod more;
 pub mod naming;
+pub mod numbering;
 mod open;
 pub mod order;
 pub mod paper;

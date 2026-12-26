@@ -7,13 +7,15 @@ use std::path::Path;
 
 use owo_git_domain::blame::Blame;
 use owo_git_domain::board::away::Branches;
+use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::board::shelf::{Candidate, candidates};
-use owo_git_domain::board::{Finding, Listed, paper};
+use owo_git_domain::board::{Board, Finding, Listed, paper};
 use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 
 use super::Workspace;
 use super::board::BoardView;
+use super::cards::{id_in_file, id_now};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 
@@ -129,19 +131,26 @@ pub(super) async fn read_text(file: &Path) -> Result<(String, String)> {
 impl Workspace {
     /// Ticks or clears the box of a card in its file. Nothing else in the file
     /// changes, and nothing at all if the box is no longer there.
-    pub async fn tick_card(&self, id: &str, card: &str, ticked: bool) -> Result<BoardView> {
+    pub async fn tick_card(
+        &self,
+        id: &str,
+        card: impl Into<CardRef>,
+        ticked: bool,
+    ) -> Result<BoardView> {
         let id = &self.project_id(id);
-        let path = self.box_of(id, card)?;
         {
             let (git, _guard) = self.git_exclusive(id).await?;
             let _papers = self.boards.papers.wait(id).await;
+            // No reading gives the cards other ids before the line is changed.
+            let board = self.load_board(id)?;
+            let card = &id_in_file(&board, &card.into())?;
+            let path = box_of(&board, card)?;
             let gone = || EngineError::new("file_changed", &path);
             let file = candidates(std::slice::from_ref(&path)).pop();
             let (text, _) = read_text(&git.path().join(&path)).await?;
             let findings = paper::read(&file.ok_or_else(gone)?, &text, |_| String::new());
-            // The user sees the board as it was. If the line above got a mark
-            // since then, this one has its id now.
-            let board = self.load_board(id)?;
+            // The file can be newer than the board. If the line above got a mark
+            // since then, this one has its id there.
             let place = board.finding_of(card, &findings);
             let line = place.and_then(|finding| finding.file.as_ref()?.line);
             let line = line.ok_or_else(gone)?;
@@ -157,19 +166,21 @@ impl Workspace {
     pub async fn labels_in_file(
         &self,
         id: &str,
-        card: &str,
+        card: impl Into<CardRef>,
         labels: &[String],
     ) -> Result<LabelChange> {
         let id = &self.project_id(id);
         let git = self.git(id)?;
-        self.find_label_change(&git, id, card, labels).await
+        let board = self.load_board(id)?;
+        let card = id_now(&board, &card.into())?;
+        find_label_change(&git, &board, &card, labels).await
     }
 
     /// Writes the labels into the line that the user has seen as `old`.
     pub async fn write_labels(
         &self,
         id: &str,
-        card: &str,
+        card: impl Into<CardRef>,
         labels: &[String],
         old: &str,
     ) -> Result<BoardView> {
@@ -178,7 +189,9 @@ impl Workspace {
             let (git, _guard) = self.git_exclusive(id).await?;
             // A scan in between would find a line that no card belongs to.
             let _papers = self.boards.papers.wait(id).await;
-            let change = self.find_label_change(&git, id, card, labels).await?;
+            let board = self.load_board(id)?;
+            let card = id_in_file(&board, &card.into())?;
+            let change = find_label_change(&git, &board, &card, labels).await?;
             if change.old != old {
                 return Err(EngineError::new("file_changed", change.path));
             }
@@ -196,52 +209,49 @@ impl Workspace {
         }
         self.scan_board(id, None, None).await
     }
+}
 
-    async fn find_label_change(
-        &self,
-        git: &Git,
-        id: &str,
-        card: &str,
-        labels: &[String],
-    ) -> Result<LabelChange> {
-        let board = self.load_board(id)?;
-        let card = board
-            .card(card)
-            .ok_or_else(|| EngineError::new("unknown_card", card))?;
-        // A card for old ticks stands for many lines.
-        let file = card.file.as_ref();
-        let file = file.filter(|_| card.more.finished.is_empty());
-        let path = &file.ok_or_else(|| EngineError::code("bad_request"))?.path;
-        let gone = || EngineError::new("file_changed", path);
-        let file = candidates(std::slice::from_ref(path)).pop();
-        let file = file.ok_or_else(gone)?;
-        let (text, _) = read_text(&git.path().join(path)).await?;
-        let mut wanted = card.clone();
-        wanted.set_labels(labels);
-        let findings = paper::read(&file, &text, |_| String::new());
-        let now = board.finding_of(&card.id, &findings).ok_or_else(gone)?;
-        let now = now.id.clone();
-        let found = paper::labelled(&file, &text, &now, &wanted.labels);
-        let found = found.ok_or_else(gone)?;
-        Ok(LabelChange {
-            path: path.clone(),
-            line: found.line,
-            old: found.old,
-            new: found.new,
-            card: found.card,
-            moved: found.moved,
-            before: (findings, now),
-        })
-    }
+async fn find_label_change(
+    git: &Git,
+    board: &Board,
+    card: &str,
+    labels: &[String],
+) -> Result<LabelChange> {
+    let card = board
+        .card(card)
+        .ok_or_else(|| EngineError::new("unknown_card", card))?;
+    // A card for old ticks stands for many lines.
+    let file = card.file.as_ref();
+    let file = file.filter(|_| card.more.finished.is_empty());
+    let path = &file.ok_or_else(|| EngineError::code("bad_request"))?.path;
+    let gone = || EngineError::new("file_changed", path);
+    let file = candidates(std::slice::from_ref(path)).pop();
+    let file = file.ok_or_else(gone)?;
+    let (text, _) = read_text(&git.path().join(path)).await?;
+    let mut wanted = card.clone();
+    wanted.set_labels(labels);
+    let findings = paper::read(&file, &text, |_| String::new());
+    let now = board.finding_of(&card.id, &findings).ok_or_else(gone)?;
+    let now = now.id.clone();
+    let found = paper::labelled(&file, &text, &now, &wanted.labels);
+    let found = found.ok_or_else(gone)?;
+    Ok(LabelChange {
+        path: path.clone(),
+        line: found.line,
+        old: found.old,
+        new: found.new,
+        card: found.card,
+        moved: found.moved,
+        before: (findings, now),
+    })
+}
 
-    /// The file of the box that a card stands for.
-    fn box_of(&self, id: &str, card: &str) -> Result<String> {
-        let board = self.load_board(id)?;
-        let card = board
-            .card(card)
-            .ok_or_else(|| EngineError::new("unknown_card", card))?;
-        let file = card.file.as_ref().filter(|file| file.line.is_some());
-        let none = || EngineError::code("bad_request");
-        file.map(|file| file.path.clone()).ok_or_else(none)
-    }
+/// The file of the box that a card stands for.
+fn box_of(board: &Board, card: &str) -> Result<String> {
+    let card = board
+        .card(card)
+        .ok_or_else(|| EngineError::new("unknown_card", card))?;
+    let file = card.file.as_ref().filter(|file| file.line.is_some());
+    let none = || EngineError::code("bad_request");
+    file.map(|file| file.path.clone()).ok_or_else(none)
 }

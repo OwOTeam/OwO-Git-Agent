@@ -6,6 +6,7 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::TestRepo;
+use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::board::{Origin, Reason, Stage};
 use owo_git_domain::model::Settings;
 use owo_git_engine::store::Home;
@@ -164,19 +165,20 @@ async fn a_box_is_ticked_in_the_file_and_nothing_else() {
     let it = fixture(&[("TODO.md", LIST)]).await;
     let board = it.scan(None).await;
     let card = id_of(&board, "Export");
+    let seen = || CardRef::new(&card, Some(board.numbering));
     // Somebody added a line meanwhile: the box is found again.
     it.repo.write(
         "TODO.md",
         &LIST.replace("- [ ] Export", "- [ ] First\r\n- [ ] Export"),
     );
-    let ticked = it.workspace.tick_card(&it.id, &card, true).await.unwrap();
+    let ticked = it.workspace.tick_card(&it.id, seen(), true).await.unwrap();
     let text = std::fs::read_to_string(it.repo.path.join("TODO.md")).unwrap();
     assert_eq!(
         text,
         LIST.replace("- [ ] Export", "- [ ] First\r\n- [x] Export")
     );
     assert!(cards(&ticked).contains(&("Export", Stage::Done)));
-    let back = it.workspace.tick_card(&it.id, &card, false).await.unwrap();
+    let back = it.workspace.tick_card(&it.id, seen(), false).await.unwrap();
     assert!(cards(&back).contains(&("Export", Stage::Planned)));
 
     // A card the user moved follows the file as soon as that changes.
@@ -184,14 +186,14 @@ async fn a_box_is_ticked_in_the_file_and_nothing_else() {
         .workspace
         .change_card(&it.id, &card, "Export", "soon", Stage::Doing, false);
     assert!(cards(&change.unwrap()).contains(&("Export", Stage::Doing)));
-    let done = it.workspace.tick_card(&it.id, &card, true).await.unwrap();
+    let done = it.workspace.tick_card(&it.id, seen(), true).await.unwrap();
     assert!(cards(&done).contains(&("Export", Stage::Done)));
 
     // The words are gone, so there is nothing to tick, and the file stays.
     it.repo.write("TODO.md", "- [ ] Import\n");
     let error = it
         .workspace
-        .tick_card(&it.id, &card, true)
+        .tick_card(&it.id, seen(), true)
         .await
         .unwrap_err();
     assert_eq!(error.code, "file_changed");
@@ -223,13 +225,13 @@ async fn only_a_box_can_be_ticked() {
     let plan = id_of(&board, "A");
     let error = it
         .workspace
-        .tick_card(&it.id, &plan, true)
+        .tick_card(&it.id, CardRef::new(&plan, Some(0)), true)
         .await
         .unwrap_err();
     assert_eq!(error.code, "bad_request");
     let error = it
         .workspace
-        .tick_card(&it.id, "nothing", true)
+        .tick_card(&it.id, CardRef::new("nothing", Some(0)), true)
         .await
         .unwrap_err();
     assert_eq!(error.code, "unknown_card");

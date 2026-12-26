@@ -27,6 +27,8 @@ pub struct Alike {
 pub struct Shown {
     #[serde(flatten)]
     pub card: Card,
+    /// The number of the board on which it has this id, see `numbering.rs`.
+    pub numbering: u64,
     pub alike: Option<Alike>,
     /// Something happened after it was put into the archive.
     pub news: bool,
@@ -93,6 +95,7 @@ impl Board {
             finished: card.more.finished.clone(),
             weight: card.weight(),
             own_weight: card.more.weight,
+            numbering: self.more.numbering.number,
             renamed: card.is_renamed(),
             advice: advice(card),
             workers: self.workers(card),

@@ -33,6 +33,7 @@ fn new(agent: Agent) -> NewTask {
         text: "make it".to_owned(),
         check: None,
         card: None,
+        seen_board: None,
     }
 }
 

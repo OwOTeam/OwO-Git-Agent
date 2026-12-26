@@ -14,6 +14,7 @@ use std::time::Duration;
 use common::TestRepo;
 use owo_git_domain::board::Stage;
 use owo_git_domain::board::lookup::Shown;
+use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::model::Settings;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{BoardView, TaskWish, Workspace};
@@ -116,6 +117,7 @@ async fn a_task_that_is_written_meanwhile_keeps_its_card() {
             stage: Stage::Doing,
             cards: vec![paging],
             merge: Vec::new(),
+            seen: Some(0),
         };
         workspace.write_tasks(&id, &wish).await.unwrap();
     });
@@ -143,7 +145,8 @@ async fn labels_that_are_written_meanwhile_leave_the_card_alone() {
     let (workspace, id) = (it.workspace.clone(), it.id.clone());
     let write = tokio::spawn(async move {
         let labels = ["web".to_owned()];
-        let written = workspace.write_labels(&id, &export, &labels, "- [ ] [api] Export");
+        let export = CardRef::new(&export, Some(0));
+        let written = workspace.write_labels(&id, export, &labels, "- [ ] [api] Export");
         written.await.unwrap();
     });
     it.finish(scan, write).await;
@@ -173,7 +176,8 @@ async fn a_further_folder_has_the_board_of_its_project() {
     let (workspace, id) = (it.workspace.clone(), beside.clone());
     let write = tokio::spawn(async move {
         let labels = ["web".to_owned()];
-        let written = workspace.write_labels(&id, &export, &labels, "- [ ] [api] Export");
+        let export = CardRef::new(&export, Some(0));
+        let written = workspace.write_labels(&id, export, &labels, "- [ ] [api] Export");
         written.await.unwrap();
     });
     it.finish(scan, write).await;

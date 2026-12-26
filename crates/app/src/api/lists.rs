@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::forecast::Seen;
+use super::numbering::SeenBoard;
 use super::{App, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
@@ -23,16 +24,20 @@ pub fn routes() -> Router<App> {
 async fn preview(
     State(app): State<App>,
     Path(id): Path<String>,
+    SeenBoard(seen): SeenBoard,
     Json(wish): Json<TaskWish>,
 ) -> Reply<TaskPlan> {
+    let wish = TaskWish { seen, ..wish };
     reply(app.workspace.plan_tasks(&id, &wish).await?)
 }
 
 async fn write(
     State(app): State<App>,
     Path(id): Path<String>,
+    SeenBoard(seen): SeenBoard,
     Json(wish): Json<TaskWish>,
 ) -> Reply<WrittenTasks> {
+    let wish = TaskWish { seen, ..wish };
     reply(app.workspace.write_tasks(&id, &wish).await?)
 }
 

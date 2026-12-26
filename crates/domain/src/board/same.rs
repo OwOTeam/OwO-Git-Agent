@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::away::Away;
+use super::numbering::Moved;
 use super::{Board, Card, Finding, Paper, Reason, Stage};
 use crate::diff::fingerprint;
 
@@ -87,13 +88,16 @@ impl Board {
     /// changed. Call it before `leave` and `merge`: they take a card without a
     /// finding for one that is gone.
     pub fn recognise(&mut self, findings: &[Finding]) {
-        let groups = self.groups(findings).into_values();
-        let pairs = groups.flat_map(|group| group.pairs());
+        let groups = self.groups(findings);
+        let unclear = groups.values().flat_map(|group| group.unclear());
+        let unclear: Moved = unclear.map(|id| (id.to_owned(), None)).collect();
+        let pairs = groups.values().flat_map(|group| group.pairs());
         // A task from another branch does not take the line of a card.
         let is_free = |old: &str, new: &str| self.card(old).is_some() || self.card(new).is_none();
         let moved = pairs.filter(|(old, new)| old != new && is_free(old, new));
         let moved = moved.map(|(old, new)| (old.to_owned(), new.to_owned()));
         let moved = moved.collect();
+        self.more.numbering.step(unclear);
         self.renumber(&moved);
     }
 
@@ -105,7 +109,7 @@ impl Board {
         let groups = words.map(|words| (self.groups(findings), words));
         let group = groups.and_then(|(mut groups, words)| groups.remove(&words));
         let pairs = match &group {
-            Some(group) if group.cards.len() != group.lines.len() => return None,
+            Some(group) if !group.fits() => return None,
             Some(group) => group.pairs(),
             None => Vec::new(),
         };
@@ -151,13 +155,17 @@ impl Board {
     /// change at once.
     pub fn renumber(&mut self, moved: &BTreeMap<String, String>) {
         let own = moved.iter().filter(|(old, _)| self.card(old).is_some());
-        let own: BTreeMap<String, String> = own.map(|(a, b)| (a.clone(), b.clone())).collect();
-        for (old, new) in &own {
+        let own: Vec<(&String, &String)> = own.filter(|(old, new)| old != new).collect();
+        let mut step: Moved = Moved::new();
+        for (old, new) in own {
+            step.insert(old.clone(), Some(new.clone()));
             let mut cards = self.cards.iter();
-            let Some(at) = cards.position(|card| card.id == *new && !own.contains_key(new)) else {
+            let Some(at) = cards.position(|card| card.id == *new && !moved.contains_key(new))
+            else {
                 continue;
             };
             let gone = self.cards.remove(at);
+            step.insert(gone.id.clone(), None);
             if let Some(card) = self.cards.iter_mut().find(|card| card.id == *old) {
                 card.take_over(gone);
             }
@@ -169,7 +177,7 @@ impl Board {
         if let Some(list) = &mut more.suggested {
             change_ids(&mut list.cards, moved, |one| &mut one.id);
         }
-        more.remember_ids(own);
+        more.numbering.step(step);
     }
 }
 
@@ -198,6 +206,18 @@ fn line_of(file: Option<&Paper>) -> usize {
 }
 
 impl<'a> Group<'a> {
+    fn fits(&self) -> bool {
+        self.cards.len() == self.lines.len()
+    }
+
+    /// The ids of cards if nobody can say any more which of the lines they mean.
+    fn unclear(&self) -> Vec<&'a str> {
+        if self.fits() || self.lines.is_empty() {
+            return Vec::new();
+        }
+        self.cards.iter().map(|card| &card.id[..]).collect()
+    }
+
     /// The old and the new id of each line that is certainly the same. If it is
     /// not clear which one belongs to which card, there are none.
     fn pairs(&self) -> Vec<(&'a str, &'a str)> {
@@ -208,7 +228,7 @@ impl<'a> Group<'a> {
         if lost.is_empty() {
             return self.task_with_another_mark(new).into_iter().collect();
         }
-        if self.cards.len() != self.lines.len() {
+        if !self.fits() {
             return Vec::new();
         }
         // Of two lines `Test`, the second one gets the id of the first as soon as

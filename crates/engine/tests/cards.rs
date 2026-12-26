@@ -8,6 +8,7 @@ use common::TestRepo;
 use common::server::{FakeServer, chat_reply};
 use owo_git_domain::board::Stage;
 use owo_git_domain::board::lookup::Shown;
+use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::board::order::{Beside, Rule};
 use owo_git_domain::model::{Language, Settings};
 use owo_git_engine::store::Home;
@@ -158,7 +159,7 @@ async fn a_removed_card_comes_back_with_all_that_belongs_to_it() {
 async fn labels_are_written_into_the_line_the_user_has_seen() {
     let it = fixture().await;
     let board = it.scan().await;
-    let export = &card(&board, "Export").card.id;
+    let export = card(&board, "Export");
     let workspace = &it.workspace;
     workspace.weigh_card(&it.id, export, Some(1)).unwrap();
     let first = &card(&board, "Themes").card.id;
@@ -187,9 +188,8 @@ async fn labels_are_written_into_the_line_the_user_has_seen() {
     assert_eq!(board.cards.len(), 3);
 
     // Somebody else changed the line meanwhile.
-    let export = &shown.card.id;
     let old = "- [ ] [next] Export";
-    let refused = workspace.write_labels(&it.id, export, &labels, old).await;
+    let refused = workspace.write_labels(&it.id, shown, &labels, old).await;
     assert_eq!(refused.unwrap_err().code, "file_changed");
     // A card by hand has no line.
     let noted = workspace.add_card(&it.id, "By hand", "", Stage::Idea);
@@ -222,9 +222,9 @@ async fn lines_with_the_same_words_keep_their_own_cards() {
     }
     // The first becomes the same as the third, and the second is alone now.
     let (id, web) = (line(&board, 1).0, list(&["web"]));
-    let written = it
-        .workspace
-        .write_labels(&it.id, &id, &web, "- [ ] [api] Test");
+    let written =
+        it.workspace
+            .write_labels(&it.id, CardRef::new(&id, Some(0)), &web, "- [ ] [api] Test");
     let board = written.await.unwrap();
     assert_eq!(board.cards.len(), 3);
     let now = [1, 2, 3].map(|at| (line(&board, at).1, line(&board, at).2));
@@ -264,7 +264,7 @@ async fn the_order_is_by_importance_until_the_user_moves_a_card() {
     assert_eq!(workspace.board(&it.id).unwrap(), doing);
 
     // Back to the order before.
-    let back = workspace.arrange_board(&it.id, board.order.rule, Some(board.order.mine));
+    let back = workspace.arrange_board(&it.id, board.order.rule, Some(board.order.mine), None);
     let back = back.unwrap();
     assert_eq!((back.order.rule, back.order.mine.len()), (Rule::Weight, 0));
 }
@@ -350,13 +350,15 @@ async fn a_model_proposes_an_order_and_the_user_takes_it_over() {
     let (_, sent) = server.last_request();
     assert!(sent.to_string().contains("1. [planned !!] Sign-in"));
 
-    let sorted = it.workspace.arrange_board(&it.id, Rule::Suggested, None);
+    let sorted = it
+        .workspace
+        .arrange_board(&it.id, Rule::Suggested, None, None);
     let sorted = sorted.unwrap();
     assert_eq!(titles(&sorted)[..2], ["Sign-in", "Paging"]);
     let all = sorted.cards.iter().map(|shown| shown.card.id.clone());
     let mine = it
         .workspace
-        .arrange_board(&it.id, Rule::Mine, Some(all.collect()));
+        .arrange_board(&it.id, Rule::Mine, Some(all.collect()), None);
     // Without the proposal, the order of the user stays.
     it.workspace.forget_summary(&it.id).unwrap();
     assert_eq!(mine.unwrap().order.rule, Rule::Mine);

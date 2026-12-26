@@ -39,6 +39,7 @@ pub async fn begin_in(line: &str, tree: bool) -> Fixture {
     let project = workspace.update(entry).unwrap().id;
     let new = NewTask {
         card: None,
+        seen_board: None,
         agent: Agent::Codex,
         permission: Permission::Manual,
         tree,

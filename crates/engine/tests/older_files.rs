@@ -224,6 +224,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         text: "make it".to_owned(),
         check: None,
         card: None,
+        seen_board: None,
     };
     let task = workspace.begin_task(&ids[0], new).await.unwrap().id;
     for _ in 0..1500 {
@@ -299,6 +300,7 @@ async fn a_task_that_is_removed_leaves_nothing_behind() {
         text: "make it".to_owned(),
         check: None,
         card: None,
+        seen_board: None,
     };
     let task = workspace.begin_task(&id, new).await.unwrap().id;
     let second = folder.path().join("tasks.more").join(&id);

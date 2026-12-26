@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use owo_git_domain::board::find::{Context, find};
 use owo_git_domain::board::lookup::{Hit, Shown, lookup};
+use owo_git_domain::board::numbering::Moved;
 use owo_git_domain::board::order::Rule;
 use owo_git_domain::board::question::question;
 use owo_git_domain::board::summary::SummaryReply;
@@ -95,9 +96,12 @@ pub struct BoardView {
     pub trash: Vec<Trashed>,
     /// Tasks in files of other branches, by branch and file.
     pub away: Vec<AwayView>,
-    /// Cards that have another id than before this change, by the old one. The
-    /// window that asked for the change still knows them by that.
-    pub moved: BTreeMap<String, String>,
+    /// Grows when cards get other ids. Whoever names a card says which number
+    /// they have seen.
+    pub numbering: u64,
+    /// The ids that mean another card since the number before, or none that
+    /// anybody could name.
+    pub moved: Moved,
     /// The file of this program with the board.
     pub kept_in: String,
 }
@@ -135,7 +139,8 @@ impl BoardView {
             files: board.shelf.clone(),
             trash: board.more.trash.clone(),
             away: away_view(&board.more.away),
-            moved: board.more.moved.clone(),
+            numbering: board.more.numbering.number,
+            moved: board.more.numbering.moved.clone(),
             kept_in: file.display().to_string(),
             order: OrderView {
                 rule: board.more.order,

@@ -48,6 +48,7 @@ async fn fixture() -> Fixture {
 fn new(text: &str) -> NewTask {
     NewTask {
         card: None,
+        seen_board: None,
         agent: Agent::Codex,
         permission: Permission::Manual,
         tree: false,

@@ -14,6 +14,7 @@ use owo_git_engine::workspace::{
 };
 use serde::Deserialize;
 
+use super::numbering::SeenBoard;
 use super::{App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
@@ -55,8 +56,10 @@ async fn list(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<TaskS
 async fn begin(
     State(app): State<App>,
     Path(id): Path<String>,
+    SeenBoard(seen_board): SeenBoard,
     Json(new): Json<NewTask>,
 ) -> Reply<Task> {
+    let new = NewTask { seen_board, ..new };
     reply(app.workspace.begin_task(&id, new).await?)
 }
 

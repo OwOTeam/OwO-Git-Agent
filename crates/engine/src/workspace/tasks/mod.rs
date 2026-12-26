@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
+use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::model::{AgentPolicy, AiPolicy, RepoEntry};
 use owo_git_domain::task::{Check, Permission, State, branch, title};
 use owo_git_domain::usage::Tokens;
@@ -96,6 +97,9 @@ pub struct NewTask {
     /// The card of the board that it is about.
     #[serde(default)]
     pub card: Option<String>,
+    /// The number of the board with this id. It does not come with the body.
+    #[serde(skip)]
+    pub seen_board: Option<u64>,
 }
 
 /// One line of the list.
@@ -241,6 +245,7 @@ impl Workspace {
             return Err(error);
         }
         if let Some(card) = &new.card {
+            let card = CardRef::new(card, new.seen_board);
             self.claim_for_task(id, card, &live.task());
         }
         Ok(live.task())

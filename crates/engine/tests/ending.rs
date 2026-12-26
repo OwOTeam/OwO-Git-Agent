@@ -50,6 +50,7 @@ async fn fixture_in(home: tempfile::TempDir, data: &Path) -> Fixture {
 fn new(tree: bool, check: Option<&str>) -> NewTask {
     NewTask {
         card: None,
+        seen_board: None,
         agent: Agent::Codex,
         permission: Permission::Auto,
         tree,

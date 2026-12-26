@@ -161,6 +161,7 @@ async fn a_task_that_wants_a_permission_waits_in_this_program() {
         text: "write a file".to_owned(),
         check: None,
         card: None,
+        seen_board: None,
     };
     let begun = own.begin_task(&it.id, new).await.unwrap().id;
     let talk = loop {

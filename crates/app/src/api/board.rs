@@ -12,6 +12,7 @@ use owo_git_domain::model::Language;
 use owo_git_engine::workspace::BoardView;
 use serde::Deserialize;
 
+use super::numbering::SeenBoard;
 use super::stream::stream;
 use super::{App, Json, Reply, reply};
 use crate::trace::TraceId;
@@ -72,9 +73,11 @@ struct Arrange {
 async fn arrange(
     State(app): State<App>,
     Path(id): Path<String>,
+    SeenBoard(seen): SeenBoard,
     Json(body): Json<Arrange>,
 ) -> Reply<BoardView> {
-    reply(app.workspace.arrange_board(&id, body.rule, body.mine)?)
+    let Arrange { rule, mine } = body;
+    reply(app.workspace.arrange_board(&id, rule, mine, seen)?)
 }
 
 async fn forget(State(app): State<App>, Path(id): Path<String>) -> Reply<BoardView> {

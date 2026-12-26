@@ -59,6 +59,7 @@ fn new(agent: Agent, model: Option<AgentModel>, text: &str) -> NewTask {
         text: text.to_owned(),
         check: None,
         card: None,
+        seen_board: None,
     }
 }
 

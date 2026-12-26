@@ -6,6 +6,7 @@ mod common;
 
 use common::talks::{Fixture, fixture};
 use owo_git_domain::board::lookup::Shown;
+use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::board::order::{Beside, Rule};
 use owo_git_domain::board::{Agent, Stage};
 use owo_git_engine::workspace::{BoardView, ClaimWish, TaskWish};
@@ -112,10 +113,10 @@ async fn a_ticked_line_can_be_in_the_archive() {
         .write("TODO.md", "- [x] [archived] Export\n- [ ] Sort\n");
     it.repo.commit("docs: list");
     let board = scan(&it).await;
-    let export = card(&board, "Export").card.clone();
-    assert_eq!(export.stage, Stage::Archived);
+    let export = card(&board, "Export");
+    assert_eq!(export.card.stage, Stage::Archived);
     // Its box can be cleared, and the mark still says the same.
-    let cleared = it.workspace.tick_card(&it.id, &export.id, false).await;
+    let cleared = it.workspace.tick_card(&it.id, export, false).await;
     assert_eq!(
         card(&cleared.unwrap(), "Export").card.stage,
         Stage::Archived
@@ -149,6 +150,13 @@ async fn another_title_in_codex_is_seen_at_the_next_scan() {
     assert_eq!(board.cards.len(), 2);
 }
 
+/// How a window names the card of this line that shows the board.
+fn at(board: &BoardView, line: usize) -> CardRef {
+    let mut cards = board.cards.iter();
+    let card = cards.find(|one| one.card.file.as_ref().unwrap().line == Some(line));
+    card.unwrap().into()
+}
+
 /// The place and the importance of each card with this title.
 fn lines(board: &BoardView, title: &str) -> Vec<(usize, Option<u8>)> {
     let cards = board.cards.iter().filter(|one| one.card.title == title);
@@ -170,34 +178,31 @@ async fn the_line_that_the_user_sees_is_changed_and_not_the_one_with_its_id() {
     it.repo.write("TODO.md", "- [ ] Tests\n- [ ] Tests\n");
     it.repo.commit("docs: list");
     let board = scan(&it).await;
-    let id_at = |board: &BoardView, line: usize| {
-        let mut cards = board.cards.iter();
-        let card = cards.find(|one| one.card.file.as_ref().unwrap().line == Some(line));
-        card.unwrap().card.id.clone()
-    };
     let (workspace, id) = (&it.workspace, &it.id);
-    let first = id_at(&board, 1);
-    workspace.weigh_card(id, &first, Some(1)).unwrap();
+    let first = at(&board, 1);
+    workspace.weigh_card(id, first.clone(), Some(1)).unwrap();
     // The board is still open as it was. The second line has the id now.
     it.repo.write("TODO.md", "- [ ] [WIP] Tests\n- [ ] Tests\n");
-    let ticked = workspace.tick_card(id, &first, true).await.unwrap();
+    let ticked = workspace.tick_card(id, first.clone(), true).await.unwrap();
     assert_eq!(it.repo.read("TODO.md"), "- [x] [WIP] Tests\n- [ ] Tests\n");
     assert_eq!(lines(&ticked, "Tests"), [(1, Some(1)), (2, None)]);
     // Whoever takes it back finds out which card it is now.
-    let first = ticked.moved[&first].clone();
-    assert_eq!(first, id_at(&ticked, 1));
+    let now = at(&ticked, 1);
+    assert_eq!((ticked.numbering, now.seen), (1, Some(1)));
+    assert_eq!(ticked.moved[&first.id].as_ref(), Some(&now.id));
     it.repo.write("TODO.md", "- [x] Tests\n- [ ] Tests\n");
-    workspace.tick_card(id, &first, false).await.unwrap();
+    workspace.tick_card(id, now, false).await.unwrap();
     assert_eq!(it.repo.read("TODO.md"), "- [ ] Tests\n- [ ] Tests\n");
 
     // Labels are written into the same line, and stay with the same card.
-    let first = id_at(&scan(&it).await, 1);
+    let first = at(&scan(&it).await, 1);
     it.repo.write("TODO.md", "- [ ] [WIP] Tests\n- [ ] Tests\n");
     let labels = ["api".to_owned()];
-    let change = workspace.labels_in_file(id, &first, &labels).await.unwrap();
+    let change = workspace.labels_in_file(id, first.clone(), &labels).await;
+    let change = change.unwrap();
     assert_eq!((change.line, &change.new[..]), (1, "- [ ] [WIP-api] Tests"));
     let written = workspace
-        .write_labels(id, &first, &labels, &change.old)
+        .write_labels(id, first, &labels, &change.old)
         .await;
     let board = written.unwrap();
     assert_eq!(
@@ -207,11 +212,11 @@ async fn the_line_that_the_user_sees_is_changed_and_not_the_one_with_its_id() {
     assert_eq!(lines(&board, "Tests"), [(1, Some(1)), (2, None)]);
 
     // One of them is gone, and nobody knows which one.
-    let first = id_at(&board, 1);
+    let first = at(&board, 1);
     it.repo.write("TODO.md", "- [ ] Tests\n");
-    let refused = workspace.tick_card(id, &first, true).await;
+    let refused = workspace.tick_card(id, first.clone(), true).await;
     assert_eq!(refused.unwrap_err().code, "file_changed");
-    let refused = workspace.labels_in_file(id, &first, &labels).await;
+    let refused = workspace.labels_in_file(id, first, &labels).await;
     assert_eq!(refused.unwrap_err().code, "file_changed");
     assert_eq!(it.repo.read("TODO.md"), "- [ ] Tests\n");
 }
@@ -258,6 +263,7 @@ async fn a_task_that_was_done_before_can_be_written_down_again() {
         stage: Stage::Idea,
         cards: vec![noted],
         merge: Vec::new(),
+        seen: Some(0),
     };
     let board = workspace.write_tasks(id, &wish).await.unwrap().board;
     assert_eq!(

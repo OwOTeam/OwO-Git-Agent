@@ -73,6 +73,7 @@ impl Fixture {
             text: text.to_owned(),
             check: None,
             card: None,
+            seen_board: None,
         };
         self.workspace.begin_task(&self.id, new).await.unwrap()
     }
@@ -124,6 +125,7 @@ async fn credits_beside_the_subscription_are_charged() {
             text: "beyond the plan".to_owned(),
             check: None,
             card: None,
+            seen_board: None,
         };
         let task = all.workspace.begin_task(&all.id, new).await.unwrap();
         all.ready(&task.id).await;

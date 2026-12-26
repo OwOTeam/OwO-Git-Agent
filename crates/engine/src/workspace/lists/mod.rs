@@ -4,6 +4,7 @@
 
 mod list;
 
+use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::board::shelf::{Kind, candidates};
 use owo_git_domain::board::writing::{HEADING, Task, loses_note};
 use owo_git_domain::board::{Board, Finding, Origin, Stage};
@@ -13,7 +14,7 @@ use owo_git_domain::status::{ChangeKind, Status};
 use serde::{Deserialize, Serialize};
 
 use super::board::{BoardView, now};
-use super::cards::check_words;
+use super::cards::{check_words, id_in_file, id_now};
 use super::papers::shelf_of;
 use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
@@ -38,6 +39,9 @@ pub struct TaskWish {
     /// Those of them that become one with the line that says the same.
     #[serde(default)]
     pub merge: Vec<String>,
+    /// The number of the board with these ids. It does not come with the body.
+    #[serde(skip)]
+    pub seen: Option<u64>,
 }
 
 /// A list that tasks can be written into.
@@ -162,6 +166,9 @@ impl Workspace {
         let place = place.ok_or_else(|| EngineError::code("bad_request"))?;
         let path = place.path.clone();
         let list = List::open(&git, place).await?;
+        for card in &wish.cards {
+            id_in_file(&board, &CardRef::new(card, wish.seen))?;
+        }
         let (fresh, same) = list.sort_out(tasks(&board, wish)?);
         // The user decides about each of them. A new one came in between.
         let agreed = |task: &Task| task.card.as_ref().is_some_and(|id| wish.merge.contains(id));
@@ -266,8 +273,9 @@ fn tasks(board: &Board, wish: &TaskWish) -> Result<Vec<Task>> {
     let title = wish.title.as_deref().map(str::trim).unwrap_or_default();
     let new = (!title.is_empty()).then(|| Task::typed(title, wish.stage));
     let cards = wish.cards.iter().map(|id| {
+        let now = id_now(board, &CardRef::new(id, wish.seen))?;
         let card = board
-            .card(id)
+            .card(&now)
             .ok_or_else(|| EngineError::new("unknown_card", id))?;
         let is_own = card.origin == Origin::Manual && card.stage != Stage::Dropped;
         is_own

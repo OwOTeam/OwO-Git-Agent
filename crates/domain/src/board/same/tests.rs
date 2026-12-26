@@ -287,7 +287,7 @@ fn a_reading_that_was_stopped_between_the_two_files_loses_nothing() {
     let text = "- [ ] Sort\n- [ ] [WIP-api] Export\n- [ ] Print\n";
     scan(&mut after, text);
     let (_, rest) = after.split();
-    assert_eq!(rest.moved.len(), 1);
+    assert_eq!(rest.board.numbering.moved.len(), 1);
     // The second file is new, and the first one is still the old one.
     for (first, _) in [before.split(), after.split()] {
         let mut both = first.join(rest.clone());
@@ -298,8 +298,9 @@ fn a_reading_that_was_stopped_between_the_two_files_loses_nothing() {
         assert_eq!(card.labels, ["api", "mine"]);
         assert_eq!((card.more.claims.len(), both.cards.len()), (1, 3));
         assert_eq!(both.more.mine, after.more.mine);
-        // It is only needed until the next change.
-        assert!(both.split().1.moved.is_empty());
+        // The last step stays, but only the change that made it can be cut off.
+        let numbering = both.split().1.board.numbering;
+        assert_eq!((numbering.number, numbering.is_new), (1, false));
     }
 }
 

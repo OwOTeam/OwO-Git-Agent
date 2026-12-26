@@ -8,6 +8,7 @@ use owo_git_domain::board::order::Beside;
 use owo_git_engine::workspace::{BoardView, ClaimWish, LabelChange};
 use serde::Deserialize;
 
+use super::numbering::OneCard;
 use super::{App, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
@@ -61,13 +62,13 @@ async fn add(
 
 async fn change(
     State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
+    OneCard(id, card): OneCard,
     Json(body): Json<Change>,
 ) -> Reply<BoardView> {
     let workspace = &app.workspace;
     reply(workspace.change_card(
         &id,
-        &card,
+        card,
         &body.title,
         &body.note,
         body.stage,
@@ -75,18 +76,12 @@ async fn change(
     )?)
 }
 
-async fn remove(
-    State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
-) -> Reply<BoardView> {
-    reply(app.workspace.remove_card(&id, &card)?)
+async fn remove(State(app): State<App>, OneCard(id, card): OneCard) -> Reply<BoardView> {
+    reply(app.workspace.remove_card(&id, card)?)
 }
 
-async fn restore(
-    State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
-) -> Reply<BoardView> {
-    reply(app.workspace.restore_card(&id, &card)?)
+async fn restore(State(app): State<App>, OneCard(id, card): OneCard) -> Reply<BoardView> {
+    reply(app.workspace.restore_card(&id, card)?)
 }
 
 #[derive(Deserialize)]
@@ -98,10 +93,10 @@ struct Tick {
 /// Changes one box in a file of the project.
 async fn tick(
     State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
+    OneCard(id, card): OneCard,
     Json(body): Json<Tick>,
 ) -> Reply<BoardView> {
-    reply(app.workspace.tick_card(&id, &card, body.ticked).await?)
+    reply(app.workspace.tick_card(&id, card, body.ticked).await?)
 }
 
 #[derive(Deserialize)]
@@ -113,10 +108,10 @@ struct Labels {
 /// What would change in the file of a card.
 async fn preview(
     State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
+    OneCard(id, card): OneCard,
     Json(body): Json<Labels>,
 ) -> Reply<LabelChange> {
-    let change = app.workspace.labels_in_file(&id, &card, &body.labels);
+    let change = app.workspace.labels_in_file(&id, card, &body.labels);
     reply(change.await?)
 }
 
@@ -131,16 +126,16 @@ struct Label {
 
 async fn label(
     State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
+    OneCard(id, card): OneCard,
     Json(body): Json<Label>,
 ) -> Reply<BoardView> {
     let workspace = &app.workspace;
     reply(match body.line {
         Some(line) => {
-            let written = workspace.write_labels(&id, &card, &body.labels, &line);
+            let written = workspace.write_labels(&id, card, &body.labels, &line);
             written.await?
         }
-        None => workspace.label_card(&id, &card, &body.labels)?,
+        None => workspace.label_card(&id, card, &body.labels)?,
     })
 }
 
@@ -153,10 +148,10 @@ struct Weigh {
 
 async fn weigh(
     State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
+    OneCard(id, card): OneCard,
     Json(body): Json<Weigh>,
 ) -> Reply<BoardView> {
-    reply(app.workspace.weigh_card(&id, &card, body.weight)?)
+    reply(app.workspace.weigh_card(&id, card, body.weight)?)
 }
 
 #[derive(Deserialize)]
@@ -174,19 +169,19 @@ struct Place {
 
 async fn place(
     State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
+    OneCard(id, card): OneCard,
     Json(body): Json<Place>,
 ) -> Reply<BoardView> {
     let before = body.before.as_deref().map(Beside::Before);
     let beside = before.or(body.after.as_deref().map(Beside::After));
     let column = (body.stage, body.unsorted);
-    reply(app.workspace.place_card(&id, &card, column, beside)?)
+    reply(app.workspace.place_card(&id, card, column, beside)?)
 }
 
 async fn claim(
     State(app): State<App>,
-    Path((id, card)): Path<(String, String)>,
+    OneCard(id, card): OneCard,
     Json(wish): Json<ClaimWish>,
 ) -> Reply<BoardView> {
-    reply(app.workspace.claim_card(&id, &card, &wish)?)
+    reply(app.workspace.claim_card(&id, card, &wish)?)
 }

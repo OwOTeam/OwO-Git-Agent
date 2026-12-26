@@ -54,6 +54,7 @@ fn typed(path: &str, title: &str, stage: Stage) -> TaskWish {
         stage,
         cards: Vec::new(),
         merge: Vec::new(),
+        seen: Some(0),
     }
 }
 
@@ -65,6 +66,7 @@ fn moved(path: &str, cards: &[&str], merge: &[&str]) -> TaskWish {
         stage: Stage::Idea,
         cards: list(cards),
         merge: list(merge),
+        seen: Some(0),
     }
 }
 
@@ -162,7 +164,7 @@ async fn cards_move_with_everything_the_user_decided() {
     let mine = vec![two.clone(), one.clone(), first];
     let rule = owo_git_domain::board::order::Rule::Mine;
     it.workspace
-        .arrange_board(&it.id, rule, Some(mine))
+        .arrange_board(&it.id, rule, Some(mine), None)
         .unwrap();
 
     let wish = moved("TODO.md", &[&one, &two], &[]);
