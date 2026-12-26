@@ -342,7 +342,7 @@
 
 `GET /talk-sources` 列出这台电脑上每个 agent 的对话文件夹和文件个数，不读内容。允许读取哪些由设置里的 `read_claude`、`read_codex` 决定；都为 `null` 时 `/scan` 不读取任何对话，只读项目里的计划文件。
 
-除 `/lookup`、`/mentions`、`/talks`、`/work`、`/timeline`、`/desks`、名为 `preview` 的、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, numbering, moved, kept_in }`，卡片按 `order.rule` 排好。
+除 `/lookup`、`/mentions`、`/talks`、`/work`、`/timeline`、`/desks`、名为 `preview` 的、`/lines/…`、`/tasks`、`/files/commit` 和 `/trash/delete` 外都返回整个看板：`{ cards, scanned_at, talks, overview, above, files, order, trash, away, numbering, moved, kept_in }`，卡片按 `order.rule` 排好。
 
 `labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
 
@@ -356,11 +356,17 @@
 
 `away` 是只在别的分支上的卡片，包括写进文件的任务和你改过的行：`[{ branch, path, count }]`，它们现在不在 `cards` 里。`kept_in` 是本程序保存看板的文件。
 
-**点名一张卡片时带上 `X-Board-Numbering`**：文件里一行的卡片，编号会随标记变，旧编号还可能到了文字相同的另一行。所以看板有一个数 `numbering`，只在有卡片换了编号时加一；每张卡片也带着它。凡是写了卡片编号的请求（`/cards/{card}…`、`/order`、`/tasks`、`/tasks/preview`，以及带 `card` 的 `POST /projects/{id}/tasks`），请求头都带上看到这个编号时的数。
+**点名一张卡片时带上 `X-Board-Numbering`**：文件里一行的卡片，编号会随标记变，旧编号还可能到了文字相同的另一行。所以看板有一个数 `numbering`，只在有卡片换了编号时加一；每张卡片也带着它。凡是写了卡片编号的请求（`/cards/{card}…`、`/order`，以及带 `card` 的 `POST /projects/{id}/tasks`），请求头都带上看到这个编号时的数。
 
 - 后来又换过一次编号：程序认得出，照样改到用户看到的那一张。
 - 换过不止一次，或者说不准是哪一行：返回 `file_changed`，什么也不改。重新读取看板后再决定。
-- 不带请求头：编号按现在的算，但会写进项目文件的一律返回 `file_changed`（`/tick`、带 `line` 的 `/labels`、带 `cards` 的 `/tasks`）。
+- 不带请求头：编号按现在的算；同样文字的行不止一行时返回 `file_changed`。
+
+**写进项目文件的请求不用卡片编号**，而是带上用户看到的那一行。每张来自文件的卡片有 `line`：`{ path, file, line, text, alone }`，`file` 是整个文件的指纹，`text` 是那一行的原文，`alone` 表示当时文件里没有别的行写着同样的字（不看方框和标记）；计划的是它的大标题，没有地方可写的是 `null`。请求原样带回去：
+
+- 文件没变：就是那一行。
+- 文件变了：原文还在，并且那时和现在都只有这一行写着这些字，才算是它。
+- 其他情况返回 `file_changed`，什么也不写。重新读取看板后再决定。
 
 `moved` 是最近一次换编号的对照，从旧编号到新编号，`null` 表示说不准。不是文件里一行的卡片，编号从不变，不受这些限制；`/names` 只管来自对话的卡片，所以不用带。
 
@@ -373,17 +379,18 @@
 | `PUT /cards/{card}` | `{ title, note, stage, unsorted? }`，修改或移动。`stage` 为 `dropped` 表示放弃。`unsorted` 为真时放回“待分类”，只限来自文件的卡片。做完的旧事合成的卡片只能是 `done` 或 `archived`。放不了时返回 `bad_request` |
 | `DELETE /cards/{card}` | 只能删除自己记的；其他卡片返回 `bad_request`，请改为放弃 |
 | `POST /cards/{card}/restore` | 撤销最近一次删除，标签、重要程度、位置和认领都还在。服务重启后就不能撤销，返回 `unknown_card` |
-| `PUT /cards/{card}/tick` | `{ ticked }`，勾上或取消文件里对应的方框，只改那一个字符。方框已经不在时返回 `file_changed`，文件不变 |
-| `PUT /cards/{card}/labels` | `{ labels, line? }`，换掉全部标签，最多四个有效。不带 `line` 时只记在看板里，重新读取后还在；带上时写进文件里那一行，`line` 是用户看到的原文，对不上就返回 `file_changed`，文件不变 |
-| `POST /cards/{card}/labels/preview` | `{ labels }`，写进文件会改什么：`{ path, line, old, new, card }`，`card` 是写入后卡片的新编号。计划文件改的是大标题；没有地方可写时返回 `file_changed` |
+| `PUT /lines/tick` | `{ line, ticked }`，勾上或取消那一行的方框，只改那一个字符。返回 `{ board, line }`，`line` 是写完以后的那一行，撤销时带上它 |
+| `POST /lines/labels/preview` | `{ line, labels }` → `{ line, new }`：写进文件会改什么。`line` 是那一行现在的样子，确认以后带上它 |
+| `PUT /lines/labels` | `{ line, labels }`，把标签写进那一行，返回同 `/lines/tick`。计划文件改的是大标题 |
+| `PUT /cards/{card}/labels` | `{ labels }`，换掉全部标签，最多四个有效。只记在看板里，重新读取后还在 |
 | `PUT /cards/{card}/weight` | `{ weight }`，0 到 3，`null` 表示按标记算 |
 | `PUT /cards/{card}/claim` | `{ agent, talk?, task?, claimed }`，把卡片指定给一个对话或任务，或者取消。带 `task` 时以它为准。对话不在上次读取的里面时返回 `unknown_talk`；来自对话的卡片和旧事合成的卡片返回 `bad_request` |
 | `PUT /cards/{card}/place` | `{ stage, unsorted?, before?, after? }`，放进一栏，并排在另一张卡片的上面或下面。带 `before` 或 `after` 时，看板从此按用户的顺序显示 |
 | `PUT /order` | `{ rule, mine? }`，选排序规则；带 `mine` 时换掉用户自己的顺序 |
 | `POST /names/preview` | `{ cards, language }` → `{ provider, model, local, plan, cards, characters, cost }`：让模型起标题会发送什么、大约多少钱，不发送任何内容。`cost` 为 `null` 表示价格未知 |
 | `PUT /names` | `{ names: [{ card, title, note }] }`，换掉卡片的标题和说明，用于采用模型的建议和撤销 |
-| `POST /tasks/preview` | `{ path, stage, title?, cards?, merge? }` → `{ places, path, branch, line, under, lines, same, pending, hinder }`：把新任务（`title`）或自己记的卡片（`cards`）写进待办文件会加哪几行，不写任何内容。`path` 为 `null` 时取第一个能写的文件。`same` 是文件里已经有的，`pending` 是文件里原有的、没提交的改动，`hinder` 是不能提交的原因：`operation`、`detached`、`ignored` 或 `null` |
-| `POST /tasks` | 同样的内容，写进文件，返回 `{ board, path, branch, cards }`。`path` 必须是预览里 `places` 的一个。`merge` 是同意合并的卡片；文件里已经有同一件事而没同意时返回 `task_known`，超过看板能逐条读取的数量时返回 `list_full`，文件都不变 |
+| `POST /tasks/preview` | `{ path, stage, title?, cards?, merge? }` → `{ places, path, branch, line, under, lines, seen, same, pending, hinder }`：把新任务（`title`）或自己记的卡片（`cards`）写进待办文件会加哪几行，不写任何内容。`path` 为 `null` 时取第一个能写的文件。`same` 是文件里已经有的，`pending` 是文件里原有的、没提交的改动，`hinder` 是不能提交的原因：`operation`、`detached`、`ignored` 或 `null` |
+| `POST /tasks` | 同样的内容加上预览里的 `seen`（那时文件的指纹），写进文件，返回 `{ board, path, branch, cards }`。没带 `seen` 或文件变了时返回 `file_changed`。`path` 必须是预览里 `places` 的一个。`merge` 是同意合并的卡片；文件里已经有同一件事而没同意时返回 `task_known`，超过看板能逐条读取的数量时返回 `list_full`，文件都不变 |
 | `POST /files/commit` | `{ path, message, accepted? }` → `{ id }`：只提交这一个待办或计划文件，不推送。支持 `X-Rehearsed`。不在任何分支上时返回 `git_detached` |
 | `PUT /trash` | `{ talks, back }`，把垃圾桶里的对话放回看板，以后不再自动收走；`back` 为假时重新按规则判断 |
 | `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, refused, files_stay }]`。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |

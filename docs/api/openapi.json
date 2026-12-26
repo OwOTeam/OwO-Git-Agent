@@ -6294,9 +6294,6 @@
      },
      {
       "$ref": "#/components/parameters/IdempotencyKey"
-     },
-     {
-      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -6338,9 +6335,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/SeenBoard"
      }
     ],
     "requestBody": {
@@ -6908,6 +6902,190 @@
     }
    }
   },
+  "/projects/{id}/board/lines/tick": {
+   "put": {
+    "summary": "Tick or clear the box in a line of a file",
+    "operationId": "putProjectsIdBoardLinesTick",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "line",
+         "ticked"
+        ],
+        "properties": {
+         "line": {
+          "$ref": "#/components/schemas/SeenLine"
+         },
+         "ticked": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WrittenLine"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/lines/labels": {
+   "put": {
+    "summary": "Write labels into a line of a file",
+    "operationId": "putProjectsIdBoardLinesLabels",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "line",
+         "labels"
+        ],
+        "properties": {
+         "line": {
+          "$ref": "#/components/schemas/SeenLine"
+         },
+         "labels": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "All labels, with their exclamation marks; at most four count"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WrittenLine"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/lines/labels/preview": {
+   "post": {
+    "summary": "What writing labels into a line would change",
+    "operationId": "postProjectsIdBoardLinesLabelsPreview",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "line",
+         "labels"
+        ],
+        "properties": {
+         "line": {
+          "$ref": "#/components/schemas/SeenLine"
+         },
+         "labels": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "All labels, with their exclamation marks; at most four count"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "line",
+          "new"
+         ],
+         "properties": {
+          "line": {
+           "$ref": "#/components/schemas/SeenLine"
+          },
+          "new": {
+           "type": "string",
+           "description": "The same line with these labels"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/board/cards": {
    "post": {
     "summary": "Write down a card",
@@ -7126,70 +7304,9 @@
     }
    }
   },
-  "/projects/{id}/board/cards/{card}/tick": {
-   "put": {
-    "summary": "Tick or clear the box of a card in its file",
-    "operationId": "putProjectsIdBoardCardsCardTick",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "card",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/SeenBoard"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "ticked"
-        ],
-        "properties": {
-         "ticked": {
-          "type": "boolean"
-         }
-        }
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Board"
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
   "/projects/{id}/board/cards/{card}/labels": {
    "put": {
-    "summary": "Set the labels of a card",
+    "summary": "Set the labels of a card on the board only",
     "operationId": "putProjectsIdBoardCardsCardLabels",
     "parameters": [
      {
@@ -7229,13 +7346,6 @@
            "type": "string"
           },
           "description": "All labels of the card, with their exclamation marks; at most four count"
-         },
-         "line": {
-          "type": [
-           "string",
-           "null"
-          ],
-          "description": "The line in the file as the user has seen it. With it, the labels are written there; without it, only the board keeps them"
          }
         }
        }
@@ -7249,98 +7359,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Board"
-        }
-       }
-      }
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/projects/{id}/board/cards/{card}/labels/preview": {
-   "post": {
-    "summary": "What writing the labels into the file of a card would change",
-    "operationId": "postProjectsIdBoardCardsCardLabelsPreview",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "card",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/SeenBoard"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "labels"
-        ],
-        "properties": {
-         "labels": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          },
-          "description": "All labels of the card, with their exclamation marks; at most four count"
-         }
-        }
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": false,
-         "required": [
-          "path",
-          "line",
-          "old",
-          "new",
-          "card"
-         ],
-         "properties": {
-          "path": {
-           "type": "string"
-          },
-          "line": {
-           "type": "integer",
-           "minimum": 1
-          },
-          "old": {
-           "type": "string"
-          },
-          "new": {
-           "type": "string"
-          },
-          "card": {
-           "type": "string",
-           "description": "The id that the card gets by it: it comes from the words of the line"
-          }
-         }
         }
        }
       }
@@ -16231,7 +16249,7 @@
     "name": "X-Board-Numbering",
     "in": "header",
     "required": false,
-    "description": "`numbering` of the board from which the ids of cards in this request are. If the cards got other ids since then, the program finds the same card for one step and answers `file_changed` for more. Without it, ids count as they are, and what would write into a file of the project answers `file_changed`",
+    "description": "`numbering` of the board from which the ids of cards in this request are. If the cards got other ids since then, the program finds the same card for one step and answers `file_changed` for more. Without it, ids count as they are, and the card of a line whose words are there more than once answers `file_changed`",
     "schema": {
      "type": "integer",
      "minimum": 0
@@ -19080,6 +19098,55 @@
      }
     }
    },
+   "SeenLine": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "path",
+     "file",
+     "line",
+     "text",
+     "alone"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "file": {
+      "type": "string",
+      "description": "Stands for the whole file as it was read"
+     },
+     "line": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "text": {
+      "type": "string"
+     },
+     "alone": {
+      "type": "boolean",
+      "description": "No other line of the file had the same words, whatever its box and marks were"
+     }
+    },
+    "description": "A line of a file as the user saw it. What writes into the file sends it back unchanged. In the same file it is this line; in another one only if it is still there and alone, or else the answer is `file_changed`"
+   },
+   "WrittenLine": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "board",
+     "line"
+    ],
+    "properties": {
+     "board": {
+      "$ref": "#/components/schemas/Board"
+     },
+     "line": {
+      "$ref": "#/components/schemas/SeenLine"
+     }
+    },
+    "description": "The board after a line was written, and the line from then on, to take the change back"
+   },
    "Card": {
     "type": "object",
     "additionalProperties": false,
@@ -19095,6 +19162,7 @@
      "open_steps",
      "sources",
      "file",
+     "line",
      "unsorted",
      "edited",
      "found_stage",
@@ -19218,6 +19286,17 @@
        }
       ],
       "description": "Where the card stands in a file of the project"
+     },
+     "line": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/SeenLine"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The line that it stands for; for a plan, its heading. null for what is in no file, for the card of old ticks, and for a plan without a heading"
      },
      "unsorted": {
       "type": "boolean",
@@ -26023,6 +26102,13 @@
        "type": "string"
       },
       "description": "Those of them that become one with the line that says the same"
+     },
+     "seen": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "`seen` of the preview that the user looked at. Without it, or if the file changed since then, nothing is written"
      }
     }
    },
@@ -26038,7 +26124,8 @@
      "lines",
      "same",
      "pending",
-     "hinder"
+     "hinder",
+     "seen"
     ],
     "properties": {
      "places": {
@@ -26149,6 +26236,10 @@
        null
       ],
       "description": "Why the file cannot be committed now"
+     },
+     "seen": {
+      "type": "string",
+      "description": "Stands for the file as it is now, and goes back with the request that writes. Empty if there is no such file yet"
      }
     },
     "description": "What writing tasks would change"
