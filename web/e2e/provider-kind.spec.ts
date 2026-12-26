@@ -108,7 +108,7 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     // Of those without an account of the owner, one's own gateway comes first.
     await expect(provider.locator('optgroup').last().locator('option').first()).toHaveText('Custom gateway (OpenAI-compatible)');
     await provider.selectOption('custom');
-    await expect(dialog(page).getByLabel('Name', { exact: true })).toBeVisible();
+    await expect(dialog(page).getByLabel(/^Name/)).toBeVisible();
     await check(page, `${ui}-service-gateway-${width}`);
     await dialog(page).getByRole('button', { name: 'Close' }).click();
     await page.keyboard.press('Escape');

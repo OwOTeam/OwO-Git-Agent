@@ -199,7 +199,7 @@ test('sets up a model and asks before code leaves the computer', async ({ page, 
   // Without an address there is nothing to save.
   await dialog.getByRole('button', { name: 'Save and use' }).click();
   await expect(dialog.getByLabel('Address')).toBeFocused();
-  await dialog.getByLabel('Name', { exact: true }).fill('Work gateway');
+  await dialog.getByLabel(/^Name/).fill('Work gateway');
   await dialog.getByLabel('Address').fill(model.url);
   await dialog.getByRole('button', { name: 'Load list' }).click();
   await expect(dialog.getByText('2 models available')).toBeVisible();
