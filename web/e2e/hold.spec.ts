@@ -81,7 +81,19 @@ async function services(page: Page) {
   await page.getByRole('tab', { name: 'AI services' }).click();
 }
 
-test('says what waiting means before anybody has to wait', async ({ page, world }) => {
+/**
+ * The settings ask how much is left of each plan, and the stand-in for Claude
+ * Code has used up most of its week. The message about that has its one place,
+ * above every window, and stays until somebody closes it.
+ */
+const warning = (page: Page) => page.locator('.toast, .notice').filter({ hasText: /12\s?%/ });
+
+async function closeWarning(page: Page) {
+  await warning(page).getByRole('button').last().click();
+  await expect(warning(page)).toHaveCount(0);
+}
+
+test('says what waiting means before anybody has to wait', async ({ page, world, ui }) => {
   await open(page, world, [shop(world)]);
   await services(page);
   const list = page.getByRole('list', { name: 'Ask me before agents outside use Git' });
@@ -92,6 +104,11 @@ test('says what waiting means before anybody has to wait', async ({ page, world 
   const asked = page.getByRole('dialog', { name: 'Let Claude Code ask you first' });
   await expect(asked).toContainText(settingsOf(world));
   await expect(asked.getByRole('region', { name: 'What is added' })).toContainText('agent-hold claude');
+  await expect(warning(page)).toBeVisible();
+  await settled(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${ui}-hold-warning.png` });
+  // It can lie on the button of the window, so it has to be possible to close it from there.
+  await closeWarning(page);
   await asked.getByRole('button', { name: 'Write it and connect' }).click();
   await expect(asked).toBeHidden();
   await expect(claude).toContainText('Asks you first');
@@ -261,6 +278,7 @@ for (const [language, theme] of [
     if (ui === 'glass') await page.getByRole('button', { name: words.projects }).click();
     await page.getByRole('button', { name: words.settings, exact: true }).first().click();
     await page.getByRole('tab', { name: words.section }).click();
+    await closeWarning(page);
     await page.getByRole('button', { name: words.connect }).click();
     await shots('entries');
     await page.getByRole('button', { name: words.write }).click();
