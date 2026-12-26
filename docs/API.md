@@ -354,7 +354,7 @@
 
 `acts` 里每条是一件事：`{ id, actor, from, to, kind, …, end, spent }`。`kind` 和它带的内容：`asked { by }`、`answered { model }`、`edited { folder, path }`、`ran { note, background }`、`committed { commit, branch }`、`started { title, whom }`、`told { whom }`、`called { server, tool }`、`loaded { skill }`、`planned { done, all }`、`other { name }`。`end` 是 `running`、`done`、`failed`、`stopped` 或 `unclear`（有开始，不知道怎么结束的）。命令只有智能体自己写的说明，没有原文。`spent` 只有回答才有：`{ input, output, cache_read, cache_short, cache_long, estimated }`，`cache_short` 和 `cache_long` 是存 5 分钟和 1 小时的缓存写入。
 
-`away` 是写在别的分支上的任务：`[{ branch, path, count }]`，它们现在不在 `cards` 里。`kept_in` 是本程序保存看板的文件。
+`away` 是只在别的分支上的卡片，包括写进文件的任务和你改过的行：`[{ branch, path, count }]`，它们现在不在 `cards` 里。`kept_in` 是本程序保存看板的文件。
 
 | 方法与路径 | 内容 |
 | --- | --- |

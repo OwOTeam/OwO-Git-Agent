@@ -19514,7 +19514,7 @@
      },
      "away": {
       "type": "array",
-      "description": "Tasks in files of other branches. They are not on the board now",
+      "description": "Cards of lines that are only on other branches: tasks that were written there, and lines whose cards the user changed. They are not on the board now",
       "items": {
        "type": "object",
        "additionalProperties": false,

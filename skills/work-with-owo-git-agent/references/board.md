@@ -45,7 +45,8 @@ In the project folder or in `docs/`. Every box at the outermost level is a card.
   ticked later keeps a card of its own.
 - More than 150 cards in one file: the file becomes a single card. Move what is finished to the change log before that.
 - Another mark, or a tick, leaves the card what it is, with all that the user added to it. A changed text is a new
-  card, and all of that is lost. So do not polish the words of entries without a reason.
+  card, and all of that is lost. So do not polish the words of entries without a reason, and do not move or rename
+  the file without asking: all of its cards would be new.
 
 ## Plans: `PLAN.md`, `ROADMAP.md`, `docs/plans/*.md`
 
