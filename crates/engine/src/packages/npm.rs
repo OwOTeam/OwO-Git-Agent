@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, HashSet};
 
 use owo_git_domain::packages::npm::{Locked, list};
 use owo_git_domain::packages::package_json::{Manifest, origin};
-use owo_git_domain::packages::{List, Systems, Trouble};
+use owo_git_domain::packages::{List, Systems};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use super::package_json::{Locks, MARKS, MOST_MARKS};
+use super::package_json::{Locks, MARKS, MOST_MARKS, ReadLock};
 use super::{Paper, text_of, unreadable, unsupported};
 
 /// The fields that are needed. Everything else in the file is passed over.
@@ -66,7 +66,7 @@ impl Locks for Npm {
     }
 }
 
-pub(super) fn read_lock(paper: &Paper) -> Result<Box<dyn Locks>, Trouble> {
+pub(super) fn read_lock(paper: &Paper) -> ReadLock {
     let text = text_of(paper, MARKS, MOST_MARKS)?;
     let file: LockFile =
         serde_json::from_str(text).map_err(|error| unreadable(&paper.path, error.line()))?;

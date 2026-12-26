@@ -105,6 +105,35 @@ fn a_new_wish_is_shown_before_it_is_locked() {
 }
 
 #[test]
+fn a_package_that_pnpm_needs_itself_can_also_be_of_the_project() {
+    let lock = "\
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    packageManagerDependencies:
+      react: {specifier: 19.2.0, version: 19.2.0}
+    configDependencies:
+      settings: {specifier: 1.0.0, version: 1.0.0}
+snapshots:
+  react@19.2.0: {}
+  settings@1.0.0: {}
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      react: {specifier: ^19.0.0, version: 19.2.0}
+snapshots:
+  react@19.2.0: {}
+";
+    let group = group(Kind::Pnpm, REACT, Some(lock));
+    assert_eq!(names(&group.packages), ["react 19.2.0", "settings 1.0.0"]);
+    let react = &group.packages[0];
+    assert_eq!((react.direct, react.only_dev), (true, Some(false)));
+}
+
+#[test]
 fn old_files_of_go_say_that_something_may_be_missing() {
     let old = "module a.b/c\ngo 1.16\nrequire x.y/z v1.0.0\n";
     let more = "x.y/z v1.0.0 h1:a=\nx.y/z v1.0.0/go.mod h1:b=\nx.y/more v1.0.0 h1:c=\n";

@@ -26,6 +26,9 @@ pub(super) trait Locks {
     fn list(self: Box<Self>, manifests: &[Manifest]) -> List;
 }
 
+/// A lock file after it was read, or why that was not possible.
+pub(super) type ReadLock = Result<Box<dyn Locks>, Trouble>;
+
 /// What is needed from a manifest.
 #[derive(Default)]
 struct Wants {
@@ -41,7 +44,8 @@ struct Part {
     folder: String,
     path: String,
     wants: Result<Wants, Trouble>,
-    lock: Option<(String, Result<Box<dyn Locks>, Trouble>)>,
+    /// With its path.
+    lock: Option<(String, ReadLock)>,
 }
 
 /// A manifest without a lock file belongs to the nearest one further up that

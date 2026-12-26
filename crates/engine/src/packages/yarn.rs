@@ -9,11 +9,11 @@ use owo_git_domain::packages::package_json::{Manifest, origin, split};
 use owo_git_domain::packages::yarn::{Locked, list, real_name};
 use owo_git_domain::packages::{List, Origin, Systems, Trouble};
 
-use super::package_json::Locks;
+use super::package_json::{Locks, ReadLock};
 use super::yaml::{self, Yaml};
 use super::{Paper, text_of, unreadable, unsupported};
 
-/// Ends of lines and commas. A project with 10,000 packages has about 150,000.
+/// Ends of lines and commas. A project with 10,000 packages has about 110,000.
 const MARKS: &[u8] = b"\n,";
 const MOST_MARKS: usize = 600_000;
 /// Yarn 2 began with 4, and Yarn 4 writes 8. The newest ones look the same.
@@ -35,7 +35,7 @@ impl Locks for Yarn {
     }
 }
 
-pub(super) fn read_lock(paper: &Paper) -> Result<Box<dyn Locks>, Trouble> {
+pub(super) fn read_lock(paper: &Paper) -> ReadLock {
     let text = text_of(paper, MARKS, MOST_MARKS)?;
     if text.trim_start().starts_with('{') {
         return Err(unsupported(&paper.path, "Yarn 6"));

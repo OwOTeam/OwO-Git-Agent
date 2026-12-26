@@ -6,13 +6,13 @@ use std::collections::{HashMap, HashSet};
 use owo_git_domain::packages::files::follow;
 use owo_git_domain::packages::package_json::{Manifest, ask, origin};
 use owo_git_domain::packages::pnpm::{Importer, Locked, Wish, list, take_apart};
-use owo_git_domain::packages::{List, Origin, Systems, Trouble};
+use owo_git_domain::packages::{List, Origin, Systems};
 
-use super::package_json::Locks;
+use super::package_json::{Locks, ReadLock};
 use super::yaml::{self, Yaml};
 use super::{Paper, text_of, unreadable, unsupported};
 
-/// Ends of lines and commas. A project with 10,000 packages has about 250,000.
+/// Ends of lines and commas. A project with 10,000 packages has about 100,000.
 const MARKS: &[u8] = b"\n,";
 const MOST_MARKS: usize = 600_000;
 /// pnpm still reads files with number 12, which look like number 9.
@@ -35,7 +35,7 @@ impl Locks for Pnpm {
     }
 }
 
-pub(super) fn read_lock(paper: &Paper) -> Result<Box<dyn Locks>, Trouble> {
+pub(super) fn read_lock(paper: &Paper) -> ReadLock {
     let text = text_of(paper, MARKS, MOST_MARKS)?;
     let format = format_of(text);
     let major: Option<u32> = format
@@ -189,12 +189,20 @@ impl Reader {
         for (key, entry) in packages {
             about.insert(self.key(key), entry);
         }
+        // What the project uses itself is not only there for pnpm.
+        let mut known: HashSet<String> = HashSet::new();
+        if aside {
+            known.extend(self.found.locked.iter().map(|one| one.key.clone()));
+        }
         let mut snapshots = document.get("snapshots").entries();
         if snapshots.is_empty() {
             snapshots = packages;
         }
         for (key, snapshot) in snapshots {
             let key = self.key(key);
+            if known.contains(key) {
+                continue;
+            }
             let short = key.split('(').next().unwrap_or(key);
             let entry = about.get(key).or_else(|| about.get(short));
             let entry = entry.copied().unwrap_or(snapshot);

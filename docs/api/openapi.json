@@ -20527,6 +20527,7 @@
       }
      },
      "origin": {
+      "description": "`sdk` comes with Dart or Flutter itself, so it has no version of its own",
       "type": [
        "string",
        "null"

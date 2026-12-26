@@ -34,9 +34,9 @@ const LARGEST_NPM_LOCK: u64 = 32_000_000;
 const LARGEST_OTHER_LOCK: u64 = 16_000_000;
 /// And about 3 MB in this one, which takes more memory.
 const LARGEST_CARGO_LOCK: u64 = 4_000_000;
-/// The largest real ones have about 1 MB.
+/// Large real ones have about 400 KB.
 const LARGEST_GO_SUM: u64 = 8_000_000;
-/// 500 packages have about 150 KB.
+/// 500 packages have about 120 KB.
 const LARGEST_PUBSPEC_LOCK: u64 = 4_000_000;
 /// Of all files together.
 const MOST_BYTES: u64 = 100_000_000;
