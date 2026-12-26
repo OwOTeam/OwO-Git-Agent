@@ -12,6 +12,7 @@ mod packages;
 mod project;
 mod rules;
 mod service;
+mod talks;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Code {
@@ -73,6 +74,7 @@ pub fn all() -> impl Iterator<Item = &'static Code> {
         rules::CODES,
         packages::CODES,
         service::CODES,
+        talks::CODES,
     ];
     parts.into_iter().flatten()
 }

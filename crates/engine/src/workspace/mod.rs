@@ -4,6 +4,7 @@
 mod adding;
 mod agent_models;
 mod assistant;
+mod at_work;
 mod board;
 mod bonds;
 mod branch_rules;

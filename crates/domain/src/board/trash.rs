@@ -7,6 +7,8 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use super::archived::Archived;
+use super::binned::Binned;
 use super::find::{QUOTE_CHARS, TITLE_CHARS};
 use super::kin::{Mark, once, whole};
 use super::{Agent, Board, Origin, Talk, shorten, title};
@@ -47,6 +49,8 @@ pub enum Cause {
     /// Nothing in the project comes from the old one after that. Version 1.0.0
     /// does not know this word, so its files say `Copy`, see [`super::beyond`].
     Resent,
+    /// The user put it there, see [`super::binned`].
+    Moved,
 }
 
 /// One file of a conversation.
@@ -91,12 +95,30 @@ pub struct Spared {
     pub changed: BTreeSet<String>,
     /// Whatever happened later may still go on.
     pub active_since: String,
+    /// These stay where they are.
+    pub archived: Archived,
+    /// These the user put into the trash, and they stay there until somebody
+    /// goes on with them.
+    pub binned: Vec<Binned>,
 }
 
 impl Spared {
     fn holds(&self, talk: &Talk) -> bool {
         let is_wanted = |id: &String| self.talks.contains(id) || self.put_back.contains(id);
-        talk.files().any(is_wanted) || talk.updated_at > self.active_since
+        talk.files().any(is_wanted)
+            || talk.updated_at > self.active_since
+            || self.archived.holds(talk)
+    }
+
+    /// `on` is when somebody went on with a copy of all of it.
+    fn is_binned(&self, talk: &Talk, on: Option<&str>) -> bool {
+        let is_it = |one: &Binned| {
+            one.agent == talk.agent
+                && talk.updated_at <= one.at
+                && on.is_none_or(|on| *on <= *one.since)
+                && talk.files().any(|id| one.is(id))
+        };
+        self.binned.iter().any(is_it) && !self.archived.holds(talk)
     }
 }
 
@@ -123,20 +145,26 @@ pub fn sort_out(talks: Vec<Talk>, spared: &Spared) -> (Vec<Talk>, Vec<Trashed>) 
 type Split = ((Vec<Talk>, Vec<Talk>), Vec<Trashed>);
 
 fn split_copies(talks: Vec<Talk>, spared: &Spared) -> Split {
-    let copies = newer_copies(&talks).into_iter();
-    let copies: Vec<Option<String>> = copies.map(|newer| Some(newer?.id.clone())).collect();
+    let copies = newer_copies(&talks).into_iter().zip(&talks);
+    let copies = copies.map(|(newer, talk)| {
+        let newer = newer?;
+        Some((newer.id.clone(), talk.own_part(&newer.course.trail)))
+    });
+    let copies: Vec<Option<(String, Option<String>)>> = copies.collect();
     let (mut apart, mut files, mut trash) = (Vec::new(), Vec::new(), Vec::new());
     for (mut talk, copy) in talks.into_iter().zip(copies) {
-        if copy.is_none() {
+        let Some((newer, on)) = copy else {
             files.push(talk);
-        } else if spared.put_back.contains(&talk.id) {
-            // The user wants to see it, although the newer one says the same.
+            continue;
+        };
+        if spared.put_back.contains(&talk.id) || spared.is_binned(&talk, on.as_deref()) {
+            // The user decided about this one, although the newer one says the same.
             talk.kin.forked_at = Some(talk.updated_at.clone());
             apart.push(talk);
         } else if spared.holds(&talk) {
             files.push(talk);
         } else {
-            trash.push(Trashed::new(talk, Cause::Copy, copy));
+            trash.push(Trashed::new(talk, Cause::Copy, Some(newer)));
         }
     }
     ((apart, files), trash)
@@ -191,6 +219,9 @@ fn lead_to_the_last(trash: &mut [Trashed]) {
 }
 
 fn cause(talk: &Talk, spared: &Spared) -> Option<(Cause, Option<String>)> {
+    if spared.is_binned(talk, None) {
+        return Some((Cause::Moved, None));
+    }
     if spared.holds(talk) {
         return None;
     }
@@ -265,6 +296,7 @@ impl Board {
     pub fn put_talks_back(&mut self, talks: &[String], back: bool) {
         for talk in talks {
             let is_known = self.more.trash.iter().any(|item| item.talk == *talk);
+            let is_known = (back && self.unbin(talk)) || is_known;
             if !back {
                 self.more.put_back.remove(talk);
             } else if is_known {

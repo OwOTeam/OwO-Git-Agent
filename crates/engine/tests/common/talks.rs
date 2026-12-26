@@ -1,6 +1,7 @@
 //! A project with invented conversations of agents.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::Settings;
@@ -92,6 +93,20 @@ pub fn place_of(folder: &Path) -> PathBuf {
     Path::new("claude").join("projects").join(name)
 }
 
+/// Lets a file look as if nobody had touched it for so long.
+pub fn touch(file: &Path, seconds_ago: u64) {
+    let at = SystemTime::now() - Duration::from_secs(seconds_ago);
+    let file = std::fs::File::options().write(true).open(file).unwrap();
+    file.set_modified(at).unwrap();
+}
+
+/// A request and its answer a minute later. Clone it for a copy in another file.
+pub fn turn(at: i64, text: &str) -> Vec<Value> {
+    let mut said = answer(at - 1, &format!("a{at}"), "", Value::Null);
+    said["message"]["content"][0]["text"] = json!(format!("{text}: ready."));
+    vec![user(at, json!(text)), said]
+}
+
 impl Fixture {
     pub fn write(&self, file: &Path, events: &[Value]) {
         let file = self.home.path().join("agents").join(file);
@@ -109,6 +124,15 @@ impl Fixture {
         events[0]["cwd"] = json!(self.repo.path);
         events.insert(0, json!({ "type": "custom-title", "customTitle": title }));
         self.write(&self.place().join(format!("{talk}.jsonl")), &events);
+    }
+
+    /// One that nobody touched for a day.
+    pub fn resting(&self, talk: &str, title: &str, parts: &[Vec<Value>]) -> PathBuf {
+        self.claude(talk, title, &parts.concat());
+        let place = self.home.path().join("agents").join(self.place());
+        let file = place.join(format!("{talk}.jsonl"));
+        touch(&file, 86_400);
+        file
     }
 
     pub fn open(&self, talk: &str, status: &str) {

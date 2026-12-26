@@ -14,6 +14,7 @@ pub fn routes() -> Router<App> {
     Router::new()
         .route("/projects/{id}/board/trash", put(put_back))
         .route("/projects/{id}/board/trash/told", put(told))
+        .route("/projects/{id}/board/trash/move", post(bin))
         .route("/projects/{id}/board/trash/preview", post(preview))
         .route("/projects/{id}/board/trash/delete", post(delete))
 }
@@ -41,7 +42,17 @@ struct Chosen {
     talks: Vec<String>,
 }
 
-/// The user has heard that these are in the trash. It changes nothing else.
+/// No file changes, and `put_back` undoes it.
+async fn bin(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(body): Json<Chosen>,
+) -> Reply<BoardView> {
+    reply(app.workspace.bin_talks(&id, &body.talks).await?)
+}
+
+/// The user has heard that these are in the trash, or back from there. It
+/// changes nothing else.
 async fn told(
     State(app): State<App>,
     Path(id): Path<String>,

@@ -5,7 +5,6 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use owo_git_domain::board::trash::{Cause, Trashed};
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::apart::{Job, Tally, Took, jobs, tally, took};
@@ -17,6 +16,7 @@ use owo_git_domain::work::totals::{Totals, totals};
 use owo_git_domain::work::{Act, Actor, End, What};
 use serde::{Deserialize, Serialize};
 
+use super::at_work::{AtWork, TalksAtWork};
 use super::board::now_seconds;
 use super::places::work_trees;
 use super::trees::Look;
@@ -69,6 +69,8 @@ pub struct ActorView {
     /// Commands in the background and helpers.
     pub beside: Tally,
     pub totals: Totals,
+    /// It is in the archive. In the list of those at work, nobody is.
+    pub archived: bool,
     /// What its hook says. `None` if it is not followed right now.
     pub hook: Option<Followed>,
 }
@@ -87,6 +89,8 @@ pub struct WorkView {
     pub older: usize,
     /// Conversations in the trash. They are never in the list.
     pub trashed: usize,
+    /// Those in the archive, which has a list of its own.
+    pub archived: usize,
 }
 
 /// A file of the project that somebody changed with the tools for it.
@@ -125,39 +129,16 @@ pub struct WorkPage {
     pub total: usize,
 }
 
-/// What the conversations of a while did, and how many others there are.
-pub(super) struct AtWork {
-    pub played: Vec<Played>,
-    pub older: usize,
-    pub trashed: usize,
-}
-
 impl Workspace {
-    pub(super) async fn lately_at_work(&self, id: &str, lately: Lately) -> Result<AtWork> {
-        let since = lately.since();
-        let (talks, trashed) = self.talks_at_work(id, Look::Whole).await?;
-        let known = talks.len();
-        let talks: Vec<Talk> = talks
-            .into_iter()
-            .filter(|talk| since.as_ref().is_none_or(|since| talk.updated_at >= *since))
-            .collect();
-        let older = known - talks.len();
-        Ok(AtWork {
-            played: self
-                .play(id, Look::Whole, self.whole_talks(&talks, &trashed).await?)
-                .await?,
-            older,
-            trashed: trashed.len(),
-        })
-    }
-
     /// Who worked in the project lately.
     pub async fn work(&self, id: &str, lately: Lately) -> Result<WorkView> {
         let found = self.lately_at_work(id, lately).await?;
         let AtWork {
             played,
+            put_away,
             older,
             trashed,
+            archived,
         } = found;
         let bonds = self.bonds(id, &played).await?;
         let followed = self.followed_in(id, &played)?;
@@ -168,11 +149,15 @@ impl Workspace {
             "work read"
         );
         Ok(WorkView {
-            actors: played.iter().map(|one| view(one, &followed)).collect(),
+            actors: played
+                .iter()
+                .map(|one| view(one, &followed, false))
+                .collect(),
             bonds,
-            week: this_week(&played),
+            week: this_week(played.iter().chain(&put_away)),
             older,
             trashed,
+            archived,
         })
     }
 
@@ -190,7 +175,11 @@ impl Workspace {
         // Helpers are named after their conversation.
         let wanted = actor.split(':').next().unwrap_or(actor);
         let recent = Lately::Week.since().unwrap_or_default();
-        let (talks, trash) = self.talks_at_work(id, Look::Whole).await?;
+        let TalksAtWork {
+            talks,
+            trash,
+            archive,
+        } = self.talks_at_work(id, Look::Whole).await?;
         let is_wanted = |talk: &Talk| talk.agent == agent && talk.id == wanted;
         let talks: Vec<Talk> = talks
             .into_iter()
@@ -209,7 +198,7 @@ impl Workspace {
         let record = |id: &str| talks.iter().find(|one| one.agent == agent && one.id == id);
         let last = record(&played.actor.id);
         let first = played.before.iter().find_map(|id| record(id)).or(last);
-        let shown = view(&played, &followed);
+        let shown = view(&played, &followed, archive.holds(&played));
         let files = changed(&played, &PathBuf::from(self.project(id)?.path));
         let mut jobs = jobs(&played.acts);
         let took = took(&jobs);
@@ -241,31 +230,6 @@ impl Workspace {
             acts,
             total,
         })
-    }
-
-    /// The files of the conversations that came to something, and the other
-    /// conversations.
-    pub(super) async fn talks_at_work(
-        &self,
-        id: &str,
-        look: Look,
-    ) -> Result<(Vec<Talk>, Vec<Trashed>)> {
-        let mut board = self.load_board(id)?;
-        let mut talks = self.talks(id, look, &mut board.above).await?;
-        let mut trash = self.sort_out(id, talks.clone(), &board)?.1;
-        // What was sent again in other words was work all the same.
-        trash.retain(|item| item.cause != Cause::Resent);
-        let gone: BTreeSet<&String> = trash
-            .iter()
-            .flat_map(|item| item.files.iter().map(|file| &file.talk))
-            .collect();
-        // A command alone says nothing about the project.
-        talks.retain(|talk| !gone.contains(&talk.id) && !talk.requests.is_empty());
-        // A conversation that was moved has two files. The newer one counts.
-        talks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-        let mut known = BTreeSet::new();
-        talks.retain(|talk| known.insert(talk.id.clone()));
-        Ok((talks, trash))
     }
 
     pub(super) async fn records(&self, talks: &[Talk]) -> Result<Vec<Record>> {
@@ -313,9 +277,9 @@ impl Workspace {
     }
 }
 
-fn this_week(played: &[Played]) -> Vec<Took> {
+fn this_week<'a>(played: impl Iterator<Item = &'a Played>) -> Vec<Took> {
     let since = Lately::Week.since().unwrap_or_default();
-    let mut jobs = jobs(played.iter().flat_map(|one| &one.acts));
+    let mut jobs = jobs(played.flat_map(|one| &one.acts));
     jobs.retain(|job| job.from >= since);
     took(&jobs)
 }
@@ -368,7 +332,7 @@ fn changed(played: &Played, project: &Path) -> Vec<ChangedPath> {
     files.into_iter().collect()
 }
 
-fn view(played: &Played, followed: &[(Agent, String, Followed)]) -> ActorView {
+fn view(played: &Played, followed: &[(Agent, String, Followed)], archived: bool) -> ActorView {
     let actor = &played.actor;
     let going = actor.presence.is_going(&actor.active_at, now_seconds());
     let running = played.acts.iter().rev().find_map(|act| match &act.what {
@@ -383,6 +347,7 @@ fn view(played: &Played, followed: &[(Agent, String, Followed)]) -> ActorView {
         totals: totals(actor.agent, &played.acts, &played.endings),
         actor: actor.clone(),
         before: played.before.clone(),
+        archived,
         hook: followed
             .iter()
             .find(|(agent, id, _)| *agent == actor.agent && *id == actor.id)

@@ -4,13 +4,14 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use owo_git_domain::board::Agent;
+use owo_git_domain::board::archived::ArchivedTalk;
 use owo_git_domain::board::claim::Known;
 use owo_git_engine::error::EngineError;
 use owo_git_engine::talks::Source;
 use owo_git_engine::workspace::{Mention, TalkPage};
 use serde::Deserialize;
 
-use super::{App, DONE, Done, Reply, reply};
+use super::{App, DONE, Done, Json, Reply, reply};
 
 const PAGE: usize = 40;
 const MAX_PAGE: usize = 200;
@@ -22,6 +23,7 @@ pub fn routes() -> Router<App> {
         .route("/talk-sources", get(sources))
         .route("/projects/{id}/board/mentions", get(search))
         .route("/projects/{id}/board/talks", get(list))
+        .route("/projects/{id}/board/archive", get(archive).put(put_away))
         .route("/projects/{id}/board/talks/{agent}/{talk}", get(read))
         .route("/projects/{id}/board/talks/{agent}/{talk}/open", post(open))
 }
@@ -40,6 +42,28 @@ async fn sources(State(app): State<App>) -> Reply<Vec<Source>> {
 
 async fn list(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Known>> {
     reply(app.workspace.known_talks(&id)?)
+}
+
+async fn archive(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<ArchivedTalk>> {
+    reply(app.workspace.archive(&id).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PutAway {
+    talks: Vec<String>,
+    /// Without it, they are taken out.
+    archived: bool,
+}
+
+/// Only this program notes it, never the agents or the desktop app.
+async fn put_away(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(body): Json<PutAway>,
+) -> Reply<Vec<ArchivedTalk>> {
+    let archive = app.workspace.archive_talks(&id, &body.talks, body.archived);
+    reply(archive.await?)
 }
 
 #[derive(Deserialize)]

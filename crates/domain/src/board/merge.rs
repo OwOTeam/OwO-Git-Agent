@@ -166,10 +166,10 @@ impl Board {
         self.cards.iter().find(|card| card.id == id)
     }
 
-    /// Whether a card of a model stands for this one.
+    /// Whether a card of a model stands for this one, or it is in the trash.
     pub fn is_covered(&self, card: &Card) -> bool {
         let target = card.merged_into.as_deref();
-        target.is_some_and(|target| self.card(target).is_some())
+        target.is_some_and(|target| self.card(target).is_some()) || self.is_binned(card)
     }
 
     /// Takes over the result of a scan. Without `talks`, no conversations were
@@ -184,12 +184,14 @@ impl Board {
         self.more.rules = RULES;
         let open = self.gather(findings.open);
         let found = |card: &Card| open.iter().any(|finding| finding.id == card.id);
+        let kept = self.kept_cards();
+        let stays = |card: &Card| talks.is_none() || kept.contains(&card.id);
         // Untouched cards without a finding are out of date.
         self.cards.retain(|card| match card.origin {
             Origin::Manual | Origin::Model => true,
             // What is no longer in the file is gone, wherever it was put.
             Origin::File => found(card),
-            Origin::Talk | Origin::Leftover => talks.is_none() || card.is_kept() || found(card),
+            Origin::Talk | Origin::Leftover => stays(card) || found(card),
         });
         for card in &mut self.cards {
             if card.stage.is_open() && findings.settled.contains(&card.id) {

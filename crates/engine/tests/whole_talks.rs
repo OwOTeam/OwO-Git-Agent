@@ -6,10 +6,9 @@ mod common;
 #[path = "whole_talks/version_1_0_0.rs"]
 mod version_1_0_0;
 
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::path::Path;
 
-use common::talks::{Fixture, answer, fixture, user};
+use common::talks::{Fixture, answer, fixture, touch, turn, user};
 use owo_git_domain::board::Stage;
 use owo_git_domain::board::lookup::Shown;
 use owo_git_domain::board::trash::Cause;
@@ -18,13 +17,6 @@ use owo_git_engine::talks::{Refusal, Removal};
 use owo_git_engine::workspace::{BoardView, SeenTalk};
 use serde_json::{Value, json};
 use version_1_0_0 as old;
-
-/// A request and its answer a minute later. Clone it for a copy in another file.
-fn turn(at: i64, text: &str) -> Vec<Value> {
-    let mut said = answer(at - 1, &format!("a{at}"), "", Value::Null);
-    said["message"]["content"][0]["text"] = json!(format!("{text}: ready."));
-    vec![user(at, json!(text)), said]
-}
 
 /// What Claude Code puts in front when it goes on with less to remember.
 fn summary(at: i64) -> Vec<Value> {
@@ -48,15 +40,6 @@ impl Fixture {
         said.map(|said| (said.text, said.new_file)).collect()
     }
 
-    /// One that nobody touched for a day.
-    fn resting(&self, talk: &str, title: &str, parts: &[Vec<Value>]) -> PathBuf {
-        self.claude(talk, title, &parts.concat());
-        let place = self.home.path().join("agents").join(self.place());
-        let file = place.join(format!("{talk}.jsonl"));
-        touch(&file, 86_400);
-        file
-    }
-
     async fn plan(&self, talk: &str) -> Vec<Removal> {
         let talks = [talk.to_owned()];
         let plan = self.workspace.plan_removal(&self.id, &talks);
@@ -73,12 +56,6 @@ impl Fixture {
         let done = self.workspace.remove_talks(&self.id, &seen);
         done.await.unwrap().talks
     }
-}
-
-fn touch(file: &Path, seconds_ago: u64) {
-    let at = SystemTime::now() - Duration::from_secs(seconds_ago);
-    let file = std::fs::File::options().write(true).open(file).unwrap();
-    file.set_modified(at).unwrap();
 }
 
 /// The cards of conversations by title, with the conversation they lead to.

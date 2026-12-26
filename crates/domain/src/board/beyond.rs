@@ -6,12 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use super::binned::Binned;
 use super::more::is_default;
 use super::trash::{Cause, Piece, Trashed};
 use super::{Board, Card, Origin, Source, Talk};
 
-/// Unlike in the other files, something unknown is no error here: a scan finds
-/// nearly all of it again, and so the next version needs no fourth file.
+/// Unlike in the other files, something unknown is no error here, and so the next
+/// version needs no fourth file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Beyond {
@@ -25,6 +26,17 @@ pub struct Beyond {
     /// Conversations in the trash that the user has heard of.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub told: BTreeSet<String>,
+    /// What the user put into the trash, the latest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub binned: Vec<Binned>,
+    /// Those that came back because somebody went on with them, until the user
+    /// has heard of it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub returned: Vec<Source>,
+    /// What the user said about the archive, by the id of the conversation. For
+    /// all others, the desktop app decides.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub archive: BTreeMap<String, bool>,
     /// More about those in the trash. Only filled in the file.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub trash: BTreeMap<String, InTrash>,
@@ -45,6 +57,8 @@ impl Cause {
     pub(super) fn known(self) -> Cause {
         match self {
             Cause::Resent => Cause::Copy,
+            // It never gets there: these are not in the second file at all.
+            Cause::Moved => Cause::Unanswered,
             other => other,
         }
     }
@@ -96,6 +110,9 @@ impl Board {
 
     /// Takes over the trash of a scan.
     pub fn throw_away(&mut self, trash: Vec<Trashed>) {
+        let by_user = |item: &Trashed| item.cause == Cause::Moved;
+        let (binned, trash) = trash.into_iter().partition::<Vec<_>, _>(by_user);
+        self.know_binned(&binned);
         let more = &mut self.more;
         more.trash = trash;
         let is_there = |id: &String| more.trash.iter().any(|item| item.talk == *id);
@@ -110,8 +127,18 @@ impl Board {
         trash.filter(|item| !self.beyond.told.contains(&item.talk))
     }
 
-    /// The user has seen that these are in the trash.
+    /// The whole trash: what the user put there, and what the rules did.
+    pub fn whole_trash(&self) -> impl Iterator<Item = Trashed> {
+        let binned = self.beyond.binned.iter().filter(|one| !one.missing);
+        let rules = self.more.trash.iter().cloned();
+        binned.map(Binned::shown).chain(rules)
+    }
+
+    /// The user has seen that these are in the trash, or came back from there.
     pub fn tell(&mut self, talks: &[String]) {
+        self.beyond
+            .returned
+            .retain(|one| !talks.contains(&one.talk));
         let trash = self.more.trash.iter().map(|item| &item.talk);
         let seen = trash.filter(|talk| talks.contains(talk)).cloned();
         self.beyond.told.extend(seen);

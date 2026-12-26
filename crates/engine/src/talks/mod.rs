@@ -5,6 +5,7 @@
 //! megabytes, nearly all of it output of tools, so the readers skip what the
 //! board does not need and remember every file until it changes.
 
+mod app;
 mod begun;
 mod claude;
 mod codex;
@@ -53,6 +54,9 @@ pub struct Source {
     pub folder: Option<String>,
     /// The folder exists, so the agent was used here.
     pub found: bool,
+    /// Where the desktop app would note what is in its archive. That is read,
+    /// too, so the user has to know it.
+    pub app: Option<String>,
     pub talks: usize,
 }
 
@@ -123,6 +127,8 @@ pub struct Library {
     logs: Arc<log::Logs>,
     /// How far the board has read which file.
     read: Arc<Read>,
+    /// The files of the desktop app.
+    app: Arc<app::Seen>,
 }
 
 /// The folder of a conversation, and what the board shows of it.
@@ -142,6 +148,7 @@ impl Library {
             begun: Mutex::default(),
             logs: Arc::default(),
             read: Arc::default(),
+            app: Arc::default(),
         }
     }
 
@@ -213,7 +220,11 @@ impl Library {
     pub async fn sources(&self) -> Result<Vec<Source>> {
         let places = self.places.clone();
         blocking(move || {
+            let app = places
+                .app
+                .map(|folder| folder.join(app::FOLDER).display().to_string());
             let source = |agent, folder: Option<PathBuf>, talks: usize| Source {
+                app: app.clone().filter(|_| agent == Agent::Claude),
                 agent,
                 found: folder.as_ref().is_some_and(|folder| folder.is_dir()),
                 folder: folder.map(|folder| folder.display().to_string()),

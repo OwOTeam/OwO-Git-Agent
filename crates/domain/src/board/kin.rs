@@ -85,7 +85,7 @@ impl Talk {
     }
 
     /// When the next file begins to say something new.
-    fn own_part(&self, next: &[Mark]) -> Option<String> {
+    pub(super) fn own_part(&self, next: &[Mark]) -> Option<String> {
         let copied = self.course.trail.iter().map(|mark| &mark.id[..]);
         let copied: HashSet<&str> = copied.collect();
         let own = next.iter().filter(|mark| !copied.contains(&mark.id[..]));

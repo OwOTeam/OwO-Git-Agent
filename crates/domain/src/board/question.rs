@@ -68,8 +68,10 @@ pub fn question(
     );
     let mut user = String::new();
     let mut cards = Vec::new();
+    // Nobody wants to hear of what they put into the trash.
+    let on_board = board.cards.iter().filter(|card| !board.is_binned(card));
     user.push_str("<cards>\n");
-    for card in board.cards.iter().filter(|card| is_free(card)) {
+    for card in on_board.clone().filter(|card| is_free(card)) {
         // Half of the room belongs to the conversations.
         if user.chars().count() > max_chars / 2 {
             break;
@@ -91,10 +93,8 @@ pub fn question(
     }
     user.push_str("</cards>\n");
     // Files of the project are not part of what the user agreed to send.
-    let kept = board
-        .cards
-        .iter()
-        .filter(|card| card.is_kept() && !is_away(card) && card.origin != Origin::File);
+    let kept =
+        on_board.filter(|card| card.is_kept() && !is_away(card) && card.origin != Origin::File);
     let kept: Vec<&Card> = kept.collect();
     if !kept.is_empty() {
         user.push_str("<cards_of_the_developer>\nThese stay as they are. Do not repeat them.\n");

@@ -15,7 +15,8 @@ impl Workspace {
     /// Everybody of a week.
     pub(in crate::workspace) async fn at_desks(&self, id: &str, look: Look) -> Result<Vec<Played>> {
         let since = Lately::Week.since().unwrap_or_default();
-        let (mut talks, trash) = self.talks_at_work(id, look).await?;
+        let found = self.talks_at_work(id, look).await?;
+        let (mut talks, trash) = (found.talks, found.trash);
         talks.retain(|talk| talk.updated_at >= since);
         let records = self.whole_talks(&talks, &trash).await?;
         self.play(id, look, records).await

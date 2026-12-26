@@ -133,7 +133,7 @@ impl Board {
         };
         let at = at + usize::from(matches!(beside, Beside::After(_)));
         order.insert(at, card.to_owned());
-        self.more.mine = order;
+        self.more.mine = self.with_binned(order);
         self.more.order = Rule::Mine;
         true
     }
@@ -162,7 +162,7 @@ impl Board {
                     known.push(id);
                 }
             }
-            self.more.mine = known;
+            self.more.mine = self.with_binned(known);
         }
     }
 }

@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use owo_git_domain::board::Agent;
+use owo_git_domain::board::{Agent, Talk};
 use serde::Serialize;
 
 use super::opened::Opened;
@@ -86,6 +86,17 @@ impl Library {
     pub fn bytes(&self, agent: Agent, talk: &str) -> u64 {
         let files = self.files_of(agent, talk);
         files.iter().map(|known| known.entry.size).sum()
+    }
+
+    /// Whether somebody may be at work in a conversation that was found before.
+    pub async fn may_go_on(&self, talk: &Talk) -> Result<bool> {
+        let ids: Vec<String> = talk.files().cloned().collect();
+        let files = ids.iter().flat_map(|id| self.files_of(talk.agent, id));
+        let files: Vec<Entry> = files.map(|known| known.entry).collect();
+        let Some(root) = self.places.of(talk.agent) else {
+            return Ok(true);
+        };
+        blocking(move || is_going(&root, &files, &ids, SystemTime::now())).await
     }
 
     /// What deleting these conversations of a project would do. Changes nothing.
@@ -174,16 +185,18 @@ impl Library {
 }
 
 fn check(places: &Places, removal: &Removal, now: SystemTime) -> Option<Refusal> {
-    let root = match removal.agent? {
-        Agent::Claude => places.claude.as_deref(),
-        Agent::Codex => places.codex.as_deref(),
-    };
-    let Some(root) = root.filter(|_| !removal.files.is_empty()) else {
+    let root = places.of(removal.agent?);
+    let Some(root) = &root.filter(|_| !removal.files.is_empty()) else {
         return Some(Refusal::Failed);
     };
     if !removal.files.iter().all(|file| is_inside(root, &file.path)) {
         return Some(Refusal::Failed);
     }
+    is_going(root, &removal.files, &removal.ids, now).then_some(Refusal::Running)
+}
+
+/// Whether one of the files is open, or was written a moment ago.
+fn is_going(root: &Path, files: &[Entry], ids: &[String], now: SystemTime) -> bool {
     let limit = Duration::from_secs(STILL_GOING);
     let is_recent = |file: &Entry| {
         // A time in the future or none at all is no reason to delete.
@@ -191,9 +204,7 @@ fn check(places: &Places, removal: &Removal, now: SystemTime) -> Option<Refusal>
         age.is_none_or(|age| age < limit)
     };
     let opened = Opened::read(root);
-    let mut ids = removal.ids.iter();
-    let going = removal.files.iter().any(is_recent) || ids.any(|id| opened.state(id).is_some());
-    going.then_some(Refusal::Running)
+    files.iter().any(is_recent) || ids.iter().any(|id| opened.state(id).is_some())
 }
 
 /// An ordinary file in the folder of the agent, and no link to somewhere else.

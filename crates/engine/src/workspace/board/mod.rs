@@ -7,20 +7,20 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use owo_git_domain::board::archived::Archived;
 use owo_git_domain::board::find::{Context, find};
 use owo_git_domain::board::lookup::{Hit, Shown, lookup};
 use owo_git_domain::board::numbering::Moved;
 use owo_git_domain::board::order::Rule;
 use owo_git_domain::board::question::question;
 use owo_git_domain::board::summary::SummaryReply;
-use owo_git_domain::board::{Board, Card, Listed, Overview};
+use owo_git_domain::board::{Board, Card, Listed, Overview, Source};
 use owo_git_domain::diff::fingerprint;
 use owo_git_domain::model::Language;
 use owo_git_domain::redact::Masked;
 use owo_git_domain::time::{rfc3339, rfc3339_exact};
 use owo_git_domain::usage::Feature;
 use serde::Serialize;
-use serde_json::{Value, json};
 
 use super::locks::Named;
 use super::papers::{branches, read_papers};
@@ -32,17 +32,21 @@ use crate::git::LogQuery;
 use crate::store::Home;
 use crate::talks::Library;
 
+mod archive;
 mod away;
 mod claims;
 mod files;
 mod names;
+mod schema;
 mod trash;
 
+pub(super) use archive::Sorted;
 pub use away::AwayView;
 use away::away_view;
 pub use claims::ClaimWish;
 use files::{read_board, write_board};
 pub use names::NamingCost;
+use schema::schema;
 pub use trash::{RemovedTalks, SeenTalk, TrashNews, TrashedView};
 
 /// Open work without news for this long is resting.
@@ -96,6 +100,9 @@ pub struct BoardView {
     pub trash: Vec<TrashedView>,
     /// Those that came there since the user was told.
     pub trash_news: TrashNews,
+    /// Those that the user had put there, and that are back because somebody
+    /// went on with them. Empty once the user has heard of it.
+    pub returned: Vec<Source>,
     /// Tasks in files of other branches, by branch and file.
     pub away: Vec<AwayView>,
     /// Grows when cards get other ids. Whoever names a card says which number
@@ -139,8 +146,9 @@ impl BoardView {
             talks: board.talks,
             overview: board.overview.clone(),
             files: board.shelf.clone(),
-            trash: board.more.trash.iter().map(TrashedView::from).collect(),
+            trash: board.whole_trash().map(TrashedView::from).collect(),
             trash_news: TrashNews::of(board),
+            returned: board.beyond.returned.clone(),
             away: away_view(&board.more.away),
             numbering: board.more.numbering.number,
             moved: board.more.numbering.moved.clone(),
@@ -179,9 +187,17 @@ impl Workspace {
         // Until somebody agrees or refuses, conversations stay out of it.
         let settings = self.settings();
         let decided = settings.read_claude.is_some() || settings.read_codex.is_some();
-        let (talks, trash) = match decided {
+        let Sorted {
+            talks,
+            trash,
+            archived,
+        } = match decided {
             true => self.sorted_talks(id, Look::Whole, &mut board).await?,
-            false => (Vec::new(), board.more.trash.clone()),
+            false => Sorted {
+                talks: Vec::new(),
+                trash: board.whole_trash().collect(),
+                archived: Archived::default(),
+            },
         };
         let folder = board.above;
         let query = LogQuery {
@@ -227,6 +243,7 @@ impl Workspace {
             board.shelf = shelf;
             board.throw_away(trash);
             if decided {
+                board.take_out_used(&talks, |talk| archived.holds(talk));
                 board.join_talks(&findings.open, &talks);
                 board.know(&talks);
             }
@@ -241,7 +258,7 @@ impl Workspace {
     /// Earlier cards and requests that resemble `text`.
     pub async fn look_up(&self, id: &str, text: &str) -> Result<Vec<Hit>> {
         let mut board = self.load_board(id)?;
-        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.0;
+        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.talks;
         Ok(lookup(text, &board, &talks))
     }
 
@@ -257,7 +274,7 @@ impl Workspace {
         let model = self.model_for(&repo).await?;
         self.scan_board(id, None, None).await?;
         let mut board = self.load_board(id)?;
-        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.0;
+        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.talks;
         let mut asked = question(language, &repo.name, &talks, &board, SUMMARY_CHARS);
         if asked.talks.is_empty() {
             return Err(EngineError::code("no_conversations"));
@@ -349,43 +366,4 @@ pub(super) fn now_exactly() -> String {
 /// An id for something that begins now.
 pub(super) fn fingerprint_now(text: &str) -> String {
     fingerprint(format!("{} {text}", now_nanos()).as_bytes())
-}
-
-fn schema() -> Value {
-    let numbers = json!({ "type": "array", "items": { "type": "integer" } });
-    json!({
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["overview", "cards", "order"],
-        "properties": {
-            "overview": { "type": "string" },
-            "order": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["card", "reason"],
-                    "properties": {
-                        "card": { "type": "string" },
-                        "reason": { "type": "string" }
-                    }
-                }
-            },
-            "cards": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["title", "note", "stage", "conversations", "replaces"],
-                    "properties": {
-                        "title": { "type": "string" },
-                        "note": { "type": "string" },
-                        "stage": { "type": "string", "enum": ["idea", "planned", "doing", "done"] },
-                        "conversations": numbers,
-                        "replaces": numbers
-                    }
-                }
-            }
-        }
-    })
 }

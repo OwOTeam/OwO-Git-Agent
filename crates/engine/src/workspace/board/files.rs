@@ -42,7 +42,7 @@ pub(super) fn read_board(file: &Path) -> Result<Saved> {
 /// The second file comes before the first one, and keeps what it said before. If
 /// the program is stopped in between, both files say what they said before the
 /// change. The third one needs none of that: each of its entries names what it
-/// belongs to, and the next scan writes them again.
+/// belongs to.
 pub(super) fn write_board(file: &Path, before: &Saved, board: &Board) -> Result<()> {
     let (first, mut rest) = board.split();
     let mut old = before.board.split().1;

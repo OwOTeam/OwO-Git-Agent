@@ -110,7 +110,7 @@ impl Workspace {
             return Err(EngineError::new("bad_request", "cards"));
         }
         let mut board = self.load_board(id)?;
-        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.0;
+        let talks = self.sorted_talks(id, Look::Whole, &mut board).await?.talks;
         let mut asked = naming(language, project, &talks, &board, cards);
         if asked.cards.is_empty() {
             return Err(EngineError::new("bad_request", "cards"));
