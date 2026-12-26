@@ -113,11 +113,12 @@ for (const look of LOOKS) {
     await check(page, `${ui}-${prefix}-h-terminal`);
   });
 
-  test(`guide, board and conversation look right: ${title}`, async ({ page, world, ui }) => {
+  // What plays in the guide is looked at in `film.spec`.
+  test(`the guide and its tour look right: ${title}`, async ({ page, world, ui }) => {
     await start(page, world, look, { guide_done: false });
     await expect(window(page)).toBeVisible();
     await check(page, `${ui}-${prefix}-i-welcome`);
-    await throughFilm(page, (part) => check(page, `${ui}-${prefix}-i-${part}`));
+    await throughFilm(page);
     const next = page.locator('.guide-place ~ button').last();
     await check(page, `${ui}-${prefix}-j-projects`);
     await next.click();
@@ -145,7 +146,10 @@ for (const look of LOOKS) {
     }
     await next.click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
+  });
 
+  test(`board and conversation look right: ${title}`, async ({ page, world, ui }) => {
+    await start(page, world, look);
     await view(page, 'board');
     const card = page.locator('.board').getByRole('button', { name: /^Single sign-on/ });
     await expect(card).toBeVisible();

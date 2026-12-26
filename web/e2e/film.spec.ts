@@ -8,6 +8,12 @@ const film = (page: Page) => page.getByRole('dialog', { name: 'Introduction', ex
 const scene = (page: Page) => page.locator('.film-scene');
 const main = (page: Page) => page.locator('.film-buttons [data-focus] button');
 
+/** How far a step is when it has come to its end, by chapter. */
+const endOf = (chapter: string, step: number) => {
+  const { steps } = [...BASIC, ...EXTRA].find(({ id }) => id === chapter)!;
+  return `${step} ${steps[step]!.length - 1}`;
+};
+
 function small(world: World) {
   const repo = world.repo('shop');
   repo.write('a.txt', '1\n');
@@ -86,6 +92,17 @@ for (const { language, scheme, width } of LOOKS) {
   });
 }
 
+test('in a narrow window the whole name is seen', async ({ page, world, ui }) => {
+  await page.setViewportSize({ width: 600, height: 860 });
+  await firstStart(page, world, { language: 'de', motion: 'off' });
+  await page.locator('.film-choose button').first().click();
+  await expect(scene(page)).toBeVisible();
+  const name = page.locator('.film-head strong');
+  await expect(name).toHaveText('OwO! Git Agent (Community)');
+  expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  await check(page, `${ui}-film-de-600`);
+});
+
 test('with text twice as large nothing is cut off', async ({ page, world, ui }) => {
   await firstStart(page, world, { language: 'de', motion: 'off' });
   await page.evaluate(() => {
@@ -99,7 +116,7 @@ test('with text twice as large nothing is cut off', async ({ page, world, ui }) 
   await check(page, `${ui}-film-large-commit-1`);
   expect(await cutOff(page)).toEqual([]);
   await main(page).click();
-  await expect(scene(page)).toHaveAttribute('data-beat', '1 8');
+  await expect(scene(page)).toHaveAttribute('data-beat', endOf('commit', 1));
   await checkPlaces(page, `${ui}-film-large-commit-2`);
   expect(await cutOff(page)).toEqual([]);
 });
@@ -253,7 +270,7 @@ test('without motion it goes from picture to picture', async ({ page, world }) =
   await expect(main(page)).toHaveText('Next');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(0);
   await expect(page.locator('.film-pointer')).toHaveCount(0);
-  await expect(scene(page)).toHaveAttribute('data-beat', '0 2');
+  await expect(scene(page)).toHaveAttribute('data-beat', endOf('projects', 0));
 });
 
 test('the settings have every chapter, and one goes back there', async ({ page, world, ui }) => {
@@ -291,7 +308,7 @@ test('without motion, nothing in a finished picture keeps turning', async ({ pag
   await page.keyboard.press('Control+,');
   await page.getByRole('button', { name: 'Watch only “Tasks for agents”' }).click();
   // The agent is at work in this picture.
-  await expect(scene(page)).toHaveAttribute('data-beat', '0 3');
+  await expect(scene(page)).toHaveAttribute('data-beat', endOf('tasks', 0));
   const turning = () =>
     scene(page).evaluate(
       (picture) =>
