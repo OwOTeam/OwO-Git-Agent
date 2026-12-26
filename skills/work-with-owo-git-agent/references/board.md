@@ -39,12 +39,13 @@ In the project folder or in `docs/`. Every box at the outermost level is a card.
 
 - The bold part is the title, 60 characters at most. The rest of the line is the note, up to 400.
 - Boxes one level deeper are the steps: 40 at most, 160 characters each.
-- Without a mark, an open box is planned and a ticked one is done.
+- Without a mark, an open box is planned and a ticked one is done. A tick ends `[WIP]` and `[review]`, too. Only
+  `- [x] [archived]` is in the archive and `- [x] [deprecated]` was given up.
 - Boxes that were ticked before the board first read the file share one card, if there are at least two. What gets
   ticked later keeps a card of its own.
 - More than 150 cards in one file: the file becomes a single card. Move what is finished to the change log before that.
-- A changed text is a new card, and the place the user gave the old one is lost. So do not polish the words of
-  entries without a reason.
+- Another mark, or a tick, leaves the card what it is, with all that the user added to it. A changed text is a new
+  card, and all of that is lost. So do not polish the words of entries without a reason.
 
 ## Plans: `PLAN.md`, `ROADMAP.md`, `docs/plans/*.md`
 
