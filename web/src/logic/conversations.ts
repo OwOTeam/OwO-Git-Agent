@@ -10,6 +10,7 @@ import type { BoardState } from './board';
 import { tiesOf } from './bonds';
 import { talkName } from './cardWords';
 import { showsDesks, useOpenDesks, wantsDesks } from './openDesks';
+import { useTalkArchive } from './talkArchive';
 
 /** A new look at who is at work. Only files that changed are read again. */
 const FRESH = 10_000;
@@ -94,12 +95,22 @@ export function useConversations(project: Project, state: BoardState) {
   const last = useRef<WorkView | undefined>(undefined);
   if (found.data) last.current = found.data;
   const view = found.data ?? last.current;
+  const archive = useTalkArchive(project, found.reload);
+  // What was put into the trash or back, also from the board or by an undo.
+  const trash = state.board?.trash.map((item) => item.talk).join() ?? '';
+  const known = useRef(trash);
+  useEffect(() => {
+    if (known.current === trash) return;
+    known.current = trash;
+    void found.reload();
+  }, [trash]);
   const actors = view?.actors ?? [];
   const bonds = view?.bonds ?? [];
   const cards = state.board?.cards ?? [];
   return {
     found,
     view,
+    archive,
     actors,
     groups: byAgent(actors),
     all,

@@ -8,13 +8,21 @@ import { useAction, useShell } from './shell';
 
 const NONE: Trashed[] = [];
 const NO_NEWS: Board['trash_news'] = { talks: [], bytes: 0 };
+const NOBODY: CardSource[] = [];
 
 /** What a conversation in the trash is called: many never got a title. */
 export const trashedName = (item: Trashed) => item.title || item.opening;
 
+/** What the user put into the trash, and what the rules did. A group without anything is left out. */
+export const trashGroups = (items: Trashed[]) =>
+  (['user', 'rules'] as const)
+    .map((by) => ({ by, items: items.filter((item) => (item.cause === 'moved') === (by === 'user')) }))
+    .filter((group) => group.items.length);
+
 /**
- * Conversations that came to nothing. The program only keeps them off the
- * board. Their files go if the user asks for it, after a list of what goes.
+ * Conversations that came to nothing, or that the user does not want any more.
+ * The program only keeps them off the board. Their files go if the user asks
+ * for it, after a list of what goes.
  */
 export function useBoardTrash(
   { base, board, change, undo }: Changes,
@@ -41,18 +49,38 @@ export function useBoardTrash(
   }, [all, words, conditions]);
 
   const put = (talks: string[], back: boolean) => api.put<Board>(`${base}/trash`, { talks, back });
+  const move = (talks: string[]) => api.post<Board>(`${base}/trash/move`, { talks });
+  /** Off the board and out of the list. The files stay, and it comes back as it was. */
+  const bin = async (talks: string[], title: string) => {
+    if (!(await change('trash', () => move(talks)))) return false;
+    notify({
+      tone: 'ok',
+      title: t('board.trash_moved', { title }),
+      detail: t('board.trash_moved_text'),
+      action: undo(() => put(talks, true)),
+    });
+    return true;
+  };
+  /** Each one goes back to its own group. */
+  const again = async (talks: string[], moved: string[]) => {
+    const others = talks.filter((talk) => !moved.includes(talk));
+    const after = others.length ? await put(others, false) : null;
+    return moved.length ? move(moved) : after!;
+  };
   const putBack = async (talks: string[]) => {
+    const moved = all.filter((item) => item.cause === 'moved' && talks.includes(item.talk)).map((item) => item.talk);
     if (!(await change('trash', () => put(talks, true)))) return;
     notify({
       tone: 'ok',
       title: t('board.trash_put', { count: talks.length }),
-      action: undo(() => put(talks, false)),
+      action: undo(() => again(talks, moved)),
     });
   };
 
   const news = board?.trash_news ?? NO_NEWS;
-  /** The user has heard of the new ones, so the line above the board goes. */
-  const told = () => change('told', () => api.put<Board>(`${base}/trash/told`, { talks: news.talks }));
+  const returned = board?.returned ?? NOBODY;
+  /** The user has heard of these, so the line above the board goes. */
+  const told = (talks: string[]) => change('told', () => api.put<Board>(`${base}/trash/told`, { talks }));
 
   const nameOf = (id: string) => {
     const item = all.find((one) => one.talk === id);
@@ -135,9 +163,13 @@ export function useBoardTrash(
     news,
     look: () => {
       show(news.talks);
-      void told();
+      void told(news.talks);
     },
-    leave: () => void told(),
+    leave: () => void told(news.talks),
+    /** Those of the user that are back, because somebody went on with them. */
+    returned,
+    seen: () => void told(returned.map(({ talk }) => talk)),
+    bin,
     /** What the window shows, or `null`. */
     items: shown && shownItems,
     open: show,

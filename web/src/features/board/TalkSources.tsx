@@ -49,6 +49,7 @@ function Where({ source }: { source: NonNullable<State['sources']['data']>[numbe
         {source.found ? t('sources.count', { count: source.talks }) : t('sources.missing')}
       </span>
       {source.found && <span className={`${names.muted} break-anywhere`}>{source.folder}</span>}
+      {source.found && source.app && <span className={`${names.muted} break-anywhere`}>{t('sources.app', { folder: source.app })}</span>}
     </span>
   );
 }

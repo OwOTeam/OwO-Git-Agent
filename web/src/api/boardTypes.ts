@@ -131,6 +131,8 @@ export interface Board {
   trash: Trashed[];
   /** Those that came there since the user was told, and the size of their files. */
   trash_news: { talks: string[]; bytes: number };
+  /** Those that the user had put there, and that somebody went on with. Empty once the user has heard of it. */
+  returned: CardSource[];
   /** Cards of lines that are only on other branches. They are not on the board now. */
   away: { branch: string; path: string; count: number }[];
   /** Grows when cards get other ids, and only then. */
@@ -184,14 +186,14 @@ export interface WrittenTasks {
 /** Who can read what is pushed. */
 export type Readers = 'local' | 'private' | 'unknown' | 'public';
 
-/** A conversation that has no card: nobody answered it, or a newer one took its place. */
+/** A conversation that has no card: nobody answered it, a newer one took its place, or the user put it there (`moved`). */
 export interface Trashed {
   agent: Agent;
   talk: string;
   title: string;
   /** How it begins. */
   opening: string;
-  cause: 'limit' | 'login' | 'failed' | 'interrupted' | 'command' | 'unanswered' | 'copy' | 'resent';
+  cause: 'limit' | 'login' | 'failed' | 'interrupted' | 'command' | 'unanswered' | 'copy' | 'resent' | 'moved';
   /** Id of the conversation that took its place. */
   newer?: string;
   at: string;
@@ -199,6 +201,17 @@ export interface Trashed {
   bytes: number;
   /** The oldest first. `talk` is the id of the newest. */
   files: { talk: string; bytes: number }[];
+}
+
+/** A conversation that is put away for good: in the desktop app of Claude, or by the user here. */
+export interface ArchivedTalk {
+  agent: Agent;
+  talk: string;
+  title: string;
+  /** How it begins. */
+  opening: string;
+  at: string;
+  by: 'app' | 'user';
 }
 
 /** What deleting a conversation does, or did. */

@@ -88,6 +88,8 @@ export interface WorkActor {
   /** So many commands in the background and helpers, by their end. */
   beside: Record<WorkEnd, number>;
   totals: WorkTotals;
+  /** Only in detail. In the list, nobody is. */
+  archived: boolean;
   /** What its hook says. `null` if it is not followed right now. */
   hook: 'asks' | 'goes' | null;
 }
@@ -120,6 +122,8 @@ export interface WorkView {
   /** Conversations without news for longer, which are not in the list. */
   older: number;
   trashed: number;
+  /** Those in the archive, whenever they were held. */
+  archived: number;
 }
 
 export interface TimeSpan {

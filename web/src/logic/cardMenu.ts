@@ -26,7 +26,7 @@ import { alt } from '../lib/platform';
 import { AGENT_NAMES } from './agents';
 import type { BoardState } from './board';
 import { canClaim } from './cardClaims';
-import { hasOpenBox, placeName, sourceOf } from './cardWords';
+import { cardTitle, hasOpenBox, placeName, sourceOf } from './cardWords';
 import { useWork } from './handover';
 import { useOpenFile } from './openFile';
 import { canMove } from './storing';
@@ -40,6 +40,8 @@ export function useCardMenu(project: Project, state: BoardState) {
   const talk = useOpenTalk(project);
   const show = useOpenFile();
   const work = useWork(project);
+  /** With all conversations behind the card, or it would stay. */
+  const bin = (card: Card) => state.trash.bin([...new Set(card.sources.map((source) => source.talk))], cardTitle(card, t));
   return (card: Card): MenuEntry[] => {
     const talks = card.workers.filter((worker) => worker.talk).slice(0, TALKS);
     const task = card.workers.find((worker) => worker.task)?.task;
@@ -101,6 +103,9 @@ export function useCardMenu(project: Project, state: BoardState) {
         : [{ label: t('board.drop'), icon: CircleSlash, run: () => void state.save(card, { ...card, stage: 'dropped' }) }]),
       ...(card.origin === 'manual'
         ? [{ label: t('board.remove'), icon: Trash2, danger: true, run: () => void state.remove(card) }]
+        : []),
+      ...(card.origin === 'talk' && card.sources.length
+        ? [{ label: t('board.trash_move'), icon: Trash2, run: () => void bin(card) }]
         : []),
     ];
   };

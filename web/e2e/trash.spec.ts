@@ -48,7 +48,7 @@ test('conversations that came to nothing wait in the trash until the user delete
   await expect(row(page, 'Add paging')).toContainText('The usage limit was reached, no answer');
   await expect(row(page, 'Export the orders')).toContainText('Not signed in, no answer');
   await expect(row(page, 'Sort the user list')).toContainText('everything is in “User list by login”');
-  await expect(trash(page).getByRole('button', { name: 'Delete…' })).toBeDisabled();
+  await expect(trash(page).getByRole('button', { name: 'Delete for good…' })).toBeDisabled();
 
   // Back on the board, and it stays there after the next reading.
   await row(page, 'Export the orders').getByRole('checkbox').check();
@@ -62,7 +62,7 @@ test('conversations that came to nothing wait in the trash until the user delete
   // What goes and what stays is said first. Cancel is the easy way out.
   await trash(page).getByRole('checkbox', { name: 'Select all (3)' }).check();
   const question = page.getByRole('dialog', { name: 'Delete 2 conversations for good?' });
-  await trash(page).getByRole('button', { name: 'Delete…' }).click();
+  await trash(page).getByRole('button', { name: 'Delete for good…' }).click();
   await expect(question).toContainText('This cannot be undone.');
   await expect(question.getByRole('list', { name: 'Still open, or active within the last hour' })).toHaveText('Print labels for the parcels');
   await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -71,7 +71,7 @@ test('conversations that came to nothing wait in the trash until the user delete
   await expect(question).toBeHidden();
   expect(existsSync(files.limit)).toBe(true);
 
-  await trash(page).getByRole('button', { name: 'Delete…' }).click();
+  await trash(page).getByRole('button', { name: 'Delete for good…' }).click();
   await question.getByRole('button', { name: 'Delete for good' }).click();
   await expect(page.getByText(/^2 conversations deleted, .* freed$/)).toBeVisible();
   await expect(trash(page).getByRole('listitem')).toHaveCount(1);
@@ -80,10 +80,10 @@ test('conversations that came to nothing wait in the trash until the user delete
 });
 
 const LOOKS = [
-  { language: 'en', scheme: 'light', width: 1360, tab: 'Board', name: 'Trash', remove: 'Delete…' },
-  { language: 'zh-CN', scheme: 'dark', width: 860, tab: '看板', name: '垃圾桶', remove: '删除…' },
-  { language: 'de', scheme: 'light', width: 320, tab: 'Board', name: 'Papierkorb', remove: 'Löschen …' },
-  { language: 'zh-CN', scheme: 'dark', width: 320, tab: '看板', name: '垃圾桶', remove: '删除…' },
+  { language: 'en', scheme: 'light', width: 1360, tab: 'Board', name: 'Trash', remove: 'Delete for good…' },
+  { language: 'zh-CN', scheme: 'dark', width: 860, tab: '看板', name: '垃圾桶', remove: '永久删除…' },
+  { language: 'de', scheme: 'light', width: 320, tab: 'Board', name: 'Papierkorb', remove: 'Endgültig löschen …' },
+  { language: 'zh-CN', scheme: 'dark', width: 320, tab: '看板', name: '垃圾桶', remove: '永久删除…' },
 ] as const;
 
 for (const { language, scheme, width, tab, name, remove } of LOOKS) {

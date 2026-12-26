@@ -11,6 +11,7 @@ export async function useBoard(on: On, world: World, repo: Repo, model: Model) {
   talk(world, repo, 'b', { request: 'Greet nobody', rested: true });
   await on('post', '/board/scan', {}, {});
   await useTrash(on);
+  await usePutAway(on, world, repo);
   const board = await on('post', '/board/cards', {}, { title: 'Greet in French', note: '', stage: 'idea' });
   const card = board.data.cards.find((item: { origin: string }) => item.origin === 'manual').id;
   await on('put', '/board/cards/{card}', { card }, { title: 'Greet in French', note: 'later', stage: 'planned' });
@@ -51,6 +52,27 @@ async function useTrash(on: On) {
   expect(plan).toMatchObject([{ talk: 'b', pieces: 1, refused: null, files_stay: false }]);
   const emptied = await on('post', '/board/trash/delete', {}, { talks: [{ talk: 'b', bytes: plan[0].bytes }] });
   expect(emptied.data).toMatchObject({ board: { trash: [] }, talks: [{ talk: 'b', refused: null }] });
+}
+
+/** Conversation `c` is over: into the archive and out of it, then into the trash, back, and deleted. */
+async function usePutAway(on: On, world: World, repo: Repo) {
+  talk(world, repo, 'c', { title: 'Wave', request: 'Wave at everybody', reply: 'Done.', rested: true });
+  await on('post', '/board/scan', {}, {});
+  const talks = ['c'];
+  expect((await on('get', '/board/archive')).data).toEqual([]);
+  const archived = (await on('put', '/board/archive', {}, { talks, archived: true })).data;
+  expect(archived).toMatchObject([{ agent: 'claude', talk: 'c', title: 'Wave', by: 'user' }]);
+  expect((await on('post', '/board/trash/move', {}, { talks })).data).toMatchObject({ code: '30871_talk_archived' });
+  expect((await on('put', '/board/archive', {}, { talks, archived: false })).data).toEqual([]);
+  const moved = (await on('post', '/board/trash/move', {}, { talks })).data;
+  expect(moved.trash).toMatchObject([{ talk: 'c', cause: 'moved' }]);
+  expect(moved).toMatchObject({ trash_news: { talks: [] }, returned: [] });
+  expect((await on('put', '/board/trash', {}, { talks, back: true })).data.trash).toEqual([]);
+  // The others are counted later, so this one goes for good.
+  await on('post', '/board/trash/move', {}, { talks });
+  const [plan] = (await on('post', '/board/trash/preview', {}, { talks })).data;
+  const gone = (await on('post', '/board/trash/delete', {}, { talks: [{ talk: 'c', bytes: plan.bytes }] })).data;
+  expect(gone).toMatchObject({ board: { trash: [] }, talks: [{ talk: 'c', refused: null }] });
 }
 
 /** Tasks in files of the project: ticking them, writing new ones, and committing only that file. */

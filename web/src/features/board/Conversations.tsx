@@ -14,13 +14,16 @@ import {
   type Conversations as State,
   type Way,
 } from '../../logic/conversations';
+import { useTalkMenu, type TalkMenu } from '../../logic/talkMenu';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { ClashLines } from './Bonds';
 import { Conversation } from './Conversation';
 import { Features } from './Features';
 import { BesideLine, Week } from './Background';
+import { MoreOf } from './MoreOf';
 import { Presence } from './Presence';
+import { TalkArchive } from './TalkArchive';
 import { TalkTiles } from './TalkTiles';
 import { TrashButton } from './Trash';
 import './talks.css';
@@ -51,6 +54,7 @@ export function Conversations({ project, state }: { project: Project; state: Boa
   const { way, choose } = useWay();
   const talks = useConversations(project, state);
   const { found, view, groups, all } = talks;
+  const menu = useTalkMenu(project, state, talks);
   const { opened, open } = state.parts;
   return (
     <div className="actors">
@@ -82,11 +86,11 @@ export function Conversations({ project, state }: { project: Project; state: Boa
               {AGENT_NAMES[agent]} <span className={names.muted}>{members.length}</span>
             </h2>
             {way === 'tiles' ? (
-              <TalkTiles actors={members} talks={talks} onOpen={open} />
+              <TalkTiles actors={members} talks={talks} menu={menu} onOpen={open} />
             ) : (
               <ul>
                 {members.map((actor) => (
-                  <Line key={actor.id} actor={actor} talks={talks} onOpen={() => open(actor)} />
+                  <Line key={actor.id} actor={actor} talks={talks} menu={menu} onOpen={() => open(actor)} />
                 ))}
               </ul>
             )}
@@ -103,22 +107,24 @@ export function Conversations({ project, state }: { project: Project; state: Boa
           <TrashButton state={state} />
         </div>
       )}
-      {opened && <Conversation key={`${opened.agent} ${opened.id}`} id={opened} project={project} state={state} talks={talks} />}
+      <TalkArchive state={state} talks={talks} />
+      {opened && <Conversation key={`${opened.agent} ${opened.id}`} id={opened} project={project} state={state} talks={talks} menu={menu} />}
     </div>
   );
 }
 
-function Line({ actor, talks, onOpen }: { actor: WorkActor; talks: State; onOpen: () => void }) {
+function Line({ actor, talks, menu, onOpen }: { actor: WorkActor; talks: State; menu: TalkMenu; onOpen: () => void }) {
   const { t } = useI18n();
   const { names } = useKit();
   const line = useActorLine();
   return (
-    <li className="actor">
+    <li className="actor" onContextMenu={menu.has(actor) ? (event) => menu.show(event, actor) : undefined}>
       <span className="actor__top">
         <button type="button" className="actor__name" onClick={onOpen}>
           {talkName(actor, t)}
         </button>
         <Presence actor={actor} />
+        <MoreOf actor={actor} menu={menu} />
       </span>
       {actor.doing && <span className="actor__doing">{t('talks.now', { what: actor.doing })}</span>}
       <ClashLines actor={actor} talks={talks} />

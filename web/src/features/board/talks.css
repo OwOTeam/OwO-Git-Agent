@@ -30,6 +30,18 @@
 .actor__name:focus-visible { outline: 0; }
 .actor:has(.actor__name:focus-visible) { outline: 3px solid var(--p-accent); outline-offset: -3px; }
 .actor__doing { color: var(--p-ink); }
+/* Above the button that covers the line */
+.actor .actor__more { position: relative; display: inline-flex; margin-block: -6px; margin-inline-end: -6px; }
+.actor-tiles > .actor > .actor__top { justify-content: space-between; }
+/* What is put away */
+.talk-archive { min-width: 0; }
+.talk-archive__inside { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); padding-block: var(--p-gap); }
+.talk-archive__inside > p { margin: 0; }
+.talk-archive .trash { font-size: var(--p-small); }
+.talk-archive .trash__text { flex: 1 1 16rem; }
+.archived-talk { justify-self: start; min-height: 24px; padding: 0; border: 0; background: none; color: var(--p-ink); font: inherit; font-size: 1rem; font-weight: 600; text-align: start; cursor: pointer; }
+.archived-talk:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: none) { .archived-talk { min-height: 44px; } }
 .actor-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 1.5); min-width: 0; }
 .actor-steps, .actor-things { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .actor-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }

@@ -50,7 +50,7 @@ test('teams with the same name are told apart, and one that goes on in a new rec
 
   // The list has it once, too.
   await parts(page).getByRole('button', { name: 'Conversations' }).click();
-  await expect(list(page, 'Claude Code').getByRole('button', { name: /Notepad 2\.0/ })).toHaveCount(2);
+  await expect(list(page, 'Claude Code').getByRole('button', { name: /^Notepad 2\.0/ })).toHaveCount(2);
 });
 
 test('the choice of a team says what it is for, also with long names', async ({ page, world, ui }) => {

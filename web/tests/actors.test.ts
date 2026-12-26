@@ -21,6 +21,7 @@ const actor = (id: string, part: Partial<WorkActor> = {}): WorkActor => ({
   end: null,
   beside: { running: 0, done: 0, failed: 0, stopped: 0, unclear: 0 },
   totals,
+  archived: false,
   ...part,
 });
 

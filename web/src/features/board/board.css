@@ -77,6 +77,9 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 :is(.trash, .card-picks) label { flex: 1 1 16rem; align-items: start; min-width: 0; }
 :is(.trash__text, .card-picks__text) { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 :is(.trash__text, .card-picks__text) > * { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.trash-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 3); }
+.trash-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); min-width: 0; }
+.trash-group > :is(h3, p) { margin: 0; }
 .naming-cost { display: grid; gap: 4px; padding: 10px 14px; border-radius: var(--p-radius); background: var(--p-fill); }
 .naming-cost > p { margin: 0; }
 .naming-new { display: grid; flex: 1 1 100%; grid-template-columns: 16px minmax(0, 1fr); gap: 6px var(--p-gap); align-items: center; }

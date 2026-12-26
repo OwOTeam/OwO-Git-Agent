@@ -166,6 +166,8 @@ export interface TalkSource {
   folder: string | null;
   /** The agent was used here. */
   found: boolean;
+  /** Where the desktop app notes which conversations are archived. That is read, too. */
+  app: string | null;
   talks: number;
 }
 

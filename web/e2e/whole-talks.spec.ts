@@ -96,7 +96,7 @@ test('the board says once what is new in the trash, and all files of one go toge
   await expect(trash).toBeVisible();
 
   await trash.getByRole('checkbox', { name: 'Select all (1)' }).check();
-  await trash.getByRole('button', { name: 'Delete…' }).click();
+  await trash.getByRole('button', { name: 'Delete for good…' }).click();
   const question = dialog(page, 'Delete this conversation for good?');
   await expect(question).toContainText(/Prices · .* · 2 files \(.+ \+ .+\)/);
   await question.getByRole('button', { name: 'Delete for good' }).click();

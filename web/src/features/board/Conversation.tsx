@@ -11,10 +11,12 @@ import { originOf, useConversation, type Conversations } from '../../logic/conve
 import { goToCommit } from '../../logic/goto';
 import { useOpenFile } from '../../logic/openFile';
 import { useOpenTalk } from '../../logic/talk';
+import type { TalkMenu } from '../../logic/talkMenu';
 import { placeOf } from '../../lib/places';
 import { useKit } from '../../parts/kit';
 import { Background, Branches } from './Background';
 import { Related } from './Bonds';
+import { MoreOf } from './MoreOf';
 import { Presence } from './Presence';
 import { Thing, Things } from './Things';
 import './talks.css';
@@ -24,10 +26,11 @@ interface Props {
   project: Project;
   state: BoardState;
   talks: Conversations;
+  menu: TalkMenu;
 }
 
 /** One conversation: what it is for, how far it is, and what came of it. */
-export function Conversation({ id, project, state, talks }: Props) {
+export function Conversation({ id, project, state, talks, menu }: Props) {
   const { t } = useI18n();
   const { Button, Loading, Problem, Window } = useKit();
   const talk = useOpenTalk(project);
@@ -42,10 +45,13 @@ export function Conversation({ id, project, state, talks }: Props) {
       onClose={close}
       footer={
         source && (
-          // Nobody can go on with a helper: it was over when it had answered.
-          <Button icon={MessageSquare} onClick={() => (isHelper(actor) ? talk.read(source) : void talk.open(source))}>
-            {t(isHelper(actor) ? 'talks.read' : 'talk.go_on')}
-          </Button>
+          <>
+            <MoreOf actor={actor} menu={menu} />
+            {/* Nobody can go on with a helper: it was over when it had answered. */}
+            <Button icon={MessageSquare} onClick={() => (isHelper(actor) ? talk.read(source) : void talk.open(source))}>
+              {t(isHelper(actor) ? 'talks.read' : 'talk.go_on')}
+            </Button>
+          </>
         )
       }
     >
@@ -60,7 +66,7 @@ export function Conversation({ id, project, state, talks }: Props) {
   );
 }
 
-function Details({ page, project, state, talks }: Omit<Props, 'id'> & { page: WorkPage }) {
+function Details({ page, project, state, talks }: Omit<Props, 'id' | 'menu'> & { page: WorkPage }) {
   const { t } = useI18n();
   const { Card, names } = useKit();
   const openFile = useOpenFile();
@@ -149,7 +155,7 @@ function Details({ page, project, state, talks }: Omit<Props, 'id'> & { page: Wo
   );
 }
 
-function Facts({ page: { actor }, project, state, talks }: Omit<Props, 'id'> & { page: WorkPage }) {
+function Facts({ page: { actor }, project, state, talks }: Omit<Props, 'id' | 'menu'> & { page: WorkPage }) {
   const { t, ago, dateTime } = useI18n();
   const { Card, names } = useKit();
   const parent = actor.parent && talks.named({ agent: actor.agent, id: actor.parent.actor });

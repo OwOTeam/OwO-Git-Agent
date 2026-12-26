@@ -36,7 +36,7 @@ test('the board shows who worked in the project, and what each one does', async 
 
 test('one conversation says what came of it, and leads there', async ({ page, world }) => {
   await conversations(page, world);
-  const name = page.getByRole('button', { name: 'Sort the customers' });
+  const name = page.getByRole('button', { name: 'Sort the customers', exact: true });
   const window = details(page, 'Sort the customers');
   await name.click();
   await expect(window).toContainText('Let the list of customers be sorted by name and by their last order');
@@ -76,7 +76,7 @@ test('in a further folder of the project, the same conversations lead to its his
 
 test('commands in the background say what they are, how long they took and how they ended', async ({ page, world }) => {
   await conversations(page, world);
-  await page.getByRole('button', { name: 'Sort the customers' }).click();
+  await page.getByRole('button', { name: 'Sort the customers', exact: true }).click();
   const window = details(page, 'Sort the customers');
   await expect(window.getByRole('heading', { name: 'Commands in the background 3' })).toBeVisible();
   // Four of the six minutes were the same.
@@ -102,7 +102,7 @@ test('commands in the background say what they are, how long they took and how t
 
 test('subagents stand below the one that sent them, and can be read', async ({ page, world }) => {
   await conversations(page, world);
-  await page.getByRole('button', { name: 'Sort the customers' }).click();
+  await page.getByRole('button', { name: 'Sort the customers', exact: true }).click();
   const window = details(page, 'Sort the customers');
   await expect(window.getByRole('heading', { name: 'Started by it 1' })).toBeVisible();
   const first = window.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Look for lists' }) });
@@ -126,13 +126,13 @@ test('a card says what still runs behind it', async ({ page, world }) => {
 
 test('Codex does not say what ran in the background, and that is written there', async ({ page, world }) => {
   await conversations(page, world);
-  await page.getByRole('button', { name: 'Print the invoices' }).click();
+  await page.getByRole('button', { name: 'Print the invoices', exact: true }).click();
   await expect(details(page, 'Print the invoices')).toContainText('do not say which commands ran in the background');
 });
 
 test('a conversation without usage says so, and does not say zero', async ({ page, world }) => {
   await conversations(page, world);
-  await page.getByRole('button', { name: 'Mail service' }).click();
+  await page.getByRole('button', { name: 'Mail service', exact: true }).click();
   const window = details(page, 'Mail service');
   await expect(window).toContainText('Unknown: the record does not say how much it used.');
   await expect(window).not.toContainText('$');
