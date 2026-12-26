@@ -91,6 +91,9 @@ test('a window that had an older version says what is new', async ({ page, world
   await expect(done).not.toContainText(/[\u4e00-\u9fff]/);
   await settled(page);
   await check(page, `${ui}-updated`);
+  // Now it is longer than the window.
+  await page.setViewportSize({ width: 1024, height: 420 });
+  await check(page, `${ui}-updated-low`);
   // It stays new until somebody has closed the window about it.
   await page.reload();
   await expect(done).toBeVisible();

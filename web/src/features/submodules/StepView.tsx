@@ -28,8 +28,9 @@ export function StepView({ project, step, task }: Props) {
     );
   }
   if (step.from === step.to) return <Inside project={task ? undefined : project} path={step.path} commit={to} />;
+  // Nothing in it can be pressed, and the list can be long: this lets the keyboard scroll it.
   return (
-    <div className="submodule-step">
+    <div className="submodule-step" role="region" aria-label={t('submodules.step')} tabIndex={0}>
       <p>
         <strong>{walk.data ? title(walk.data, t) : t('submodules.step')}</strong>{' '}
         <span className={names.mono} data-copyable>
