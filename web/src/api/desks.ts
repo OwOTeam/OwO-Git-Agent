@@ -106,6 +106,8 @@ export type DeskNeed = { who: string; from: number; to: number | null } & (
 );
 
 export interface DesksView {
+  /** Id of the project, also if a work tree is open. */
+  project: string;
   desks: Desk[];
   events: DeskEvent[];
   needs: DeskNeed[];

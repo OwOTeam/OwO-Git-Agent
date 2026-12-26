@@ -4,7 +4,7 @@ import type { AgentHook } from '../../api/follow';
 import type { Agent } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
-import { useFollow, type FollowState } from '../../logic/follow';
+import { useFollow, useHookSetup, type FollowState } from '../../logic/follow';
 import { useKit } from '../../parts/kit';
 import { Address } from '../Address';
 import { Code } from '../code';
@@ -15,9 +15,9 @@ export function HookCard() {
   const { t } = useI18n();
   const { Card, Loading, Problem, names } = useKit();
   const state = useFollow();
-  const { data, error, reload } = state;
+  const { data, error, reload } = useHookSetup();
   const [open, setOpen] = useState<Agent | null>(null);
-  const agents = data?.agents.filter(({ installed, state }) => installed || state !== 'off') ?? [];
+  const agents = data?.filter(({ installed, state }) => installed || state !== 'off') ?? [];
   const chosen = agents.find(({ agent }) => agent === open);
   return (
     <Card title={t('follow.title')}>

@@ -9,7 +9,7 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::follow::Step;
 use owo_git_engine::EngineError;
 use owo_git_engine::follow::NewsView;
-use owo_git_engine::workspace::{Heard, HooksView, ProjectLamp};
+use owo_git_engine::workspace::{AgentHook, Heard, HooksView, ProjectLamp};
 use serde::{Deserialize, Serialize};
 
 use super::mcp::bearer;
@@ -28,6 +28,7 @@ pub fn steps() -> Router<App> {
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/agents/hooks", get(hooks))
+        .route("/agents/hooks/setup", get(setup))
         .route("/agents/{agent}/hook", put(set_hook))
         .route("/agents/news", get(news))
         .route("/agents/lamps", get(lamps))
@@ -49,7 +50,14 @@ async fn step(State(app): State<App>, headers: HeaderMap, Json(step): Json<Step>
 
 async fn hooks(State(app): State<App>) -> Reply<HooksView> {
     let program = std::env::current_exe().map_err(EngineError::from)?;
-    reply(app.workspace.agent_hooks(&program).await?)
+    reply(app.workspace.agent_hooks(&program)?)
+}
+
+/// Starts both agents for a moment, to ask for their versions. So only the page
+/// where hooks are switched on wants this.
+async fn setup(State(app): State<App>) -> Reply<Vec<AgentHook>> {
+    let program = std::env::current_exe().map_err(EngineError::from)?;
+    reply(app.workspace.hook_setup(&program).await?)
 }
 
 #[derive(Deserialize)]

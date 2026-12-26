@@ -8,6 +8,10 @@ export async function useFollowing(api: Client, on: On) {
   const hooks = (await api.call('get', '/agents/hooks')).data;
   expect(hooks.projects).toHaveLength(1);
   expect(hooks.agents).toMatchObject([
+    { agent: 'codex', state: 'off' },
+    { agent: 'claude', state: 'off' },
+  ]);
+  expect((await api.call('get', '/agents/hooks/setup')).data).toMatchObject([
     { agent: 'codex', state: 'off', obstacle: null },
     // It is no program that says a version, and not on every system the same.
     { agent: 'claude', state: 'off', obstacle: expect.any(String) },

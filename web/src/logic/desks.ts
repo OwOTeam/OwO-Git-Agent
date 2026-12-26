@@ -65,7 +65,7 @@ export function useDesks(project: Project, read: Agent[]) {
   if (found.data) last.current = found.data;
   const view = found.data ?? last.current;
   const desks = view?.desks ?? [];
-  useFollowNews(project.id, view?.followed ?? false, found.reload);
+  useFollowNews(view?.project ?? project.id, view?.followed ?? false, found.reload);
   const answer = useAnswered(project.id, found.reload);
 
   const replay = useReplay(rangeOf(desks, since, now));

@@ -8,86 +8,14 @@ mod common;
 use std::path::Path;
 
 use common::TestRepo;
+use common::follow::{now, world};
 use owo_git_domain::board::Agent;
-use owo_git_domain::follow::{Deed, File, Now, Seen, Step};
+use owo_git_domain::follow::{File, Now};
+use owo_git_domain::time::rfc3339;
 use owo_git_engine::follow::{Ear, step};
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{Heard, Workspace};
-use serde_json::{Value, json};
-
-struct World {
-    home: tempfile::TempDir,
-    repo: TestRepo,
-    workspace: Workspace,
-    id: String,
-}
-
-fn now() -> i64 {
-    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    i64::try_from(since.unwrap().as_millis()).unwrap()
-}
-
-/// The conversations may be read, and one project is followed.
-async fn world() -> World {
-    let home = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
-    let mut settings = workspace.settings();
-    settings.read_claude = Some(true);
-    workspace.save_settings(settings).unwrap();
-    let repo = TestRepo::new();
-    let id = workspace.add(&repo.path).await.unwrap().id;
-    workspace.listen(7).unwrap();
-    workspace.follow(&id, true).await.unwrap();
-    World {
-        home,
-        repo,
-        workspace,
-        id,
-    }
-}
-
-impl World {
-    fn ear(&self) -> Option<Ear> {
-        Ear::find(&Home::isolated_in(self.home.path()))
-    }
-
-    /// As the program of the hook does it.
-    async fn tell(&self, agent: Agent, folder: &Path, event: &str, more: Value) -> Heard {
-        let mut message = json!({ "hook_event_name": event, "session_id": "a", "cwd": folder });
-        let fields = more.as_object().unwrap().clone();
-        message.as_object_mut().unwrap().extend(fields);
-        let step = step(agent, message.to_string().as_bytes(), now()).unwrap();
-        // On its way it is a text.
-        let step: Step = serde_json::from_value(json!(step)).unwrap();
-        let key = self.ear().map(|ear| ear.key).unwrap_or_default();
-        self.workspace.hear_step(&key, step).await
-    }
-
-    async fn asks(&self, agent: Agent, folder: &Path) -> Heard {
-        self.tell(agent, folder, "UserPromptSubmit", json!({}))
-            .await
-    }
-
-    async fn edits(&self, folder: &Path, file: &Path) -> Vec<File> {
-        let input = json!({ "file_path": file });
-        let more = json!({ "tool_name": "Edit", "tool_use_id": "1", "tool_input": input });
-        let heard = self.tell(Agent::Claude, folder, "PreToolUse", more).await;
-        assert_eq!(heard, Heard::Kept);
-        let done = json!({ "tool_name": "Edit", "tool_use_id": "1" });
-        let seen = self.seen();
-        self.tell(Agent::Claude, folder, "PostToolUse", done).await;
-        match &seen[0].now {
-            Now::Does {
-                deed: Deed::Edits { files },
-            } => files.clone(),
-            other => panic!("{other:?}"),
-        }
-    }
-
-    fn seen(&self) -> Vec<Seen> {
-        self.workspace.followed_now(&self.id)
-    }
-}
+use serde_json::json;
 
 #[tokio::test]
 async fn a_step_becomes_a_state_of_the_project() {
@@ -179,6 +107,72 @@ async fn nobody_listens_before_the_user_wants_it() {
 }
 
 #[tokio::test]
+async fn a_work_tree_has_no_consent_of_its_own() {
+    let world = world().await;
+    let own = &world.workspace;
+    own.follow(&world.id, false).await.unwrap();
+    let tree = world.home.path().join("tree");
+    let place = tree.to_str().unwrap();
+    world.repo.git(&["worktree", "add", "-q", "-b", "x", place]);
+    let trees = own.trees(&world.id).await.unwrap();
+    let there = trees.iter().find(|tree| !tree.main).unwrap().id.clone();
+    assert_ne!(there, world.id);
+
+    own.follow(&there, true).await.unwrap();
+    assert!(own.is_followed(&world.id) && !own.is_followed(&there));
+    let view = own.desks(&there, &rfc3339(0)).await.unwrap();
+    assert_eq!((view.followed, &view.project), (true, &world.id));
+    let hooks = own.agent_hooks(Path::new("/x")).unwrap();
+    assert_eq!(hooks.projects.len(), 1);
+    // A question is answered from there as well.
+    let plan = json!({ "tool_name": "ExitPlanMode", "tool_use_id": "1", "tool_input": {} });
+    world.tell(Agent::Claude, &tree, "PreToolUse", plan).await;
+    let since = world.seen()[0].since;
+    assert!(own.was_answered(&there, Agent::Claude, "a", since).unwrap());
+
+    own.follow(&there, false).await.unwrap();
+    assert!(!own.is_followed(&world.id) && world.ear().is_none());
+}
+
+#[tokio::test]
+async fn a_consent_that_nobody_can_see_goes() {
+    let world = world().await;
+    let home = Home::isolated_in(world.home.path());
+    let file = home.config.join("followed.json");
+    let with = |projects: &[&str]| {
+        let rules = json!({ "schema_version": 1, "content": { "projects": projects } });
+        std::fs::write(&file, rules.to_string()).unwrap();
+        let workspace = Workspace::open(home.clone()).unwrap();
+        workspace.listen(8).unwrap();
+        workspace
+    };
+    world.workspace.stop_listening();
+    assert!(!with(&["gone"]).is_followed("gone"));
+    assert!(world.ear().is_none());
+    assert!(with(&["gone", &world.id]).is_followed(&world.id));
+    assert!(world.ear().is_some());
+    assert!(!std::fs::read_to_string(&file).unwrap().contains("gone"));
+}
+
+#[tokio::test]
+async fn a_work_tree_inside_of_another_project_belongs_to_its_own() {
+    let world = world().await;
+    let other = TestRepo::new();
+    other.write("a.txt", "a");
+    other.commit("feat: start");
+    let id = world.workspace.add(&other.path).await.unwrap().id;
+    let nested = world.repo.path.join("nested");
+    other.git(&["worktree", "add", "-q", nested.to_str().unwrap()]);
+    // Nobody follows the other one.
+    assert_eq!(world.asks(Agent::Claude, &nested).await, Heard::Dropped);
+    assert!(world.seen().is_empty());
+    world.workspace.follow(&id, true).await.unwrap();
+    assert_eq!(world.asks(Agent::Claude, &nested).await, Heard::Kept);
+    assert!(world.seen().is_empty());
+    assert_eq!(world.workspace.followed_now(&id).len(), 1);
+}
+
+#[tokio::test]
 async fn files_are_named_from_their_work_tree() {
     let world = world().await;
     let main = world.repo.path.canonicalize().unwrap();
@@ -228,147 +222,4 @@ async fn ending_it_forgets_what_was_heard() {
         world.asks(Agent::Claude, &world.repo.path).await,
         Heard::Stranger
     );
-}
-
-#[cfg(unix)]
-mod switch {
-    use owo_git_engine::follow::HookState;
-    use owo_git_engine::workspace::{AgentHook, remove_hooks};
-
-    use super::*;
-
-    const PROGRAM: &str = "/opt/owo-git-agent";
-
-    async fn world_with_agents() -> World {
-        let mut world = world().await;
-        let agents = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents");
-        let home = Home::isolated_in(world.home.path());
-        let workspace = Workspace::open(home).unwrap();
-        world.workspace = workspace.with_agents(&agents.join("claude"), &agents.join("codex"));
-        world
-    }
-
-    impl World {
-        async fn hook(&self, agent: Agent) -> AgentHook {
-            let view = self.workspace.agent_hooks(Path::new(PROGRAM)).await;
-            let mut agents = view.unwrap().agents.into_iter();
-            agents.find(|hook| hook.agent == agent).unwrap()
-        }
-
-        async fn connect(&self, agent: Agent) -> Result<(), &'static str> {
-            let program = Some(Path::new(PROGRAM));
-            let done = self.workspace.set_agent_hook(agent, program).await;
-            done.map_err(|error| error.code)
-        }
-
-        fn write(&self, file: &str, text: &str) {
-            let file = self.home.path().join(file);
-            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            std::fs::write(file, text).unwrap();
-        }
-    }
-
-    #[tokio::test]
-    async fn the_hook_goes_into_the_settings_of_the_agent_and_out_again() {
-        let world = world_with_agents().await;
-        world.workspace.listen(7).unwrap();
-        for (agent, file) in [
-            (Agent::Claude, "agents/claude/settings.json"),
-            (Agent::Codex, "agents/codex/hooks.json"),
-        ] {
-            let file = world.home.path().join(file);
-            let before = world.hook(agent).await;
-            assert_eq!((before.state, &before.file), (HookState::Off, &file));
-            assert!(before.installed && before.version.is_some() && before.obstacle.is_none());
-            world.connect(agent).await.unwrap();
-            assert_eq!(world.hook(agent).await.state, HookState::On);
-            // The user has seen exactly this. Neither the key nor the port is in it.
-            let text = std::fs::read_to_string(&file).unwrap();
-            assert_eq!(text.trim_end(), before.entries);
-            assert!(!text.contains(&world.ear().unwrap().key) && !text.contains("127.0.0.1"));
-            world.asks(agent, &world.repo.path).await;
-            world.workspace.set_agent_hook(agent, None).await.unwrap();
-            assert_eq!(std::fs::read_to_string(&file).unwrap(), "{}\n");
-            assert!(world.seen().iter().all(|seen| seen.who.agent != agent));
-        }
-        let view = world
-            .workspace
-            .agent_hooks(Path::new(PROGRAM))
-            .await
-            .unwrap();
-        let followed: Vec<&str> = view
-            .projects
-            .iter()
-            .map(|project| &project.id[..])
-            .collect();
-        assert_eq!(followed, [world.id]);
-    }
-
-    #[tokio::test]
-    async fn nothing_is_written_if_it_cannot_work() {
-        let world = world_with_agents().await;
-        world.write("version-claude", "2.1.334 (Claude Code)");
-        let hook = world.hook(Agent::Claude).await;
-        assert_eq!(hook.obstacle, Some("hook_agent_too_old"));
-        assert_eq!(
-            (hook.version.as_deref(), &hook.oldest[..]),
-            (Some("2.1.334"), "2.1.335")
-        );
-        assert_eq!(
-            world.connect(Agent::Claude).await,
-            Err("hook_agent_too_old")
-        );
-        world.write("version-claude", "something else");
-        assert_eq!(
-            world.connect(Agent::Claude).await,
-            Err("hook_agent_too_old")
-        );
-
-        let own = "[[hooks.Stop]]\nhooks = []\n";
-        world.write("agents/codex/config.toml", own);
-        assert_eq!(
-            world.hook(Agent::Codex).await.obstacle,
-            Some("hooks_elsewhere")
-        );
-        assert_eq!(world.connect(Agent::Codex).await, Err("hooks_elsewhere"));
-        let folder = world.home.path().join("agents");
-        assert!(!folder.join("claude/settings.json").exists());
-        assert!(!folder.join("codex/hooks.json").exists());
-
-        world.write("agents/claude/settings.json", "{ broken");
-        world.write("version-claude", "2.1.335");
-        let hook = world.hook(Agent::Claude).await;
-        assert_eq!(hook.obstacle, Some("skill_settings_unreadable"));
-        assert!(hook.file.ends_with("claude/settings.json"));
-    }
-
-    #[tokio::test]
-    async fn an_agent_that_is_not_here_cannot_be_connected() {
-        let mut world = world_with_agents().await;
-        let nowhere = Path::new("/no/agent");
-        world.workspace = world.workspace.with_agents(nowhere, nowhere);
-        let hook = world.hook(Agent::Claude).await;
-        assert_eq!(
-            (hook.installed, hook.obstacle),
-            (false, Some("agent_not_found"))
-        );
-        assert_eq!(world.connect(Agent::Claude).await, Err("agent_not_found"));
-    }
-
-    #[tokio::test]
-    async fn the_removal_of_the_program_takes_both_entries_out() {
-        let world = world_with_agents().await;
-        let own = "{\n  \"model\": \"opus\"\n}\n";
-        world.write("agents/claude/settings.json", own);
-        world.connect(Agent::Claude).await.unwrap();
-        world.connect(Agent::Codex).await.unwrap();
-        let home = Home::isolated_in(world.home.path());
-        assert!(remove_hooks(&home).is_empty());
-        let read = |file| std::fs::read_to_string(world.home.path().join(file)).unwrap();
-        assert_eq!(read("agents/claude/settings.json"), own);
-        assert_eq!(read("agents/codex/hooks.json"), "{}\n");
-        world.write("agents/codex/hooks.json", "{ broken");
-        let left = remove_hooks(&home);
-        assert_eq!(left, [world.home.path().join("agents/codex")]);
-    }
 }

@@ -10,7 +10,7 @@ mod tell;
 
 pub use ear::Ear;
 pub use entry::{HookState, HookView};
-pub(crate) use entry::{entries, look, refuse, set};
+pub(crate) use entry::{entries, file_of, look, refuse, set};
 pub use event::step;
 pub(crate) use news::News;
 pub use news::NewsView;

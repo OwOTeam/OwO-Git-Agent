@@ -36,6 +36,8 @@ pub(super) struct Following {
     pub(super) news: Arc<News>,
     /// Projects whose lamp was on the last time somebody asked.
     pub(super) lit: Mutex<BTreeSet<String>>,
+    /// What each agent said about its version, and when.
+    pub(super) versions: Mutex<Vec<(Agent, Instant, Option<String>)>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -43,6 +45,9 @@ pub(super) struct Following {
 struct Rules {
     /// Ids of the projects. Nobody is followed until the user wants it.
     projects: BTreeSet<String>,
+    /// Files that a hook was written to. The variables that move the settings
+    /// of an agent can be other ones when it is taken out again.
+    hooks: BTreeSet<PathBuf>,
 }
 
 #[derive(Default)]
@@ -80,6 +85,7 @@ impl Following {
             roots: tokio::sync::Mutex::default(),
             news: Arc::default(),
             lit: Mutex::default(),
+            versions: Mutex::default(),
             file: file_in(home),
         })
     }
@@ -93,10 +99,32 @@ impl Following {
         *rules = new;
         Ok(())
     }
+
+    pub fn hooked(&self) -> BTreeSet<PathBuf> {
+        lock(&self.rules).hooks.clone()
+    }
+
+    pub fn note_hook(&self, file: &Path, is_there: bool) -> Result<()> {
+        if lock(&self.rules).hooks.contains(file) == is_there {
+            return Ok(());
+        }
+        self.change(|rules| {
+            match is_there {
+                true => rules.hooks.insert(file.to_path_buf()),
+                false => rules.hooks.remove(file),
+            };
+        })
+    }
 }
 
 fn file_in(home: &Home) -> PathBuf {
     home.config.join("followed.json")
+}
+
+/// The same without a service, for the removal of this program.
+pub(super) fn hooked_files(home: &Home) -> BTreeSet<PathBuf> {
+    let rules: Option<Rules> = read_json(&file_in(home)).ok().flatten();
+    rules.unwrap_or_default().hooks
 }
 
 impl Workspace {

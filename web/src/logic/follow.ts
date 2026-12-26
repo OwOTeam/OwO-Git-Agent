@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { api } from '../api/client';
 import type { Desk } from '../api/desks';
-import type { FollowNews, Hooks } from '../api/follow';
+import type { AgentHook, FollowNews, Hooks } from '../api/follow';
 import type { Agent } from '../api/types';
 import { useI18n } from '../i18n';
 import { announceHooks, useHooksChanged } from '../lib/changed';
@@ -54,6 +54,13 @@ export function useFollow() {
 
 export type FollowState = ReturnType<typeof useFollow>;
 
+/** What can be switched on. It starts both agents for a moment, so only the settings ask for it. */
+export function useHookSetup() {
+  const setup = useResource('agent-hooks-setup', () => api.get<AgentHook[]>('/agents/hooks/setup'));
+  useHooksChanged(setup.reload);
+  return setup;
+}
+
 /** The user has answered in the terminal of the agent, which nobody else says. */
 export function useAnswered(project: string, onDone: () => Promise<unknown>) {
   const { busy, run } = useAction();
@@ -83,10 +90,10 @@ export function useFollowNews(project: string, isFollowed: boolean, onNews: () =
       while (!signal.aborted) {
         try {
           const news: FollowNews = await api.get<FollowNews>('/agents/news', { after }, undefined, signal);
-          const isHere = news.projects.includes(project);
           after = news.number;
-          if (isHere && !signal.aborted) await tell.current();
-          if (isHere) await wait(PAUSE);
+          if (news.projects.includes(project) && !signal.aborted) await tell.current();
+          // Also when only others are busy: their steps end the waiting, too.
+          await wait(PAUSE);
         } catch {
           // The page still reads everything every few seconds.
           await wait(PATIENCE);

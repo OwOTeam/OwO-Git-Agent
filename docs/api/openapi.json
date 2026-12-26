@@ -14789,7 +14789,7 @@
           "agents": {
            "type": "array",
            "items": {
-            "$ref": "#/components/schemas/AgentHook"
+            "$ref": "#/components/schemas/HookState"
            }
           },
           "projects": {
@@ -14811,6 +14811,32 @@
             }
            }
           }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "description": "Only files are read for this"
+   }
+  },
+  "/agents/hooks/setup": {
+   "get": {
+    "summary": "The hooks of both agents, with everything the user sees before one is switched on",
+    "operationId": "getAgentsHooksSetup",
+    "description": "Asks both agents for their versions, which can take a while. An answer is kept for a minute",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AgentHook"
          }
         }
        }
@@ -31182,7 +31208,8 @@
      "desks",
      "events",
      "needs",
-     "followed"
+     "followed",
+     "project"
     ],
     "properties": {
      "desks": {
@@ -31209,6 +31236,10 @@
      "followed": {
       "type": "boolean",
       "description": "The user follows agents in this project, so `/agents/news` has something to say"
+     },
+     "project": {
+      "type": "string",
+      "description": "Id of the project, also if a work tree is open. `/agents/news` names it"
      }
     }
    },
@@ -31700,6 +31731,42 @@
        "null"
       ],
       "description": "When the plan is there again, if that is known"
+     }
+    }
+   },
+   "HookState": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agent",
+     "state",
+     "silenced",
+     "file"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "off",
+       "on",
+       "outdated"
+      ],
+      "description": "`outdated` leads to a program that was moved, or part of it is missing"
+     },
+     "silenced": {
+      "type": "boolean",
+      "description": "The user has switched off all hooks of this agent"
+     },
+     "file": {
+      "type": "string",
+      "description": "The one file that is changed"
      }
     }
    }
