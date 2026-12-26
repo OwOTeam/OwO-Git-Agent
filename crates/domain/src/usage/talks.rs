@@ -1,12 +1,16 @@
 //! What was used in conversations that agents have written down on this
 //! computer. The ledger only knows what this program has asked for, so this is
-//! a second count beside it, and the two are never added up (ADR-0065).
+//! a second count beside it (ADR-0065). Only for a whole project, the tokens of
+//! both are added up: see [`super::project`].
 //!
 //! An answer is known by its number. It counts once, however many records it
 //! stands in, and reading the same record again changes nothing.
 
+mod in_project;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+pub use in_project::Own;
 use serde::{Deserialize, Serialize};
 
 use super::{Sum, Tokens};
@@ -121,6 +125,28 @@ impl Answer {
             *own = (*own).max(other);
         }
         *self != before
+    }
+
+    /// Its tokens, and what it would have cost through the API. `None` if there
+    /// is no price for it.
+    fn measured(&self, agent: Agent, held: &Held) -> (Tokens, Option<u64>) {
+        let [input, output, cache_read, cache_short, cache_long] = self.2;
+        let spent = Spent {
+            input,
+            output,
+            cache_read,
+            cache_short,
+            cache_long,
+            estimated: false,
+        };
+        let cost = spent.cost(agent, &held.model, self.1);
+        let tokens = Tokens {
+            input,
+            cached: cache_read,
+            cache_write: cache_short + cache_long,
+            output,
+        };
+        (tokens, cost.filter(|_| !held.unpriced))
     }
 }
 
@@ -247,29 +273,13 @@ impl Answers {
             holders,
         } in self.known.values()
         {
-            let Answer(_, at, tokens) = *answer;
+            let at = answer.1;
             let is_wanted = (wanted.from..wanted.to).contains(&at);
             if !is_wanted || holders.iter().any(|place| ours[*place]) {
                 continue;
             }
             let held = &self.held[first.1];
-            let [input, output, cache_read, cache_short, cache_long] = tokens;
-            let spent = Spent {
-                input,
-                output,
-                cache_read,
-                cache_short,
-                cache_long,
-                estimated: false,
-            };
-            let cost = spent.cost(wanted.agent, &held.model, at);
-            let cost = cost.filter(|_| !held.unpriced);
-            let tokens = Tokens {
-                input,
-                cached: cache_read,
-                cache_write: cache_short + cache_long,
-                output,
-            };
+            let (tokens, cost) = answer.measured(wanted.agent, held);
             let day = rfc3339(at + wanted.offset * 60)[..10].to_owned();
             let model = (wanted.agent, held.model.clone());
             let program = (wanted.agent, held.program);
@@ -292,23 +302,27 @@ impl Answers {
     /// the whole conversation, that part included (ADR-0065). So all of it is
     /// left to the ledger, and is missing until then.
     fn ours(&self, tasks: &BTreeSet<String>) -> Vec<bool> {
-        let helps = self.held.iter();
-        let helps = helps.filter_map(|held| Some((&held.talk, held.helps.as_ref()?)));
-        let helps: HashMap<&String, &String> = helps.collect();
-        let is_ours = |held: &Held| {
-            let mut above = Some(&held.talk);
-            // A damaged record could lead in a circle.
-            for _ in 0..8 {
-                let Some(talk) = above else { return false };
-                if tasks.contains(talk) {
-                    return true;
-                }
-                above = helps.get(talk).copied();
-            }
-            false
-        };
+        let helps = self.helps();
+        let is_ours = |held| above(held, &helps).any(|talk| tasks.contains(talk));
         self.held.iter().map(is_ours).collect()
     }
+
+    /// For whom each helper works.
+    fn helps(&self) -> HashMap<&String, &String> {
+        let helps = self.held.iter();
+        let helps = helps.filter_map(|held| Some((&held.talk, held.helps.as_ref()?)));
+        helps.collect()
+    }
+}
+
+/// A conversation, the one it works for, and so on.
+fn above<'a>(
+    held: &'a Held,
+    helps: &HashMap<&String, &'a String>,
+) -> impl Iterator<Item = &'a String> {
+    let next = |talk: &&'a String| helps.get(*talk).copied();
+    // A damaged record could lead in a circle.
+    std::iter::successors(Some(&held.talk), next).take(8)
 }
 
 #[cfg(test)]

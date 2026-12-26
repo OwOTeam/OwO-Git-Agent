@@ -1,6 +1,8 @@
 //! What requests to models used and cost. Amounts are billionths of a dollar,
 //! see `prices`.
 
+pub mod earlier;
+pub mod project;
 pub mod talks;
 
 use std::collections::BTreeMap;
