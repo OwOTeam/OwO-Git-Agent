@@ -4,6 +4,7 @@ import type { Project } from '../../api/types';
 import { useI18n, type Translate } from '../../i18n';
 import { shortened, useUpdateSubmodules } from '../../logic/submodules';
 import { useKit } from '../../parts/kit';
+import { WindowTransfer } from '../transfer/TransferCard';
 import { Origin, reasonOf } from './parts';
 import './submodules.css';
 
@@ -30,7 +31,7 @@ export function UpdateSubmodules({ project, paths, back }: Props) {
       onClose={state.leave}
       footer={
         <>
-          <Button onClick={state.leave}>{t(some ? 'common.cancel' : 'common.close')}</Button>
+          <Button onClick={state.leave}>{t(some && !busy ? 'common.cancel' : 'common.close')}</Button>
           {some && (
             <Button kind="primary" busy={busy} onClick={() => void state.go()}>
               {failed.length ? t('common.retry') : t('submodules.go', { count: ready.length })}
@@ -40,6 +41,7 @@ export function UpdateSubmodules({ project, paths, back }: Props) {
       }
     >
       <div className="submodules-update">
+        <WindowTransfer project={project.id} kind="submodule" busy={busy} />
         {state.changed && <Note>{t('submodules.changed')}</Note>}
         {!list.data && (list.error ? <Problem error={list.error} onRetry={list.reload} /> : <Loading />)}
         {list.data && !some && !stuck.length && <Empty icon={CheckCheck} title={t('submodules.all_noted')} />}

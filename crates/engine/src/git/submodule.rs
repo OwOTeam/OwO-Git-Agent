@@ -250,7 +250,17 @@ impl Git {
     }
 
     async fn settle(&self, how: &[&str], path: &str, network: Network) -> Result<()> {
-        let mut args = vec!["submodule", "--quiet", "update"];
+        let mut args = if self.transfer.is_some() && network != Network::None {
+            vec![
+                "-c",
+                "fetch.unpackLimit=1",
+                "submodule",
+                "update",
+                "--progress",
+            ]
+        } else {
+            vec!["submodule", "--quiet", "update"]
+        };
         // A setting could name a command for this instead.
         args.push("--checkout");
         args.extend(how);
@@ -263,13 +273,17 @@ impl Git {
     /// to it. Whether it came has to be looked up afterwards.
     pub async fn fetch_noted(&self, commit: &str) -> Result<()> {
         let remote = self.main_remote().await?;
-        let fetch = ["fetch", "--quiet", &remote];
+        let mut fetch = if self.transfer.is_some() {
+            vec!["-c", "fetch.unpackLimit=1", "fetch", "--progress", &remote]
+        } else {
+            vec!["fetch", "--quiet", &remote]
+        };
         success(
             self.execute(&fetch, None, &[ALLOWED], Network::Foreground)
                 .await?,
         )?;
         if !self.has_commit(commit).await {
-            let fetch = ["fetch", "--quiet", &remote, commit];
+            fetch.push(commit);
             let output = self
                 .execute(&fetch, None, &[ALLOWED], Network::Foreground)
                 .await?;

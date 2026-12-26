@@ -20,6 +20,13 @@ pub struct Peer {
     pub count: usize,
 }
 
+/// Which submodule in the agreed update is being processed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Item {
+    pub number: usize,
+    pub count: usize,
+}
+
 /// What a push has to send at most. What the server has already can be more
 /// than what is known here, and then less is sent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -56,7 +63,7 @@ pub struct End {
     pub error: Option<EngineError>,
     /// What had come from the remote, or gone to it, at which it ended early.
     pub bytes: Option<u64>,
-    /// Everything has come from so many others, and that stays.
+    /// Fetch remotes, tag batches, or submodules that finished successfully.
     pub updated: usize,
 }
 
@@ -82,6 +89,7 @@ pub struct State {
     /// Numbers of this step.
     pub progress: Option<Progress>,
     pub peer: Option<Peer>,
+    pub item: Option<Item>,
     pub load: Option<Load>,
     pub began: Instant,
     /// The last sign of life.
@@ -91,7 +99,7 @@ pub struct State {
     moved: u64,
     /// From this one.
     moving: Option<u64>,
-    /// The remotes from which everything has come.
+    /// Fetch remotes, tag batches, or submodules that finished successfully.
     updated: usize,
     /// How much had come from the first one that failed.
     failed_at: Option<u64>,
@@ -120,6 +128,7 @@ impl Transfer {
                 step: Step::Waiting,
                 progress: None,
                 peer: None,
+                item: None,
                 load: None,
                 began: now,
                 heard: now,
@@ -130,7 +139,8 @@ impl Transfer {
                 failed_at: None,
                 sent: Handed::Nothing,
                 arrived: false,
-                settled: false,
+                // An update can change configuration and files within a single Git command.
+                settled: kind == Kind::Submodule,
             }),
             stop: CancellationToken::new(),
         }
@@ -153,10 +163,18 @@ impl Transfer {
     pub fn meets(&self, peer: Peer) {
         let mut state = self.lock();
         state.moved += state.moving.take().unwrap_or(0);
+        state.sent = Handed::Nothing;
         state.peer = Some(peer);
     }
 
-    /// Everything has come from the remote it met last.
+    pub fn updating(&self, item: Item) {
+        let mut state = self.lock();
+        state.moved += state.moving.take().unwrap_or(0);
+        state.item = Some(item);
+        state.enter(Step::Files);
+    }
+
+    /// The last remote, tag batch, or submodule finished successfully.
     pub fn is_updated(&self) {
         self.lock().updated += 1;
     }
@@ -203,7 +221,7 @@ impl Transfer {
     pub fn all_sent(&self) {
         let mut state = self.lock();
         state.sent = Handed::All;
-        if self.kind == Kind::Push {
+        if self.kind.uploads() {
             state.enter(Step::Server);
         }
     }

@@ -225,8 +225,23 @@ impl Git {
         if !unsigned.is_empty() && !allow_unsigned {
             return Err(EngineError::new("tag_unsigned", unsigned.join("\n")));
         }
-        for words in self.words_to_push_tags(names, remote).await? {
+        let batches = self.words_to_push_tags(names, remote).await?;
+        let peer = match (
+            &self.transfer,
+            batches.first().and_then(|words| words.get(1)),
+        ) {
+            (Some(_), Some(remote)) => Some(self.peer(remote).await),
+            _ => None,
+        };
+        for words in batches {
+            if let (Some(transfer), Some(peer)) = (&self.transfer, &peer) {
+                transfer.go_on()?;
+                transfer.meets(peer.clone());
+            }
             self.send(&words).await?;
+            if let Some(transfer) = &self.transfer {
+                transfer.is_updated();
+            }
         }
         Ok(())
     }

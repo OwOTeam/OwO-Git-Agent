@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Transfer } from '../api/transfers';
 import { useI18n } from '../i18n';
-import { atMost, isLate, largest, segmentsOf, takesLong, timeLeft, wasCut } from '../lib/transfers';
+import { atMost, hasSyncButton, isLate, largest, segmentsOf, takesLong, timeLeft, uploads, wasCut } from '../lib/transfers';
 import type { Notice } from './shell';
 import type { Ways } from './transfers';
 
@@ -15,7 +15,7 @@ export function useTransferWords() {
     /** GitHub is called by its name, everything else is "the server". */
     const to = (one: Transfer, key: string) => t(one.remote?.github ? `${key}_github` : key);
     const amountOf = (kind: Transfer['kind'], bytes: number | null) =>
-      bytes === null ? null : t(kind === 'push' ? 'transfer.uploaded' : 'transfer.downloaded', { size: size(bytes) });
+      bytes === null ? null : t(uploads(kind) ? 'transfer.uploaded' : 'transfer.downloaded', { size: size(bytes) });
     const moved = (one: Transfer) => amountOf(one.kind, one.bytes);
 
     const doing = (one: Transfer) => {
@@ -28,12 +28,16 @@ export function useTransferWords() {
         case 'asking':
           return to(one, `transfer.${one.step}`);
         case 'packing':
-          return one.kind === 'push' ? t('transfer.packing') : to(one, 'transfer.packing_there');
+          return uploads(one.kind) ? t('transfer.packing') : to(one, 'transfer.packing_there');
         default:
           return t(`transfer.${one.step}`);
       }
     };
     const after = (one: Transfer) => t('transfer.so_far', { time: span(one.running) });
+    const operation = (one: Transfer) => t(hasSyncButton(one.kind) ? `sync.${one.kind}` : `transfer.kind_${one.kind}`);
+    const item = (one: Transfer) => one.item && one.item.count > 1
+      ? t('transfer.submodule_number', { number: number(one.item.number), all: number(one.item.count) })
+      : null;
 
     const success = (last: Transfer | undefined, project: string): Said | null => {
       if (!last?.end) return null;
@@ -54,28 +58,34 @@ export function useTransferWords() {
     const trouble = (last: Transfer, project: string, { again, fetch }: Ways): Said | null => {
       const { kind, end } = last;
       if (!end) return null;
+      const verb = uploads(kind) ? 'push' : kind === 'wiki' ? 'fetch' : kind;
       // Other remotes may be finished already. What came from them is not lost.
       const others = end.updated ? t('transfer.others_stay', { count: end.updated }) : t('transfer.unchanged');
-      const unchanged = kind === 'push' && end.bytes !== null ? to(last, 'transfer.kept') : others;
+      const unchanged = kind === 'publish' ? t('transfer.publish_kept')
+        : kind === 'tag' && end.updated ? t('transfer.tags_kept')
+        : kind === 'wiki' ? t('transfer.wiki_cleaned')
+        : uploads(kind) && end.bytes !== null ? to(last, 'transfer.kept')
+        : others;
       const note = join(project, amountOf(kind, end.bytes));
       if (end.outcome === 'stopped') {
-        return { tone: 'info', title: t(`transfer.stopped_${kind}`), note, text: unchanged };
+        return { tone: 'info', title: t(kind === 'wiki' ? 'transfer.stopped_wiki' : `transfer.stopped_${verb}`), note, text: unchanged };
       }
       if (end.outcome === 'unknown') {
         const action = fetch && { label: t('sync.fetch'), run: fetch };
-        const text = t('error.push_unconfirmed');
+        const text = [t(kind === 'tag' ? 'transfer.tag_unknown' : 'error.push_unconfirmed'),
+          kind === 'publish' || (kind === 'tag' && end.updated) ? unchanged : null].filter(Boolean).join(' ');
         return { tone: 'attention', title: t('transfer.unknown'), note: project, text, action, stays: true };
       }
-      if (end.outcome !== 'failed' || !wasCut(last)) return null;
+      if (kind === 'submodule' || end.outcome !== 'failed' || !wasCut(last)) return null;
       const reason = t(end.error === 'git_timeout' ? 'transfer.reason_silent' : 'transfer.reason_lost');
       return {
         tone: 'problem',
-        title: t(`transfer.failed_${kind}`, { reason }),
+        title: t(`transfer.failed_${verb}`, { reason }),
         note,
         text: unchanged,
         detail: end.detail,
-        foot: again && t(kind === 'push' ? 'transfer.from_start_push' : 'transfer.from_start_fetch'),
-        action: again && { label: t(`transfer.again_${kind}`), run: again },
+        foot: again && t(uploads(kind) ? 'transfer.from_start_push' : 'transfer.from_start_fetch'),
+        action: again && { label: t(`transfer.again_${verb}`), run: again },
       };
     };
 
@@ -91,6 +101,7 @@ export function useTransferWords() {
 
     return {
       doing,
+      operation,
       /** The heading. Late ones say that nothing comes. */
       title: (one: Transfer) => (isLate(one) ? t('transfer.late', { time: span(one.silent) }) : doing(one)),
       /** For those who hear it: only what has changed, and no number. */
@@ -98,6 +109,8 @@ export function useTransferWords() {
       about: (one: Transfer, project: string) =>
         join(
           project,
+          !hasSyncButton(one.kind) && operation(one),
+          item(one),
           one.remote && one.remote.count > 1 &&
             t('transfer.remote', { number: number(one.remote.number), all: number(one.remote.count) }),
           isLate(one) ? moved(one) : after(one),
@@ -121,8 +134,12 @@ export function useTransferWords() {
       },
       /** What stopping or closing means. */
       hint: (one: Transfer) => {
+        if (one.kind === 'submodule') return t('transfer.submodule_running');
         if (one.step === 'files') return t('transfer.settled');
         if (one.stopping || one.step === 'asking') return null;
+        if (one.kind === 'publish') return t('transfer.stop_publish_hint');
+        if (one.kind === 'tag') return t(one.rehearsal ? 'transfer.stop_tag_preview' : 'transfer.stop_tag_hint');
+        if (one.kind === 'wiki') return t('transfer.late_fetch');
         if (isLate(one)) {
           if (one.kind === 'push') return to(one, 'transfer.late_push');
           return t((one.remote?.number ?? 1) > 1 ? 'transfer.late_fetch_others' : 'transfer.late_fetch');
@@ -130,7 +147,7 @@ export function useTransferWords() {
         if (!takesLong(one)) return t(`transfer.goes_on_${one.kind}`);
         return t(one.step === 'hook' ? 'transfer.takes_long_hook' : 'transfer.takes_long');
       },
-      stop: (one: Transfer) => t(isLate(one) ? `transfer.stop_${one.kind}` : 'transfer.stop'),
+      stop: (one: Transfer) => t(isLate(one) && hasSyncButton(one.kind) ? `transfer.stop_${one.kind}` : 'transfer.stop'),
       /** In a list of several. */
       figures: (one: Transfer) =>
         one.bytes === null
@@ -145,7 +162,12 @@ export function useTransferWords() {
         if (!one.end) return null;
         if (one.end.outcome === 'done' || one.end.outcome === 'arrived') return success(one, project);
         const reason = t(`error.${one.end.error ?? 'unexpected'}`);
-        const plain = { tone: 'problem', title: reason, note: project, detail: one.end.detail } as const;
+        const plain = {
+          tone: 'problem', title: reason, note: project, detail: one.end.detail,
+          text: one.kind === 'publish' ? t('transfer.publish_kept')
+            : one.kind === 'submodule' && one.end.updated ? t('submodules.done', { count: one.end.updated })
+            : one.kind === 'tag' && one.end.updated ? t('transfer.tags_kept') : undefined,
+        } as const;
         return trouble(one, project, {}) ?? plain;
       },
     };

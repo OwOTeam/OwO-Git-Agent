@@ -46,14 +46,20 @@ impl Git {
             Err(error) => (error, None),
         };
         let handed = transfer.handed();
+        // A tag may point to an object that is already on the server. In that
+        // case Git can send the ref without reporting any object progress.
+        let ref_only = transfer.kind() == Kind::Tag;
         let nobody_knows = match (&output, error.code) {
             // The line broke. Git was heard to its end, so whatever it had not
             // handed over by then cannot be there.
-            (Some(output), "git_network") => handed == Handed::All && !is_answered(output),
+            (Some(output), "git_network") => {
+                (handed == Handed::All || (ref_only && handed == Handed::Nothing))
+                    && !is_answered(output)
+            }
             // We have ended it. Deleting sends nothing, and an agent can switch
             // the numbers off.
             (None, "git_timeout" | "transfer_stopped") => {
-                let certain = watched.is_some() && !deletes(words);
+                let certain = watched.is_some() && !ref_only && !deletes(words);
                 !certain || handed != Handed::Nothing
             }
             _ => false,

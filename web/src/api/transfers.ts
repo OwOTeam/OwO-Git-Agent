@@ -1,5 +1,7 @@
-/** What is being fetched, pulled and pushed for the user. Automatic fetching is not among them. */
-export type TransferKind = 'fetch' | 'pull' | 'push';
+export type SyncKind = 'fetch' | 'pull' | 'push';
+
+/** Automatic fetching is not among these operations. */
+export type TransferKind = SyncKind | 'publish' | 'tag' | 'wiki' | 'submodule';
 
 /** `server`: everything is there, and the server works on it. `finishing`: everything is here, and Git puts it in
     order. `hook`: a check of the project looks at a push, or it is still connecting. `asking`: it was cut off, and the server is asked what has arrived. */
@@ -27,6 +29,8 @@ export interface Transfer {
   /** What a push has to send at most. An estimate. */
   load: TransferLoad | null;
   remote: TransferRemote | null;
+  /** One-based position in a submodule update. */
+  item?: { number: number; count: number };
   running: number;
   /** Since the last sign of life. */
   silent: number;
@@ -62,6 +66,6 @@ export interface TransferEnd {
   detail: string;
   /** Only from or to the remote at which it ended early. */
   bytes: number | null;
-  /** Remotes from which everything has come. That stays. */
+  /** Fetch remotes, tag batches, or submodules that finished successfully. */
   updated: number;
 }

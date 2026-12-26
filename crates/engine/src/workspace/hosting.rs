@@ -2,6 +2,7 @@
 //! the account and the repository; here is what also needs the project itself.
 
 use owo_git_domain::address::{github_repository, remote_host};
+use owo_git_domain::transfer::Kind;
 use owo_git_domain::workflow::starts_by_hand;
 use serde::{Deserialize, Serialize};
 
@@ -89,7 +90,9 @@ impl Workspace {
         if status.head.is_none() || status.branch.is_none() {
             return Ok(published);
         }
-        match git.push(PushMode::Normal).await {
+        let underway = self.transfers.begin(id, Kind::Publish, false);
+        let git = git.reporting_to(underway.handle());
+        match underway.finish(git.push(PushMode::Normal).await) {
             Ok(()) => published.pushed = true,
             Err(error) => {
                 published.error = Some(error.code);

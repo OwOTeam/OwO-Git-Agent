@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { api } from '../api/client';
-import type { TransferKind } from '../api/transfers';
+import type { SyncKind } from '../api/transfers';
 import type { Tree } from '../api/trees';
 import type { Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
@@ -96,7 +96,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
       return send(project, { ...ways, about: { title } });
     },
   };
-  const contact = (project: Project, name: TransferKind, done: string): Promise<boolean> =>
+  const contact = (project: Project, name: SyncKind, done: string): Promise<boolean> =>
     run(name, async () => {
       try {
         const again = () => void contact(project, name, done);

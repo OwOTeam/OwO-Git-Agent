@@ -13,6 +13,16 @@ pub enum Kind {
     Fetch,
     Pull,
     Push,
+    Publish,
+    Tag,
+    Wiki,
+    Submodule,
+}
+
+impl Kind {
+    pub fn uploads(self) -> bool {
+        matches!(self, Self::Push | Self::Publish | Self::Tag)
+    }
 }
 
 /// What is being done right now.
@@ -80,9 +90,9 @@ impl Progress {
             Work::Writing => Step::Uploading,
             Work::Receiving => Step::Downloading,
             Work::Resolving => Step::Finishing,
-            Work::There if kind == Kind::Push => Step::Server,
+            Work::There if kind.uploads() => Step::Server,
             Work::There => Step::Packing,
-            Work::Large if kind == Kind::Push => Step::Hook,
+            Work::Large if kind.uploads() => Step::Hook,
             Work::Large | Work::Other => return None,
         })
     }

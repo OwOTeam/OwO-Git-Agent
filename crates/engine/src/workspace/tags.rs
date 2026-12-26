@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use owo_git_domain::remote_tag::RemoteTag;
 use owo_git_domain::time::rfc3339;
+use owo_git_domain::transfer::{Kind, Step};
 use serde::{Deserialize, Serialize};
 
 use super::fetching::now;
@@ -102,15 +103,30 @@ impl Workspace {
         accepted: &[String],
         seen: Option<&str>,
     ) -> Result<()> {
-        let _remote = self.lock_remote(id).await;
-        let git = self.git(id)?;
-        git.is_still(seen).await?;
-        let before = Before::PushTags {
-            names: names.to_vec(),
-            remote: remote.map(str::to_owned),
-        };
-        self.stop_secrets(id, &before, accepted).await?;
-        git.push_tags(names, remote, allow_unsigned).await
+        let underway = self.transfers.begin(id, Kind::Tag, false);
+        let transfer = underway.handle();
+        let result = async {
+            let (git, _remote) = transfer.unless_stopped(self.git_with_remote(id)).await?;
+            let git = git.reporting_to(transfer);
+            git.tell(Step::Checking);
+            git.is_still(seen).await?;
+            let before = Before::PushTags {
+                names: names.to_vec(),
+                remote: remote.map(str::to_owned),
+            };
+            transfer
+                .unless_stopped(self.stop_secrets(id, &before, accepted))
+                .await?;
+            git.push_tags(names, remote, allow_unsigned).await
+        }
+        .await;
+        if result
+            .as_ref()
+            .is_err_and(|error| matches!(error.code, "tag_unsigned" | "git_state_changed"))
+        {
+            return result;
+        }
+        underway.finish(result)
     }
 
     /// Brings tags that are only on the server. Like every fetch, it does not

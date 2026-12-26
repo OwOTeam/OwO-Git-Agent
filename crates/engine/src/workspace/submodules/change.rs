@@ -2,13 +2,16 @@
 //! not get lost, and only addresses that the user has seen are contacted.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use owo_git_domain::submodule::{Problem, Standing};
+use owo_git_domain::transfer::{Kind, Step};
 use serde::{Deserialize, Serialize};
 
 use super::view::{Look, look_at};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Home, check_version, git_version};
+use crate::transfer::{Item, Transfer};
 use crate::workspace::Workspace;
 
 /// A submodule as the user saw it before agreeing.
@@ -42,14 +45,32 @@ impl Workspace {
         for one in wanted {
             agreed(&look_at(&git, &one.path).await?, one)?;
         }
+        if wanted.is_empty() {
+            return Ok(Vec::new());
+        }
+        let underway = self.transfers.begin(id, Kind::Submodule, false);
+        let transfer = underway.handle();
+        let git = git.reporting_to(transfer);
         let mut results = Vec::new();
-        for one in wanted {
-            let done = self.update_submodule(id, &git, one).await;
+        let mut first_error = None;
+        for (index, one) in wanted.iter().enumerate() {
+            transfer.updating(Item {
+                number: index + 1,
+                count: wanted.len(),
+            });
+            let done = self.update_submodule(id, &git, one, transfer).await;
             let inner = match &done {
-                Ok(_) => look_at(&git, &one.path)
-                    .await
-                    .map_or(0, |look| look.view.inner),
-                Err(_) => 0,
+                Ok(_) => {
+                    transfer.is_updated();
+                    look_at(&git, &one.path)
+                        .await
+                        .map_or(0, |look| look.view.inner)
+                }
+                Err(error) => {
+                    transfer.has_failed();
+                    first_error.get_or_insert_with(|| error.clone());
+                    0
+                }
             };
             let kept = *done.as_ref().unwrap_or(&false);
             let error = done.err();
@@ -61,11 +82,19 @@ impl Workspace {
                 inner,
             });
         }
+        // The response still carries every result, even if some did not succeed.
+        let _ = underway.finish(first_error.map_or(Ok(()), Err));
         Ok(results)
     }
 
     /// Returns whether there were commits that needed a backup.
-    async fn update_submodule(&self, id: &str, git: &Git, wanted: &Wanted) -> Result<bool> {
+    async fn update_submodule(
+        &self,
+        id: &str,
+        git: &Git,
+        wanted: &Wanted,
+        transfer: &Arc<Transfer>,
+    ) -> Result<bool> {
         let folder = git.path().join(&wanted.path);
         let look = {
             let _guard = self.lock_changes(id).await;
@@ -88,6 +117,7 @@ impl Workspace {
             match own_of(&look, &folder) {
                 Some(own) => {
                     let _remote = self.lock_remote_in(&folder).await;
+                    let own = own.reporting_to(transfer);
                     own.fetch_noted(&wanted.commit).await?;
                     if !own.has_commit(&wanted.commit).await {
                         return Err(EngineError::code("submodule_commit_missing"));
@@ -101,6 +131,7 @@ impl Workspace {
                 }
             }
         }
+        git.tell(Step::Files);
         let _guard = self.lock_changes(id).await;
         let look = look_at(git, &wanted.path).await?;
         if look.view.noted.as_ref() != Some(&wanted.commit) {

@@ -466,21 +466,22 @@
 | 方法与路径 | 内容 |
 | --- | --- |
 | `GET /transfers` | 正在进行的，和最近 1 分钟内结束的，先开始的在前。自动获取不在里面。只放在内存里 |
-| `POST /transfers/{number}/stop` | 结束 Git 和它启动的全部程序。只是提出要求，结果由原来那个请求回答。已经结束，或者拉取已在更新文件时返回 `transfer_settled` |
+| `POST /transfers/{number}/stop` | 结束 Git 和它启动的全部程序。只是提出要求，结果由原来那个请求回答。`can_stop` 为 false 时返回 `transfer_settled`，例如子模块正在更新，或 Wiki 已经进入安装阶段 |
 
 每一条的字段（时间都是秒数，不是时刻）：
 
 | 字段 | 含义 |
 | --- | --- |
-| `project`、`kind`、`rehearsal` | 哪个项目（也可能是它的另一个工作目录），`fetch`、`pull` 或 `push`；`rehearsal` 表示还在预演，顺利结束就从列表里消失 |
+| `project`、`kind`、`rehearsal` | 哪个项目（也可能是它的另一个工作目录）。`kind` 是 `fetch`、`pull`、`push`、`publish`（新建仓库后的推送）、`tag`（推送标签）、`wiki`（首次下载）或 `submodule`（更新）。`rehearsal` 表示还在预演，顺利结束就从列表里消失 |
 | `step` | `waiting`（等同一个远程上的另一个操作）、`rehearsing`、`checking`（查密钥）、`saving`（备份）、`connecting`、`hook`（项目里有推送前的检查时，连接和检查都算这一步，因为从外面分不出来）、`packing`（整理）、`uploading`、`downloading`、`server`（都传完了，服务器在处理）、`finishing`（都收到了，在本机收尾）、`files`（更新文件）、`asking`（中断后问服务器收到没有） |
 | `done`、`total` | 这一步的对象个数，Git 没说时为 `null` |
 | `bytes`、`speed` | 已传多少字节、每秒多少。`bytes` 在传完后留着 |
 | `load` | 只有推送有：最多要传多少字节、几个提交、几个文件、最大的是哪个。是估算的上限；3 秒算不完就是 `null` |
 | `remote` | 远程的名称、是不是 GitHub、第几个、共几个 |
+| `item` | 只在更新子模块时出现，`number` 是当前子模块的序号（从 1 开始），`count` 是这一批的总数 |
 | `running`、`silent` | 已经多久；多久没有动静。满 10 分钟没有动静就停止（自动获取总共最多 2 分钟） |
 | `can_stop`、`stopping` | 现在能不能停；已经要求停止，正在结束 |
-| `end` | 结束后才有：`outcome`、`ago`、`error`、`detail`、`bytes`、`updated`。`bytes` 只算出事的那个远程，什么都没传到就是 `null`；`updated` 是已经获取好的远程有几个，它们的内容会保留 |
+| `end` | 结束后才有 `outcome`、`ago`、`error`、`detail`、`bytes`、`updated`。`bytes` 只算出事的那一项，没传就是 `null`。`updated` 计已成功的远程、标签批次或子模块。批量更新子模块时，这里记录第一条错误，原接口仍返回逐项结果 |
 
 `outcome` 有五种：`done`；`arrived`（中断了，但服务器已经收到，原来的请求算成功）；`stopped`（`transfer_stopped`）；`failed`；`unknown`（`push_unconfirmed`：中断了，问不出收到没有）。
 

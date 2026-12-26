@@ -10,7 +10,10 @@ use std::time::{Duration, Instant};
 
 use common::TestRepo;
 use common::slow::{behind, commit_large, has, write_hook};
+use owo_git_domain::transfer::Kind;
 use owo_git_engine::git::PushMode;
+use owo_git_engine::store::Home;
+use owo_git_engine::workspace::{TransferOutcome, Workspace};
 
 const MEGABYTE: usize = 1024 * 1024;
 
@@ -110,4 +113,42 @@ async fn an_agent_hears_that_it_has_not_arrived() {
     let words = ["push", "--quiet", "origin", "main"].map(str::to_owned);
     let error = git.carry_out(Path::new(""), &words).await.unwrap_err();
     assert_eq!(error.code, "git_timeout");
+}
+
+#[tokio::test]
+async fn an_interrupted_tag_push_is_verified_even_without_object_progress() {
+    let repo = TestRepo::new();
+    let remote = behind(&repo, "");
+    repo.git(&["tag", "v1"]);
+    let received = remote.join("received");
+    write_hook(
+        &remote.join("hooks").join("post-receive"),
+        &format!("touch '{}'; sleep 20", received.display()),
+    );
+    let folder = tempfile::tempdir().unwrap();
+    let workspace = Workspace::open(Home::isolated_in(folder.path())).unwrap();
+    let id = workspace.add(&repo.path).await.unwrap().id;
+    let names = ["v1".to_owned()];
+    let push = workspace.push_tags(&id, &names, None, true, &[], None);
+    let stop = async {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while !received.exists() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap();
+        let progress = workspace.transfers().pop().unwrap();
+        assert_eq!(progress.kind, Kind::Tag);
+        assert_eq!(progress.bytes, None);
+        workspace.stop_transfer(progress.id).unwrap();
+    };
+    let (result, ()) = tokio::join!(push, stop);
+    result.unwrap();
+    let end = workspace.transfers().pop().unwrap().end.unwrap();
+    assert_eq!(end.outcome, TransferOutcome::Arrived);
+    assert_eq!(
+        TestRepo::at(&remote).git(&["rev-parse", "refs/tags/v1"]),
+        repo.head()
+    );
 }

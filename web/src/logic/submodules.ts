@@ -8,6 +8,7 @@ import { asSeen, hasWork, hurdleOf, isBehind } from '../lib/submodules';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
+import { useWatched } from './transfers';
 
 /** While something has to be done. It can also be done in a terminal. */
 const EVERY = 15_000;
@@ -76,26 +77,49 @@ export function useUpdateSubmodules(project: Project, paths: string[] | null, ba
   const { notify } = useShell();
   const { open, close } = useTools();
   const { busy, run } = useAction();
+  const watched = useWatched();
   const list = useSubmodules(project);
+  const showing = useRef(true);
+  useEffect(() => {
+    showing.current = true;
+    return () => { showing.current = false; };
+  }, []);
   const [changed, setChanged] = useState(false);
   const [failed, setFailed] = useState<Updated[]>([]);
   const chosen = (list.data ?? []).filter((one) => (paths ? paths.includes(one.path) : isBehind(one)));
   const ready = chosen.filter((one) => !hurdleOf(one) && hasWork(one));
   const contacts = ready.flatMap(({ contact, offered, address }) => (contact ? [(offered ?? address)!.host] : []));
-  const leave = () => (back ? open({ kind: 'submodules', project }) : close());
+  const leave = () => {
+    showing.current = false;
+    if (back) open({ kind: 'submodules', project });
+    else close();
+  };
 
   const go = () =>
     run('update', async () => {
       setChanged(false);
       try {
-        const done = await api.post<Updated[]>(`${at(project)}/update`, { submodules: ready.map(asSeen) });
+        const { result: done } = await watched(project, 'submodule', () =>
+          api.post<Updated[]>(`${at(project)}/update`, { submodules: ready.map(asSeen) }),
+        );
         const bad = done.filter(({ error }) => error);
-        setFailed(bad);
         await announce(project.id);
-        if (bad.length) return;
+        if (bad.length) {
+          if (showing.current) {
+            setFailed(bad);
+          } else {
+            notify({
+              tone: 'problem',
+              title: t('submodules.update_failed', { count: bad.length }),
+              text: t('submodules.done', { count: done.length - bad.length }),
+              detail: bad.map((one) => `${one.path} · ${t(`error.${one.error}`)}`).join('\n'),
+            });
+          }
+          return;
+        }
         const further = done.filter(({ inner }) => inner > 0).map(({ path }) => path);
         const kept = done.filter((one) => one.kept).map(({ path }) => path);
-        leave();
+        if (showing.current) leave();
         notify({
           tone: 'ok',
           title: t('submodules.done', { count: done.length }),
@@ -107,7 +131,7 @@ export function useUpdateSubmodules(project: Project, paths: string[] | null, ba
         });
       } catch (reason) {
         // Nothing was done: the project or an address is not what was shown.
-        if (toApiError(reason).code !== 'git_state_changed') throw reason;
+        if (toApiError(reason).code !== 'git_state_changed' || !showing.current) throw reason;
         await list.reload();
         setChanged(true);
       }

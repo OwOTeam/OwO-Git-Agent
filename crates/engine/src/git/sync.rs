@@ -70,10 +70,13 @@ impl Git {
             .tempdir_in(parent)?;
         let folder = waiting.path().join("clone");
         let target = folder.to_str().ok_or_else(missing)?;
-        let args = ["clone", "--quiet", "--", url, target];
-        Git::new(parent)
-            .run_network(&args, Network::Foreground)
-            .await?;
+        let args = ["clone", "--progress", "--", url, target];
+        let mut git = Git::new(parent);
+        git.transfer.clone_from(&self.transfer);
+        git.run_network(&args, Network::Foreground).await?;
+        if let Some(transfer) = &self.transfer {
+            transfer.settle(Step::Files)?;
+        }
         std::fs::rename(&folder, self.path())?;
         Ok(())
     }
