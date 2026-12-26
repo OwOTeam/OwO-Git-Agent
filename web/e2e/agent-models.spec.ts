@@ -139,7 +139,7 @@ test('goes back to what the agent takes by itself, and asks for the list only th
   expect(asked).toEqual([]);
   await change.click();
   await expect(shown(page)).toHaveText('As before: gpt-5.5-mini · high');
-  expect(asked).toHaveLength(1);
+  await expect.poll(() => asked.length).toBe(1);
   await model(page).selectOption('What Codex takes by itself: gpt-5.5 · medium');
   await check(page, `${ui}-models-goes-on`);
   await page.getByRole('textbox', { name: 'What should be different?' }).fill('again');

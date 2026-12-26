@@ -306,11 +306,11 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。`model` 是 `{ model, effort }`，`null` 时依次用项目、全局的 `agent_models` 和智能体自己的默认。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
+| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。`model` 是 `{ model, effort }`，`null` 时依次用项目、全局的 `agent_models` 和智能体自己的默认；这时在 `seen_model` 里带上给用户看过的那个，和现在的不同就返回 `agent_model_changed`，`details` 里是现在的。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
 | `GET`、`DELETE /projects/{id}/tasks/{task}` | 一个任务和它的全部过程，运行时每秒读一次；从列表删除已结束的 |
 | `POST …/{task}/say`、`…/stop` | 接着说；停止 |
-| `PUT …/{task}/model` | `{ model, effort }`：接下来用的模型和档位，`null` 由智能体决定。正在运行时返回 `task_running` |
-| `GET /agents/{agent}/models?project&refresh` | 智能体有哪些模型和档位，`own` 是它自己的默认，不清楚的是 `null`。会启动它一下，不向模型发送内容；问不到时 `models` 为空，`error` 是原因 |
+| `PUT …/{task}/model` | `{ model, effort }`：接下来用的模型和档位，`null` 由智能体决定。对话已经开始时，会换成它默认的名称再记下；不知道是哪个就返回 `agent_default_unknown`。正在运行时返回 `task_running` |
+| `GET /agents/{agent}/models?project&refresh` | 智能体有哪些模型和档位，`own` 是它自己的默认，`effort` 是它设置里的档位，对没写档位的每个模型都算数；不清楚的是 `null`。会启动它一下，不向模型发送内容；问不到时 `models` 为空，`error` 是原因，不记住。带 `project` 时，项目要已经允许智能体，否则返回 `agent_consent_needed` |
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求。没等到回答任务就结束的，`allowed` 是 `false`，`unanswered` 是 `true` |
 | `GET …/{task}/changes`、`…/diff` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
 | `GET …/{task}/repositories` | 任务自己的文件夹里别的 Git 仓库，不含被忽略的。它们进不了分支，也不在备份里 |

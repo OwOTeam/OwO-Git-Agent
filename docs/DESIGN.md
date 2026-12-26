@@ -165,7 +165,7 @@
 | FR-137 | “改动”里“未暂存”和“已暂存”各自能收起，两处一起切换成文件夹视图。文件夹能整个暂存、取消暂存和放弃；收起的部分看得出有冲突或选中的文件；提交区一直看得到 | `logic/changeLists.ts`、`logic/changedTree.ts`、`lib/folds.ts`、`lib/tree.ts`、`features/files/ChangeLists`、`ChangedFolders`、`FilesViews` | `work.test`、`change-folders.spec` |
 | FR-138 | 关联图里的文件按文件夹合并，两百个文件也不用滚动；能在原地展开，点文件夹的名字列出全部文件，能查找，点一个去看它的改动；撞车的文件收起时也写出来 | `lib/sharedFolders.ts`、`logic/talkMap.ts`、`features/board/SharedMap`、`SharedFiles` | `sharedFolders.test`、`shared-folders.spec` |
 | FR-139 | 派任务和接着说时选模型和思考档位；列表从智能体那里读，也能自己填；任务页写明实际用的模型 | `domain/agent_model.rs`、`engine/agents/*/models.rs`、`workspace/agent_models.rs`、`features/tasks/ModelFields.tsx` | `agent_model.rs`、`tests/agent_models.rs`、`agentModels.test`、`agent-models.spec` |
-| FR-140 | 模型和档位分三层：这一次、项目、全局，近的优先，并写明用的是哪一层；用不了时停下来说明，不换成别的 | `domain/agent_model.rs` 的 `decide` 和 `was_replaced`、`agents/claude/turn.rs`、`agents/codex/reading.rs`、`lib/agentModels.ts` | `tests/agent_models.rs`、`agent-models.spec` |
+| FR-140 | 模型和档位分三层：这一次、项目、全局，近的优先，并写明用的是哪一层；用不了时停下来说明，不换成别的 | `domain/agent_model.rs` 的 `decide` 和 `was_replaced`、`agents/claude/turn.rs`、`agents/codex/reading.rs`、`lib/agentModels.ts`、`lib/newest.ts`、`store/more.rs` | `tests/agent_models.rs`、`tests/older_files.rs`、`agentModels.test`、`agent-models.spec` |
 | FR-141 | 写明 Claude Code 的套餐；套餐以外的 credits 写还剩多少或已用多少，用完会怎样；用 credits 付的按 API 价格计费 | `domain/plan.rs`、`agents/codex/limits.rs`、`agents/*/count.rs`、`logic/plans.tsx`、`features/usage/Plans.tsx` | `plan.rs`、`limits.rs`、`count.rs`、`tests/usage_agents.rs`、`agent-models.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
@@ -1847,10 +1847,11 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 | | Claude Code | Codex |
 | --- | --- | --- |
 | 启动时 | `--model`、`--effort` | `thread/start` 的 `model`、`config.model_reasoning_effort` |
-| 接着说 | 每次都是新进程，带 `--resume` 和同样两个参数 | `thread/resume`，同样两项 |
+| 接着说 | 每次都是新进程，带 `--resume` 和同样两个参数。**不带 `--model` 时用这段对话保存的模型**；没说档位会保留 | `thread/resume`，同样两项。**不带时两项都用对话里保存的** |
+| 谁优先 | 档位：环境变量 `CLAUDE_CODE_EFFORT_LEVEL` 盖过 `--effort`，`auto` 和 `unset` 表示不指定 | 设置里的 `model_reasoning_effort` 对每个没写档位的模型都算数 |
 | 有哪些模型 | `initialize` 的回答里的 `models`：`value`、`resolvedModel`、`displayName`、`supportedEffortLevels` | `model/list`：`model`、`displayName`、`supportedReasoningEfforts`、`defaultReasoningEffort`、`isDefault`，分页 |
 | 档位 | `low`、`medium`、`high`、`xhigh`、`max`，看模型；不支持的会自己降到低一级 | 由每个模型说明，是任意的词 |
-| 自己的默认 | 环境变量 `ANTHROPIC_MODEL`、设置里的 `model`，都没有就是列表里的 `default`。默认档位不说，写“模型的默认” | `config/read` 的 `model`、`model_reasoning_effort`，都没有就是 `isDefault` 的那个 |
+| 自己的默认 | 环境变量 `ANTHROPIC_MODEL`、设置里的 `model`，都没有就是列表里的 `default`。默认档位只在有上面那个环境变量时知道，否则写“智能体自己的默认” | `config/read` 的 `model`、`model_reasoning_effort`，都没有就是 `isDefault` 的那个 |
 | 实际用的 | 第一条消息和每次回答里的 `model` | `thread/start` 的回答；`model/rerouted` 说换了 |
 | 用不了 | 不存在：回答里 `error` 是 `model_not_found`。**组织不允许：只警告一句，换成默认的接着做** | `codexErrorInfo` 是 `modelNotFound`，或 `badRequest`，文字里有模型名 |
 
@@ -1859,9 +1860,14 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 **规则**
 
 - 模型和档位是一个整体（`AgentModel`），因为每个模型的档位不同。三层各存一份或者不存：这一次（`NewTask.model`）、项目（`RepoEntry.agent_models`）、全局（`Settings.agent_models`），近的整个盖住远的（`decide`）。存了但两项都空，意思是“就用智能体自己的默认”，和没存不同。以后的智能体团队用同一份设置。
+- **看到的就是用的**：派任务时带上表单显示的默认（`NewTask.seen_model`）。和现在算出来的不同，就返回 `agent_model_changed`，页面换成现在的，不开始。只在没有给这次单独选时比较。
+- 改其中一个智能体的模型时，先读最新的设置再合并（`lib/newest.ts`、`withModel`），不带上别的窗口刚改过的另一个。
 - 开始时定下来，写进任务；以后改设置不影响它。接着说沿用同一个，用户可以换（`PUT …/model`，只在任务没在运行时），并写明会多用额度：换模型后已有的缓存作废。
-- 列表由程序问智能体，不写死，记住 10 分钟。Claude Code 在数据文件夹里启动，不带项目的设置和用户的 MCP 服务器；`initialize` 不会向模型发送任何内容。问不到时照样能自己填名称。
-- 名称会成为命令的参数，所以只收字母、数字和少数符号，并且不能以 `-` 开头，否则 `--dangerously-skip-permissions` 也能当成模型名。保存设置和派任务时都查，不行返回 `agent_model_invalid`。
+- 接着说时换回“智能体自己的默认”，要写出它的名字才有用，否则两家都悄悄沿用上一个（`agents::needs_names`、`by_name`）。名字问不出来就返回 `agent_default_unknown`，什么都不发；表单上也不给这一项，只写沿用原来的。
+- 给 Claude Code 选了档位时，也为这个进程设好 `CLAUDE_CODE_EFFORT_LEVEL`，否则用户环境里的值会盖过它。已知的限制：写在它自己设置文件 `env` 里的同名变量仍可能更优先，没有用真实账号试过。
+- 列表由程序问智能体，不写死，记住 10 分钟。Claude Code 在数据文件夹里启动，不带项目的设置和用户的 MCP 服务器；`initialize` 不会向模型发送任何内容。问不到时照样能自己填名称；**失败不记住**，下次再问，“重新查询”额度时也重新问。
+- 启动智能体来问，也要先得到许可：项目没有允许智能体，或者只允许本地模型时，页面不问，接口返回 `agent_consent_needed` 或 `ai_local_only`。任务页里“换个模型”展开后才问，只是看看不会启动什么。
+- 名称会成为命令的参数，所以只收字母、数字和少数符号，并且不能以 `-` 开头，否则 `--dangerously-skip-permissions` 也能当成模型名。保存设置和派任务时都查，不行返回 `agent_model_invalid`。选了“自己填”却没填，名称是空的，和没选不同：不能开始，也不能保存。
 - **不悄悄换**：Claude Code 开始时报的模型和选的不同（`was_replaced`），就在它工作之前结束，返回 `agent_model_refused`，写明从哪个换成了哪个。只有两边都是 Claude 的名称才能比；网关和云平台的名称分不出来，不拦。做到一半换的（繁忙时用户自己设的后备、OpenAI 改派）不打断，任务页写明实际用的和选的。
 
 ### 5.102 套餐和 credits（FR-141）
@@ -1871,7 +1877,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 | | Claude Code | Codex |
 | --- | --- | --- |
 | 套餐 | `claude auth status --json` 的 `subscriptionType`，例如 `max`。官方文档没有列出这个命令的字段，名称来自 Agent SDK 的 `AccountInfo` 和公开的问题报告。没有找到能分清 5x 和 20x 的字段，所以只写 Max | `account/read` 的 `planType` |
-| credits | `usage_report` 的 `extra_usage`：`is_enabled`、`used_credits`、`monthly_limit`（最小的货币单位）、`currency`。只说用了多少，不说余额。`monthly_limit` 为空不等于没有上限 | `account/rateLimits/read` 的 `credits`：`hasCredits`、`unlimited`、`balance`。**余额是 credits 的个数，不是钱**：OpenAI 写明它没有现金价值，价格因人而异 |
+| credits | `usage_report` 的 `extra_usage`：`is_enabled`、`used_credits`、`monthly_limit`（最小的货币单位）、`currency`。只说用了多少，不说余额。`monthly_limit` 为空不等于没有上限；用到了上限就付不了，当作没有 | `account/rateLimits/read` 的 `credits`：`hasCredits`、`unlimited`、`balance`。**余额是 credits 的个数，不是钱**：OpenAI 写明它没有现金价值，价格因人而异 |
 | 现在是谁在付 | `rate_limit_event` 的 `isUsingOverage`、`overageInUse`。官方文档没有写这两个字段 | 额度更新里窗口用到 100%，并且有 credits |
 
 **规则**
@@ -1880,6 +1886,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 套餐快用完时写明接下来会怎样：有 credits 写“用完后开始扣 credits”，没有就写几点恢复。
 - 用 credits 付的用量记为 `Paid::Credits`，按 API 价格算（Claude Code 用它给的 `costUSD`，Codex 用官方价格表），和套餐内的分开列。实际扣多少由提供商决定，界面写明这是估算。
 - **分不清就是未知**（`plan::Payer`）：两次数字之间从套餐换成了 credits，没人说明是哪个请求，所以那一段未知。Claude Code 一轮才给一次数字，未知的是整整一轮；Codex 是一个请求。任务开始时参考上次查到的额度，但只有智能体自己这次也说了才算 credits。
+- **没提到不等于没有**：Codex 工作时只发变了的部分，契约里写明缺的保持不变。所以缺少 `credits` 时用上次知道的（`limits::Known`）；从来不知道，套餐又用完了，这一段就是未知，不记成 0。
 - Codex 写明不能只凭百分比变小就认为套餐恢复了，所以用过 credits 之后，同一个进程里不再记成套餐，而是未知；下一轮重新判断。
 
 已知的限制：智能体的费用还没有提醒，现在的“花费提醒”只管“AI 服务”里的密钥（`docs/TODO.md`）。
@@ -1954,7 +1961,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | 文件 | 内容 |
 | --- | --- |
 | `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、智能体的许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型、任务后的检查、要不要通用技能包 |
-| `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体和它们的模型、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、四种系统通知、是否在后台查历史里的密钥、有新版本时怎么做、要不要按项目询问技能包 |
+| `settings.json`、`projects.json`、`plans.json`、`tasks/` 旁边的 `*.more.json` 和 `tasks.more/` | 0.1.0 之后多出来的内容，见 [ADR-0059](adr/0059-keep-new-content-in-second-files.md)：智能体的模型（全局的和每个项目的）、订阅以外的 credits、任务的思考档位和实际用的模型。少了它们，第一个文件照样能读。权限和保留同第一个 |
+| `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、四种系统通知、是否在后台查历史里的密钥、有新版本时怎么做、要不要按项目询问技能包 |
 | `providers.json` | 每个提供商的地址和模型、各个密钥的别名、正在使用哪一个 |
 | `mcp.json` | 用户添加的 MCP 服务器：名称、命令或地址、是否使用、不再询问的工具 |
 | `outside-agents.json` | 外部的智能体是不是暂停了、要不要提示（5.74），哪个智能体在哪个项目不能再申请（5.77）。它们做过什么、正在等的申请只在内存里 |
@@ -1968,7 +1976,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `tags/<项目 id>.json` | 服务器上的标签：上次的回答、时间和远程的地址，不含密码。从列表移除项目后，下次启动时删除 |
 | `branch-rules/<项目 id>/<时间>-<编号>.json` | 规则集在这里被改掉或删掉之前的原文，每个项目最多 30 份。从列表移除项目后保留 |
 | `keys.json` | 仅在没有系统密钥环时使用，只有本人可读；包括 GitHub 令牌 |
-| `plans.json` | 每个订阅的提醒设置、上次查到的额度和 credits |
+| `plans.json` | 每个订阅的提醒设置和上次查到的额度 |
 | `paces.json` | 每种额度这一期的读数：时间和百分比，重置后清空 |
 | `tasks/<项目 id>/<任务 id>.json` | 交给智能体的任务：设置、过程、用量，只有本人可读。不含智能体所运行命令的输出，但保留没通过的检查的最后 4000 个字符。从列表移除项目后保留 |
 | `bin/git` | 指向本程序的替身，只给任务里的智能体用 |
