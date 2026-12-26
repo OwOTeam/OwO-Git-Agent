@@ -13,8 +13,9 @@
 /* The blue of words: on dark ground, the one of buttons is hard to see in something so small. */
 .lamp-dots > i { width: 6px; height: 6px; border-radius: 50%; background: var(--p-accent-ink); transition: opacity .3s; }
 :is([data-beat='a'] .lamp-dots > i + i, [data-beat='b'] .lamp-dots:not([data-one]) > i:first-child) { opacity: .25; }
-/* It breathes in for one beat and out for the next: 3 seconds. */
-.lamp-dots[data-one] > i { transition: opacity 1.5s ease-in-out; }
+/* It breathes in with one beat and out with the next, 3 seconds in all, and holds its breath in between.
+   Nine small steps look as smooth as 54 pictures here, and after them the page has nothing to draw. */
+.lamp-dots[data-one] > i { transition: opacity .9s steps(9); }
 [data-beat='b'] .lamp-dots[data-one] > i { opacity: .3; }
 
 /* The circle is filled, so that the picture below does not shine through. */

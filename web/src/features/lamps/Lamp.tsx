@@ -20,6 +20,11 @@ function LampLight({ light, isOne }: { light: Light; isOne?: boolean }) {
   );
 }
 
+/** A lamp that goes out would take the focus with it. The row it belongs to is still there. */
+const passFocusOn = (lamp: HTMLButtonElement) => () => {
+  if (document.activeElement === lamp) lamp.parentElement?.querySelector('button')?.focus({ preventScroll: true });
+};
+
 interface LampProps {
   project: Project;
   /** In the narrow rail, below a picture without words. */
@@ -41,6 +46,7 @@ export function Lamp({ project, isRail, onOpen }: LampProps) {
   if (!lamp) return null;
   return (
     <button
+      ref={passFocusOn}
       type="button"
       className="lamp"
       data-rail={isRail || undefined}
