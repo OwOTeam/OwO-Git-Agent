@@ -111,14 +111,16 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .store__away li { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .board-rules { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.2em; list-style: disc; }
 /* Every line of the head begins and ends where the columns do. A quiet button has
-   room around its words, which goes beyond the edge so that the words stand on it. */
+   room around its words, which goes beyond the edge so that the words stand on it.
+   It must fit into the edge of the page, or the page could be moved sideways. */
 .board-line { display: flex; flex-wrap: wrap; gap: 4px calc(var(--p-gap) * 2); align-items: center; justify-content: space-between; min-width: 0; }
 .board-line__read { display: flex; flex-wrap: wrap; gap: 0 var(--p-gap); align-items: center; min-width: 0; font-size: var(--p-small); }
 .board-tools { container: board-tools / inline-size; }
 .board-tools__line, .board-tools__help, .board-tools__fill { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }
 .board-tools__line { justify-content: space-between; }
-.board-tools__help { margin-inline-start: calc(-1 * var(--p-quiet-room)); }
-.read-from:last-child:has(> button) { margin-inline-end: calc(-1 * var(--p-quiet-room)); }
+:is(.board-tools__line .board-tools__help, .board-line .read-from) > button { padding-inline: var(--p-gap); }
+.board-tools__help { margin-inline-start: calc(-1 * var(--p-gap)); }
+.read-from:has(> button) { margin-inline-end: calc(-1 * var(--p-gap)); }
 @container board-tools (max-width: 38rem) { .board-tools__fill { flex: 1 1 100%; } .board-tools__fill > button { flex: 1 1 auto; } }
 .capture { container: capture / inline-size; }
 .capture-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--p-gap); }

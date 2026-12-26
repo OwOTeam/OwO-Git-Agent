@@ -52,19 +52,19 @@ const edges = (page: Page) =>
   });
 
 const LOOKS = [
-  { width: 1360, language: 'zh-CN', theme: 'light' },
-  { width: 1360, language: 'de', theme: 'dark' },
-  { width: 1920, language: 'zh-CN', theme: 'dark' },
-  { width: 1920, language: 'en', theme: 'light' },
+  { width: 1360, language: 'zh-CN', theme: 'light', view: '看板' },
+  { width: 1360, language: 'de', theme: 'dark', view: 'Board' },
+  { width: 1920, language: 'zh-CN', theme: 'dark', view: '看板' },
+  { width: 1920, language: 'en', theme: 'light', view: 'Board' },
 ] as const;
 
-for (const { width, language, theme } of LOOKS) {
+for (const { width, language, theme, view } of LOOKS) {
   test(`all lines of the board begin and end together, ${language}, ${width}`, async ({ page, world, ui }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ colorScheme: theme });
     await open(page, world, [shop(world)]);
-    await openView(page, 'Board');
     await speak(page, language);
+    await openView(page, view);
     await expect(page.locator('.finder__line')).toBeVisible();
     await settled(page);
     for (const { name, start, end, isOneLine } of await edges(page)) {
