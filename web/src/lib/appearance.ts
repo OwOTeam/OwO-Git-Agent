@@ -57,20 +57,14 @@ export function giveUpGlass() {
 
 export const isMoving = () => root.dataset.motion === 'on';
 
+/** Tells when the program or the system changes any of it. */
 export function onAppearance(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
 
-/** The same for what is drawn anew when motion is switched on or off meanwhile. */
+/** For what is drawn anew when motion is switched on or off meanwhile. */
 export const useMotionIsOn = () => useSyncExternalStore(onAppearance, isMoving);
-
-/** Tells when movement is turned on or off, by the program or by the system. */
-export function onMotion(run: () => void) {
-  const watch = new MutationObserver(run);
-  watch.observe(root, { attributeFilter: ['data-motion'] });
-  return () => watch.disconnect();
-}
 
 /** What the user chose for the lamps in the list of projects, whatever the motion of the rest. */
 export const lampsMayMove = () => !stillLamps;

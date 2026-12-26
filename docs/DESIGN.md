@@ -157,9 +157,7 @@
 | FR-134 | 会提前用完时倒数，每一档只提醒一次，看过就安静；不在工位时用一条提示说 | `logic/pace.ts` 的 `usePaces`、`PaceWarnings` | `paces.spec` |
 | FR-143 | 跟随外部智能体：它们的钩子每一步说一声，本程序算出每个对话现在的状态。写进智能体的设置之前，列出文件和内容 | `domain/follow`、`engine/follow`、`skills/settings_file.rs`、`workspace/following.rs`、`workspace/hooks.rs`、`features/follow` | `domain/follow/tests.rs`、`following.rs`、`hook_switch.rs`、`app/tests/hook.rs`、`follow.spec` |
 | FR-144 | 工位和对话马上显示智能体在做什么、是不是在等你；“已经回答了”由用户点 | `domain/work/desks/now.rs`、`desks/seated.rs`、`logic/follow.ts` | `desks/tests/now.rs`、`followed_desks.rs`、`followed_codex.rs`、`follow.spec` |
-| FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。侧边栏的灯还没画 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
 | FR-161 | 工位的立体版：一间能转动的办公室，一队一个办公区，新来的从门口走进来；条件不够时自动换平面版并说明原因 | `lib/floor`、`lib/solid.ts`、`logic/deskView.ts`、`logic/crews.ts`、`features/desks/solid`、`features/desks/DeskViews.tsx` | `floor.test`、`plates.test`、`solid.test`、`desks-solid.spec` |
-| FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。画出来的部分见 FR-163 | `domain/work/desks/lamp.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`followed_desks.rs` |
 | FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。画出来的部分见 FR-163 | `domain/work/desks/lamp.rs`、`domain/follow/live.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`domain/follow/tests.rs`、`followed_desks.rs` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
@@ -176,9 +174,7 @@
 | FR-168 | 自动播放的引导：基础 7 章不超过 90 秒，进阶的自己挑；能暂停、手动、跳过、接着看，设置里能单看一章 | `lib/film.ts`、`lib/watched.ts`、`logic/film.ts`、`logic/chapters.ts`、`features/guide/film` | `film.test`、`film.spec` |
 | FR-166 | MCP 服务器单独一页，“AI 服务”里留一行 | `features/mcp`、`logic/servers.ts` | `helpers.spec` |
 | FR-167 | 在 GitHub 的 MCP 目录里搜索服务器，看过命令再添加，点了才运行；点了才检查新版本 | `domain/mcp_market`、`engine/mcp/market.rs`、`workspace/servers/`、`logic/mcpMarket.ts`、`features/mcp` | `mcp_market.rs`、`mcp_updates.rs`、`mcp_files.rs`（模拟目录）、`mcp.test`、`mcp.spec` |
-| FR-164 | 在别处进行的对话（终端、桌面版、编辑器）也算进用量：单独一组，按天、模型、项目和程序；同一条回答只算一次，从这里派出的任务不重复算；要先得到读取对话的许可，只写走 API 大约多少钱，不算进费用和提醒 | `domain/usage/talks.rs`、`talks/used.rs`、`workspace/talk_usage`、`logic/talkUsage.ts`、`features/usage/Talks` | `usage/talks/tests.rs`、`tests/talk_usage.rs`、`talk-usage.spec` |
 | FR-164 | 在别处进行的对话（终端、桌面版、编辑器）也算进用量：单独一组，按天、模型、项目和程序；同一条回答只算一次，从这里派出的任务不重复算；要先得到读取对话的许可，只写走 API 大约多少钱，不算进费用和提醒 | `domain/usage/talks.rs`、`talks/used.rs`、`workspace/talk_usage`、`logic/talkUsage.ts`、`features/usage/Talks` | `usage/talks/tests.rs`、`tests/talk_usage.rs`、`tests/talk_usage_trouble.rs`、`talk-usage.spec` |
-| FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec` |
 | FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec`、`lamps-news.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。

@@ -1,5 +1,5 @@
-import { useLayoutEffect, useState, useSyncExternalStore, type RefObject } from 'react';
-import { isMoving, onMotion } from '../lib/appearance';
+import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useMotionIsOn } from '../lib/appearance';
 import { isSoftware, ROOM, viewOf, type DeskView, type GaveUp } from '../lib/solid';
 
 const KEY = 'owo-desks-view';
@@ -29,7 +29,7 @@ export function useDeskView(page: RefObject<HTMLElement | null>) {
   const [chosen, setChosen] = useState<DeskView | null>(lastChoice);
   const [gaveUp, giveUp] = useState<GaveUp | null>(null);
   const [hasRoom, setRoom] = useState(false);
-  const moving = useSyncExternalStore(onMotion, isMoving);
+  const moving = useMotionIsOn();
   useLayoutEffect(() => {
     const element = page.current!;
     const look = () => setRoom(element.clientWidth >= ROOM);
