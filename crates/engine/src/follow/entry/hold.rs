@@ -109,7 +109,10 @@ mod tests {
             let state = |hook| look(hook, place, program).unwrap().state;
             let step = Hook::new(agent, Purpose::Step);
             set(step, place, Some(program)).unwrap();
-            let before = std::fs::read_to_string(&file).unwrap();
+            let content = || -> Value {
+                serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap()
+            };
+            let before = content();
             assert_eq!(
                 (state(step), state(hold(agent))),
                 (HookState::On, HookState::Off)
@@ -126,25 +129,26 @@ mod tests {
                 both,
                 "twice is once"
             );
-            let content: Value = serde_json::from_str(&both).unwrap();
-            let groups = content["hooks"]["PreToolUse"].as_array().unwrap();
-            assert_eq!(groups.len(), 2);
+            let groups = content()["hooks"]["PreToolUse"].clone();
+            assert_eq!(groups.as_array().unwrap().len(), 2);
             assert_eq!(groups[1]["matcher"], matcher(agent));
-            // Codex remembers its yes by the place, so the first one stays there.
             set(step, place, None).unwrap();
             assert_eq!(
                 (state(step), state(hold(agent))),
                 (HookState::Off, HookState::On)
             );
+            if agent == Agent::Codex {
+                assert_eq!(content()["hooks"]["PreToolUse"][1], groups[1]);
+            }
             set(step, place, Some(program)).unwrap();
             set(hold(agent), place, None).unwrap();
             assert_eq!(
                 (state(step), state(hold(agent))),
                 (HookState::On, HookState::Off)
             );
-            if agent == Agent::Codex {
-                assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
-            }
+            // The events can come in another order: Codex remembers its yes by
+            // the name of the event and the place within it.
+            assert_eq!(content(), before);
         }
     }
 
