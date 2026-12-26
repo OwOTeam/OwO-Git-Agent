@@ -9,11 +9,12 @@ use owo_git_domain::packages::files::{
     folder_of, join, paper,
 };
 use owo_git_domain::packages::{Kind, Other, Overview};
+use tokio::sync::OwnedMutexGuard;
 
 use super::Workspace;
 use crate::error::Result;
 use crate::git::Git;
-use crate::packages::{Found, Lock, Paper, groups};
+use crate::packages::{Found, Lock, Paper, Reading, manager_of};
 
 /// Files with a known name. `cargo vendor` alone can bring thousands.
 const MOST_FILES: usize = 20_000;
@@ -43,15 +44,19 @@ impl Workspace {
     /// Reads all lists again, which takes well below a second.
     pub async fn packages(&self, id: &str) -> Result<Overview> {
         let git = self.git(id)?;
-        // A project made to be large must not be read several times at once.
-        let _turn = self.packages.lock().await;
+        // A project made to be large must not be read several times at once, and
+        // it must not hold up the others either.
+        let turn = self.packages.wait(id).await;
         let is_known: fn(&str) -> bool = |path| paper(path).is_some();
         let (paths, more) = git.files_where("", MOST_FILES, is_known).await?;
         let (mut manifests, others) = sort_out(&paths);
         let cut = more || manifests.len() > MOST_MANIFESTS;
         manifests.truncate(MOST_MANIFESTS);
-        let found = read_all(&git, &manifests).await;
-        let work = tokio::task::spawn_blocking(move || groups(found));
+        let (reading, turn) = read_all(&git, &manifests, turn).await?;
+        let work = tokio::task::spawn_blocking(move || {
+            let _turn = turn;
+            reading.groups()
+        });
         let (groups, bare) = work.await.map_err(std::io::Error::other)?;
         let mut view = Overview {
             groups,
@@ -104,54 +109,64 @@ fn is_inside(path: &str, folders: &HashSet<&str>) -> bool {
     around(path).any(|folder| !folder.is_empty() && folders.contains(folder))
 }
 
-/// Reads the manifests and what is beside them, also what Git ignores.
-async fn read_all(git: &Git, manifests: &[(Kind, &str)]) -> Vec<Found> {
+/// What was read so far. The turn goes along: work in a thread of its own goes
+/// on even if nobody waits for it any more, and until then it is not over.
+type State = (Reading, OwnedMutexGuard<()>);
+
+/// Reads the manifests and what is beside them, also what Git ignores. One
+/// after the other, so that only one of them has to be in the memory.
+async fn read_all(
+    git: &Git,
+    manifests: &[(Kind, &str)],
+    turn: OwnedMutexGuard<()>,
+) -> Result<State> {
     let mut reader = Reader {
         git,
         left: MOST_BYTES,
         left_for_manifests: MOST_MANIFEST_BYTES,
     };
-    let mut found = Vec::new();
+    let mut state = (Reading::default(), turn);
     for (kind, path) in manifests {
         // It may just have been deleted.
         let Some(manifest) = reader.manifest(path).await else {
             continue;
         };
-        let folder = folder_of(path).to_owned();
-        let mut kind = *kind;
-        let lock = match kind {
+        let folder = folder_of(path);
+        let locks = match kind {
             Kind::Npm | Kind::Pnpm | Kind::Yarn => {
-                let found = reader.package_json_lock(&folder).await;
-                found.map(|(writer, lock)| {
-                    kind = writer;
-                    lock
-                })
+                reader.package_json_locks(folder, &manifest).await
             }
-            Kind::Cargo => reader.lock(&folder, CARGO_LOCK, LARGEST_CARGO_LOCK).await,
-            Kind::Go => reader.lock(&folder, GO_SUM, LARGEST_GO_SUM).await,
-            Kind::Dart => {
-                let most = LARGEST_PUBSPEC_LOCK;
-                reader.lock(&folder, PUBSPEC_LOCK, most).await
-            }
+            Kind::Cargo | Kind::Go | Kind::Dart => reader.only_lock(folder, *kind).await,
         };
-        found.push(Found {
-            kind,
-            folder,
+        let found = Found {
+            kind: *kind,
+            folder: folder.to_owned(),
             manifest,
-            lock,
-        });
+            locks,
+        };
+        state = take_apart(state, found).await?;
     }
     for folder in folders_of_modules(manifests) {
         if let Some(manifest) = reader.manifest(&join(&folder, GO_WORK)).await {
-            found.push(Found {
+            let found = Found {
                 kind: Kind::Go,
                 folder,
                 manifest,
-                lock: None,
-            });
+                locks: Vec::new(),
+            };
+            state = take_apart(state, found).await?;
         }
     }
-    found
+    Ok(state)
+}
+
+async fn take_apart(state: State, found: Found) -> Result<State> {
+    let work = tokio::task::spawn_blocking(move || {
+        let (mut reading, turn) = state;
+        reading.add(found);
+        (reading, turn)
+    });
+    Ok(work.await.map_err(std::io::Error::other)?)
 }
 
 /// Where a `go.work` can be: beside a module or further up. Many tell Git to
@@ -195,13 +210,43 @@ impl Reader<'_> {
         Some(paper)
     }
 
-    async fn lock(&mut self, folder: &str, name: &str, most: u64) -> Option<Lock> {
-        self.read(join(folder, name), most).await.map(Lock::Paper)
+    /// Of the package managers with one kind of lock file.
+    async fn only_lock(&mut self, folder: &str, kind: Kind) -> Vec<Lock> {
+        let (name, most) = match kind {
+            Kind::Cargo => (CARGO_LOCK, LARGEST_CARGO_LOCK),
+            Kind::Go => (GO_SUM, LARGEST_GO_SUM),
+            _ => (PUBSPEC_LOCK, LARGEST_PUBSPEC_LOCK),
+        };
+        let paper = self.read(join(folder, name), most).await;
+        paper
+            .map(|paper| Lock::Paper(kind, paper))
+            .into_iter()
+            .collect()
     }
 
-    /// The first lock file that is there, and who wrote it.
-    async fn package_json_lock(&mut self, folder: &str) -> Option<(Kind, Lock)> {
-        for (name, writer) in PACKAGE_JSON_LOCKS {
+    /// The one of the package manager that the manifest asks for. If it asks
+    /// for none, or has no such file, all that are there: often an old one was
+    /// left behind, and nobody can tell which.
+    async fn package_json_locks(&mut self, folder: &str, manifest: &Paper) -> Vec<Lock> {
+        if let Some(manager) = manager_of(manifest)
+            && let Some(lock) = self.lock_of(folder, manager).await
+        {
+            return vec![lock];
+        }
+        let mut writers: Vec<Writer> = Vec::new();
+        let mut locks = Vec::new();
+        for (_, writer) in PACKAGE_JSON_LOCKS {
+            if !writers.contains(&writer) {
+                writers.push(writer);
+                locks.extend(self.lock_of(folder, writer).await);
+            }
+        }
+        locks
+    }
+
+    /// The first lock file of one package manager.
+    async fn lock_of(&mut self, folder: &str, writer: Writer) -> Option<Lock> {
+        for (name, _) in PACKAGE_JSON_LOCKS.iter().filter(|(_, by)| *by == writer) {
             let path = join(folder, name);
             match writer {
                 Writer::Known(kind) => {
@@ -210,16 +255,38 @@ impl Reader<'_> {
                         _ => LARGEST_OTHER_LOCK,
                     };
                     if let Some(paper) = self.read(path, most).await {
-                        return Some((kind, Lock::Paper(paper)));
+                        return Some(Lock::Paper(kind, paper));
                     }
                 }
                 Writer::Other(manager) => {
                     if self.git.has_file(&path).await {
-                        return Some((Kind::Npm, Lock::Other { path, manager }));
+                        return Some(Lock::Other { path, manager });
                     }
                 }
             }
         }
         None
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::time::Duration;
+
+    use tokio::time::timeout;
+
+    use super::*;
+    use crate::store::Home;
+
+    #[tokio::test]
+    async fn a_project_that_takes_long_holds_up_no_other() {
+        let home = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+        let _turn = workspace.packages.wait("large").await;
+        let other = timeout(Duration::from_secs(20), workspace.packages.wait("small"));
+        assert!(other.await.is_ok());
+        let same = timeout(Duration::from_millis(20), workspace.packages.wait("large"));
+        assert!(same.await.is_err());
     }
 }

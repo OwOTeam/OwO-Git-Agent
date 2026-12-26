@@ -3,14 +3,12 @@
 
 use super::*;
 
-const PNPM: &str = include_str!("../../../tests/packages/pnpm-9.yaml");
 const PNPM_6: &str = include_str!("../../../tests/packages/pnpm-6.yaml");
 const YARN_1: &str = include_str!("../../../tests/packages/yarn-1.lock");
 const YARN_4: &str = include_str!("../../../tests/packages/yarn-4.lock");
 const GO: &str = include_str!("../../../tests/packages/go-shop.mod");
 const DART: &str = include_str!("../../../tests/packages/dart-shop.yaml");
 const DART_LOCK: &str = include_str!("../../../tests/packages/dart-shop.lock");
-const HTTP: &str = "dependencies:\n  http: ^1.6.0\n";
 
 /// All kinds with a manifest that asks for something, and their lock files.
 fn samples() -> [(Kind, &'static str, &'static str); 6] {

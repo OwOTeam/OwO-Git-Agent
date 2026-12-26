@@ -2,6 +2,7 @@
 //! says what the project wants.
 
 use std::collections::HashSet;
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use super::{Ask, List, Origin, text};
 
@@ -24,12 +25,13 @@ pub struct Manifest {
 
 /// One line of a manifest.
 pub fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
+    let mut wanted = wanted.trim();
     let mut ask = Ask {
         key: text(name),
         dev,
+        sign: sign(name, wanted),
         ..Ask::default()
     };
-    let mut wanted = wanted.trim();
     // `"old": "npm:lodash@^3"` is lodash, but the project calls it "old".
     if let Some(real) = wanted.strip_prefix("npm:") {
         if is_name(real) {
@@ -47,6 +49,13 @@ pub fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
         ask.wanted = Some(text(wanted));
     }
     ask
+}
+
+/// A number that is the same for the same words, and says nothing about them.
+pub(super) fn sign(name: &str, wanted: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    (name, wanted).hash(&mut hasher);
+    hasher.finish()
 }
 
 /// Yarn also writes `npm:^3`, which is a version and no other name.

@@ -10,12 +10,13 @@ use owo_git_domain::packages::yarn::{Locked, list, real_name};
 use owo_git_domain::packages::{List, Origin, Systems, Trouble};
 
 use super::package_json::{Locks, ReadLock};
-use super::yaml::{self, Yaml};
-use super::{Paper, text_of, unreadable, unsupported};
+use super::yaml::{self, MARKS, Yaml};
+use super::{Paper, Room, unreadable, unsupported};
 
-/// Ends of lines and commas. A project with 10,000 packages has about 110,000.
-const MARKS: &[u8] = b"\n,";
+/// A project with 10,000 packages has about 110,000.
 const MOST_MARKS: usize = 600_000;
+/// Conditions for the system that are looked at. Real ones have about 50 letters.
+const LONGEST_CONDITION: usize = 1000;
 /// Yarn 2 began with 4, and Yarn 4 writes 8. The newest ones look the same.
 const NEWEST_FORMAT: u32 = 10;
 
@@ -35,8 +36,8 @@ impl Locks for Yarn {
     }
 }
 
-pub(super) fn read_lock(paper: &Paper) -> ReadLock {
-    let text = text_of(paper, MARKS, MOST_MARKS)?;
+pub(super) fn read_lock(paper: &Paper, room: &mut Room) -> ReadLock {
+    let text = room.text_of(paper, MARKS, MOST_MARKS)?;
     if text.trim_start().starts_with('{') {
         return Err(unsupported(&paper.path, "Yarn 6"));
     }
@@ -56,7 +57,7 @@ pub(super) fn read_lock(paper: &Paper) -> ReadLock {
 }
 
 fn berry(paper: &Paper, text: &str) -> Result<Yarn, Trouble> {
-    let documents = yaml::read(text).map_err(|line| unreadable(&paper.path, line))?;
+    let documents = yaml::read(paper, text, MOST_MARKS)?;
     let [file] = &documents[..] else {
         return Err(unreadable(&paper.path, 1));
     };
@@ -125,6 +126,9 @@ fn origin_of(place: &str) -> Option<Origin> {
 
 /// `os=darwin & cpu=arm64` or `(os=linux | os=darwin) & !cpu=x64`.
 fn systems_of(conditions: &str) -> Systems {
+    if conditions.len() > LONGEST_CONDITION {
+        return Systems::default();
+    }
     let words = conditions.split(['&', '|', '(', ')', ' ']);
     let names = words.filter_map(|word| match word.strip_prefix("!os=") {
         Some(name) => Some(format!("!{name}")),
@@ -197,14 +201,19 @@ fn is_folder(wish: &str) -> bool {
 }
 
 /// The words of a line, with and without quotes. A colon at the end belongs to
-/// none of them. `None` if a quote never ends.
+/// none of them. `None` if a quote never ends, or if there are more words than
+/// commas could part: a name and its value need no comma.
 fn words(line: &str) -> Option<Vec<String>> {
+    let most = line.matches(',').count() + 2;
     let mut words = Vec::new();
     let mut rest = line;
     loop {
         rest = rest.trim_start_matches([' ', ',']);
         if rest.is_empty() || rest == ":" {
             return Some(words);
+        }
+        if words.len() == most {
+            return None;
         }
         if let Some(quoted) = rest.strip_prefix('"') {
             let (word, after) = quoted.split_once('"')?;
@@ -249,6 +258,9 @@ mod tests {
             assert_eq!(words(line).unwrap(), expected, "{line}");
         }
         assert_eq!(words(r#"version "4.1"#), None);
+        // Only commas are counted before a file is taken apart.
+        assert_eq!(words("a b c"), None);
+        assert_eq!(words(&"a ".repeat(100_000)), None);
     }
 
     #[test]
@@ -275,6 +287,7 @@ mod tests {
             ["linux", "windows"]
         );
         assert!(only("cpu=x64").is_empty());
+        assert!(only(&"os=linux | ".repeat(1000)).is_empty());
         let except = systems_of("!os=win32").except;
         assert_eq!(except.iter().collect::<Vec<_>>(), ["windows"]);
     }

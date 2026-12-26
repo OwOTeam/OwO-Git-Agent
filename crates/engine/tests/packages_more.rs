@@ -223,7 +223,11 @@ async fn reads_a_workspace_of_flutter() {
         (http.origin, &http.asked[..]),
         (Some(Origin::Registry), &["^1.6.0".to_owned()][..])
     );
-    assert_eq!(one(&group, "path", "1.9.1").asked, [">=1.9.0 <2.0.0"]);
+    // Only the inner part asks for it. The lock file calls that brought along,
+    // as pub looks at the manifest beside it.
+    let path = one(&group, "path", "1.9.1");
+    assert_eq!(path.asked, [">=1.9.0 <2.0.0"]);
+    assert_eq!((path.direct, path.only_dev), (true, Some(false)));
     assert_eq!(one(&group, "flutter_lints", "6.0.0").only_dev, Some(true));
     // The file does not say whether `http` or `flutter_lints` brought it.
     let lints = one(&group, "lints", "6.0.0");
@@ -236,4 +240,58 @@ async fn reads_a_workspace_of_flutter() {
     let flutter = one(&group, "flutter", "");
     assert_eq!((flutter.origin, flutter.direct), (Some(Origin::Sdk), true));
     assert_eq!(one(&group, "sky_engine", "").origin, Some(Origin::Sdk));
+}
+
+#[tokio::test]
+async fn takes_the_lock_file_that_the_manifest_asks_for() {
+    // After moving to pnpm, the old file of npm was left behind.
+    let repo = shop("pnpm-lock.yaml", PNPM_9);
+    repo.write(
+        "package-lock.json",
+        r#"{ "lockfileVersion": 1, "dependencies": {} }"#,
+    );
+    let view = look(&repo).await;
+    let [found] = &view.groups[..] else {
+        panic!("{view:?}");
+    };
+    assert_eq!(found.kind, Kind::Pnpm);
+    let [trouble] = &found.troubles[..] else {
+        panic!("{:?}", found.troubles);
+    };
+    assert_eq!(
+        (&*trouble.path, trouble.code, &*trouble.detail),
+        (
+            "package-lock.json",
+            "packages_lock_unused",
+            "pnpm-lock.yaml"
+        )
+    );
+    // Then nobody has to be told anything.
+    let asks = NPM_ROOT.replace(
+        "\"private\": true,",
+        "\"private\": true, \"packageManager\": \"pnpm@11.1.0\",",
+    );
+    repo.write("package.json", &asks);
+    is_the_shop(&group(&repo).await, "pnpm-lock.yaml");
+    // It asks for one that has no lock file here.
+    repo.write("package.json", &asks.replace("pnpm@11.1.0", "yarn@4.12.0"));
+    assert_eq!(look(&repo).await.groups[0].troubles.len(), 1);
+}
+
+#[tokio::test]
+async fn says_what_is_missing_from_a_workspace_of_go() {
+    let repo = TestRepo::new();
+    repo.write("go.mod", GO_SHOP);
+    repo.write("till/go.mod", GO_TILL);
+    let work = GO_WORK.replace("./till", "./till\n\t../lib");
+    assert_ne!(work, GO_WORK);
+    repo.write("go.work", &work);
+    let view = look(&repo).await;
+    let troubles = &view.groups[0].troubles;
+    assert_eq!(troubles.len(), 1, "{troubles:?}");
+    assert_eq!(
+        (&*troubles[0].path, troubles[0].code, &*troubles[0].detail),
+        ("go.work", "packages_part_missing", "../lib")
+    );
+    assert_eq!((view.groups[0].direct, view.groups[0].brought), (4, 3));
 }

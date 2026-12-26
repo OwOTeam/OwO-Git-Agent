@@ -1,11 +1,29 @@
 #![allow(clippy::unwrap_used)]
 
 use owo_git_domain::packages::Package;
-use owo_git_domain::packages::files::join;
+use owo_git_domain::packages::files::{Writer, join};
 
 use super::*;
 
+mod limits;
 mod more;
+
+/// Without the limits that these tests are about, it would be minutes or hours,
+/// so this also holds on a busy computer.
+pub(super) fn quickly<T>(work: impl FnOnce() -> T) -> T {
+    let start = std::time::Instant::now();
+    let result = work();
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    result
+}
+
+fn groups(found: Vec<Found>) -> (Vec<Group>, usize) {
+    let mut reading = Reading::default();
+    for one in found {
+        reading.add(one);
+    }
+    reading.groups()
+}
 
 fn paper(path: &str, text: &str) -> Paper {
     Paper {
@@ -32,12 +50,12 @@ fn found(kind: Kind, folder: &str, manifest: &str, lock: Option<&str>) -> Found 
         Kind::Go => ("go.mod", "go.sum"),
         Kind::Dart => ("pubspec.yaml", "pubspec.lock"),
     };
-    let lock = lock.map(|text| Lock::Paper(paper(&join(folder, beside), text)));
+    let lock = lock.map(|text| Lock::Paper(kind, paper(&join(folder, beside), text)));
     Found {
         kind,
         folder: folder.to_owned(),
         manifest: paper(&join(folder, name), manifest),
-        lock,
+        locks: lock.into_iter().collect(),
     }
 }
 
@@ -52,6 +70,8 @@ fn trouble(group: &Group) -> (&str, &str, &str) {
     (path, code, detail)
 }
 
+const PNPM: &str = include_str!("../../tests/packages/pnpm-9.yaml");
+const HTTP: &str = "dependencies:\n  http: ^1.6.0\n";
 const REACT: &str = r#"{ "dependencies": { "react": "^19.0.0" } }"#;
 const LOCKED: &str = r#"{ "lockfileVersion": 3, "packages": {
   "": { "dependencies": { "react": "^19.0.0" } },
@@ -111,10 +131,10 @@ fn a_damaged_file_does_not_hide_the_others() {
 fn says_which_formats_it_cannot_read_yet() {
     let old = r#"{ "lockfileVersion": 1, "dependencies": { "react": { "version": "16.0.0" } } }"#;
     let mut other = npm("c", REACT, None);
-    other.lock = Some(Lock::Other {
+    other.locks = vec![Lock::Other {
         path: "c/bun.lock".into(),
         manager: "Bun",
-    });
+    }];
     let found = vec![
         npm("a", REACT, Some(old)),
         cargo(
@@ -257,10 +277,11 @@ fn survives_files_that_end_anywhere() {
         let mut bent = part(json).into_bytes();
         bent.extend(json.as_bytes().iter().rev().take(step));
         let mut odd = npm("bent", REACT, None);
-        odd.lock = Some(Lock::Paper(Paper {
+        let bent = Paper {
             path: "bent/package-lock.json".into(),
             bytes: Ok(bent),
-        }));
+        };
+        odd.locks = vec![Lock::Paper(Kind::Npm, bent)];
         let found = vec![
             cargo("", &part(workspace), Some(&part(toml))),
             npm("web", REACT, Some(&part(json))),

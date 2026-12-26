@@ -2,18 +2,18 @@
 //! version 6 by pnpm 8. See <https://pnpm.io/lockfile-format>.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use owo_git_domain::packages::files::follow;
 use owo_git_domain::packages::package_json::{Manifest, ask, origin};
-use owo_git_domain::packages::pnpm::{Importer, Locked, Wish, list, take_apart};
-use owo_git_domain::packages::{List, Origin, Systems};
+use owo_git_domain::packages::pnpm::{About, Importer, Locked, Wish, list, take_apart};
+use owo_git_domain::packages::{Ask, List, Origin, Systems, Trouble, cut};
 
 use super::package_json::{Locks, ReadLock};
-use super::yaml::{self, Yaml};
-use super::{Paper, text_of, unreadable, unsupported};
+use super::yaml::{self, MARKS, Yaml};
+use super::{Paper, Room, unreadable, unsupported};
 
-/// Ends of lines and commas. A project with 10,000 packages has about 100,000.
-const MARKS: &[u8] = b"\n,";
+/// A project with 10,000 packages has about 100,000.
 const MOST_MARKS: usize = 600_000;
 /// pnpm still reads files with number 12, which look like number 9.
 const FORMATS: [u32; 3] = [6, 9, 12];
@@ -35,8 +35,12 @@ impl Locks for Pnpm {
     }
 }
 
-pub(super) fn read_lock(paper: &Paper) -> ReadLock {
-    let text = text_of(paper, MARKS, MOST_MARKS)?;
+pub(super) fn read_lock(paper: &Paper, room: &mut Room) -> ReadLock {
+    Ok(Box::new(parse(paper, room)?))
+}
+
+fn parse(paper: &Paper, room: &mut Room) -> Result<Pnpm, Trouble> {
+    let text = room.text_of(paper, MARKS, MOST_MARKS)?;
     let format = format_of(text);
     let major: Option<u32> = format
         .split('.')
@@ -47,11 +51,14 @@ pub(super) fn read_lock(paper: &Paper) -> ReadLock {
         let written_by = format!("pnpm, lockfileVersion {format}");
         return Err(unsupported(&paper.path, &written_by));
     }
-    let documents = yaml::read(text).map_err(|line| unreadable(&paper.path, line))?;
     // The last document is about the project. pnpm 11 and 12 may put one about
-    // themselves before it.
-    let Some((project, before)) = documents.split_last() else {
-        return Ok(Box::new(Pnpm::default()));
+    // themselves before it, but never more.
+    let documents = yaml::read(paper, text, MOST_MARKS)?;
+    let (before, project) = match &documents[..] {
+        [] => return Ok(Pnpm::default()),
+        [project] => (None, project),
+        [before, project] => (Some(before), project),
+        _ => return Err(unreadable(&paper.path, 1)),
     };
     if major.is_none() || project.entries().is_empty() {
         return Err(unreadable(&paper.path, 1));
@@ -61,10 +68,10 @@ pub(super) fn read_lock(paper: &Paper) -> ReadLock {
         ..Reader::default()
     };
     reader.project(project);
-    for document in before {
-        reader.settings(document);
+    if let Some(before) = before {
+        reader.settings(before);
     }
-    Ok(Box::new(reader.found))
+    Ok(reader.found)
 }
 
 /// The number in the last document, such as `9.0`. Empty if there is none.
@@ -78,6 +85,21 @@ fn format_of(text: &str) -> String {
     number
         .take_while(|sign| sign.is_ascii_digit() || *sign == '.')
         .collect()
+}
+
+/// What the parts of a project agreed on, by the name of the list that it is in
+/// and the name of the package. `catalog:` leads there.
+type Catalogs<'a> = HashMap<(&'a str, &'a str), Ask>;
+
+fn catalogs(document: &Yaml) -> Catalogs<'_> {
+    let mut catalogs = HashMap::new();
+    for (catalog, wishes) in document.get("catalogs").entries() {
+        for (name, about) in wishes.entries() {
+            let wanted = about.get("specifier").text().unwrap_or_default();
+            catalogs.insert((catalog.as_str(), name.as_str()), ask(name, wanted, false));
+        }
+    }
+    catalogs
 }
 
 #[derive(Default)]
@@ -97,15 +119,16 @@ impl Reader {
 
     fn project(&mut self, document: &Yaml) {
         let importers = document.get("importers").entries();
+        let catalogs = catalogs(document);
         for (folder, wishes) in importers {
             // A folder outside of the project has a name that nothing else has.
             let folder = follow("", folder).unwrap_or_else(|| folder.clone());
-            let wishes = self.wishes(wishes, document);
+            let wishes = self.wishes(wishes, &catalogs);
             self.found.importers.push(Importer { folder, wishes });
         }
         // Version 6 does without them if the project has only one part.
         if importers.is_empty() {
-            let wishes = self.wishes(document, document);
+            let wishes = self.wishes(document, &catalogs);
             let folder = String::new();
             self.found.importers.push(Importer { folder, wishes });
         }
@@ -116,13 +139,10 @@ impl Reader {
     /// not in a manifest.
     fn settings(&mut self, document: &Yaml) {
         let mut wishes = Vec::new();
+        let catalogs = catalogs(document);
         for (_, importer) in document.get("importers").entries() {
-            self.add_wishes(
-                importer.get("configDependencies"),
-                false,
-                document,
-                &mut wishes,
-            );
+            let from = importer.get("configDependencies");
+            self.add_wishes(from, false, &catalogs, &mut wishes);
         }
         if wishes.is_empty() {
             return;
@@ -145,36 +165,42 @@ impl Reader {
         self.entries(document, true);
     }
 
-    fn wishes(&self, from: &Yaml, document: &Yaml) -> Vec<Wish> {
+    fn wishes(&self, from: &Yaml, catalogs: &Catalogs) -> Vec<Wish> {
         let mut wishes = Vec::new();
         for (field, dev) in [
             ("dependencies", false),
             ("optionalDependencies", false),
             ("devDependencies", true),
         ] {
-            self.add_wishes(from.get(field), dev, document, &mut wishes);
+            self.add_wishes(from.get(field), dev, catalogs, &mut wishes);
         }
         wishes
     }
 
-    fn add_wishes(&self, from: &Yaml, dev: bool, document: &Yaml, wishes: &mut Vec<Wish>) {
+    fn add_wishes(&self, from: &Yaml, dev: bool, catalogs: &Catalogs, wishes: &mut Vec<Wish>) {
         for (name, about) in from.entries() {
             let Some(chosen) = about.get("version").text() else {
                 continue;
             };
-            let mut wanted = about.get("specifier").text().unwrap_or_default();
-            // Several parts of a project can share what they want.
-            if let Some(catalog) = wanted.strip_prefix("catalog:") {
+            let wanted = about.get("specifier").text().unwrap_or_default();
+            let shared = wanted.strip_prefix("catalog:").and_then(|catalog| {
                 let catalog = if catalog.is_empty() {
                     "default"
                 } else {
                     catalog
                 };
-                let shared = document.get("catalogs").get(catalog).get(name);
-                wanted = shared.get("specifier").text().unwrap_or_default();
-            }
+                catalogs.get(&(catalog, name.as_str()))
+            });
+            // A copy of what is shared takes no more memory than a few pointers.
+            let ask = match shared {
+                Some(shared) => Ask {
+                    dev,
+                    ..shared.clone()
+                },
+                None => ask(name, wanted, dev),
+            };
             wishes.push(Wish {
-                ask: ask(name, wanted, dev),
+                ask,
                 chosen: self.key(chosen).to_owned(),
                 in_settings: false,
             });
@@ -185,9 +211,10 @@ impl Reader {
     /// it can differ from one place to the other.
     fn entries(&mut self, document: &Yaml, aside: bool) {
         let packages = document.get("packages").entries();
-        let mut about: HashMap<&str, &Yaml> = HashMap::new();
+        let mut abouts: HashMap<&str, Arc<About>> = HashMap::new();
         for (key, entry) in packages {
-            about.insert(self.key(key), entry);
+            let key = self.key(key);
+            abouts.insert(key, Arc::new(about(key, entry)));
         }
         // What the project uses itself is not only there for pnpm.
         let mut known: HashSet<String> = HashSet::new();
@@ -204,16 +231,18 @@ impl Reader {
                 continue;
             }
             let short = key.split('(').next().unwrap_or(key);
-            let entry = about.get(key).or_else(|| about.get(short));
-            let entry = entry.copied().unwrap_or(snapshot);
-            let locked = self.entry(key, entry, snapshot, aside);
+            let found = abouts.get(key).or_else(|| abouts.get(short)).cloned();
+            let locked = Locked {
+                key: key.to_owned(),
+                about: found.unwrap_or_else(|| Arc::new(about(key, snapshot))),
+                needs: self.needs(snapshot),
+                aside,
+            };
             self.found.locked.push(locked);
         }
     }
 
-    fn entry(&self, key: &str, entry: &Yaml, snapshot: &Yaml, aside: bool) -> Locked {
-        let (name, version) = take_apart(key);
-        let resolution = entry.get("resolution");
+    fn needs(&self, snapshot: &Yaml) -> Vec<(String, String)> {
         let mut needs = Vec::new();
         for field in ["dependencies", "optionalDependencies"] {
             for (name, chosen) in snapshot.get(field).entries() {
@@ -222,18 +251,23 @@ impl Reader {
                 }
             }
         }
-        Locked {
-            key: key.to_owned(),
-            name: entry.get("name").text().unwrap_or(name).to_owned(),
-            version: entry.get("version").text().or(version).map(str::to_owned),
-            origin: origin_of(resolution),
-            // Version 9 does not say it any more.
-            script: (entry.get("requiresBuild").text() == Some("true")).then_some(true),
-            systems: Systems::of_npm(&entry.get("os").texts()),
-            folder: folder_of(resolution),
-            needs,
-            aside,
-        }
+        needs
+    }
+}
+
+fn about(key: &str, entry: &Yaml) -> About {
+    let (name, version) = take_apart(key);
+    let name = entry.get("name").text().unwrap_or(name);
+    let version = entry.get("version").text().or(version);
+    let resolution = entry.get("resolution");
+    About {
+        name: cut(name).to_owned(),
+        version: version.map(|version| cut(version).to_owned()),
+        origin: origin_of(resolution),
+        // Version 9 does not say it any more.
+        script: (entry.get("requiresBuild").text() == Some("true")).then_some(true),
+        systems: Systems::of_npm(&entry.get("os").texts()),
+        folder: folder_of(resolution),
     }
 }
 
@@ -253,5 +287,9 @@ fn origin_of(resolution: &Yaml) -> Option<Origin> {
 /// For the copy of a folder that is on this computer.
 fn folder_of(resolution: &Yaml) -> Option<String> {
     let folder = resolution.get("directory").text()?;
-    Some(follow("", folder).unwrap_or_else(|| folder.to_owned()))
+    let folder = follow("", folder).unwrap_or_else(|| folder.to_owned());
+    Some(cut(&folder).to_owned())
 }
+
+#[cfg(test)]
+mod tests;

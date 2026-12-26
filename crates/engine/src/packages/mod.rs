@@ -14,6 +14,8 @@ mod pnpm;
 mod yaml;
 mod yarn;
 
+pub use package_json::manager_of;
+
 use owo_git_domain::packages::files::around;
 use owo_git_domain::packages::{Group, Kind, List, Trouble};
 
@@ -21,12 +23,13 @@ use crate::error::EngineError;
 
 /// What was found in the folder of one manifest.
 pub struct Found {
-    /// For a `package.json` it is the one that wrote the lock file.
+    /// `Npm` for every `package.json`. The lock file says who really wrote it.
     pub kind: Kind,
     /// Relative to the project, and empty for the project itself.
     pub folder: String,
     pub manifest: Paper,
-    pub lock: Option<Lock>,
+    /// The preferred one first. Only a `package.json` can have several.
+    pub locks: Vec<Lock>,
 }
 
 pub struct Paper {
@@ -36,33 +39,94 @@ pub struct Paper {
 }
 
 pub enum Lock {
-    Paper(Paper),
+    /// With the package manager that wrote it.
+    Paper(Kind, Paper),
     /// Written by a package manager that is not supported yet.
-    Other {
-        path: String,
-        manager: &'static str,
-    },
+    Other { path: String, manager: &'static str },
 }
 
-/// One group for every lock file, and the number of manifests that ask for
-/// nothing. Takes a moment for large files, so it does not belong into an async
-/// function.
-pub fn groups(found: Vec<Found>) -> (Vec<Group>, usize) {
-    let mut found = found;
-    let mut take = |kinds: &[Kind]| -> Vec<Found> {
-        found
-            .extract_if(.., |one| kinds.contains(&one.kind))
-            .collect()
-    };
-    let mut drafts = package_json::drafts(take(&[Kind::Npm, Kind::Pnpm, Kind::Yarn]));
-    drafts.extend(cargo::drafts(take(&[Kind::Cargo])));
-    drafts.extend(go::drafts(take(&[Kind::Go])));
-    drafts.extend(dart::drafts(take(&[Kind::Dart])));
-    drafts.sort_by(|a, b| a.folder.cmp(&b.folder));
-    let all = drafts.len();
-    let groups: Vec<Group> = drafts.into_iter().filter_map(Draft::finish).collect();
-    let bare = all - groups.len();
-    (groups, bare)
+impl Lock {
+    fn path(self) -> String {
+        match self {
+            Lock::Paper(_, paper) => paper.path,
+            Lock::Other { path, .. } => path,
+        }
+    }
+}
+
+/// What is known of a project so far. Every file is taken apart right after it
+/// was read, so only one of them at a time is in the memory as a whole.
+#[derive(Default)]
+pub struct Reading {
+    room: Room,
+    package_json: Vec<package_json::Part>,
+    cargo: Vec<cargo::Part>,
+    go: Vec<go::Part>,
+    dart: Vec<dart::Part>,
+}
+
+impl Reading {
+    /// Takes a moment for large files, so it does not belong into an async
+    /// function. The same is true for `groups`.
+    pub fn add(&mut self, found: Found) {
+        let room = &mut self.room;
+        match found.kind {
+            Kind::Npm | Kind::Pnpm | Kind::Yarn => {
+                self.package_json.push(package_json::read(found, room));
+            }
+            Kind::Cargo => self.cargo.push(cargo::read(found, room)),
+            Kind::Go => self.go.push(go::read(found, room)),
+            Kind::Dart => self.dart.push(dart::read(found, room)),
+        }
+    }
+
+    /// One group for every lock file, and the number of manifests that ask for
+    /// nothing.
+    pub fn groups(self) -> (Vec<Group>, usize) {
+        let mut drafts = package_json::drafts(self.package_json);
+        drafts.extend(cargo::drafts(self.cargo));
+        drafts.extend(go::drafts(self.go));
+        drafts.extend(dart::drafts(self.dart));
+        drafts.sort_by(|a, b| a.folder.cmp(&b.folder));
+        let all = drafts.len();
+        let groups: Vec<Group> = drafts.into_iter().filter_map(Draft::finish).collect();
+        let bare = all - groups.len();
+        (groups, bare)
+    }
+}
+
+/// How much of the lock files of a project may still be taken apart. A file
+/// uses up as much of it as it has of the largest one of its kind: ten files
+/// with a tenth of that are as much work as a single one.
+struct Room(usize);
+
+const WHOLE: usize = 1_000_000;
+
+impl Default for Room {
+    fn default() -> Self {
+        Room(WHOLE)
+    }
+}
+
+impl Room {
+    /// The text of a lock file. See `text_of`.
+    fn text_of<'a>(
+        &mut self,
+        paper: &'a Paper,
+        marks: &[u8],
+        most: usize,
+    ) -> Result<&'a str, Trouble> {
+        let text = text_of(paper, marks, most)?;
+        let share = count(text.as_bytes(), marks) * WHOLE / most;
+        match self.0.checked_sub(share) {
+            Some(left) => self.0 = left,
+            None => {
+                let error = EngineError::code("packages_too_many");
+                return Err(trouble(&paper.path, error));
+            }
+        }
+        Ok(text)
+    }
 }
 
 /// A group while it is put together.
@@ -85,11 +149,9 @@ impl Draft {
             if packages.is_empty() {
                 return None;
             }
-            self.troubles.push(Trouble {
-                path: self.files[0].clone(),
-                code: EngineError::code("packages_no_lock").code,
-                detail: String::new(),
-            });
+            let manifest = &self.files[0];
+            let error = EngineError::code("packages_no_lock");
+            self.troubles.push(trouble(manifest, error));
         }
         let direct = packages.iter().filter(|one| one.direct).count();
         Some(Group {
@@ -109,17 +171,15 @@ impl Draft {
 /// The text of a file, as long as it does not have more of the marks between
 /// values than a real one. Otherwise a few megabytes could fill the memory.
 fn text_of<'a>(paper: &'a Paper, marks: &[u8], most: usize) -> Result<&'a str, Trouble> {
-    let trouble = |code, detail: String| Trouble {
-        path: paper.path.clone(),
-        code,
-        detail,
-    };
     let bytes = match &paper.bytes {
         Ok(bytes) => bytes,
-        Err(code) => return Err(trouble(code, paper.path.clone())),
+        Err(code) => {
+            let detail = paper.path.clone();
+            return Err(trouble(&paper.path, EngineError { code, detail }));
+        }
     };
-    if bytes.iter().filter(|byte| marks.contains(byte)).count() > most {
-        return Err(trouble("too_large", paper.path.clone()));
+    if count(bytes, marks) > most {
+        return Err(too_large(&paper.path));
     }
     let text = std::str::from_utf8(bytes)
         .map_err(|error| unreadable(&paper.path, line_at(bytes, error.valid_up_to())))?;
@@ -127,31 +187,29 @@ fn text_of<'a>(paper: &'a Paper, marks: &[u8], most: usize) -> Result<&'a str, T
     Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
-fn unreadable(path: &str, line: usize) -> Trouble {
-    let EngineError { code, detail } =
-        EngineError::new("packages_unreadable", line.max(1).to_string());
+fn count(bytes: &[u8], marks: &[u8]) -> usize {
+    bytes.iter().filter(|byte| marks.contains(byte)).count()
+}
+
+fn trouble(path: &str, error: EngineError) -> Trouble {
     Trouble {
         path: path.to_owned(),
-        code,
-        detail,
+        code: error.code,
+        detail: error.detail,
     }
+}
+
+fn too_large(path: &str) -> Trouble {
+    trouble(path, EngineError::new("too_large", path))
+}
+
+fn unreadable(path: &str, line: usize) -> Trouble {
+    let line = line.max(1).to_string();
+    trouble(path, EngineError::new("packages_unreadable", line))
 }
 
 fn unsupported(path: &str, written_by: &str) -> Trouble {
-    let EngineError { code, detail } = EngineError::new("packages_unsupported", written_by);
-    Trouble {
-        path: path.to_owned(),
-        code,
-        detail,
-    }
-}
-
-fn incomplete(path: &str) -> Trouble {
-    Trouble {
-        path: path.to_owned(),
-        code: EngineError::code("packages_incomplete").code,
-        detail: String::new(),
-    }
+    trouble(path, EngineError::new("packages_unsupported", written_by))
 }
 
 fn line_at(bytes: &[u8], place: usize) -> usize {

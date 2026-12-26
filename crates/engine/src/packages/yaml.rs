@@ -3,9 +3,18 @@
 //! The library finds the parts one after the other. What is made of them is
 //! decided here, because these files cannot be trusted: a value that stands for
 //! another one (`*a`) is refused, as a small file could then become a huge one,
-//! and so is one that is too deep. An error is the number of a line.
+//! and so are values that are too deep or too many.
 
+use owo_git_domain::packages::Trouble;
 use saphyr_parser::{Event, Parser, ScalarStyle};
+
+use super::{Paper, too_large, unreadable};
+
+/// Ends of lines and commas. YAML also takes a single `\r` as the end of a line.
+pub(super) const MARKS: &[u8] = b"\n\r,";
+/// Between two marks there are about two values in real files. Counted are
+/// names, texts, lists and maps.
+const VALUES_FOR_MARK: usize = 3;
 
 /// How deep values can be inside each other. Real files have about seven.
 const DEEPEST: usize = 40;
@@ -58,14 +67,37 @@ impl Yaml {
     }
 }
 
-/// All documents of a file. A line with `---` stands between them.
-pub(super) fn read(text: &str) -> Result<Vec<Yaml>, usize> {
+/// All documents of a file. A line with `---` stands between them. `marks` is how
+/// many of them the largest file of this kind may have.
+pub(super) fn read(paper: &Paper, text: &str, marks: usize) -> Result<Vec<Yaml>, Trouble> {
+    parse(text, marks * VALUES_FOR_MARK).map_err(|wrong| match wrong {
+        Wrong::Line(line) => unreadable(&paper.path, line),
+        Wrong::TooMany => too_large(&paper.path),
+    })
+}
+
+/// Why a text cannot be used.
+#[derive(Debug, PartialEq, Eq)]
+enum Wrong {
+    Line(usize),
+    TooMany,
+}
+
+fn parse(text: &str, most: usize) -> Result<Vec<Yaml>, Wrong> {
     let mut documents = Vec::new();
+    let mut values = 0;
     // Lists and maps that go on, the outer ones first.
     let mut open: Vec<Open> = Vec::new();
     for event in Parser::new_from_str(text) {
-        let (event, span) = event.map_err(|error| error.marker().line())?;
-        let line = span.start.line();
+        let (event, span) = event.map_err(|error| Wrong::Line(error.marker().line()))?;
+        let wrong = Wrong::Line(span.start.line());
+        // What the library takes for a value counts, and no guess about signs.
+        if let Event::Scalar(..) | Event::SequenceStart(..) | Event::MappingStart(..) = &event {
+            values += 1;
+        }
+        if values > most {
+            return Err(Wrong::TooMany);
+        }
         let value = match event {
             Event::Scalar(text, style, ..) => {
                 let is_name = matches!(open.last(), Some(Open::Map(_, None)));
@@ -77,7 +109,7 @@ pub(super) fn read(text: &str) -> Result<Vec<Yaml>, usize> {
                 }
             }
             Event::SequenceStart(..) | Event::MappingStart(..) if open.len() >= DEEPEST => {
-                return Err(line);
+                return Err(wrong);
             }
             Event::SequenceStart(..) => {
                 open.push(Open::List(Vec::new()));
@@ -90,14 +122,14 @@ pub(super) fn read(text: &str) -> Result<Vec<Yaml>, usize> {
             Event::SequenceEnd | Event::MappingEnd => match open.pop() {
                 Some(Open::List(items)) => Yaml::List(items),
                 Some(Open::Map(entries, _)) => Yaml::Map(entries),
-                None => return Err(line),
+                None => return Err(wrong),
             },
-            Event::Alias(_) => return Err(line),
+            Event::Alias(_) => return Err(wrong),
             // Where the file and its documents begin and end.
             _ => continue,
         };
         match open.last_mut() {
-            Some(outer) => outer.add(value).ok_or(line)?,
+            Some(outer) => outer.add(value).ok_or(wrong)?,
             None => documents.push(value),
         }
     }

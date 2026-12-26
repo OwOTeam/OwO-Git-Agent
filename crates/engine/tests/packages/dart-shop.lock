@@ -47,7 +47,7 @@ packages:
     source: hosted
     version: "6.0.0"
   path:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: path
       sha256: a5
@@ -55,7 +55,7 @@ packages:
     source: hosted
     version: "1.9.1"
   printer:
-    dependency: "direct main"
+    dependency: transitive
     description:
       path: printer
       relative: true

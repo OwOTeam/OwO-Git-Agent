@@ -168,6 +168,38 @@ test('reads the lists of pnpm, Yarn, Go and Dart as well', async ({ page, world,
   await check(page, `${ui}-packages-kinds-yarn`);
 });
 
+test('says which lock file counts, and what the project only sets a version for', async ({ page, world, ui }) => {
+  const repo = world.repo('shop');
+  // After moving to pnpm, the old file of npm was left behind.
+  repo.write('package.json', sample('npm-root.json'));
+  repo.write('packages/till/package.json', sample('npm-till.json'));
+  repo.write('pnpm-lock.yaml', sample('pnpm-9.yaml'));
+  repo.write('package-lock.json', '{ "lockfileVersion": 1 }\n');
+  repo.write('app/pubspec.yaml', 'name: app\ndependencies:\n  http: ^1.6.0\ndependency_overrides:\n  meta: 1.17.0\n');
+  const locked = (name: string, reason: string, version: string) =>
+    `  ${name}:\n    dependency: ${reason}\n    source: hosted\n    version: "${version}"\n`;
+  repo.write('app/pubspec.lock', `packages:\n${locked('http', 'direct main', '1.6.0')}${locked('meta', 'direct overridden', '1.17.0')}`);
+  repo.commit('feat: start');
+  await open(page, world, [repo]);
+  await openPackages(page);
+  const window = dialog(page);
+  await expect(window).toContainText('This lock file was not used.');
+  await expect(window).toContainText('The list comes from pnpm-lock.yaml.');
+  // The list is complete all the same.
+  await expect(window).not.toContainText('there may be more');
+  await expect(window.getByRole('list', { name: 'shop (pnpm): used directly' }).getByRole('listitem')).toHaveCount(9);
+  await window.getByText('1 brought along by them').click();
+  const brought = window.getByRole('list', { name: 'app (Dart): brought along' });
+  await brought.getByRole('button', { name: /^meta/ }).click();
+  await expect(brought).toContainText('It only sets which version is taken.');
+  await check(page, `${ui}-packages-several-locks`);
+
+  repo.write('package.json', sample('npm-root.json').replace('{', '{ "packageManager": "pnpm@11.1.0",'));
+  await window.getByRole('button', { name: 'Read again' }).click();
+  await expect(window).not.toContainText('This lock file was not used.');
+  await expect(window.getByRole('list', { name: 'shop (pnpm): used directly' })).toBeVisible();
+});
+
 test('starts no program, contacts nobody and reads no settings with tokens', async ({ page, world }) => {
   test.skip(process.platform === 'win32', 'the programs that leave a mark are scripts');
   const repo = project(world);

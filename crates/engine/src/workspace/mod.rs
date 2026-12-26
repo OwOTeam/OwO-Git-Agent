@@ -152,8 +152,8 @@ pub struct Workspace {
     github: github::Access,
     counts: people::Counts,
     storage: storage::LastCount,
-    /// Lists of packages are read for one project at a time.
-    packages: tokio::sync::Mutex<()>,
+    /// The packages of one project are read once at a time.
+    packages: locks::Named,
     skill_places: skills::SkillPlaces,
     /// Settings files of agents are changed one at a time.
     skill_lock: tokio::sync::Mutex<()>,
@@ -201,7 +201,7 @@ impl Workspace {
             github: github::Access::new(&home),
             counts: people::Counts::default(),
             storage: storage::LastCount::default(),
-            packages: tokio::sync::Mutex::default(),
+            packages: locks::Named::default(),
             skill_places: skills::SkillPlaces::new(&home),
             skill_lock: tokio::sync::Mutex::default(),
             boards: board::Boards::new(&home),

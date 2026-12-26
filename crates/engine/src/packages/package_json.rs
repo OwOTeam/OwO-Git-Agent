@@ -3,12 +3,17 @@
 
 use std::collections::{HashMap, HashSet};
 
-use owo_git_domain::packages::files::below;
+use owo_git_domain::packages::files::{PACKAGE_JSON_LOCKS, Writer, below};
 use owo_git_domain::packages::package_json::{Manifest, ask, is_part, unlocked};
 use owo_git_domain::packages::{Ask, Kind, List, Trouble};
+use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Draft, Found, Lock, Paper, above, npm, pnpm, text_of, unreadable, unsupported, yarn};
+use super::{
+    Draft, Found, Lock, Paper, Room, above, npm, pnpm, text_of, trouble, unreadable, unsupported,
+    yarn,
+};
+use crate::error::EngineError;
 
 /// Commas and brackets. A project with 10,000 packages has about 300,000 in the
 /// lock file of npm.
@@ -17,7 +22,8 @@ pub(super) const MOST_MARKS: usize = 2_000_000;
 
 /// What a lock file for a `package.json` can tell. For Go readers: a trait is
 /// an interface, and every package manager here has a type that satisfies it.
-pub(super) trait Locks {
+/// `Send` allows to hand it over to another thread.
+pub(super) trait Locks: Send {
     /// The folders of the project that it names, relative to itself. `None` if
     /// it never does.
     fn parts(&self) -> Option<HashSet<String>>;
@@ -39,22 +45,52 @@ struct Wants {
 }
 
 /// One manifest and, if it is beside it, the lock file.
-struct Part {
-    kind: Kind,
+pub(super) struct Part {
     folder: String,
     path: String,
     wants: Result<Wants, Trouble>,
-    /// With its path.
-    lock: Option<(String, ReadLock)>,
+    lock: Option<Beside>,
+    /// Paths of other lock files beside it.
+    unused: Vec<String>,
+}
+
+/// A lock file and who wrote it.
+struct Beside {
+    kind: Kind,
+    path: String,
+    found: ReadLock,
+}
+
+impl Beside {
+    fn read(lock: Lock, room: &mut Room) -> Beside {
+        match lock {
+            Lock::Paper(kind, paper) => Beside {
+                kind,
+                found: match kind {
+                    Kind::Pnpm => pnpm::read_lock(&paper, room),
+                    Kind::Yarn => yarn::read_lock(&paper, room),
+                    _ => npm::read_lock(&paper, room),
+                },
+                path: paper.path,
+            },
+            Lock::Other { path, manager } => Beside {
+                kind: Kind::Npm,
+                found: Err(unsupported(&path, manager)),
+                path,
+            },
+        }
+    }
+
+    fn is_supported(&self) -> bool {
+        !matches!(&self.found, Err(trouble) if trouble.code == "packages_unsupported")
+    }
 }
 
 /// A manifest without a lock file belongs to the nearest one further up that
 /// knows it. Otherwise it stands alone.
-pub(super) fn drafts(found: Vec<Found>) -> Vec<Draft> {
-    let (roots, others): (Vec<Part>, Vec<Part>) = found
-        .into_iter()
-        .map(read)
-        .partition(|part| part.lock.is_some());
+pub(super) fn drafts(parts: Vec<Part>) -> Vec<Draft> {
+    let (roots, others): (Vec<Part>, Vec<Part>) =
+        parts.into_iter().partition(|part| part.lock.is_some());
     let places = roots.iter().enumerate();
     let places: HashMap<String, usize> =
         places.map(|(at, root)| (root.folder.clone(), at)).collect();
@@ -92,7 +128,10 @@ enum Known {
 
 impl Known {
     fn of(root: &Part) -> Known {
-        let Some((_, Ok(lock))) = &root.lock else {
+        let Some(Beside {
+            found: Ok(lock), ..
+        }) = &root.lock
+        else {
             return Known::Nobody;
         };
         match (lock.parts(), &root.wants) {
@@ -111,28 +150,51 @@ impl Known {
     }
 }
 
-fn read(found: Found) -> Part {
-    let lock = found.lock.map(|lock| match lock {
-        Lock::Paper(paper) => {
-            let locked = match found.kind {
-                Kind::Pnpm => pnpm::read_lock(&paper),
-                Kind::Yarn => yarn::read_lock(&paper),
-                _ => npm::read_lock(&paper),
-            };
-            (paper.path, locked)
+pub(super) fn read(found: Found, room: &mut Room) -> Part {
+    let mut locks = found.locks.into_iter();
+    let mut lock = locks.next().map(|first| Beside::read(first, room));
+    let mut unused = Vec::new();
+    for other in locks {
+        match &mut lock {
+            // An old one that cannot be read must not hide one that can.
+            Some(used) if !used.is_supported() => {
+                let mut other = Beside::read(other, room);
+                if other.is_supported() {
+                    std::mem::swap(used, &mut other);
+                }
+                unused.push(other.path);
+            }
+            _ => unused.push(other.path()),
         }
-        Lock::Other { path, manager } => {
-            let trouble = unsupported(&path, manager);
-            (path, Err(trouble))
-        }
-    });
+    }
     Part {
-        kind: found.kind,
         folder: found.folder,
         wants: read_manifest(&found.manifest),
         path: found.manifest.path,
         lock,
+        unused,
     }
+}
+
+/// The package manager that a `package.json` asks for, as in
+/// `"packageManager": "pnpm@11.1.0"`. See <https://nodejs.org/api/corepack.html>.
+pub fn manager_of(manifest: &Paper) -> Option<Writer> {
+    #[derive(Deserialize)]
+    struct Manager {
+        #[serde(rename = "packageManager")]
+        name: Option<String>,
+    }
+    let manager: Manager = serde_json::from_slice(manifest.bytes.as_ref().ok()?).ok()?;
+    let name = manager.name?;
+    let name = name.split('@').next()?;
+    let known = PACKAGE_JSON_LOCKS.iter().map(|(_, writer)| *writer);
+    known.into_iter().find(|writer| match writer {
+        Writer::Known(Kind::Npm) => name == "npm",
+        Writer::Known(Kind::Pnpm) => name == "pnpm",
+        Writer::Known(Kind::Yarn) => name == "yarn",
+        Writer::Known(_) => false,
+        Writer::Other(other) => other.eq_ignore_ascii_case(name),
+    })
 }
 
 fn draft(root: Part, inner: Vec<Part>) -> Draft {
@@ -140,9 +202,15 @@ fn draft(root: Part, inner: Vec<Part>) -> Draft {
     let mut files = vec![root.path];
     let mut troubles = Vec::new();
     let mut lock = None;
-    if let Some((path, read)) = root.lock {
-        files.push(path);
-        match read {
+    let mut kind = Kind::Npm;
+    if let Some(used) = root.lock {
+        for path in &root.unused {
+            let error = EngineError::new("packages_lock_unused", &used.path);
+            troubles.push(trouble(path, error));
+        }
+        kind = used.kind;
+        files.push(used.path);
+        match used.found {
             Ok(read) => lock = Some(read),
             Err(trouble) => troubles.push(trouble),
         }
@@ -171,7 +239,7 @@ fn draft(root: Part, inner: Vec<Part>) -> Draft {
         None => unlocked(&manifests),
     };
     Draft {
-        kind: root.kind,
+        kind,
         folder: root.folder,
         files,
         has_lock,
@@ -210,7 +278,10 @@ fn read_manifest(paper: &Paper) -> Result<Wants, Trouble> {
         for (name, version) in wanted {
             if field != "peerDependencies" || !may_be_missing(name) {
                 let version = version.as_str().unwrap_or_default();
-                wants.asks.push(ask(name, version, dev));
+                wants.asks.push(Ask {
+                    peer: field == "peerDependencies",
+                    ..ask(name, version, dev)
+                });
             }
         }
     }

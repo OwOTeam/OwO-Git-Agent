@@ -20450,11 +20450,11 @@
         },
         "code": {
          "type": "string",
-         "description": "Name of an error, such as `packages_unreadable`, `packages_unsupported`, `packages_no_lock`, `packages_incomplete` for an old `go.mod`, `bad_path` for a link, or `too_large`"
+         "description": "Name of an error, such as `packages_unreadable`, `packages_unsupported`, `packages_no_lock`, `packages_incomplete` for an old `go.mod`, `packages_lock_unused` for one of several lock files, `packages_part_missing` for a part that a `go.work` names, `packages_too_many` if all lock files together are too large, `bad_path` for a link, or `too_large`"
         },
         "detail": {
          "type": "string",
-         "description": "The line for `packages_unreadable`, what wrote the file for `packages_unsupported`"
+         "description": "The line for `packages_unreadable`, what wrote the file for `packages_unsupported`, the file that was used instead for `packages_lock_unused`, the folder for `packages_part_missing`"
         }
        }
       }
@@ -20470,6 +20470,7 @@
      "version",
      "licence",
      "direct",
+     "pinned",
      "only_dev",
      "script",
      "asked",
@@ -20497,6 +20498,10 @@
      "direct": {
       "type": "boolean",
       "description": "The project asks for it itself"
+     },
+     "pinned": {
+      "type": "boolean",
+      "description": "The project says which version is taken, whoever needs the package, as with `dependency_overrides` of Dart"
      },
      "only_dev": {
       "type": [

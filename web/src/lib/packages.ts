@@ -35,13 +35,16 @@ const SYSTEMS: Record<string, string> = {
 
 export const systemNames = (systems: string[]) => systems.map((name) => SYSTEMS[name] ?? name).join(', ');
 
+/** Says which file was taken, but the list is complete all the same. */
+const HARMLESS = 'packages_lock_unused';
+
 /** All groups added up, and whether something is missing in the sum. */
 export function addUp({ groups, others, cut }: PackagesView) {
   const add = (count: (group: PackageGroup) => number) => groups.reduce((sum, group) => sum + count(group), 0);
   return {
     direct: add((group) => group.direct),
     brought: add((group) => group.brought),
-    partly: cut || others.length > 0 || groups.some((group) => group.troubles.length > 0),
+    partly: cut || others.length > 0 || groups.some((group) => group.troubles.some(({ code }) => code !== HARMLESS)),
   };
 }
 

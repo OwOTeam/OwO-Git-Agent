@@ -1,3 +1,4 @@
+use super::super::tests::quickly;
 use super::*;
 
 const REGISTRY: &str = "registry+https://github.com/rust-lang/crates.io-index";
@@ -267,7 +268,7 @@ fn many_manifests_with_one_name_are_not_slow() {
     let manifests: Vec<Manifest> = (0..500)
         .map(|_| manifest("shop", vec![ask("p7", "1")]))
         .collect();
-    let packages = list(&locked, &manifests, true).sorted();
+    let packages = quickly(|| list(&locked, &manifests, true)).sorted();
     assert_eq!((packages.len(), packages[0].direct), (1, true));
     // A requirement with thousands of conditions says nothing.
     let long = vec![">=0"; 5000].join(",");

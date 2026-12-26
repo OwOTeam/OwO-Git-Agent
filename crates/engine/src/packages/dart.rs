@@ -3,37 +3,41 @@
 
 use std::collections::HashMap;
 
-use owo_git_domain::packages::dart::{Locked, Manifest, Reason, list};
+use owo_git_domain::packages::dart::{Locked, Manifest, Parts, Reason, list};
+use owo_git_domain::packages::files::below;
+use owo_git_domain::packages::package_json::is_part;
 use owo_git_domain::packages::{Ask, Kind, List, Origin, Trouble, text};
 
-use super::yaml::{self, Yaml};
-use super::{Draft, Found, Lock, Paper, above, text_of, unreadable, unsupported};
+use super::yaml::{self, MARKS, Yaml};
+use super::{Draft, Found, Lock, Paper, Room, above, text_of, unreadable, unsupported};
 
-/// Ends of lines and commas. A project with 500 packages has about 4,000.
-const MARKS: &[u8] = b"\n,";
+/// A project with 500 packages has about 4,000.
 const MOST_MARKS: usize = 300_000;
+/// Parts of a workspace that are looked for. More are never read.
+const MOST_PARTS: usize = 500;
 
 /// One manifest and, if it is beside it, the lock file.
-struct Part {
+pub(super) struct Part {
     folder: String,
     path: String,
     /// It shares the lock file of the workspace around it.
     is_inner: bool,
-    /// Others can belong to it.
-    is_workspace: bool,
+    /// The folders of the parts of its workspace, or patterns for them. `None`
+    /// if no others can belong to it.
+    workspace: Option<Vec<String>>,
     manifest: Result<Manifest, Trouble>,
     lock: Option<(String, Result<Vec<Locked>, Trouble>)>,
 }
 
 /// The parts of a workspace say so themselves, with `resolution: workspace`.
 /// They belong to the nearest one further up. Every other manifest stands alone.
-pub(super) fn drafts(found: Vec<Found>) -> Vec<Draft> {
-    let parts = found.into_iter().map(read);
+pub(super) fn drafts(parts: Vec<Part>) -> Vec<Draft> {
+    let parts = parts.into_iter();
     let (inner, roots): (Vec<Part>, Vec<Part>) = parts.partition(|part| part.is_inner);
     let mut groups: Vec<(Part, Vec<Part>)> =
         roots.into_iter().map(|part| (part, Vec::new())).collect();
     let workspaces = groups.iter().enumerate();
-    let workspaces = workspaces.filter(|(_, (root, _))| root.is_workspace);
+    let workspaces = workspaces.filter(|(_, (root, _))| root.workspace.is_some());
     let workspaces: HashMap<String, usize> = workspaces
         .map(|(at, (root, _))| (root.folder.clone(), at))
         .collect();
@@ -48,10 +52,10 @@ pub(super) fn drafts(found: Vec<Found>) -> Vec<Draft> {
     drafts.collect()
 }
 
-fn read(found: Found) -> Part {
-    let lock = found.lock.map(|lock| match lock {
-        Lock::Paper(paper) => {
-            let locked = read_lock(&paper);
+pub(super) fn read(found: Found, room: &mut Room) -> Part {
+    let lock = found.locks.into_iter().next().map(|lock| match lock {
+        Lock::Paper(_, paper) => {
+            let locked = read_lock(&paper, room);
             (paper.path, locked)
         }
         Lock::Other { path, manager } => {
@@ -62,15 +66,17 @@ fn read(found: Found) -> Part {
     let mut part = Part {
         folder: found.folder,
         is_inner: false,
-        is_workspace: false,
+        workspace: None,
         manifest: Ok(Manifest::default()),
         path: found.manifest.path.clone(),
         lock,
     };
-    match read_yaml(&found.manifest) {
+    let text = text_of(&found.manifest, MARKS, MOST_MARKS);
+    match text.and_then(|text| read_yaml(&found.manifest, text)) {
         Ok(file) => {
             part.is_inner = file.get("resolution").text() == Some("workspace");
-            part.is_workspace = *file.get("workspace") != Yaml::Nothing;
+            let workspace = file.get("workspace");
+            part.workspace = (*workspace != Yaml::Nothing).then(|| workspace.texts());
             part.manifest = Ok(manifest(&file));
         }
         Err(trouble) => part.manifest = Err(trouble),
@@ -78,8 +84,28 @@ fn read(found: Found) -> Part {
     part
 }
 
+/// Whether every part that a workspace names was found. An inner part can have
+/// parts of its own.
+fn has_all(root: &Part, inner: &[Part]) -> bool {
+    let owners = std::iter::once(root).chain(inner);
+    let wanted = owners.flat_map(|owner| {
+        let patterns = owner.workspace.iter().flatten();
+        patterns.map(|pattern| (owner.folder.as_str(), pattern))
+    });
+    let wanted: Vec<(&str, &String)> = wanted.take(MOST_PARTS + 1).collect();
+    let is_there = |(folder, pattern): &(&str, &String)| {
+        inner.iter().any(|part| {
+            let place = below(folder, &part.folder);
+            place.is_some_and(|place| is_part(std::slice::from_ref(*pattern), place))
+        })
+    };
+    wanted.len() <= MOST_PARTS && wanted.iter().all(is_there)
+}
+
 fn draft(root: Part, inner: Vec<Part>) -> Draft {
     let has_lock = root.lock.is_some();
+    let is_alone = root.workspace.is_none() && inner.is_empty();
+    let complete = has_all(&root, &inner);
     let mut files = vec![root.path];
     let mut troubles = Vec::new();
     let mut locked = Vec::new();
@@ -98,14 +124,22 @@ fn draft(root: Part, inner: Vec<Part>) -> Draft {
         files.push(part.path);
         parts.push(part.manifest);
     }
+    let all = parts.len();
     for part in parts {
         match part {
             Ok(manifest) => manifests.push(manifest),
             Err(trouble) => troubles.push(trouble),
         }
     }
+    let parts = if is_alone {
+        Parts::One
+    } else {
+        Parts::Workspace {
+            complete: complete && manifests.len() == all,
+        }
+    };
     let list = if readable {
-        list(&locked, &manifests)
+        list(&locked, &manifests, parts)
     } else {
         List::default()
     };
@@ -120,9 +154,8 @@ fn draft(root: Part, inner: Vec<Part>) -> Draft {
 }
 
 /// The only document of a file. Empty files count as `Nothing`.
-fn read_yaml(paper: &Paper) -> Result<Yaml, Trouble> {
-    let text = text_of(paper, MARKS, MOST_MARKS)?;
-    let mut documents = yaml::read(text).map_err(|line| unreadable(&paper.path, line))?;
+fn read_yaml(paper: &Paper, text: &str) -> Result<Yaml, Trouble> {
+    let mut documents = yaml::read(paper, text, MOST_MARKS)?;
     match (documents.pop(), documents.len()) {
         (None, _) => Ok(Yaml::Nothing),
         (Some(file @ (Yaml::Map(_) | Yaml::Nothing)), 0) => Ok(file),
@@ -157,8 +190,8 @@ fn ask(name: &str, about: &Yaml, dev: bool) -> Ask {
     }
 }
 
-fn read_lock(paper: &Paper) -> Result<Vec<Locked>, Trouble> {
-    let file = read_yaml(paper)?;
+fn read_lock(paper: &Paper, room: &mut Room) -> Result<Vec<Locked>, Trouble> {
+    let file = read_yaml(paper, room.text_of(paper, MARKS, MOST_MARKS)?)?;
     let packages = file.get("packages").entries().iter();
     let locked = packages.map(|(name, about)| {
         let source = about.get("source").text();

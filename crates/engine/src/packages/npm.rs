@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use super::package_json::{Locks, MARKS, MOST_MARKS, ReadLock};
-use super::{Paper, text_of, unreadable, unsupported};
+use super::{Paper, Room, unreadable, unsupported};
 
 /// The fields that are needed. Everything else in the file is passed over.
 #[derive(Deserialize)]
@@ -66,8 +66,8 @@ impl Locks for Npm {
     }
 }
 
-pub(super) fn read_lock(paper: &Paper) -> ReadLock {
-    let text = text_of(paper, MARKS, MOST_MARKS)?;
+pub(super) fn read_lock(paper: &Paper, room: &mut Room) -> ReadLock {
+    let text = room.text_of(paper, MARKS, MOST_MARKS)?;
     let file: LockFile =
         serde_json::from_str(text).map_err(|error| unreadable(&paper.path, error.line()))?;
     // The first format had no number at the beginning.

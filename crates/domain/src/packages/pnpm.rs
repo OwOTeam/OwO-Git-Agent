@@ -2,17 +2,16 @@
 //! names what was chosen for every wish, so nothing has to be searched for.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use super::graph::{Uses, reach};
 use super::package_json::{Manifest, names, split};
 use super::{Ask, List, Origin, Package, Systems};
 
-/// One entry of the lock file.
+/// What is the same for all entries of a package. It is there only once, as one
+/// package can have thousands of entries.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Locked {
-    /// Such as `react-dom@19.2.0(react@19.2.0)`: a package has several entries
-    /// if it was put together with different others.
-    pub key: String,
+pub struct About {
     pub name: String,
     pub version: Option<String>,
     pub origin: Option<Origin>,
@@ -20,6 +19,15 @@ pub struct Locked {
     pub systems: Systems,
     /// For the copy of a folder of the project, relative to the lock file.
     pub folder: Option<String>,
+}
+
+/// One entry of the lock file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Locked {
+    /// Such as `react-dom@19.2.0(react@19.2.0)`: a package has several entries
+    /// if it was put together with different others.
+    pub key: String,
+    pub about: Arc<About>,
     /// Name and choice, as in `Wish`.
     pub needs: Vec<(String, String)>,
     /// Only noted for pnpm itself and its settings.
@@ -72,10 +80,13 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
     };
     let mut list = List::default();
     let mut asked: HashMap<usize, Vec<&Ask>> = HashMap::new();
-    let mut wishes: HashMap<(&str, &str), &Wish> = HashMap::new();
+    // By the folder of the part, and then by the name.
+    let mut wishes: HashMap<&str, HashMap<&str, &Wish>> = HashMap::new();
     let read: HashSet<&str> = manifests.iter().map(|one| one.folder.as_str()).collect();
     let (mut for_use, mut for_dev, mut in_settings) = (Vec::new(), Vec::new(), Vec::new());
     for importer in importers {
+        let is_read = read.contains(importer.folder.as_str());
+        let of_part = wishes.entry(&importer.folder).or_default();
         for wish in &importer.wishes {
             let at = find(&wish.ask.key, &wish.chosen);
             if wish.in_settings {
@@ -86,19 +97,22 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
                 for_use.extend(at);
             }
             // Otherwise the manifest says what is wanted now.
-            if wish.in_settings || !read.contains(importer.folder.as_str()) {
+            if wish.in_settings || !is_read {
                 if let Some(at) = at {
                     asked.entry(at).or_default().push(&wish.ask);
                 }
             } else {
-                wishes.insert((&importer.folder, &wish.ask.key), wish);
+                of_part.insert(&wish.ask.key, wish);
             }
         }
     }
     let parts = names(manifests);
+    let asks = manifests.iter().flat_map(|manifest| &manifest.asks);
+    let used: HashSet<&str> = asks.filter(|ask| !ask.peer).map(|ask| &*ask.key).collect();
     for manifest in manifests {
+        let of_part = wishes.get(manifest.folder.as_str());
         for ask in &manifest.asks {
-            let wish = wishes.get(&(manifest.folder.as_str(), &*ask.key));
+            let wish = of_part.and_then(|wishes| wishes.get(&*ask.key));
             // A folder of the project has no entry.
             if wish.is_some_and(|wish| wish.chosen.starts_with("link:")) {
                 continue;
@@ -110,6 +124,9 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
                     asked.entry(at).or_default().push(ask);
                 }
                 None if parts.contains(ask.name()) => {}
+                // Depending on its settings, pnpm leaves out what the user of a
+                // part has to bring. Then another line says what is in use.
+                None if ask.peer && used.contains(&*ask.key) => {}
                 None => list.add_unlocked(ask),
             }
         }
@@ -131,7 +148,8 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
     let folders = importers.iter().map(|one| one.folder.as_str());
     let mut own: HashSet<&str> = folders.filter(|folder| !folder.is_empty()).collect();
     for (at, one) in locked.iter().enumerate() {
-        if let Some(folder) = &one.folder {
+        let about = &one.about;
+        if let Some(folder) = &about.folder {
             own.insert(folder);
             continue;
         }
@@ -139,10 +157,10 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
         if one.aside && !in_settings[at] {
             continue;
         }
-        let mut package = Package::named(&one.name, one.version.as_deref());
-        package.origin = one.origin;
-        package.script = one.script;
-        package.systems = one.systems.clone();
+        let mut package = Package::named(&about.name, about.version.as_deref());
+        package.origin = about.origin;
+        package.script = about.script;
+        package.systems = about.systems.clone();
         package.only_dev = uses.only_dev(at);
         package.asked_by(asked.get(&at).map_or(&[], Vec::as_slice));
         list.add(package);
@@ -155,16 +173,21 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::super::package_json::ask;
+    use super::super::tests::quickly;
     use super::*;
 
     fn locked(key: &str, needs: &[(&str, &str)]) -> Locked {
         let (name, version) = take_apart(key);
         let needs = needs.iter();
-        Locked {
-            key: key.to_owned(),
+        let about = About {
             name: name.to_owned(),
             version: version.map(str::to_owned),
             origin: Some(Origin::Registry),
+            ..About::default()
+        };
+        Locked {
+            key: key.to_owned(),
+            about: Arc::new(about),
             needs: needs
                 .map(|(name, chosen)| ((*name).to_owned(), (*chosen).to_owned()))
                 .collect(),
@@ -256,11 +279,16 @@ mod tests {
                 wish("till", "workspace:*", "link:till", false),
             ],
         )];
+        let peer = |name: &str| Ask {
+            peer: true,
+            ..ask(name, "*", false)
+        };
         let asks = vec![
             ask("old", "npm:lodash@^3", false),
             ask("ms", "catalog:", false),
             ask("till", "catalog:", false),
             ask("new", "^1", true),
+            peer("new"),
         ];
         let packages = list(&entries, &importers, &[manifest("", asks)]).sorted();
         assert_eq!(packages.len(), 3);
@@ -268,6 +296,21 @@ mod tests {
         assert_eq!(one(&packages, "ms").asked, ["^2.1.0"]);
         let new = one(&packages, "new");
         assert_eq!((new.version.as_deref(), new.only_dev), (None, Some(true)));
+    }
+
+    #[test]
+    fn the_name_of_a_folder_is_looked_up_once() {
+        // Once for each wish would be to read 20 GB, three times over.
+        let folder = "x".repeat(1_000_000);
+        let names: Vec<String> = (0..20_000).map(|at| format!("p{at}")).collect();
+        let wishes = names.iter().map(|name| wish(name, "1", "1.0.0", false));
+        let importers = [importer(&folder, wishes.collect())];
+        let asks = names.iter().map(|name| ask(name, "1", false));
+        let manifests = [manifest(&folder, asks.collect())];
+        let entries = [locked("p7@1.0.0", &[])];
+        let packages = quickly(|| list(&entries, &importers, &manifests)).sorted();
+        assert_eq!(packages.len(), 20_000);
+        assert_eq!(one(&packages, "p7").version.as_deref(), Some("1.0.0"));
     }
 
     #[test]
@@ -282,10 +325,11 @@ mod tests {
 
     #[test]
     fn copies_of_the_project_and_pnpm_itself_are_not_counted() {
-        let copy = Locked {
+        let mut copy = locked("till@file:till(ms@2.1.3)", &[("ms", "2.1.3")]);
+        copy.about = Arc::new(About {
             folder: Some("till".into()),
-            ..locked("till@file:till(ms@2.1.3)", &[("ms", "2.1.3")])
-        };
+            ..About::default()
+        });
         let aside = |key: &str| Locked {
             aside: true,
             ..locked(key, &[])

@@ -78,6 +78,8 @@ pub struct Package {
     pub licence: Option<String>,
     /// The project asks for it itself. The others came along with one of these.
     pub direct: bool,
+    /// The project says which version is taken, whoever needs the package.
+    pub pinned: bool,
     /// Needed to work on the project, but no part of what comes out.
     pub only_dev: Option<bool>,
     /// Runs a program of its own while it is installed.
@@ -101,12 +103,17 @@ pub struct Ask {
     /// it is not kept.
     pub wanted: Option<Text>,
     pub dev: bool,
+    /// Whoever uses this part of the project has to bring it along.
+    pub peer: bool,
     /// Code of the project itself, or of another folder on this computer.
     pub own: bool,
     /// Cargo: the rest is in the manifest of the workspace.
     pub inherits: bool,
     /// Dart: a part of Flutter or of Dart itself.
     pub sdk: bool,
+    /// Made of the exact words, to find them again in a `yarn.lock`. The words
+    /// themselves could hold a password, so they are not kept.
+    pub sign: u64,
     pub systems: Arc<Systems>,
 }
 
@@ -217,7 +224,7 @@ impl List {
         let mut package = Package::named(ask.name(), None);
         package.origin = ask.sdk.then_some(Origin::Sdk);
         package.asked_by(&[ask]);
-        package.only_dev = Some(ask.dev);
+        package.only_dev = (!ask.peer).then_some(ask.dev);
         self.add(package);
     }
 
@@ -246,6 +253,7 @@ impl Package {
             version: version.map(str::to_owned),
             licence: None,
             direct: false,
+            pinned: false,
             only_dev: None,
             script: None,
             asked: Vec::new(),
@@ -280,6 +288,7 @@ impl Package {
 /// The same package in another place.
 fn join(package: &mut Package, other: Package) {
     package.direct |= other.direct;
+    package.pinned |= other.pinned;
     package.only_dev = both(package.only_dev, other.only_dev);
     package.script = either(package.script, other.script);
     package.licence = package.licence.take().or(other.licence);

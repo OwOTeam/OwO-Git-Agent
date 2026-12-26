@@ -2,6 +2,15 @@
 
 use super::*;
 
+/// Real files take a moment. Without the limits that these tests are about, it
+/// would be minutes or hours, so this also holds on a busy computer.
+pub(super) fn quickly<T>(work: impl FnOnce() -> T) -> T {
+    let start = std::time::Instant::now();
+    let result = work();
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    result
+}
+
 fn package(name: &str, version: &str) -> Package {
     Package::named(name, Some(version))
 }

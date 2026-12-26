@@ -5,9 +5,10 @@ use std::collections::{HashMap, HashSet};
 
 use owo_git_domain::packages::files::{GO_WORK, follow, name_of};
 use owo_git_domain::packages::go::{Module, Replace, Require, With, is_partial, list, release};
-use owo_git_domain::packages::{Kind, List, Trouble};
+use owo_git_domain::packages::{Kind, List, Trouble, cut};
 
-use super::{Draft, Found, Lock, Paper, incomplete, text_of, unreadable};
+use super::{Draft, Found, Lock, Paper, Room, text_of, trouble, unreadable};
+use crate::error::EngineError;
 
 /// Ends of lines. The largest real files have a few thousand.
 const MARKS: &[u8] = b"\n";
@@ -21,40 +22,50 @@ struct File {
     uses: Vec<String>,
 }
 
-/// One `go.mod`, with the `go.sum` beside it.
-struct Part {
+/// One `go.mod`, or a `go.work`.
+pub(super) struct Part {
     folder: String,
     path: String,
-    module: Result<Module, Trouble>,
+    file: Result<File, Trouble>,
+    /// The `go.sum` beside it, but only if something may be missing without it.
     sum: Option<(String, Result<HashSet<String>, Trouble>)>,
 }
 
 /// The modules of a `go.work` are one group, as they are built together and
 /// share the versions. Every other module stands alone.
-pub(super) fn drafts(found: Vec<Found>) -> Vec<Draft> {
-    let (works, modules): (Vec<Found>, Vec<Found>) = found
+pub(super) fn drafts(parts: Vec<Part>) -> Vec<Draft> {
+    let (mut works, modules): (Vec<Part>, Vec<Part>) = parts
         .into_iter()
-        .partition(|one| name_of(&one.manifest.path) == GO_WORK);
-    let modules = modules.into_iter().map(read);
+        .partition(|one| name_of(&one.path) == GO_WORK);
+    let all: HashSet<String> = modules.iter().map(|one| one.folder.clone()).collect();
+    let modules = modules.into_iter();
     let mut modules: HashMap<String, Part> =
         modules.map(|part| (part.folder.clone(), part)).collect();
     let mut drafts = Vec::new();
     // Go takes the nearest one, so the ones further down choose first.
-    let mut works = works;
     works.sort_by_key(|work| std::cmp::Reverse(work.folder.len()));
     for work in works {
-        let path = work.manifest.path.clone();
-        match read_file(&work.manifest) {
+        let files = vec![work.path.clone()];
+        match work.file {
             Ok(file) => {
-                let folders = file.uses.iter();
-                let folders = folders.filter_map(|path| follow(&work.folder, path));
-                let parts = folders.filter_map(|folder| modules.remove(&folder));
-                let parts: Vec<Part> = parts.collect();
-                let replaces = file.module.replaces;
-                drafts.push(draft(work.folder, vec![path], parts, &replaces));
+                let mut parts = Vec::new();
+                let mut missing = None;
+                for used in &file.uses {
+                    match follow(&work.folder, used).filter(|folder| all.contains(folder)) {
+                        // Another `go.work` can already have it.
+                        Some(folder) => parts.extend(modules.remove(&folder)),
+                        None => missing = missing.or(Some(used)),
+                    }
+                }
+                let mut draft = draft(work.folder, files, parts, &file.module.replaces);
+                if let Some(missing) = missing {
+                    let error = EngineError::new("packages_part_missing", cut(missing));
+                    draft.troubles.push(trouble(&work.path, error));
+                }
+                drafts.push(draft);
             }
             Err(trouble) => {
-                let mut draft = draft(work.folder, vec![path], Vec::new(), &[]);
+                let mut draft = draft(work.folder, files, Vec::new(), &[]);
                 draft.troubles.push(trouble);
                 drafts.push(draft);
             }
@@ -65,18 +76,23 @@ pub(super) fn drafts(found: Vec<Found>) -> Vec<Draft> {
     drafts
 }
 
-fn read(found: Found) -> Part {
-    let sum = found.lock.and_then(|lock| match lock {
-        Lock::Paper(paper) => {
-            let summed = read_sum(&paper);
+pub(super) fn read(found: Found, room: &mut Room) -> Part {
+    let file = read_file(&found.manifest);
+    // Only older files leave something out, and only then `go.sum` matters.
+    let is_partial = file
+        .as_ref()
+        .is_ok_and(|file| is_partial(&file.module, None));
+    let sum = match found.locks.into_iter().next() {
+        Some(Lock::Paper(_, paper)) if is_partial => {
+            let summed = read_sum(&paper, room);
             Some((paper.path, summed))
         }
-        Lock::Other { .. } => None,
-    });
+        _ => None,
+    };
     Part {
         folder: found.folder,
-        module: read_file(&found.manifest).map(|file| file.module),
         path: found.manifest.path,
+        file,
         sum,
     }
 }
@@ -86,27 +102,25 @@ fn draft(folder: String, files: Vec<String>, parts: Vec<Part>, replaces: &[Repla
     let mut troubles = Vec::new();
     let mut modules = Vec::new();
     for part in parts {
-        let module = match part.module {
-            Ok(module) => module,
+        let module = match part.file {
+            Ok(file) => file.module,
             Err(trouble) => {
                 files.push(part.path);
                 troubles.push(trouble);
                 continue;
             }
         };
-        // Only older files leave something out, and only then `go.sum` matters.
         let mut sum = None;
-        if is_partial(&module, None) {
-            if let Some((path, read)) = part.sum {
-                files.push(path);
-                match read {
-                    Ok(read) => sum = Some(read),
-                    Err(trouble) => troubles.push(trouble),
-                }
+        if let Some((path, read)) = part.sum {
+            files.push(path);
+            match read {
+                Ok(read) => sum = Some(read),
+                Err(trouble) => troubles.push(trouble),
             }
-            if is_partial(&module, sum.as_ref()) {
-                troubles.push(incomplete(&part.path));
-            }
+        }
+        if is_partial(&module, sum.as_ref()) {
+            let error = EngineError::code("packages_incomplete");
+            troubles.push(trouble(&part.path, error));
         }
         files.push(part.path);
         modules.push(module);
@@ -131,8 +145,8 @@ fn read_file(paper: &Paper) -> Result<File, Trouble> {
 
 /// Lines such as `golang.org/x/text v0.31.0/go.mod h1:…`. The ones without
 /// `/go.mod` stand for code that is used, or was once.
-fn read_sum(paper: &Paper) -> Result<HashSet<String>, Trouble> {
-    let text = text_of(paper, MARKS, MOST_MARKS)?;
+fn read_sum(paper: &Paper, room: &mut Room) -> Result<HashSet<String>, Trouble> {
+    let text = room.text_of(paper, MARKS, MOST_MARKS)?;
     let mut summed = HashSet::new();
     for (at, line) in text.lines().enumerate() {
         let mut words = line.split_whitespace();

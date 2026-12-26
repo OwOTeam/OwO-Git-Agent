@@ -109,7 +109,7 @@ const DEEPEST: usize = 60;
 /// project itself, which is empty, last.
 pub fn around(path: &str) -> impl Iterator<Item = &str> {
     let all = successors(Some(path), |path| {
-        Some(folder_of(path)).filter(|_| !path.is_empty())
+        (!path.is_empty()).then(|| folder_of(path))
     });
     all.skip(1).take(DEEPEST)
 }

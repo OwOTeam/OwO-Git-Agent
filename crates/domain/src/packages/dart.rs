@@ -48,9 +48,23 @@ pub struct Manifest {
     pub asks: Vec<Ask>,
 }
 
+/// What shares one lock file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Parts {
+    /// One package, and its manifest is beside the lock file.
+    One,
+    /// A workspace. `complete` says that all manifests of it were read.
+    Workspace { complete: bool },
+}
+
 /// Everything that is locked, and what only a manifest names.
-pub fn list(locked: &[Locked], manifests: &[Manifest]) -> List {
-    let parts: HashSet<&str> = manifests
+///
+/// In a workspace, pub writes down only why the manifest beside the lock file
+/// asks for something: `http` counts as brought along if only an inner part
+/// uses it. So there, all manifests together have to tell. See `SolveResult` in
+/// <https://github.com/dart-lang/pub/blob/master/lib/src/solver/result.dart>.
+pub fn list(locked: &[Locked], manifests: &[Manifest], parts: Parts) -> List {
+    let names: HashSet<&str> = manifests
         .iter()
         .filter_map(|one| one.name.as_deref())
         .collect();
@@ -63,7 +77,7 @@ pub fn list(locked: &[Locked], manifests: &[Manifest]) -> List {
     for ask in manifests.iter().flat_map(|manifest| &manifest.asks) {
         if known.contains(ask.name()) {
             asked.entry(ask.name()).or_default().push(ask);
-        } else if !parts.contains(ask.name()) {
+        } else if !names.contains(ask.name()) {
             list.add_unlocked(ask);
         }
     }
@@ -77,18 +91,23 @@ pub fn list(locked: &[Locked], manifests: &[Manifest]) -> List {
     };
     for one in locked {
         if one.own {
-            list.own += usize::from(!parts.contains(one.name.as_str()));
+            list.own += usize::from(!names.contains(one.name.as_str()));
             continue;
         }
         let mut package = Package::named(&one.name, one.version.as_deref());
         package.origin = one.origin;
-        package.asked_by(asked.get(one.name.as_str()).map_or(&[], Vec::as_slice));
-        package.direct |= one.reason.is_some_and(|reason| reason != Reason::Brought);
-        package.only_dev = match one.reason {
-            Some(Reason::Main) => Some(false),
-            Some(Reason::Dev) => Some(true),
-            Some(Reason::Brought) => brought_for_dev,
-            Some(Reason::Overridden) | None => None,
+        let asks = asked.get(one.name.as_str()).map_or(&[][..], Vec::as_slice);
+        package.asked_by(asks);
+        package.direct |= matches!(one.reason, Some(Reason::Main | Reason::Dev));
+        package.pinned = one.reason == Some(Reason::Overridden);
+        package.only_dev = match (parts, one.reason) {
+            (_, Some(Reason::Main)) => Some(false),
+            (Parts::One, Some(Reason::Dev)) => Some(true),
+            (Parts::One, Some(Reason::Brought)) => brought_for_dev,
+            (Parts::One, _) => None,
+            // One use that is not for development is enough.
+            _ if asks.iter().any(|ask| !ask.dev) => Some(false),
+            (Parts::Workspace { complete }, _) => (complete && !asks.is_empty()).then_some(true),
         };
         list.add(package);
     }
@@ -120,7 +139,7 @@ mod tests {
     }
 
     fn only_dev(locked: &[Locked], name: &str) -> Option<bool> {
-        let packages = list(locked, &[]).sorted();
+        let packages = list(locked, &[], Parts::One).sorted();
         packages
             .iter()
             .find(|one| one.name == name)
@@ -156,8 +175,12 @@ mod tests {
         assert_eq!(only_dev(&[lints.clone(), meta.clone()], "meta"), Some(true));
         let pinned = locked("path", Reason::Overridden);
         assert_eq!(only_dev(&[lints, meta, pinned.clone()], "meta"), None);
-        let packages = list(&[pinned], &[]).sorted();
-        assert_eq!((packages[0].direct, packages[0].only_dev), (true, None));
+        // Nobody says that the project uses it.
+        let pinned = &list(&[pinned], &[], Parts::One).sorted()[0];
+        assert_eq!(
+            (pinned.direct, pinned.pinned, pinned.only_dev),
+            (false, true, None)
+        );
     }
 
     #[test]
@@ -174,7 +197,9 @@ mod tests {
             own: true,
             ..locked("beside", Reason::Main)
         };
-        let list = list(&[locked("http", Reason::Main), folder], &[shop, till]);
+        let entries = [locked("http", Reason::Main), folder];
+        let parts = Parts::Workspace { complete: true };
+        let list = list(&entries, &[shop, till], parts);
         assert_eq!(list.own, 2);
         let packages = list.sorted();
         let names: Vec<_> = packages.iter().map(|one| one.name.as_str()).collect();
@@ -184,5 +209,52 @@ mod tests {
             (packages[1].version.as_deref(), packages[1].only_dev),
             (None, Some(true))
         );
+    }
+    #[test]
+    fn all_manifests_of_a_workspace_say_what_is_for_development() {
+        // Only `melos` is in the manifest beside the lock file.
+        let entries = [
+            locked("melos", Reason::Dev),
+            locked("http", Reason::Brought),
+            locked("http_parser", Reason::Brought),
+            locked("test", Reason::Brought),
+            locked("meta", Reason::Overridden),
+        ];
+        let part = |name: &str, asks| Manifest {
+            name: Some(name.to_owned()),
+            asks,
+        };
+        let manifests = [
+            part("shop", vec![ask("melos", "^7", true)]),
+            part(
+                "app",
+                vec![ask("http", "^1", false), ask("test", "^1", true)],
+            ),
+            part(
+                "till",
+                vec![ask("http", "^1", true), ask("meta", "^1", false)],
+            ),
+        ];
+        let told = |complete: bool| {
+            let packages = list(&entries, &manifests, Parts::Workspace { complete }).sorted();
+            let told = packages.into_iter();
+            told.map(|one| (one.name, one.direct, one.only_dev))
+                .collect::<Vec<_>>()
+        };
+        let line = |name: &str, direct, only_dev| (name.to_owned(), direct, only_dev);
+        assert_eq!(
+            told(true),
+            [
+                line("http", true, Some(false)),
+                line("melos", true, Some(true)),
+                line("meta", true, Some(false)),
+                line("test", true, Some(true)),
+                line("http_parser", false, None),
+            ]
+        );
+        // The manifest that is missing could use them as well.
+        let unknown = told(false).into_iter().filter(|one| one.2.is_none());
+        let unknown: Vec<_> = unknown.map(|one| one.0).collect();
+        assert_eq!(unknown, ["melos", "test", "http_parser"]);
     }
 }

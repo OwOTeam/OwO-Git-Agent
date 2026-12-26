@@ -9,7 +9,7 @@ use owo_git_domain::packages::{Ask, Kind, Systems, Text, Trouble, cut, text};
 use toml_edit::{Document, Item, TableLike, TomlError};
 
 use super::depth::is_too_deep;
-use super::{Draft, Found, Lock, Paper, above, line_at, text_of, unreadable, unsupported};
+use super::{Draft, Found, Lock, Paper, Room, above, line_at, text_of, unreadable, unsupported};
 
 /// Commas, brackets and equals signs. A project with 5,000 packages has about
 /// 60,000.
@@ -18,7 +18,7 @@ const MOST_MARKS: usize = 300_000;
 const NEWEST_FORMAT: i64 = 4;
 
 /// One manifest and, if it is beside it, the lock file.
-struct Part {
+pub(super) struct Part {
     folder: String,
     path: String,
     manifest: Result<Manifest, Trouble>,
@@ -36,8 +36,7 @@ impl Part {
 
 /// A manifest without a lock file belongs to the nearest one further up that
 /// knows it, or to the nearest workspace. Otherwise it stands alone.
-pub(super) fn drafts(found: Vec<Found>) -> Vec<Draft> {
-    let mut parts: Vec<Part> = found.into_iter().map(read).collect();
+pub(super) fn drafts(mut parts: Vec<Part>) -> Vec<Draft> {
     share(&mut parts);
     let (roots, others): (Vec<Part>, Vec<Part>) = parts.into_iter().partition(Part::is_root);
     let places = roots.iter().enumerate();
@@ -105,10 +104,10 @@ fn parts_in_lock(root: &Part) -> Option<HashSet<Text>> {
     Some(own.map(|one| text(&one.name)).collect())
 }
 
-fn read(found: Found) -> Part {
-    let lock = found.lock.map(|lock| match lock {
-        Lock::Paper(paper) => {
-            let locked = read_lock(&paper);
+pub(super) fn read(found: Found, room: &mut Room) -> Part {
+    let lock = found.locks.into_iter().next().map(|lock| match lock {
+        Lock::Paper(_, paper) => {
+            let locked = read_lock(&paper, room);
             (paper.path, locked)
         }
         Lock::Other { path, manager } => {
@@ -239,8 +238,8 @@ fn text_in<'a>(table: &'a dyn TableLike, key: &str) -> Option<&'a str> {
     table.get(key).and_then(Item::as_str)
 }
 
-fn read_lock(paper: &Paper) -> Result<Vec<Locked>, Trouble> {
-    let text = text_of(paper, MARKS, MOST_MARKS)?;
+fn read_lock(paper: &Paper, room: &mut Room) -> Result<Vec<Locked>, Trouble> {
+    let text = room.text_of(paper, MARKS, MOST_MARKS)?;
     let document = parse(paper, text)?;
     let version = document.get("version").and_then(Item::as_integer);
     if let Some(version) = version.filter(|version| *version > NEWEST_FORMAT) {

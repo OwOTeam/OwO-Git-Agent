@@ -85,6 +85,7 @@ fn places(locked: &[Locked]) -> HashMap<&str, HashMap<&str, usize>> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::super::package_json::ask;
+    use super::super::tests::quickly;
     use super::*;
 
     fn locked(place: &str, version: &str) -> Locked {
@@ -176,7 +177,7 @@ mod tests {
         let asks = (0..20_000).map(|at| ask(&format!("p{at}"), "1", false));
         let manifests = [manifest(&folder, asks.collect())];
         let entries = vec![locked("node_modules/p7", "1.0.0")];
-        let packages = list(entries, &manifests).sorted();
+        let packages = quickly(|| list(entries, &manifests)).sorted();
         assert_eq!(packages.len(), 20_001);
     }
 

@@ -2,6 +2,17 @@
 
 use super::*;
 
+/// Far more than any of these texts has.
+const MANY: usize = 1000;
+
+/// All documents, or the line that is wrong.
+fn read(text: &str) -> Result<Vec<Yaml>, usize> {
+    parse(text, MANY).map_err(|wrong| match wrong {
+        Wrong::Line(line) => line,
+        Wrong::TooMany => panic!("too many values"),
+    })
+}
+
 fn one(text: &str) -> Yaml {
     let mut documents = read(text).unwrap();
     assert_eq!(documents.len(), 1, "{documents:?}");
@@ -179,4 +190,16 @@ fn stops_where_values_are_too_deep() {
     assert!(read(&format!("{}a", "- ".repeat(100_000))).is_err());
     let steps: Vec<String> = (0..200).map(|at| format!("{}a:", " ".repeat(at))).collect();
     assert!(read(&steps.join("\n")).is_err());
+}
+
+#[test]
+fn counts_values_and_not_only_the_signs_between_them() {
+    // For YAML, a single `\r` ends a line as well.
+    for text in ["a: 1\r".repeat(1000), "a: 1\n".repeat(1000)] {
+        assert_eq!(parse(&text, 1999), Err(Wrong::TooMany));
+        assert_eq!(crate::packages::count(text.as_bytes(), MARKS), 1000);
+    }
+    let deep = format!("{}1{}", "[".repeat(30), "]".repeat(30));
+    assert_eq!(parse(&deep, 30), Err(Wrong::TooMany));
+    assert!(parse(&deep, 31).is_ok());
 }

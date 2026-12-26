@@ -2,14 +2,12 @@
 //! since Yarn 2. It has the wishes themselves as names of its entries, such as
 //! `react@^19.0.0`. What is only for development follows from the manifests.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::collections::hash_map::{Entry, HashMap};
 
 use super::graph::{Uses, reach};
-use super::package_json::{Manifest, is_name, names, split};
+use super::package_json::{Manifest, is_name, names, sign, split};
 use super::{Ask, List, Origin, Package, Systems};
-
-/// Entries for one name that are looked at. Real projects have a few.
-const MOST_VERSIONS: usize = 20;
 
 /// One entry of the lock file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -45,18 +43,36 @@ pub fn list(locked: &[Locked], manifests: &[Manifest]) -> List {
     let mut asked: HashMap<usize, Vec<&Ask>> = HashMap::new();
     let (mut for_use, mut for_dev) = (Vec::new(), Vec::new());
     let parts = names(manifests);
-    for manifest in manifests {
-        for ask in &manifest.asks {
-            match book.find_ask(ask) {
-                Some(at) => {
-                    asked.entry(at).or_default().push(ask);
-                    let start = if ask.dev { &mut for_dev } else { &mut for_use };
-                    start.push(at);
-                }
-                // Yarn 1 does not note the parts of the project.
-                None if parts.contains(ask.name()) => {}
-                None => list.add_unlocked(ask),
+    // What the project itself asks for by a name. `None` if that is not one and
+    // the same entry everywhere.
+    let mut chosen: HashMap<&str, Option<usize>> = HashMap::new();
+    for ask in all_asks(manifests, false) {
+        let at = book.find_ask(ask);
+        let known = chosen.entry(&ask.key).or_insert(at);
+        if *known != at {
+            *known = None;
+        }
+        match at {
+            Some(at) => {
+                asked.entry(at).or_default().push(ask);
+                let start = if ask.dev { &mut for_dev } else { &mut for_use };
+                start.push(at);
             }
+            // Yarn 1 does not note the parts of the project.
+            None if parts.contains(ask.name()) => {}
+            None => list.add_unlocked(ask),
+        }
+    }
+    // Yarn does not install what the user of a part has to bring. Inside of the
+    // project, that can only be what another line asks for. It is no use of its
+    // own, so no way starts from it.
+    for ask in all_asks(manifests, true) {
+        match chosen.get(&*ask.key) {
+            Some(Some(at)) => asked.entry(*at).or_default().push(ask),
+            // Already in the list, but nobody knows which one this gets.
+            Some(None) => {}
+            None if parts.contains(ask.name()) => {}
+            None => list.add_unlocked(ask),
         }
     }
     let mut complete = true;
@@ -120,55 +136,57 @@ pub fn list(locked: &[Locked], manifests: &[Manifest]) -> List {
     list
 }
 
-/// The entries with quick ways to find one.
-struct Book<'a> {
-    locked: &'a [Locked],
-    by_wish: HashMap<&'a str, usize>,
-    by_name: HashMap<&'a str, Vec<usize>>,
+fn all_asks(manifests: &[Manifest], peer: bool) -> impl Iterator<Item = &Ask> {
+    let asks = manifests.iter().flat_map(|manifest| &manifest.asks);
+    asks.filter(move |ask| ask.peer == peer)
 }
 
-impl<'a> Book<'a> {
-    fn new(locked: &'a [Locked]) -> Self {
-        let mut by_wish = HashMap::new();
-        let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
+/// The entries by the words of the wishes that lead to them. Without the exact
+/// words nobody knows which one is in use, not even if there is only one.
+struct Book(HashMap<u64, Option<usize>>);
+
+impl Book {
+    fn new(locked: &[Locked]) -> Self {
+        let mut book = Book(HashMap::new());
         for (at, one) in locked.iter().enumerate() {
             for wish in &one.wishes {
-                by_wish.insert(wish.as_str(), at);
-                let known = by_name.entry(split(wish).0).or_default();
-                if known.last() != Some(&at) && known.len() < MOST_VERSIONS {
-                    known.push(at);
+                let (name, wanted) = split(wish);
+                book.note(sign(name, wanted), at);
+                // `::` begins what Yarn adds, such as who asks for a file.
+                if let Some((wanted, _)) = wanted.split_once("::") {
+                    book.note(sign(name, wanted), at);
                 }
             }
         }
-        Book {
-            locked,
-            by_wish,
-            by_name,
+        book
+    }
+
+    /// With two entries for the same words, neither of them is certain.
+    fn note(&mut self, sign: u64, at: usize) {
+        match self.0.entry(sign) {
+            Entry::Vacant(free) => {
+                free.insert(Some(at));
+            }
+            Entry::Occupied(mut known) => {
+                if *known.get() != Some(at) {
+                    known.insert(None);
+                }
+            }
         }
     }
 
     fn find_ask(&self, ask: &Ask) -> Option<usize> {
-        let wanted = ask.wanted.as_deref().unwrap_or_default();
-        match &ask.package {
-            Some(real) if wanted.is_empty() => self.find(&ask.key, &format!("npm:{real}")),
-            Some(real) => self.find(&ask.key, &format!("npm:{real}@{wanted}")),
-            None => self.find(&ask.key, wanted),
-        }
+        let exact = self.0.get(&ask.sign).copied().flatten();
+        exact.or_else(|| match (&ask.package, &ask.wanted) {
+            (None, Some(wanted)) => self.find(&ask.key, wanted),
+            _ => None,
+        })
     }
 
-    /// The entry for a wish. If the exact words are not there, for example
-    /// because the project asks for something else by now, it must be clear
-    /// which one is in use.
+    /// Since Yarn 2, `npm:` stands in front of a version.
     fn find(&self, name: &str, wanted: &str) -> Option<usize> {
-        for wish in [format!("{name}@{wanted}"), format!("{name}@npm:{wanted}")] {
-            if let Some(at) = self.by_wish.get(wish.as_str()) {
-                return Some(*at);
-            }
-        }
-        let (first, others) = self.by_name.get(name)?.split_first()?;
-        let version = &self.locked[*first].version;
-        let same = |at: &usize| self.locked[*at].version == *version;
-        others.iter().all(same).then_some(*first)
+        let signs = [sign(name, wanted), sign(name, &format!("npm:{wanted}"))];
+        signs.iter().find_map(|sign| *self.0.get(sign)?)
     }
 }
 
@@ -290,23 +308,64 @@ mod tests {
     }
 
     #[test]
-    fn takes_the_only_one_but_never_one_of_several() {
+    fn takes_only_what_has_the_same_words() {
+        let bound = "file@file:./a.tgz::hash=1f&locator=shop%40workspace%3A.";
         let entries = [
-            locked(&["a@^1"], "1.0.0", &[]),
-            locked(&["b@^1"], "1.0.0", &[]),
-            locked(&["b@^2"], "2.0.0", &[]),
+            locked(&["a@github:x/a"], "1.0.0", &[]),
+            locked(&["b@npm:^1"], "1.0.0", &[]),
             locked(&["old@npm:c@^1"], "1.0.0", &[]),
+            locked(&[bound], "1.0.0", &[]),
         ];
         let asks = vec![
             ask("a", "github:x/a", false),
             ask("b", "^3", false),
             ask("old", "npm:c@^1", false),
+            ask("file", "file:./a.tgz", false),
         ];
         let packages = list(&entries, &[manifest("", "shop", asks)]).sorted();
         assert!(one(&packages, "a", "1.0.0").direct);
-        assert!(!one(&packages, "b", "1.0.0").direct);
-        // Which one it would be is not known.
-        assert_eq!(one(&packages, "b", "").asked, ["^3"]);
+        assert!(one(&packages, "file", "1.0.0").direct);
         assert_eq!(one(&packages, "c", "1.0.0").aliases, ["old"]);
+        // The lock file is older than the wish, so nobody knows the version,
+        // and nobody knows either what the entry is there for.
+        assert_eq!(one(&packages, "b", "").asked, ["^3"]);
+        let b = one(&packages, "b", "1.0.0");
+        assert_eq!((b.direct, b.only_dev), (false, None));
+    }
+
+    #[test]
+    fn what_others_have_to_bring_is_no_use_of_its_own() {
+        let entries = [
+            locked(&["react@^19"], "19.2.0", &[("ms", "^2")]),
+            locked(&["ms@^2"], "2.1.3", &[]),
+            locked(&["vue@^2"], "2.7.0", &[]),
+            locked(&["vue@^3"], "3.5.0", &[]),
+        ];
+        let peer = |name: &str, wanted: &str| Ask {
+            peer: true,
+            ..ask(name, wanted, false)
+        };
+        let till = vec![
+            peer("react", ">=18"),
+            peer("vue", ">=2"),
+            peer("svelte", "^5"),
+            ask("vue", "^2", true),
+        ];
+        let shop = vec![ask("react", "^19", true), ask("vue", "^3", true)];
+        let manifests = [manifest("till", "till", till), manifest("", "shop", shop)];
+        let packages = list(&entries, &manifests).sorted();
+        assert_eq!(packages.len(), 5);
+        // The shop is the only one that could bring it.
+        let react = one(&packages, "react", "19.2.0");
+        assert_eq!((react.direct, react.only_dev), (true, Some(true)));
+        assert_eq!(react.asked, ["^19", ">=18"]);
+        assert_eq!(one(&packages, "ms", "2.1.3").only_dev, Some(true));
+        // It could get either of them.
+        assert_eq!(one(&packages, "vue", "2.7.0").asked, ["^2"]);
+        assert_eq!(one(&packages, "vue", "3.5.0").asked, ["^3"]);
+        // Nobody here brings it.
+        let svelte = one(&packages, "svelte", "");
+        assert_eq!((svelte.direct, svelte.only_dev), (true, None));
+        assert_eq!(svelte.asked, ["^5"]);
     }
 }

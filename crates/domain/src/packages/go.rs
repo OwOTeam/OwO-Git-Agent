@@ -7,7 +7,7 @@ use std::iter::successors;
 
 use super::files::folder_of;
 use super::version::Version;
-use super::{Ask, List, Package, text};
+use super::{Ask, List, MOST_ASKED, Package, text};
 
 /// Folders of a tool that are looked at. Real paths have fewer than ten.
 const DEEPEST_TOOL: usize = 30;
@@ -108,7 +108,11 @@ pub fn list(modules: &[Module], replaces: &[Replace]) -> List {
         }
         if !require.indirect {
             one.direct = true;
-            one.asked.push(&require.version);
+            // One more than is shown, as the version in use is left out.
+            let version = require.version.as_str();
+            if one.asked.len() <= MOST_ASKED && !one.asked.contains(&version) {
+                one.asked.push(version);
+            }
         }
     }
     // Go marks the module of a tool as indirect, as no code uses it.
@@ -148,9 +152,19 @@ pub fn list(modules: &[Module], replaces: &[Replace]) -> List {
         if one.direct {
             // The same version again would tell nothing new.
             let lower = one.asked.into_iter().filter(|asked| *asked != version);
-            let mut asks: Vec<Ask> = lower.map(|asked| ask(path, name, Some(asked))).collect();
+            let plain = Ask {
+                key: text(path),
+                package: Some(text(name)),
+                ..Ask::default()
+            };
+            let mut asks: Vec<Ask> = lower
+                .map(|asked| Ask {
+                    wanted: Some(text(asked)),
+                    ..plain.clone()
+                })
+                .collect();
             if asks.is_empty() {
-                asks.push(ask(path, name, None));
+                asks.push(plain);
             }
             package.asked_by(&asks.iter().collect::<Vec<_>>());
         }
@@ -163,16 +177,8 @@ struct Chosen<'a> {
     version: &'a str,
     known: Option<Version>,
     direct: bool,
+    /// Without repeats, and only as many as can be shown.
     asked: Vec<&'a str>,
-}
-
-fn ask(path: &str, name: &str, wanted: Option<&str>) -> Ask {
-    Ask {
-        key: text(path),
-        package: Some(text(name)),
-        wanted: wanted.map(text),
-        ..Ask::default()
-    }
 }
 
 fn parse(version: &str) -> Option<Version> {
@@ -339,6 +345,19 @@ mod tests {
         let fork = one(&packages, "example.com/fork");
         assert_eq!(fork.version.as_deref(), Some("v1.2.0"));
         assert_eq!((&fork.aliases[..], fork.direct), (&[path("a")][..], true));
+    }
+
+    #[test]
+    fn a_long_name_is_not_copied_for_every_version() {
+        let long = "x".repeat(400_000);
+        let requires = (0..45_000).map(|at| require("a", &format!("v1.0.{at}"), false));
+        let mut shop = module("example.com/shop", requires.collect());
+        shop.replaces = vec![replace("a", None, Some((&long, "v1.0.0")))];
+        // A copy for each of them would be 18 GB.
+        let packages = list(&[shop], &[]).sorted();
+        assert_eq!(packages.len(), 1);
+        assert!(packages[0].name.len() < 400);
+        assert_eq!(packages[0].asked.len(), MOST_ASKED);
     }
 
     #[test]

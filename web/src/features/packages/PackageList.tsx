@@ -118,7 +118,7 @@ function Details({ one, kind }: { one: Package; kind: PackageKind }) {
       </Fact>
       <Fact name={t('packages.reason')}>
         {sentences(
-          t(one.direct ? 'packages.reason_direct' : 'packages.reason_brought'),
+          t(`packages.reason_${one.direct ? 'direct' : one.pinned ? 'pinned' : 'brought'}`),
           one.aliases.length > 0 && t('packages.alias', { names: one.aliases.join(', ') }),
         )}
       </Fact>
