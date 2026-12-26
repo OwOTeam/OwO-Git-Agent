@@ -6,19 +6,31 @@ use owo_git_domain::model::Language;
 /// Windows does not say it in this way, and it is English there. The starter
 /// for Windows leaves the choice to PowerShell, which knows.
 pub fn of_system() -> Language {
-    let names = ["LC_ALL", "LC_MESSAGES", "LANG"];
-    let set = names.iter().filter_map(|name| std::env::var(name).ok());
-    let set = set.into_iter().find(|value| !value.is_empty());
-    set.or_else(chosen)
-        .map_or(Language::English, |tag| named(&tag))
+    said_by(|name| std::env::var(name).ok())
+        .or_else(|| chosen().and_then(|tag| named(&tag)))
+        .unwrap_or_default()
 }
 
-/// From a tag such as `de-AT` or `zh_CN.UTF-8`.
-fn named(tag: &str) -> Language {
-    match tag.split(|sign: char| !sign.is_ascii_alphabetic()).next() {
-        Some("zh") => Language::Chinese,
-        Some("de") => Language::German,
-        _ => Language::English,
+/// What the variables say, read as other programs do: `LANGUAGE` is a list of
+/// wishes and comes first, but not where the locale is the plain `C`. `None` if
+/// there is no locale.
+fn said_by(read: impl Fn(&str) -> Option<String>) -> Option<Language> {
+    let set = |name: &&str| read(name).filter(|value| !value.is_empty());
+    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(set)?;
+    let is_plain = matches!(locale.split('.').next(), Some("C" | "POSIX"));
+    let list = set(&"LANGUAGE").filter(|_| !is_plain);
+    // Of several, the first one that there are words for.
+    let known = list.unwrap_or(locale).split(':').find_map(named);
+    Some(known.unwrap_or_default())
+}
+
+/// From a tag such as `de-AT` or `zh_CN.UTF-8`. `None` if there are no words for it.
+fn named(tag: &str) -> Option<Language> {
+    match tag.split(|sign: char| !sign.is_ascii_alphabetic()).next()? {
+        "zh" => Some(Language::Chinese),
+        "de" => Some(Language::German),
+        "en" => Some(Language::English),
+        _ => None,
     }
 }
 
@@ -50,6 +62,15 @@ fn first_of(list: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// With `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`. An empty one counts as not set.
+    fn said(values: [&str; 4]) -> Option<Language> {
+        let names = ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"];
+        said_by(|name| {
+            let at = names.iter().position(|known| *known == name)?;
+            Some(values[at].to_owned())
+        })
+    }
+
     #[test]
     fn knows_the_names_of_every_system() {
         for (tag, language) in [
@@ -60,10 +81,33 @@ mod tests {
             ("en_US.UTF-8", Language::English),
             ("fr_FR", Language::English),
             ("C.UTF-8", Language::English),
-            ("", Language::English),
         ] {
-            assert_eq!(named(tag), language, "{tag}");
+            assert_eq!(said(["", "", "", tag]), Some(language), "{tag}");
         }
+        assert_eq!(said_by(|_| None), None);
+        assert_eq!(said(["", "", "", ""]), None);
+    }
+
+    #[test]
+    fn reads_the_variables_in_the_order_of_other_programs() {
+        let (german, chinese, english) = (Language::German, Language::Chinese, Language::English);
+        for (values, language) in [
+            (["de", "zh_CN", "en_US", "en_US"], german),
+            (["", "zh_CN", "de_DE", "en_US"], chinese),
+            (["", "", "de_DE", "zh_CN"], german),
+            (["", "", "", "zh_CN"], chinese),
+            // A list of wishes. There are no French words, so the next one counts.
+            (["fr:de_AT:en", "", "", "en_US.UTF-8"], german),
+            (["en_GB:en:de", "", "", "de_DE.UTF-8"], english),
+            (["fr", "", "", "de_DE.UTF-8"], english),
+            // Without a real locale, the list does not count.
+            (["de", "C", "", "de_DE.UTF-8"], english),
+            (["de", "", "", "C.UTF-8"], english),
+            (["de", "POSIX", "", ""], english),
+        ] {
+            assert_eq!(said(values), Some(language), "{values:?}");
+        }
+        assert_eq!(said(["de", "", "", ""]), None);
     }
 
     #[test]

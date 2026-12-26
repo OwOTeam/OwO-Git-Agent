@@ -25,6 +25,8 @@ fn opened_in(language: &str, folder: &Path, port: u16, options: &[&str], paths: 
         .args(options)
         .env("PATH", paths)
         .env("LC_ALL", language)
+        // A wish of whoever runs the tests would come first.
+        .env_remove("LANGUAGE")
         .env("OWO_GIT_AGENT_HOME", folder.join("home"))
         .env("OWO_GIT_AGENT_PORT", port.to_string())
         .env("OWO_GIT_AGENT_SPEAKER", &speaker)
