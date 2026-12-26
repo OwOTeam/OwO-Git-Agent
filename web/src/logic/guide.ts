@@ -4,6 +4,7 @@ import type { Provider, Signing } from '../api/types';
 import { useI18n } from '../i18n';
 import { isMoving } from '../lib/appearance';
 import type { Place } from '../lib/film';
+import { wasHere } from '../lib/lastVersion';
 import { useResource } from '../lib/useResource';
 import { readWatched, remember } from '../lib/watched';
 import { BASIC, chaptersOf, type ChapterId, type Shown } from './chapters';
@@ -50,6 +51,8 @@ interface Guide {
   leaveTour: () => void;
   /** Skipping counts as done: nobody wants to be asked twice. */
   finish: () => void;
+  /** The program was open in this window before, and so it may have shown the older guide. */
+  knowsOlder: boolean;
 }
 
 const Context = createContext<Guide | null>(null);
@@ -77,6 +80,8 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { settings, saveSettings, openSettings, notify } = useShell();
   const [state, set] = useState<State>(() => ({ ...CLOSED, page: settings.guide_done ? null : 'welcome' }));
+  // Read before the version of today is written down.
+  const [knowsOlder] = useState(wasHere);
   const value = useMemo<Guide>(() => {
     const { page, way, showing } = state;
     const go = (page: GuidePage) => set((old) => ({ ...old, page }));
@@ -102,6 +107,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       stopped: stoppedAt(),
       go,
       finish,
+      knowsOlder,
       watch: ({ goesOn = false, byHand = false, way: next = way } = {}) => {
         const chapter = goesOn ? Math.max(0, BASIC.findIndex(({ id }) => id === stoppedAt())) : 0;
         if (!goesOn) remember({ stopped: null });
@@ -129,20 +135,24 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       },
       leaveTour: () => (way === 'guide' ? go('ready') : leave()),
     };
-  }, [state, settings.guide_done, saveSettings, openSettings, notify, t]);
+  }, [state, knowsOlder, settings.guide_done, saveSettings, openSettings, notify, t]);
   return createElement(Context, { value }, children);
 }
 
-/** Whoever has used the program before is told once that the guide is a new one. */
+/**
+ * Whoever has used the program before is told once that the guide is a new one.
+ * A newcomer who saw it in the window of the program and opens a browser later
+ * has nothing new to hear of.
+ */
 export function useNewGuide() {
   const { settings } = useShell();
-  const { watch } = useGuide();
+  const { watch, knowsOlder } = useGuide();
   const tell = () => remember({ told: true });
   const look = () => {
     tell();
     watch({ way: 'page' });
   };
-  return { isNew: settings.guide_done && !readWatched().told, tell, look };
+  return { isNew: knowsOlder && settings.guide_done && !readWatched().told, tell, look };
 }
 
 export type CheckState = 'ready' | 'open' | 'unknown';

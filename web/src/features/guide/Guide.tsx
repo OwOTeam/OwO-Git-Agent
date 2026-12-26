@@ -31,7 +31,7 @@ export function Guide({ projects, sublimeMerge, onAdded }: Props) {
     case 'projects':
       return <Projects projects={projects} sublimeMerge={sublimeMerge} onAdded={onAdded} />;
     case 'tour':
-      return <Tour onLeave={leaveTour} />;
+      return <Tour projects={projects} onLeave={leaveTour} />;
     case 'ready':
       return <Ready hasProjects={projects.length > 0} onFinish={finish} />;
   }

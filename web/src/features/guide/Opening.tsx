@@ -39,9 +39,9 @@ function NewGuide() {
   const { notify } = useShell();
   const { isNew, tell, look } = useNewGuide();
   useEffect(() => {
-    if (!isNew) return;
+    // Whoever is here for the first time is not told the next time either.
     tell();
-    notify({ tone: 'info', title: t('guide.new'), action: { label: t('guide.new_look'), run: look } });
+    if (isNew) notify({ tone: 'info', title: t('guide.new'), action: { label: t('guide.new_look'), run: look } });
   }, []);
   return null;
 }

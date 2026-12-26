@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { pageTop } from '../../lib/windows';
+import { openTab } from '../../logic/openTab';
+import type { Tab } from '../../logic/project';
 import { useKit } from '../../parts/kit';
 
 interface Stop {
@@ -38,9 +41,11 @@ const visible = (name: string) =>
     (element) => element.checkVisibility({ visibilityProperty: true }) && element.getBoundingClientRect().width > 0,
   );
 
-/** The view that is open, by its place in the window. */
+/** The view that is open. On a phone it can be one of those behind "More". */
 const openView = () =>
-  document.querySelector<HTMLElement>('[data-tour*="view-"][aria-selected=true]')?.dataset.tour ?? null;
+  (document.querySelector<HTMLElement>('[data-tour*="view-"][aria-selected=true]')?.dataset.tour?.replace('view-', '') ??
+    document.querySelector<HTMLElement>('.more-views > [data-current]')?.dataset.current ??
+    null) as Tab | null;
 
 const GAP = 12;
 const ROOM = 6;
@@ -49,13 +54,13 @@ const ROOM = 6;
  * Leads through the real window: a light on the place, and a card beside it.
  * It covers everything, so nothing below can be clicked and nothing changes.
  */
-export function Tour({ onLeave }: { onLeave: () => void }) {
+export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () => void }) {
   const { t } = useI18n();
   const { Button, names } = useKit();
   // What is not on the screen, such as the sidebar on a phone, is left out.
   const [stops] = useState(() => STOPS.filter((stop) => visible(stop.target)));
   const [at, setAt] = useState(0);
-  const [before] = useState(() => openView() ?? 'view-changes');
+  const [before] = useState(() => openView() ?? 'changes');
   const [light, setLight] = useState<DOMRect | null>(null);
   const [place, setPlace] = useState({ left: GAP, top: GAP });
   const dialog = useRef<HTMLDialogElement>(null);
@@ -65,8 +70,12 @@ export function Tour({ onLeave }: { onLeave: () => void }) {
   const last = at === stops.length - 1;
   /** Whoever was shown around finds what was open before, and not the last view that was lit up. */
   const leave = () => {
-    if (before !== openView()) visible(before)?.click();
     onLeave();
+    if (before === openView()) return;
+    const tab = visible(`view-${before}`);
+    if (tab?.getAttribute('role') === 'tab') return tab.click();
+    // Behind "More" there is nothing to click. Only the project that is open listens.
+    for (const project of projects) openTab(project, before);
   };
 
   useEffect(() => {
