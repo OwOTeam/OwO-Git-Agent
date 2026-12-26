@@ -34,7 +34,10 @@ export class Gliding extends Component<Props> {
   }
 
   override getSnapshotBeforeUpdate(): Rows | null {
-    return this.list && rowsNow(this.list);
+    const before = this.list && rowsNow(this.list);
+    // Another list of the flock may get one of these rows in the same moment.
+    if (before && this.props.flock) leave(this.props.flock, before);
+    return before;
   }
 
   override componentDidMount() {
